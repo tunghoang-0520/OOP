@@ -1,0 +1,69 @@
+# ==============================================================================
+# .gitignore chuẩn cho dự án BTL MI4090 — Quản lý Nhà thuốc (.NET / WinForms / SQL)
+# Chỉ đẩy các tệp nguồn, script DB, test và tài liệu cốt lõi lên GitHub
+# ==============================================================================
+
+## Build & .NET / Visual Studio artifacts
+bin/
+obj/
+out/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Ll]og/
+[Ll]ogs/
+*.log
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.nupkg
+*.snupkg
+packages/
+TestResults/
+[Bb]enchmark[Dd]ot[Nn]et.[Aa]rtifacts/
+coverage*.xml
+coverage*.json
+
+## IDE & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+## Local secrets & environment-specific configs (chỉ đẩy *.example.json)
+appsettings.local.json
+appsettings.Development.json
+*.local.config
+.env
+.env.*
+
+## Database local data & backups
+*.mdf
+*.ldf
+*.ndf
+*.bak
+*.trn
+
+## OS & Temporary / Draft files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+*.tmp
+*.temp
+~$*
+
+## Local AI agent rules & scratch files (không đẩy lên GitHub)
+GEMINI.md
+AGENTS.md
+.agents/
+.agent/
+scratch/
