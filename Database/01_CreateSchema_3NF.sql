@@ -289,12 +289,229 @@ CREATE NONCLUSTERED INDEX IX_CTXH_LoThuocId
 GO
 
 -- ==============================================================================
--- [PHẦN TV2 — CHỜ GHÉP PR] 5 BẢNG BÁN THUỐC POS, ĐƠN RX & KHÁCH HÀNG
--- TV2 bổ sung vào vị trí này các bảng:
---   9.  dbo.KhachHang
---   10. dbo.DonThuoc
---   11. dbo.ChiTietDonThuoc (n-n #3, có FK #1 -> dbo.Thuoc(ThuocId) ON DELETE NO ACTION)
---   12. dbo.HoaDon
---   13. dbo.ChiTietHoaDon   (n-n #4, có FK #2 -> dbo.Thuoc(ThuocId), FK #3 -> dbo.LoThuoc(LoThuocId) ON DELETE NO ACTION)
--- + Indexes cho HoaDon(NgayLap, TrangThai), DonThuoc(NgayKeDon, TrangThai), FK nối.
+-- [PHẦN TV2 — 5 BẢNG BÁN THUỐC POS, ĐƠN RX & KHÁCH HÀNG + BỔ SUNG NGUOIDUNG]
+-- Tổng toàn hệ thống: 14 bảng 3NF (1 Shared NguoiDung + 8 TV1 + 5 TV2),
+-- gồm 4 bảng n-n và 3 khóa ngoại nối trực tiếp TV2 -> TV1:
+--   FK #1: ChiTietDonThuoc.ThuocId -> dbo.Thuoc(ThuocId)
+--   FK #2: ChiTietHoaDon.ThuocId   -> dbo.Thuoc(ThuocId)
+--   FK #3: ChiTietHoaDon.LoThuocId -> dbo.LoThuoc(LoThuocId)
 -- ==============================================================================
+
+-- Ràng buộc bổ sung cho bảng dùng chung dbo.NguoiDung (TV2 chủ sở hữu xác thực/RBAC)
+ALTER TABLE dbo.NguoiDung
+    ADD CONSTRAINT CK_NguoiDung_MatKhauHash CHECK (LEN(LTRIM(RTRIM(MatKhauHash))) > 0);
+GO
+
+-- 9. Khách hàng (Hỗ trợ BR07 dị ứng hoạt chất & BR10 tích điểm tự động thăng hạng)
+CREATE TABLE dbo.KhachHang
+(
+    KhachHangId    INT IDENTITY(1,1) NOT NULL,
+    MaKhachHang    NVARCHAR(20)      NOT NULL,
+    HoTen          NVARCHAR(120)     NOT NULL,
+    SoDienThoai    NVARCHAR(20)      NULL,
+    Email          NVARCHAR(120)     NULL,
+    DiaChi         NVARCHAR(255)     NULL,
+    NgaySinh       DATE              NULL,
+    TienSuDiUng    NVARCHAR(400)     NULL, -- Danh sách hoạt chất dị ứng (VD: N'Penicillin, Aspirin')
+    DiemTichLuy    INT               NOT NULL CONSTRAINT DF_KhachHang_DiemTichLuy DEFAULT (0),
+    HangThanhVien  TINYINT           NOT NULL CONSTRAINT DF_KhachHang_HangThanhVien DEFAULT (1), -- 1=Standard, 2=Silver, 3=Gold, 4=VIP
+    IsActive       BIT               NOT NULL CONSTRAINT DF_KhachHang_IsActive DEFAULT (1),
+    CreatedAt      DATETIME2(0)      NOT NULL CONSTRAINT DF_KhachHang_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt      DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_KhachHang PRIMARY KEY CLUSTERED (KhachHangId),
+    CONSTRAINT UQ_KhachHang_MaKhachHang UNIQUE (MaKhachHang),
+    CONSTRAINT CK_KhachHang_DiemTichLuy CHECK (DiemTichLuy >= 0),
+    CONSTRAINT CK_KhachHang_HangThanhVien CHECK (HangThanhVien IN (1, 2, 3, 4)),
+    CONSTRAINT CK_KhachHang_Hang_Diem CHECK (
+        (DiemTichLuy < 100 AND HangThanhVien = 1) OR
+        (DiemTichLuy >= 100 AND DiemTichLuy < 500 AND HangThanhVien = 2) OR
+        (DiemTichLuy >= 500 AND DiemTichLuy < 1000 AND HangThanhVien = 3) OR
+        (DiemTichLuy >= 1000 AND HangThanhVien = 4)
+    )
+);
+GO
+
+-- 10. Đơn thuốc bác sĩ (Rx — Hỗ trợ BR06 hiệu lực 5 ngày kể từ NgayKeDon)
+CREATE TABLE dbo.DonThuoc
+(
+    DonThuocId     INT IDENTITY(1,1) NOT NULL,
+    MaDonThuoc     NVARCHAR(30)      NOT NULL,
+    KhachHangId    INT               NOT NULL,
+    NguoiLapId     INT               NOT NULL,
+    BacSiKeDon     NVARCHAR(120)     NOT NULL,
+    CoSoYTe        NVARCHAR(200)     NOT NULL,
+    ChanDoan       NVARCHAR(300)     NOT NULL,
+    NgayKeDon      DATE              NOT NULL,
+    NgayHetHanDon  DATE              NOT NULL,
+    NgayLap        DATETIME2(0)      NOT NULL CONSTRAINT DF_DonThuoc_NgayLap DEFAULT (SYSDATETIME()),
+    TrangThai      TINYINT           NOT NULL CONSTRAINT DF_DonThuoc_TrangThai DEFAULT (1), -- 1=Pending, 2=Fulfilled, 3=Expired, 4=Cancelled
+    GhiChu         NVARCHAR(400)     NULL,
+    CreatedAt      DATETIME2(0)      NOT NULL CONSTRAINT DF_DonThuoc_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt      DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_DonThuoc PRIMARY KEY CLUSTERED (DonThuocId),
+    CONSTRAINT UQ_DonThuoc_MaDonThuoc UNIQUE (MaDonThuoc),
+    CONSTRAINT FK_DonThuoc_KhachHang FOREIGN KEY (KhachHangId)
+        REFERENCES dbo.KhachHang(KhachHangId) ON DELETE NO ACTION,
+    CONSTRAINT FK_DonThuoc_NguoiDung FOREIGN KEY (NguoiLapId)
+        REFERENCES dbo.NguoiDung(NguoiDungId) ON DELETE NO ACTION,
+    CONSTRAINT CK_DonThuoc_TrangThai CHECK (TrangThai IN (1, 2, 3, 4)),
+    CONSTRAINT CK_DonThuoc_HanDon CHECK (NgayHetHanDon >= NgayKeDon)
+);
+GO
+
+-- 11. Chi tiết đơn thuốc (Bảng n-n #3: DonThuoc <-> Thuoc; FK #1 nối TV2 -> TV1)
+CREATE TABLE dbo.ChiTietDonThuoc
+(
+    ChiTietDonThuocId  INT IDENTITY(1,1) NOT NULL,
+    DonThuocId         INT               NOT NULL,
+    ThuocId            INT               NOT NULL,
+    SoLuongKe          INT               NOT NULL,
+    LieuDung           NVARCHAR(200)     NOT NULL,
+    GhiChuCachDung     NVARCHAR(300)     NULL,
+
+    CONSTRAINT PK_ChiTietDonThuoc PRIMARY KEY CLUSTERED (ChiTietDonThuocId),
+    CONSTRAINT FK_CTDT_DonThuoc FOREIGN KEY (DonThuocId)
+        REFERENCES dbo.DonThuoc(DonThuocId) ON DELETE NO ACTION,
+    CONSTRAINT FK_CTDT_Thuoc FOREIGN KEY (ThuocId)
+        REFERENCES dbo.Thuoc(ThuocId) ON DELETE NO ACTION,
+    CONSTRAINT CK_CTDT_SoLuongKe CHECK (SoLuongKe > 0),
+    CONSTRAINT UQ_CTDT_DonThuoc_Thuoc UNIQUE (DonThuocId, ThuocId)
+);
+GO
+
+-- 12. Hóa đơn bán thuốc (Hỗ trợ BR08 bất biến tài chính & BR09 State Guard hủy đơn)
+CREATE TABLE dbo.HoaDon
+(
+    HoaDonId             INT IDENTITY(1,1) NOT NULL,
+    MaHoaDon             NVARCHAR(30)      NOT NULL,
+    NgayLap              DATETIME2(0)      NOT NULL CONSTRAINT DF_HoaDon_NgayLap DEFAULT (SYSDATETIME()),
+    KhachHangId          INT               NULL, -- NULL với khách vãng lai mua OTC không tích điểm
+    DonThuocId           INT               NULL, -- Bắt buộc có khi hóa đơn chứa thuốc Rx (BR06)
+    NguoiLapId           INT               NOT NULL,
+    PhuongThucThanhToan  TINYINT           NOT NULL CONSTRAINT DF_HoaDon_PhuongThucTT DEFAULT (1), -- 1=Cash, 2=BankTransfer, 3=Card
+    MaChienLuocGiamGia   NVARCHAR(40)      NOT NULL CONSTRAINT DF_HoaDon_MaGiamGia DEFAULT (N'NONE'),
+    TamTinh              DECIMAL(18,2)     NOT NULL CONSTRAINT DF_HoaDon_TamTinh DEFAULT (0),
+    TienGiamGia          DECIMAL(18,2)     NOT NULL CONSTRAINT DF_HoaDon_TienGiamGia DEFAULT (0),
+    TongThanhToan        DECIMAL(18,2)     NOT NULL CONSTRAINT DF_HoaDon_TongThanhToan DEFAULT (0),
+    DiemTichLuyCong      INT               NOT NULL CONSTRAINT DF_HoaDon_DiemCong DEFAULT (0),
+    TrangThai            TINYINT           NOT NULL CONSTRAINT DF_HoaDon_TrangThai DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
+    LyDoHuy              NVARCHAR(300)     NULL,
+    NguoiHuyId           INT               NULL,
+    NgayHuy              DATETIME2(0)      NULL,
+    GhiChu               NVARCHAR(400)     NULL,
+    CreatedAt            DATETIME2(0)      NOT NULL CONSTRAINT DF_HoaDon_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt            DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_HoaDon PRIMARY KEY CLUSTERED (HoaDonId),
+    CONSTRAINT UQ_HoaDon_MaHoaDon UNIQUE (MaHoaDon),
+    CONSTRAINT FK_HoaDon_KhachHang FOREIGN KEY (KhachHangId)
+        REFERENCES dbo.KhachHang(KhachHangId) ON DELETE NO ACTION,
+    CONSTRAINT FK_HoaDon_DonThuoc FOREIGN KEY (DonThuocId)
+        REFERENCES dbo.DonThuoc(DonThuocId) ON DELETE NO ACTION,
+    CONSTRAINT FK_HoaDon_NguoiLap FOREIGN KEY (NguoiLapId)
+        REFERENCES dbo.NguoiDung(NguoiDungId) ON DELETE NO ACTION,
+    CONSTRAINT FK_HoaDon_NguoiHuy FOREIGN KEY (NguoiHuyId)
+        REFERENCES dbo.NguoiDung(NguoiDungId) ON DELETE NO ACTION,
+    CONSTRAINT CK_HoaDon_PhuongThucTT CHECK (PhuongThucThanhToan IN (1, 2, 3)),
+    CONSTRAINT CK_HoaDon_TrangThai CHECK (TrangThai IN (1, 2, 3)),
+    CONSTRAINT CK_HoaDon_TamTinh CHECK (TamTinh >= 0),
+    CONSTRAINT CK_HoaDon_TienGiamGia CHECK (TienGiamGia >= 0 AND TienGiamGia <= TamTinh),
+    CONSTRAINT CK_HoaDon_TongThanhToan CHECK (TongThanhToan >= 0 AND TongThanhToan = TamTinh - TienGiamGia),
+    CONSTRAINT CK_HoaDon_DiemTichLuyCong CHECK (DiemTichLuyCong >= 0),
+    CONSTRAINT CK_HoaDon_NgayHuy CHECK (NgayHuy IS NULL OR NgayHuy >= NgayLap)
+);
+GO
+
+-- 13. Chi tiết hóa đơn (Bảng n-n #4: HoaDon <-> Thuoc/LoThuoc; FK #2 & FK #3 nối TV2 -> TV1)
+--     Lưu snapshot DonGiaBanLichSu & DonGiaVonLichSu theo từng lô FEFO để tính chuẩn COGS/BC05 (BR08)
+CREATE TABLE dbo.ChiTietHoaDon
+(
+    ChiTietHoaDonId   INT IDENTITY(1,1) NOT NULL,
+    HoaDonId          INT               NOT NULL,
+    ThuocId           INT               NOT NULL,
+    LoThuocId         INT               NOT NULL,
+    SoLuong           INT               NOT NULL,
+    DonGiaBanLichSu   DECIMAL(18,2)     NOT NULL,
+    DonGiaVonLichSu   DECIMAL(18,2)     NOT NULL,
+
+    CONSTRAINT PK_ChiTietHoaDon PRIMARY KEY CLUSTERED (ChiTietHoaDonId),
+    CONSTRAINT FK_CTHD_HoaDon FOREIGN KEY (HoaDonId)
+        REFERENCES dbo.HoaDon(HoaDonId) ON DELETE NO ACTION,
+    CONSTRAINT FK_CTHD_Thuoc FOREIGN KEY (ThuocId)
+        REFERENCES dbo.Thuoc(ThuocId) ON DELETE NO ACTION,
+    CONSTRAINT FK_CTHD_LoThuoc FOREIGN KEY (LoThuocId)
+        REFERENCES dbo.LoThuoc(LoThuocId) ON DELETE NO ACTION,
+    CONSTRAINT CK_CTHD_SoLuong CHECK (SoLuong > 0),
+    CONSTRAINT CK_CTHD_DonGiaBanLichSu CHECK (DonGiaBanLichSu > 0),
+    CONSTRAINT CK_CTHD_DonGiaVonLichSu CHECK (DonGiaVonLichSu >= 0),
+    CONSTRAINT UQ_CTHD_HoaDon_LoThuoc UNIQUE (HoaDonId, LoThuocId)
+);
+GO
+
+-- ==============================================================================
+-- [INDEXES TV2] TỐI ƯU TRUY VẤN POS, ĐƠN RX, KHÁCH HÀNG & BÁO CÁO BC03/BC04/BC05
+-- ==============================================================================
+CREATE NONCLUSTERED INDEX IX_NguoiDung_VaiTro_IsActive
+    ON dbo.NguoiDung (VaiTro, IsActive)
+    INCLUDE (MaNguoiDung, TenDangNhap, HoTen);
+GO
+
+CREATE NONCLUSTERED INDEX IX_KhachHang_SoDienThoai
+    ON dbo.KhachHang (SoDienThoai)
+    INCLUDE (MaKhachHang, HoTen, HangThanhVien, DiemTichLuy, TienSuDiUng);
+GO
+
+CREATE NONCLUSTERED INDEX IX_KhachHang_HangThanhVien_IsActive
+    ON dbo.KhachHang (HangThanhVien, IsActive)
+    INCLUDE (MaKhachHang, HoTen, DiemTichLuy);
+GO
+
+CREATE NONCLUSTERED INDEX IX_DonThuoc_NgayKeDon_TrangThai
+    ON dbo.DonThuoc (NgayKeDon, TrangThai)
+    INCLUDE (KhachHangId, NgayHetHanDon, BacSiKeDon);
+GO
+
+CREATE NONCLUSTERED INDEX IX_DonThuoc_KhachHangId_TrangThai
+    ON dbo.DonThuoc (KhachHangId, TrangThai)
+    INCLUDE (MaDonThuoc, NgayKeDon, NgayHetHanDon);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTDT_DonThuocId
+    ON dbo.ChiTietDonThuoc (DonThuocId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTDT_ThuocId
+    ON dbo.ChiTietDonThuoc (ThuocId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_HoaDon_NgayLap_TrangThai
+    ON dbo.HoaDon (NgayLap, TrangThai)
+    INCLUDE (NguoiLapId, KhachHangId, DonThuocId, TamTinh, TienGiamGia, TongThanhToan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_HoaDon_KhachHangId
+    ON dbo.HoaDon (KhachHangId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_HoaDon_DonThuocId
+    ON dbo.HoaDon (DonThuocId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_HoaDon_NguoiLapId
+    ON dbo.HoaDon (NguoiLapId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTHD_HoaDonId
+    ON dbo.ChiTietHoaDon (HoaDonId)
+    INCLUDE (ThuocId, LoThuocId, SoLuong, DonGiaBanLichSu, DonGiaVonLichSu);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTHD_ThuocId
+    ON dbo.ChiTietHoaDon (ThuocId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTHD_LoThuocId
+    ON dbo.ChiTietHoaDon (LoThuocId);
+GO

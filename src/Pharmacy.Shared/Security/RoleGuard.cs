@@ -35,4 +35,26 @@ public static class RoleGuard
             throw new UnauthorizedAccessDomainException(allowedRoles, context.Role);
         }
     }
+
+    /// <summary>
+    /// Xác thực phiên đăng nhập hiện tại và trả về UserId hợp lệ để gán NguoiLapId/NguoiHuyId.
+    /// </summary>
+    public static int RequireAuthenticatedUserId(ICurrentUserContext context)
+    {
+        RequireAuthenticated(context);
+        return context.UserId!.Value;
+    }
+
+    /// <summary>
+    /// Kiểm tra nhanh ngữ cảnh hiện tại có thuộc một trong các vai trò cho phép hay không (không ném ngoại lệ).
+    /// </summary>
+    public static bool HasAnyRole(ICurrentUserContext context, params UserRole[] allowedRoles)
+    {
+        if (context is null || !context.IsAuthenticated || context.Role is null || allowedRoles is null || allowedRoles.Length == 0)
+        {
+            return false;
+        }
+
+        return allowedRoles.Contains(context.Role.Value);
+    }
 }

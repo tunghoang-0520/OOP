@@ -67,6 +67,31 @@ public abstract class PersonBase : BaseEntity
 
     public abstract string GetDisplayProfile();
 
+    /// <summary>
+    /// Trả về chuỗi tóm tắt thông tin liên hệ thống nhất cho mọi lớp con kế thừa PersonBase (LSP #2).
+    /// </summary>
+    public virtual string GetContactSummary()
+    {
+        var parts = new List<string> { $"{HoTen} ({MaDoiTuong})" };
+
+        if (!string.IsNullOrWhiteSpace(SoDienThoai))
+        {
+            parts.Add($"SĐT: {SoDienThoai}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(Email))
+        {
+            parts.Add($"Email: {Email}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(DiaChi))
+        {
+            parts.Add($"Đ/c: {DiaChi}");
+        }
+
+        return string.Join(" | ", parts);
+    }
+
     private static string ValidateName(string hoTen)
     {
         if (string.IsNullOrWhiteSpace(hoTen))
@@ -85,9 +110,10 @@ public abstract class PersonBase : BaseEntity
         }
 
         var trimmed = soDienThoai.Trim();
-        if (!PhonePattern.IsMatch(trimmed))
+        var digitCount = trimmed.Count(char.IsDigit);
+        if (!PhonePattern.IsMatch(trimmed) || digitCount is < 8 or > 15)
         {
-            throw new ValidationDomainException($"Số điện thoại '{trimmed}' không hợp lệ (cần 8–15 ký tự số).");
+            throw new ValidationDomainException($"Số điện thoại '{trimmed}' không hợp lệ (cần 8–15 chữ số).");
         }
 
         return trimmed;
