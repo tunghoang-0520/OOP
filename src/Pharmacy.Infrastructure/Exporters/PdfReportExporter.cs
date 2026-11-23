@@ -185,19 +185,19 @@ public sealed class PdfReportExporter : IReportExporter
             if (regularFont is not null)
             {
                 using FileStream regularStream = File.OpenRead(regularFont);
-                FontManager.RegisterFont(regularStream);
+                FontManager.RegisterFontFromStream(regularStream);
 
                 if (boldFont is not null)
                 {
                     using FileStream boldStream = File.OpenRead(boldFont);
-                    FontManager.RegisterFont(boldStream);
+                    FontManager.RegisterFontFromStream(boldStream);
                 }
 
                 _registeredFontFamily = "Arial";
             }
             else
             {
-                _registeredFontFamily = Fonts.Calibri;
+                _registeredFontFamily = "Calibri";
             }
 
             _fontsInitialized = true;
