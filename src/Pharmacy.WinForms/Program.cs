@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using Pharmacy.Infrastructure.Config;
 using Pharmacy.Shared.Exceptions;
-using Pharmacy.WinForms.Shell;
 
 namespace Pharmacy.WinForms;
 
@@ -25,12 +23,12 @@ static class Program
 
         try
         {
-            PharmacyAppConfig config = AppConfigLoader.Load();
-            _logDirectory = Path.IsPathRooted(config.LogDirectory)
-                ? config.LogDirectory
-                : Path.Combine(AppContext.BaseDirectory, config.LogDirectory);
+            using CompositionRoot compositionRoot = CompositionRoot.Build();
+            _logDirectory = Path.IsPathRooted(compositionRoot.Config.LogDirectory)
+                ? compositionRoot.Config.LogDirectory
+                : Path.Combine(AppContext.BaseDirectory, compositionRoot.Config.LogDirectory);
 
-            Application.Run(new frm000_MainShell());
+            Application.Run(compositionRoot.CreateMainShell());
         }
         catch (Exception ex)
         {
