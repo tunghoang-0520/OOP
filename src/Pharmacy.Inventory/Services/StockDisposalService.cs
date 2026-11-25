@@ -72,6 +72,47 @@ public sealed class StockDisposalService
         }
 
         phieuXuatHuy.ValidateBusinessInvariants();
+        ValidateDraftLines(phieuXuatHuy);
+
+        return _disposalRepo.Add(phieuXuatHuy);
+    }
+
+    public void UpdateDraft(PhieuXuatHuy phieuXuatHuy)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        ArgumentNullException.ThrowIfNull(phieuXuatHuy);
+
+        if (phieuXuatHuy.Id <= 0)
+        {
+            throw new ValidationDomainException("Mã phiếu xuất hủy cần cập nhật phải lớn hơn 0.");
+        }
+
+        if (phieuXuatHuy.TrangThai != DocumentStatus.Draft)
+        {
+            throw new InvalidStateTransitionException(
+                phieuXuatHuy.TrangThai.ToString(),
+                DocumentStatus.Draft.ToString(),
+                "Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Draft.");
+        }
+
+        phieuXuatHuy.ValidateBusinessInvariants();
+        ValidateDraftLines(phieuXuatHuy);
+        _disposalRepo.Update(phieuXuatHuy);
+    }
+
+    public IReadOnlyList<StockBatchReportRow> GetDisposableBatches()
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        return _loThuocRepo.GetStockReportRows()
+            .Where(r => r.TrangThai != BatchStatus.Disposed && r.SoLuongTon > 0)
+            .OrderBy(r => r.HanSuDung)
+            .ThenBy(r => r.MaThuoc)
+            .ToList()
+            .AsReadOnly();
+    }
+
+    private void ValidateDraftLines(PhieuXuatHuy phieuXuatHuy)
+    {
         foreach (var line in phieuXuatHuy.ChiTiet)
         {
             LoThuoc batch = _loThuocRepo.GetById(line.LoThuocId)
@@ -83,8 +124,6 @@ public sealed class StockDisposalService
                     $"Lô thuốc '{batch.SoLo}' không đủ tồn kho ({batch.SoLuongTon}) hoặc đã xuất hủy.");
             }
         }
-
-        return _disposalRepo.Add(phieuXuatHuy);
     }
 
     public void CancelDraft(int phieuXuatHuyId, string? reason = null, DateTime? now = null)
