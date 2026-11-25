@@ -13,6 +13,7 @@ using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Security;
 using Pharmacy.WinForms.Inventory;
+using Pharmacy.WinForms.Sales;
 using Pharmacy.WinForms.Shell;
 
 namespace Pharmacy.WinForms;
@@ -139,6 +140,14 @@ public sealed class CompositionRoot : IDisposable
     }
 
     /// <summary>
+    /// Khởi tạo màn hình đăng nhập frm000_Login xác thực hash PBKDF2-SHA256.
+    /// </summary>
+    public frm000_Login CreateLoginForm()
+    {
+        return new frm000_Login(AuthUserService);
+    }
+
+    /// <summary>
     /// Khởi tạo màn hình chính frm000_MainShell kèm bảng ánh xạ factory cho các Form nghiệp vụ TV1 &amp; TV2.
     /// </summary>
     public frm000_MainShell CreateMainShell()
@@ -150,8 +159,27 @@ public sealed class CompositionRoot : IDisposable
             ["frm_dm_NhaCungCap"] = () => new frm_dm_NhaCungCap(CatalogService, UserContext),
             ["frm_nv_PhieuNhapKho"] = () => new frm_nv_PhieuNhapKho(ProcurementService, CatalogService, UserContext),
             ["frm_nv_KiemKeXuatHuy"] = () => new frm_nv_KiemKeXuatHuy(StockDisposalService, UserContext),
-            ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext)
-            // 5 Form phân hệ Bán thuốc (TV2) sẽ được đăng ký bổ sung tại Ngày 4
+            ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext),
+
+            // 5 Form phân hệ Bán thuốc & Báo cáo Tổng hợp (TV2)
+            ["frm_dm_KhachHang"] = () => new frm_dm_KhachHang(CustomerService, UserContext),
+            ["frm_nv_DonThuocRx"] = () => new frm_nv_DonThuocRx(PrescriptionService, CustomerService, InventoryQueryService, UserContext),
+            ["frm_nv_BanThuocHoaDon"] = () => new frm_nv_BanThuocHoaDon(
+                CheckoutFacade,
+                SalesService,
+                CustomerService,
+                PrescriptionService,
+                InventoryQueryService,
+                DiscountStrategyResolver,
+                EventBus,
+                UserContext),
+            ["frm_nv_QuanLyNguoiDung"] = () => new frm_nv_QuanLyNguoiDung(AuthUserService, UserContext),
+            ["frm_bc_DoanhThuLoiNhuan"] = () => new frm_bc_DoanhThuLoiNhuan(
+                ConsolidatedReportService,
+                AuthUserService,
+                ReportExporterFactory,
+                DashboardMetricsObserver,
+                UserContext)
         };
 
         return new frm000_MainShell(
