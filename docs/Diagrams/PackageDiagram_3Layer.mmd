@@ -1,0 +1,34 @@
+flowchart TD
+    UI["Pharmacy.WinForms (Presentation Layer)\n- frm000_MainShell, UITheme, UIFormatHelper, FormValidationHelper\n- TV1: frm_dm_Thuoc, frm_dm_NhaCungCap, frm_nv_PhieuNhapKho, frm_nv_KiemKeXuatHuy, frm_bc_TonKhoCanDate\n- Global Exception Handler (Program.cs)"]
+
+    INFRA["Pharmacy.Infrastructure (Infrastructure / DAL Layer)\n- SqlConnectionFactory, SqlUnitOfWork (ACID), SqlRepositoryHelper\n- 5 Sql*Repo Inventory (100% SqlParameter, 0 N+1)\n- ExcelReportExporter (ClosedXML), PdfReportExporter (QuestPDF)\n- Pbkdf2PasswordHasher, AppConfigLoader"]
+
+    INV["Pharmacy.Inventory (TV1 Business & Domain Layer)\n- 7 Rich Domain Entities (NhomThuoc, NhaCungCap, LoThuoc, PhieuNhap, ChiTietPhieuNhap, PhieuXuatHuy, ChiTietXuatHuy)\n- 5 Repo Interfaces (I*Repo)\n- Services: FefoAllocator, InventoryService, CatalogService, ProcurementService, StockDisposalService, InventoryReportService, DocumentAuditEngine\n- GoF: ReportExporterFactory, LowStockAlertObserver, NearExpiryAlertObserver"]
+
+    SALES["Pharmacy.Sales (TV2 Business & Domain Layer)\n- 5 Rich Domain Entities (KhachHang, DonThuoc, ChiTietDonThuoc, HoaDon, ChiTietHoaDon)\n- GoF Strategy: IDiscountStrategy, NoDiscountStrategy, MemberTierDiscountStrategy, BulkOrderDiscountStrategy, DiscountStrategyResolver"]
+
+    SHARED["Pharmacy.Shared (Shared Kernel — 0 Dependencies)\n- BaseEntity, BaseDocument (LSP #1), PersonBase (LSP #2), Thuoc, NguoiDung, Enums\n- ISP Contracts: IInventoryService, IInventoryQueryService, IUnitOfWork, IReportExporter, IPharmacyEventBus, DTOs\n- Security & Exceptions: RoleGuard, ICurrentUserContext, IPasswordHasher, PharmacyDomainException (7 subclasses)"]
+
+    UT["tests/Pharmacy.UnitTests (Headless xUnit + Moq)"]
+    IT["tests/Pharmacy.IntegrationTests (xUnit + SQLEXPRESS)"]
+
+    UI --> SHARED
+    UI --> INV
+    UI --> SALES
+    UI --> INFRA
+
+    INFRA --> SHARED
+    INFRA --> INV
+    INFRA --> SALES
+
+    INV --> SHARED
+    SALES --> SHARED
+
+    UT --> SHARED
+    UT --> INV
+    UT --> SALES
+
+    IT --> SHARED
+    IT --> INV
+    IT --> SALES
+    IT --> INFRA
