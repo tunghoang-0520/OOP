@@ -28,7 +28,11 @@ static class Program
                 ? compositionRoot.Config.LogDirectory
                 : Path.Combine(AppContext.BaseDirectory, compositionRoot.Config.LogDirectory);
 
-            Application.Run(compositionRoot.CreateMainShell());
+            using var loginForm = compositionRoot.CreateLoginForm();
+            if (loginForm.ShowDialog() == DialogResult.OK && compositionRoot.UserContext.IsAuthenticated)
+            {
+                Application.Run(compositionRoot.CreateMainShell());
+            }
         }
         catch (Exception ex)
         {
