@@ -17,6 +17,16 @@ public sealed class KhachHang : PersonBase
     private static readonly char[] AllergenSeparators = [',', ';', '|', '\r', '\n'];
     private static readonly char[] IngredientSeparators = [',', ';', '|', '+', '/'];
 
+    /// <summary>
+    /// Nhóm hoạt chất có nguy cơ dị ứng chéo dược lý (BR07+):
+    /// Ví dụ: khách dị ứng Penicillin tự động được bảo vệ khi mua Amoxicillin/Augmentin (họ Beta-lactam).
+    /// </summary>
+    private static readonly string[][] CrossReactivityFamilies =
+    [
+        ["Penicillin", "Amoxicillin", "Ampicillin", "Augmentin"],
+        ["Aspirin", "Ibuprofen", "Naproxen", "Diclofenac", "NSAID"]
+    ];
+
     public string MaKhachHang => MaDoiTuong;
     public DateTime? NgaySinh { get; private set; }
     public string? TienSuDiUng { get; private set; }
@@ -200,6 +210,33 @@ public sealed class KhachHang : PersonBase
                 {
                     return true;
                 }
+
+                if (SharesCrossReactivityFamily(allergen, drugToken))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool SharesCrossReactivityFamily(string allergen, string drugIngredientToken)
+    {
+        foreach (string[] family in CrossReactivityFamilies)
+        {
+            bool allergenInFamily = family.Any(member =>
+                allergen.Contains(member, StringComparison.OrdinalIgnoreCase));
+            if (!allergenInFamily)
+            {
+                continue;
+            }
+
+            bool drugInFamily = family.Any(member =>
+                drugIngredientToken.Contains(member, StringComparison.OrdinalIgnoreCase));
+            if (drugInFamily)
+            {
+                return true;
             }
         }
 
