@@ -1,0 +1,89 @@
+flowchart TD
+    %% =========================================================================
+    %% SƠ ĐỒ LUỒNG DỮ LIỆU MỨC 1 — TỔNG QUÁT (DFD LEVEL 1)
+    %% Phân rã 0.0 thành 5 tiến trình (1.0–5.0) khớp 1-1 với 5 chức năng đỉnh BFD
+    %% Đủ 4 ký hiệu Slide 13: Đầu cuối [] | Xử lý (()) | Kho dữ liệu [()] | Dòng -->
+    %% =========================================================================
+
+    %% Tác nhân ngoài (Đầu cuối)
+    ADMIN["Chủ nhà thuốc (Admin)"]
+    KHO["Dược sĩ Kho"]
+    DS["Dược sĩ Bán hàng"]
+    NCC["Nhà cung cấp"]
+    KH["Khách hàng / Bệnh nhân"]
+
+    %% 5 Tiến trình xử lý mức 1 (Khớp F1.1–F1.5 trên BFD_TongHop.mmd)
+    P1(("1.0<br/>Quản trị Hệ thống<br/>& Phân quyền RBAC"))
+    P2(("2.0<br/>Quản lý Thông tin<br/>Danh mục"))
+    P3(("3.0<br/>Quản lý Nhập kho,<br/>Lô FEFO & Xuất hủy"))
+    P4(("4.0<br/>Quản lý Đơn Rx,<br/>Bán POS & An toàn LS"))
+    P5(("5.0<br/>Báo cáo Thống kê<br/>& Dự báo Thông minh"))
+
+    %% 9 Kho dữ liệu (Ánh xạ 14 bảng CSDL 3NF)
+    D1[("D1: NguoiDung")]
+    D2[("D2: NhomThuoc & Thuoc")]
+    D3[("D3: NhaCungCap")]
+    D4[("D4: KhachHang")]
+    D5[("D5: PhieuNhap & CT")]
+    D6[("D6: LoThuoc (FEFO)")]
+    D7[("D7: PhieuXuatHuy & CT")]
+    D8[("D8: DonThuoc & CT")]
+    D9[("D9: HoaDon & CT")]
+
+    %% Luồng 1.0: Quản trị Hệ thống
+    ADMIN -->|"Tạo/Khóa/Phân quyền tài khoản"| P1
+    KHO -->|"Thông tin đăng nhập"| P1
+    DS -->|"Thông tin đăng nhập"| P1
+    P1 <-->|"Xác thực PBKDF2 & lưu vai trò"| D1
+    P1 -->|"Phiên làm việc & Cảnh báo Observer"| KHO
+    P1 -->|"Phiên làm việc & Cảnh báo Observer"| DS
+
+    %% Luồng 2.0: Quản lý Danh mục
+    KHO -->|"Thêm/Sửa/Khóa Thuốc, Nhóm, NCC"| P2
+    DS -->|"Cập nhật hồ sơ KH & tiền sử dị ứng"| P2
+    P2 <-->|"Ghi/Đọc danh mục thuốc"| D2
+    P2 <-->|"Ghi/Đọc thông tin NCC"| D3
+    P2 <-->|"Ghi/Đọc hồ sơ KH"| D4
+
+    %% Luồng 3.0: Kho, Nhập hàng & Xuất hủy (TV1)
+    NCC -->|"Chứng từ giao lô, NSX, HSD, Giá nhập"| P3
+    KHO -->|"Lập/Duyệt Phiếu nhập, Đề xuất xuất hủy"| P3
+    ADMIN -->|"Lệnh phê duyệt xuất hủy (BR04)"| P3
+    D2 -->|"Thông tin Thuốc hoạt động"| P3
+    P3 <-->|"Lưu Phiếu nhập & Chi tiết"| D5
+    P3 <-->|"Sinh/Cập nhật/Hủy Lô thuốc"| D6
+    P3 <-->|"Tăng/Giảm Công nợ NCC"| D3
+    P3 <-->|"Lưu Biên bản xuất hủy"| D7
+    P3 -->|"Phiếu nhập BM01"| NCC
+
+    %% Luồng 4.0: Đơn Rx, Bán POS & An toàn Lâm sàng (TV2)
+    KH -->|"Đơn bác sĩ BM03, Yêu cầu mua, Thanh toán"| P4
+    DS -->|"Lập đơn Rx, Giỏ hàng POS, Chọn Strategy"| P4
+    ADMIN -->|"Lệnh hủy Hóa đơn ≤ 24h (BR09)"| P4
+    D2 -->|"Hoạt chất, Giá niêm yết, Cờ Rx"| P4
+    P4 <-->|"Kiểm tra dị ứng, Cộng/Trừ điểm & Hạng"| D4
+    P4 <-->|"Lưu/Cập nhật trạng thái Đơn Rx"| D8
+    P4 <-->|"Trừ kho FEFO / Hoàn kho đúng lô (ACID)"| D6
+    P4 <-->|"Lưu Hóa đơn, Snapshot giá vốn & Hủy HĐ"| D9
+    P4 -->|"Cảnh báo BR07+/BR11"| DS
+    P4 -->|"Hóa đơn BM04 & Hướng dẫn dùng thuốc"| KH
+
+    %% Luồng 5.0: Báo cáo & Dự báo
+    D2 -->|"Định mức tồn tối thiểu"| P5
+    D3 -->|"Công nợ NCC"| P5
+    D4 -->|"Thống kê KH"| P5
+    D5 -->|"Giá trị nhập kỳ"| P5
+    D6 -->|"Tồn lô & Lô cận date"| P5
+    D7 -->|"Thiệt hại xuất hủy"| P5
+    D8 -->|"Tiêu thụ Đơn Rx"| P5
+    D9 -->|"Doanh thu thực & COGS"| P5
+    P5 -->|"BC01–BC05 (Excel/PDF), Dự báo DaysOfSupply & Xả kho"| ADMIN
+    P5 -->|"BC01 Tồn lô & BC02 Công nợ NCC"| KHO
+    P5 -->|"BC03 Doanh thu ca & BC04 Đơn Rx"| DS
+
+    classDef entity fill:#EFF6FF,stroke:#1D4ED8,stroke-width:2px,color:#1E3A8A
+    classDef process fill:#ECFDF5,stroke:#0F766E,stroke-width:2px,color:#064E3B
+    classDef store fill:#FEF3C7,stroke:#B45309,stroke-width:1.5px,color:#78350F
+    class ADMIN,KHO,DS,NCC,KH entity
+    class P1,P2,P3,P4,P5 process
+    class D1,D2,D3,D4,D5,D6,D7,D8,D9 store

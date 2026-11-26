@@ -1,8 +1,8 @@
 erDiagram
     %% =========================================================================
-    %% SƠ ĐỒ THỰC THỂ DỮ LIỆU TỔNG HỢP (ERD — 14 BẢNG 3NF, 4 n-n, 3 FK TV2 -> TV1)
-    %% Dẫn xuất trực tiếp từ BFD_TongHop.mmd (F1.1–F1.3 TV1 & F2.1–F2.4 TV2)
-    %% Khớp 100% Database/01_CreateSchema_3NF.sql
+    %% MÔ HÌNH DỮ LIỆU QUAN HỆ (RELATIONAL SCHEMA — 14 BẢNG 3NF, 22 FK, 4 BẢNG n-n)
+    %% Chuyển đổi từ ERD_KhaiNiem_Conceptual.mmd (Slide 12 -> Slide 16-17)
+    %% Khớp 100% từng cột, kiểu dữ liệu, PK/UK/FK với Database/01_CreateSchema_3NF.sql (0% Drift)
     %% =========================================================================
 
     NguoiDung {
@@ -17,15 +17,17 @@ erDiagram
         tinyint VaiTro "1=Admin,2=WarehouseManager,3=Pharmacist"
         bit IsActive
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     NhomThuoc {
         int NhomThuocId PK
         nvarchar MaNhom UK
-        nvarchar TenNhom
+        nvarchar TenNhom UK
         nvarchar MoTa
         bit IsActive
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     NhaCungCap {
@@ -39,6 +41,7 @@ erDiagram
         decimal CongNoHienTai
         bit IsActive
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     Thuoc {
@@ -46,13 +49,14 @@ erDiagram
         nvarchar MaThuoc UK
         nvarchar TenThuoc
         int NhomThuocId FK
-        nvarchar HoatChat "Dùng cho BR07 & BR11"
+        nvarchar HoatChat "Dùng cho BR07+ & BR11"
         nvarchar DonViTinh
         decimal GiaBanNiemYet
         int DinhMucTonToiThieu
         bit IsPrescriptionOnly "BR06 Rx/OTC"
         bit IsActive
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     PhieuNhap {
@@ -65,6 +69,7 @@ erDiagram
         decimal TongTienNhap
         nvarchar GhiChu
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     ChiTietPhieuNhap {
@@ -90,19 +95,22 @@ erDiagram
         decimal GiaNhapLichSu "Snapshot COGS"
         tinyint TrangThai "1=Active,2=Depleted,3=Expired,4=Disposed"
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     PhieuXuatHuy {
         int PhieuXuatHuyId PK
         nvarchar MaPhieuXuatHuy UK
         datetime2 NgayLap
-        int NguoiLapId FK
-        int NguoiDuyetId FK "BR04 Admin"
+        int NguoiLapId FK "NOT NULL"
+        int NguoiDuyetId FK "NULL - BR04 Admin"
         datetime2 NgayDuyet
         nvarchar LyDoHuy
-        tinyint TrangThai
+        tinyint TrangThai "1=Draft,2=Completed,3=Cancelled"
         decimal TongGiaTriThietHai
+        nvarchar GhiChu
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     ChiTietXuatHuy {
@@ -126,6 +134,7 @@ erDiagram
         tinyint HangThanhVien "1=Std,2=Silver,3=Gold,4=VIP"
         bit IsActive
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     DonThuoc {
@@ -140,7 +149,9 @@ erDiagram
         date NgayHetHanDon "BR06 +5 ngày"
         datetime2 NgayLap
         tinyint TrangThai "1=Pending,2=Fulfilled,3=Expired,4=Cancelled"
+        nvarchar GhiChu
         datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     ChiTietDonThuoc {
@@ -156,10 +167,10 @@ erDiagram
         int HoaDonId PK
         nvarchar MaHoaDon UK
         datetime2 NgayLap
-        int KhachHangId FK
-        int DonThuocId FK
-        int NguoiLapId FK
-        tinyint PhuongThucThanhToan
+        int KhachHangId FK "NULL nếu khách vãng lai"
+        int DonThuocId FK "NULL nếu OTC"
+        int NguoiLapId FK "NOT NULL"
+        tinyint PhuongThucThanhToan "1=Cash,2=BankTransfer,3=Card"
         nvarchar MaChienLuocGiamGia "BR08 & BR12"
         decimal TamTinh
         decimal TienGiamGia
@@ -167,8 +178,11 @@ erDiagram
         int DiemTichLuyCong
         tinyint TrangThai "1=Draft,2=Completed,3=Cancelled"
         nvarchar LyDoHuy
-        int NguoiHuyId FK "BR09 Admin"
+        int NguoiHuyId FK "NULL - BR09 Admin"
         datetime2 NgayHuy
+        nvarchar GhiChu
+        datetime2 CreatedAt
+        datetime2 UpdatedAt
     }
 
     ChiTietHoaDon {
@@ -181,27 +195,33 @@ erDiagram
         decimal DonGiaVonLichSu "Snapshot vốn COGS"
     }
 
-    %% Quan hệ phân hệ Kho (TV1 — F1.1, F1.2, F1.3)
-    NhomThuoc ||--o{ Thuoc : "phân loại (F1.1)"
-    NhaCungCap ||--o{ PhieuNhap : "cung cấp (F1.2)"
-    NguoiDung ||--o{ PhieuNhap : "lập phiếu"
-    PhieuNhap ||--|{ ChiTietPhieuNhap : "gồm chi tiết (n-n #1)"
-    Thuoc ||--o{ ChiTietPhieuNhap : "được nhập"
-    PhieuNhap ||--o{ LoThuoc : "sinh lô khi duyệt"
-    Thuoc ||--o{ LoThuoc : "quản lý theo lô FEFO"
-    NguoiDung ||--o{ PhieuXuatHuy : "lập / Admin duyệt (F1.3)"
-    PhieuXuatHuy ||--|{ ChiTietXuatHuy : "gồm chi tiết (n-n #2)"
-    LoThuoc ||--o{ ChiTietXuatHuy : "bị xuất hủy"
+    %% =========================================================================
+    %% ĐẦY ĐỦ 22 KHÓA NGOẠI (100% ON DELETE NO ACTION — KHỚP 01_CreateSchema_3NF.sql)
+    %% =========================================================================
 
-    %% Quan hệ phân hệ Bán thuốc & Liên phân hệ (TV2 — F2.1, F2.2, F2.3, F2.4)
-    KhachHang ||--o{ DonThuoc : "sở hữu đơn Rx (F2.1)"
-    NguoiDung ||--o{ DonThuoc : "tiếp nhận đơn"
-    DonThuoc ||--|{ ChiTietDonThuoc : "kê chi tiết (n-n #3)"
-    Thuoc ||--o{ ChiTietDonThuoc : "FK #1 TV2->TV1"
+    %% 1. Phân hệ Kho thuốc (TV1 — 11 FK)
+    NhomThuoc ||--o{ Thuoc : "FK_Thuoc_NhomThuoc"
+    NhaCungCap ||--o{ PhieuNhap : "FK_PhieuNhap_NhaCungCap"
+    NguoiDung ||--o{ PhieuNhap : "FK_PhieuNhap_NguoiDung (Lập)"
+    PhieuNhap ||--|{ ChiTietPhieuNhap : "FK_CTPN_PhieuNhap (n-n #1)"
+    Thuoc ||--o{ ChiTietPhieuNhap : "FK_CTPN_Thuoc (n-n #1)"
+    Thuoc ||--o{ LoThuoc : "FK_LoThuoc_Thuoc"
+    PhieuNhap ||--o{ LoThuoc : "FK_LoThuoc_PhieuNhap"
+    NguoiDung ||--o{ PhieuXuatHuy : "FK_PhieuXuatHuy_NguoiLap (1..1)"
+    NguoiDung |o--o{ PhieuXuatHuy : "FK_PhieuXuatHuy_NguoiDuyet (0..1 Admin)"
+    PhieuXuatHuy ||--|{ ChiTietXuatHuy : "FK_CTXH_PhieuXuatHuy (n-n #2)"
+    LoThuoc ||--o{ ChiTietXuatHuy : "FK_CTXH_LoThuoc (n-n #2)"
 
-    KhachHang |o--o{ HoaDon : "mua hàng (F2.2)"
-    DonThuoc |o--o{ HoaDon : "cấp phát theo đơn"
-    NguoiDung ||--o{ HoaDon : "lập / Admin hủy"
-    HoaDon ||--|{ ChiTietHoaDon : "gồm chi tiết (n-n #4)"
-    Thuoc ||--o{ ChiTietHoaDon : "FK #2 TV2->TV1"
-    LoThuoc ||--o{ ChiTietHoaDon : "FK #3 TV2->TV1 (FEFO)"
+    %% 2. Phân hệ Bán thuốc & Liên phân hệ TV2 -> TV1 (11 FK, gồm 3 FK xuyên PH)
+    KhachHang ||--o{ DonThuoc : "FK_DonThuoc_KhachHang"
+    NguoiDung ||--o{ DonThuoc : "FK_DonThuoc_NguoiDung (Tiếp nhận)"
+    DonThuoc ||--|{ ChiTietDonThuoc : "FK_CTDT_DonThuoc (n-n #3)"
+    Thuoc ||--o{ ChiTietDonThuoc : "FK_CTDT_Thuoc (FK #1 TV2->TV1)"
+
+    KhachHang |o--o{ HoaDon : "FK_HoaDon_KhachHang (0..1)"
+    DonThuoc |o--o{ HoaDon : "FK_HoaDon_DonThuoc (0..1)"
+    NguoiDung ||--o{ HoaDon : "FK_HoaDon_NguoiLap (1..1)"
+    NguoiDung |o--o{ HoaDon : "FK_HoaDon_NguoiHuy (0..1 Admin)"
+    HoaDon ||--|{ ChiTietHoaDon : "FK_CTHD_HoaDon (n-n #4)"
+    Thuoc ||--o{ ChiTietHoaDon : "FK_CTHD_Thuoc (FK #2 TV2->TV1)"
+    LoThuoc ||--o{ ChiTietHoaDon : "FK_CTHD_LoThuoc (FK #3 TV2->TV1)"

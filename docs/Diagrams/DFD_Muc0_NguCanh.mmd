@@ -1,0 +1,34 @@
+flowchart LR
+    %% =========================================================================
+    %% SƠ ĐỒ LUỒNG DỮ LIỆU MỨC 0 — NGỮ CẢNH (DFD LEVEL 0 / CONTEXT DIAGRAM)
+    %% Chuẩn Slide 13 "Hướng dẫn XD HTTTQL" (GV. Trần Ngọc Thăng — SAMI HUST)
+    %% Ký hiệu: Hình chữ nhật = Đầu cuối (Tác nhân ngoài) | Hình tròn = Xử lý
+    %% =========================================================================
+
+    ADMIN["Chủ nhà thuốc<br/>(Admin)"]
+    KHO["Dược sĩ Kho<br/>(WarehouseManager)"]
+    DS["Dược sĩ Bán hàng<br/>(Pharmacist)"]
+    NCC["Nhà cung cấp<br/>(Đối tác ngoài)"]
+    KH["Khách hàng / Bệnh nhân<br/>(Đối tác ngoài)"]
+
+    SYS(("0.0<br/>HỆ THỐNG QUẢN LÝ<br/>NHÀ THUỐC GPP"))
+
+    ADMIN -->|"Thông tin tài khoản/RBAC,<br/>Lệnh duyệt xuất hủy, Lệnh hủy HĐ 24h"| SYS
+    SYS -->|"Báo cáo BC01–BC05 (Excel/PDF),<br/>Dự báo nhập hàng & Kịch bản xả kho"| ADMIN
+
+    KHO -->|"Danh mục Thuốc/NCC,<br/>Phiếu nhập kho, Đề xuất xuất hủy"| SYS
+    SYS -->|"Cảnh báo tồn tối thiểu & cận date,<br/>BC01 Tồn lô & BC02 Công nợ NCC"| KHO
+
+    DS -->|"Hồ sơ KH & dị ứng, Đơn thuốc Rx,<br/>Yêu cầu bán POS & tư vấn lâm sàng"| SYS
+    SYS -->|"Cảnh báo dị ứng chéo/tương tác BR11,<br/>Hóa đơn BM04, BC03 & BC04"| DS
+
+    NCC -->|"Hóa đơn giao hàng, Số lô, NSX, HSD, Giá nhập"| SYS
+    SYS -->|"Phiếu nhập kho BM01 & Đối soát công nợ NCC"| NCC
+
+    KH -->|"Thông tin cá nhân, Tiền sử dị ứng,<br/>Đơn thuốc bác sĩ BM03, Thanh toán"| SYS
+    SYS -->|"Hóa đơn bán lẻ BM04, Điểm/Hạng thành viên,<br/>Hướng dẫn an toàn dùng thuốc"| KH
+
+    classDef entity fill:#EFF6FF,stroke:#1D4ED8,stroke-width:2px,color:#1E3A8A
+    classDef process fill:#ECFDF5,stroke:#0F766E,stroke-width:3px,color:#064E3B
+    class ADMIN,KHO,DS,NCC,KH entity
+    class SYS process
