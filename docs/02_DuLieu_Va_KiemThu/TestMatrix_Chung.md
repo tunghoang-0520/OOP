@@ -51,3 +51,24 @@
 | **`IT06`** | ACID Rollback xuyên PH #2 (Lỗi lúc hủy) | `PharmacyCheckoutFacade.CancelInvoice` + Fault-Injection Repo | Tiêm lỗi khi trừ điểm KH sau khi TV1 đã hoàn tồn `LoThuoc` | Rollback 100%: `HoaDon` giữ `Completed`, tồn kho TV1 không bị cộng đúp | **DONE (PASS)** |
 | **`IT07`** | `BC05` Tổng hợp liên PH khớp tính tay | `ConsolidatedReportService.GetGrossProfitReport` | Seed DB `02_SeedData_120Plus.sql` (`01/09–01/12/2026`) | Khớp 100% `SeedData_ExpectedReports.md`: `DoanhThuThuc = 20_049_720m`, `COGS = 14_477_000m`, `ThietHai = 1_380_000m`, `LoiNhuanGop = 4_192_720m` | **DONE (PASS)** |
 | **`IT10`** | `3.3` RBAC 3 vai trò tầng Service (vượt UI) | `SalesService.CancelInvoice` & `PharmacyCheckoutFacade.CompleteSale` | `Pharmacist` gọi hủy HĐ; `WarehouseManager` gọi bán hàng; `Admin` gọi hợp lệ | `Pharmacist` & `WarehouseManager` bị chặn bằng `UnauthorizedAccessDomainException`; `Admin` PASS | **DONE (PASS)** |
+
+---
+
+## 3. LỘ TRÌNH CA KIỂM THỬ MỞ RỘNG THEO `BFD.pdf` (`UT25–UT32` & `IT11–IT14` — `PLANNED`)
+
+*(Chi tiết phân công triển khai xem tại [`PhanTich_BFD_Va_PhanCong_TV1_TV2.md`](../01_PhanTich_Va_PhanCong/PhanTich_BFD_Va_PhanCong_TV1_TV2.md).)*
+
+| TC ID | Phụ trách | Yêu cầu / BR | Đối tượng kiểm thử | Kỳ vọng kiểm chứng chính | Trạng thái |
+| :---: | :---: | :--- | :--- | :--- | :---: |
+| **`UT25`** | `[TV1]` | `BR13` (Biên số tiền trả nợ) | `PhieuThanhToanCongNo` & `SupplierDebtPaymentService` | Chặn trả `<= 0` hoặc `> CongNoHienTai`; trả hợp lệ giảm đúng công nợ NCC | **PLANNED** |
+| **`UT26`** | `[TV1]` | `BR13` (Hủy phiếu trả nợ ≤ 24h) | `SupplierDebtPaymentService.CancelPayment` | Chỉ `Admin` hủy trong 24h & cộng hoàn lại công nợ; hủy lần 2 ném `InvalidStateTransitionException` | **PLANNED** |
+| **`UT27`** | `[TV1]` | `3.2` Quét lô hết hạn | `InventoryBatchService.MarkExpiredBatches` | Chuyển đúng lô `Active` có `HanSuDung <= referenceDate` sang `Expired` | **PLANNED** |
+| **`UT28`** | `[TV1]` | `4.4` Cross-Module LSP | `DocumentAuditEngine.GenerateAuditSummary` | Nhận thêm `PhieuThanhToanCongNo` (TV1) & `PhieuDoiTra` (TV2) không `cast` | **PLANNED** |
+| **`UT29`** | `[TV2]` | `BR14` (Biên ngày & trần KM) | `KhuyenMai.CalculateDiscount` | Ngoài khoảng `[NgayBatDau, NgayKetThuc]` hoặc dưới `DonToiThieu` trả `0m`; không vượt `GiamToiDa` | **PLANNED** |
+| **`UT30`** | `[TV2]` | `2.4` Cầu nối KM vào Strategy | `CatalogPromotionDiscountStrategy` | Tương thích `DiscountStrategyResolver` và tính chính xác bằng `decimal` | **PLANNED** |
+| **`UT31`** | `[TV2]` | `BR15` (Hạn 7 ngày & SL trả) | `PhieuDoiTra` | HĐ chưa `Completed`, quá 7 ngày, hoặc `SLTra > SLMua - SLDaTra` đều bị chặn | **PLANNED** |
+| **`UT32`** | `[TV2]` | `4.3` + **Mock TV1** Đổi trả | `ReturnExchangeService` (Mock `IInventoryService`) | `CoHoanKho = true` gọi `RestoreBatchStock` 1 lần; `CoHoanKho = false` không hoàn kho; lỗi thì `Rollback` | **PLANNED** |
+| **`IT11`** | `[TV1]` | `3.4` ACID Thanh toán công nợ | `SupplierDebtPaymentService` trên SQL Server | Thanh toán thành công giảm `NhaCungCap.CongNoHienTai`; tiêm lỗi Rollback sạch 100% | **PLANNED** |
+| **`IT12`** | `[TV1]` | `5.3` Báo cáo `BC02` mới | `InventoryReportService.GetProcurementAndDebtReport` | Cột `TongDaThanhToanTrongKy` khớp tổng phiếu chi công nợ hoàn tất | **PLANNED** |
+| **`IT13`** | `[TV2]` | `4.3` ACID Đổi trả liên PH | `ReturnExchangeService` trên SQL Server | Hoàn tồn đúng `LoThuoc` TV1 + trừ điểm KH; tiêm lỗi Rollback sạch 100% | **PLANNED** |
+| **`IT14`** | `[TV2]` | `5.1` Đối chiếu `BC05` sau đổi trả | `ConsolidatedReportService.GetGrossProfitReport` | Doanh thu thuần & lợi nhuận gộp `BC05` trừ chính xác khoản hoàn đổi trả | **PLANNED** |

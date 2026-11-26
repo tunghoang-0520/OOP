@@ -1,7 +1,7 @@
 # Hệ Thống Quản Lý Nhà Thuốc Chuẩn GPP (`PharmacyManagement`)
 
 > **Đồ án Lập trình Hướng đối tượng (OOP) — 3-Layer + Modular Monolith (.NET 8 WinForms & SQL Server)**  
-> **Trạng thái nhánh `main`**: Build **0 Warning / 0 Error** · Kiểm thử tự động **41/41 PASS** (`31` Unit + `10` Integration) · CSDL chuẩn **3NF (14 bảng)** & **178 dòng dữ liệu mẫu (`BC01–BC05`)** · **9 sơ đồ Mermaid** đồng bộ 100% với mã nguồn (`0% Drift`).
+> **Trạng thái nhánh `main`**: Build **0 Warning / 0 Error** · Kiểm thử tự động **45/45 PASS** (`35` Unit + `10` Integration) · CSDL chuẩn **3NF (14 bảng)** & **178 dòng dữ liệu mẫu (`BC01–BC05`)** · Sơ đồ BFD & phân công TV1/TV2 chuẩn hóa tại [`docs/`](docs/README.md).
 
 ---
 
@@ -62,15 +62,15 @@ Tất cả tài khoản trong [`02_SeedData_120Plus.sql`](Database/02_SeedData_1
 
 ---
 
-## 4. Kiểm thử Tự động (41/41 Tests PASS)
+## 4. Kiểm thử Tự động (45/45 Tests PASS)
 
 Toàn bộ danh sách ca kiểm thử được đối chiếu tại [`docs/02_DuLieu_Va_KiemThu/TestMatrix_Chung.md`](docs/02_DuLieu_Va_KiemThu/TestMatrix_Chung.md):
 
 | Bộ kiểm thử | Số lượng | Lệnh chạy | Đặc tả |
 | :--- | :---: | :--- | :--- |
-| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **31 / 31** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock), kiểm tra FEFO `BR03`, Entity invariants, đơn Rx `BR05`, hủy hóa đơn `BR06`, Strategy, Facade, Factory Method |
+| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **35 / 35** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock), kiểm tra FEFO `BR03`, Entity invariants, đơn Rx `BR05–BR06`, an toàn lâm sàng `BR07+/BR11`, dự báo `DaysOfSupply`, Strategy `BR12`, Facade, Factory Method |
 | **Integration Tests** ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) | **10 / 10** | `dotnet test .\tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --configuration Release` | Chạy trên SQL Server thực: `IUnitOfWork` ACID Rollback (Fault Injection), duyệt nhập/xuất hủy `BR02`/`BR04`, khóa mềm RBAC `BR01`, đối chiếu báo cáo `BC01–BC05` |
-| **Toàn bộ Solution** | **41 / 41** | `dotnet test PharmacyManagement.sln --configuration Release` | Chạy gộp cả Unit + Integration Tests |
+| **Toàn bộ Solution** | **45 / 45** | `dotnet test PharmacyManagement.sln --configuration Release` | Chạy gộp cả Unit + Integration Tests |
 
 > Lưu ý: Integration Tests cần SQL Server đang chạy và đã khởi tạo DB bằng `Database\ResetDatabase.ps1` (mặc định đọc cấu hình hoặc biến môi trường kết nối tương ứng).
 
@@ -97,17 +97,19 @@ PharmacyManagement/
 │   └── ResetDatabase.ps1               # Script tạo mới / reset DB tự động
 ├── docs/                               # Hồ sơ Phân tích, Thiết kế, Kiểm thử & Bảo vệ
 │   ├── README.md                       # Mục lục trung tâm (Docs Hub — đọc bắt đầu tại đây)
-│   ├── 01_PhanTich_Va_PhanCong/        # Phân tích 4W+1H, phân công TV1/TV2, CSV checklist
-│   ├── 02_DuLieu_Va_KiemThu/           # Đối chiếu Seed BC01–BC05, Test Matrix, Mutation Log, UML Audit
-│   ├── 03_BaoCao_Va_BaoVe/             # Phiếu tự kê khai nhóm, Báo cáo/Slide & Kịch bản Demo/Vấn đáp
-│   └── Diagrams/                       # 9 sơ đồ Mermaid chuẩn UML/BFD/Sequence/State
+│   ├── huongdanchamdiem.pdf            # Rubric & hướng dẫn chấm điểm MI4090
+│   ├── phieudanhgia.pdf                # Phiếu đánh giá cuối kỳ nhóm 02 người
+│   ├── 01_PhanTich_Va_PhanCong/        # Đối chiếu BFD.pdf, Phân công 50/50 TV1/TV2, Khảo sát, Nghiệp vụ & TK CSDL/GD
+│   ├── 02_DuLieu_Va_KiemThu/           # Đối chiếu Seed BC01–BC05, Test Matrix (45/45 PASS), Mutation Log
+│   ├── 03_BaoCao_Va_BaoVe/             # Phiếu tự kê khai nhóm & Hướng dẫn Demo/Vấn đáp 6/6 Live Probes
+│   └── Diagrams/                       # Sơ đồ BFD.pdf & tệp nguồn diagram.drawio
 ├── src/                                # Mã nguồn 3-Layer + Modular Monolith
 │   ├── Pharmacy.Shared/
 │   ├── Pharmacy.Infrastructure/
 │   ├── Pharmacy.Inventory/
 │   ├── Pharmacy.Sales/
 │   └── Pharmacy.WinForms/
-└── tests/                              # Kiểm thử tự động NUnit/xUnit (41/41 PASS)
+└── tests/                              # Kiểm thử tự động xUnit (45/45 PASS)
     ├── Pharmacy.UnitTests/
     └── Pharmacy.IntegrationTests/
 ```

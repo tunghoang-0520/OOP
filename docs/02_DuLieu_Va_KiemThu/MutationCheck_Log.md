@@ -18,7 +18,8 @@
 ## 2. XÁC NHẬN SAU HOÀN NGUYÊN
 
 - `git diff -- src/`: **rỗng (`0` ký tự thay đổi trong mã nguồn sản phẩm)**.
-- Chạy lại toàn bộ `dotnet test PharmacyManagement.sln --configuration Release`:
-  - `Pharmacy.UnitTests`: **21 / 21 PASS** (`0` Failed, `0` Skipped) — `491 ms` (Headless, không cần SQL Server).
-  - `Pharmacy.IntegrationTests`: **5 / 5 PASS** (`0` Failed, `0` Skipped) — `26 s` (chạy trên `.\SQLEXPRESS` với `ResetDatabase.ps1`).
-- **Tổng TV1 tự động**: **26 / 26 PASS (`100%`)** covering đủ `UT01–UT10` và `IT01/03/05/08/09`.
+- Kết quả tại thời điểm lập biên bản trên nhánh `feat/tv1-tests` (phần TV1):
+  - `Pharmacy.UnitTests` (phần TV1): **21 / 21 PASS** (`0` Failed, `0` Skipped) — `491 ms` (Headless, không cần SQL Server).
+  - `Pharmacy.IntegrationTests` (phần TV1): **5 / 5 PASS** (`0` Failed, `0` Skipped) — `26 s` (chạy trên `.\SQLEXPRESS` với `ResetDatabase.ps1`).
+  - **Tổng TV1 tự động**: **26 / 26 PASS (`100%`)** covering đủ `UT01–UT10` và `IT01/03/05/08/09`.
+- Trạng thái tổng hợp toàn Solution trên nhánh `main` hiện tại: **45 / 45 PASS (`100%`)** gồm **35** Unit Tests (`UT01–UT24`) + **10** Integration Tests (`IT01–IT10`).

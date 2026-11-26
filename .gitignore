@@ -60,6 +60,9 @@ Desktop.ini
 *.tmp
 *.temp
 ~$*
+*.drawio.bkp
+.$*.bkp
+.$*
 
 ## Local AI agent rules & scratch files (không đẩy lên GitHub)
 GEMINI.md

@@ -14,9 +14,10 @@
 | **Thực thể Trừu tượng** *(Abstract / Event)* | **5** | `NhomThuoc`, `PhieuNhap`, `PhieuXuatHuy`, `DonThuoc`, `HoaDon` | Phân loại quản trị và các chứng từ giao dịch phát sinh theo thời gian. |
 | **Liên kết `n–n` có thuộc tính** *(Tách thành 4 bảng phụ ở Bước III)* | **4** | `ChiTietPhieuNhap`, `ChiTietXuatHuy`, `ChiTietDonThuoc`, `ChiTietHoaDon` | Lưu chi tiết số lượng, liều dùng, số lô và **snapshot giá bán / giá vốn lịch sử** tại thời điểm giao dịch. |
 
-> **Sơ đồ đối chiếu 2 bước**:
-> - Bước II.2 (Phân tích — Slide 12): [`docs/Diagrams/ERD_KhaiNiem_Conceptual.mmd`](../Diagrams/ERD_KhaiNiem_Conceptual.mmd) (10 thực thể + 4 liên kết `n–n` kèm thuộc tính).
-> - Bước III (Thiết kế CSDL — Slide 16–17): [`docs/Diagrams/ERD_TongHop.mmd`](../Diagrams/ERD_TongHop.mmd) (14 bảng quan hệ 3NF, **22 khóa ngoại** — khớp 100% từng cột và từng FK trong [`Database/01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql)).
+> **Sơ đồ & Lược đồ đối chiếu**:
+> - Sơ đồ BFD & nguồn Draw.io: [`docs/Diagrams/BFD.pdf`](../Diagrams/BFD.pdf) · [`docs/Diagrams/diagram.drawio`](../Diagrams/diagram.drawio).
+> - Lược đồ quan hệ 14 bảng 3NF, **22 khóa ngoại**: [`Database/01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql).
+> - Lộ trình mở rộng từ `14 → 18` bảng (thêm `PhieuThanhToanCongNo`, `KhuyenMai`, `PhieuDoiTra`, `ChiTietDoiTra`) để phủ 18/18 chức năng `BFD.pdf`: xem [`PhanTich_BFD_Va_PhanCong_TV1_TV2.md`](PhanTich_BFD_Va_PhanCong_TV1_TV2.md).
 
 ### 1.2. Thẩm định Chuẩn hóa 3NF & Giải trình 04 Điểm Đánh đổi Có Kiểm soát (Slide 17)
 Toàn bộ 14 bảng đạt chuẩn **1NF → 2NF → 3NF** (mọi bảng có khóa chính `INT IDENTITY(1,1)`, khóa nghiệp vụ `UNIQUE`, mọi FK dùng `ON DELETE NO ACTION` chống xóa dây chuyền mất lịch sử, 28 Non-Clustered Indexes cho FEFO & Báo cáo). Đồng thời hệ thống chủ đích áp dụng **4 điểm thiết kế tối ưu có ràng buộc bảo toàn** (thường được hỏi trong vấn đáp CSDL):
@@ -64,8 +65,8 @@ Toàn bộ 13 Form sử dụng thống nhất `UITheme` (`#0F766E`, `Segoe UI 9.
 | 12 | `frm_bc_TonKhoCanDate` | `F1.5.1` | Admin | Báo cáo 2 Tab (`BC01`, `BC02`) + Xuất Excel/PDF | `Thuoc`, `LoThuoc`, `NhaCungCap`, `PhieuNhap` |
 | 13 | `frm_bc_DoanhThuLoiNhuan` | `F1.5.2` | User/Admin | Báo cáo 3 Tab (`BC03–BC05`) + KPI + Excel/PDF | Toàn bộ 14 bảng (CTE + JOIN) |
 
-### 2.3. Tổng hợp 09 Biểu mẫu & Báo cáo (60% Admin / 40% User — Slide 15)
-- **4 Biểu mẫu chứng từ gốc**: `BM01` Phiếu nhập kho, `BM02` Biên bản xuất hủy ([`PhanTich_TV1_KhoNhapHuy.md`](PhanTich_TV1_KhoNhapHuy.md)); `BM03` Đơn thuốc Rx, `BM04` Hóa đơn bán lẻ ([`PhanTich_TV2_BanThuoc_Rx.md`](PhanTich_TV2_BanThuoc_Rx.md)).
+### 2.3. Tổng hợp Biểu mẫu & Báo cáo (60% Admin / 40% User — Slide 15)
+- **4 Biểu mẫu chứng từ gốc**: `BM01` Phiếu nhập kho, `BM02` Biên bản xuất hủy, `BM03` Đơn thuốc Rx, `BM04` Hóa đơn bán lẻ (chi tiết tại [`PhanTich_NghiepVu_Va_BieuMau.md`](PhanTich_NghiepVu_Va_BieuMau.md)). *(Lộ trình mở rộng theo [`BFD.pdf`](../Diagrams/BFD.pdf) bổ sung `BM05` Phiếu thanh toán công nợ & `BM06` Phiếu đổi trả, cùng 4 Form mới `frm_dm_KhuyenMai`, `frm_nv_QuanLyLoThuoc`, `frm_nv_ThanhToanCongNo`, `frm_nv_DoiTraThuoc`.)*
 - **5 Báo cáo thống kê (Excel `.xlsx` via ClosedXML & PDF `.pdf` via QuestPDF Unicode)**: `BC01` Tồn kho theo lô & cận date, `BC02` Nhập hàng & công nợ NCC, `BC03` Doanh thu ca/OTC-Rx, `BC04` Khách hàng & Đơn Rx, `BC05` Tổng hợp Nhập–Xuất–Tồn & Lợi nhuận gộp TV1↔TV2 (đối chứng số liệu tại [`SeedData_ExpectedReports.md`](../02_DuLieu_Va_KiemThu/SeedData_ExpectedReports.md)).
 
 ---
