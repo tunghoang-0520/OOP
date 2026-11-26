@@ -35,7 +35,7 @@ classDiagram
         +string? Email
         +string? DiaChi
         +bool IsActive
-        +UpdateContactInfo(...) void
+        +UpdateContactInfo(string hoTen, string? soDienThoai, string? email, string? diaChi, DateTime? now) void
         +Deactivate(DateTime? now) void
         +Activate(DateTime? now) void
         +GetDisplayProfile()* string
@@ -61,12 +61,18 @@ classDiagram
         +string TenDangNhap
         +string MatKhauHash
         +UserRole VaiTro
-        +VerifyPassword(string plainPassword, IPasswordHasher hasher) bool
-        +ChangePassword(...) void
+        +CreateWithPlainPassword(...)$ NguoiDung
+        +VerifyPassword(string plainPassword, IPasswordHasher passwordHasher) bool
+        +EnsureAccountActive() void
+        +ChangePassword(string currentPlainPassword, string newPlainPassword, IPasswordHasher passwordHasher, DateTime? now) void
+        +ResetPassword(string newPlainPassword, IPasswordHasher passwordHasher, DateTime? now) void
         +LockAccount(DateTime? now) void
         +UnlockAccount(DateTime? now) void
         +ChangeRole(UserRole newRole, DateTime? now) void
+        +HasRole(UserRole role) bool
+        +HasAnyRole(UserRole[] roles) bool
         +GetDisplayProfile() string
+        +GetContactSummary() string
     }
 
     class PharmacyDomainException {
@@ -96,18 +102,36 @@ classDiagram
 
     class RoleGuard {
         <<static>>
-        +RequireAuthenticated(ICurrentUserContext context) void
-        +RequireRoles(ICurrentUserContext context, UserRole[] allowedRoles) void
-        +RequireAuthenticatedUserId(ICurrentUserContext context) int
-        +HasAnyRole(ICurrentUserContext context, UserRole[] allowedRoles) bool
+        +RequireAuthenticated(ICurrentUserContext context)$ void
+        +RequireRoles(ICurrentUserContext context, UserRole[] allowedRoles)$ void
+        +RequireAuthenticatedUserId(ICurrentUserContext context)$ int
+        +HasAnyRole(ICurrentUserContext context, UserRole[] allowedRoles)$ bool
     }
 
     class ICurrentUserContext {
         <<interface>>
         +int? UserId
         +string? Username
+        +string? FullName
         +UserRole? Role
         +bool IsAuthenticated
+        +SetCurrentUser(int userId, string username, string fullName, UserRole role) void
+        +Clear() void
+    }
+
+    class CurrentUserContext {
+        -object _syncRoot
+        -int? _userId
+        -string? _username
+        -string? _fullName
+        -UserRole? _role
+        +int? UserId
+        +string? Username
+        +string? FullName
+        +UserRole? Role
+        +bool IsAuthenticated
+        +SetCurrentUser(int userId, string username, string fullName, UserRole role) void
+        +Clear() void
     }
 
     class IPasswordHasher {
@@ -156,11 +180,13 @@ classDiagram
         +Handle(TEvent domainEvent) void
     }
 
-    %% Inheritance Shared
+    %% Inheritance & Realization Shared
     BaseEntity <|-- BaseDocument
     BaseEntity <|-- PersonBase
     BaseEntity <|-- Thuoc
     PersonBase <|-- NguoiDung
+    ICurrentUserContext <|.. CurrentUserContext : Realization
+    NguoiDung ..> IPasswordHasher : Dependency
     PharmacyDomainException <|-- ValidationDomainException
     PharmacyDomainException <|-- BusinessRuleException
     PharmacyDomainException <|-- InvalidStateTransitionException
@@ -357,29 +383,53 @@ classDiagram
     ReportExporterFactory o-- IReportExporter : Aggregation
 
     %% =========================================================================
-    %% 3. PHARMACY.SALES (TV2 — ĐÃ ĐỒNG BỘ TỪ PR #2) — DOMAIN & STRATEGY
+    %% 3. PHARMACY.SALES (TV2 — 0% DRIFT: DOMAIN, REPOS, SERVICES & GoF)
     %% =========================================================================
     class KhachHang {
         +string MaKhachHang
+        +DateTime? NgaySinh
         +string? TienSuDiUng
         +int DiemTichLuy
         +CustomerTier HangThanhVien
-        +CheckAllergyConflict(string hoatChat, string tenThuoc) void
-        +AddLoyaltyPointsFromPurchase(decimal amount, DateTime? now) int
+        +CalculateTier(int points)$ CustomerTier
+        +CalculatePointsFromAmount(decimal paidAmount)$ int
+        +EarnPoints(decimal paidAmount, DateTime? now) int
+        +DeductPoints(int points, DateTime? now) int
+        +GetAllergens() IReadOnlyList~string~
+        +HasAllergyConflict(string? activeIngredient) bool
+        +EnsureNoAllergyConflict(string? activeIngredient) void
+        +UpdateMedicalProfile(DateTime? ngaySinh, string? tienSuDiUng, DateTime? now) void
         +GetDisplayProfile() string
+        +GetContactSummary() string
     }
 
     class DonThuoc {
+        -List~ChiTietDonThuoc~ _chiTiet
         +string MaDonThuoc
         +int KhachHangId
+        +string BacSiKeDon
+        +string CoSoYTe
+        +string ChanDoan
         +DateTime NgayKeDon
         +DateTime NgayHetHanDon
         +PrescriptionStatus TrangThaiDon
         +IReadOnlyList~ChiTietDonThuoc~ ChiTiet
-        +MarkFulfilled(DateTime? now) void
+        +string DocumentTypeCode
+        +AddPrescribedDrug(int thuocId, int soLuongKe, string lieuDung, string? ghiChuCachDung, DateTime? now) ChiTietDonThuoc
+        +RemovePrescribedDrug(int thuocId, DateTime? now) void
+        +UpdatePrescriptionInfo(...) void
+        +LoadExistingLineItem(ChiTietDonThuoc item) void
+        +IsExpired(DateTime asOfDate) bool
+        +IsValidForDispensing(DateTime asOfDate) bool
+        +EnsureValidForDispensing(DateTime asOfDate) void
+        +ValidateMatchesSaleItems(IReadOnlyDictionary~int,int~ rxSaleQuantitiesByDrug, DateTime asOfDate) void
+        +MarkFulfilled(DateTime asOfDate, DateTime? now) void
+        +MarkExpired(DateTime? now) void
+        +Cancel(string? reason, DateTime? now) void
         +CalculateTotalAmount() decimal
         +ValidateBusinessInvariants() void
         +GetLedgerSummary() DocumentLedgerSummary
+        -EnsurePending(string actionName) void
     }
 
     class ChiTietDonThuoc {
@@ -387,22 +437,44 @@ classDiagram
         +int ThuocId
         +int SoLuongKe
         +string LieuDung
+        +string? GhiChuCachDung
+        +UpdatePrescriptionLine(int soLuongKe, string lieuDung, string? ghiChuCachDung, DateTime? now) void
+        +AttachToPrescription(int donThuocId) void
+        +CanDispenseQuantity(int requestedQuantity) bool
     }
 
     class HoaDon {
+        -List~ChiTietHoaDon~ _chiTiet
         +string MaHoaDon
         +int? KhachHangId
         +int? DonThuocId
+        +PaymentMethod PhuongThucThanhToan
+        +string MaChienLuocGiamGia
         +decimal TamTinh
         +decimal TienGiamGia
         +decimal TongThanhToan
+        +int DiemTichLuyCong
+        +string? LyDoHuy
+        +int? NguoiHuyId
+        +DateTime? NgayHuy
         +IReadOnlyList~ChiTietHoaDon~ ChiTiet
-        +ApplyDiscount(string strategyCode, decimal discountAmount, DateTime? now) void
-        +Complete(DateTime? now) void
-        +Cancel(int nguoiHuyId, string reason, DateTime? now) void
+        +string DocumentTypeCode
+        +AddLineItem(int thuocId, int loThuocId, int soLuong, decimal donGiaBanLichSu, decimal donGiaVonLichSu, DateTime? now) ChiTietHoaDon
+        +RemoveLineItem(int loThuocId, DateTime? now) void
+        +LoadExistingLineItem(ChiTietHoaDon item) void
+        +AssignCustomer(int? khachHangId, DateTime? now) void
+        +AttachPrescription(int donThuocId, DateTime? now) void
+        +ChangePaymentMethod(PaymentMethod paymentMethod, DateTime? now) void
+        +ApplyDiscountAmount(decimal discountAmount, string strategyCode, DateTime? now) void
+        +ApplyDiscount(IDiscountStrategy strategy, KhachHang? customer, DateTime? now) decimal
+        +Complete(int awardedPoints, DateTime? now) void
+        +Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason) void
+        +CalculateTotalCostOfGoods() decimal
+        +CalculateGrossProfit() decimal
         +CalculateTotalAmount() decimal
         +ValidateBusinessInvariants() void
         +GetLedgerSummary() DocumentLedgerSummary
+        -RecalculateFinancials() void
     }
 
     class ChiTietHoaDon {
@@ -413,6 +485,56 @@ classDiagram
         +decimal DonGiaBanLichSu
         +decimal DonGiaVonLichSu
         +decimal ThanhTien
+        +decimal TongGiaVon
+        +CalculateGrossProfit() decimal
+        +AttachToInvoice(int hoaDonId) void
+    }
+
+    class INguoiDungRepository {
+        <<interface>>
+        +GetById(int nguoiDungId, IUnitOfWork? uow) NguoiDung?
+        +GetByUsername(string tenDangNhap, IUnitOfWork? uow) NguoiDung?
+        +GetByCode(string maNguoiDung, IUnitOfWork? uow) NguoiDung?
+        +Search(string? keyword, UserRole? vaiTro, bool? isActive, IUnitOfWork? uow) IReadOnlyList~NguoiDung~
+        +Insert(NguoiDung user, IUnitOfWork? uow) int
+        +Update(NguoiDung user, IUnitOfWork? uow) void
+    }
+
+    class IKhachHangRepository {
+        <<interface>>
+        +GetById(int khachHangId, IUnitOfWork? uow) KhachHang?
+        +GetByCode(string maKhachHang, IUnitOfWork? uow) KhachHang?
+        +GetByPhone(string soDienThoai, IUnitOfWork? uow) KhachHang?
+        +Search(string? keyword, CustomerTier? hangThanhVien, bool? isActive, IUnitOfWork? uow) IReadOnlyList~KhachHang~
+        +Insert(KhachHang customer, IUnitOfWork? uow) int
+        +Update(KhachHang customer, IUnitOfWork? uow) void
+        +UpdateLoyalty(int khachHangId, int diemTichLuy, CustomerTier hangThanhVien, DateTime updatedAt, IUnitOfWork? uow) void
+    }
+
+    class IDonThuocRepository {
+        <<interface>>
+        +GetById(int donThuocId, IUnitOfWork? uow) DonThuoc?
+        +GetByCode(string maDonThuoc, IUnitOfWork? uow) DonThuoc?
+        +Search(...) IReadOnlyList~DonThuoc~
+        +Insert(DonThuoc prescription, IUnitOfWork? uow) int
+        +Update(DonThuoc prescription, IUnitOfWork? uow) void
+        +UpdateStatus(int donThuocId, PrescriptionStatus trangThai, string? ghiChu, DateTime updatedAt, IUnitOfWork? uow) void
+    }
+
+    class IHoaDonRepository {
+        <<interface>>
+        +GetById(int hoaDonId, IUnitOfWork? uow) HoaDon?
+        +GetByCode(string maHoaDon, IUnitOfWork? uow) HoaDon?
+        +Search(...) IReadOnlyList~HoaDon~
+        +Insert(HoaDon invoice, IUnitOfWork? uow) int
+        +UpdateStatusAndCancellation(HoaDon invoice, IUnitOfWork? uow) void
+    }
+
+    class IConsolidatedReportRepository {
+        <<interface>>
+        +GetRevenueReport(DateTime fromDate, DateTime toDate, int? nguoiLapId, bool? isPrescriptionOnly, IUnitOfWork? uow) IReadOnlyList~RevenueReportRow~
+        +GetCustomerPrescriptionReport(...) IReadOnlyList~CustomerPrescriptionReportRow~
+        +GetConsolidatedProfitReport(DateTime fromDate, DateTime toDate, IUnitOfWork? uow) ConsolidatedProfitSummaryDto
     }
 
     class IDiscountStrategy {
@@ -421,14 +543,131 @@ classDiagram
         +string DisplayName
         +CalculateDiscount(HoaDon invoice, KhachHang? customer) decimal
     }
-    class NoDiscountStrategy
-    class MemberTierDiscountStrategy
-    class BulkOrderDiscountStrategy
+    class NoDiscountStrategy {
+        +string Code
+        +string DisplayName
+        +CalculateDiscount(HoaDon invoice, KhachHang? customer) decimal
+    }
+    class MemberTierDiscountStrategy {
+        +string Code
+        +string DisplayName
+        +CalculateDiscount(HoaDon invoice, KhachHang? customer) decimal
+        -GetRateForTier(CustomerTier tier)$ decimal
+    }
+    class BulkOrderDiscountStrategy {
+        +string Code
+        +string DisplayName
+        +CalculateDiscount(HoaDon invoice, KhachHang? customer) decimal
+    }
     class DiscountStrategyResolver {
-        +Resolve(string? strategyCode) IDiscountStrategy
+        -Dictionary~string,IDiscountStrategy~ _strategiesByCode
+        -IReadOnlyList~IDiscountStrategy~ _orderedStrategies
         +GetAllStrategies() IReadOnlyList~IDiscountStrategy~
+        +Resolve(string? code) IDiscountStrategy
+        +TryResolve(string? code, out IDiscountStrategy? strategy) bool
     }
 
+    class PharmacyEventBus {
+        -object _syncRoot
+        -Dictionary~Type,List~ _subscribers
+        +Subscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
+        +Unsubscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
+        +Publish~TEvent~(TEvent domainEvent) void
+        +GetSubscriberCount~TEvent~() int
+    }
+
+    class DashboardMetricsObserver {
+        -IPharmacyEventBus _eventBus
+        +Attach() void
+        +Detach() void
+        +Handle(InvoiceCompletedEvent domainEvent) void
+        +Handle(InvoiceCancelledEvent domainEvent) void
+        +GetSnapshot() DashboardMetricsSnapshot
+        +ResetSessionMetrics() void
+        +Dispose() void
+    }
+
+    class PharmacyCheckoutFacade {
+        -IInventoryService _inventoryService
+        -IInventoryQueryService _inventoryQueryService
+        -IHoaDonRepository _hoaDonRepo
+        -IDonThuocRepository _donThuocRepo
+        -IKhachHangRepository _khachHangRepo
+        -DiscountStrategyResolver _discountStrategyResolver
+        -IUnitOfWork _uow
+        -IPharmacyEventBus _eventBus
+        -ICurrentUserContext _userContext
+        +CompleteSale(CompleteSaleRequest request) CompleteSaleResult
+        +CancelInvoice(int hoaDonId, string reason, DateTime? cancelTime) HoaDon
+    }
+
+    class AuthUserService {
+        -INguoiDungRepository _userRepo
+        -IPasswordHasher _passwordHasher
+        -ICurrentUserContext _userContext
+        +Login(string username, string plainPassword) NguoiDung
+        +Logout() void
+        +ChangeOwnPassword(string currentPlainPassword, string newPlainPassword) void
+        +SearchUsers(...) IReadOnlyList~NguoiDung~
+        +GetUserById(int userId) NguoiDung
+        +CreateUser(...) NguoiDung
+        +UpdateUser(...) NguoiDung
+        +ResetUserPassword(int userId, string newPlainPassword) void
+        +LockUser(int userId) NguoiDung
+        +UnlockUser(int userId) NguoiDung
+    }
+
+    class CustomerService {
+        -IKhachHangRepository _khachHangRepo
+        -ICurrentUserContext _userContext
+        +GetById(int khachHangId) KhachHang?
+        +GetByPhone(string phone) KhachHang?
+        +Search(...) IReadOnlyList~KhachHang~
+        +CreateCustomer(...) KhachHang
+        +UpdateCustomer(...) KhachHang
+        +SetCustomerActive(int khachHangId, bool isActive) KhachHang
+        +EnsureNoAllergyConflict(int khachHangId, string activeIngredient) void
+    }
+
+    class PrescriptionService {
+        -IDonThuocRepository _donThuocRepo
+        -IKhachHangRepository _khachHangRepo
+        -IInventoryQueryService _inventoryQueryService
+        -ICurrentUserContext _userContext
+        +GetById(int donThuocId) DonThuoc?
+        +Search(...) IReadOnlyList~DonThuoc~
+        +GetValidPendingForCustomer(int khachHangId, DateTime? asOfDate) IReadOnlyList~DonThuoc~
+        +CreatePrescription(...) DonThuoc
+        +CancelPrescription(int donThuocId, string reason) DonThuoc
+        +MarkExpiredIfOverdue(int donThuocId, DateTime? asOfDate) DonThuoc
+    }
+
+    class SalesService {
+        -IHoaDonRepository _hoaDonRepo
+        -IKhachHangRepository _khachHangRepo
+        -DiscountStrategyResolver _discountStrategyResolver
+        -PharmacyCheckoutFacade _checkoutFacade
+        -ICurrentUserContext _userContext
+        +GetById(int hoaDonId) HoaDon?
+        +GetByCode(string maHoaDon) HoaDon?
+        +SearchInvoices(...) IReadOnlyList~HoaDon~
+        +GetAvailableDiscountStrategies() IReadOnlyList~IDiscountStrategy~
+        +PreviewDiscount(decimal subtotal, string? strategyCode, int? khachHangId) DiscountPreviewResult
+        +CancelInvoice(int hoaDonId, string reason, DateTime? cancelTime) HoaDon
+    }
+
+    class ConsolidatedReportService {
+        -IConsolidatedReportRepository _reportRepo
+        -ICurrentUserContext _userContext
+        +GetRevenueReport(DateTime fromDate, DateTime toDate, int? nguoiLapId, bool? isPrescriptionOnly) IReadOnlyList~RevenueReportRow~
+        +GetCustomerPrescriptionReport(...) IReadOnlyList~CustomerPrescriptionReportRow~
+        +GetGrossProfitReport(DateTime fromDate, DateTime toDate) ConsolidatedProfitSummaryDto
+        +BuildBc03ExportRequest(...) ReportExportRequest
+        +BuildBc04ExportRequest(...) ReportExportRequest
+        +BuildBc05ExportRequest(ConsolidatedProfitSummaryDto summary) ReportExportRequest
+    }
+
+    %% Inheritance, Composition, Realization, Aggregation, Association, Dependency TV2
     PersonBase <|-- KhachHang
     BaseDocument <|-- DonThuoc
     BaseDocument <|-- HoaDon
@@ -437,34 +676,90 @@ classDiagram
 
     DonThuoc "1" *-- "1..*" ChiTietDonThuoc : sở hữu (Composition)
     HoaDon "1" *-- "1..*" ChiTietHoaDon : sở hữu (Composition)
-    KhachHang "1" <-- "0..*" DonThuoc
-    KhachHang "0..1" <-- "0..*" HoaDon
+    KhachHang "1" <-- "0..*" DonThuoc : Association
+    KhachHang "0..1" <-- "0..*" HoaDon : Association
+    DonThuoc "0..1" <-- "0..*" HoaDon : Association
 
     IDiscountStrategy <|.. NoDiscountStrategy : Realization
     IDiscountStrategy <|.. MemberTierDiscountStrategy : Realization
     IDiscountStrategy <|.. BulkOrderDiscountStrategy : Realization
-    DiscountStrategyResolver o-- IDiscountStrategy : Aggregation
+    DiscountStrategyResolver "1" o-- "1..*" IDiscountStrategy : Aggregation
+    HoaDon ..> IDiscountStrategy : Dependency (Strategy)
+
+    IPharmacyEventBus <|.. PharmacyEventBus : Realization
+    PharmacyEventBus "1" o-- "0..*" IPharmacyEventObserver~TEvent~ : Aggregation
+    IPharmacyEventObserver~InvoiceCompletedEvent~ <|.. DashboardMetricsObserver : Realization
+    IPharmacyEventObserver~InvoiceCancelledEvent~ <|.. DashboardMetricsObserver : Realization
+    DashboardMetricsObserver --> IPharmacyEventBus
+
+    PharmacyCheckoutFacade --> IInventoryService : DIP cầu nối TV1
+    PharmacyCheckoutFacade --> IInventoryQueryService : DIP cầu nối TV1
+    PharmacyCheckoutFacade --> IHoaDonRepository
+    PharmacyCheckoutFacade --> IDonThuocRepository
+    PharmacyCheckoutFacade --> IKhachHangRepository
+    PharmacyCheckoutFacade --> DiscountStrategyResolver
+    PharmacyCheckoutFacade --> IUnitOfWork : ACID Transaction
+    PharmacyCheckoutFacade --> IPharmacyEventBus
+    PharmacyCheckoutFacade --> ICurrentUserContext
+    PharmacyCheckoutFacade ..> RoleGuard : Dependency RBAC
+
+    AuthUserService --> INguoiDungRepository
+    AuthUserService --> IPasswordHasher
+    AuthUserService --> ICurrentUserContext
+    AuthUserService ..> RoleGuard : Dependency RBAC
+
+    CustomerService --> IKhachHangRepository
+    CustomerService --> ICurrentUserContext
+    CustomerService ..> RoleGuard : Dependency RBAC
+
+    PrescriptionService --> IDonThuocRepository
+    PrescriptionService --> IKhachHangRepository
+    PrescriptionService --> IInventoryQueryService : DIP đọc thuốc TV1
+    PrescriptionService --> ICurrentUserContext
+    PrescriptionService ..> RoleGuard : Dependency RBAC
+
+    SalesService --> IHoaDonRepository
+    SalesService --> IKhachHangRepository
+    SalesService --> DiscountStrategyResolver
+    SalesService --> PharmacyCheckoutFacade
+    SalesService --> ICurrentUserContext
+    SalesService ..> RoleGuard : Dependency RBAC
+
+    ConsolidatedReportService --> IConsolidatedReportRepository
+    ConsolidatedReportService --> ICurrentUserContext
+    ConsolidatedReportService ..> RoleGuard : Dependency RBAC
 
     %% =========================================================================
-    %% 4. PHARMACY.INFRASTRUCTURE — DAL SQL, ACID UoW, EXPORTERS & SECURITY
+    %% 4. PHARMACY.INFRASTRUCTURE — DAL SQL (TV1 + TV2), UoW, EXPORTERS & SECURITY
     %% =========================================================================
     class AppConfigLoader {
         <<static>>
-        +Load(string? configFilePath) PharmacyAppConfig
+        +Load(string? configFilePath)$ PharmacyAppConfig
+        +GetConnectionString(string? configFilePath)$ string
+        +ResolveConfigFilePath(string? explicitPath)$ string
     }
     class SqlConnectionFactory {
+        +int CommandTimeoutSeconds
+        +FromAppConfig(string? configFilePath)$ SqlConnectionFactory
         +CreateConnection() SqlConnection
     }
     class SqlUnitOfWork {
+        +bool HasActiveTransaction
         +BeginTransaction() void
         +Commit() void
         +Rollback() void
+        +Dispose() void
     }
     class SqlThuocRepo
     class SqlLoThuocRepo
     class SqlPhieuNhapRepo
     class SqlPhieuXuatHuyRepo
     class SqlNhaCungCapRepo
+    class SqlNguoiDungRepository
+    class SqlKhachHangRepository
+    class SqlDonThuocRepository
+    class SqlHoaDonRepository
+    class SqlConsolidatedReportRepository
     class ExcelReportExporter
     class PdfReportExporter
     class Pbkdf2PasswordHasher
@@ -475,14 +770,24 @@ classDiagram
     IPhieuNhapRepo <|.. SqlPhieuNhapRepo : Realization
     IPhieuXuatHuyRepo <|.. SqlPhieuXuatHuyRepo : Realization
     INhaCungCapRepo <|.. SqlNhaCungCapRepo : Realization
+    INguoiDungRepository <|.. SqlNguoiDungRepository : Realization
+    IKhachHangRepository <|.. SqlKhachHangRepository : Realization
+    IDonThuocRepository <|.. SqlDonThuocRepository : Realization
+    IHoaDonRepository <|.. SqlHoaDonRepository : Realization
+    IConsolidatedReportRepository <|.. SqlConsolidatedReportRepository : Realization
     IReportExporter <|.. ExcelReportExporter : Realization
     IReportExporter <|.. PdfReportExporter : Realization
     IPasswordHasher <|.. Pbkdf2PasswordHasher : Realization
 
-    SqlConnectionFactory ..> AppConfigLoader
+    SqlConnectionFactory ..> AppConfigLoader : Dependency
     SqlUnitOfWork --> SqlConnectionFactory
     SqlThuocRepo --> SqlConnectionFactory
     SqlLoThuocRepo --> SqlConnectionFactory
     SqlPhieuNhapRepo --> SqlConnectionFactory
     SqlPhieuXuatHuyRepo --> SqlConnectionFactory
     SqlNhaCungCapRepo --> SqlConnectionFactory
+    SqlNguoiDungRepository --> SqlConnectionFactory
+    SqlKhachHangRepository --> SqlConnectionFactory
+    SqlDonThuocRepository --> SqlConnectionFactory
+    SqlHoaDonRepository --> SqlConnectionFactory
+    SqlConsolidatedReportRepository --> SqlConnectionFactory
