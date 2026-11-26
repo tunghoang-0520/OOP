@@ -19,7 +19,7 @@
 
 ## PROBE 2: THIẾT KẾ UML, CALL STACK BREAKPOINT & STATE GUARD
 
-- **Đối chiếu nhanh 3 lớp TV1 khớp UML** ([UML_ClassDiagram_Tong.mmd](Diagrams/UML_ClassDiagram_Tong.mmd)):
+- **Đối chiếu nhanh 3 lớp TV1 khớp UML** ([UML_ClassDiagram_Tong.mmd](../Diagrams/UML_ClassDiagram_Tong.mmd)):
   - `LoThuoc` (`DeductStock`, `RestoreStock`, `DisposeStock`), `PhieuNhap` (`AddLineItem`, `Approve`, `Cancel`), `ProcurementService` (`CreateDraft`, `ApproveImport`, `CancelImport`).
 - **Breakpoint Call Stack xuyên tầng khi duyệt nhập kho / trừ FEFO**:
   1. Đặt Breakpoint tại `SqlLoThuocRepo.Update(...)` (`src/Pharmacy.Infrastructure/Repositories/Inventory/SqlLoThuocRepo.cs`).
@@ -80,7 +80,7 @@
 - Quy trình luyện tập cặp đôi TV1 ↔ TV2:
   1. TV2 bí mật tiêm 1 lỗi nhỏ trong code TV1 (vd: đổi dấu `>=` → `>`, sai `OrderByDescending` trong `FefoAllocator`, hoặc bỏ kiểm tra `warningDays`).
   2. TV1 chạy `dotnet test PharmacyManagement.sln` để định vị chính xác ca test FAIL đỏ (`UT04`/`UT05`/`IT01`...).
-  3. Đặt Breakpoint đúng dòng hàm lỗi, đọc biến trên Locals/Watch, tìm Root Cause và sửa xanh lại `26/26 PASS` trong `≤ 3 phút`.
+  3. Đặt Breakpoint đúng dòng hàm lỗi, đọc biến trên Locals/Watch, tìm Root Cause và sửa xanh lại toàn bộ `41/41 PASS` (`31` Unit + `10` Integration) trong `≤ 3 phút`.
 
 ---
 

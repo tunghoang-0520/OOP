@@ -7,26 +7,26 @@
 ## 1. PHẦN ĐÓNG GÓP VÀO BÁO CÁO CHÍNH (ÁNH XẠ TIÊU CHÍ `1.1–5.3`)
 
 ### Chương 1 — Khảo sát & Phân tích nghiệp vụ Kho GPP (`1.1`, `3.1`)
-- **4W+1H quy trình kho nhà thuốc**: xem chi tiết tại [PhanTich_TV1_KhoNhapHuy.md](PhanTich_TV1_KhoNhapHuy.md).
+- **4W+1H quy trình kho nhà thuốc**: xem chi tiết tại [PhanTich_TV1_KhoNhapHuy.md](../01_PhanTich_Va_PhanCong/PhanTich_TV1_KhoNhapHuy.md).
 - **2 Biểu mẫu gốc & ánh xạ ngược**: *Phiếu nhập kho thuốc* và *Biên bản kiểm kê xuất hủy thuốc hết hạn*.
 - **3 Nhánh BFD (`F1.1–F1.3`) & 5 Use Cases (`UC01–UC05`)**: Danh mục Thuốc/NCC (`frm_dm_Thuoc`, `frm_dm_NhaCungCap`), Nhập kho (`frm_nv_PhieuNhapKho`), Xuất hủy (`frm_nv_KiemKeXuatHuy`), Trừ/Hoàn tồn FEFO (`InventoryService`/`FefoAllocator`), Báo cáo `BC01–BC02` (`frm_bc_TonKhoCanDate`).
 
 ### Chương 2 — Thiết kế CSDL 3NF & Kiến trúc Modular (`2.3`, `3.2`, `4.1`, `4.3`)
-- **8 bảng TV1 + 1 bảng dùng chung (`dbo.NguoiDung`)** trong [01_CreateSchema_3NF.sql](../Database/01_CreateSchema_3NF.sql): bảo toàn lịch sử xuyên phân hệ bằng `ON DELETE NO ACTION` + khóa mềm `IsActive = 0` và bảng trung gian `n-n` (`ChiTietPhieuNhap`, `ChiTietXuatHuy`) lưu cứng giá nhập/vốn lịch sử.
-- **Kiến trúc 3 tầng tách `Shared` / `Inventory` / `Sales`**: [PackageDiagram_3Layer.mmd](Diagrams/PackageDiagram_3Layer.mmd) — `Pharmacy.Inventory` chỉ tham chiếu `Pharmacy.Shared`, `0` phụ thuộc `SqlClient`/`WinForms`/`Pharmacy.Sales`.
+- **8 bảng TV1 + 1 bảng dùng chung (`dbo.NguoiDung`)** trong [01_CreateSchema_3NF.sql](../../Database/01_CreateSchema_3NF.sql): bảo toàn lịch sử xuyên phân hệ bằng `ON DELETE NO ACTION` + khóa mềm `IsActive = 0` và bảng trung gian `n-n` (`ChiTietPhieuNhap`, `ChiTietXuatHuy`) lưu cứng giá nhập/vốn lịch sử.
+- **Kiến trúc 3 tầng tách `Shared` / `Inventory` / `Sales`**: [PackageDiagram_3Layer.mmd](../Diagrams/PackageDiagram_3Layer.mmd) — `Pharmacy.Inventory` chỉ tham chiếu `Pharmacy.Shared`, `0` phụ thuộc `SqlClient`/`WinForms`/`Pharmacy.Sales`.
 
 ### Chương 3 — Thiết kế OOP, SOLID & GoF Patterns (`3.3`, `4.4`, `4.5`, `4.6`)
 - **7 Rich Domain Entities** (`NhomThuoc`, `NhaCungCap`, `LoThuoc`, `PhieuNhap`, `ChiTietPhieuNhap`, `PhieuXuatHuy`, `ChiTietXuatHuy`): `0` `public set`, đóng gói bộ sưu tập bằng `IReadOnlyList<T>`, cài `BR01–BR05` & State Guard ngay trong Domain.
-- **2 Cây kế thừa LSP + Cross-Module LSP**: `PhieuNhap` & `PhieuXuatHuy` kế thừa `BaseDocument`, chạy đa hình chung với `HoaDon`/`DonThuoc` (TV2) qua [DocumentAuditEngine.cs](../src/Pharmacy.Inventory/Services/DocumentAuditEngine.cs) với **0 cast**; `NhaCungCap` kế thừa `PersonBase` (cùng cây với `KhachHang`, `NguoiDung`).
-- **ISP & DIP**: Tách giao tiếp kho thành [IInventoryService.cs](../src/Pharmacy.Shared/Contracts/IInventoryService.cs) (ghi FEFO trong `IUnitOfWork`) và [IInventoryQueryService.cs](../src/Pharmacy.Shared/Contracts/IInventoryQueryService.cs) (đọc danh mục).
+- **2 Cây kế thừa LSP + Cross-Module LSP**: `PhieuNhap` & `PhieuXuatHuy` kế thừa `BaseDocument`, chạy đa hình chung với `HoaDon`/`DonThuoc` (TV2) qua [DocumentAuditEngine.cs](../../src/Pharmacy.Inventory/Services/DocumentAuditEngine.cs) với **0 cast**; `NhaCungCap` kế thừa `PersonBase` (cùng cây với `KhachHang`, `NguoiDung`).
+- **ISP & DIP**: Tách giao tiếp kho thành [IInventoryService.cs](../../src/Pharmacy.Shared/Contracts/IInventoryService.cs) (ghi FEFO trong `IUnitOfWork`) và [IInventoryQueryService.cs](../../src/Pharmacy.Shared/Contracts/IInventoryQueryService.cs) (đọc danh mục).
 - **2 GoF Patterns phía TV1**:
-  1. `Factory Method`: [ReportExporterFactory.cs](../src/Pharmacy.Inventory/Patterns/ReportExporterFactory.cs) → [ExcelReportExporter.cs](../src/Pharmacy.Infrastructure/Exporters/ExcelReportExporter.cs) (`ClosedXML`) & [PdfReportExporter.cs](../src/Pharmacy.Infrastructure/Exporters/PdfReportExporter.cs) (`QuestPDF` nhúng `arial.ttf`/`arialbd.ttf`).
-  2. `Observer`: [LowStockAlertObserver.cs](../src/Pharmacy.Inventory/Patterns/LowStockAlertObserver.cs) & [NearExpiryAlertObserver.cs](../src/Pharmacy.Inventory/Patterns/NearExpiryAlertObserver.cs) lắng nghe `StockChangedEvent`/`InvoiceCompletedEvent` qua `IPharmacyEventBus` và gỡ trong `frm000_MainShell.OnFormClosing`.
+  1. `Factory Method`: [ReportExporterFactory.cs](../../src/Pharmacy.Inventory/Patterns/ReportExporterFactory.cs) → [ExcelReportExporter.cs](../../src/Pharmacy.Infrastructure/Exporters/ExcelReportExporter.cs) (`ClosedXML`) & [PdfReportExporter.cs](../../src/Pharmacy.Infrastructure/Exporters/PdfReportExporter.cs) (`QuestPDF` nhúng `arial.ttf`/`arialbd.ttf`).
+  2. `Observer`: [LowStockAlertObserver.cs](../../src/Pharmacy.Inventory/Patterns/LowStockAlertObserver.cs) & [NearExpiryAlertObserver.cs](../../src/Pharmacy.Inventory/Patterns/NearExpiryAlertObserver.cs) lắng nghe `StockChangedEvent`/`InvoiceCompletedEvent` qua `IPharmacyEventBus` và gỡ trong `frm000_MainShell.OnFormClosing`.
 
 ### Chương 4 — Kiểm thử tự động & Đảm bảo chất lượng (`5.1`, `5.2`, `5.3`)
-- **10 ca Unit Test (`UT01–UT10`, 21 test methods PASS Headless)**: gồm [Mock `IPharmacyEventBus` (`UT09`)](../tests/Pharmacy.UnitTests/Inventory/PhieuNhapAndPatternsTests.cs#L152) và [Stub `BaseDocument` (`UT10`)](../tests/Pharmacy.UnitTests/Inventory/PhieuNhapAndPatternsTests.cs#L196).
+- **10 ca Unit Test (`UT01–UT10`, 21 test methods PASS Headless)**: gồm [Mock `IPharmacyEventBus` (`UT09`)](../../tests/Pharmacy.UnitTests/Inventory/PhieuNhapAndPatternsTests.cs#L152) và [Stub `BaseDocument` (`UT10`)](../../tests/Pharmacy.UnitTests/Inventory/PhieuNhapAndPatternsTests.cs#L196).
 - **5 ca Integration Test (`IT01`, `IT03`, `IT05`, `IT08`, `IT09` PASS trên `.\SQLEXPRESS`)**: luồng liên PH Nhập → FEFO, Xuất hủy chặn bán, ACID Rollback khi tiêm lỗi công nợ NCC, đối chứng `BC01/BC02` khớp 100% bảng tính tay & xuất Excel/PDF, RBAC Service vượt UI.
-- **Mutation Check**: Đã tiêm & diệt `3/3` đột biến thật trong [MutationCheck_Log.md](MutationCheck_Log.md).
+- **Mutation Check**: Đã tiêm & diệt `3/3` đột biến thật trong [MutationCheck_Log.md](../02_DuLieu_Va_KiemThu/MutationCheck_Log.md).
 
 ---
 

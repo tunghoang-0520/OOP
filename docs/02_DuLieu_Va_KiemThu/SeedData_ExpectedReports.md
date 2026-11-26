@@ -1,6 +1,6 @@
 # BẢNG TÍNH TAY ĐỐI CHỨNG SEED DATA — TOÀN HỆ THỐNG (TV1: BC01–BC02 & TV2: BC03–BC05)
 
-> **File SQL nguồn**: [02_SeedData_120Plus.sql](../Database/02_SeedData_120Plus.sql)  
+> **File SQL nguồn**: [02_SeedData_120Plus.sql](../../Database/02_SeedData_120Plus.sql)  
 > **Ngày mốc kiểm chứng (`ReferenceDate`)**: `01/12/2026` · **Kỳ báo cáo nhập hàng (`BC02`)**: `01/09/2026 – 01/12/2026`  
 > **Trạng thái**: Đã chạy `ResetDatabase.ps1` và đối chiếu khớp **100%** với truy vấn SQL trên `.\SQLEXPRESS` (`PharmacyManagementDB`).
 

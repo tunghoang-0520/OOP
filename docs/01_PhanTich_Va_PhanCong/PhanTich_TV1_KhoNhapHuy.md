@@ -4,7 +4,7 @@
 > **Tài liệu liên kết**:
 > - [PhanTich_Va_PhanCong_QuanLyNhaThuoc_DiemA.md](PhanTich_Va_PhanCong_QuanLyNhaThuoc_DiemA.md)
 > - [NhiemVu_TV1_KhoThuoc_LoFEFO_NhapHang.md](NhiemVu_TV1_KhoThuoc_LoFEFO_NhapHang.md)
-> - [BFD_TongHop.mmd](Diagrams/BFD_TongHop.mmd)
+> - [BFD_TongHop.mmd](../Diagrams/BFD_TongHop.mmd)
 > - **Mục tiêu kiểm định**: Đáp ứng toàn diện **Tiêu chí 3.1** (Khảo sát 4W+1H, Biểu mẫu gốc, BFD ≥ 6 nhánh, ≥ 8 UC ↔ Code) và hỗ trợ câu hỏi nhiễu loạn `Δ` cho **Tiêu chí 4.1** ở mức **A (0.50/0.50)**.
 
 ---
@@ -101,7 +101,7 @@ Trạng thái        : Draft / Completed / Cancelled
 
 ## 3. SƠ ĐỒ PHÂN RÃ CHỨC NĂNG BFD (`F1.1–F1.3` & HỢP NHẤT 6 NHÁNH)
 
-Chi tiết sơ đồ Mermaid nằm tại [BFD_TongHop.mmd](Diagrams/BFD_TongHop.mmd):
+Chi tiết sơ đồ Mermaid nằm tại [BFD_TongHop.mmd](../Diagrams/BFD_TongHop.mmd):
 
 ```mermaid
 flowchart TD

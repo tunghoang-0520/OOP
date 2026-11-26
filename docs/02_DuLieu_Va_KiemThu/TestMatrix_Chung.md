@@ -1,7 +1,8 @@
 # MA TRẬN CA KIỂM THỬ CHUNG (TEST MATRIX — TIÊU CHÍ 5.1, 5.2, 5.3)
 
 > **Chuẩn áp dụng**: AAA (`Arrange – Act – Assert`), F.I.R.S.T., EP (Phân hoạch tương đương), BVA (Phân tích giá trị biên), State Transition Guard, Exception Mapping, Mock/Stub tách DB.  
-> **Mục tiêu nhóm**: **20 Unit Tests** (`UT01–UT10` TV1, `UT11–UT20` TV2 — PASS khi tắt SQL Server) + **10 Integration Tests** (`IT01/03/05/08/09` TV1, `IT02/04/06/07/10` TV2).
+> **Trạng thái hiện tại (trên nhánh `main`)**: **41/41 tests PASS** (**31** Unit Tests phủ trọn `UT01–UT20` khi tắt SQL Server + **10** Integration Tests `IT01–IT10` trên SQL Server thực).  
+> **Tài liệu liên quan**: [SeedData_ExpectedReports.md](SeedData_ExpectedReports.md) · [MutationCheck_Log.md](MutationCheck_Log.md).
 
 ---
 
