@@ -1,0 +1,23 @@
+stateDiagram-v2
+    state "Vòng đời PhieuNhap (BR01, BR02)" as PN {
+        [*] --> PN_Draft : "Tạo mới / SaveDraft()"
+        PN_Draft --> PN_Completed : "Approve() [Có >=1 dòng & thỏa BR01 HSD > +30 ngày]"
+        PN_Draft --> PN_Cancelled : "Cancel(hasUsedBatches=false)"
+        PN_Completed --> PN_Cancelled : "Cancel(hasUsedBatches=false) [Lô chưa xuất/hủy -> Thu hồi công nợ]"
+        PN_Completed --> PN_Error1 : "Approve() lần 2 hoặc Cancel(hasUsedBatches=true)"
+        PN_Cancelled --> PN_Error2 : "Mọi thao tác sửa/duyệt/hủy lại"
+        PN_Error1 : "Chặn: InvalidStateTransitionException / BusinessRuleException"
+        PN_Error2 : "Chặn: InvalidStateTransitionException"
+    }
+
+    state "Vòng đời LoThuoc (BR03, BR04, BR05)" as LT {
+        [*] --> Active : "Sinh tự động từ PhieuNhap.Approve()"
+        Active --> Active : "DeductStock(qty) [qty < Ton & HSD > saleDate]"
+        Active --> Depleted : "DeductStock(qty) [qty == Ton & HSD > saleDate]"
+        Depleted --> Active : "RestoreStock(qty) [Hủy hóa đơn & Ton+qty <= BanDau (BR05)]"
+        Active --> Expired : "MarkExpired() hoặc DeductStock() khi HSD <= saleDate (BR03)"
+        Active --> Disposed : "DisposeStock(qty) == Ton [Admin duyệt PXH (BR04)]"
+        Expired --> Disposed : "DisposeStock(qty) == Ton [Admin duyệt PXH (BR04)]"
+        Disposed --> LT_Blocked : "RestoreStock() / DeductStock() bị chặn vĩnh viễn"
+        LT_Blocked : "Chặn: InvalidStateTransitionException (BR05)"
+    }

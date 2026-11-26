@@ -1,0 +1,148 @@
+using System.Diagnostics;
+using Pharmacy.Infrastructure.Config;
+using Pharmacy.Infrastructure.Data;
+using Pharmacy.Infrastructure.Repositories.Inventory;
+using Pharmacy.Inventory.Domain;
+using Pharmacy.Inventory.Repositories;
+using Pharmacy.Shared.Contracts;
+using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Events;
+using Pharmacy.Shared.Exceptions;
+using Pharmacy.Shared.Security;
+
+namespace Pharmacy.IntegrationTests.Inventory;
+
+internal static class SqlIntegrationHelper
+{
+    public static string FindRepositoryRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            string candidate = Path.Combine(dir.FullName, "PharmacyManagement.sln");
+            if (File.Exists(candidate))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Không tìm thấy thư mục gốc chứa PharmacyManagement.sln.");
+    }
+
+    public static void ResetSeedDatabase()
+    {
+        string root = FindRepositoryRoot();
+        string scriptPath = Path.Combine(root, "Database", "ResetDatabase.ps1");
+        if (!File.Exists(scriptPath))
+        {
+            throw new FileNotFoundException("Không tìm thấy script ResetDatabase.ps1.", scriptPath);
+        }
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        using var process = Process.Start(psi)
+            ?? throw new InvalidOperationException("Không thể khởi chạy powershell.exe để nạp lại Seed DB.");
+
+        string stdout = process.StandardOutput.ReadToEnd();
+        string stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException(
+                $"ResetDatabase.ps1 thất bại (ExitCode={process.ExitCode}).\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        }
+    }
+
+    public static SqlConnectionFactory CreateConnectionFactory()
+    {
+        string root = FindRepositoryRoot();
+        string exampleConfig = Path.Combine(root, "src", "Pharmacy.WinForms", "appsettings.example.json");
+        PharmacyAppConfig config = AppConfigLoader.Load(exampleConfig);
+        return new SqlConnectionFactory(config);
+    }
+}
+
+internal sealed class TestUserContext : ICurrentUserContext
+{
+    public int? UserId { get; private set; }
+    public string? Username { get; private set; }
+    public string? FullName { get; private set; }
+    public UserRole? Role { get; private set; }
+    public bool IsAuthenticated => UserId.HasValue && Role.HasValue;
+
+    public void SetCurrentUser(int userId, string username, string fullName, UserRole role)
+    {
+        UserId = userId;
+        Username = username;
+        FullName = fullName;
+        Role = role;
+    }
+
+    public void Clear()
+    {
+        UserId = null;
+        Username = null;
+        FullName = null;
+        Role = null;
+    }
+}
+
+internal sealed class CapturingEventBus : IPharmacyEventBus
+{
+    private readonly List<object> _publishedEvents = [];
+
+    public IReadOnlyList<StockChangedEvent> StockChangedEvents =>
+        _publishedEvents.OfType<StockChangedEvent>().ToList().AsReadOnly();
+
+    public void Subscribe<TEvent>(IPharmacyEventObserver<TEvent> observer)
+    {
+    }
+
+    public void Unsubscribe<TEvent>(IPharmacyEventObserver<TEvent> observer)
+    {
+    }
+
+    public void Publish<TEvent>(TEvent domainEvent)
+    {
+        if (domainEvent is not null)
+        {
+            _publishedEvents.Add(domainEvent);
+        }
+    }
+}
+
+internal sealed class FaultInjectingNhaCungCapRepo : INhaCungCapRepo
+{
+    private readonly SqlNhaCungCapRepo _inner;
+
+    public FaultInjectingNhaCungCapRepo(SqlNhaCungCapRepo inner)
+    {
+        _inner = inner;
+    }
+
+    public NhaCungCap? GetById(int nhaCungCapId, IUnitOfWork? uow = null) => _inner.GetById(nhaCungCapId, uow);
+
+    public NhaCungCap? GetByCode(string maNCC, IUnitOfWork? uow = null) => _inner.GetByCode(maNCC, uow);
+
+    public IReadOnlyList<NhaCungCap> GetAll(string? keyword = null, bool includeInactive = false, IUnitOfWork? uow = null)
+        => _inner.GetAll(keyword, includeInactive, uow);
+
+    public int Add(NhaCungCap nhaCungCap, IUnitOfWork? uow = null) => _inner.Add(nhaCungCap, uow);
+
+    public void Update(NhaCungCap nhaCungCap, IUnitOfWork? uow = null)
+    {
+        throw new DataAccessException("Injected fault during supplier debt update");
+    }
+}

@@ -10,7 +10,7 @@
 - **Mã nhóm**: `........` | **Tên đề tài**: `Xây dựng Hệ thống Thông tin Quản lý Nhà thuốc (Pharmacy Management System)`
 - **TV1 (MSSV – Họ tên)**: `..........................` *(Phân hệ Kho thuốc, Lô FEFO, Nhập hàng & Xuất hủy)*
 - **TV2 (MSSV – Họ tên)**: `..........................` *(Phân hệ Bán thuốc POS, Đơn Rx, Khách hàng & Báo cáo Tổng hợp)*
-- **Link Git**: `..........................`
+- **Link Git**: `https://github.com/tunghoang-0520/OOP`
 
 **Dòng Tự kê khai chuẩn mục tiêu điểm A (cập nhật số thực tế sau Tuần 4 trước khi in/nộp)**:
 > **BFD cấp 2**: `6` nhánh (`TV1: 3 / TV2: 3`) | **UC**: `10` (`4` liên PH) | **Form NV**: `10` (`4` M-D) | **Báo cáo**: `5` | **Entity/UML**: `16 / 32` lớp | **Bảng 3NF**: `14` (`3` FK nối) | **Quy tắc**: `10` | **GoF**: `4` mẫu (cầu nối: `Observer, Facade`) | **Seed**: `165` dòng | **Tests**: `20` Unit + `10` Int | **Git**: `36` commits (`TV1: 50% / TV2: 50%`)
