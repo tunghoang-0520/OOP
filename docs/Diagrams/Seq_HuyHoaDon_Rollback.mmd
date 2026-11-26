@@ -45,7 +45,6 @@ sequenceDiagram
 
     %% 3. Mở ACID Transaction hoàn kho TV1 + trừ điểm KH
     Facade->>UoW: BeginTransaction()
-    activate UoW
 
     Facade->>HDRepo: UpdateStatusAndCancellation(invoice, uow)
     Note over HDRepo: UPDATE dbo.HoaDon SET TrangThai = 3 (Cancelled), LyDoHuy, NguoiHuyId, NgayHuy
@@ -65,7 +64,6 @@ sequenceDiagram
 
     alt Thành công toàn bộ bước (IT02)
         Facade->>UoW: Commit()
-        deactivate UoW
         Facade->>Bus: Publish(InvoiceCancelledEvent)
         Note over Bus: Phát kèm CustomerTierChangedEvent nếu hạ hạng tới DashboardMetricsObserver
         Facade-->>UI: HoaDon (Cancelled)

@@ -53,7 +53,6 @@ sequenceDiagram
 
     %% 3. Mở ACID Transaction xuyên bảng TV1 <-> TV2
     Facade->>UoW: BeginTransaction()
-    activate UoW
 
     Facade->>HD: new HoaDon(maHoaDon, saleDate, actorUserId, khachHangId, donThuocId, paymentMethod)
     activate HD
@@ -95,7 +94,6 @@ sequenceDiagram
 
     alt Thành công toàn bộ bước trong ACID Transaction
         Facade->>UoW: Commit()
-        deactivate UoW
         Facade->>Bus: Publish(InvoiceCompletedEvent)
         Note over Bus: Phát kèm PrescriptionFulfilledEvent và CustomerTierChangedEvent (nếu thăng hạng) tới DashboardMetricsObserver
         Facade-->>UI: CompleteSaleResult (Invoice, PointsEarned, PreviousTier, CurrentTier)
