@@ -24,7 +24,8 @@ public class frm000_MainShell : Form
         new("frm_nv_DonThuocRx", "Đơn thuốc Rx", "TV2", UserRole.Admin, UserRole.Pharmacist),
         new("frm_nv_BanThuocHoaDon", "Bán thuốc & Hóa đơn", "TV2", UserRole.Admin, UserRole.Pharmacist),
         new("frm_nv_QuanLyNguoiDung", "Quản lý Tài khoản", "TV2", UserRole.Admin),
-        new("frm_bc_DoanhThuLoiNhuan", "Báo cáo Doanh thu & LN", "TV2", UserRole.Admin, UserRole.Pharmacist)
+        new("frm_bc_DoanhThuLoiNhuan", "Báo cáo Doanh thu & LN", "TV2", UserRole.Admin, UserRole.Pharmacist),
+        new("frm_nv_TroLyLamSangVaDuBao", "Trợ lý Lâm sàng & Dự báo", "TV2", UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager)
     ];
 
     private readonly ICurrentUserContext _userContext;

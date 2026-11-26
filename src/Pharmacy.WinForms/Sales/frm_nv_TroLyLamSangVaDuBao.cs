@@ -1,0 +1,986 @@
+using System.ComponentModel;
+using Pharmacy.Inventory.Services;
+using Pharmacy.Sales.Domain;
+using Pharmacy.Sales.Patterns;
+using Pharmacy.Sales.Services;
+using Pharmacy.Shared.Contracts;
+using Pharmacy.Shared.Contracts.Dtos;
+using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
+using Pharmacy.Shared.Security;
+using Pharmacy.WinForms.Common;
+
+namespace Pharmacy.WinForms.Sales;
+
+/// <summary>
+/// Màn hình mở rộng đặc sắc (F2.4 — Khác biệt so với 5 hệ thống POS nhà thuốc phổ thông):
+/// - Tab 1 [User 40%]: Trợ lý An toàn Lâm sàng (BR07+ Dị ứng chéo nhóm dược lý, BR11 Trùng hoạt chất &amp; Tương tác Thuốc–Thuốc).
+/// - Tab 2 [Admin 60%]: Dự báo Nhập hàng Thông minh theo tốc độ tiêu thụ thực tế (AvgDailySales &amp; DaysOfSupply).
+/// - Tab 3 [Admin 60%]: Kịch bản Xả kho Cứu vốn Lô cận date ≤ 30 ngày áp dụng chiến lược BR12 (NEAR_EXPIRY_10).
+/// </summary>
+public sealed class frm_nv_TroLyLamSangVaDuBao : Form
+{
+    private sealed record CustomerChoice(int? Id, string DisplayName, string? TienSuDiUng);
+
+    private sealed record DrugCheckItem(
+        int ThuocId,
+        string MaThuoc,
+        string TenThuoc,
+        string HoatChat,
+        bool IsPrescriptionOnly,
+        string DisplayLabel)
+    {
+        public override string ToString() => DisplayLabel;
+    }
+
+    private sealed record ClinicalWarningRow(
+        ClinicalWarningSeverity SeverityValue,
+        string MucDo,
+        string PhanLoai,
+        string TieuDe,
+        string ChiTiet,
+        string KhuyenNghi);
+
+    private sealed record ForecastGridRow(
+        ReorderPriority PriorityValue,
+        string MaThuoc,
+        string TenThuoc,
+        string Loai,
+        int TonKhoHienTai,
+        int DinhMucTonToiThieu,
+        int TongSoLuongBanTrongKy,
+        decimal AvgDailySales,
+        decimal DaysOfSupply,
+        int SuggestedReorderQty,
+        string MucDoUuTien,
+        string LyDoDeXuat);
+
+    private sealed record NearExpiryClearanceRow(
+        string MaThuoc,
+        string TenThuoc,
+        string SoLo,
+        DateTime HanSuDung,
+        int SoNgayConLai,
+        int SoLuongTon,
+        decimal GiaNhapLichSu,
+        decimal GiaBanNiemYet,
+        decimal GiaBanXaKho,
+        decimal VonNguyCo,
+        decimal DoanhThuDuKien,
+        string KhuyenNghi);
+
+    private readonly ClinicalSafetyAdvisor _clinicalAdvisor;
+    private readonly SmartReorderForecastService _forecastService;
+    private readonly InventoryReportService _inventoryReportService;
+    private readonly CustomerService _customerService;
+    private readonly IInventoryQueryService _inventoryQueryService;
+    private readonly ICurrentUserContext _userContext;
+    private readonly bool _canAccessAdminTabs;
+
+    private TabControl _tabControl = null!;
+
+    // Tab 1: Trợ lý An toàn Lâm sàng [User 40%]
+    private ComboBox _cboClinicalCustomer = null!;
+    private CheckedListBox _clbDrugs = null!;
+    private Button _btnAnalyzeClinical = null!;
+    private Button _btnDemoClinicalScenario = null!;
+    private Button _btnClearClinicalSelection = null!;
+    private Label _lblClinicalSummary = null!;
+    private DataGridView _dgvClinicalWarnings = null!;
+
+    // Tab 2: Dự báo Nhập hàng Thông minh [Admin 60%]
+    private DateTimePicker _dtpForecastFrom = null!;
+    private DateTimePicker _dtpForecastTo = null!;
+    private NumericUpDown _nudCoverDays = null!;
+    private Button _btnRunForecast = null!;
+    private Label _lblKpiUrgent = null!;
+    private Label _lblKpiSoon = null!;
+    private Label _lblKpiStable = null!;
+    private Label _lblKpiSuggestedUnits = null!;
+    private DataGridView _dgvForecast = null!;
+
+    // Tab 3: Kịch bản Xả kho Cứu vốn Cận date [Admin 60%]
+    private DateTimePicker _dtpClearanceRefDate = null!;
+    private NumericUpDown _nudClearanceWarningDays = null!;
+    private Button _btnRunClearance = null!;
+    private Label _lblKpiBatchCount = null!;
+    private Label _lblKpiAtRiskCapital = null!;
+    private Label _lblKpiProjectedRevenue = null!;
+    private Label _lblKpiProjectedMargin = null!;
+    private DataGridView _dgvNearExpiry = null!;
+
+    public frm_nv_TroLyLamSangVaDuBao(
+        ClinicalSafetyAdvisor clinicalAdvisor,
+        SmartReorderForecastService forecastService,
+        InventoryReportService inventoryReportService,
+        CustomerService customerService,
+        IInventoryQueryService inventoryQueryService,
+        ICurrentUserContext userContext)
+    {
+        ArgumentNullException.ThrowIfNull(clinicalAdvisor);
+        ArgumentNullException.ThrowIfNull(forecastService);
+        ArgumentNullException.ThrowIfNull(inventoryReportService);
+        ArgumentNullException.ThrowIfNull(customerService);
+        ArgumentNullException.ThrowIfNull(inventoryQueryService);
+        ArgumentNullException.ThrowIfNull(userContext);
+
+        _clinicalAdvisor = clinicalAdvisor;
+        _forecastService = forecastService;
+        _inventoryReportService = inventoryReportService;
+        _customerService = customerService;
+        _inventoryQueryService = inventoryQueryService;
+        _userContext = userContext;
+        _canAccessAdminTabs = RoleGuard.HasAnyRole(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+
+        InitializeLayout();
+        LoadClinicalReferenceData();
+
+        if (_canAccessAdminTabs)
+        {
+            RunReorderForecast();
+            RunNearExpiryClearanceSimulation();
+        }
+    }
+
+    private void InitializeLayout()
+    {
+        UITheme.ApplyFormStyle(this);
+        Text = "Trợ lý An toàn Lâm sàng & Dự báo Thông minh (F2.4)";
+
+        _tabControl = new TabControl
+        {
+            Dock = DockStyle.Fill,
+            Font = UITheme.BoldFont
+        };
+
+        var tabClinical = new TabPage("1. [User 40%] Tư vấn An toàn Lâm sàng (BR07+ / BR11)")
+        {
+            BackColor = UITheme.Background,
+            Padding = new Padding(8)
+        };
+        tabClinical.Controls.Add(BuildClinicalTabContent());
+        _tabControl.TabPages.Add(tabClinical);
+
+        if (_canAccessAdminTabs)
+        {
+            var tabForecast = new TabPage("2. [Admin 60%] Dự báo Nhập hàng Thông minh (DaysOfSupply)")
+            {
+                BackColor = UITheme.Background,
+                Padding = new Padding(8)
+            };
+            tabForecast.Controls.Add(BuildForecastTabContent());
+            _tabControl.TabPages.Add(tabForecast);
+
+            var tabClearance = new TabPage("3. [Admin 60%] Kịch bản Xả kho Cận date (BR12 -10%)")
+            {
+                BackColor = UITheme.Background,
+                Padding = new Padding(8)
+            };
+            tabClearance.Controls.Add(BuildClearanceTabContent());
+            _tabControl.TabPages.Add(tabClearance);
+        }
+
+        Controls.Add(_tabControl);
+    }
+
+    private Control BuildClinicalTabContent()
+    {
+        var container = new Panel { Dock = DockStyle.Fill };
+
+        // Top toolbar
+        var topCard = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 76,
+            Padding = new Padding(12, 10, 12, 10)
+        };
+        UITheme.StyleCardPanel(topCard);
+
+        var lblTitle = new Label
+        {
+            Text = "QUÉT DỊ ỨNG CHÉO NHÓM DƯỢC LÝ (BR07+), TRÙNG HOẠT CHẤT & TƯƠNG TÁC THUỐC–THUỐC (BR11)",
+            Font = UITheme.BoldFont,
+            ForeColor = UITheme.Primary,
+            Dock = DockStyle.Top,
+            Height = 20
+        };
+
+        var actionFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 36,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false
+        };
+
+        var lblCustomer = new Label
+        {
+            Text = "Khách hàng:",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 6, 0),
+            Font = UITheme.DefaultFont
+        };
+
+        _cboClinicalCustomer = new ComboBox
+        {
+            Width = 300,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Font = UITheme.DefaultFont,
+            Margin = new Padding(0, 4, 12, 0)
+        };
+
+        _btnAnalyzeClinical = new Button
+        {
+            Text = "Phân tích An toàn Lâm sàng",
+            Width = 210,
+            Margin = new Padding(0, 0, 8, 0)
+        };
+        UITheme.StylePrimaryButton(_btnAnalyzeClinical);
+        _btnAnalyzeClinical.Click += (_, _) => RunClinicalAnalysis();
+
+        _btnDemoClinicalScenario = new Button
+        {
+            Text = "Kịch bản Demo (3 cảnh báo)",
+            Width = 205,
+            Margin = new Padding(0, 0, 8, 0)
+        };
+        UITheme.StyleSecondaryButton(_btnDemoClinicalScenario);
+        _btnDemoClinicalScenario.Click += (_, _) => LoadDemoClinicalScenario();
+
+        _btnClearClinicalSelection = new Button
+        {
+            Text = "Bỏ chọn hết",
+            Width = 105
+        };
+        UITheme.StyleSecondaryButton(_btnClearClinicalSelection);
+        _btnClearClinicalSelection.Click += (_, _) => ClearClinicalSelection();
+
+        actionFlow.Controls.AddRange(new Control[]
+        {
+            lblCustomer,
+            _cboClinicalCustomer,
+            _btnAnalyzeClinical,
+            _btnDemoClinicalScenario,
+            _btnClearClinicalSelection
+        });
+
+        topCard.Controls.Add(actionFlow);
+        topCard.Controls.Add(lblTitle);
+
+        // Main SplitContainer
+        var split = new SplitContainer
+        {
+            Dock = DockStyle.Fill,
+            Orientation = Orientation.Vertical,
+            SplitterDistance = 370,
+            FixedPanel = FixedPanel.Panel1,
+            Padding = new Padding(0, 8, 0, 0)
+        };
+
+        // Left: Drug Checklist
+        var leftCard = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(10)
+        };
+        UITheme.StyleCardPanel(leftCard);
+
+        var lblDrugsHeader = new Label
+        {
+            Text = "CHỌN CÁC THUỐC TRONG ĐƠN / GIỎ HÀNG",
+            Font = UITheme.BoldFont,
+            ForeColor = UITheme.Primary,
+            Dock = DockStyle.Top,
+            Height = 26
+        };
+
+        _clbDrugs = new CheckedListBox
+        {
+            Dock = DockStyle.Fill,
+            CheckOnClick = true,
+            Font = UITheme.DefaultFont,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+
+        leftCard.Controls.Add(_clbDrugs);
+        leftCard.Controls.Add(lblDrugsHeader);
+        split.Panel1.Controls.Add(leftCard);
+
+        // Right: Clinical Warnings Grid
+        var rightCard = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(10)
+        };
+        UITheme.StyleCardPanel(rightCard);
+
+        _lblClinicalSummary = new Label
+        {
+            Text = "Chọn khách hàng và tích chọn các thuốc bên trái rồi nhấn 'Phân tích An toàn Lâm sàng'.",
+            Font = UITheme.BoldFont,
+            ForeColor = UITheme.Primary,
+            BackColor = ColorTranslator.FromHtml("#F0FDFA"),
+            Dock = DockStyle.Top,
+            Height = 36,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(10, 0, 10, 0)
+        };
+
+        _dgvClinicalWarnings = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AutoGenerateColumns = false
+        };
+        UITheme.StyleDataGridView(_dgvClinicalWarnings);
+        _dgvClinicalWarnings.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+        _dgvClinicalWarnings.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.MucDo), HeaderText = "Mức độ", FillWeight = 75 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.PhanLoai), HeaderText = "Phân loại", FillWeight = 115 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.TieuDe), HeaderText = "Cảnh báo lâm sàng", FillWeight = 155 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.ChiTiet), HeaderText = "Phân tích chi tiết", FillWeight = 210 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.KhuyenNghi), HeaderText = "Khuyến nghị Dược sĩ", FillWeight = 195 });
+        _dgvClinicalWarnings.RowPrePaint += OnClinicalWarningRowPrePaint;
+
+        rightCard.Controls.Add(_dgvClinicalWarnings);
+        rightCard.Controls.Add(_lblClinicalSummary);
+        split.Panel2.Controls.Add(rightCard);
+
+        container.Controls.Add(split);
+        container.Controls.Add(topCard);
+        return container;
+    }
+
+    private Control BuildForecastTabContent()
+    {
+        var container = new Panel { Dock = DockStyle.Fill };
+
+        // Filter bar
+        var filterCard = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 56,
+            Padding = new Padding(12, 10, 12, 10)
+        };
+        UITheme.StyleCardPanel(filterCard);
+
+        var flow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false
+        };
+
+        _dtpForecastFrom = new DateTimePicker
+        {
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = UIFormatHelper.DateFormat,
+            Value = new DateTime(2026, 9, 1),
+            Width = 115,
+            Margin = new Padding(4, 4, 12, 0)
+        };
+
+        _dtpForecastTo = new DateTimePicker
+        {
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = UIFormatHelper.DateFormat,
+            Value = new DateTime(2026, 12, 1),
+            Width = 115,
+            Margin = new Padding(4, 4, 12, 0)
+        };
+
+        _nudCoverDays = new NumericUpDown
+        {
+            Minimum = 7,
+            Maximum = 180,
+            Value = 30,
+            Width = 70,
+            Margin = new Padding(4, 4, 14, 0)
+        };
+
+        _btnRunForecast = new Button
+        {
+            Text = "Chạy Dự báo Thông minh",
+            Width = 195
+        };
+        UITheme.StylePrimaryButton(_btnRunForecast);
+        _btnRunForecast.Click += (_, _) => RunReorderForecast();
+
+        flow.Controls.AddRange(new Control[]
+        {
+            CreateInlineLabel("Kỳ bán từ:"),
+            _dtpForecastFrom,
+            CreateInlineLabel("đến:"),
+            _dtpForecastTo,
+            CreateInlineLabel("Phủ tồn mục tiêu (ngày):"),
+            _nudCoverDays,
+            _btnRunForecast
+        });
+
+        filterCard.Controls.Add(flow);
+
+        // KPI Row
+        var kpiRow = CreateKpiTable(4);
+        kpiRow.Controls.Add(CreateKpiCard("KHẨN CẤP (URGENT)", UITheme.Danger, out _lblKpiUrgent), 0, 0);
+        kpiRow.Controls.Add(CreateKpiCard("CẦN NHẬP SỚM (< MỤC TIÊU)", UITheme.Warning, out _lblKpiSoon), 1, 0);
+        kpiRow.Controls.Add(CreateKpiCard("TỒN KHO ỔN ĐỊNH", UITheme.Success, out _lblKpiStable), 2, 0);
+        kpiRow.Controls.Add(CreateKpiCard("TỔNG SL ĐỀ XUẤT NHẬP", UITheme.Primary, out _lblKpiSuggestedUnits), 3, 0);
+
+        // Grid
+        var gridCard = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(10)
+        };
+        UITheme.StyleCardPanel(gridCard);
+
+        _dgvForecast = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AutoGenerateColumns = false
+        };
+        UITheme.StyleDataGridView(_dgvForecast);
+
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.MaThuoc), HeaderText = "Mã", FillWeight = 62 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 145 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.Loai), HeaderText = "Loại", FillWeight = 48 });
+
+        var colTon = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.TonKhoHienTai), HeaderText = "Tồn hiện tại", FillWeight = 78 };
+        UIFormatHelper.ConfigureIntegerColumn(colTon);
+        _dgvForecast.Columns.Add(colTon);
+
+        var colMin = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.DinhMucTonToiThieu), HeaderText = "Định mức Min", FillWeight = 82 };
+        UIFormatHelper.ConfigureIntegerColumn(colMin);
+        _dgvForecast.Columns.Add(colMin);
+
+        var colSold = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.TongSoLuongBanTrongKy), HeaderText = "Đã bán kỳ", FillWeight = 72 };
+        UIFormatHelper.ConfigureIntegerColumn(colSold);
+        _dgvForecast.Columns.Add(colSold);
+
+        var colAvg = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.AvgDailySales), HeaderText = "Bán/ngày", FillWeight = 68 };
+        colAvg.DefaultCellStyle.Format = "0.00";
+        colAvg.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        _dgvForecast.Columns.Add(colAvg);
+
+        var colDos = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.DaysOfSupply), HeaderText = "Đủ bán (ngày)", FillWeight = 86 };
+        colDos.DefaultCellStyle.Format = "0.0";
+        colDos.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        _dgvForecast.Columns.Add(colDos);
+
+        var colSuggest = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.SuggestedReorderQty), HeaderText = "Đề xuất nhập", FillWeight = 85 };
+        UIFormatHelper.ConfigureIntegerColumn(colSuggest);
+        _dgvForecast.Columns.Add(colSuggest);
+
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.MucDoUuTien), HeaderText = "Ưu tiên", FillWeight = 85 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.LyDoDeXuat), HeaderText = "Lý do phân tích", FillWeight = 200 });
+        _dgvForecast.RowPrePaint += OnForecastRowPrePaint;
+
+        gridCard.Controls.Add(_dgvForecast);
+
+        container.Controls.Add(gridCard);
+        container.Controls.Add(kpiRow);
+        container.Controls.Add(filterCard);
+        return container;
+    }
+
+    private Control BuildClearanceTabContent()
+    {
+        var container = new Panel { Dock = DockStyle.Fill };
+
+        var filterCard = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 56,
+            Padding = new Padding(12, 10, 12, 10)
+        };
+        UITheme.StyleCardPanel(filterCard);
+
+        var flow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false
+        };
+
+        _dtpClearanceRefDate = new DateTimePicker
+        {
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = UIFormatHelper.DateFormat,
+            Value = new DateTime(2026, 12, 1),
+            Width = 115,
+            Margin = new Padding(4, 4, 12, 0)
+        };
+
+        _nudClearanceWarningDays = new NumericUpDown
+        {
+            Minimum = 7,
+            Maximum = 90,
+            Value = 30,
+            Width = 70,
+            Margin = new Padding(4, 4, 14, 0)
+        };
+
+        _btnRunClearance = new Button
+        {
+            Text = "Mô phỏng Xả kho (-10% BR12)",
+            Width = 225
+        };
+        UITheme.StylePrimaryButton(_btnRunClearance);
+        _btnRunClearance.Click += (_, _) => RunNearExpiryClearanceSimulation();
+
+        flow.Controls.AddRange(new Control[]
+        {
+            CreateInlineLabel("Ngày tham chiếu:"),
+            _dtpClearanceRefDate,
+            CreateInlineLabel("Ngưỡng cận date (ngày):"),
+            _nudClearanceWarningDays,
+            _btnRunClearance
+        });
+
+        filterCard.Controls.Add(flow);
+
+        var kpiRow = CreateKpiTable(4);
+        kpiRow.Controls.Add(CreateKpiCard("LÔ CẬN DATE CẦN XỬ LÝ", UITheme.Warning, out _lblKpiBatchCount), 0, 0);
+        kpiRow.Controls.Add(CreateKpiCard("VỐN NGUY CƠ MẤT TRẮNG", UITheme.Danger, out _lblKpiAtRiskCapital), 1, 0);
+        kpiRow.Controls.Add(CreateKpiCard("DOANH THU DỰ KIẾN (-10%)", UITheme.Primary, out _lblKpiProjectedRevenue), 2, 0);
+        kpiRow.Controls.Add(CreateKpiCard("LÃI / VỐN GIỮ LẠI DỰ KIẾN", UITheme.Success, out _lblKpiProjectedMargin), 3, 0);
+
+        var gridCard = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(10)
+        };
+        UITheme.StyleCardPanel(gridCard);
+
+        _dgvNearExpiry = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AutoGenerateColumns = false
+        };
+        UITheme.StyleDataGridView(_dgvNearExpiry);
+
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.MaThuoc), HeaderText = "Mã", FillWeight = 62 });
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 145 });
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.SoLo), HeaderText = "Số lô FEFO", FillWeight = 100 });
+
+        var colHsd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.HanSuDung), HeaderText = "Hạn SD", FillWeight = 85 };
+        UIFormatHelper.ConfigureDateColumn(colHsd);
+        _dgvNearExpiry.Columns.Add(colHsd);
+
+        var colDays = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.SoNgayConLai), HeaderText = "Còn (ngày)", FillWeight = 72 };
+        UIFormatHelper.ConfigureIntegerColumn(colDays);
+        _dgvNearExpiry.Columns.Add(colDays);
+
+        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.SoLuongTon), HeaderText = "SL tồn", FillWeight = 65 };
+        UIFormatHelper.ConfigureIntegerColumn(colQty);
+        _dgvNearExpiry.Columns.Add(colQty);
+
+        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.GiaNhapLichSu), HeaderText = "Giá vốn", FillWeight = 82 };
+        UIFormatHelper.ConfigureCurrencyColumn(colCost);
+        _dgvNearExpiry.Columns.Add(colCost);
+
+        var colListPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.GiaBanNiemYet), HeaderText = "Giá niêm yết", FillWeight = 88 };
+        UIFormatHelper.ConfigureCurrencyColumn(colListPrice);
+        _dgvNearExpiry.Columns.Add(colListPrice);
+
+        var colClearPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.GiaBanXaKho), HeaderText = "Giá xả (-10%)", FillWeight = 88 };
+        UIFormatHelper.ConfigureCurrencyColumn(colClearPrice);
+        _dgvNearExpiry.Columns.Add(colClearPrice);
+
+        var colRisk = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.VonNguyCo), HeaderText = "Vốn nguy cơ", FillWeight = 95 };
+        UIFormatHelper.ConfigureCurrencyColumn(colRisk);
+        _dgvNearExpiry.Columns.Add(colRisk);
+
+        var colRev = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.DoanhThuDuKien), HeaderText = "Thu hồi dự kiến", FillWeight = 100 };
+        UIFormatHelper.ConfigureCurrencyColumn(colRev);
+        _dgvNearExpiry.Columns.Add(colRev);
+
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.KhuyenNghi), HeaderText = "Đề xuất hành động", FillWeight = 140 });
+
+        gridCard.Controls.Add(_dgvNearExpiry);
+
+        container.Controls.Add(gridCard);
+        container.Controls.Add(kpiRow);
+        container.Controls.Add(filterCard);
+        return container;
+    }
+
+    private void LoadClinicalReferenceData()
+    {
+        try
+        {
+            IReadOnlyList<KhachHang> customers = _customerService.Search(isActive: true);
+            var customerChoices = new List<CustomerChoice>
+            {
+                new(null, "-- Khách lẻ (Không tra cứu tiền sử dị ứng) --", null)
+            };
+
+            foreach (KhachHang kh in customers)
+            {
+                string allergyTag = string.IsNullOrWhiteSpace(kh.TienSuDiUng)
+                    ? string.Empty
+                    : $" [Dị ứng: {kh.TienSuDiUng}]";
+                customerChoices.Add(new CustomerChoice(kh.Id, $"{kh.MaKhachHang} — {kh.HoTen}{allergyTag}", kh.TienSuDiUng));
+            }
+
+            _cboClinicalCustomer.DisplayMember = nameof(CustomerChoice.DisplayName);
+            _cboClinicalCustomer.ValueMember = nameof(CustomerChoice.Id);
+            _cboClinicalCustomer.DataSource = customerChoices;
+
+            IReadOnlyList<ThuocSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
+            _clbDrugs.Items.Clear();
+            foreach (ThuocSummaryDto d in drugs.OrderBy(x => x.MaThuoc, StringComparer.OrdinalIgnoreCase))
+            {
+                string rxBadge = d.IsPrescriptionOnly ? "[Rx]" : "[OTC]";
+                _clbDrugs.Items.Add(new DrugCheckItem(
+                    ThuocId: d.ThuocId,
+                    MaThuoc: d.MaThuoc,
+                    TenThuoc: d.TenThuoc,
+                    HoatChat: d.HoatChat,
+                    IsPrescriptionOnly: d.IsPrescriptionOnly,
+                    DisplayLabel: $"{d.MaThuoc} {rxBadge} {d.TenThuoc} ({d.HoatChat})"));
+            }
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Lỗi tải danh mục lâm sàng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void LoadDemoClinicalScenario()
+    {
+        // Chọn khách hàng có tiền sử dị ứng Penicillin (KH003) nếu có
+        for (int i = 0; i < _cboClinicalCustomer.Items.Count; i++)
+        {
+            if (_cboClinicalCustomer.Items[i] is CustomerChoice c
+                && !string.IsNullOrWhiteSpace(c.TienSuDiUng)
+                && c.TienSuDiUng.Contains("Penicillin", StringComparison.OrdinalIgnoreCase))
+            {
+                _cboClinicalCustomer.SelectedIndex = i;
+                break;
+            }
+        }
+
+        // Tích chọn TH001 (Paracetamol) + TH002 (Paracetamol) + TH004 (Amoxicillin) + TH010 (Diosmectite)
+        HashSet<string> demoCodes = new(StringComparer.OrdinalIgnoreCase) { "TH001", "TH002", "TH004", "TH010" };
+        for (int i = 0; i < _clbDrugs.Items.Count; i++)
+        {
+            bool shouldCheck = _clbDrugs.Items[i] is DrugCheckItem item && demoCodes.Contains(item.MaThuoc);
+            _clbDrugs.SetItemChecked(i, shouldCheck);
+        }
+
+        RunClinicalAnalysis();
+    }
+
+    private void ClearClinicalSelection()
+    {
+        for (int i = 0; i < _clbDrugs.Items.Count; i++)
+        {
+            _clbDrugs.SetItemChecked(i, false);
+        }
+
+        if (_cboClinicalCustomer.Items.Count > 0)
+        {
+            _cboClinicalCustomer.SelectedIndex = 0;
+        }
+
+        _dgvClinicalWarnings.DataSource = new BindingList<ClinicalWarningRow>();
+        _lblClinicalSummary.Text = "Đã xóa lựa chọn. Chọn thuốc và nhấn 'Phân tích An toàn Lâm sàng'.";
+        _lblClinicalSummary.BackColor = ColorTranslator.FromHtml("#F0FDFA");
+        _lblClinicalSummary.ForeColor = UITheme.Primary;
+    }
+
+    private void RunClinicalAnalysis()
+    {
+        var selectedIds = new List<int>();
+        foreach (object? item in _clbDrugs.CheckedItems)
+        {
+            if (item is DrugCheckItem drug)
+            {
+                selectedIds.Add(drug.ThuocId);
+            }
+        }
+
+        if (selectedIds.Count == 0)
+        {
+            MessageBox.Show("Vui lòng tích chọn ít nhất 01 thuốc bên trái để phân tích.", "Thiếu thuốc cần kiểm tra", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        int? customerId = (_cboClinicalCustomer.SelectedItem as CustomerChoice)?.Id;
+
+        try
+        {
+            ClinicalSafetyReport report = _clinicalAdvisor.EvaluateCart(selectedIds, customerId);
+            var rows = report.Warnings.Select(w => new ClinicalWarningRow(
+                SeverityValue: w.Severity,
+                MucDo: FormatSeverity(w.Severity),
+                PhanLoai: w.Category,
+                TieuDe: w.Title,
+                ChiTiet: w.Detail,
+                KhuyenNghi: w.Recommendation)).ToList();
+
+            _dgvClinicalWarnings.DataSource = new BindingList<ClinicalWarningRow>(rows);
+            _dgvClinicalWarnings.ClearSelection();
+
+            if (report.HasCritical)
+            {
+                int criticalCount = report.Warnings.Count(w => w.Severity == ClinicalWarningSeverity.Critical);
+                _lblClinicalSummary.Text = $"PHÁT HIỆN {criticalCount} CẢNH BÁO NGHIÊM TRỌNG (Tổng {report.Warnings.Count} lưu ý) — YÊU CẦU DƯỢC SĨ CAN THIỆP NGAY!";
+                _lblClinicalSummary.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+                _lblClinicalSummary.ForeColor = UITheme.Danger;
+            }
+            else if (report.HasWarnings)
+            {
+                _lblClinicalSummary.Text = $"Phát hiện {report.Warnings.Count} cảnh báo / lưu ý lâm sàng cần tư vấn cho bệnh nhân.";
+                _lblClinicalSummary.BackColor = UITheme.LowStockRowBackground;
+                _lblClinicalSummary.ForeColor = ColorTranslator.FromHtml("#92400E");
+            }
+            else
+            {
+                _lblClinicalSummary.Text = $"AN TOÀN: Không phát hiện xung đột dị ứng (BR07+), trùng hoạt chất hay tương tác thuốc (BR11) trên {selectedIds.Count} thuốc đã chọn.";
+                _lblClinicalSummary.BackColor = ColorTranslator.FromHtml("#DCFCE7");
+                _lblClinicalSummary.ForeColor = UITheme.Success;
+            }
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Cảnh báo nghiệp vụ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void RunReorderForecast()
+    {
+        try
+        {
+            SmartForecastSummary summary = _forecastService.GenerateReorderForecast(
+                fromDate: _dtpForecastFrom.Value.Date,
+                toDate: _dtpForecastTo.Value.Date,
+                targetCoverDays: (int)_nudCoverDays.Value);
+
+            _lblKpiUrgent.Text = $"{UIFormatHelper.FormatNumber(summary.UrgentCount)} thuốc";
+            _lblKpiSoon.Text = $"{UIFormatHelper.FormatNumber(summary.ReorderSoonCount)} thuốc";
+            _lblKpiStable.Text = $"{UIFormatHelper.FormatNumber(summary.StableCount)} thuốc";
+            _lblKpiSuggestedUnits.Text = $"{UIFormatHelper.FormatNumber(summary.TotalSuggestedUnits)} ĐV";
+
+            var rows = summary.Suggestions.Select(s => new ForecastGridRow(
+                PriorityValue: s.Priority,
+                MaThuoc: s.MaThuoc,
+                TenThuoc: s.TenThuoc,
+                Loai: s.IsPrescriptionOnly ? "Rx" : "OTC",
+                TonKhoHienTai: s.TonKhoHienTai,
+                DinhMucTonToiThieu: s.DinhMucTonToiThieu,
+                TongSoLuongBanTrongKy: s.TongSoLuongBanTrongKy,
+                AvgDailySales: s.AvgDailySales,
+                DaysOfSupply: s.DaysOfSupply,
+                SuggestedReorderQty: s.SuggestedReorderQty,
+                MucDoUuTien: FormatPriority(s.Priority),
+                LyDoDeXuat: s.Reason)).ToList();
+
+            _dgvForecast.DataSource = new BindingList<ForecastGridRow>(rows);
+            _dgvForecast.ClearSelection();
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Cảnh báo dự báo nhập hàng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void RunNearExpiryClearanceSimulation()
+    {
+        try
+        {
+            StockExpiryReportResult report = _inventoryReportService.GetStockAndNearExpiryReport(
+                referenceDate: _dtpClearanceRefDate.Value.Date,
+                warningDays: (int)_nudClearanceWarningDays.Value,
+                onlyNearExpiryOrExpired: true);
+
+            decimal discountFactor = 1m - NearExpiryClearanceStrategy.DiscountRate;
+            var nearExpiryItems = report.Items.Where(i => i.IsNearExpiry).ToList();
+
+            var rows = new List<NearExpiryClearanceRow>(nearExpiryItems.Count);
+            decimal totalAtRiskCapital = 0m;
+            decimal totalProjectedRevenue = 0m;
+
+            foreach (StockBatchReportItem item in nearExpiryItems)
+            {
+                decimal clearanceUnitPrice = Math.Round(
+                    item.Row.GiaBanNiemYet * discountFactor,
+                    0,
+                    MidpointRounding.AwayFromZero);
+                decimal projectedRevenue = item.Row.SoLuongTon * clearanceUnitPrice;
+
+                totalAtRiskCapital += item.StockValue;
+                totalProjectedRevenue += projectedRevenue;
+
+                rows.Add(new NearExpiryClearanceRow(
+                    MaThuoc: item.Row.MaThuoc,
+                    TenThuoc: item.Row.TenThuoc,
+                    SoLo: item.Row.SoLo,
+                    HanSuDung: item.Row.HanSuDung,
+                    SoNgayConLai: item.DaysRemaining,
+                    SoLuongTon: item.Row.SoLuongTon,
+                    GiaNhapLichSu: item.Row.GiaNhapLichSu,
+                    GiaBanNiemYet: item.Row.GiaBanNiemYet,
+                    GiaBanXaKho: clearanceUnitPrice,
+                    VonNguyCo: item.StockValue,
+                    DoanhThuDuKien: projectedRevenue,
+                    KhuyenNghi: $"Bật mã {NearExpiryClearanceStrategy.StrategyCode} (-10%) tại POS"));
+            }
+
+            decimal projectedMargin = totalProjectedRevenue - totalAtRiskCapital;
+
+            _lblKpiBatchCount.Text = $"{UIFormatHelper.FormatNumber(rows.Count)} lô";
+            _lblKpiAtRiskCapital.Text = UIFormatHelper.FormatCurrency(totalAtRiskCapital);
+            _lblKpiProjectedRevenue.Text = UIFormatHelper.FormatCurrency(totalProjectedRevenue);
+            _lblKpiProjectedMargin.Text = UIFormatHelper.FormatCurrency(projectedMargin);
+            _lblKpiProjectedMargin.ForeColor = projectedMargin >= 0m ? UITheme.Success : UITheme.Danger;
+
+            _dgvNearExpiry.DataSource = new BindingList<NearExpiryClearanceRow>(rows);
+            _dgvNearExpiry.ClearSelection();
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Cảnh báo mô phỏng xả kho", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void OnClinicalWarningRowPrePaint(object? sender, DataGridViewRowPrePaintEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvClinicalWarnings.Rows.Count)
+        {
+            return;
+        }
+
+        if (_dgvClinicalWarnings.Rows[e.RowIndex].DataBoundItem is not ClinicalWarningRow row)
+        {
+            return;
+        }
+
+        DataGridViewCellStyle style = _dgvClinicalWarnings.Rows[e.RowIndex].DefaultCellStyle;
+        switch (row.SeverityValue)
+        {
+            case ClinicalWarningSeverity.Critical:
+                style.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+                style.ForeColor = ColorTranslator.FromHtml("#991B1B");
+                break;
+            case ClinicalWarningSeverity.Warning:
+                style.BackColor = UITheme.LowStockRowBackground;
+                style.ForeColor = ColorTranslator.FromHtml("#92400E");
+                break;
+            default:
+                style.BackColor = ColorTranslator.FromHtml("#E0F2FE");
+                style.ForeColor = ColorTranslator.FromHtml("#075985");
+                break;
+        }
+    }
+
+    private void OnForecastRowPrePaint(object? sender, DataGridViewRowPrePaintEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvForecast.Rows.Count)
+        {
+            return;
+        }
+
+        if (_dgvForecast.Rows[e.RowIndex].DataBoundItem is not ForecastGridRow row)
+        {
+            return;
+        }
+
+        DataGridViewCellStyle style = _dgvForecast.Rows[e.RowIndex].DefaultCellStyle;
+        if (row.PriorityValue == ReorderPriority.Urgent)
+        {
+            style.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            style.ForeColor = ColorTranslator.FromHtml("#991B1B");
+        }
+        else if (row.PriorityValue == ReorderPriority.ReorderSoon)
+        {
+            style.BackColor = UITheme.LowStockRowBackground;
+            style.ForeColor = ColorTranslator.FromHtml("#92400E");
+        }
+    }
+
+    private static Label CreateInlineLabel(string text)
+    {
+        return new Label
+        {
+            Text = text,
+            AutoSize = true,
+            Font = UITheme.DefaultFont,
+            Margin = new Padding(0, 8, 2, 0)
+        };
+    }
+
+    private static TableLayoutPanel CreateKpiTable(int columns)
+    {
+        var table = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 82,
+            ColumnCount = columns,
+            RowCount = 1,
+            Padding = new Padding(0, 8, 0, 8)
+        };
+
+        float percent = 100f / columns;
+        for (int i = 0; i < columns; i++)
+        {
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, percent));
+        }
+
+        return table;
+    }
+
+    private static Panel CreateKpiCard(string title, Color valueColor, out Label valueLabel)
+    {
+        var card = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(4, 0, 4, 0),
+            Padding = new Padding(12, 8, 12, 8)
+        };
+        UITheme.StyleCardPanel(card);
+
+        var lblTitle = new Label
+        {
+            Text = title,
+            Font = UITheme.SmallFont,
+            ForeColor = UITheme.TextMuted,
+            Dock = DockStyle.Top,
+            Height = 20
+        };
+
+        valueLabel = new Label
+        {
+            Text = "0",
+            Font = UITheme.HeaderFont,
+            ForeColor = valueColor,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+
+        card.Controls.Add(valueLabel);
+        card.Controls.Add(lblTitle);
+        return card;
+    }
+
+    private static string FormatSeverity(ClinicalWarningSeverity severity)
+    {
+        return severity switch
+        {
+            ClinicalWarningSeverity.Critical => "NGHIÊM TRỌNG",
+            ClinicalWarningSeverity.Warning => "CẢNH BÁO",
+            _ => "THÔNG TIN"
+        };
+    }
+
+    private static string FormatPriority(ReorderPriority priority)
+    {
+        return priority switch
+        {
+            ReorderPriority.Urgent => "KHẨN CẤP",
+            ReorderPriority.ReorderSoon => "Nhập sớm",
+            _ => "Ổn định"
+        };
+    }
+}

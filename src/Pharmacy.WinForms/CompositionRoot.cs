@@ -58,6 +58,8 @@ public sealed class CompositionRoot : IDisposable
     public PrescriptionService PrescriptionService { get; }
     public SalesService SalesService { get; }
     public ConsolidatedReportService ConsolidatedReportService { get; }
+    public ClinicalSafetyAdvisor ClinicalSafetyAdvisor { get; }
+    public SmartReorderForecastService SmartReorderForecastService { get; }
 
     private CompositionRoot(PharmacyAppConfig config)
     {
@@ -89,12 +91,13 @@ public sealed class CompositionRoot : IDisposable
             new PdfReportExporter()
         ]);
 
-        // GoF Strategy (Điểm Live OCP TV2: thêm HolidayDiscountStrategy chỉ cần 1 dòng tại đây)
+        // GoF Strategy (Điểm Live OCP TV2: thêm chiến lược giảm giá mới chỉ cần 1 dòng tại đây)
         DiscountStrategyResolver = new DiscountStrategyResolver(
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
-            new BulkOrderDiscountStrategy()
+            new BulkOrderDiscountStrategy(),
+            new NearExpiryClearanceStrategy()
         ]);
 
         // GoF Observer (Cầu nối TV1 ↔ TV2 qua IPharmacyEventBus)
@@ -131,6 +134,8 @@ public sealed class CompositionRoot : IDisposable
         PrescriptionService = new PrescriptionService(donThuocRepo, khachHangRepo, InventoryQueryService, UserContext);
         SalesService = new SalesService(hoaDonRepo, khachHangRepo, DiscountStrategyResolver, CheckoutFacade, UserContext);
         ConsolidatedReportService = new ConsolidatedReportService(consolidatedReportRepo, UserContext);
+        ClinicalSafetyAdvisor = new ClinicalSafetyAdvisor(InventoryQueryService, khachHangRepo, UserContext);
+        SmartReorderForecastService = new SmartReorderForecastService(consolidatedReportRepo, InventoryQueryService, UserContext);
     }
 
     public static CompositionRoot Build(string? configFilePath = null)
@@ -161,7 +166,7 @@ public sealed class CompositionRoot : IDisposable
             ["frm_nv_KiemKeXuatHuy"] = () => new frm_nv_KiemKeXuatHuy(StockDisposalService, UserContext),
             ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext),
 
-            // 5 Form phân hệ Bán thuốc & Báo cáo Tổng hợp (TV2)
+            // 6 Form phân hệ Bán thuốc, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
             ["frm_dm_KhachHang"] = () => new frm_dm_KhachHang(CustomerService, UserContext),
             ["frm_nv_DonThuocRx"] = () => new frm_nv_DonThuocRx(PrescriptionService, CustomerService, InventoryQueryService, UserContext),
             ["frm_nv_BanThuocHoaDon"] = () => new frm_nv_BanThuocHoaDon(
@@ -172,13 +177,21 @@ public sealed class CompositionRoot : IDisposable
                 InventoryQueryService,
                 DiscountStrategyResolver,
                 EventBus,
-                UserContext),
+                UserContext,
+                ClinicalSafetyAdvisor),
             ["frm_nv_QuanLyNguoiDung"] = () => new frm_nv_QuanLyNguoiDung(AuthUserService, UserContext),
             ["frm_bc_DoanhThuLoiNhuan"] = () => new frm_bc_DoanhThuLoiNhuan(
                 ConsolidatedReportService,
                 AuthUserService,
                 ReportExporterFactory,
                 DashboardMetricsObserver,
+                UserContext),
+            ["frm_nv_TroLyLamSangVaDuBao"] = () => new frm_nv_TroLyLamSangVaDuBao(
+                ClinicalSafetyAdvisor,
+                SmartReorderForecastService,
+                InventoryReportService,
+                CustomerService,
+                InventoryQueryService,
                 UserContext)
         };
 

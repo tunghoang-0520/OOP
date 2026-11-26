@@ -67,6 +67,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
     private readonly DiscountStrategyResolver _discountStrategyResolver;
     private readonly IPharmacyEventBus _eventBus;
     private readonly ICurrentUserContext _userContext;
+    private readonly ClinicalSafetyAdvisor? _clinicalSafetyAdvisor;
     private readonly ErrorProvider _errorProvider;
 
     private DateTimePicker _dtpFilterFrom = null!;
@@ -120,7 +121,8 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         IInventoryQueryService inventoryQueryService,
         DiscountStrategyResolver discountStrategyResolver,
         IPharmacyEventBus eventBus,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        ClinicalSafetyAdvisor? clinicalSafetyAdvisor = null)
     {
         ArgumentNullException.ThrowIfNull(checkoutFacade);
         ArgumentNullException.ThrowIfNull(salesService);
@@ -139,6 +141,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         _discountStrategyResolver = discountStrategyResolver;
         _eventBus = eventBus;
         _userContext = userContext;
+        _clinicalSafetyAdvisor = clinicalSafetyAdvisor;
         _errorProvider = new ErrorProvider { ContainerControl = this };
 
         InitializeLayout();
@@ -849,16 +852,6 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             return;
         }
 
-        if (_cboKhachHang.SelectedItem is CustomerOption c && !string.IsNullOrWhiteSpace(c.TienSuDiUng))
-        {
-            _lblAllergyBanner.Text = $"CẢNH BÁO DỊ ỨNG (BR07): {c.TienSuDiUng}";
-            _lblAllergyBanner.Visible = true;
-        }
-        else
-        {
-            _lblAllergyBanner.Visible = false;
-        }
-
         LoadValidPrescriptionsForSelectedCustomer();
         RecalculateDynamicTotals();
     }
@@ -1090,6 +1083,73 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             _lblTongThanhToan.Text = UIFormatHelper.FormatCurrency(subtotal);
             _lblDiemDuKien.Text = ex.Message;
         }
+
+        RefreshClinicalSafetyBanner();
+    }
+
+    private ClinicalSafetyReport EvaluateCurrentCartSafety()
+    {
+        if (_clinicalSafetyAdvisor is null || _cartLines.Count == 0)
+        {
+            return new ClinicalSafetyReport(Array.Empty<ClinicalSafetyWarning>());
+        }
+
+        int? customerId = (_cboKhachHang.SelectedItem as CustomerOption)?.Id;
+        List<int> drugIds = _cartLines.Select(x => x.ThuocId).Distinct().ToList();
+        return _clinicalSafetyAdvisor.EvaluateCart(drugIds, customerId);
+    }
+
+    private void RefreshClinicalSafetyBanner()
+    {
+        if (_selectedInvoiceId.HasValue)
+        {
+            _lblAllergyBanner.Visible = false;
+            return;
+        }
+
+        try
+        {
+            ClinicalSafetyReport report = EvaluateCurrentCartSafety();
+            if (report.HasCritical)
+            {
+                ClinicalSafetyWarning top = report.Warnings[0];
+                _lblAllergyBanner.Text = $"LÂM SÀNG NGHIÊM TRỌNG ({report.Warnings.Count}): {top.Title}";
+                _lblAllergyBanner.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+                _lblAllergyBanner.ForeColor = UITheme.Danger;
+                _lblAllergyBanner.Visible = true;
+                return;
+            }
+
+            if (report.HasWarnings)
+            {
+                ClinicalSafetyWarning top = report.Warnings[0];
+                _lblAllergyBanner.Text = $"LƯU Ý LÂM SÀNG ({report.Warnings.Count}): {top.Title} — {top.Recommendation}";
+                _lblAllergyBanner.BackColor = UITheme.LowStockRowBackground;
+                _lblAllergyBanner.ForeColor = ColorTranslator.FromHtml("#92400E");
+                _lblAllergyBanner.Visible = true;
+                return;
+            }
+        }
+        catch (PharmacyDomainException ex)
+        {
+            _lblAllergyBanner.Text = $"Không thể kiểm tra lâm sàng: {ex.Message}";
+            _lblAllergyBanner.BackColor = UITheme.LowStockRowBackground;
+            _lblAllergyBanner.ForeColor = UITheme.Warning;
+            _lblAllergyBanner.Visible = true;
+            return;
+        }
+
+        if (_cboKhachHang.SelectedItem is CustomerOption c && !string.IsNullOrWhiteSpace(c.TienSuDiUng))
+        {
+            _lblAllergyBanner.Text = $"CẢNH BÁO DỊ ỨNG (BR07+): {c.TienSuDiUng}";
+            _lblAllergyBanner.BackColor = UITheme.LowStockRowBackground;
+            _lblAllergyBanner.ForeColor = UITheme.Danger;
+            _lblAllergyBanner.Visible = true;
+        }
+        else
+        {
+            _lblAllergyBanner.Visible = false;
+        }
     }
 
     private void ExecuteCheckout()
@@ -1129,6 +1189,31 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
         try
         {
+            ClinicalSafetyReport safetyReport = EvaluateCurrentCartSafety();
+            List<ClinicalSafetyWarning> advisoryWarnings = safetyReport.Warnings
+                .Where(w => w.Severity >= ClinicalWarningSeverity.Warning
+                    && !w.Category.Contains("Dị ứng", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (advisoryWarnings.Count > 0)
+            {
+                string warningSummary = string.Join(
+                    "\n\n",
+                    advisoryWarnings.Take(3).Select(w => $"• [{w.Category}] {w.Title}\n  → {w.Recommendation}"));
+
+                DialogResult confirm = MessageBox.Show(
+                    $"Phát hiện {advisoryWarnings.Count} cảnh báo an toàn lâm sàng (BR11) trên giỏ hàng:\n\n{warningSummary}\n\n" +
+                    "Dược sĩ đã tư vấn rõ cho bệnh nhân và vẫn muốn tiếp tục thanh toán?",
+                    "Trợ lý An toàn Lâm sàng (BR11)",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+
+                if (confirm != DialogResult.Yes)
+                {
+                    return;
+                }
+            }
+
             CompleteSaleResult result = _checkoutFacade.CompleteSale(saleRequest);
 
             string tierMessage = result.PreviousTier.HasValue && result.CurrentTier.HasValue && result.PreviousTier != result.CurrentTier
