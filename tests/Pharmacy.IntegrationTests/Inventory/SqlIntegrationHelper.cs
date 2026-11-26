@@ -10,6 +10,8 @@ using Pharmacy.Shared.Events;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace Pharmacy.IntegrationTests.Inventory;
 
 internal static class SqlIntegrationHelper
