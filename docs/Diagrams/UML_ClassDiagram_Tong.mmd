@@ -559,6 +559,11 @@ classDiagram
         +string DisplayName
         +CalculateDiscount(HoaDon invoice, KhachHang? customer) decimal
     }
+    class NearExpiryClearanceStrategy {
+        +string Code
+        +string DisplayName
+        +CalculateDiscount(HoaDon invoice, KhachHang? customer) decimal
+    }
     class DiscountStrategyResolver {
         -Dictionary~string,IDiscountStrategy~ _strategiesByCode
         -IReadOnlyList~IDiscountStrategy~ _orderedStrategies
@@ -667,6 +672,22 @@ classDiagram
         +BuildBc05ExportRequest(ConsolidatedProfitSummaryDto summary) ReportExportRequest
     }
 
+    class ClinicalSafetyAdvisor {
+        -IInventoryQueryService _inventoryQueryService
+        -IKhachHangRepository _khachHangRepo
+        -ICurrentUserContext _userContext
+        +EvaluateCart(IReadOnlyList~int~ thuocIds, int? khachHangId) ClinicalSafetyReport
+        +EvaluateDrugs(IReadOnlyList~ThuocSummaryDto~ drugs, KhachHang? customer)$ ClinicalSafetyReport
+    }
+
+    class SmartReorderForecastService {
+        -IConsolidatedReportRepository _reportRepo
+        -IInventoryQueryService _inventoryQueryService
+        -ICurrentUserContext _userContext
+        +GenerateReorderForecast(DateTime fromDate, DateTime toDate, int targetCoverDays) SmartForecastSummary
+        +CalculateForecast(...)$ SmartForecastSummary
+    }
+
     %% Inheritance, Composition, Realization, Aggregation, Association, Dependency TV2
     PersonBase <|-- KhachHang
     BaseDocument <|-- DonThuoc
@@ -683,6 +704,7 @@ classDiagram
     IDiscountStrategy <|.. NoDiscountStrategy : Realization
     IDiscountStrategy <|.. MemberTierDiscountStrategy : Realization
     IDiscountStrategy <|.. BulkOrderDiscountStrategy : Realization
+    IDiscountStrategy <|.. NearExpiryClearanceStrategy : Realization
     DiscountStrategyResolver "1" o-- "1..*" IDiscountStrategy : Aggregation
     HoaDon ..> IDiscountStrategy : Dependency (Strategy)
 
@@ -728,6 +750,17 @@ classDiagram
     ConsolidatedReportService --> IConsolidatedReportRepository
     ConsolidatedReportService --> ICurrentUserContext
     ConsolidatedReportService ..> RoleGuard : Dependency RBAC
+
+    ClinicalSafetyAdvisor --> IInventoryQueryService : DIP đọc hoạt chất TV1
+    ClinicalSafetyAdvisor --> IKhachHangRepository
+    ClinicalSafetyAdvisor --> ICurrentUserContext
+    ClinicalSafetyAdvisor ..> KhachHang : BR07+ Dị ứng chéo
+    ClinicalSafetyAdvisor ..> RoleGuard : Dependency RBAC
+
+    SmartReorderForecastService --> IConsolidatedReportRepository
+    SmartReorderForecastService --> IInventoryQueryService : DIP đọc định mức TV1
+    SmartReorderForecastService --> ICurrentUserContext
+    SmartReorderForecastService ..> RoleGuard : Dependency RBAC
 
     %% =========================================================================
     %% 4. PHARMACY.INFRASTRUCTURE — DAL SQL (TV1 + TV2), UoW, EXPORTERS & SECURITY
