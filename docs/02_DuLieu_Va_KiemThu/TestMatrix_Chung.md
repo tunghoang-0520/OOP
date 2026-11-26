@@ -1,7 +1,7 @@
 # MA TRẬN CA KIỂM THỬ CHUNG (TEST MATRIX — TIÊU CHÍ 5.1, 5.2, 5.3)
 
 > **Chuẩn áp dụng**: AAA (`Arrange – Act – Assert`), F.I.R.S.T., EP (Phân hoạch tương đương), BVA (Phân tích giá trị biên), State Transition Guard, Exception Mapping, Mock/Stub tách DB.  
-> **Trạng thái hiện tại (trên nhánh `main`)**: **41/41 tests PASS** (**31** Unit Tests phủ trọn `UT01–UT20` khi tắt SQL Server + **10** Integration Tests `IT01–IT10` trên SQL Server thực).  
+> **Trạng thái hiện tại (trên nhánh `main`)**: **45/45 tests PASS** (**35** Unit Tests phủ trọn `UT01–UT24` khi tắt SQL Server + **10** Integration Tests `IT01–IT10` trên SQL Server thực).  
 > **Tài liệu liên quan**: [SeedData_ExpectedReports.md](SeedData_ExpectedReports.md) · [MutationCheck_Log.md](MutationCheck_Log.md).
 
 ---
@@ -28,7 +28,7 @@
 
 ---
 
-## 2. BẢNG TRUY VẾT YÊU CẦU / BR ↔ CA KIỂM THỬ (`[TV2]` — `UT11–UT20` & `IT02/04/06/07/10`)
+## 2. BẢNG TRUY VẾT YÊU CẦU / BR ↔ CA KIỂM THỬ (`[TV2]` — `UT11–UT24` & `IT02/04/06/07/10`)
 
 | TC ID | Yêu cầu / BR | Lớp & Phương thức kiểm thử | Kỹ thuật / Miền dữ liệu | Kỳ vọng Assert (Hằng số tính tay) | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :---: |
@@ -42,6 +42,10 @@
 | **`UT18`** | `4.6` GoF Strategy (`decimal` + BVA + OCP) | `MemberTierDiscountStrategy`, `BulkOrderDiscountStrategy`, `NoDiscountStrategy`, `DiscountStrategyResolver` | **BVA + Precision**: Silver 3% trên `333_350m` (`10_000.5` → `10_001m` AwayFromZero); Bulk biên `999_999m` (`0m`), `1_000_000m` (`50_000m`), `5_000_000m` (trần `200_000m`) | Chính xác kiểu `decimal` đến từng đồng; `Resolver` tra cứu động không cần `switch` | **DONE (PASS)** |
 | **`UT19`** | `UC07` + `4.5` DIP + **Mock chéo TV1 #1** | `PharmacyCheckoutFacade.CompleteSale(...)` | **Moq** `IInventoryService` trả về 2 lô FEFO khác giá vốn (`15_000m` & `16_500m`) + `MemberTier` Silver 3% | Lưu đúng 2 dòng `ChiTietHoaDon`, `TongThanhToan == 485_000m`, `GrossProfit == 170_000m`, `Commit` 1 lần, `Publish<InvoiceCompletedEvent>` 1 lần, `Rollback` 0 lần | **DONE (PASS)** |
 | **`UT20`** | `UC07` + ACID + **Mock chéo TV1 #2** | `PharmacyCheckoutFacade.CompleteSale(...)` | **Moq** `IInventoryService.AllocateAndDeductFefo` ném `InsufficientStockException` | Ném `InsufficientStockException`; verify `IHoaDonRepository.Insert` **NEVER**, `UpdateLoyalty` **NEVER**, `Commit` **NEVER**, `Publish` **NEVER**, `uow.Rollback()` **1 lần** | **DONE (PASS)** |
+| **`UT21`** | `BR07+` (Dị ứng chéo nhóm dược lý) | `KhachHang.HasAllergyConflict` & `EnsureNoAllergyConflict` | **EP**: KH dị ứng `"Penicillin"` kiểm tra `Amoxicillin`, `Augmentin` (Beta-lactam) & KH dị ứng `"Aspirin"` kiểm tra `Ibuprofen` (NSAID) vs `Paracetamol` | Tự động chặn `Amoxicillin`/`Augmentin` & `Ibuprofen` bằng `AllergyConflictException`; `Paracetamol` trả `false` (an toàn) | **DONE (PASS)** |
+| **`UT22`** | `BR11` (Trợ lý An toàn Lâm sàng) | `ClinicalSafetyAdvisor.EvaluateDrugs` & `EvaluateCart` | **EP + Moq**: Giỏ gồm `TH001` (`Paracetamol, Caffeine`) + `TH002` (`Paracetamol`) + `TH004` (`Amoxicillin`) + `TH010` (`Diosmectite`) cho `KH003` (`Penicillin`) | Phát hiện đủ 3 nhóm cảnh báo sắp giảm dần theo Severity: `Critical` dị ứng chéo `BR07+`, `Critical` trùng `Paracetamol`, `Warning` tương tác `Diosmectite ↔ Amoxicillin` | **DONE (PASS)** |
+| **`UT23`** | `BR12` GoF Strategy #4 (`NearExpiryClearanceStrategy`) | `NearExpiryClearanceStrategy.CalculateDiscount` & `DiscountStrategyResolver` | **BVA + Precision + OCP**: `99_999m`, `100_000m`, `1_500_000m`, `2_000_000m` (trần `150_000m`), `123_455m` (`12_345.5` → `12_346m` AwayFromZero) + Resolver 4 chiến lược | `0m`, `10_000m`, `150_000m`, `150_000m`, `12_346m`; Resolver nạp động 4 strategies (`NEAR_EXPIRY_10`) không sửa code cũ | **DONE (PASS)** |
+| **`UT24`** | `F2.4.2` Dự báo Nhập hàng (`DaysOfSupply`) & RBAC | `SmartReorderForecastService.CalculateForecast` & `GenerateReorderForecast` | **BVA + Precision + Moq + RBAC**: 3 thuốc (1 `Urgent` dưới MinStock, 1 `ReorderSoon` `DaysOfSupply = 20.0`, 1 `Stable` `DaysOfSupply = 50.0`) + `Pharmacist` gọi thẳng Service | `AvgDailySales`, `DaysOfSupply`, `SuggestedReorderQty` khớp tuyệt đối tính tay; `Pharmacist` bị chặn bằng `UnauthorizedAccessDomainException` | **DONE (PASS)** |
 | **`IT02`** | `UC08` (Hủy HĐ `Completed` hoàn kho TV1 + trừ điểm) | `PharmacyCheckoutFacade.CancelInvoice` trên Seed DB thật | Seed DB `02_SeedData_120Plus.sql` (`HD-202611-007`) | DB `HoaDon.TrangThai = 3`, tồn từng `LoThuoc` TV1 tăng hoàn đủ, `KhachHang.DiemTichLuy` giảm tương ứng | **DONE (PASS)** |
 | **`IT04`** | ACID Rollback xuyên PH #1 (Lỗi lúc bán) | `PharmacyCheckoutFacade.CompleteSale` + Fault-Injection Repo | Tiêm `DataAccessException` khi cập nhật điểm KH sau khi TV1 đã trừ `LoThuoc` | Rollback 100%: `LoThuoc.SoLuongTon` TV1 giữ nguyên, 0 `HoaDon` mồ côi | **DONE (PASS)** |
 | **`IT06`** | ACID Rollback xuyên PH #2 (Lỗi lúc hủy) | `PharmacyCheckoutFacade.CancelInvoice` + Fault-Injection Repo | Tiêm lỗi khi trừ điểm KH sau khi TV1 đã hoàn tồn `LoThuoc` | Rollback 100%: `HoaDon` giữ `Completed`, tồn kho TV1 không bị cộng đúp | **DONE (PASS)** |
