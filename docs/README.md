@@ -19,7 +19,8 @@
 
 | Tài liệu | Phạm vi | Nội dung chính |
 | :--- | :---: | :--- |
-| [KhaoSat_5HeThong_Va_MoRong_DacSac.md](01_PhanTich_Va_PhanCong/KhaoSat_5HeThong_Va_MoRong_DacSac.md) | Chung | Khảo sát đối sánh **5 hệ thống nhà thuốc thực tế** (`P1–P5`) theo 5 khía cạnh thang điểm 10, tỷ lệ **Admin 60% / User 40%**, ánh xạ BFD → ERD & 3 tính năng đột phá |
+| [KhaoSat_5HeThong_Va_MoRong_DacSac.md](01_PhanTich_Va_PhanCong/KhaoSat_5HeThong_Va_MoRong_DacSac.md) | Chung | Hồ sơ Khảo sát chuẩn Slide 5–7 (4 mục bắt buộc + 4 Output), đối sánh **5 hệ thống nhà thuốc (`P1–P5`)** thang điểm 10, tỷ lệ **Admin 60% / User 40%**, ánh xạ BFD → ERD & 3 tính năng đột phá |
+| [ThietKe_CSDL_GiaoDien_Va_QuyUoc.md](01_PhanTich_Va_PhanCong/ThietKe_CSDL_GiaoDien_Va_QuyUoc.md) | Chung | Thiết kế CSDL (Chuyển Conceptual ERD → 14 bảng 3NF, 22 FK & giải trình 4 đánh đổi 3NF), Thiết kế Giao diện 13 Forms & 9 Biểu mẫu, Chuẩn Naming Convention & Bảng tiến độ `T1–T5` (Slide 12–27) |
 | [PhanTich_Va_PhanCong_QuanLyNhaThuoc_DiemA.md](01_PhanTich_Va_PhanCong/PhanTich_Va_PhanCong_QuanLyNhaThuoc_DiemA.md) | Chung | Kiến trúc tổng thể 3-Layer + Modular Monolith, Business Rules (`BR01–BR12`), thiết kế 14 bảng 3NF, 4 mẫu GoF và ranh giới TV1 ↔ TV2 |
 | [PhanTich_TV1_KhoNhapHuy.md](01_PhanTich_Va_PhanCong/PhanTich_TV1_KhoNhapHuy.md) | TV1 | Phân tích chi tiết `4W+1H`, ánh xạ Control → Service → DB cho phân hệ Kho thuốc, Lô FEFO, Nhập hàng & Xuất hủy |
 | [PhanTich_TV2_BanThuoc_Rx.md](01_PhanTich_Va_PhanCong/PhanTich_TV2_BanThuoc_Rx.md) | TV2 | Phân tích chi tiết `4W+1H`, biểu mẫu `BM03` (Đơn thuốc Rx) & `BM04` (Hóa đơn bán lẻ), đặc tả `UC06–UC11` & ánh xạ Control → Service → DB |
@@ -50,12 +51,17 @@
 
 ---
 
-## 4. [`Diagrams/`](Diagrams) — Bộ 10 Sơ đồ Mermaid Chuẩn Hóa (0% Drift)
+## 4. [`Diagrams/`](Diagrams) — Bộ 15 Sơ đồ Mermaid Chuẩn Hóa (0% Drift)
 
 | Tệp sơ đồ | Loại sơ đồ | Phạm vi mô tả |
 | :--- | :--- | :--- |
-| [BFD_TongHop.mmd](Diagrams/BFD_TongHop.mmd) | Business Function Diagram | Phân rã chức năng toàn hệ thống theo chuẩn **60% Admin / 40% User** (`F1.1–F1.3` TV1 & `F2.1–F2.4` TV2, gồm nhánh đột phá `F2.4`) |
-| [ERD_TongHop.mmd](Diagrams/ERD_TongHop.mmd) | Entity-Relationship Diagram | Sơ đồ thực thể dữ liệu **14 bảng 3NF** dẫn xuất trực tiếp từ BFD (4 bảng trung gian `n–n`, 3 FK xuyên phân hệ `TV2 → TV1`) |
+| [Mindmap_4W1H.mmd](Diagrams/Mindmap_4W1H.mmd) | Mindmap 4W+1H *(Slide 6–7)* | Sơ đồ tư duy tổng hợp `WHO – WHAT – WHERE – WHEN – HOW` toàn hệ thống Nhà thuốc GPP |
+| [BFD_TongHop.mmd](Diagrams/BFD_TongHop.mmd) | Business Function Diagram *(Slide 10–11)* | Cây phân cấp **5 chức năng đỉnh – 3 cấp** (3 chung + 2 riêng), ánh xạ 1-1 đủ **13 Form**, bảo toàn **Admin 60% / User 40%** |
+| [DFD_Muc0_NguCanh.mmd](Diagrams/DFD_Muc0_NguCanh.mmd) | Data Flow Diagram Mức 0 *(Slide 13)* | Sơ đồ luồng dữ liệu ngữ cảnh giữa 5 tác nhân ngoài và tiến trình trung tâm `0.0` |
+| [DFD_Muc1_TongQuat.mmd](Diagrams/DFD_Muc1_TongQuat.mmd) | Data Flow Diagram Mức 1 *(Slide 13)* | Phân rã 5 tiến trình `1.0–5.0` (khớp 5 đỉnh BFD) ↔ 9 kho dữ liệu `D1–D9` ↔ 5 tác nhân ngoài |
+| [DFD_Muc2_BanThuoc_NhapKho.mmd](Diagrams/DFD_Muc2_BanThuoc_NhapKho.mmd) | Data Flow Diagram Mức 2 *(Slide 13)* | Phân rã luồng dữ liệu liên phân hệ `TV1 ↔ TV2` cho Nhập/FEFO/Hủy (`3.1–3.3`) và Rx/An toàn LS/POS/Hủy HĐ (`4.1–4.4`) |
+| [ERD_KhaiNiem_Conceptual.mmd](Diagrams/ERD_KhaiNiem_Conceptual.mmd) | Conceptual ERD *(Slide 12)* | 5 thực thể cụ thể + 5 thực thể trừu tượng + 4 liên kết `n–n` kèm thuộc tính liên kết |
+| [ERD_TongHop.mmd](Diagrams/ERD_TongHop.mmd) | Relational Schema ERD *(Slide 16–17)* | Mô hình dữ liệu quan hệ **14 bảng 3NF, 22 khóa ngoại** khớp 100% từng cột/FK với `01_CreateSchema_3NF.sql` |
 | [PackageDiagram_3Layer.mmd](Diagrams/PackageDiagram_3Layer.mmd) | Package / Architecture Diagram | Kiến trúc 3 tầng + Modular Monolith và chiều phụ thuộc giữa 5 projects (`Presentation → BLL → Infrastructure → Shared`) |
 | [UML_ClassDiagram_Tong.mmd](Diagrams/UML_ClassDiagram_Tong.mmd) | UML Class Diagram | Toàn bộ Entities, Interfaces, Services & 4 mẫu GoF của cả TV1 và TV2 |
 | [Seq_PhieuNhap.mmd](Diagrams/Seq_PhieuNhap.mmd) | Sequence Diagram | Luồng Lập & Duyệt phiếu nhập kho, sinh lô tự động trong `IUnitOfWork` (`BR02`) |
