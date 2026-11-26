@@ -1,4 +1,4 @@
-# BẢNG TÍNH TAY ĐỐI CHỨNG SEED DATA — PHÂN HỆ KHO THUỐC (TV1)
+# BẢNG TÍNH TAY ĐỐI CHỨNG SEED DATA — TOÀN HỆ THỐNG (TV1: BC01–BC02 & TV2: BC03–BC05)
 
 > **File SQL nguồn**: [02_SeedData_120Plus.sql](../Database/02_SeedData_120Plus.sql)  
 > **Ngày mốc kiểm chứng (`ReferenceDate`)**: `01/12/2026` · **Kỳ báo cáo nhập hàng (`BC02`)**: `01/09/2026 – 01/12/2026`  
@@ -16,6 +16,7 @@ Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.
 | `2` | `ND002` | `kho01` | `Kho@123` | `WarehouseManager (2)` | Hoạt động (`1`) |
 | `3` | `ND003` | `banhang01` | `BanHang@123` | `Pharmacist (3)` | Hoạt động (`1`) |
 | `4` | `ND004` | `nv_nghi` | `Locked@123` | `Pharmacist (3)` | Đã khóa (`0`) |
+| `5` | `ND005` | `banhang02` | `BanHang@123` | `Pharmacist (3)` | Hoạt động (`1`) |
 
 ---
 
@@ -23,7 +24,7 @@ Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.
 
 | Bảng CSDL | Thuộc phần | Số dòng | Ghi chú trạng thái phủ |
 | :--- | :--- | :---: | :--- |
-| `dbo.NguoiDung` | Dùng chung | `4` | Đủ 3 vai trò RBAC + 1 tài khoản khóa mềm (`IsActive = 0`) |
+| `dbo.NguoiDung` | Dùng chung | `5` | Đủ 3 vai trò RBAC (`admin`, `kho01`, `banhang01`, `banhang02`) + 1 tài khoản khóa mềm (`nv_nghi`) |
 | `dbo.NhomThuoc` | TV1 | `6` | `NT01–NT06` |
 | `dbo.NhaCungCap` | TV1 | `5` | 4 NCC hoạt động có công nợ khớp `PhieuNhap` Completed + 1 NCC ngừng hợp tác |
 | `dbo.Thuoc` | TV1 (cha chung) | `14` | Phủ OTC/Rx, hoạt chất dị ứng (`Aspirin`, `Amoxicillin`, `Penicillin`), 3 thuốc dưới định mức, 1 thuốc khóa mềm (`TH014`) |
@@ -32,7 +33,12 @@ Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.
 | `dbo.LoThuoc` | TV1 | `22` | 16 `Active` (gồm 3 cận date ≤30n, 2 cận date 31–90n), 2 `Depleted`, 2 `Expired` còn tồn, 2 `Disposed` |
 | `dbo.PhieuXuatHuy` | TV1 | `3` | 1 `Completed` (`Admin` duyệt), 1 `Draft` (chờ `Admin`), 1 `Cancelled` |
 | `dbo.ChiTietXuatHuy` | TV1 (`n-n #2`) | `5` | Khớp đúng `DonGiaVonLichSu` theo từng lô |
-| **Tổng TV1 + Dùng chung** | **9 bảng** | **`93`** | **Chờ TV2 ghép tiếp ~75 dòng (5 bảng Bán hàng) → Tổng ~168 dòng ≥ 120** |
+| `dbo.KhachHang` | TV2 | `12` | Đủ 4 hạng (`Standard` gồm `KH004 = 99đ` BVA, `Silver`, `Gold`, `VIP`); `KH003` dị ứng `Penicillin`, `KH007` dị ứng `Aspirin` |
+| `dbo.DonThuoc` | TV2 | `6` | 3 `Fulfilled`, 2 `Pending` còn hạn tại `01/12/2026`, 1 `Expired` |
+| `dbo.ChiTietDonThuoc` | TV2 (`n-n #3`) | `12` | 100% thuốc kê đơn (`IsPrescriptionOnly = 1`), 2 thuốc/đơn |
+| `dbo.HoaDon` | TV2 | `18` | **14 `Completed`** (09–11/2026), **2 `Draft`**, **2 `Cancelled`** |
+| `dbo.ChiTietHoaDon` | TV2 (`n-n #4`) | `36` | Khớp 100% `ThuocId`, `LoThuocId` & `GiaNhapLichSu` TV1; bảo toàn 100% tồn kho `Nhap - Ban = Ton` |
+| **TỔNG HỢP NHÓM (TV1 + TV2)** | **14 bảng 3NF** | **`178`** | **93 dòng TV1 + 85 dòng TV2 (`banhang02` + 5 bảng Bán hàng) — vượt chuẩn ≥ 120 bản ghi** |
 
 ---
 
@@ -129,3 +135,85 @@ Khi TV2 viết Seed Data cho `ChiTietHoaDon`, cần gắn đúng cặp `(ThuocId
 - Lưu ý **3 lô dùng riêng cho test xuất hủy / cấm bán**:
   - Lô `3`, `7` (`Expired`) → TV2 **không được** đưa vào `ChiTietHoaDon` đã hoàn thành; giữ tồn `15` và `10` để test `PXH #2` hoặc kiểm tra chặn `BR03` / `IT03`.
   - Lô `5`, `9` (`Disposed`, `SoLuongTon = 0`) → đã xuất hủy ở `PXH #1` (`TongGiaTriThietHai = 1,380,000 VNĐ`).
+
+---
+
+## 6. BẢNG TÍNH TAY BÁO CÁO `BC03` (TV2) — DOANH THU THEO KỲ / NHÂN VIÊN / OTC–Rx
+
+Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`** (chỉ tính **14 hóa đơn `Completed` (`TrangThai = 2`)**; loại bỏ hoàn toàn **2 `Draft`** `HD-202610-006`, `HD-202611-006` và **2 `Cancelled`** `HD-202609-005`, `HD-202611-005`).
+
+### 6.1. Bảng kê chi tiết 14 Hóa đơn `Completed`
+
+| Mã HĐ | Ngày lập | NV | Kênh | Chiến lược GG | Tạm tính (VNĐ) | Giảm giá (VNĐ) | Doanh thu thực (VNĐ) | Giá vốn COGS (VNĐ) | Lãi gộp HĐ (VNĐ) |
+| :--- | :---: | :---: | :---: | :--- | ---: | ---: | ---: | ---: | ---: |
+| `HD-202609-001` | `2026-09-12` | `banhang01` | OTC | `NONE` | 1,034,000 | 0 | **1,034,000** | 706,000 | 328,000 |
+| `HD-202609-002` | `2026-09-24` | `banhang01` | Rx | `MEMBER_TIER` | 3,060,000 | 91,800 | **2,968,200** | 2,236,000 | 732,200 |
+| `HD-202609-003` | `2026-09-26` | `banhang02` | OTC | `MEMBER_TIER` | 1,034,000 | 31,020 | **1,002,980** | 706,000 | 296,980 |
+| `HD-202609-004` | `2026-09-29` | `banhang01` | OTC | `NONE` | 969,000 | 0 | **969,000** | 661,000 | 308,000 |
+| `HD-202610-001` | `2026-10-10` | `banhang01` | OTC | `NONE` | 1,231,000 | 0 | **1,231,000** | 874,000 | 357,000 |
+| `HD-202610-002` | `2026-10-27` | `banhang01` | Rx | `MEMBER_TIER` | 2,356,000 | 117,800 | **2,238,200** | 1,494,000 | 744,200 |
+| `HD-202610-003` | `2026-10-28` | `banhang02` | OTC | `MEMBER_TIER` | 1,510,000 | 75,500 | **1,434,500** | 1,072,000 | 362,500 |
+| `HD-202610-004` | `2026-10-29` | `admin` | OTC | `BULK_ORDER` | 1,302,000 | 65,100 | **1,236,900** | 924,000 | 312,900 |
+| `HD-202610-005` | `2026-10-31` | `banhang02` | OTC | `MEMBER_TIER` | 1,540,000 | 123,200 | **1,416,800** | 1,096,000 | 320,800 |
+| `HD-202611-001` | `2026-11-11` | `banhang01` | OTC | `MEMBER_TIER` | 1,540,000 | 46,200 | **1,493,800** | 1,024,000 | 469,800 |
+| `HD-202611-002` | `2026-11-12` | `banhang01` | Rx | `MEMBER_TIER` | 2,540,000 | 203,200 | **2,336,800** | 1,800,000 | 536,800 |
+| `HD-202611-003` | `2026-11-24` | `banhang02` | OTC | `BULK_ORDER` | 1,700,000 | 85,000 | **1,615,000** | 1,130,000 | 485,000 |
+| `HD-202611-004` | `2026-11-27` | `banhang01` | OTC | `NONE` | 508,000 | 0 | **508,000** | 356,000 | 152,000 |
+| `HD-202611-007` | `2026-11-30` | `banhang02` | OTC | `MEMBER_TIER` | 582,000 | 17,460 | **564,540** | 398,000 | 166,540 |
+| **TỔNG 14 HĐ `Completed`** | **09–11/2026** | **3 NV** | **11 OTC / 3 Rx** | — | **20,906,000** | **856,280** | **20,049,720** | **14,477,000** | **5,572,720** |
+
+### 6.2. Tổng hợp `BC03` theo Tháng, Nhân viên & Kênh OTC/Rx
+
+| Nhóm phân tách | Số HĐ | Tạm tính (VNĐ) | Giảm giá (VNĐ) | Doanh thu thực (VNĐ) | Giá vốn COGS (VNĐ) | Lãi gộp HĐ (VNĐ) |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: |
+| Tháng `2026-09` | `4` | 6,097,000 | 122,820 | **5,974,180** | 4,309,000 | 1,665,180 |
+| Tháng `2026-10` | `5` | 7,939,000 | 381,600 | **7,557,400** | 5,460,000 | 2,097,400 |
+| Tháng `2026-11` | `5` | 6,870,000 | 351,860 | **6,518,140** | 4,708,000 | 1,810,140 |
+| Nhân viên `admin` | `1` | 1,302,000 | 65,100 | **1,236,900** | 924,000 | 312,900 |
+| Nhân viên `banhang01` | `8` | 13,238,000 | 459,000 | **12,779,000** | 9,151,000 | 3,628,000 |
+| Nhân viên `banhang02` | `5` | 6,366,000 | 332,180 | **6,033,820** | 4,402,000 | 1,631,820 |
+| Phân loại **OTC** | `11` | 12,950,000 | 443,480 | **12,506,520** | 8,947,000 | 3,559,520 |
+| Phân loại **Rx** | `3` | 7,956,000 | 412,800 | **7,543,200** | 5,530,000 | 2,013,200 |
+
+---
+
+## 7. BẢNG TÍNH TAY BÁO CÁO `BC04` (TV2) — KHÁCH HÀNG & TIÊU THỤ ĐƠN THUỐC Rx
+
+*(Khớp thứ tự sắp xếp `SqlConsolidatedReportRepository.GetCustomerPrescriptionReport`: `TongChiTieu DESC, DiemTichLuy DESC, MaKhachHang ASC`; 2 hóa đơn khách vãng lai `KH = NULL` trị giá `969,000 + 508,000 = 1,477,000 VNĐ` không gán vào khách thành viên.)*
+
+| Mã KH | Họ tên | Hạng | Điểm | Dị ứng | Đơn Rx Tổng | Đã cấp | Chờ cấp | Hết hạn | HĐ `Completed` | Tổng chi tiêu (VNĐ) |
+| :--- | :--- | :---: | ---: | :--- | :---: | :---: | :---: | :---: | :---: | ---: |
+| `KH002` | Trần Quốc Bảo | `Silver` | 240 | — | 1 | 1 | 0 | 0 | 2 | **3,532,740** |
+| `KH011` | Dương Thị Phương | `VIP` | 1480 | — | 1 | 1 | 0 | 0 | 1 | **2,336,800** |
+| `KH006` | Vũ Đức Huy | `Gold` | 620 | — | 1 | 1 | 0 | 0 | 1 | **2,238,200** |
+| `KH012` | Tạ Văn Sơn | `Standard` | 30 | — | 0 | 0 | 0 | 0 | 1 | **1,615,000** |
+| `KH007` | Đặng Thị Lan Anh | `Silver` | 180 | Aspirin | 0 | 0 | 0 | 0 | 1 | **1,493,800** |
+| `KH008` | Bùi Quang Minh | `Gold` | 740 | — | 1 | 0 | 1 | 0 | 1 | **1,434,500** |
+| `KH010` | Ngô Thành Nam | `VIP` | 1250 | — | 0 | 0 | 0 | 0 | 1 | **1,416,800** |
+| `KH009` | Đỗ Thị Ngọc Mai | `Gold` | 850 | — | 1 | 0 | 1 | 0 | 1 | **1,236,900** |
+| `KH003` | Lê Thị Cẩm Vân | `Standard` | 60 | Penicillin | 0 | 0 | 0 | 0 | 1 | **1,231,000** |
+| `KH001` | Nguyễn Minh Anh | `Standard` | 45 | — | 0 | 0 | 0 | 0 | 1 | **1,034,000** |
+| `KH005` | Hoàng Thu Hà | `Silver` | 310 | — | 1 | 0 | 0 | 1 | 1 | **1,002,980** |
+| `KH004` | Phạm Hoàng Dũng | `Standard` | 99 | — | 0 | 0 | 0 | 0 | 0 | **0** |
+| **TỔNG 12 KH** | — | **4 hạng** | — | **2 dị ứng** | **6** | **3** | **2** | **1** | **12** | **18,572,720** |
+
+---
+
+## 8. BẢNG TÍNH TAY BÁO CÁO `BC05` (LIÊN PHÂN HỆ TV1 ↔ TV2) — NHẬP–XUẤT–TỒN & LỢI NHUẬN GỘP
+
+Kỳ kiểm chứng Integration Test `IT07`: **`01/09/2026 – 01/12/2026`**.
+
+| Chỉ tiêu `ConsolidatedProfitSummaryDto` | Nguồn phân hệ | Công thức đối chiếu | Giá trị chuẩn (Expected) |
+| :--- | :---: | :--- | ---: |
+| `SoHoaDonHoanTat` | TV2 | `COUNT(HoaDon WHERE TrangThai = 2)` | **`14`** |
+| `SoHoaDonBiHuy` | TV2 | `COUNT(HoaDon WHERE TrangThai = 3)` | **`2`** |
+| `TongTamTinh` | TV2 | `SUM(HoaDon.TamTinh)` (14 HĐ `Completed`) | **`20,906,000 VNĐ`** |
+| `TongGiamGia` | TV2 | `SUM(HoaDon.TienGiamGia)` (14 HĐ `Completed`) | **`856,280 VNĐ`** |
+| **`DoanhThuThuc`** | **TV2** | `TongTamTinh - TongGiamGia` | **`20,049,720 VNĐ`** |
+| **`TongGiaVonCogs`** | **TV2 ↔ TV1** | `SUM(ChiTietHoaDon.SoLuong * DonGiaVonLichSu)` | **`14,477,000 VNĐ`** |
+| **`TongThietHaiXuatHuy`** | **TV1** | `SUM(PhieuXuatHuy.TongGiaTriThietHai WHERE TrangThai = 2)` (`PXH-202611-001`) | **`1,380,000 VNĐ`** |
+| `TongGiaTriNhapKho` | TV1 | `SUM(PhieuNhap.TongTienNhap WHERE TrangThai = 2)` (6 PN `Completed`) | **`51,593,000 VNĐ`** |
+| **`LoiNhuanGop`** | **TV1 ↔ TV2** | `DoanhThuThuc - TongGiaVonCogs - TongThietHaiXuatHuy` | **`4,192,720 VNĐ`** |
+| **`TySuatLoiNhuanPhanTram`** | **TV1 ↔ TV2** | `ROUND(LoiNhuanGop / DoanhThuThuc * 100, 2)` | **`20.91%`** |
+
+> **Kiểm tra công thức `BC05`**: `20,049,720` − `14,477,000` − `1,380,000` = **`4,192,720 VNĐ`** (`20.91`%).

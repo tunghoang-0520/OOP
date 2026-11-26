@@ -2,8 +2,7 @@
 -- BTL MI4090 — HỆ THỐNG QUẢN LÝ NHÀ THUỐC (GPP)
 -- File: 02_SeedData_120Plus.sql
 -- Mô tả: Dữ liệu mẫu lịch sử 3 tháng (09/2026 – 12/2026) cho 14 bảng 3NF.
---        Phần hiện tại chứa 93 dòng của Phân hệ Dùng chung & TV1 (Kho/FEFO/Nhập/Hủy)
---        và khối giữ chỗ ở cuối để TV2 ghép ~75 dòng cho Khách hàng / Đơn Rx / Hóa đơn.
+--        Hợp nhất 01 tệp duy nhất: 93 dòng TV1 + 85 dòng TV2 = 178 dòng / 14 bảng 3NF.
 -- Ngày mốc kiểm chứng báo cáo (ReferenceDate): 2026-12-01
 -- ==============================================================================
 
@@ -13,12 +12,13 @@ SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
 -- ==============================================================================
--- 1. NGƯỜI DÙNG DÙNG CHUNG (dbo.NguoiDung — 4 dòng)
+-- 1. NGƯỜI DÙNG DÙNG CHUNG (dbo.NguoiDung — 5 dòng: 4 TV1 + 1 TV2)
 --    Mật khẩu mẫu (PBKDF2-SHA256, 100.000 iterations):
 --      admin     -> Admin@123
 --      kho01     -> Kho@123
 --      banhang01 -> BanHang@123
---      nv_nghi   -> Locked@123 (IsActive = 0)
+--      nv_nghi   -> Locked@123 (IsActive = 0 — test chặn tài khoản bị khóa)
+--      banhang02 -> BanHang@123
 -- ==============================================================================
 SET IDENTITY_INSERT dbo.NguoiDung ON;
 INSERT INTO dbo.NguoiDung
@@ -27,7 +27,8 @@ VALUES
     (1, N'ND001', N'admin',     N'PBKDF2-SHA256$100000$0zmpMArJwifsOIE6BLvFqA==$TNoNANv0qir2T/na7nyzfcFmDbdOepx60aDWdHx8KKI=', N'Nguyễn Quản Trị',  N'0901000001', N'admin@nhathuocgpp.vn',     N'Hai Bà Trưng, Hà Nội', 1, 1, '2026-09-01 08:00:00'),
     (2, N'ND002', N'kho01',     N'PBKDF2-SHA256$100000$7OW1sUt3iMAeSr1KGTXAFA==$u2w6GMIWiXakqNtASsZSmiGdQLX01So9JKVXr5XoZeM=', N'Trần Thủ Kho',     N'0901000002', N'kho01@nhathuocgpp.vn',     N'Đống Đa, Hà Nội',      2, 1, '2026-09-01 08:00:00'),
     (3, N'ND003', N'banhang01', N'PBKDF2-SHA256$100000$t6xe3T8VB8lX2Iosgo/TLQ==$Rca4ah1UX5on1e0jKRN7JVOD9fQy6FnHqTi46OfJ+TE=', N'Lê Dược Sĩ',       N'0901000003', N'banhang01@nhathuocgpp.vn', N'Cầu Giấy, Hà Nội',     3, 1, '2026-09-01 08:00:00'),
-    (4, N'ND004', N'nv_nghi',   N'PBKDF2-SHA256$100000$Dly6iUxixsBtnFptnNqfgQ==$OgrETYc/YZQnRBIXBDgzWDNqPIMkazp8qKbn0687cP4=', N'Phạm Nghỉ Việc',   N'0901000004', N'nvnghi@nhathuocgpp.vn',    N'Thanh Xuân, Hà Nội',   3, 0, '2026-09-01 08:00:00');
+    (4, N'ND004', N'nv_nghi',   N'PBKDF2-SHA256$100000$Dly6iUxixsBtnFptnNqfgQ==$OgrETYc/YZQnRBIXBDgzWDNqPIMkazp8qKbn0687cP4=', N'Phạm Nghỉ Việc',   N'0901000004', N'nvnghi@nhathuocgpp.vn',    N'Thanh Xuân, Hà Nội',   3, 0, '2026-09-01 08:00:00'),
+    (5, N'ND005', N'banhang02', N'PBKDF2-SHA256$100000$/eNxQin5C4zCS+V/Wo9x1A==$DWt0yQP4h4t2QhHPaR+NdRQA7P3Im4W2rt5dtnFFxoA=', N'Phạm Dược Sĩ Nam', N'0901000005', N'banhang02@nhathuocgpp.vn', N'Đống Đa, Hà Nội',      3, 1, '2026-09-01 08:00:00');
 SET IDENTITY_INSERT dbo.NguoiDung OFF;
 
 -- ==============================================================================
@@ -204,12 +205,134 @@ VALUES
 SET IDENTITY_INSERT dbo.ChiTietXuatHuy OFF;
 
 -- ==============================================================================
--- [PHẦN TV2 — CHỜ GHÉP ~75 DÒNG CHO 5 BẢNG KHÁCH HÀNG, ĐƠN RX & HÓA ĐƠN]
--- Lưu ý đồng bộ FK nối từ TV2 -> TV1:
---   • ThuocId hợp lệ:   1..13 (Active), 14 (Inactive)
---   • LoThuocId hợp lệ: 1..22 (Active còn tồn: 1,2,4,6,10,11,12,13,14,15,16,17,18,20,21,22;
---                              Expired: 3,7; Depleted: 8,19; Disposed: 5,9)
+-- 10. KHÁCH HÀNG (dbo.KhachHang — 12 dòng; đủ 4 hạng, KH004=99đ BVA, 2 dị ứng BR07)
 -- ==============================================================================
+SET IDENTITY_INSERT dbo.KhachHang ON;
+INSERT INTO dbo.KhachHang
+    (KhachHangId, MaKhachHang, HoTen, SoDienThoai, Email, DiaChi, NgaySinh, DiemTichLuy, HangThanhVien, TienSuDiUng, CreatedAt)
+VALUES
+    ( 1, N'KH001', N'Nguyễn Minh Anh', N'0911000001', N'minhanh@gmail.com', N'Hai Bà Trưng, Hà Nội', '1995-03-14',   45, 1, NULL, '2026-09-01 09:00:00'),
+    ( 2, N'KH002', N'Trần Quốc Bảo', N'0911000002', N'quocbao@gmail.com', N'Đống Đa, Hà Nội', '1988-07-22',  240, 2, NULL, '2026-09-01 09:05:00'),
+    ( 3, N'KH003', N'Lê Thị Cẩm Vân', N'0911000003', N'camvan@gmail.com', N'Cầu Giấy, Hà Nội', '1992-11-05',   60, 1, N'Penicillin', '2026-09-02 09:10:00'),
+    ( 4, N'KH004', N'Phạm Hoàng Dũng', N'0911000004', N'hoangdung@gmail.com', N'Thanh Xuân, Hà Nội', '1990-01-19',   99, 1, NULL, '2026-09-02 09:15:00'),
+    ( 5, N'KH005', N'Hoàng Thu Hà', N'0911000005', N'thuha@gmail.com', N'Hoàn Kiếm, Hà Nội', '1985-05-30',  310, 2, NULL, '2026-09-03 10:00:00'),
+    ( 6, N'KH006', N'Vũ Đức Huy', N'0911000006', N'duchuy@gmail.com', N'Ba Đình, Hà Nội', '1980-09-12',  620, 3, NULL, '2026-09-04 10:10:00'),
+    ( 7, N'KH007', N'Đặng Thị Lan Anh', N'0911000007', N'lananh@gmail.com', N'Tây Hồ, Hà Nội', '1994-12-08',  180, 2, N'Aspirin', '2026-09-05 10:20:00'),
+    ( 8, N'KH008', N'Bùi Quang Minh', N'0911000008', N'quangminh@gmail.com', N'Long Biên, Hà Nội', '1978-04-25',  740, 3, NULL, '2026-09-06 10:30:00'),
+    ( 9, N'KH009', N'Đỗ Thị Ngọc Mai', N'0911000009', N'ngocmai@gmail.com', N'Hoàng Mai, Hà Nội', '1983-08-17',  850, 3, NULL, '2026-09-07 11:00:00'),
+    (10, N'KH010', N'Ngô Thành Nam', N'0911000010', N'thanhnam@gmail.com', N'Nam Từ Liêm, Hà Nội', '1975-02-03', 1250, 4, NULL, '2026-09-08 11:10:00'),
+    (11, N'KH011', N'Dương Thị Phương', N'0911000011', N'phuongduong@gmail.com', N'Bắc Từ Liêm, Hà Nội', '1982-06-21', 1480, 4, NULL, '2026-09-09 11:20:00'),
+    (12, N'KH012', N'Tạ Văn Sơn', N'0911000012', N'vanson@gmail.com', N'Hà Đông, Hà Nội', '1996-10-11',   30, 1, NULL, '2026-09-10 11:30:00');
+SET IDENTITY_INSERT dbo.KhachHang OFF;
+
+-- ==============================================================================
+-- 11. ĐƠN THUỐC BÁC SĨ Rx (dbo.DonThuoc — 6 dòng: 3 Fulfilled, 2 Pending còn hạn, 1 Expired)
+-- ==============================================================================
+SET IDENTITY_INSERT dbo.DonThuoc ON;
+INSERT INTO dbo.DonThuoc
+    (DonThuocId, MaDonThuoc, KhachHangId, NguoiLapId, BacSiKeDon, CoSoYTe, ChanDoan, NgayKeDon, NgayHetHanDon, NgayLap, TrangThai, GhiChu, CreatedAt, UpdatedAt)
+VALUES
+    (1, N'DT-202609-001',  2, 3, N'BS. Nguyễn Hùng Cường', N'Bệnh viện Bạch Mai', N'Viêm họng cấp nhiễm khuẩn', '2026-09-23', '2026-09-28', '2026-09-23 09:00:00', 2, N'Đã cấp phát theo HD-202609-002', '2026-09-23 09:00:00', '2026-09-24 10:15:00'),
+    (2, N'DT-202610-001',  6, 3, N'BS. Trần Minh Đức', N'Bệnh viện Tim Hà Nội', N'Tăng huyết áp nguyên phát độ 1', '2026-10-26', '2026-10-31', '2026-10-26 10:00:00', 2, N'Đã cấp phát theo HD-202610-002', '2026-10-26 10:00:00', '2026-10-27 14:10:00'),
+    (3, N'DT-202611-001', 11, 3, N'BS. Lê Thanh Tùng', N'Bệnh viện Hữu Nghị Việt Đức', N'Viêm xoang cấp & tăng huyết áp', '2026-11-10', '2026-11-15', '2026-11-10 09:30:00', 2, N'Đã cấp phát theo HD-202611-002', '2026-11-10 09:30:00', '2026-11-12 10:30:00'),
+    (4, N'DT-202611-002',  8, 5, N'BS. Phạm Văn Khoa', N'PK Đa khoa Medlatec', N'Theo dõi tăng huyết áp định kỳ', '2026-11-28', '2026-12-03', '2026-11-28 08:45:00', 1, N'Còn hạn tại mốc 01/12/2026 — chờ cấp', '2026-11-28 08:45:00', NULL),
+    (5, N'DT-202611-003',  9, 3, N'BS. Hoàng Mai Anh', N'Bệnh viện E Trung ương', N'Viêm phế quản cấp', '2026-11-30', '2026-12-05', '2026-11-30 14:20:00', 1, N'Còn hạn tại mốc 01/12/2026 — chờ cấp', '2026-11-30 14:20:00', NULL),
+    (6, N'DT-202611-004',  5, 5, N'BS. Vũ Hải Nam', N'Bệnh viện Thanh Nhàn', N'Viêm tai giữa cấp (đã quá hạn)', '2026-11-10', '2026-11-15', '2026-11-10 11:00:00', 3, N'Hết hạn sau 5 ngày — dùng test BR06', '2026-11-10 11:00:00', '2026-11-16 08:00:00');
+SET IDENTITY_INSERT dbo.DonThuoc OFF;
+
+-- ==============================================================================
+-- 12. CHI TIẾT ĐƠN THUỐC Rx (dbo.ChiTietDonThuoc — 12 dòng; 100% thuốc IsPrescriptionOnly=1)
+-- ==============================================================================
+SET IDENTITY_INSERT dbo.ChiTietDonThuoc ON;
+INSERT INTO dbo.ChiTietDonThuoc (ChiTietDonThuocId, DonThuocId, ThuocId, SoLuongKe, LieuDung)
+VALUES
+    ( 1, 1, 4, 22, N'Uống 1 viên x 3 lần/ngày sau ăn'),
+    ( 2, 1, 5, 10, N'Uống 1 viên x 2 lần/ngày sau ăn'),
+    ( 3, 2, 7, 62, N'Uống 1 viên buổi sáng mỗi ngày'),
+    ( 4, 2, 8, 10, N'Uống 1 viên buổi tối nếu huyết áp tăng'),
+    ( 5, 3, 4, 20, N'Uống 1 viên x 3 lần/ngày trong 7 ngày'),
+    ( 6, 3, 8, 20, N'Uống 1 viên/ngày cố định buổi sáng'),
+    ( 7, 4, 7,  6, N'Uống 1 viên buổi sáng'),
+    ( 8, 4, 8,  4, N'Uống 1 viên buổi sáng'),
+    ( 9, 5, 4,  8, N'Uống 1 viên x 2 lần/ngày sau ăn'),
+    (10, 5, 5,  4, N'Uống 1 viên x 2 lần/ngày sau ăn'),
+    (11, 6, 5,  3, N'Uống 1 viên x 2 lần/ngày'),
+    (12, 6, 6,  4, N'Uống trước ăn 30 phút x 2 lần/ngày');
+SET IDENTITY_INSERT dbo.ChiTietDonThuoc OFF;
+
+-- ==============================================================================
+-- 13. HÓA ĐƠN BÁN HÀNG (dbo.HoaDon — 18 dòng: 14 Completed, 2 Draft, 2 Cancelled)
+-- ==============================================================================
+SET IDENTITY_INSERT dbo.HoaDon ON;
+INSERT INTO dbo.HoaDon
+    (HoaDonId, MaHoaDon, NgayLap, NguoiLapId, KhachHangId, DonThuocId, TamTinh, TienGiamGia, TongThanhToan,
+     MaChienLuocGiamGia, PhuongThucThanhToan, DiemTichLuyCong, TrangThai, NguoiHuyId, NgayHuy, LyDoHuy, GhiChu, CreatedAt, UpdatedAt)
+VALUES
+    ( 1, N'HD-202609-001', '2026-09-12 09:30:00', 3, 1, NULL, 1034000.00, 0.00, 1034000.00, N'NONE', 1, 103, 2, NULL, NULL, NULL, N'Bán lẻ OTC Paracetamol & Efferalgan', '2026-09-12 09:30:00', '2026-09-12 09:30:00'),
+    ( 2, N'HD-202609-002', '2026-09-24 10:15:00', 3, 2, 1, 3060000.00, 91800.00, 2968200.00, N'MEMBER_TIER', 2, 296, 2, NULL, NULL, NULL, N'Cấp phát thuốc kê đơn theo DT-202609-001', '2026-09-24 10:15:00', '2026-09-24 10:15:00'),
+    ( 3, N'HD-202609-003', '2026-09-26 15:00:00', 5, 5, NULL, 1034000.00, 31020.00, 1002980.00, N'MEMBER_TIER', 1, 100, 2, NULL, NULL, NULL, N'Bán lẻ OTC khách Silver', '2026-09-26 15:00:00', '2026-09-26 15:00:00'),
+    ( 4, N'HD-202609-004', '2026-09-29 11:20:00', 3, NULL, NULL, 969000.00, 0.00, 969000.00, N'NONE', 1, 0, 2, NULL, NULL, NULL, N'Bán lẻ OTC khách vãng lai', '2026-09-29 11:20:00', '2026-09-29 11:20:00'),
+    ( 5, N'HD-202609-005', '2026-09-28 11:00:00', 3, 4, NULL, 291000.00, 0.00, 291000.00, N'NONE', 1, 29, 3, 1, '2026-09-28 13:00:00', N'Khách đổi ý không lấy hàng trong 2h', N'Đã hủy — loại khỏi BC03/BC05', '2026-09-28 11:00:00', '2026-09-28 13:00:00'),
+    ( 6, N'HD-202610-001', '2026-10-10 09:45:00', 3, 3, NULL, 1231000.00, 0.00, 1231000.00, N'NONE', 1, 123, 2, NULL, NULL, NULL, N'Bán OTC an toàn cho KH dị ứng Penicillin', '2026-10-10 09:45:00', '2026-10-10 09:45:00'),
+    ( 7, N'HD-202610-002', '2026-10-27 14:10:00', 3, 6, 2, 2356000.00, 117800.00, 2238200.00, N'MEMBER_TIER', 2, 223, 2, NULL, NULL, NULL, N'Cấp phát Rx DT-202610-001 — tách 2 lô FEFO (#8 & #15)', '2026-10-27 14:10:00', '2026-10-27 14:10:00'),
+    ( 8, N'HD-202610-003', '2026-10-28 10:30:00', 5, 8, NULL, 1510000.00, 75500.00, 1434500.00, N'MEMBER_TIER', 3, 143, 2, NULL, NULL, NULL, N'Bán lẻ OTC khách Gold', '2026-10-28 10:30:00', '2026-10-28 10:30:00'),
+    ( 9, N'HD-202610-004', '2026-10-29 16:00:00', 1, 9, NULL, 1302000.00, 65100.00, 1236900.00, N'BULK_ORDER', 2, 123, 2, NULL, NULL, NULL, N'Đơn lớn OTC áp BulkOrder 5% (>= 1.000.000đ)', '2026-10-29 16:00:00', '2026-10-29 16:00:00'),
+    (10, N'HD-202610-005', '2026-10-31 11:15:00', 5, 10, NULL, 1540000.00, 123200.00, 1416800.00, N'MEMBER_TIER', 2, 141, 2, NULL, NULL, NULL, N'Bán OTC khách VIP giảm 8%', '2026-10-31 11:15:00', '2026-10-31 11:15:00'),
+    (11, N'HD-202610-006', '2026-10-30 17:00:00', 5, 4, NULL, 360000.00, 0.00, 360000.00, N'NONE', 1, 0, 1, NULL, NULL, NULL, N'Hóa đơn nháp cuối tháng 10 — loại khỏi BC03/BC05', '2026-10-30 17:00:00', NULL),
+    (12, N'HD-202611-001', '2026-11-11 09:00:00', 3, 7, NULL, 1540000.00, 46200.00, 1493800.00, N'MEMBER_TIER', 1, 149, 2, NULL, NULL, NULL, N'Bán OTC an toàn cho KH dị ứng Aspirin', '2026-11-11 09:00:00', '2026-11-11 09:00:00'),
+    (13, N'HD-202611-002', '2026-11-12 10:30:00', 3, 11, 3, 2540000.00, 203200.00, 2336800.00, N'MEMBER_TIER', 2, 233, 2, NULL, NULL, NULL, N'Cấp phát thuốc Rx theo DT-202611-001 (VIP 8%)', '2026-11-12 10:30:00', '2026-11-12 10:30:00'),
+    (14, N'HD-202611-003', '2026-11-24 15:40:00', 5, 12, NULL, 1700000.00, 85000.00, 1615000.00, N'BULK_ORDER', 2, 161, 2, NULL, NULL, NULL, N'Đơn lớn OTC tách 2 lô FEFO (#19 & #22), BulkOrder 5%', '2026-11-24 15:40:00', '2026-11-24 15:40:00'),
+    (15, N'HD-202611-004', '2026-11-27 14:00:00', 3, NULL, NULL, 508000.00, 0.00, 508000.00, N'NONE', 1, 0, 2, NULL, NULL, NULL, N'Bán lẻ OTC khách vãng lai cuối tháng 11', '2026-11-27 14:00:00', '2026-11-27 14:00:00'),
+    (16, N'HD-202611-005', '2026-11-20 10:00:00', 5, 5, NULL, 530000.00, 15900.00, 514100.00, N'MEMBER_TIER', 1, 51, 3, 1, '2026-11-20 14:00:00', N'Lập nhầm số lượng thuốc — Admin hủy trong 4h', N'Đã hủy — loại khỏi BC03/BC05', '2026-11-20 10:00:00', '2026-11-20 14:00:00'),
+    (17, N'HD-202611-006', '2026-11-29 16:45:00', 3, 1, NULL, 234000.00, 0.00, 234000.00, N'NONE', 1, 0, 1, NULL, NULL, NULL, N'Hóa đơn nháp chờ khách xác nhận — loại khỏi BC03/BC05', '2026-11-29 16:45:00', NULL),
+    (18, N'HD-202611-007', '2026-11-30 22:00:00', 5, 2, NULL, 582000.00, 17460.00, 564540.00, N'MEMBER_TIER', 2, 56, 2, NULL, NULL, NULL, N'HĐ hoàn tất trong 24h tính tại mốc 01/12 (dùng cho IT02/IT06)', '2026-11-30 22:00:00', '2026-11-30 22:00:00');
+SET IDENTITY_INSERT dbo.HoaDon OFF;
+
+-- ==============================================================================
+-- 14. CHI TIẾT HÓA ĐƠN (dbo.ChiTietHoaDon — 36 dòng; khớp 100% ThuocId, LoThuocId & GiaNhapLichSu TV1)
+--     Bảo toàn tuyệt đối tồn kho: SUM(SoLuong Completed) == SoLuongNhapBanDau - SoLuongTon trên 13/13 lô bán!
+-- ==============================================================================
+SET IDENTITY_INSERT dbo.ChiTietHoaDon ON;
+INSERT INTO dbo.ChiTietHoaDon
+    (ChiTietHoaDonId, HoaDonId, ThuocId, LoThuocId, SoLuong, DonGiaBanLichSu, DonGiaVonLichSu)
+VALUES
+    ( 1,  1,  1,  1, 10,  65000.00,  45000.00),
+    ( 2,  1,  2,  2,  8,  48000.00,  32000.00),
+    ( 3,  2,  4,  4, 22,  55000.00,  38000.00),
+    ( 4,  2,  5,  6, 10, 185000.00, 140000.00),
+    ( 5,  3,  1,  1, 10,  65000.00,  45000.00),
+    ( 6,  3,  2,  2,  8,  48000.00,  32000.00),
+    ( 7,  4,  1,  1,  9,  65000.00,  45000.00),
+    ( 8,  4,  2,  2,  8,  48000.00,  32000.00),
+    ( 9,  5,  1,  1,  3,  65000.00,  45000.00),
+    (10,  5,  2,  2,  2,  48000.00,  32000.00),
+    (11,  6, 10, 12,  5, 115000.00,  82000.00),
+    (12,  6, 12, 13,  8,  82000.00,  58000.00),
+    (13,  7,  7,  8, 50,  38000.00,  24000.00),
+    (14,  7,  7, 15, 12,  38000.00,  24500.00),
+    (15,  8, 10, 12,  6, 115000.00,  82000.00),
+    (16,  8, 12, 13, 10,  82000.00,  58000.00),
+    (17,  9, 11, 16,  6, 135000.00,  96000.00),
+    (18,  9, 12, 13,  6,  82000.00,  58000.00),
+    (19, 10, 11, 16,  8, 135000.00,  96000.00),
+    (20, 10, 10, 12,  4, 115000.00,  82000.00),
+    (21, 11,  1, 10,  2,  65000.00,  46000.00),
+    (22, 11, 10, 12,  2, 115000.00,  82000.00),
+    (23, 12,  9, 18,  4,  45000.00,  31000.00),
+    (24, 12, 13, 19, 20,  68000.00,  45000.00),
+    (25, 13,  4,  4, 20,  55000.00,  38000.00),
+    (26, 13,  8, 11, 20,  72000.00,  52000.00),
+    (27, 14, 13, 19, 20,  68000.00,  45000.00),
+    (28, 14, 13, 22,  5,  68000.00,  46000.00),
+    (29, 15, 12, 13,  4,  82000.00,  58000.00),
+    (30, 15,  9, 18,  4,  45000.00,  31000.00),
+    (31, 16,  1, 10,  4,  65000.00,  46000.00),
+    (32, 16, 11, 16,  2, 135000.00,  96000.00),
+    (33, 17,  2, 17,  3,  48000.00,  33000.00),
+    (34, 17,  9, 18,  2,  45000.00,  31000.00),
+    (35, 18,  1,  1,  6,  65000.00,  45000.00),
+    (36, 18,  2,  2,  4,  48000.00,  32000.00);
+SET IDENTITY_INSERT dbo.ChiTietHoaDon OFF;
 
 COMMIT TRANSACTION;
 GO
