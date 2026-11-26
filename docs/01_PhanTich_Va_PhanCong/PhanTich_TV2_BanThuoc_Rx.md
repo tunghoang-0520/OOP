@@ -48,6 +48,16 @@ Chẩn đoán        : Theo dõi tăng huyết áp định kỳ    Trạng thái
    (Ký, kiểm tra BR06 & BR07)                              (Ký, ghi rõ họ tên)
 ```
 
+| Vùng biểu mẫu | Trường trên `BM03` | Kiểu dữ liệu & Định dạng | Bảng / Cột CSDL ánh xạ | Quy tắc kiểm tra |
+| :--- | :--- | :--- | :--- | :--- |
+| Header | Mã đơn thuốc | `string` (`DT-YYYYMM-XXX`) | `DonThuoc.MaDonThuoc` | Không rỗng, duy nhất (`UQ`) |
+| Header | Bệnh nhân / Tiền sử dị ứng | `int` + Hiển thị `HoTen`, `TienSuDiUng` | `DonThuoc.KhachHangId` → `KhachHang` | Khách hàng đang `IsActive = 1`; kiểm `BR07+` |
+| Header | Bác sĩ / Cơ sở y tế / Chẩn đoán | `string` (`NVARCHAR`) | `DonThuoc.BacSiKeDon`, `CoSoYTe`, `ChanDoan` | Bắt buộc nhập trước khi lưu |
+| Header | Ngày kê / Hạn lĩnh thuốc | `DateTime` (`dd/MM/yyyy`) | `DonThuoc.NgayKeDon`, `NgayHetHanDon` | `NgayHetHanDon = NgayKeDon + 5 ngày` (`BR06`) |
+| Header | Trạng thái đơn | `PrescriptionStatus` (`tinyint`) | `DonThuoc.TrangThai` | `Pending` → `Fulfilled` / `Expired` / `Cancelled` |
+| Grid | Thuốc Rx / Hoạt chất / ĐVT | `int` + chỉ đọc từ `Thuoc` | `ChiTietDonThuoc.ThuocId` → `Thuoc` | Bắt buộc `Thuoc.IsPrescriptionOnly = 1` (`BR06`) |
+| Grid | SL kê / Liều dùng / Cách dùng | `int` / `string` | `ChiTietDonThuoc.SoLuongKe`, `LieuDung`, `GhiChuCachDung` | `SoLuongKe > 0`, liều dùng không rỗng |
+
 ### 2.2. Biểu mẫu `BM04` — Hóa Đơn Bán Lẻ Thuốc Nhà Thuốc GPP
 
 ```text
@@ -71,6 +81,16 @@ Chiến lược giảm  : MEMBER_TIER (VIP -8%)             Thanh toán: Chuyể
                                                           TỔNG THANH TOÁN:  2,336,800 VNĐ
                                                           ĐIỂM TÍCH LŨY  :       +233 điểm
 ```
+
+| Vùng biểu mẫu | Trường trên `BM04` | Kiểu dữ liệu & Định dạng | Bảng / Cột CSDL ánh xạ | Quy tắc kiểm tra |
+| :--- | :--- | :--- | :--- | :--- |
+| Header | Số hóa đơn / Ngày lập | `string` / `DateTime` (`dd/MM/yyyy HH:mm`) | `HoaDon.MaHoaDon`, `NgayLap` | Duy nhất (`UQ`), lập tức tại thời điểm bán |
+| Header | Khách hàng / Hạng / Điểm | `int?` + Hiển thị | `HoaDon.KhachHangId` → `KhachHang` | `NULL` nếu khách vãng lai OTC; kiểm `BR07+` |
+| Header | Đơn thuốc Rx kèm theo | `int?` | `HoaDon.DonThuocId` → `DonThuoc` | Bắt buộc có & còn hạn 5 ngày nếu giỏ có thuốc Rx (`BR06`) |
+| Header | Chiến lược giảm / Thanh toán | `string` / `PaymentMethod` | `HoaDon.MaChienLuocGiamGia`, `PhuongThucThanhToan` | Nạp động từ `DiscountStrategyResolver` (4 strategies) |
+| Grid | Thuốc / Số lô FEFO / HSD | `int` (`ThuocId`, `LoThuocId`) | `ChiTietHoaDon.ThuocId`, `LoThuocId` → `LoThuoc` | Tự động phân bổ FEFO (`BR03`), `UQ(HoaDonId, LoThuocId)` |
+| Grid | SL / Đơn giá bán / Giá vốn | `int` / `decimal` (`#,##0`) | `ChiTietHoaDon.SoLuong`, `DonGiaBanLichSu`, `DonGiaVonLichSu` | Snapshot giá bán & giá vốn lô (`BR08`), `SL > 0` |
+| Footer | Tạm tính / Giảm giá / Tổng TT / Điểm | `decimal` (`#,##0` VNĐ) / `int` | `HoaDon.TamTinh`, `TienGiamGia`, `TongThanhToan`, `DiemTichLuyCong` | `0 <= TienGiamGia <= TamTinh`; `TongThanhToan = TamTinh - TienGiamGia` |
 
 ---
 

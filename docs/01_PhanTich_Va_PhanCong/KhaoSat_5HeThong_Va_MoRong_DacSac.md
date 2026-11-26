@@ -1,10 +1,48 @@
 # KHẢO SÁT 5 HỆ THỐNG NHÀ THUỐC THỰC TẾ, PHÂN BỔ ADMIN 60% / USER 40%, ÁNH XẠ BFD → ERD & TÍNH NĂNG ĐỘT PHÁ
 
-> **Căn cứ phương pháp khảo sát MI4090 (Bước 1 — Khảo sát & Định vị sản phẩm)**:
-> 1. Khảo sát & chấm điểm **5 phần mềm quản lý nhà thuốc thực tế tại Việt Nam** theo **5 khía cạnh (thang điểm 10)**, sắp xếp theo **điểm trung bình giảm dần**; chọn **P1** làm hệ thống mẫu tham khảo chuẩn.
-> 2. Liệt kê **Sơ đồ Phân cấp Chức năng (PCCN / BFD)** của 5 hệ thống tham khảo → chỉ ra lỗ hổng chung → thiết kế BFD hoàn chỉnh cho hệ thống **PharmacyManagement GPP** kèm **3 nhóm chức năng đột phá mà các hệ thống khác không có**.
-> 3. Phân bổ rõ tỷ trọng chức năng & báo cáo biểu mẫu: **Admin / Quản trị (60%)** vs **User / Tác nghiệp quầy & Hỗ trợ khách hàng (40%)**.
-> 4. Ánh xạ trực tiếp từ **Sơ đồ Phân cấp Chức năng (BFD)** sang **Sơ đồ Thực thể Dữ liệu (ERD — 14 bảng 3NF)** tại [`ERD_TongHop.mmd`](../Diagrams/ERD_TongHop.mmd).
+> **Căn cứ phương pháp khảo sát MI4090 (Slide 5–7 *Hướng dẫn XD HTTTQL* — GV. Trần Ngọc Thăng & Yêu cầu khảo sát 5 hệ thống thực tế)**:
+> 1. Trình bày đầy đủ **4 nội dung khảo sát bắt buộc** (Đặt vấn đề, Hệ thống cũ & nhược điểm, Đề xuất hệ thống mới & yêu cầu, Phạm vi hệ thống) kèm **Mindmap `4W + 1H`** ([`Mindmap_4W1H.mmd`](../Diagrams/Mindmap_4W1H.mmd)) và **4 Output Khảo sát** (`Biểu mẫu`, `Báo cáo`, `Dữ liệu`, `Quy trình`).
+> 2. Khảo sát & chấm điểm **5 phần mềm quản lý nhà thuốc thực tế tại Việt Nam** theo **5 khía cạnh (thang điểm 10)**, sắp xếp theo **điểm trung bình giảm dần**; chọn **P1** làm hệ thống mẫu tham khảo chuẩn.
+> 3. Thiết kế **Sơ đồ Phân cấp Chức năng (BFD — 5 chức năng đỉnh, 3 cấp, 1-1 Form)** ([`BFD_TongHop.mmd`](../Diagrams/BFD_TongHop.mmd)) bảo đảm tỷ trọng **Admin (60%) / User (40%)** kèm **3 nhóm chức năng đột phá**.
+> 4. Dẫn xuất trực tiếp sang **Sơ đồ Luồng dữ liệu (DFD Mức 0–1–2)**, **Conceptual ERD (Slide 12)** và **Mô hình Dữ liệu Quan hệ 14 bảng 3NF (Slide 16–17)** tại [`ERD_TongHop.mmd`](../Diagrams/ERD_TongHop.mmd).
+
+---
+
+## 0. NỘI DUNG KHẢO SÁT CHUẨN HỆ THỐNG (THEO SLIDE 5–7 — GV. TRẦN NGỌC THĂNG)
+
+### 0.1. Đặt vấn đề & Ý nghĩa của hệ thống
+- Nhà thuốc bán lẻ đạt chuẩn **GPP (Good Pharmacy Practices)** phải kiểm soát đồng thời **hai vòng đời nghiệp vụ chặt chẽ**: vòng đời vật lý của từng **lô thuốc** (số lô, NSX, HSD, xuất trước hạn gần nhất — FEFO, tiêu hủy hàng quá hạn) và vòng đời pháp lý – lâm sàng của **hoạt động cấp phát** (đơn thuốc bác sĩ Rx hiệu lực 5 ngày, tiền sử dị ứng hoạt chất, tương tác thuốc, tính giá vốn theo lô và lợi nhuận gộp thực).
+- Việc xây dựng **Hệ thống Thông tin Quản lý Nhà thuốc GPP (`PharmacyManagement`)** giúp tự động hóa hoàn toàn quy trình từ kho đến quầy bán, loại bỏ sai sót chuyên môn gây nguy hiểm cho người bệnh, chống thất thoát tài chính và cung cấp dữ liệu dự báo nhập hàng theo thời gian thực.
+
+### 0.2. Mô tả Hệ thống cũ (Thủ công / Excel rời rạc) & 06 Nhược điểm cốt lõi
+Trước khi tin học hóa, đa số nhà thuốc độc lập quản lý bằng **sổ theo dõi nhập–xuất giấy kết hợp bảng tính Excel rời rạc** dẫn đến 6 nhược điểm nghiêm trọng:
+1. **Không kiểm soát được xuất kho theo Lô / FEFO**: Nhân viên lấy ngẫu nhiên hộp gần tay làm lô cũ tồn đọng quá hạn, phải tiêu hủy gây mất trắng 100% vốn.
+2. **Nguy cơ mất an toàn dược lâm sàng**: Khó nhớ tiền sử dị ứng hoạt chất/dị ứng chéo của khách, dễ bán trùng hoạt chất (`Paracetamol` ở 2 biệt dược) hoặc phối hợp thuốc tương tác bất lợi (`Smecta` làm giảm hấp thu kháng sinh).
+3. **Vi phạm quy chế thuốc kê đơn (Rx)**: Ghi chép đơn bác sĩ rời rạc nên không chặn được đơn quá hạn 5 ngày hoặc bán vượt số lượng bác sĩ kê.
+4. **Sai lệch giá vốn COGS & Lợi nhuận gộp**: Mỗi đợt nhập có đơn giá nhập khác nhau; tính lãi theo giá nhập gần nhất khiến báo cáo tài chính sai lệch và bỏ sót thiệt hại từ thuốc xuất hủy.
+5. **Thiếu phân quyền & dễ gian lận nội bộ**: Nhân viên quầy có thể tự xóa/sửa hóa đơn sau khi thu tiền mà chủ nhà thuốc không kiểm soát được.
+6. **Chậm lập báo cáo & nhập hàng theo cảm tính**: Tốn hàng giờ tổng hợp tồn kho cận date/công nợ NCC và không có số liệu tốc độ tiêu thụ để lên kế hoạch đặt hàng.
+
+### 0.3. Đề xuất Hệ thống mới & Các Yêu cầu (Chức năng & Phi chức năng)
+- **Yêu cầu Chức năng (5 nhóm đỉnh — 13 Form WinForms)**:
+  1. `F1.1 Quản trị hệ thống`: Đăng nhập bảo mật PBKDF2, phân quyền RBAC 3 vai trò (`Admin`, `WarehouseManager`, `Pharmacist`), cảnh báo kho thời gian thực (Observer).
+  2. `F1.2 Quản lý thông tin danh mục`: Quản lý Thuốc & Nhóm thuốc (khóa mềm, định mức tồn, OTC/Rx), Nhà cung cấp & Công nợ, Khách hàng (tiền sử dị ứng & tích điểm 4 hạng).
+  3. `F1.3 Quản lý Kho thuốc, Nhập hàng & Xuất hủy`: Phiếu nhập kho Master-Detail tự sinh Lô FEFO & cập nhật công nợ (`BR01`, `BR02`); Kiểm kê & Phiếu xuất hủy có phê duyệt `Admin` (`BR04`).
+  4. `F1.4 Quản lý Đơn thuốc Rx, Bán thuốc POS & An toàn Lâm sàng`: Tiếp nhận đơn Rx 5 ngày (`BR06`); Bán thuốc POS trừ lô FEFO tự động (`BR03`), 4 chiến lược giảm giá OCP (`BR08`, `BR12`), hủy hóa đơn trong 24h hoàn kho ACID (`BR09`); **Trợ lý An toàn Lâm sàng (`BR07+`, `BR11`)**.
+  5. `F1.5 Báo cáo Thống kê & Dự báo Thông minh`: 5 báo cáo (`BC01–BC05`) xuất Excel/PDF Unicode sạch font + **Dự báo nhập hàng `DaysOfSupply` & Mô phỏng xả kho cận date**.
+- **Yêu cầu Phi chức năng**: Kiến trúc 3 tầng tách biệt (`0` SQL/UI trong tầng nghiệp vụ), 100% ADO.NET `SqlParameter` chống SQL Injection, giao dịch `SqlUnitOfWork` đảm bảo ACID Rollback xuyên phân hệ, phân quyền RBAC thực thi ngay tại Service (`RoleGuard`), độ chính xác tài chính 100% kiểu `decimal`, chạy Clean-Room ≤ 3 phút và đạt 100% kiểm thử tự động (`45/45 PASS`).
+
+### 0.4. Phạm vi của Hệ thống mới (In-Scope vs Out-of-Scope)
+- **Trong phạm vi (`In-Scope`)**: Quản lý toàn diện 01 nhà thuốc bán lẻ chuẩn GPP (13 màn hình WinForms .NET 8 + CSDL SQL Server 14 bảng 3NF + 178 dữ liệu mẫu 3 tháng + xuất Excel/PDF + 45 ca kiểm thử tự động).
+- **Ngoài phạm vi (`Out-of-Scope`)**: Không kết nối trực tuyến cổng thanh toán ngân hàng/QR Pay thực tế, không phát hành hóa đơn điện tử sang Tổng cục Thuế, không đồng bộ API trực tiếp lên Cổng Dược Quốc gia, và không quản lý điều chuyển hàng liên chi nhánh chuỗi nhà thuốc.
+
+### 0.5. Tổng hợp 04 Output Khảo sát (Input trực tiếp cho Bước II — Phân tích, Slide 5)
+- **Output A — Biểu mẫu (4 biểu mẫu gốc)**: `BM01` Phiếu Nhập kho thuốc, `BM02` Biên bản Kiểm kê & Xuất hủy ([`PhanTich_TV1_KhoNhapHuy.md`](PhanTich_TV1_KhoNhapHuy.md)); `BM03` Đơn thuốc Bác sĩ Rx, `BM04` Hóa đơn Bán lẻ nhà thuốc ([`PhanTich_TV2_BanThuoc_Rx.md`](PhanTich_TV2_BanThuoc_Rx.md)).
+- **Output B — Báo cáo (5 báo cáo + 2 bảng phân tích thông minh)**: `BC01` Tồn kho theo lô & Cận date, `BC02` Nhập hàng & Công nợ NCC, `BC03` Doanh thu theo kỳ/NV/OTC-Rx, `BC04` Khách hàng & Đơn Rx, `BC05` Tổng hợp Nhập–Xuất–Tồn & Lợi nhuận gộp TV1↔TV2, cộng thêm Bảng Dự báo nhập hàng (`DaysOfSupply`) và Kịch bản Xả kho cận date.
+- **Output C — Dữ liệu đầu vào (Thu thập Từ điển Dữ liệu thô từ Biểu mẫu & Báo cáo)**:
+  - *Nhóm đối tượng*: Thông tin Nhân viên/Tài khoản (mã, tên đăng nhập, mật khẩu băm, vai trò), Nhóm thuốc, Thuốc (mã, tên, hoạt chất, ĐVT, giá niêm yết, định mức tồn, cờ kê đơn Rx), Nhà cung cấp (mã, tên, MST, SĐT, công nợ), Khách hàng (mã, họ tên, SĐT, ngày sinh, tiền sử dị ứng, điểm tích lũy, hạng thành viên).
+  - *Nhóm lô & chứng từ*: Lô thuốc (số lô, NSX, HSD, SL nhập ban đầu, SL tồn, giá nhập lịch sử, trạng thái), Phiếu nhập & Chi tiết dòng nhập, Phiếu xuất hủy & Chi tiết lô hủy, Đơn thuốc Rx & Chi tiết liều dùng, Hóa đơn bán hàng & Chi tiết xuất theo từng lô FEFO (lưu snapshot giá bán & giá vốn lịch sử).
+- **Output D — Quy trình nghiệp vụ**: 04 quy trình đầu–cuối từng bước cụ thể tại Mục 5 bên dưới + Mindmap `4W + 1H` tại [`Mindmap_4W1H.mmd`](../Diagrams/Mindmap_4W1H.mmd).
 
 ---
 
@@ -65,12 +103,12 @@ Hệ thống **PharmacyManagement GPP** không chỉ làm đủ 100% quy trình 
 
 Đáp ứng đúng quy chuẩn tỷ trọng **60% Quản trị (Admin / Quản lý kho) — 40% Tác nghiệp Người dùng (User: Dược sĩ quầy & Hỗ trợ Khách hàng)** trên toàn bộ **20 chức năng lá** của `BFD_TongHop.mmd` và **5 Báo cáo + 4 Biểu mẫu gốc**:
 
-### 4.1. Phân bổ 20 Chức năng Lá trên BFD (`12 Admin = 60%` | `8 User = 40%`)
+### 4.1. Phân bổ 20 Chức năng Lá trên BFD 5 Đỉnh (`12 Admin = 60%` | `8 User = 40%`)
 
-| Nhóm đối tượng | Tỷ trọng | Số chức năng | Danh sách chức năng cụ thể trong hệ thống |
+| Nhóm đối tượng | Tỷ trọng | Số chức năng | Danh sách chức năng cụ thể trong `BFD_TongHop.mmd` (5 đỉnh — 3 cấp) |
 | :--- | :---: | :---: | :--- |
-| **ADMIN / QUẢN TRỊ & QUẢN LÝ KHO** (`Admin`, `WarehouseManager`) | **60%** | **12 / 20** | 1. `F1.1.1` Quản lý Danh mục Thuốc & Nhóm thuốc<br>2. `F1.1.3` Quản lý Nhà cung cấp & Công nợ NCC<br>3. `F1.2.1` Lập Phiếu nhập kho (Master-Detail #1)<br>4. `F1.2.2` Duyệt nhập kho, Sinh Lô FEFO & Tăng Công nợ<br>5. `F1.2.3` Hủy Phiếu nhập hợp lệ & Giảm Công nợ<br>6. `F1.3.1` Kiểm kê Lô cận date (30/60/90n) & Lô hết hạn<br>7. `F1.3.2` Lập & **Admin Duyệt Phiếu Xuất hủy (`BR04`)**<br>8. `F1.3.4` Báo cáo Kho `BC01` & Công nợ NCC `BC02`<br>9. `F2.2.2` **Admin Hủy Hóa đơn trong 24h & Hoàn kho ACID (`BR09`)**<br>10. `F2.3.1` **Admin Quản trị Tài khoản & RBAC 3 vai trò (`UC09`)**<br>11. `F2.3.3` **Admin Báo cáo Lợi nhuận Gộp Tổng hợp `BC05`**<br>12. `F2.4.2` **★ Đột phá: Dự báo Nhập hàng (`DaysOfSupply`) & Cứu vốn Lô cận date** |
-| **USER / TÁC NGHIỆP QUẦY & KHÁCH HÀNG** (`Pharmacist` phục vụ trực tiếp Khách hàng) | **40%** | **8 / 20** | 1. `F1.1.2` Tra cứu nhanh Thuốc, Hoạt chất, Tồn khả dụng<br>2. `F1.2.4` Xuất trừ kho tự động FEFO khi phục vụ khách (`BR03`)<br>3. `F1.3.3` Nhận cảnh báo Tồn tối thiểu & Cận date tức thời (Observer)<br>4. `F2.1.1` Hồ sơ Khách hàng, Tiền sử dị ứng & Tích điểm hạng (`BR07`, `BR10`)<br>5. `F2.1.2` Tiếp nhận & Kiểm tra Đơn thuốc Bác sĩ Rx 5 ngày (`BR06`)<br>6. `F2.2.1` Bán thuốc POS, Tính tiền & Áp Chiến lược Giảm giá (`BR08`, `BR12`)<br>7. `F2.3.2` Báo cáo Doanh thu ca `BC03` & Lịch sử Đơn Rx Khách hàng `BC04`<br>8. `F2.4.1` **★ Đột phá: Tư vấn An toàn Lâm sàng (Tương tác thuốc, Trùng hoạt chất, Dị ứng chéo `BR11`)** |
+| **ADMIN / QUẢN TRỊ & QUẢN LÝ KHO** (`Admin`, `WarehouseManager`) | **60%** | **12 / 20** | 1. `F1.1.2` Quản lý Tài khoản & Phân quyền RBAC 3 vai trò (`frm_nv_QuanLyNguoiDung`)<br>2. `F1.2.1a` Thêm/Sửa/Khóa mềm Danh mục Thuốc & Nhóm thuốc (`frm_dm_Thuoc`)<br>3. `F1.2.2` Quản lý Nhà cung cấp & Theo dõi Công nợ NCC (`frm_dm_NhaCungCap`)<br>4. `F1.3.1a` Lập & Lưu nháp Phiếu nhập kho kiểm `BR01` (`frm_nv_PhieuNhapKho`)<br>5. `F1.3.1b` Duyệt nhập kho, Sinh Lô FEFO & Cộng Công nợ NCC (`BR02`)<br>6. `F1.3.1c` Hủy Phiếu nhập hợp lệ & Giảm Công nợ NCC (`BR02`)<br>7. `F1.3.2a` Kiểm kê Lô cận date (30/60/90n) & Lập biên bản xuất hủy (`frm_nv_KiemKeXuatHuy`)<br>8. `F1.3.2b` **Admin Phê duyệt Phiếu Xuất hủy (`BR04`)**<br>9. `F1.4.2b` **Admin Hủy Hóa đơn trong 24h & Hoàn kho ACID (`BR09`)**<br>10. `F1.5.1` Báo cáo Kho `BC01` (Tồn & Cận date) & Công nợ NCC `BC02` (`frm_bc_TonKhoCanDate`)<br>11. `F1.5.2b` **Admin Báo cáo Lợi nhuận Gộp Tổng hợp `BC05`** (`frm_bc_DoanhThuLoiNhuan`)<br>12. `F1.5.3` **★ Đột phá: Dự báo Nhập hàng (`DaysOfSupply`) & Kịch bản Xả kho Cận date (`BR12`)** |
+| **USER / TÁC NGHIỆP QUẦY & KHÁCH HÀNG** (`Pharmacist` phục vụ trực tiếp Khách hàng) | **40%** | **8 / 20** | 1. `F1.1.1` Đăng nhập & Đổi mật khẩu PBKDF2 (`frm000_Login`)<br>2. `F1.1.3` Bảng điều khiển & Cảnh báo kho thời gian thực (`frm000_MainShell` — Observer)<br>3. `F1.2.1b` Tra cứu đa tiêu chí Thuốc, Hoạt chất, Tồn khả dụng, Rx/OTC (`frm_dm_Thuoc`)<br>4. `F1.2.3` Hồ sơ Khách hàng, Tiền sử dị ứng chéo & Tích điểm 4 hạng (`frm_dm_KhachHang`)<br>5. `F1.4.1` Tiếp nhận & Kiểm tra Đơn thuốc Bác sĩ Rx 5 ngày (`frm_nv_DonThuocRx` — `BR06`)<br>6. `F1.4.2a` Bán thuốc POS trừ kho FEFO & Áp 4 Chiến lược Giảm giá (`frm_nv_BanThuocHoaDon`)<br>7. `F1.4.3` **★ Đột phá: Tư vấn An toàn Lâm sàng (Dị ứng chéo, Trùng hoạt chất, Tương tác `BR11`)**<br>8. `F1.5.2a` Báo cáo Doanh thu ca `BC03` & Lịch sử Đơn Rx Khách hàng `BC04` |
 
 ### 4.2. Phân bổ Báo cáo & Biểu mẫu Hiển thị (`60% Admin` / `40% User`)
 - **60% góc nhìn Quản trị (`Admin` / `WarehouseManager`)**: `BM01` Phiếu Nhập kho, `BM02` Biên bản Xuất hủy, `BC01` Tồn kho & Cận date, `BC02` Nhập hàng & Công nợ NCC, `BC05` Tổng hợp Nhập–Xuất–Tồn & Lợi nhuận gộp TV1↔TV2, Bảng Dự báo Nhập hàng & Vốn rủi ro cận date (`frm_nv_TroLyLamSangVaDuBao`).
@@ -91,16 +129,14 @@ Hệ thống **PharmacyManagement GPP** không chỉ làm đủ 100% quy trình 
 
 ---
 
-## 6. BẢNG ÁNH XẠ TRỰC TIẾP TỪ SƠ ĐỒ PHÂN CẤP CHỨC NĂNG (BFD) → SƠ ĐỒ THỰC THỂ DỮ LIỆU (ERD)
+## 6. BẢNG ÁNH XẠ TRỰC TIẾP TỪ SƠ ĐỒ PHÂN CẤP CHỨC NĂNG (BFD 5 ĐỈNH) → SƠ ĐỒ THỰC THỂ DỮ LIỆU (ERD)
 
-*(Xem sơ đồ Mermaid đầy đủ tại [`docs/Diagrams/ERD_TongHop.mmd`](../Diagrams/ERD_TongHop.mmd) — 14 bảng 3NF, 4 bảng n–n, 3 khóa ngoại nối trực tiếp TV2 → TV1.)*
+*(Xem sơ đồ chuẩn hóa tại [`BFD_TongHop.mmd`](../Diagrams/BFD_TongHop.mmd), [`ERD_KhaiNiem_Conceptual.mmd`](../Diagrams/ERD_KhaiNiem_Conceptual.mmd) và [`ERD_TongHop.mmd`](../Diagrams/ERD_TongHop.mmd) — 10 thực thể gốc → 14 bảng 3NF, 4 bảng n–n, **22 khóa ngoại** gồm 3 FK xuyên phân hệ TV2 → TV1.)*
 
-| Nhánh BFD | Chức năng nghiệp vụ | Thực thể CSDL (ERD 3NF) sinh ra / tác động trực tiếp | Quan hệ & Khóa ngoại cốt lõi |
+| Chức năng đỉnh (BFD) | Các Form chương trình mức 2 | Thực thể CSDL (ERD 3NF) sinh ra / tác động trực tiếp | Quan hệ & Khóa ngoại cốt lõi |
 | :--- | :--- | :--- | :--- |
-| **`F1.1`** | Danh mục Thuốc, Nhóm thuốc, NCC | `NhomThuoc`, `Thuoc`, `NhaCungCap` | `NhomThuoc (1) ──< (n) Thuoc` |
-| **`F1.2`** | Nhập kho & Quản lý Lô FEFO | `PhieuNhap`, `ChiTietPhieuNhap` *(n–n #1)*, `LoThuoc` | `NhaCungCap (1) ──< (n) PhieuNhap`; `PhieuNhap (1) ──< (n) ChiTietPhieuNhap >── (1) Thuoc`; `PhieuNhap (1) ──< (n) LoThuoc >── (1) Thuoc` |
-| **`F1.3`** | Kiểm kê, Xuất hủy & BC Kho | `PhieuXuatHuy`, `ChiTietXuatHuy` *(n–n #2)*, `LoThuoc` | `PhieuXuatHuy (1) ──< (n) ChiTietXuatHuy >── (1) LoThuoc` |
-| **`F2.1`** | Khách hàng & Đơn thuốc Rx | `KhachHang`, `DonThuoc`, `ChiTietDonThuoc` *(n–n #3)* | `KhachHang (1) ──< (n) DonThuoc`; `DonThuoc (1) ──< (n) ChiTietDonThuoc >── (1) Thuoc` (**FK #1 TV2→TV1**) |
-| **`F2.2`** | Bán thuốc POS & Hủy Hóa đơn | `HoaDon`, `ChiTietHoaDon` *(n–n #4)*, `LoThuoc`, `KhachHang` | `KhachHang (0..1) ──< (n) HoaDon`; `DonThuoc (0..1) ──< (n) HoaDon`; `HoaDon (1) ──< (n) ChiTietHoaDon >── (1) Thuoc` (**FK #2**) & `>── (1) LoThuoc` (**FK #3 TV2→TV1**) |
-| **`F2.3`** | Quản trị RBAC & BC Tổng hợp | `NguoiDung` *(Shared)* + JOIN liên bảng `PhieuNhap`, `PhieuXuatHuy`, `HoaDon`, `ChiTietHoaDon` | `NguoiDung (1) ──< (n)` tới `PhieuNhap`, `PhieuXuatHuy` (Lập/Duyệt), `DonThuoc`, `HoaDon` (Lập/Hủy) |
-| **`F2.4` ★** | An toàn Lâm sàng & Dự báo Thông minh | Đọc tích hợp **0 cần thêm bảng dư thừa**: `Thuoc.HoatChat`, `KhachHang.TienSuDiUng`, `LoThuoc(HanSuDung, SoLuongTon, GiaNhapLichSu)`, `ChiTietHoaDon(SoLuong)` | Khai thác trực tiếp dữ liệu liên phân hệ qua `IInventoryQueryService` & `IConsolidatedReportRepository` |
+| **`F1.1` Quản trị Hệ thống** | `frm000_Login`, `frm_nv_QuanLyNguoiDung`, `frm000_MainShell` | `NguoiDung` *(Shared)* | `NguoiDung (1) ──< (n)` lập `PhieuNhap`, `PhieuXuatHuy`, `DonThuoc`, `HoaDon`; và `(0..1) ──< (n)` Admin duyệt `PhieuXuatHuy` / hủy `HoaDon` |
+| **`F1.2` Quản lý Danh mục** | `frm_dm_Thuoc`, `frm_dm_NhaCungCap`, `frm_dm_KhachHang` | `NhomThuoc`, `Thuoc`, `NhaCungCap`, `KhachHang` | `NhomThuoc (1) ──< (n) Thuoc` |
+| **`F1.3` Kho, Nhập & Xuất hủy** | `frm_nv_PhieuNhapKho`, `frm_nv_KiemKeXuatHuy` | `PhieuNhap`, `ChiTietPhieuNhap` *(n–n #1)*, `LoThuoc`, `PhieuXuatHuy`, `ChiTietXuatHuy` *(n–n #2)* | `NhaCungCap (1) ──< (n) PhieuNhap`; `PhieuNhap (1) ──< (n) ChiTietPhieuNhap >── (1) Thuoc`; `PhieuNhap/Thuoc (1) ──< (n) LoThuoc`; `PhieuXuatHuy (1) ──< (n) ChiTietXuatHuy >── (1) LoThuoc` |
+| **`F1.4` Đơn Rx, POS & An toàn LS** | `frm_nv_DonThuocRx`, `frm_nv_BanThuocHoaDon`, `frm_nv_TroLyLamSangVaDuBao` *(Tab 1)* | `DonThuoc`, `ChiTietDonThuoc` *(n–n #3)*, `HoaDon`, `ChiTietHoaDon` *(n–n #4)* + đọc `Thuoc`, `LoThuoc`, `KhachHang` | `KhachHang (1) ──< (n) DonThuoc`; `DonThuoc (1) ──< (n) ChiTietDonThuoc >── (1) Thuoc` (**FK #1 TV2→TV1**); `KhachHang/DonThuoc (0..1) ──< (n) HoaDon`; `HoaDon (1) ──< (n) ChiTietHoaDon >── (1) Thuoc` (**FK #2**) & `>── (1) LoThuoc` (**FK #3 TV2→TV1**) |
+| **`F1.5` Báo cáo & Dự báo** | `frm_bc_TonKhoCanDate`, `frm_bc_DoanhThuLoiNhuan`, `frm_nv_TroLyLamSangVaDuBao` *(Tab 2–3)* | Truy vấn tổng hợp CTE + JOIN trên toàn bộ 14 bảng (0 cần bảng dư thừa) | Khai thác liên phân hệ `LoThuoc`, `PhieuNhap`, `PhieuXuatHuy`, `HoaDon`, `ChiTietHoaDon` cho `BC01–BC05`, Dự báo `DaysOfSupply` & Xả cận date `BR12` |
