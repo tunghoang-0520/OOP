@@ -3,21 +3,23 @@
 > **Bài tập lớn môn Hệ thống Thông tin Quản lý (MI4090 — Nhóm 02 sinh viên)**  
 > **Nền tảng**: .NET 8.0 WinForms · C# 12 · SQL Server 2022 Express (ADO.NET thuần 100% `SqlParameter`) · xUnit + Moq · ClosedXML (Excel) · QuestPDF (PDF Unicode).
 
+- **Repository**: https://github.com/tunghoang-0520/OOP
+
 ---
 
 ## 1. Tổng quan Kiến trúc & Điểm nổi bật
 
-Hệ thống được xây dựng theo **Kiến trúc 3 tầng tách module dọc (Vertical Slicing)** với **0 Circular Dependency** và **0 phụ thuộc SQL/WinForms trong lõi nghiệp vụ**:
+Hệ thống được xây dựng theo **Kiến trúc 3 tầng tách module dọc (Vertical Slicing / Modular Monolith)** với **0 Circular Dependency** và **0 phụ thuộc SQL/WinForms trong lõi nghiệp vụ**:
 
 | Project | Vai trò & Trách nhiệm | Tham chiếu (`ProjectReference`) |
 | :--- | :--- | :--- |
 | `src/Pharmacy.Shared` | **Shared Kernel**: `BaseEntity`, `BaseDocument` (LSP #1), `PersonBase` (LSP #2), `Thuoc`, `NguoiDung`, `RoleGuard`, `CurrentUserContext`, cây `PharmacyDomainException` (7 lớp con), hợp đồng ISP/DIP (`IInventoryService`, `IInventoryQueryService`, `IUnitOfWork`, `IPharmacyEventBus`, `IReportExporter`) & Domain Events. | *(Không phụ thuộc dự án nào)* |
 | `src/Pharmacy.Inventory` | **Phân hệ TV1 (Kho thuốc, Lô FEFO & Nhập/Hủy)**: 7 Rich Domain Entities (`NhomThuoc`, `NhaCungCap`, `LoThuoc`, `PhieuNhap`, `ChiTietPhieuNhap`, `PhieuXuatHuy`, `ChiTietXuatHuy`), `FefoAllocator`, `InventoryService`, `CatalogService`, `ProcurementService`, `StockDisposalService`, `InventoryReportService`, `DocumentAuditEngine` (Cross-Module LSP), `ReportExporterFactory` (Factory Method), `LowStockAlertObserver`, `NearExpiryAlertObserver`. | `Pharmacy.Shared` |
 | `src/Pharmacy.Sales` | **Phân hệ TV2 (Bán thuốc POS, Đơn Rx, Khách hàng & BC Tổng hợp)**: 5 Rich Domain Entities (`KhachHang`, `DonThuoc`, `ChiTietDonThuoc`, `HoaDon`, `ChiTietHoaDon`), 5 Services RBAC (`AuthUserService`, `CustomerService`, `PrescriptionService`, `SalesService`, `ConsolidatedReportService`), `IDiscountStrategy` (Strategy: `NoDiscount`, `MemberTier`, `BulkOrder` + `DiscountStrategyResolver`), `PharmacyCheckoutFacade` (Facade cầu nối ACID TV1↔TV2), `PharmacyEventBus`, `DashboardMetricsObserver`. | `Pharmacy.Shared` |
-| `src/Pharmacy.Infrastructure` | **DAL & Adapters**: `AppConfigLoader`, `SqlConnectionFactory`, `SqlUnitOfWork` (ACID Transaction xuyên bảng TV1–TV2), 10 SQL Repositories (`100% SqlParameter`, `0 N+1 query`), `Pbkdf2PasswordHasher` (PBKDF2-SHA256 + 16-byte Salt), `ExcelReportExporter`, `PdfReportExporter`. | `Shared`, `Inventory`, `Sales` |
+| `src/Pharmacy.Infrastructure` | **DAL & Adapters**: `AppConfigLoader`, `SqlConnectionFactory`, `SqlUnitOfWork` (ACID Transaction xuyên bảng TV1–TV2), 10 SQL Repositories (`100% SqlParameter`, `0 N+1 query`), `Pbkdf2PasswordHasher` (PBKDF2-SHA256 + 16-byte Salt), `ExcelReportExporter` (`ClosedXML`), `PdfReportExporter` (`QuestPDF` nhúng font Arial Unicode). | `Shared`, `Inventory`, `Sales` |
 | `src/Pharmacy.WinForms` | **Presentation Layer & Composition Root**: `CompositionRoot.cs` (điểm lắp ráp DI duy nhất), `Program.cs` (Global Exception Handler), `frm000_Login`, `frm000_MainShell`, 10 Form nghiệp vụ (4 Form Master-Detail + 3 Danh mục + 2 Báo cáo + 1 Quản trị User RBAC), `UITheme`, `UIFormatHelper`, `FormValidationHelper`. | `Shared`, `Inventory`, `Sales`, `Infrastructure` |
 | `tests/Pharmacy.UnitTests` | **Unit Tests độc lập (Headless)**: xUnit + Moq, **0 tham chiếu SQL/Infrastructure**, chạy PASS 100% khi tắt SQL Server. | `Shared`, `Inventory`, `Sales` |
-| `tests/Pharmacy.IntegrationTests` | **Integration Tests trên SQL Server thật**: tự động nạp sạch `01_CreateSchema_3NF.sql` + `02_SeedData_120Plus.sql`, kiểm chứng ACID Rollback xuyên phân hệ (Decorator Fault-Injection), đối chiếu `BC05` và RBAC 3 vai trò vượt UI. | `Shared`, `Inventory`, `Sales`, `Infrastructure` |
+| `tests/Pharmacy.IntegrationTests` | **Integration Tests trên SQL Server thật**: tự động nạp sạch `01_CreateSchema_3NF.sql` + `02_SeedData_120Plus.sql`, kiểm chứng luồng liên PH, ACID Rollback (Fault-Injection), đối chứng `BC01–BC05` và RBAC 3 vai trò vượt UI. | `Shared`, `Inventory`, `Sales`, `Infrastructure` |
 
 ---
 
@@ -26,7 +28,7 @@ Hệ thống được xây dựng theo **Kiến trúc 3 tầng tách module dọ
 ### Yêu cầu môi trường
 - **Windows 10/11 (x64)**
 - **.NET 8.0 SDK** (`dotnet --version` ≥ `8.0.x`)
-- **SQL Server 2019 / 2022 Express** (mặc định instance `.\SQLEXPRESS`, Windows Authentication) + **ODBC Driver / `sqlcmd`** (hoặc chỉ cần dịch vụ SQL Server đang chạy nếu nạp DB qua Integration Tests).
+- **SQL Server 2019 / 2022 Express** (mặc định instance `.\SQLEXPRESS`, Windows Authentication) + **ODBC Driver / `sqlcmd`**
 
 ### Bước 1 — Clone mã nguồn & tạo tệp cấu hình duy nhất (~30 giây)
 Dự án **không hard-code chuỗi kết nối** và đọc duy nhất từ tệp `src/Pharmacy.WinForms/appsettings.json`:
@@ -45,22 +47,13 @@ Copy-Item src\Pharmacy.WinForms\appsettings.example.json src\Pharmacy.WinForms\a
 powershell -ExecutionPolicy Bypass -File Database\ResetDatabase.ps1
 ```
 
-Tuỳ chọn chỉ định Server / tài khoản SQL khác mặc định:
-```powershell
-powershell -ExecutionPolicy Bypass -File Database\ResetDatabase.ps1 -ServerInstance "localhost" -DatabaseName "PharmacyManagementDB"
-```
-
-> **Lưu ý trên Windows 11 cài song song `go-sqlcmd` & ODBC 17**: nếu `sqlcmd` báo lỗi kết nối Shared Memory trên `.\SQLEXPRESS`, thêm đường dẫn ODBC 17 lên đầu `PATH` trước khi chạy script:
-> ```powershell
-> $env:PATH = "C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn;" + $env:PATH
-> powershell -ExecutionPolicy Bypass -File Database\ResetDatabase.ps1
-> ```
+*(Nếu `sqlcmd` chưa nằm trong `PATH` mặc định của phiên PowerShell, thêm đường dẫn `Client SDK\ODBC` trước khi chạy `ResetDatabase.ps1`.)*
 
 ### Bước 3 — Biên dịch & Khởi chạy ứng dụng WinForms (~60 giây)
 
 ```powershell
-dotnet build PharmacyManagement.sln
-dotnet run --project src\Pharmacy.WinForms\Pharmacy.WinForms.csproj
+dotnet build PharmacyManagement.sln --configuration Release
+dotnet run --project src\Pharmacy.WinForms\Pharmacy.WinForms.csproj --configuration Release
 ```
 
 Đóng gói bản thực thi **Release** độc lập (nếu cần bàn giao):
@@ -87,26 +80,24 @@ Toàn bộ mật khẩu trong `Database/02_SeedData_120Plus.sql` đều được
 ## 4. Chạy Kiểm thử Tự động (Unit Tests & Integration Tests)
 
 ### 4.1. Chạy Unit Tests độc lập (KHÔNG cần SQL Server — Headless 100%)
-`tests/Pharmacy.UnitTests` không tham chiếu `Pharmacy.Infrastructure` hay `SqlClient`, sử dụng **Moq** để giả lập biên tích hợp `IInventoryService` / `IInventoryQueryService` và chạy **PASS 100% ngay cả khi đã tắt hẳn dịch vụ SQL Server**:
+`tests/Pharmacy.UnitTests` không tham chiếu `Pharmacy.Infrastructure` hay `SqlClient`, sử dụng **Moq** & **Stub** để giả lập biên tích hợp `IInventoryService` / `IInventoryQueryService` / `IPharmacyEventBus` / `BaseDocument`, chạy **PASS 100% ngay cả khi tắt dịch vụ SQL Server**:
 
 ```powershell
-dotnet test tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --verbosity normal
+dotnet test tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release --verbosity normal
 ```
 
-### 4.2. Chạy Integration Tests trên SQL Server thật
-Mỗi ca kiểm thử trong `tests/Pharmacy.IntegrationTests` tự động nạp sạch `01_CreateSchema_3NF.sql` và `02_SeedData_120Plus.sql` qua ADO.NET (đọc chuỗi kết nối từ `appsettings.json`), kiểm chứng:
-- `IT02`: Hủy hóa đơn `Completed` (`HD-202611-007`) hoàn tồn kho TV1 + trừ điểm khách hàng.
-- `IT04` & `IT06`: Tiêm lỗi có chủ đích bằng GoF Decorator `FaultInjectingKhachHangRepository` chứng minh **ACID Rollback 100%** xuyên bảng TV1–TV2.
-- `IT07`: Đối chiếu `BC05` (và `BC03–BC04`) khớp từng đồng với bảng tính tay `docs/SeedData_ExpectedReports.md` (`DoanhThuThuc = 20,049,720`, `COGS = 14,477,000`, `ThietHai = 1,380,000`, `LoiNhuanGop = 4,192,720`, `20.91%`).
-- `IT10`: Gọi thẳng Service/Facade (vượt UI) chứng minh RBAC 3 vai trò (`Admin`, `WarehouseManager`, `Pharmacist`).
+### 4.2. Chạy Integration Tests trên SQL Server thật (`IT01–IT10`)
+Mỗi ca kiểm thử trong `tests/Pharmacy.IntegrationTests` tự động nạp sạch `01_CreateSchema_3NF.sql` và `02_SeedData_120Plus.sql`, kiểm chứng:
+- **TV1 (`IT01`, `IT03`, `IT05`, `IT08`, `IT09`)**: Duyệt nhập kho → FEFO (`IT01`), Admin duyệt xuất hủy → chặn bán (`IT03`), ACID Rollback công nợ NCC (`IT05`), đối chứng `BC01–BC02` & xuất Excel/PDF (`IT08`), RBAC Service (`IT09`).
+- **TV2 (`IT02`, `IT04`, `IT06`, `IT07`, `IT10`)**: Hủy hóa đơn hoàn tồn TV1 (`IT02`), ACID Rollback bán/hủy qua `FaultInjectingKhachHangRepository` (`IT04`, `IT06`), đối chứng `BC03–BC05` (`DoanhThuThuc = 20,049,720`, `COGS = 14,477,000`, `ThietHai = 1,380,000`, `LoiNhuanGop = 4,192,720`, `20.91%` — `IT07`), RBAC 3 vai trò vượt UI (`IT10`).
 
 ```powershell
-dotnet test tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --verbosity normal
+dotnet test tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --configuration Release --verbosity normal
 ```
 
 ### 4.3. Chạy toàn bộ bộ kiểm thử của Solution
 ```powershell
-dotnet test PharmacyManagement.sln
+dotnet test PharmacyManagement.sln --configuration Release
 ```
 
 ---
@@ -124,15 +115,19 @@ Cả hai phân hệ đều thiết kế điểm mở rộng tuân thủ **Open/C
 ```text
 PharmacyManagement.sln
 ├── Database/
-│   ├── 01_CreateSchema_3NF.sql          # 14 bảng 3NF (4 bảng n-n, 3 FK TV2→TV1, 36 CHECK, 27 INDEX)
-│   ├── 02_SeedData_120Plus.sql          # 178 bản ghi lịch sử 3 tháng (09–11/2026) dùng chung TV1↔TV2
-│   └── ResetDatabase.ps1                # Script tái lập CSDL 1-click
-├── Resource/Fonts/                      # Font Arial Unicode nhúng xuất PDF sạch dấu tiếng Việt
+│   ├── 01_CreateSchema_3NF.sql              # 14 bảng 3NF (4 bảng n-n, 3 FK TV2→TV1, CHECK, INDEX)
+│   ├── 02_SeedData_120Plus.sql              # 178 bản ghi lịch sử 3 tháng (09–11/2026) dùng chung TV1↔TV2
+│   └── ResetDatabase.ps1                    # Script tái lập CSDL 1-click
+├── Resource/Fonts/                          # Font Arial Unicode nhúng xuất PDF sạch dấu tiếng Việt
 ├── docs/
-│   ├── SeedData_ExpectedReports.md      # Bảng tính tay đối chứng 100% BC01–BC05
-│   ├── TestMatrix_Chung.md              # Ma trận truy vết ca kiểm thử UT & IT chung nhóm
-│   ├── UML_Code_Audit_TV2.md            # Báo cáo kiểm toán chéo mã nguồn ↔ UML đạt 0% Drift
-│   └── Diagrams/                        # BFD, PackageDiagram 3 tầng, UML Tổng, 3 sơ đồ Seq/State TV2
-├── src/                                 # 5 Projects (Shared, Inventory, Sales, Infrastructure, WinForms)
-└── tests/                               # 2 Projects (Pharmacy.UnitTests, Pharmacy.IntegrationTests)
+│   ├── PhanTich_TV1_KhoNhapHuy.md           # Phân tích 4W+1H, 2 biểu mẫu gốc & UC01–UC05 (TV1)
+│   ├── SeedData_ExpectedReports.md          # Bảng tính tay đối chứng 100% BC01–BC05
+│   ├── TestMatrix_Chung.md                  # Ma trận truy vết ca kiểm thử UT01–UT20 & IT01–IT10
+│   ├── MutationCheck_Log.md                 # Biên bản Mutation Check 3/3 đột biến (TV1)
+│   ├── UML_Code_Audit_TV2.md                # Báo cáo kiểm toán chéo mã nguồn ↔ UML (TV2)
+│   ├── BaoCao_Va_Slide_TV1.md               # Đề cương Báo cáo, Slide & kịch bản Demo TV1
+│   ├── KichBan_Demo_Va_VanDap_TV1.md        # Cẩm nang tổng duyệt 6/6 Live Probes TV1
+│   └── Diagrams/                            # BFD, PackageDiagram 3 tầng, UML Tổng, 6 sơ đồ Seq/State (TV1 & TV2)
+├── src/                                     # 5 Projects (Shared, Inventory, Sales, Infrastructure, WinForms)
+└── tests/                                   # 2 Projects (Pharmacy.UnitTests, Pharmacy.IntegrationTests)
 ```

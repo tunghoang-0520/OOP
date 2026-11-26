@@ -1,0 +1,44 @@
+sequenceDiagram
+    actor User as Thủ kho / Admin
+    participant Form as frm_nv_PhieuNhapKho
+    participant Svc as ProcurementService
+    participant Guard as RoleGuard
+    participant UoW as SqlUnitOfWork
+    participant PNRepo as SqlPhieuNhapRepo
+    participant NCCRepo as SqlNhaCungCapRepo
+    participant Doc as PhieuNhap
+    participant LoRepo as SqlLoThuocRepo
+    participant Bus as IPharmacyEventBus
+    participant Obs as LowStock/NearExpiryObserver
+
+    User->>Form: Chọn phiếu Draft & nhấn "Duyệt nhập kho"
+    Form->>Svc: ApproveImport(phieuNhapId)
+    Svc->>Guard: RequireRoles(Admin, WarehouseManager)
+    Guard-->>Svc: Hợp lệ (hoặc ném UnauthorizedAccessDomainException)
+
+    Svc->>UoW: BeginTransaction()
+    Svc->>PNRepo: GetById(phieuNhapId, uow)
+    PNRepo-->>Svc: importDoc (PhieuNhap)
+    Svc->>NCCRepo: GetById(importDoc.NhaCungCapId, uow)
+    NCCRepo-->>Svc: supplier (NhaCungCap)
+
+    Svc->>Doc: Approve(effectiveNow)
+    Note over Doc: BR01 + BR02 State Guard (Draft -> Completed)
+    Doc-->>Svc: createdBatches (IReadOnlyList~LoThuoc~)
+
+    Svc->>PNRepo: Update(importDoc, uow)
+    loop Mỗi LoThuoc trong createdBatches
+        Svc->>LoRepo: Add(batch, uow)
+    end
+    Svc->>NCCRepo: supplier.IncreaseDebt(totalAmount) & Update(supplier, uow)
+
+    alt Mọi bước thành công (ACID)
+        Svc->>UoW: Commit()
+        Svc->>Bus: Publish(StockChangedEvent)
+        Bus-->>Obs: Handle(StockChangedEvent)
+        Obs-->>Form: Cập nhật cảnh báo kho trên frm000_MainShell
+        Svc-->>Form: Trả danh sách LoThuoc đã tạo
+    else Phát sinh lỗi giữa chừng (BR/SQL)
+        Svc->>UoW: Rollback()
+        Svc-->>Form: Ném lại ngoại lệ (MessageBox cảnh báo thân thiện)
+    end
