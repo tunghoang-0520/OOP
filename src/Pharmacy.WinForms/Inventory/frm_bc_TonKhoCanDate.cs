@@ -75,7 +75,8 @@ public sealed class frm_bc_TonKhoCanDate : Form
         InventoryReportService reportService,
         CatalogService catalogService,
         ReportExporterFactory exporterFactory,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        int initialTabIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(reportService);
         ArgumentNullException.ThrowIfNull(catalogService);
@@ -89,6 +90,11 @@ public sealed class frm_bc_TonKhoCanDate : Form
         _errorProvider = new ErrorProvider { ContainerControl = this };
 
         InitializeLayout();
+        if (initialTabIndex >= 0 && initialTabIndex < _tabControl.TabCount)
+        {
+            _tabControl.SelectedIndex = initialTabIndex;
+        }
+
         LoadReferenceFilters();
         BindExportFormats();
         LoadBc01Report();
@@ -341,11 +347,15 @@ public sealed class frm_bc_TonKhoCanDate : Form
         UIFormatHelper.ConfigureIntegerColumn(colCount);
         _dgvBc02Suppliers.Columns.Add(colCount);
 
-        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.TotalImportAmountInPeriod), HeaderText = "Tổng nhập trong kỳ", FillWeight = 110 };
+        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.TotalImportAmountInPeriod), HeaderText = "Tổng nhập trong kỳ", FillWeight = 105 };
         UIFormatHelper.ConfigureCurrencyColumn(colTotal);
         _dgvBc02Suppliers.Columns.Add(colTotal);
 
-        var colDebt = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.CurrentDebt), HeaderText = "Công nợ hiện tại", FillWeight = 110 };
+        var colPaid = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.TotalPaidInPeriod), HeaderText = "Đã thanh toán kỳ", FillWeight = 105 };
+        UIFormatHelper.ConfigureCurrencyColumn(colPaid);
+        _dgvBc02Suppliers.Columns.Add(colPaid);
+
+        var colDebt = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.CurrentDebt), HeaderText = "Công nợ hiện tại", FillWeight = 105 };
         UIFormatHelper.ConfigureCurrencyColumn(colDebt);
         _dgvBc02Suppliers.Columns.Add(colDebt);
 
@@ -567,6 +577,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
             _lblBc02Summary.Text =
                 $"Phiếu nhập hoàn thành: {UIFormatHelper.FormatNumber(result.TotalCompletedImports)} | " +
                 $"Tổng tiền nhập kỳ: {UIFormatHelper.FormatCurrency(result.TotalImportAmount)} | " +
+                $"Đã thanh toán kỳ: {UIFormatHelper.FormatCurrency(result.TotalDebtPaidInPeriod)} | " +
                 $"Tổng công nợ NCC hiện tại: {UIFormatHelper.FormatCurrency(result.TotalOutstandingDebt)}";
         }
         catch (PharmacyDomainException ex)
@@ -718,7 +729,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         var headers = new List<string>
         {
-            "Mã NCC", "Tên nhà cung cấp", "Phiếu hoàn thành", "Tổng nhập trong kỳ (VNĐ)", "Công nợ hiện tại (VNĐ)"
+            "Mã NCC", "Tên nhà cung cấp", "Phiếu hoàn thành", "Tổng nhập trong kỳ (VNĐ)", "Đã thanh toán kỳ (VNĐ)", "Công nợ hiện tại (VNĐ)"
         };
 
         var rows = new List<IReadOnlyList<string>>(_lastBc02Result.SupplierSummaries.Count);
@@ -730,6 +741,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
                 s.TenNCC,
                 UIFormatHelper.FormatNumber(s.CompletedImportsInPeriod),
                 UIFormatHelper.FormatCurrencyPlain(s.TotalImportAmountInPeriod),
+                UIFormatHelper.FormatCurrencyPlain(s.TotalPaidInPeriod),
                 UIFormatHelper.FormatCurrencyPlain(s.CurrentDebt)
             ]);
         }
@@ -738,6 +750,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
         {
             ["Tổng số phiếu hoàn thành"] = UIFormatHelper.FormatNumber(_lastBc02Result.TotalCompletedImports),
             ["Tổng tiền nhập trong kỳ"] = UIFormatHelper.FormatCurrency(_lastBc02Result.TotalImportAmount),
+            ["Tổng đã thanh toán trong kỳ"] = UIFormatHelper.FormatCurrency(_lastBc02Result.TotalDebtPaidInPeriod),
             ["Tổng công nợ NCC hiện tại"] = UIFormatHelper.FormatCurrency(_lastBc02Result.TotalOutstandingDebt)
         };
 

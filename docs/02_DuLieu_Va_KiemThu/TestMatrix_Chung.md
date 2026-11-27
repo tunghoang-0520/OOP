@@ -1,7 +1,7 @@
 # MA TRẬN CA KIỂM THỬ CHUNG (TEST MATRIX — TIÊU CHÍ 5.1, 5.2, 5.3)
 
 > **Chuẩn áp dụng**: AAA (`Arrange – Act – Assert`), F.I.R.S.T., EP (Phân hoạch tương đương), BVA (Phân tích giá trị biên), State Transition Guard, Exception Mapping, Mock/Stub tách DB.  
-> **Trạng thái hiện tại (trên nhánh `main`)**: **45/45 tests PASS** (**35** Unit Tests phủ trọn `UT01–UT24` khi tắt SQL Server + **10** Integration Tests `IT01–IT10` trên SQL Server thực).  
+> **Trạng thái hiện tại (trên nhánh `main`)**: **53/53 tests PASS** (**41** Unit Tests phủ trọn `UT01–UT28` khi tắt SQL Server + **12** Integration Tests `IT01–IT12` trên SQL Server thực).  
 > **Tài liệu liên quan**: [SeedData_ExpectedReports.md](SeedData_ExpectedReports.md) · [MutationCheck_Log.md](MutationCheck_Log.md).
 
 ---
@@ -54,21 +54,21 @@
 
 ---
 
-## 3. LỘ TRÌNH CA KIỂM THỬ MỞ RỘNG THEO `BFD.pdf` (`UT25–UT32` & `IT11–IT14` — `PLANNED`)
+## 3. LỘ TRÌNH CA KIỂM THỬ MỞ RỘNG THEO `BFD.pdf` (`UT25–UT32` & `IT11–IT14`)
 
 *(Chi tiết phân công triển khai xem tại [`PhanTich_BFD_Va_PhanCong_TV1_TV2.md`](../01_PhanTich_Va_PhanCong/PhanTich_BFD_Va_PhanCong_TV1_TV2.md).)*
 
 | TC ID | Phụ trách | Yêu cầu / BR | Đối tượng kiểm thử | Kỳ vọng kiểm chứng chính | Trạng thái |
 | :---: | :---: | :--- | :--- | :--- | :---: |
-| **`UT25`** | `[TV1]` | `BR13` (Biên số tiền trả nợ) | `PhieuThanhToanCongNo` & `SupplierDebtPaymentService` | Chặn trả `<= 0` hoặc `> CongNoHienTai`; trả hợp lệ giảm đúng công nợ NCC | **PLANNED** |
-| **`UT26`** | `[TV1]` | `BR13` (Hủy phiếu trả nợ ≤ 24h) | `SupplierDebtPaymentService.CancelPayment` | Chỉ `Admin` hủy trong 24h & cộng hoàn lại công nợ; hủy lần 2 ném `InvalidStateTransitionException` | **PLANNED** |
-| **`UT27`** | `[TV1]` | `3.2` Quét lô hết hạn | `InventoryBatchService.MarkExpiredBatches` | Chuyển đúng lô `Active` có `HanSuDung <= referenceDate` sang `Expired` | **PLANNED** |
-| **`UT28`** | `[TV1]` | `4.4` Cross-Module LSP | `DocumentAuditEngine.GenerateAuditSummary` | Nhận thêm `PhieuThanhToanCongNo` (TV1) & `PhieuDoiTra` (TV2) không `cast` | **PLANNED** |
+| **`UT25`** | `[TV1]` | `BR13` (Biên số tiền trả nợ) | `PhieuThanhToanCongNo` & `SupplierDebtPaymentService` | Chặn trả `<= 0` hoặc `> CongNoHienTai`; trả hợp lệ giảm đúng công nợ NCC | **DONE (PASS)** |
+| **`UT26`** | `[TV1]` | `BR13` (Hủy phiếu trả nợ ≤ 24h) | `SupplierDebtPaymentService.CancelPayment` | Chỉ `Admin` hủy trong 24h & cộng hoàn lại công nợ; quá 24h01m ném `BusinessRuleException`; hủy lần 2 ném `InvalidStateTransitionException` | **DONE (PASS)** |
+| **`UT27`** | `[TV1]` | `3.2` Quét lô hết hạn | `InventoryBatchService.MarkExpiredBatches` | Chuyển đúng lô `Active` có `HanSuDung <= referenceDate` sang `Expired`, phát `StockChangedEvent`, chặn `Pharmacist` RBAC | **DONE (PASS)** |
+| **`UT28`** | `[TV1]` | `4.4` Cross-Module LSP | `DocumentAuditEngine.GenerateAuditSummary` | Nhận thêm `PhieuThanhToanCongNo` (TV1) + `PhieuNhap` (TV1) + `HoaDon` (TV2) không `cast` | **DONE (PASS)** |
 | **`UT29`** | `[TV2]` | `BR14` (Biên ngày & trần KM) | `KhuyenMai.CalculateDiscount` | Ngoài khoảng `[NgayBatDau, NgayKetThuc]` hoặc dưới `DonToiThieu` trả `0m`; không vượt `GiamToiDa` | **PLANNED** |
 | **`UT30`** | `[TV2]` | `2.4` Cầu nối KM vào Strategy | `CatalogPromotionDiscountStrategy` | Tương thích `DiscountStrategyResolver` và tính chính xác bằng `decimal` | **PLANNED** |
 | **`UT31`** | `[TV2]` | `BR15` (Hạn 7 ngày & SL trả) | `PhieuDoiTra` | HĐ chưa `Completed`, quá 7 ngày, hoặc `SLTra > SLMua - SLDaTra` đều bị chặn | **PLANNED** |
 | **`UT32`** | `[TV2]` | `4.3` + **Mock TV1** Đổi trả | `ReturnExchangeService` (Mock `IInventoryService`) | `CoHoanKho = true` gọi `RestoreBatchStock` 1 lần; `CoHoanKho = false` không hoàn kho; lỗi thì `Rollback` | **PLANNED** |
-| **`IT11`** | `[TV1]` | `3.4` ACID Thanh toán công nợ | `SupplierDebtPaymentService` trên SQL Server | Thanh toán thành công giảm `NhaCungCap.CongNoHienTai`; tiêm lỗi Rollback sạch 100% | **PLANNED** |
-| **`IT12`** | `[TV1]` | `5.3` Báo cáo `BC02` mới | `InventoryReportService.GetProcurementAndDebtReport` | Cột `TongDaThanhToanTrongKy` khớp tổng phiếu chi công nợ hoàn tất | **PLANNED** |
+| **`IT11`** | `[TV1]` | `3.4` ACID Thanh toán công nợ | `SupplierDebtPaymentService` trên SQL Server | Thanh toán thành công giảm `NhaCungCap.CongNoHienTai`; hủy hoàn nợ; tiêm lỗi Rollback sạch 100%; chặn `Pharmacist` | **DONE (PASS)** |
+| **`IT12`** | `[TV1]` | `5.3` Báo cáo `BC02` & Quét lô | `InventoryReportService` & `InventoryBatchService` trên SQL Server | Cột `TotalPaidInPeriod` khớp tổng phiếu chi công nợ hoàn tất (`19M`); `MarkExpiredBatches` cập nhật DB thật | **DONE (PASS)** |
 | **`IT13`** | `[TV2]` | `4.3` ACID Đổi trả liên PH | `ReturnExchangeService` trên SQL Server | Hoàn tồn đúng `LoThuoc` TV1 + trừ điểm KH; tiêm lỗi Rollback sạch 100% | **PLANNED** |
 | **`IT14`** | `[TV2]` | `5.1` Đối chiếu `BC05` sau đổi trả | `ConsolidatedReportService.GetGrossProfitReport` | Doanh thu thuần & lợi nhuận gộp `BC05` trừ chính xác khoản hoàn đổi trả | **PLANNED** |

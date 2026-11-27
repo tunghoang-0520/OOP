@@ -1,7 +1,7 @@
 # Hệ Thống Quản Lý Nhà Thuốc Chuẩn GPP (`PharmacyManagement`)
 
 > **Đồ án Lập trình Hướng đối tượng (OOP) — 3-Layer + Modular Monolith (.NET 8 WinForms & SQL Server)**  
-> **Trạng thái nhánh `main`**: Build **0 Warning / 0 Error** · Kiểm thử tự động **45/45 PASS** (`35` Unit + `10` Integration) · CSDL chuẩn **3NF (14 bảng)** & **178 dòng dữ liệu mẫu (`BC01–BC05`)** · Sơ đồ BFD & phân công TV1/TV2 chuẩn hóa tại [`docs/`](docs/README.md).
+> **Trạng thái nhánh `main`**: Build **0 Warning / 0 Error** · Kiểm thử tự động **53/53 PASS** (`41` Unit + `12` Integration) · CSDL chuẩn **3NF (15 bảng)** & **182 dòng dữ liệu mẫu (`BC01–BC05`)** · Sơ đồ BFD & phân công TV1/TV2 chuẩn hóa tại [`docs/`](docs/README.md).
 
 ---
 
@@ -12,8 +12,8 @@ Hệ thống được tổ chức theo mô hình **3 tầng (UI / BLL / DAL)** k
 | Phân hệ / Thành viên | Project chính | Phạm vi nghiệp vụ & Mẫu thiết kế |
 | :--- | :--- | :--- |
 | **Lõi dùng chung (Core Contracts)** | [`Pharmacy.Shared`](src/Pharmacy.Shared) | `BaseEntity`, `IAggregateRoot`, `RoleGuard`, `DomainException`, `IUnitOfWork`, `IInventoryService`, `IPharmacyEventBus` (Observer) |
-| **Hạ tầng & CSDL (DAL / Export)** | [`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure) | `SqlConnectionFactory`, `SqlUnitOfWork`, `Pbkdf2PasswordHasher`, 10 SQL Repositories (ADO.NET Parameterized), `ExcelReportExporter`, `PdfReportExporter`, `DocumentAuditEngine` |
-| **TV1 — Kho thuốc, Lô FEFO & Nhập/Hủy** | [`Pharmacy.Inventory`](src/Pharmacy.Inventory) | Danh mục Thuốc / Nhóm thuốc / NCC · Nhập kho & Sinh lô tự động (`BR02`) · **FEFO Allocator** ưu tiên HSD gần nhất (`BR03`) · Kiểm kê & Xuất hủy có Admin duyệt (`BR04`) · Báo cáo `BC03–BC04` · **GoF**: *Factory Method* (`ReportExporterFactory`), *Observer* (`LowStockAlertObserver`, `NearExpiryAlertObserver`) |
+| **Hạ tầng & CSDL (DAL / Export)** | [`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure) | `SqlConnectionFactory`, `SqlUnitOfWork`, `Pbkdf2PasswordHasher`, 11 SQL Repositories (ADO.NET Parameterized), `ExcelReportExporter`, `PdfReportExporter`, `DocumentAuditEngine` |
+| **TV1 — Kho thuốc, Lô FEFO & Nhập/Hủy** | [`Pharmacy.Inventory`](src/Pharmacy.Inventory) | Danh mục Thuốc / Nhóm thuốc / NCC · Nhập kho & Sinh lô tự động (`BR02`) · **FEFO Allocator** ưu tiên HSD gần nhất (`BR03`) · Quản lý lô chuyên biệt & Đánh dấu hết hạn · Kiểm kê & Xuất hủy có Admin duyệt (`BR04`) · Thanh toán công nợ NCC (`BR13`) · Báo cáo `BC03–BC04` · **GoF**: *Factory Method* (`ReportExporterFactory`), *Observer* (`LowStockAlertObserver`, `NearExpiryAlertObserver`) |
 | **TV2 — Bán thuốc POS, Đơn Rx & Tổng hợp** | [`Pharmacy.Sales`](src/Pharmacy.Sales) | Đăng nhập PBKDF2 & RBAC (`BR01`) · Kê đơn Rx còn hạn 5 ngày (`BR05`) · Bán hàng POS xuyên phân hệ (`PharmacyCheckoutFacade`) · Hủy hóa đơn hoàn kho trong 24h (`BR06`) · Báo cáo doanh thu & lãi gộp `BC01, BC02, BC05` · **GoF**: *Facade*, *Strategy* (`DiscountStrategyResolver`), *Observer* (`DashboardMetricsObserver`) |
 | **Giao diện Desktop (UI)** | [`Pharmacy.WinForms`](src/Pharmacy.WinForms) | MDI Shell phân quyền (`frmMain`), 15+ màn hình nghiệp vụ `Inventory` & `Sales`, `AppConfigLoader`, `CompositionRoot` |
 
@@ -28,7 +28,7 @@ Hệ thống được tổ chức theo mô hình **3 tầng (UI / BLL / DAL)** k
 - **SQL Server** (Express / Developer / LocalDB) và công cụ dòng lệnh `sqlcmd`.
 
 ### Quy trình 3 bước
-1. **Khởi tạo CSDL 3NF (14 bảng) & 178 dòng Seed Data (`BC01–BC05`)**:
+1. **Khởi tạo CSDL 3NF (15 bảng) & 182 dòng Seed Data (`BC01–BC05`)**:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\Database\ResetDatabase.ps1
    ```
@@ -62,15 +62,15 @@ Tất cả tài khoản trong [`02_SeedData_120Plus.sql`](Database/02_SeedData_1
 
 ---
 
-## 4. Kiểm thử Tự động (45/45 Tests PASS)
+## 4. Kiểm thử Tự động (53/53 Tests PASS)
 
 Toàn bộ danh sách ca kiểm thử được đối chiếu tại [`docs/02_DuLieu_Va_KiemThu/TestMatrix_Chung.md`](docs/02_DuLieu_Va_KiemThu/TestMatrix_Chung.md):
 
 | Bộ kiểm thử | Số lượng | Lệnh chạy | Đặc tả |
 | :--- | :---: | :--- | :--- |
-| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **35 / 35** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock), kiểm tra FEFO `BR03`, Entity invariants, đơn Rx `BR05–BR06`, an toàn lâm sàng `BR07+/BR11`, dự báo `DaysOfSupply`, Strategy `BR12`, Facade, Factory Method |
-| **Integration Tests** ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) | **10 / 10** | `dotnet test .\tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --configuration Release` | Chạy trên SQL Server thực: `IUnitOfWork` ACID Rollback (Fault Injection), duyệt nhập/xuất hủy `BR02`/`BR04`, khóa mềm RBAC `BR01`, đối chiếu báo cáo `BC01–BC05` |
-| **Toàn bộ Solution** | **45 / 45** | `dotnet test PharmacyManagement.sln --configuration Release` | Chạy gộp cả Unit + Integration Tests |
+| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **41 / 41** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock), kiểm tra FEFO `BR03`, Entity invariants, đơn Rx `BR05–BR06`, an toàn lâm sàng `BR07+/BR11`, dự báo `DaysOfSupply`, Strategy `BR12`, thanh toán công nợ `BR13`, quản lý lô, Facade, Factory Method |
+| **Integration Tests** ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) | **12 / 12** | `dotnet test .\tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --configuration Release` | Chạy trên SQL Server thực: `IUnitOfWork` ACID Rollback (Fault Injection), duyệt nhập/xuất hủy/chi công nợ `BR02`/`BR04`/`BR13`, quét lô hết hạn, khóa mềm RBAC `BR01`, đối chiếu báo cáo `BC01–BC05` |
+| **Toàn bộ Solution** | **53 / 53** | `dotnet test PharmacyManagement.sln --configuration Release` | Chạy gộp cả Unit + Integration Tests |
 
 > Lưu ý: Integration Tests cần SQL Server đang chạy và đã khởi tạo DB bằng `Database\ResetDatabase.ps1` (mặc định đọc cấu hình hoặc biến môi trường kết nối tương ứng).
 
@@ -92,15 +92,15 @@ PharmacyManagement/
 ├── PharmacyManagement.sln              # Solution .NET 8 (7 projects: 5 src + 2 tests)
 ├── README.md                           # Tài liệu tổng quan & hướng dẫn chạy nhanh
 ├── Database/                           # SQL Server 3NF & công cụ cài đặt
-│   ├── 01_CreateSchema_3NF.sql         # 14 bảng chuẩn 3NF, PK/FK, Check & Unique Constraints
-│   ├── 02_SeedData_120Plus.sql         # 178 dòng dữ liệu mẫu khớp tay BC01–BC05
+│   ├── 01_CreateSchema_3NF.sql         # 15 bảng chuẩn 3NF, PK/FK, Check & Unique Constraints
+│   ├── 02_SeedData_120Plus.sql         # 182 dòng dữ liệu mẫu khớp tay BC01–BC05
 │   └── ResetDatabase.ps1               # Script tạo mới / reset DB tự động
 ├── docs/                               # Hồ sơ Phân tích, Thiết kế, Kiểm thử & Bảo vệ
 │   ├── README.md                       # Mục lục trung tâm (Docs Hub — đọc bắt đầu tại đây)
 │   ├── huongdanchamdiem.pdf            # Rubric & hướng dẫn chấm điểm MI4090
 │   ├── phieudanhgia.pdf                # Phiếu đánh giá cuối kỳ nhóm 02 người
 │   ├── 01_PhanTich_Va_PhanCong/        # Đối chiếu BFD.pdf, Phân công 50/50 TV1/TV2, Khảo sát, Nghiệp vụ & TK CSDL/GD
-│   ├── 02_DuLieu_Va_KiemThu/           # Đối chiếu Seed BC01–BC05, Test Matrix (45/45 PASS), Mutation Log
+│   ├── 02_DuLieu_Va_KiemThu/           # Đối chiếu Seed BC01–BC05, Test Matrix (53/53 PASS), Mutation Log
 │   ├── 03_BaoCao_Va_BaoVe/             # Phiếu tự kê khai nhóm & Hướng dẫn Demo/Vấn đáp 6/6 Live Probes
 │   └── Diagrams/                       # Sơ đồ BFD.pdf & tệp nguồn diagram.drawio
 ├── src/                                # Mã nguồn 3-Layer + Modular Monolith
@@ -109,7 +109,7 @@ PharmacyManagement/
 │   ├── Pharmacy.Inventory/
 │   ├── Pharmacy.Sales/
 │   └── Pharmacy.WinForms/
-└── tests/                              # Kiểm thử tự động xUnit (45/45 PASS)
+└── tests/                              # Kiểm thử tự động xUnit (53/53 PASS)
     ├── Pharmacy.UnitTests/
     └── Pharmacy.IntegrationTests/
 ```

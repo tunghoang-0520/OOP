@@ -228,6 +228,40 @@ CREATE TABLE dbo.ChiTietXuatHuy
 );
 GO
 
+-- 9. Phiếu thanh toán công nợ nhà cung cấp (Mục 3.4 BFD.pdf — BR13)
+CREATE TABLE dbo.PhieuThanhToanCongNo
+(
+    PhieuThanhToanId    INT IDENTITY(1,1) NOT NULL,
+    MaPhieuChi          NVARCHAR(30)      NOT NULL,
+    NhaCungCapId        INT               NOT NULL,
+    NguoiLapId          INT               NOT NULL,
+    NgayThanhToan       DATETIME2(0)      NOT NULL CONSTRAINT DF_PTTCN_NgayTT DEFAULT (SYSDATETIME()),
+    SoTienThanhToan     DECIMAL(18,2)     NOT NULL,
+    PhuongThucThanhToan TINYINT           NOT NULL CONSTRAINT DF_PTTCN_PTTT DEFAULT (2), -- 1=Cash, 2=BankTransfer, 3=Card
+    SoThamChieu         NVARCHAR(80)      NULL,
+    TrangThai           TINYINT           NOT NULL CONSTRAINT DF_PTTCN_TrangThai DEFAULT (2), -- 1=Draft, 2=Completed, 3=Cancelled
+    LyDoHuy             NVARCHAR(300)     NULL,
+    NguoiHuyId          INT               NULL,
+    NgayHuy             DATETIME2(0)      NULL,
+    GhiChu              NVARCHAR(400)     NULL,
+    CreatedAt           DATETIME2(0)      NOT NULL CONSTRAINT DF_PTTCN_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt           DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_PhieuThanhToanCongNo PRIMARY KEY CLUSTERED (PhieuThanhToanId),
+    CONSTRAINT UQ_PTTCN_MaPhieuChi UNIQUE (MaPhieuChi),
+    CONSTRAINT FK_PTTCN_NhaCungCap FOREIGN KEY (NhaCungCapId)
+        REFERENCES dbo.NhaCungCap(NhaCungCapId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PTTCN_NguoiLap FOREIGN KEY (NguoiLapId)
+        REFERENCES dbo.NguoiDung(NguoiDungId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PTTCN_NguoiHuy FOREIGN KEY (NguoiHuyId)
+        REFERENCES dbo.NguoiDung(NguoiDungId) ON DELETE NO ACTION,
+    CONSTRAINT CK_PTTCN_SoTien CHECK (SoTienThanhToan > 0),
+    CONSTRAINT CK_PTTCN_PTTT CHECK (PhuongThucThanhToan IN (1, 2, 3)),
+    CONSTRAINT CK_PTTCN_TrangThai CHECK (TrangThai IN (1, 2, 3)),
+    CONSTRAINT CK_PTTCN_NgayHuy CHECK (NgayHuy IS NULL OR NgayHuy >= NgayThanhToan)
+);
+GO
+
 -- ==============================================================================
 -- [INDEXES TV1] TỐI ƯU TRUY VẤN JOIN, PHÂN BỔ FEFO & BÁO CÁO KHO
 -- ==============================================================================
@@ -288,9 +322,19 @@ CREATE NONCLUSTERED INDEX IX_CTXH_LoThuocId
     ON dbo.ChiTietXuatHuy (LoThuocId);
 GO
 
+CREATE NONCLUSTERED INDEX IX_PTTCN_NhaCungCap_NgayTT
+    ON dbo.PhieuThanhToanCongNo (NhaCungCapId, NgayThanhToan)
+    INCLUDE (TrangThai, SoTienThanhToan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PTTCN_NgayTT_TrangThai
+    ON dbo.PhieuThanhToanCongNo (NgayThanhToan, TrangThai)
+    INCLUDE (NhaCungCapId, SoTienThanhToan);
+GO
+
 -- ==============================================================================
 -- [PHẦN TV2 — 5 BẢNG BÁN THUỐC POS, ĐƠN RX & KHÁCH HÀNG + BỔ SUNG NGUOIDUNG]
--- Tổng toàn hệ thống: 14 bảng 3NF (1 Shared NguoiDung + 8 TV1 + 5 TV2),
+-- Tổng toàn hệ thống: 15 bảng 3NF (1 Shared NguoiDung + 9 TV1 + 5 TV2),
 -- gồm 4 bảng n-n và 3 khóa ngoại nối trực tiếp TV2 -> TV1:
 --   FK #1: ChiTietDonThuoc.ThuocId -> dbo.Thuoc(ThuocId)
 --   FK #2: ChiTietHoaDon.ThuocId   -> dbo.Thuoc(ThuocId)

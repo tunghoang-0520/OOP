@@ -1,8 +1,8 @@
 -- ==============================================================================
 -- BTL MI4090 — HỆ THỐNG QUẢN LÝ NHÀ THUỐC (GPP)
 -- File: 02_SeedData_120Plus.sql
--- Mô tả: Dữ liệu mẫu lịch sử 3 tháng (09/2026 – 12/2026) cho 14 bảng 3NF.
---        Hợp nhất 01 tệp duy nhất: 93 dòng TV1 + 85 dòng TV2 = 178 dòng / 14 bảng 3NF.
+-- Mô tả: Dữ liệu mẫu lịch sử 3 tháng (09/2026 – 12/2026) cho 15 bảng 3NF.
+--        Hợp nhất 01 tệp duy nhất: 97 dòng TV1 + 85 dòng TV2 = 182 dòng / 15 bảng 3NF.
 -- Ngày mốc kiểm chứng báo cáo (ReferenceDate): 2026-12-01
 -- ==============================================================================
 
@@ -46,15 +46,15 @@ VALUES
 SET IDENTITY_INSERT dbo.NhomThuoc OFF;
 
 -- ==============================================================================
--- 3. NHÀ CUNG CẤP (dbo.NhaCungCap — 5 dòng; CongNoHienTai khớp tổng PN Completed)
+-- 3. NHÀ CUNG CẤP (dbo.NhaCungCap — 5 dòng; CongNoHienTai = Tổng PN Completed - Tổng Thanh toán Completed)
 -- ==============================================================================
 SET IDENTITY_INSERT dbo.NhaCungCap ON;
 INSERT INTO dbo.NhaCungCap
     (NhaCungCapId, MaNCC, TenNCC, MaSoThue, SoDienThoai, Email, DiaChi, CongNoHienTai, IsActive, CreatedAt)
 VALUES
-    (1, N'NCC01', N'Công ty CP Dược phẩm Hậu Giang (DHG)',      N'1800156801', N'02923891433', N'contact@dhgpharma.com.vn', N'288 Bis Nguyễn Văn Cừ, Cần Thơ',       25160000.00, 1, '2026-09-01 08:15:00'),
-    (2, N'NCC02', N'Công ty CP Traphaco Miền Bắc',               N'0100108656', N'02436815068', N'sales@traphaco.com.vn',    N'75 Yên Ninh, Ba Đình, Hà Nội',         11383000.00, 1, '2026-09-01 08:15:00'),
-    (3, N'NCC03', N'Công ty TNHH Phân phối Dược Zuellig Pharma', N'0301431187', N'02839102650', N'orders@zuellig.com.vn',    N'Khu Công nghiệp Tân Bình, TP.HCM',      9390000.00, 1, '2026-09-01 08:15:00'),
+    (1, N'NCC01', N'Công ty CP Dược phẩm Hậu Giang (DHG)',      N'1800156801', N'02923891433', N'contact@dhgpharma.com.vn', N'288 Bis Nguyễn Văn Cừ, Cần Thơ',       15160000.00, 1, '2026-09-01 08:15:00'),
+    (2, N'NCC02', N'Công ty CP Traphaco Miền Bắc',               N'0100108656', N'02436815068', N'sales@traphaco.com.vn',    N'75 Yên Ninh, Ba Đình, Hà Nội',          6383000.00, 1, '2026-09-01 08:15:00'),
+    (3, N'NCC03', N'Công ty TNHH Phân phối Dược Zuellig Pharma', N'0301431187', N'02839102650', N'orders@zuellig.com.vn',    N'Khu Công nghiệp Tân Bình, TP.HCM',      5390000.00, 1, '2026-09-01 08:15:00'),
     (4, N'NCC04', N'Công ty CP Dược phẩm Imexpharm',             N'1400384433', N'02773851941', N'info@imexpharm.com.vn',    N'Số 4 Đường 30/4, Cao Lãnh, Đồng Tháp',  5660000.00, 1, '2026-09-01 08:15:00'),
     (5, N'NCC05', N'Công ty Dược Minh Tâm (Ngừng hợp tác)',      N'0109988776', N'02435556666', N'old@minhtam.vn',           N'Long Biên, Hà Nội',                           0.00, 0, '2026-09-01 08:15:00');
 SET IDENTITY_INSERT dbo.NhaCungCap OFF;
@@ -203,6 +203,20 @@ VALUES
     (4, 2,  7, 10, 28000.00),
     (5, 3,  1,  5, 45000.00);
 SET IDENTITY_INSERT dbo.ChiTietXuatHuy OFF;
+
+-- ==============================================================================
+-- 9B. PHIẾU THANH TOÁN CÔNG NỢ NCC (dbo.PhieuThanhToanCongNo — 4 dòng: 3 Completed, 1 Cancelled)
+-- ==============================================================================
+SET IDENTITY_INSERT dbo.PhieuThanhToanCongNo ON;
+INSERT INTO dbo.PhieuThanhToanCongNo
+    (PhieuThanhToanId, MaPhieuChi, NhaCungCapId, NguoiLapId, NgayThanhToan, SoTienThanhToan,
+     PhuongThucThanhToan, SoThamChieu, TrangThai, LyDoHuy, NguoiHuyId, NgayHuy, GhiChu, CreatedAt, UpdatedAt)
+VALUES
+    (1, N'PCN-202609-001', 1, 2, '2026-09-25 10:00:00', 10000000.00, 2, N'UNC-DHG-260925', 2, NULL, NULL, NULL, N'Thanh toán đợt 1 cho PN-202609-001', '2026-09-25 10:00:00', NULL),
+    (2, N'PCN-202610-001', 2, 2, '2026-10-15 14:30:00',  5000000.00, 2, N'UNC-TRA-261015', 2, NULL, NULL, NULL, N'Thanh toán một phần công nợ tháng 09', '2026-10-15 14:30:00', NULL),
+    (3, N'PCN-202611-001', 3, 1, '2026-11-18 09:15:00',  4000000.00, 1, N'PT-ZUE-261118',  2, NULL, NULL, NULL, N'Thanh toán tiền mặt công nợ Zuellig', '2026-11-18 09:15:00', NULL),
+    (4, N'PCN-202611-002', 4, 2, '2026-11-26 16:00:00',  2000000.00, 2, N'UNC-IMP-ERR',    3, N'Nhập nhầm số tài khoản thụ hưởng', 1, '2026-11-26 16:30:00', N'Phiếu đã hủy trong 24h', '2026-11-26 16:00:00', '2026-11-26 16:30:00');
+SET IDENTITY_INSERT dbo.PhieuThanhToanCongNo OFF;
 
 -- ==============================================================================
 -- 10. KHÁCH HÀNG (dbo.KhachHang — 12 dòng; đủ 4 hạng, KH004=99đ BVA, 2 dị ứng BR07)

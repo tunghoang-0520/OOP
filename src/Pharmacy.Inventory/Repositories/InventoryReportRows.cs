@@ -37,3 +37,30 @@ public sealed record SupplierProcurementReportRow(
     DocumentStatus TrangThai,
     decimal TongTienNhap,
     int SoDongThuoc);
+
+/// <summary>
+/// Dữ liệu đọc phẳng phục vụ màn hình Quản lý Lô thuốc chuyên biệt (Mục 3.2 BFD.pdf).
+/// </summary>
+public sealed record BatchManagementRow(
+    int LoThuocId,
+    int ThuocId,
+    string MaThuoc,
+    string TenThuoc,
+    int NhomThuocId,
+    string TenNhom,
+    string HoatChat,
+    string DonViTinh,
+    int PhieuNhapId,
+    string MaPhieuNhap,
+    DateTime NgayNhap,
+    string MaNCC,
+    string TenNCC,
+    string SoLo,
+    DateTime NgaySanXuat,
+    DateTime HanSuDung,
+    int SoLuongNhapBanDau,
+    int SoLuongTon,
+    decimal GiaNhapLichSu,
+    decimal GiaBanNiemYet,
+    BatchStatus TrangThai,
+    int DinhMucTonToiThieu);

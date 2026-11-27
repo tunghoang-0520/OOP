@@ -28,10 +28,21 @@ static class Program
                 ? compositionRoot.Config.LogDirectory
                 : Path.Combine(AppContext.BaseDirectory, compositionRoot.Config.LogDirectory);
 
-            using var loginForm = compositionRoot.CreateLoginForm();
-            if (loginForm.ShowDialog() == DialogResult.OK && compositionRoot.UserContext.IsAuthenticated)
+            while (true)
             {
-                Application.Run(compositionRoot.CreateMainShell());
+                using var loginForm = compositionRoot.CreateLoginForm();
+                if (loginForm.ShowDialog() != DialogResult.OK || !compositionRoot.UserContext.IsAuthenticated)
+                {
+                    break;
+                }
+
+                using var mainShell = compositionRoot.CreateMainShell();
+                Application.Run(mainShell);
+
+                if (!mainShell.LogoutRequested)
+                {
+                    break;
+                }
             }
         }
         catch (Exception ex)
