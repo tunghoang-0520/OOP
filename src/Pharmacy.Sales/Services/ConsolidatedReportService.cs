@@ -82,7 +82,8 @@ public sealed class ConsolidatedReportService
         var headers = new[]
         {
             "Ngày", "Mã NV", "Nhân viên", "Phân loại", "Số HĐ",
-            "Tạm tính (VNĐ)", "Giảm giá (VNĐ)", "Doanh thu thực (VNĐ)", "Giá vốn COGS (VNĐ)", "Lợi nhuận gộp (VNĐ)"
+            "Tạm tính (VNĐ)", "Giảm giá (VNĐ)", "Tiền hoàn đổi trả (VNĐ)",
+            "Doanh thu thuần sau đổi trả (VNĐ)", "Giá vốn COGS (VNĐ)", "Lợi nhuận gộp (VNĐ)"
         };
 
         var tableRows = rows.Select(r => (IReadOnlyList<string>)new[]
@@ -94,6 +95,7 @@ public sealed class ConsolidatedReportService
             r.SoHoaDon.ToString("#,##0"),
             r.TongTamTinh.ToString("#,##0"),
             r.TongGiamGia.ToString("#,##0"),
+            r.TienHoanDoiTra.ToString("#,##0"),
             r.DoanhThuThuc.ToString("#,##0"),
             r.TongGiaVon.ToString("#,##0"),
             r.LoiNhuanGop.ToString("#,##0")
@@ -102,7 +104,8 @@ public sealed class ConsolidatedReportService
         var totals = new Dictionary<string, string>
         {
             ["Tổng số hóa đơn hoàn tất"] = rows.Sum(r => r.SoHoaDon).ToString("#,##0"),
-            ["Tổng doanh thu thực"] = $"{rows.Sum(r => r.DoanhThuThuc):#,##0} VNĐ",
+            ["Tổng tiền hoàn đổi trả (BR15)"] = $"{rows.Sum(r => r.TienHoanDoiTra):#,##0} VNĐ",
+            ["Tổng doanh thu thuần sau đổi trả"] = $"{rows.Sum(r => r.DoanhThuThuc):#,##0} VNĐ",
             ["Tổng giá vốn COGS"] = $"{rows.Sum(r => r.TongGiaVon):#,##0} VNĐ",
             ["Tổng lợi nhuận gộp"] = $"{rows.Sum(r => r.LoiNhuanGop):#,##0} VNĐ"
         };
@@ -200,8 +203,9 @@ public sealed class ConsolidatedReportService
         {
             ["Số hóa đơn hoàn tất / Đã hủy"] = $"{summary.SoHoaDonHoanTat:#,##0} / {summary.SoHoaDonBiHuy:#,##0}",
             ["Tổng giá trị nhập kho (TV1)"] = $"{summary.TongGiaTriNhapKho:#,##0} VNĐ",
-            ["Doanh thu thực (Completed)"] = $"{summary.DoanhThuThuc:#,##0} VNĐ",
-            ["Tổng giá vốn COGS"] = $"{summary.TongGiaVonCogs:#,##0} VNĐ",
+            ["Tiền hoàn đổi trả (Completed — BR15)"] = $"{summary.TongTienHoanDoiTra:#,##0} VNĐ",
+            ["Doanh thu thuần sau đổi trả"] = $"{summary.DoanhThuThuc:#,##0} VNĐ",
+            ["Tổng giá vốn COGS thuần"] = $"{summary.TongGiaVonCogs:#,##0} VNĐ",
             ["Thiệt hại xuất hủy (Approved TV1)"] = $"{summary.TongThietHaiXuatHuy:#,##0} VNĐ",
             ["Lợi nhuận gộp liên phân hệ"] = $"{summary.LoiNhuanGop:#,##0} VNĐ ({summary.TySuatLoiNhuanPhanTram:0.##}%)"
         };

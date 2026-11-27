@@ -40,6 +40,20 @@ public sealed record SmartForecastSummary(
     int TotalSuggestedUnits,
     IReadOnlyList<DrugReorderSuggestion> Suggestions);
 
+public sealed record NearExpiryClearanceExportItem(
+    string MaThuoc,
+    string TenThuoc,
+    string SoLo,
+    DateTime HanSuDung,
+    int SoNgayConLai,
+    int SoLuongTon,
+    decimal GiaNhapLichSu,
+    decimal GiaBanNiemYet,
+    decimal GiaBanXaKho,
+    decimal VonNguyCo,
+    decimal DoanhThuDuKien,
+    string KhuyenNghi);
+
 /// <summary>
 /// Dịch vụ Dự báo Nhập hàng Thông minh theo tốc độ tiêu thụ thực tế (F2.4.2 — Khác biệt so với POS phổ thông):
 /// Kết hợp lịch sử xuất bán từ BC05 (IConsolidatedReportRepository) và định mức kho (IInventoryQueryService)
@@ -206,5 +220,114 @@ public sealed class SmartReorderForecastService
             StableCount: ordered.Count(s => s.Priority == ReorderPriority.Stable),
             TotalSuggestedUnits: ordered.Sum(s => s.SuggestedReorderQty),
             Suggestions: ordered.AsReadOnly());
+    }
+
+    /// <summary>
+    /// Đóng gói yêu cầu xuất Excel/PDF cho Bảng Dự báo Nhập hàng Thông minh (BFD 5.4).
+    /// </summary>
+    public ReportExportRequest BuildForecastExportRequest(SmartForecastSummary summary)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        ArgumentNullException.ThrowIfNull(summary);
+
+        var headers = new[]
+        {
+            "Mã thuốc", "Tên thuốc", "Loại", "Tồn hiện tại", "Định mức Min",
+            "Đã bán trong kỳ", "Bán/ngày", "Đủ bán (ngày)", "Đề xuất nhập", "Ưu tiên", "Lý do phân tích"
+        };
+
+        var rows = summary.Suggestions.Select(s => (IReadOnlyList<string>)new[]
+        {
+            s.MaThuoc,
+            s.TenThuoc,
+            s.IsPrescriptionOnly ? "Rx" : "OTC",
+            s.TonKhoHienTai.ToString("#,##0"),
+            s.DinhMucTonToiThieu.ToString("#,##0"),
+            s.TongSoLuongBanTrongKy.ToString("#,##0"),
+            s.AvgDailySales.ToString("0.00"),
+            s.DaysOfSupply.ToString("0.0"),
+            s.SuggestedReorderQty.ToString("#,##0"),
+            s.Priority switch
+            {
+                ReorderPriority.Urgent => "KHẨN CẤP",
+                ReorderPriority.ReorderSoon => "Nhập sớm",
+                _ => "Ổn định"
+            },
+            s.Reason
+        }).ToList();
+
+        var totals = new Dictionary<string, string>
+        {
+            ["Kỳ phân tích / Mục tiêu phủ kho"] = $"{summary.PeriodDays} ngày / {summary.TargetCoverDays} ngày",
+            ["Số thuốc Khẩn cấp (Urgent)"] = $"{summary.UrgentCount:#,##0} thuốc",
+            ["Số thuốc Cần nhập sớm"] = $"{summary.ReorderSoonCount:#,##0} thuốc",
+            ["Số thuốc Tồn kho ổn định"] = $"{summary.StableCount:#,##0} thuốc",
+            ["Tổng số lượng đề xuất nhập"] = $"{summary.TotalSuggestedUnits:#,##0} ĐV"
+        };
+
+        return new ReportExportRequest(
+            ReportTitle: "BÁO CÁO DỰ BÁO NHẬP HÀNG THÔNG MINH (DAYS OF SUPPLY)",
+            Subtitle: $"Kỳ bán tham chiếu: {summary.FromDate:dd/MM/yyyy} – {summary.ToDate:dd/MM/yyyy} | Mục tiêu phủ tồn: {summary.TargetCoverDays} ngày",
+            GeneratedAt: DateTime.Now,
+            GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
+            Headers: headers,
+            Rows: rows,
+            SummaryTotals: totals);
+    }
+
+    /// <summary>
+    /// Đóng gói yêu cầu xuất Excel/PDF cho Kịch bản Xả kho Cứu vốn Lô cận date (BFD 5.4, BR12).
+    /// </summary>
+    public ReportExportRequest BuildNearExpiryClearanceExportRequest(
+        DateTime referenceDate,
+        int warningDays,
+        IReadOnlyList<NearExpiryClearanceExportItem> items)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        ArgumentNullException.ThrowIfNull(items);
+
+        var headers = new[]
+        {
+            "Mã thuốc", "Tên thuốc", "Số lô FEFO", "Hạn SD", "Còn (ngày)",
+            "SL tồn", "Giá vốn (VNĐ)", "Giá niêm yết (VNĐ)", "Giá xả -10% (VNĐ)",
+            "Vốn nguy cơ (VNĐ)", "Thu hồi dự kiến (VNĐ)", "Đề xuất hành động"
+        };
+
+        var rows = items.Select(r => (IReadOnlyList<string>)new[]
+        {
+            r.MaThuoc,
+            r.TenThuoc,
+            r.SoLo,
+            r.HanSuDung.ToString("dd/MM/yyyy"),
+            r.SoNgayConLai.ToString("#,##0"),
+            r.SoLuongTon.ToString("#,##0"),
+            r.GiaNhapLichSu.ToString("#,##0"),
+            r.GiaBanNiemYet.ToString("#,##0"),
+            r.GiaBanXaKho.ToString("#,##0"),
+            r.VonNguyCo.ToString("#,##0"),
+            r.DoanhThuDuKien.ToString("#,##0"),
+            r.KhuyenNghi
+        }).ToList();
+
+        decimal totalRisk = items.Sum(x => x.VonNguyCo);
+        decimal totalRev = items.Sum(x => x.DoanhThuDuKien);
+        decimal totalMargin = totalRev - totalRisk;
+
+        var totals = new Dictionary<string, string>
+        {
+            ["Số lô cận date cần xử lý"] = $"{items.Count:#,##0} lô",
+            ["Tổng vốn nguy cơ mất trắng"] = $"{totalRisk:#,##0} VNĐ",
+            ["Doanh thu dự kiến sau xả (-10% BR12)"] = $"{totalRev:#,##0} VNĐ",
+            ["Lãi / Vốn giữ lại dự kiến"] = $"{totalMargin:#,##0} VNĐ"
+        };
+
+        return new ReportExportRequest(
+            ReportTitle: "KỊCH BẢN XẢ KHO CỨU VỐN LÔ CẬN DATE (BR12 — NEAR_EXPIRY_10)",
+            Subtitle: $"Ngày tham chiếu: {referenceDate:dd/MM/yyyy} | Ngưỡng cảnh báo: ≤ {warningDays} ngày",
+            GeneratedAt: DateTime.Now,
+            GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
+            Headers: headers,
+            Rows: rows,
+            SummaryTotals: totals);
     }
 }

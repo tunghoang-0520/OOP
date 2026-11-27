@@ -43,6 +43,28 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                       AND hd.NgayLap >= @FromDate
                       AND hd.NgayLap < @ToDateExclusive
                     GROUP BY ct.HoaDonId
+                ),
+                ReturnByInvoice AS (
+                    SELECT pdt.HoaDonGocId AS HoaDonId,
+                           SUM(pdt.TongTienHoan) AS TienHoanDoiTra
+                    FROM dbo.PhieuDoiTra pdt
+                    WHERE pdt.TrangThai = 2
+                      AND pdt.NgayLap >= @FromDate
+                      AND pdt.NgayLap < @ToDateExclusive
+                    GROUP BY pdt.HoaDonGocId
+                ),
+                RestoredCogsByInvoice AS (
+                    SELECT pdt.HoaDonGocId AS HoaDonId,
+                           SUM(CAST(ctdt.SoLuongTra AS DECIMAL(18,2)) * cthd.DonGiaVonLichSu) AS GiaVonHoanKho
+                    FROM dbo.ChiTietDoiTra ctdt
+                    INNER JOIN dbo.PhieuDoiTra pdt ON pdt.PhieuDoiTraId = ctdt.PhieuDoiTraId
+                    INNER JOIN dbo.ChiTietHoaDon cthd
+                        ON cthd.HoaDonId = pdt.HoaDonGocId AND cthd.LoThuocId = ctdt.LoThuocId
+                    WHERE pdt.TrangThai = 2
+                      AND ctdt.CoHoanKho = 1
+                      AND pdt.NgayLap >= @FromDate
+                      AND pdt.NgayLap < @ToDateExclusive
+                    GROUP BY pdt.HoaDonGocId
                 )
                 SELECT
                     CAST(hd.NgayLap AS DATE) AS Ngay,
@@ -53,11 +75,14 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     COUNT(hd.HoaDonId) AS SoHoaDon,
                     SUM(hd.TamTinh) AS TongTamTinh,
                     SUM(hd.TienGiamGia) AS TongGiamGia,
-                    SUM(hd.TongThanhToan) AS DoanhThuThuc,
-                    SUM(ISNULL(lc.TongGiaVon, 0)) AS TongGiaVon
+                    SUM(ISNULL(ret.TienHoanDoiTra, 0)) AS TienHoanDoiTra,
+                    SUM(hd.TongThanhToan - ISNULL(ret.TienHoanDoiTra, 0)) AS DoanhThuThuc,
+                    SUM(ISNULL(lc.TongGiaVon, 0) - ISNULL(rc.GiaVonHoanKho, 0)) AS TongGiaVon
                 FROM dbo.HoaDon hd
                 INNER JOIN dbo.NguoiDung nd ON nd.NguoiDungId = hd.NguoiLapId
                 LEFT JOIN LineCogs lc ON lc.HoaDonId = hd.HoaDonId
+                LEFT JOIN ReturnByInvoice ret ON ret.HoaDonId = hd.HoaDonId
+                LEFT JOIN RestoredCogsByInvoice rc ON rc.HoaDonId = hd.HoaDonId
                 WHERE hd.TrangThai = 2
                   AND hd.NgayLap >= @FromDate
                   AND hd.NgayLap < @ToDateExclusive
@@ -84,8 +109,9 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                decimal doanhThuThuc = reader.GetDecimal(8);
-                decimal tongGiaVon = reader.GetDecimal(9);
+                decimal tienHoanDoiTra = reader.GetDecimal(8);
+                decimal doanhThuThuc = reader.GetDecimal(9);
+                decimal tongGiaVon = reader.GetDecimal(10);
 
                 rows.Add(new RevenueReportRow(
                     Ngay: reader.GetDateTime(0),
@@ -98,7 +124,8 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     TongGiamGia: reader.GetDecimal(7),
                     DoanhThuThuc: doanhThuThuc,
                     TongGiaVon: tongGiaVon,
-                    LoiNhuanGop: doanhThuThuc - tongGiaVon));
+                    LoiNhuanGop: doanhThuThuc - tongGiaVon,
+                    TienHoanDoiTra: tienHoanDoiTra));
             }
 
             return (IReadOnlyList<RevenueReportRow>)rows.AsReadOnly();
@@ -231,6 +258,26 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                       AND hd.NgayLap >= @FromDate
                       AND hd.NgayLap < @ToDateExclusive
                 ),
+                ReturnSummary AS (
+                    SELECT
+                        ISNULL(SUM(pdt.TongTienHoan), 0) AS TongTienHoanDoiTra
+                    FROM dbo.PhieuDoiTra pdt
+                    WHERE pdt.TrangThai = 2
+                      AND pdt.NgayLap >= @FromDate
+                      AND pdt.NgayLap < @ToDateExclusive
+                ),
+                RestoredCogsSummary AS (
+                    SELECT
+                        ISNULL(SUM(CAST(ctdt.SoLuongTra AS DECIMAL(18,2)) * cthd.DonGiaVonLichSu), 0) AS TongGiaVonHoanKho
+                    FROM dbo.ChiTietDoiTra ctdt
+                    INNER JOIN dbo.PhieuDoiTra pdt ON pdt.PhieuDoiTraId = ctdt.PhieuDoiTraId
+                    INNER JOIN dbo.ChiTietHoaDon cthd
+                        ON cthd.HoaDonId = pdt.HoaDonGocId AND cthd.LoThuocId = ctdt.LoThuocId
+                    WHERE pdt.TrangThai = 2
+                      AND ctdt.CoHoanKho = 1
+                      AND pdt.NgayLap >= @FromDate
+                      AND pdt.NgayLap < @ToDateExclusive
+                ),
                 DisposalSummary AS (
                     SELECT
                         ISNULL(SUM(pxh.TongGiaTriThietHai), 0) AS TongThietHaiXuatHuy
@@ -252,12 +299,15 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     ISNULL(inv.SoHoaDonBiHuy, 0),
                     inv.TongTamTinh,
                     inv.TongGiamGia,
-                    inv.DoanhThuThuc,
-                    cogs.TongGiaVonCogs,
+                    inv.DoanhThuThuc - ret.TongTienHoanDoiTra AS DoanhThuThuanSauDoiTra,
+                    cogs.TongGiaVonCogs - rc.TongGiaVonHoanKho AS TongGiaVonCogsThuan,
                     disp.TongThietHaiXuatHuy,
-                    imp.TongGiaTriNhapKho
+                    imp.TongGiaTriNhapKho,
+                    ret.TongTienHoanDoiTra
                 FROM InvoiceSummary inv
                 CROSS JOIN CogsSummary cogs
+                CROSS JOIN ReturnSummary ret
+                CROSS JOIN RestoredCogsSummary rc
                 CROSS JOIN DisposalSummary disp
                 CROSS JOIN ImportSummary imp;
                 """;
@@ -270,6 +320,7 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
             decimal tongGiaVonCogs = 0m;
             decimal tongThietHaiXuatHuy = 0m;
             decimal tongGiaTriNhapKho = 0m;
+            decimal tongTienHoanDoiTra = 0m;
 
             using (var summaryCmd = SqlRepositoryHelper.CreateCommand(conn, tx, summarySql, _connectionFactory.CommandTimeoutSeconds))
             {
@@ -287,6 +338,7 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     tongGiaVonCogs = reader.GetDecimal(5);
                     tongThietHaiXuatHuy = reader.GetDecimal(6);
                     tongGiaTriNhapKho = reader.GetDecimal(7);
+                    tongTienHoanDoiTra = reader.GetDecimal(8);
                 }
             }
 
@@ -315,6 +367,20 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                       AND hd.NgayLap >= @FromDate
                       AND hd.NgayLap < @ToDateExclusive
                     GROUP BY cthd.ThuocId
+                ),
+                RestoredCogsAgg AS (
+                    SELECT
+                        ctdt.ThuocId,
+                        SUM(CAST(ctdt.SoLuongTra AS DECIMAL(18,2)) * cthd.DonGiaVonLichSu) AS GiaVonHoanKho
+                    FROM dbo.ChiTietDoiTra ctdt
+                    INNER JOIN dbo.PhieuDoiTra pdt ON pdt.PhieuDoiTraId = ctdt.PhieuDoiTraId
+                    INNER JOIN dbo.ChiTietHoaDon cthd
+                        ON cthd.HoaDonId = pdt.HoaDonGocId AND cthd.LoThuocId = ctdt.LoThuocId
+                    WHERE pdt.TrangThai = 2
+                      AND ctdt.CoHoanKho = 1
+                      AND pdt.NgayLap >= @FromDate
+                      AND pdt.NgayLap < @ToDateExclusive
+                    GROUP BY ctdt.ThuocId
                 ),
                 DisposalAgg AS (
                     SELECT
@@ -346,13 +412,14 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     ISNULL(i.TongGiaTriNhap, 0) AS TongGiaTriNhap,
                     ISNULL(s.TongSoLuongBan, 0) AS TongSoLuongBan,
                     ISNULL(s.TongTienBanTruocGiam, 0) AS TongTienBanTruocGiam,
-                    ISNULL(s.TongGiaVonBan, 0) AS TongGiaVonBan,
+                    ISNULL(s.TongGiaVonBan, 0) - ISNULL(rc.GiaVonHoanKho, 0) AS TongGiaVonBan,
                     ISNULL(d.TongSoLuongXuatHuy, 0) AS TongSoLuongXuatHuy,
                     ISNULL(d.TongThietHaiXuatHuy, 0) AS TongThietHaiXuatHuy,
                     ISNULL(st.TonKhoHienTai, 0) AS TonKhoHienTai
                 FROM dbo.Thuoc t
                 LEFT JOIN ImportAgg i ON i.ThuocId = t.ThuocId
                 LEFT JOIN SalesAgg s ON s.ThuocId = t.ThuocId
+                LEFT JOIN RestoredCogsAgg rc ON rc.ThuocId = t.ThuocId
                 LEFT JOIN DisposalAgg d ON d.ThuocId = t.ThuocId
                 LEFT JOIN StockAgg st ON st.ThuocId = t.ThuocId
                 ORDER BY TongTienBanTruocGiam DESC, t.MaThuoc ASC;
@@ -402,7 +469,8 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                 TongGiaTriNhapKho: tongGiaTriNhapKho,
                 LoiNhuanGop: loiNhuanGop,
                 TySuatLoiNhuanPhanTram: tySuatLoiNhuan,
-                ChiTietTheoThuoc: detailRows.AsReadOnly());
+                ChiTietTheoThuoc: detailRows.AsReadOnly(),
+                TongTienHoanDoiTra: tongTienHoanDoiTra);
         });
     }
 

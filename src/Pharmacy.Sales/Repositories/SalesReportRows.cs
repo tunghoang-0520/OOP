@@ -3,7 +3,8 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Sales.Repositories;
 
 /// <summary>
-/// Dữ liệu báo cáo BC03: Doanh thu theo ngày, nhân viên và phân loại OTC vs Rx (đã loại trừ đơn Cancelled).
+/// Dữ liệu báo cáo BC03: Doanh thu theo ngày, nhân viên và phân loại OTC vs Rx
+/// (đã loại trừ đơn Cancelled/Draft và trừ phần tiền hoàn đổi trả Completed — BR15).
 /// </summary>
 public sealed record RevenueReportRow(
     DateTime Ngay,
@@ -16,7 +17,8 @@ public sealed record RevenueReportRow(
     decimal TongGiamGia,
     decimal DoanhThuThuc,
     decimal TongGiaVon,
-    decimal LoiNhuanGop);
+    decimal LoiNhuanGop,
+    decimal TienHoanDoiTra = 0m);
 
 /// <summary>
 /// Dữ liệu báo cáo BC04: Thống kê Khách hàng &amp; tình hình tiêu thụ Đơn thuốc bác sĩ (Rx).
@@ -56,7 +58,8 @@ public sealed record ConsolidatedInventoryProfitRow(
 
 /// <summary>
 /// Tổng hợp Lợi nhuận gộp &amp; Nhập – Xuất – Tồn toàn nhà thuốc (BC05 liên phân hệ TV1 ↔ TV2).
-/// Công thức: LoiNhuanGop = DoanhThuThuc (Completed) - TongGiaVonCogs (Completed) - TongThietHaiXuatHuy (Approved TV1).
+/// Công thức: DoanhThuThuc (thuần sau đổi trả) = TongThanhToan(Completed) - TongTienHoanDoiTra(Completed);
+/// LoiNhuanGop = DoanhThuThuc - TongGiaVonCogs (đã trừ COGS hàng hoàn kho) - TongThietHaiXuatHuy (Approved TV1).
 /// </summary>
 public sealed record ConsolidatedProfitSummaryDto(
     DateTime FromDate,
@@ -71,4 +74,5 @@ public sealed record ConsolidatedProfitSummaryDto(
     decimal TongGiaTriNhapKho,
     decimal LoiNhuanGop,
     decimal TySuatLoiNhuanPhanTram,
-    IReadOnlyList<ConsolidatedInventoryProfitRow> ChiTietTheoThuoc);
+    IReadOnlyList<ConsolidatedInventoryProfitRow> ChiTietTheoThuoc,
+    decimal TongTienHoanDoiTra = 0m);

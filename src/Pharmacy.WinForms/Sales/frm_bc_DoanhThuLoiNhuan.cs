@@ -33,6 +33,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         int SoHoaDon,
         decimal TongTamTinh,
         decimal TongGiamGia,
+        decimal TienHoanDoiTra,
         decimal DoanhThuThuc,
         decimal TongGiaVon,
         decimal LoiNhuanGop);
@@ -179,15 +180,30 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         }
     }
 
-    protected override void OnFormClosing(FormClosingEventArgs e)
+    private void UnsubscribeObserver()
     {
         if (_observerSubscribed)
         {
             _dashboardObserver.MetricsChanged -= OnDashboardMetricsChanged;
             _observerSubscribed = false;
         }
+    }
 
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        UnsubscribeObserver();
         base.OnFormClosing(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            UnsubscribeObserver();
+            _errorProvider.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     private void InitializeLayout()
@@ -381,11 +397,12 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         UIFormatHelper.ConfigureIntegerColumn(colCount);
         _dgvBc03.Columns.Add(colCount);
 
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongTamTinh), "Tạm tính (VNĐ)", 95);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongGiamGia), "Giảm giá (VNĐ)", 88);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.DoanhThuThuc), "Doanh thu thực", 102);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongGiaVon), "Giá vốn COGS", 96);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.LoiNhuanGop), "Lợi nhuận gộp", 102);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongTamTinh), "Tạm tính (VNĐ)", 92);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongGiamGia), "Giảm giá (VNĐ)", 82);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TienHoanDoiTra), "Tiền hoàn đổi trả", 92);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.DoanhThuThuc), "Doanh thu thuần sau ĐT", 104);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongGiaVon), "Giá vốn COGS", 92);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.LoiNhuanGop), "Lợi nhuận gộp", 98);
 
         gridCard.Controls.Add(_dgvBc03);
         tab.Controls.Add(gridCard);
@@ -505,7 +522,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             kpiTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
         }
 
-        kpiTable.Controls.Add(CreateKpiCard("DOANH THU THỰC (COMPLETED)", out _lblKpiNetRevenue, out _lblKpiInvoices, UITheme.Primary), 0, 0);
+        kpiTable.Controls.Add(CreateKpiCard("DOANH THU THUẦN SAU ĐỔI TRẢ", out _lblKpiNetRevenue, out _lblKpiInvoices, UITheme.Primary), 0, 0);
         kpiTable.Controls.Add(CreateKpiCard("GIÁ VỐN HÀNG BÁN (COGS)", out _lblKpiCogs, out _, UITheme.TextPrimary), 1, 0);
         kpiTable.Controls.Add(CreateKpiCard("THIỆT HẠI XUẤT HỦY (TV1)", out _lblKpiDisposalLoss, out _, UITheme.Warning), 2, 0);
         kpiTable.Controls.Add(CreateKpiCard("LỢI NHUẬN GỘP (TV1↔TV2)", out _lblKpiGrossProfit, out _, UITheme.Success), 3, 0);
@@ -712,6 +729,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
                 SoHoaDon: r.SoHoaDon,
                 TongTamTinh: r.TongTamTinh,
                 TongGiamGia: r.TongGiamGia,
+                TienHoanDoiTra: r.TienHoanDoiTra,
                 DoanhThuThuc: r.DoanhThuThuc,
                 TongGiaVon: r.TongGiaVon,
                 LoiNhuanGop: r.LoiNhuanGop)).ToList();
@@ -719,13 +737,15 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             _dgvBc03.DataSource = new BindingList<Bc03GridRow>(gridRows);
 
             int totalInvoices = _lastBc03Rows.Sum(x => x.SoHoaDon);
+            decimal totalReturns = _lastBc03Rows.Sum(x => x.TienHoanDoiTra);
             decimal totalRevenue = _lastBc03Rows.Sum(x => x.DoanhThuThuc);
             decimal totalCogs = _lastBc03Rows.Sum(x => x.TongGiaVon);
             decimal totalProfit = _lastBc03Rows.Sum(x => x.LoiNhuanGop);
 
             _lblBc03Summary.Text =
-                $"BC03 (Loại trừ Cancelled): {UIFormatHelper.FormatNumber(totalInvoices)} HĐ hoàn tất " +
-                $"| Doanh thu thực: {UIFormatHelper.FormatCurrency(totalRevenue)} " +
+                $"BC03: {UIFormatHelper.FormatNumber(totalInvoices)} HĐ hoàn tất " +
+                $"| Tiền hoàn đổi trả: {UIFormatHelper.FormatCurrency(totalReturns)} " +
+                $"| Doanh thu thuần sau ĐT: {UIFormatHelper.FormatCurrency(totalRevenue)} " +
                 $"| COGS: {UIFormatHelper.FormatCurrency(totalCogs)} " +
                 $"| Lợi nhuận gộp: {UIFormatHelper.FormatCurrency(totalProfit)}";
         }
@@ -797,7 +817,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
                 toDate: _dtpToDate.Value.Date);
 
             _lblKpiNetRevenue.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.DoanhThuThuc);
-            _lblKpiInvoices.Text = $"HĐ hoàn tất: {UIFormatHelper.FormatNumber(_lastBc05Summary.SoHoaDonHoanTat)} | Đã hủy (loại trừ): {UIFormatHelper.FormatNumber(_lastBc05Summary.SoHoaDonBiHuy)}";
+            _lblKpiInvoices.Text = $"HĐ hoàn tất: {UIFormatHelper.FormatNumber(_lastBc05Summary.SoHoaDonHoanTat)} | Hủy: {UIFormatHelper.FormatNumber(_lastBc05Summary.SoHoaDonBiHuy)} | Hoàn ĐT: {UIFormatHelper.FormatCurrency(_lastBc05Summary.TongTienHoanDoiTra)}";
 
             _lblKpiCogs.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TongGiaVonCogs);
             _lblKpiDisposalLoss.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TongThietHaiXuatHuy);

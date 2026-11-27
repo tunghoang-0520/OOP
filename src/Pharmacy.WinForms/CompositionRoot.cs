@@ -57,8 +57,10 @@ public sealed class CompositionRoot : IDisposable
     // Services TV2 (Sales & Consolidated Reports)
     public AuthUserService AuthUserService { get; }
     public CustomerService CustomerService { get; }
+    public PromotionService PromotionService { get; }
     public PrescriptionService PrescriptionService { get; }
     public SalesService SalesService { get; }
+    public ReturnExchangeService ReturnExchangeService { get; }
     public ConsolidatedReportService ConsolidatedReportService { get; }
     public ClinicalSafetyAdvisor ClinicalSafetyAdvisor { get; }
     public SmartReorderForecastService SmartReorderForecastService { get; }
@@ -83,8 +85,10 @@ public sealed class CompositionRoot : IDisposable
         // Repositories TV2 (ADO.NET Parameterized)
         INguoiDungRepository nguoiDungRepo = new SqlNguoiDungRepository(ConnectionFactory);
         IKhachHangRepository khachHangRepo = new SqlKhachHangRepository(ConnectionFactory);
+        IKhuyenMaiRepository khuyenMaiRepo = new SqlKhuyenMaiRepository(ConnectionFactory);
         IDonThuocRepository donThuocRepo = new SqlDonThuocRepository(ConnectionFactory);
         IHoaDonRepository hoaDonRepo = new SqlHoaDonRepository(ConnectionFactory);
+        IPhieuDoiTraRepository phieuDoiTraRepo = new SqlPhieuDoiTraRepository(ConnectionFactory);
         IConsolidatedReportRepository consolidatedReportRepo = new SqlConsolidatedReportRepository(ConnectionFactory);
 
         // GoF Factory Method (Điểm Live OCP TV1: thêm CsvReportExporter chỉ cần 1 dòng tại đây)
@@ -94,14 +98,15 @@ public sealed class CompositionRoot : IDisposable
             new PdfReportExporter()
         ]);
 
-        // GoF Strategy (Điểm Live OCP TV2: thêm chiến lược giảm giá mới chỉ cần 1 dòng tại đây)
+        // GoF Strategy (Điểm Live OCP TV2: thêm HolidayDiscountStrategy chỉ cần 1 dòng tại đây;
+        // kết hợp tra cứu động CTKM từ danh mục dbo.KhuyenMai qua khuyenMaiRepo)
         DiscountStrategyResolver = new DiscountStrategyResolver(
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
             new BulkOrderDiscountStrategy(),
             new NearExpiryClearanceStrategy()
-        ]);
+        ], khuyenMaiRepo);
 
         // GoF Observer (Cầu nối TV1 ↔ TV2 qua IPharmacyEventBus)
         LowStockObserver = new LowStockAlertObserver(EventBus, autoSubscribe: true);
@@ -136,8 +141,17 @@ public sealed class CompositionRoot : IDisposable
         // Services TV2
         AuthUserService = new AuthUserService(nguoiDungRepo, PasswordHasher, UserContext);
         CustomerService = new CustomerService(khachHangRepo, UserContext);
+        PromotionService = new PromotionService(khuyenMaiRepo, UserContext);
         PrescriptionService = new PrescriptionService(donThuocRepo, khachHangRepo, InventoryQueryService, UserContext);
         SalesService = new SalesService(hoaDonRepo, khachHangRepo, DiscountStrategyResolver, CheckoutFacade, UserContext);
+        ReturnExchangeService = new ReturnExchangeService(
+            returnRepo: phieuDoiTraRepo,
+            hoaDonRepo: hoaDonRepo,
+            khachHangRepo: khachHangRepo,
+            inventoryService: InventoryService,
+            uow: UnitOfWork,
+            eventBus: EventBus,
+            userContext: UserContext);
         ConsolidatedReportService = new ConsolidatedReportService(consolidatedReportRepo, UserContext);
         ClinicalSafetyAdvisor = new ClinicalSafetyAdvisor(InventoryQueryService, khachHangRepo, UserContext);
         SmartReorderForecastService = new SmartReorderForecastService(consolidatedReportRepo, InventoryQueryService, UserContext);
@@ -174,8 +188,9 @@ public sealed class CompositionRoot : IDisposable
             ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 0),
             ["frm_bc_NhapHangCongNo"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 1),
 
-            // 6 Form phân hệ Bán thuốc, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
+            // 8 Form phân hệ Bán thuốc, Khuyến mãi, Đổi trả, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
             ["frm_dm_KhachHang"] = () => new frm_dm_KhachHang(CustomerService, UserContext),
+            ["frm_dm_KhuyenMai"] = () => new frm_dm_KhuyenMai(PromotionService, UserContext),
             ["frm_nv_DonThuocRx"] = () => new frm_nv_DonThuocRx(PrescriptionService, CustomerService, InventoryQueryService, UserContext),
             ["frm_nv_BanThuocHoaDon"] = () => new frm_nv_BanThuocHoaDon(
                 CheckoutFacade,
@@ -187,6 +202,11 @@ public sealed class CompositionRoot : IDisposable
                 EventBus,
                 UserContext,
                 ClinicalSafetyAdvisor),
+            ["frm_nv_DoiTraThuoc"] = () => new frm_nv_DoiTraThuoc(
+                ReturnExchangeService,
+                SalesService,
+                InventoryQueryService,
+                UserContext),
             ["frm_nv_QuanLyNguoiDung"] = () => new frm_nv_QuanLyNguoiDung(AuthUserService, UserContext),
             ["frm_bc_DoanhThuLoiNhuan"] = () => new frm_bc_DoanhThuLoiNhuan(
                 ConsolidatedReportService,
@@ -200,6 +220,7 @@ public sealed class CompositionRoot : IDisposable
                 InventoryReportService,
                 CustomerService,
                 InventoryQueryService,
+                ReportExporterFactory,
                 UserContext)
         };
 
