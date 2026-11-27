@@ -9,21 +9,21 @@ namespace Pharmacy.Sales.Repositories;
 /// </summary>
 public interface IPhieuDoiTraRepository
 {
-    PhieuDoiTra? GetById(int phieuDoiTraId, IUnitOfWork? uow = null);
-    PhieuDoiTra? GetByCode(string maPhieuDoiTra, IUnitOfWork? uow = null);
-    IReadOnlyList<PhieuDoiTra> GetByOriginalInvoiceId(int hoaDonGocId, IUnitOfWork? uow = null);
+    PhieuDoiTra? GetById(int returnDocumentId, IUnitOfWork? uow = null);
+    PhieuDoiTra? GetByCode(string returnDocumentCode, IUnitOfWork? uow = null);
+    IReadOnlyList<PhieuDoiTra> GetByOriginalInvoiceId(int originalInvoiceId, IUnitOfWork? uow = null);
 
     /// <summary>
     /// Tổng hợp số lượng đã trả (của các phiếu đổi trả Completed) theo từng LoThuocId trên một hóa đơn gốc (0 N+1).
     /// </summary>
-    IReadOnlyDictionary<int, int> GetReturnedQuantitiesByInvoiceId(int hoaDonGocId, IUnitOfWork? uow = null);
+    IReadOnlyDictionary<int, int> GetReturnedQuantitiesByInvoiceId(int originalInvoiceId, IUnitOfWork? uow = null);
 
     IReadOnlyList<PhieuDoiTra> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? hoaDonGocId = null,
-        ReturnExchangeType? loaiGiaoDich = null,
-        DocumentStatus? trangThai = null,
+        int? originalInvoiceId = null,
+        ReturnExchangeType? transactionType = null,
+        DocumentStatus? status = null,
         string? keyword = null,
         IUnitOfWork? uow = null);
 

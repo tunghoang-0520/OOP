@@ -13,31 +13,31 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class StockDisposalService
 {
-    private readonly IPhieuXuatHuyRepo _disposalRepo;
-    private readonly ILoThuocRepo _loThuocRepo;
-    private readonly IThuocRepo _thuocRepo;
+    private readonly IPhieuXuatHuyRepo _disposalReceiptRepo;
+    private readonly ILoThuocRepo _batchRepo;
+    private readonly IThuocRepo _drugRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
 
     public StockDisposalService(
-        IPhieuXuatHuyRepo disposalRepo,
-        ILoThuocRepo loThuocRepo,
-        IThuocRepo thuocRepo,
+        IPhieuXuatHuyRepo disposalReceiptRepo,
+        ILoThuocRepo batchRepo,
+        IThuocRepo drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
         IPharmacyEventBus eventBus)
     {
-        ArgumentNullException.ThrowIfNull(disposalRepo);
-        ArgumentNullException.ThrowIfNull(loThuocRepo);
-        ArgumentNullException.ThrowIfNull(thuocRepo);
+        ArgumentNullException.ThrowIfNull(disposalReceiptRepo);
+        ArgumentNullException.ThrowIfNull(batchRepo);
+        ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(uow);
         ArgumentNullException.ThrowIfNull(userContext);
         ArgumentNullException.ThrowIfNull(eventBus);
 
-        _disposalRepo = disposalRepo;
-        _loThuocRepo = loThuocRepo;
-        _thuocRepo = thuocRepo;
+        _disposalReceiptRepo = disposalReceiptRepo;
+        _batchRepo = batchRepo;
+        _drugRepo = drugRepo;
         _uow = uow;
         _userContext = userContext;
         _eventBus = eventBus;
@@ -46,105 +46,105 @@ public sealed class StockDisposalService
     public IReadOnlyList<PhieuXuatHuy> GetDisposals(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        DocumentStatus? trangThai = null)
+        DocumentStatus? status = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        return _disposalRepo.GetAll(fromDate, toDate, trangThai);
+        return _disposalReceiptRepo.GetAll(fromDate, toDate, status);
     }
 
-    public PhieuXuatHuy? GetDisposalById(int phieuXuatHuyId)
+    public PhieuXuatHuy? GetDisposalById(int disposalReceiptId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        return _disposalRepo.GetById(phieuXuatHuyId);
+        return _disposalReceiptRepo.GetById(disposalReceiptId);
     }
 
-    public int CreateDraft(PhieuXuatHuy phieuXuatHuy)
+    public int CreateDraft(PhieuXuatHuy disposalReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(phieuXuatHuy);
+        ArgumentNullException.ThrowIfNull(disposalReceipt);
 
-        if (phieuXuatHuy.TrangThai != DocumentStatus.Draft)
+        if (disposalReceipt.Status != DocumentStatus.Draft)
         {
             throw new InvalidStateTransitionException(
-                phieuXuatHuy.TrangThai.ToString(),
+                disposalReceipt.Status.ToString(),
                 DocumentStatus.Draft.ToString(),
                 "Chỉ được tạo phiếu xuất hủy mới ở trạng thái Draft.");
         }
 
-        phieuXuatHuy.ValidateBusinessInvariants();
-        ValidateDraftLines(phieuXuatHuy);
+        disposalReceipt.ValidateBusinessInvariants();
+        ValidateDraftLines(disposalReceipt);
 
-        return _disposalRepo.Add(phieuXuatHuy);
+        return _disposalReceiptRepo.Add(disposalReceipt);
     }
 
-    public void UpdateDraft(PhieuXuatHuy phieuXuatHuy)
+    public void UpdateDraft(PhieuXuatHuy disposalReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(phieuXuatHuy);
+        ArgumentNullException.ThrowIfNull(disposalReceipt);
 
-        if (phieuXuatHuy.Id <= 0)
+        if (disposalReceipt.Id <= 0)
         {
             throw new ValidationDomainException("Mã phiếu xuất hủy cần cập nhật phải lớn hơn 0.");
         }
 
-        if (phieuXuatHuy.TrangThai != DocumentStatus.Draft)
+        if (disposalReceipt.Status != DocumentStatus.Draft)
         {
             throw new InvalidStateTransitionException(
-                phieuXuatHuy.TrangThai.ToString(),
+                disposalReceipt.Status.ToString(),
                 DocumentStatus.Draft.ToString(),
                 "Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Draft.");
         }
 
-        phieuXuatHuy.ValidateBusinessInvariants();
-        ValidateDraftLines(phieuXuatHuy);
-        _disposalRepo.Update(phieuXuatHuy);
+        disposalReceipt.ValidateBusinessInvariants();
+        ValidateDraftLines(disposalReceipt);
+        _disposalReceiptRepo.Update(disposalReceipt);
     }
 
     public IReadOnlyList<StockBatchReportRow> GetDisposableBatches()
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        return _loThuocRepo.GetStockReportRows()
-            .Where(r => r.TrangThai != BatchStatus.Disposed && r.SoLuongTon > 0)
-            .OrderBy(r => r.HanSuDung)
-            .ThenBy(r => r.MaThuoc)
+        return _batchRepo.GetStockReportRows()
+            .Where(r => r.Status != BatchStatus.Disposed && r.QuantityOnHand > 0)
+            .OrderBy(r => r.ExpiryDate)
+            .ThenBy(r => r.DrugCode)
             .ToList()
             .AsReadOnly();
     }
 
-    private void ValidateDraftLines(PhieuXuatHuy phieuXuatHuy)
+    private void ValidateDraftLines(PhieuXuatHuy disposalReceipt)
     {
-        foreach (var line in phieuXuatHuy.ChiTiet)
+        foreach (var line in disposalReceipt.Items)
         {
-            LoThuoc batch = _loThuocRepo.GetById(line.LoThuocId)
-                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.LoThuocId}.");
+            LoThuoc batch = _batchRepo.GetById(line.BatchId)
+                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.BatchId}.");
 
-            if (batch.TrangThai == BatchStatus.Disposed || batch.SoLuongTon < line.SoLuongHuy)
+            if (batch.Status == BatchStatus.Disposed || batch.QuantityOnHand < line.DisposedQuantity)
             {
                 throw new BusinessRuleException(
-                    $"Lô thuốc '{batch.SoLo}' không đủ tồn kho ({batch.SoLuongTon}) hoặc đã xuất hủy.");
+                    $"Lô thuốc '{batch.BatchNumber}' không đủ tồn kho ({batch.QuantityOnHand}) hoặc đã xuất hủy.");
             }
         }
     }
 
-    public void CancelDraft(int phieuXuatHuyId, string? reason = null, DateTime? now = null)
+    public void CancelDraft(int disposalReceiptId, string? reason = null, DateTime? now = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        PhieuXuatHuy doc = _disposalRepo.GetById(phieuXuatHuyId)
-            ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{phieuXuatHuyId}.");
+        PhieuXuatHuy doc = _disposalReceiptRepo.GetById(disposalReceiptId)
+            ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{disposalReceiptId}.");
 
         doc.Cancel(reason, now);
-        _disposalRepo.Update(doc);
+        _disposalReceiptRepo.Update(doc);
     }
 
     /// <summary>
     /// Duyệt phiếu xuất hủy (BR04): chỉ vai trò Admin được phép thực thi.
     /// </summary>
-    public void ApproveDisposal(int phieuXuatHuyId, DateTime? now = null)
+    public void ApproveDisposal(int disposalReceiptId, DateTime? now = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        if (phieuXuatHuyId <= 0)
+        if (disposalReceiptId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu xuất hủy cần duyệt phải lớn hơn 0.");
         }
@@ -152,28 +152,28 @@ public sealed class StockDisposalService
         int adminId = RoleGuard.RequireAuthenticatedUserId(_userContext);
         DateTime effectiveNow = now ?? DateTime.Now;
         var touchedDrugIds = new HashSet<int>();
-        string maPhieu;
+        string receiptCode;
 
         _uow.BeginTransaction();
         try
         {
-            PhieuXuatHuy doc = _disposalRepo.GetById(phieuXuatHuyId, _uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{phieuXuatHuyId}.");
+            PhieuXuatHuy doc = _disposalReceiptRepo.GetById(disposalReceiptId, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{disposalReceiptId}.");
 
-            maPhieu = doc.MaPhieuXuatHuy;
+            receiptCode = doc.DisposalReceiptCode;
             doc.Approve(adminId, effectiveNow);
 
-            foreach (var line in doc.ChiTiet)
+            foreach (var line in doc.Items)
             {
-                LoThuoc batch = _loThuocRepo.GetById(line.LoThuocId, _uow)
-                    ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.LoThuocId}.");
+                LoThuoc batch = _batchRepo.GetById(line.BatchId, _uow)
+                    ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.BatchId}.");
 
-                batch.DisposeStock(line.SoLuongHuy, effectiveNow);
-                _loThuocRepo.Update(batch, _uow);
-                touchedDrugIds.Add(batch.ThuocId);
+                batch.DisposeStock(line.DisposedQuantity, effectiveNow);
+                _batchRepo.Update(batch, _uow);
+                touchedDrugIds.Add(batch.DrugId);
             }
 
-            _disposalRepo.Update(doc, _uow);
+            _disposalReceiptRepo.Update(doc, _uow);
             _uow.Commit();
         }
         catch
@@ -182,24 +182,24 @@ public sealed class StockDisposalService
             throw;
         }
 
-        foreach (int thuocId in touchedDrugIds)
+        foreach (int drugId in touchedDrugIds)
         {
-            Thuoc? drug = _thuocRepo.GetById(thuocId);
+            Thuoc? drug = _drugRepo.GetById(drugId);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> sellable = _loThuocRepo.GetSellableBatchesByDrugId(thuocId, effectiveNow);
-            int remainingStock = sellable.Sum(b => b.SoLuongTon);
-            DateTime? nearestExpiry = sellable.Select(b => (DateTime?)b.HanSuDung).Min();
+            IReadOnlyList<LoThuoc> sellable = _batchRepo.GetSellableBatchesByDrugId(drugId, effectiveNow);
+            int remainingStock = sellable.Sum(b => b.QuantityOnHand);
+            DateTime? nearestExpiry = sellable.Select(b => (DateTime?)b.ExpiryDate).Min();
 
             _eventBus.Publish(new StockChangedEvent(
-                ThuocId: drug.Id,
-                TenThuoc: drug.TenThuoc,
-                SoLuongTonHienTai: remainingStock,
-                DinhMucTonToiThieu: drug.DinhMucTonToiThieu,
-                Reason: $"Duyệt xuất hủy {maPhieu}",
+                DrugId: drug.Id,
+                DrugName: drug.DrugName,
+                CurrentStockQuantity: remainingStock,
+                MinimumStockLevel: drug.MinimumStockLevel,
+                Reason: $"Duyệt xuất hủy {receiptCode}",
                 OccurredAt: effectiveNow,
                 NearestExpiryDate: nearestExpiry));
         }

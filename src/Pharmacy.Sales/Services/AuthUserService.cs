@@ -54,7 +54,7 @@ public sealed class AuthUserService
             throw new BusinessRuleException("Tên đăng nhập hoặc mật khẩu không chính xác.");
         }
 
-        _userContext.SetCurrentUser(user.Id, user.TenDangNhap, user.HoTen, user.VaiTro);
+        _userContext.SetCurrentUser(user.Id, user.Username, user.FullName, user.Role);
         return user;
     }
 
@@ -76,11 +76,11 @@ public sealed class AuthUserService
 
     public IReadOnlyList<NguoiDung> SearchUsers(
         string? keyword = null,
-        UserRole? vaiTro = null,
+        UserRole? role = null,
         bool? isActive = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-        return _userRepo.Search(keyword, vaiTro, isActive);
+        return _userRepo.Search(keyword, role, isActive);
     }
 
     public NguoiDung GetUserById(int userId)
@@ -97,37 +97,37 @@ public sealed class AuthUserService
     }
 
     public NguoiDung CreateUser(
-        string maNguoiDung,
-        string tenDangNhap,
+        string userCode,
+        string username,
         string plainPassword,
-        string hoTen,
-        UserRole vaiTro,
-        string? soDienThoai = null,
+        string fullName,
+        UserRole role,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null)
+        string? address = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        if (!string.IsNullOrWhiteSpace(maNguoiDung) && _userRepo.GetByCode(maNguoiDung.Trim()) is not null)
+        if (!string.IsNullOrWhiteSpace(userCode) && _userRepo.GetByCode(userCode.Trim()) is not null)
         {
-            throw new BusinessRuleException($"Mã người dùng '{maNguoiDung.Trim()}' đã tồn tại.");
+            throw new BusinessRuleException($"Mã người dùng '{userCode.Trim()}' đã tồn tại.");
         }
 
-        if (!string.IsNullOrWhiteSpace(tenDangNhap) && _userRepo.GetByUsername(tenDangNhap.Trim()) is not null)
+        if (!string.IsNullOrWhiteSpace(username) && _userRepo.GetByUsername(username.Trim()) is not null)
         {
-            throw new BusinessRuleException($"Tên đăng nhập '{tenDangNhap.Trim()}' đã tồn tại.");
+            throw new BusinessRuleException($"Tên đăng nhập '{username.Trim()}' đã tồn tại.");
         }
 
         NguoiDung user = NguoiDung.CreateWithPlainPassword(
-            maNguoiDung: maNguoiDung,
-            tenDangNhap: tenDangNhap,
+            userCode: userCode,
+            username: username,
             plainPassword: plainPassword,
-            hoTen: hoTen,
-            vaiTro: vaiTro,
+            fullName: fullName,
+            role: role,
             passwordHasher: _passwordHasher,
-            soDienThoai: soDienThoai,
+            phoneNumber: phoneNumber,
             email: email,
-            diaChi: diaChi,
+            address: address,
             now: DateTime.Now);
 
         _userRepo.Insert(user);
@@ -136,25 +136,25 @@ public sealed class AuthUserService
 
     public NguoiDung UpdateUser(
         int userId,
-        string hoTen,
-        UserRole vaiTro,
-        string? soDienThoai = null,
+        string fullName,
+        UserRole role,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null)
+        string? address = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
         NguoiDung user = _userRepo.GetById(userId)
             ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
 
-        if (_userContext.UserId == user.Id && vaiTro != UserRole.Admin)
+        if (_userContext.UserId == user.Id && role != UserRole.Admin)
         {
             throw new BusinessRuleException("Quản trị viên không thể tự hạ vai trò Admin của chính mình.");
         }
 
         DateTime now = DateTime.Now;
-        user.UpdateContactInfo(hoTen, soDienThoai, email, diaChi, now);
-        user.ChangeRole(vaiTro, now);
+        user.UpdateContactInfo(fullName, phoneNumber, email, address, now);
+        user.ChangeRole(role, now);
         _userRepo.Update(user);
         return user;
     }

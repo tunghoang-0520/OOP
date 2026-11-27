@@ -26,45 +26,45 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
     private sealed record TierFilterOption(CustomerTier? Tier, string Label);
 
     private sealed record Bc03GridRow(
-        DateTime Ngay,
-        string MaNguoiDung,
-        string TenNhanVien,
-        string PhanLoai,
-        int SoHoaDon,
-        decimal TongTamTinh,
-        decimal TongGiamGia,
-        decimal TienHoanDoiTra,
-        decimal DoanhThuThuc,
-        decimal TongGiaVon,
-        decimal LoiNhuanGop);
+        DateTime Date,
+        string UserCode,
+        string StaffName,
+        string Category,
+        int InvoiceCount,
+        decimal TotalSubtotal,
+        decimal TotalDiscount,
+        decimal TotalReturnRefund,
+        decimal NetRevenue,
+        decimal TotalCogs,
+        decimal GrossProfit);
 
     private sealed record Bc04GridRow(
-        string MaKhachHang,
-        string HoTen,
-        string SoDienThoai,
-        string HangThanhVien,
-        int DiemTichLuy,
-        string TienSuDiUng,
-        int SoDonRxTong,
-        int SoDonRxDaCapPhat,
-        int SoDonRxChoCapPhat,
-        int SoDonRxHetHan,
-        int SoHoaDonHoanTat,
-        decimal TongChiTieu);
+        string CustomerCode,
+        string FullName,
+        string PhoneNumber,
+        string MemberTier,
+        int LoyaltyPoints,
+        string AllergyHistory,
+        int TotalPrescriptions,
+        int FulfilledPrescriptions,
+        int PendingPrescriptions,
+        int ExpiredPrescriptions,
+        int CompletedInvoices,
+        decimal TotalSpent);
 
     private sealed record Bc05GridRow(
-        string MaThuoc,
-        string TenThuoc,
-        string DonViTinh,
-        string Loai,
-        int TongSoLuongNhap,
-        decimal TongGiaTriNhap,
-        int TongSoLuongBan,
-        decimal TongTienBanTruocGiam,
-        decimal TongGiaVonBan,
-        int TongSoLuongXuatHuy,
-        decimal TongThietHaiXuatHuy,
-        int TonKhoHienTai);
+        string DrugCode,
+        string DrugName,
+        string Unit,
+        string Category,
+        int TotalImportedQuantity,
+        decimal TotalImportValue,
+        int TotalSoldQuantity,
+        decimal TotalGrossSales,
+        decimal TotalSalesCogs,
+        int TotalDisposedQuantity,
+        decimal TotalDisposalLoss,
+        int CurrentStockQuantity);
 
     private readonly ConsolidatedReportService _reportService;
     private readonly AuthUserService _authUserService;
@@ -385,24 +385,24 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         _dgvBc03 = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
         UITheme.StyleDataGridView(_dgvBc03);
 
-        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.Ngay), HeaderText = "Ngày", FillWeight = 78 };
+        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.Date), HeaderText = "Ngày", FillWeight = 78 };
         UIFormatHelper.ConfigureDateColumn(colDate);
         _dgvBc03.Columns.Add(colDate);
 
-        _dgvBc03.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.MaNguoiDung), HeaderText = "Mã NV", FillWeight = 66 });
-        _dgvBc03.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.TenNhanVien), HeaderText = "Nhân viên", FillWeight = 120 });
-        _dgvBc03.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.PhanLoai), HeaderText = "Loại", FillWeight = 62 });
+        _dgvBc03.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.UserCode), HeaderText = "Mã NV", FillWeight = 66 });
+        _dgvBc03.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.StaffName), HeaderText = "Nhân viên", FillWeight = 120 });
+        _dgvBc03.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.Category), HeaderText = "Loại", FillWeight = 62 });
 
-        var colCount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.SoHoaDon), HeaderText = "Số HĐ", FillWeight = 58 };
+        var colCount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc03GridRow.InvoiceCount), HeaderText = "Số HĐ", FillWeight = 58 };
         UIFormatHelper.ConfigureIntegerColumn(colCount);
         _dgvBc03.Columns.Add(colCount);
 
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongTamTinh), "Tạm tính (VNĐ)", 92);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongGiamGia), "Giảm giá (VNĐ)", 82);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TienHoanDoiTra), "Tiền hoàn đổi trả", 92);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.DoanhThuThuc), "Doanh thu thuần sau ĐT", 104);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TongGiaVon), "Giá vốn COGS", 92);
-        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.LoiNhuanGop), "Lợi nhuận gộp", 98);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TotalSubtotal), "Tạm tính (VNĐ)", 92);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TotalDiscount), "Giảm giá (VNĐ)", 82);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TotalReturnRefund), "Tiền hoàn đổi trả", 92);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.NetRevenue), "Doanh thu thuần sau ĐT", 104);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TotalCogs), "Giá vốn COGS", 92);
+        AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.GrossProfit), "Lợi nhuận gộp", 98);
 
         gridCard.Controls.Add(_dgvBc03);
         tab.Controls.Add(gridCard);
@@ -475,18 +475,18 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         _dgvBc04 = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
         UITheme.StyleDataGridView(_dgvBc04);
 
-        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.MaKhachHang), HeaderText = "Mã KH", FillWeight = 66 });
-        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.HoTen), HeaderText = "Khách hàng", FillWeight = 125 });
-        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.SoDienThoai), HeaderText = "SĐT", FillWeight = 82 });
-        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.HangThanhVien), HeaderText = "Hạng", FillWeight = 62 });
-        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.DiemTichLuy), "Điểm", 56);
-        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.TienSuDiUng), HeaderText = "Dị ứng (BR07)", FillWeight = 95 });
-        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.SoDonRxTong), "Tổng Rx", 58);
-        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.SoDonRxDaCapPhat), "Đã cấp", 56);
-        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.SoDonRxChoCapPhat), "Chờ cấp", 58);
-        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.SoDonRxHetHan), "Hết hạn", 58);
-        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.SoHoaDonHoanTat), "Số HĐ", 56);
-        AddCurrencyColumn(_dgvBc04, nameof(Bc04GridRow.TongChiTieu), "Tổng chi tiêu (VNĐ)", 105);
+        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.CustomerCode), HeaderText = "Mã KH", FillWeight = 66 });
+        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.FullName), HeaderText = "Khách hàng", FillWeight = 125 });
+        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.PhoneNumber), HeaderText = "SĐT", FillWeight = 82 });
+        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.MemberTier), HeaderText = "Hạng", FillWeight = 62 });
+        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.LoyaltyPoints), "Điểm", 56);
+        _dgvBc04.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc04GridRow.AllergyHistory), HeaderText = "Dị ứng (BR07)", FillWeight = 95 });
+        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.TotalPrescriptions), "Tổng Rx", 58);
+        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.FulfilledPrescriptions), "Đã cấp", 56);
+        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.PendingPrescriptions), "Chờ cấp", 58);
+        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.ExpiredPrescriptions), "Hết hạn", 58);
+        AddIntColumn(_dgvBc04, nameof(Bc04GridRow.CompletedInvoices), "Số HĐ", 56);
+        AddCurrencyColumn(_dgvBc04, nameof(Bc04GridRow.TotalSpent), "Tổng chi tiêu (VNĐ)", 105);
 
         gridCard.Controls.Add(_dgvBc04);
         tab.Controls.Add(gridCard);
@@ -534,18 +534,18 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         _dgvBc05 = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
         UITheme.StyleDataGridView(_dgvBc05);
 
-        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 68 });
-        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 135 });
-        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.DonViTinh), HeaderText = "ĐVT", FillWeight = 48 });
-        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.Loai), HeaderText = "Loại", FillWeight = 46 });
-        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TongSoLuongNhap), "SL Nhập", 60);
-        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TongGiaTriNhap), "Giá trị Nhập", 92);
-        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TongSoLuongBan), "SL Bán", 58);
-        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TongTienBanTruocGiam), "Tiền bán (trước GG)", 96);
-        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TongGiaVonBan), "Giá vốn COGS", 92);
-        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TongSoLuongXuatHuy), "SL Hủy", 58);
-        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TongThietHaiXuatHuy), "Thiệt hại hủy", 90);
-        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TonKhoHienTai), "Tồn kho", 62);
+        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 68 });
+        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 135 });
+        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.Unit), HeaderText = "ĐVT", FillWeight = 48 });
+        _dgvBc05.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc05GridRow.Category), HeaderText = "Loại", FillWeight = 46 });
+        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TotalImportedQuantity), "SL Nhập", 60);
+        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TotalImportValue), "Giá trị Nhập", 92);
+        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TotalSoldQuantity), "SL Bán", 58);
+        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TotalGrossSales), "Tiền bán (trước GG)", 96);
+        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TotalSalesCogs), "Giá vốn COGS", 92);
+        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TotalDisposedQuantity), "SL Hủy", 58);
+        AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TotalDisposalLoss), "Thiệt hại hủy", 90);
+        AddIntColumn(_dgvBc05, nameof(Bc05GridRow.CurrentStockQuantity), "Tồn kho", 62);
 
         gridCard.Controls.Add(_dgvBc05);
         _pnlBc05Content.Controls.Add(gridCard);
@@ -640,7 +640,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             try
             {
                 IReadOnlyList<NguoiDung> users = _authUserService.SearchUsers();
-                options.AddRange(users.Select(u => new StaffOption(u.Id, $"[{u.MaNguoiDung}] {u.HoTen}")));
+                options.AddRange(users.Select(u => new StaffOption(u.Id, $"[{u.UserCode}] {u.FullName}")));
             }
             catch (PharmacyDomainException ex)
             {
@@ -718,29 +718,29 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             _lastBc03Rows = _reportService.GetRevenueReport(
                 fromDate: _dtpFromDate.Value.Date,
                 toDate: _dtpToDate.Value.Date,
-                nguoiLapId: staffId,
+                createdByUserId: staffId,
                 isPrescriptionOnly: isRx);
 
             var gridRows = _lastBc03Rows.Select(r => new Bc03GridRow(
-                Ngay: r.Ngay,
-                MaNguoiDung: r.MaNguoiDung,
-                TenNhanVien: r.TenNhanVien,
-                PhanLoai: r.IsPrescriptionSale ? "Rx" : "OTC",
-                SoHoaDon: r.SoHoaDon,
-                TongTamTinh: r.TongTamTinh,
-                TongGiamGia: r.TongGiamGia,
-                TienHoanDoiTra: r.TienHoanDoiTra,
-                DoanhThuThuc: r.DoanhThuThuc,
-                TongGiaVon: r.TongGiaVon,
-                LoiNhuanGop: r.LoiNhuanGop)).ToList();
+                Date: r.Date,
+                UserCode: r.UserCode,
+                StaffName: r.StaffName,
+                Category: r.IsPrescriptionSale ? "Rx" : "OTC",
+                InvoiceCount: r.InvoiceCount,
+                TotalSubtotal: r.TotalSubtotal,
+                TotalDiscount: r.TotalDiscount,
+                TotalReturnRefund: r.TotalReturnRefund,
+                NetRevenue: r.NetRevenue,
+                TotalCogs: r.TotalCogs,
+                GrossProfit: r.GrossProfit)).ToList();
 
             _dgvBc03.DataSource = new BindingList<Bc03GridRow>(gridRows);
 
-            int totalInvoices = _lastBc03Rows.Sum(x => x.SoHoaDon);
-            decimal totalReturns = _lastBc03Rows.Sum(x => x.TienHoanDoiTra);
-            decimal totalRevenue = _lastBc03Rows.Sum(x => x.DoanhThuThuc);
-            decimal totalCogs = _lastBc03Rows.Sum(x => x.TongGiaVon);
-            decimal totalProfit = _lastBc03Rows.Sum(x => x.LoiNhuanGop);
+            int totalInvoices = _lastBc03Rows.Sum(x => x.InvoiceCount);
+            decimal totalReturns = _lastBc03Rows.Sum(x => x.TotalReturnRefund);
+            decimal totalRevenue = _lastBc03Rows.Sum(x => x.NetRevenue);
+            decimal totalCogs = _lastBc03Rows.Sum(x => x.TotalCogs);
+            decimal totalProfit = _lastBc03Rows.Sum(x => x.GrossProfit);
 
             _lblBc03Summary.Text =
                 $"BC03: {UIFormatHelper.FormatNumber(totalInvoices)} HĐ hoàn tất " +
@@ -764,28 +764,28 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             _lastBc04Rows = _reportService.GetCustomerPrescriptionReport(
                 fromDate: _dtpFromDate.Value.Date,
                 toDate: _dtpToDate.Value.Date,
-                hangThanhVien: tier,
+                memberTier: tier,
                 keyword: _txtBc04Keyword.Text);
 
             var gridRows = _lastBc04Rows.Select(r => new Bc04GridRow(
-                MaKhachHang: r.MaKhachHang,
-                HoTen: r.HoTen,
-                SoDienThoai: r.SoDienThoai ?? string.Empty,
-                HangThanhVien: r.HangThanhVien.ToString(),
-                DiemTichLuy: r.DiemTichLuy,
-                TienSuDiUng: r.TienSuDiUng ?? string.Empty,
-                SoDonRxTong: r.SoDonRxTong,
-                SoDonRxDaCapPhat: r.SoDonRxDaCapPhat,
-                SoDonRxChoCapPhat: r.SoDonRxChoCapPhat,
-                SoDonRxHetHan: r.SoDonRxHetHan,
-                SoHoaDonHoanTat: r.SoHoaDonHoanTat,
-                TongChiTieu: r.TongChiTieu)).ToList();
+                CustomerCode: r.CustomerCode,
+                FullName: r.FullName,
+                PhoneNumber: r.PhoneNumber ?? string.Empty,
+                MemberTier: r.MemberTier.ToString(),
+                LoyaltyPoints: r.LoyaltyPoints,
+                AllergyHistory: r.AllergyHistory ?? string.Empty,
+                TotalPrescriptions: r.TotalPrescriptions,
+                FulfilledPrescriptions: r.FulfilledPrescriptions,
+                PendingPrescriptions: r.PendingPrescriptions,
+                ExpiredPrescriptions: r.ExpiredPrescriptions,
+                CompletedInvoices: r.CompletedInvoices,
+                TotalSpent: r.TotalSpent)).ToList();
 
             _dgvBc04.DataSource = new BindingList<Bc04GridRow>(gridRows);
 
-            int totalRx = _lastBc04Rows.Sum(x => x.SoDonRxTong);
-            int fulfilledRx = _lastBc04Rows.Sum(x => x.SoDonRxDaCapPhat);
-            decimal totalSpend = _lastBc04Rows.Sum(x => x.TongChiTieu);
+            int totalRx = _lastBc04Rows.Sum(x => x.TotalPrescriptions);
+            int fulfilledRx = _lastBc04Rows.Sum(x => x.FulfilledPrescriptions);
+            decimal totalSpend = _lastBc04Rows.Sum(x => x.TotalSpent);
 
             _lblBc04Summary.Text =
                 $"BC04: {UIFormatHelper.FormatNumber(_lastBc04Rows.Count)} khách hàng " +
@@ -816,38 +816,38 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
                 fromDate: _dtpFromDate.Value.Date,
                 toDate: _dtpToDate.Value.Date);
 
-            _lblKpiNetRevenue.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.DoanhThuThuc);
-            _lblKpiInvoices.Text = $"HĐ hoàn tất: {UIFormatHelper.FormatNumber(_lastBc05Summary.SoHoaDonHoanTat)} | Hủy: {UIFormatHelper.FormatNumber(_lastBc05Summary.SoHoaDonBiHuy)} | Hoàn ĐT: {UIFormatHelper.FormatCurrency(_lastBc05Summary.TongTienHoanDoiTra)}";
+            _lblKpiNetRevenue.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.NetRevenue);
+            _lblKpiInvoices.Text = $"HĐ hoàn tất: {UIFormatHelper.FormatNumber(_lastBc05Summary.CompletedInvoiceCount)} | Hủy: {UIFormatHelper.FormatNumber(_lastBc05Summary.CancelledInvoiceCount)} | Hoàn ĐT: {UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalReturnRefund)}";
 
-            _lblKpiCogs.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TongGiaVonCogs);
-            _lblKpiDisposalLoss.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TongThietHaiXuatHuy);
+            _lblKpiCogs.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalCogs);
+            _lblKpiDisposalLoss.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalDisposalLoss);
 
-            _lblKpiGrossProfit.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.LoiNhuanGop);
-            _lblKpiGrossProfit.ForeColor = _lastBc05Summary.LoiNhuanGop >= 0m ? UITheme.Success : UITheme.Danger;
+            _lblKpiGrossProfit.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.GrossProfit);
+            _lblKpiGrossProfit.ForeColor = _lastBc05Summary.GrossProfit >= 0m ? UITheme.Success : UITheme.Danger;
 
-            _lblKpiMargin.Text = $"{_lastBc05Summary.TySuatLoiNhuanPhanTram:0.##}%";
-            _lblKpiImportTotal.Text = $"Tổng nhập kho (TV1): {UIFormatHelper.FormatCurrency(_lastBc05Summary.TongGiaTriNhapKho)}";
+            _lblKpiMargin.Text = $"{_lastBc05Summary.GrossProfitMarginPercent:0.##}%";
+            _lblKpiImportTotal.Text = $"Tổng nhập kho (TV1): {UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalImportValue)}";
 
             bool? isRx = (_cboDrugChannel.SelectedItem as ChannelOption)?.IsPrescriptionOnly;
-            IEnumerable<ConsolidatedInventoryProfitRow> filteredRows = _lastBc05Summary.ChiTietTheoThuoc;
+            IEnumerable<ConsolidatedInventoryProfitRow> filteredRows = _lastBc05Summary.DrugDetails;
             if (isRx.HasValue)
             {
                 filteredRows = filteredRows.Where(r => r.IsPrescriptionOnly == isRx.Value);
             }
 
             var gridRows = filteredRows.Select(r => new Bc05GridRow(
-                MaThuoc: r.MaThuoc,
-                TenThuoc: r.TenThuoc,
-                DonViTinh: r.DonViTinh,
-                Loai: r.IsPrescriptionOnly ? "Rx" : "OTC",
-                TongSoLuongNhap: r.TongSoLuongNhap,
-                TongGiaTriNhap: r.TongGiaTriNhap,
-                TongSoLuongBan: r.TongSoLuongBan,
-                TongTienBanTruocGiam: r.TongTienBanTruocGiam,
-                TongGiaVonBan: r.TongGiaVonBan,
-                TongSoLuongXuatHuy: r.TongSoLuongXuatHuy,
-                TongThietHaiXuatHuy: r.TongThietHaiXuatHuy,
-                TonKhoHienTai: r.TonKhoHienTai)).ToList();
+                DrugCode: r.DrugCode,
+                DrugName: r.DrugName,
+                Unit: r.Unit,
+                Category: r.IsPrescriptionOnly ? "Rx" : "OTC",
+                TotalImportedQuantity: r.TotalImportedQuantity,
+                TotalImportValue: r.TotalImportValue,
+                TotalSoldQuantity: r.TotalSoldQuantity,
+                TotalGrossSales: r.TotalGrossSales,
+                TotalSalesCogs: r.TotalSalesCogs,
+                TotalDisposedQuantity: r.TotalDisposedQuantity,
+                TotalDisposalLoss: r.TotalDisposalLoss,
+                CurrentStockQuantity: r.CurrentStockQuantity)).ToList();
 
             _dgvBc05.DataSource = new BindingList<Bc05GridRow>(gridRows);
         }

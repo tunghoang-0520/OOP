@@ -13,7 +13,7 @@ public enum InventoryAlertSeverity
 public sealed record InventoryAlertItem(
     string Category,
     InventoryAlertSeverity Severity,
-    int ThuocId,
+    int DrugId,
     string Title,
     string Message,
     DateTime OccurredAt);

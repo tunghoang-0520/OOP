@@ -22,20 +22,20 @@ public sealed class frm_bc_TonKhoCanDate : Form
     private sealed record IdNameOption(int Id, string Name);
     private sealed record BatchStatusOption(int Value, string Label);
 
-    private sealed record Bc01GridRow(
-        string MaThuoc,
-        string TenThuoc,
-        string TenNhom,
-        string DonViTinh,
-        string SoLo,
-        DateTime NgaySanXuat,
-        DateTime HanSuDung,
+    private sealed record StockExpiryGridRow(
+        string DrugCode,
+        string DrugName,
+        string GroupName,
+        string Unit,
+        string BatchNumber,
+        DateTime ManufactureDate,
+        DateTime ExpiryDate,
         int DaysRemaining,
-        int SoLuongTon,
-        decimal GiaNhapLichSu,
+        int QuantityOnHand,
+        decimal HistoricalCostPrice,
         decimal StockValue,
-        string TrangThai,
-        string CanhBao,
+        string StatusText,
+        string WarningText,
         bool IsExpired,
         bool IsNearExpiry);
 
@@ -49,27 +49,27 @@ public sealed class frm_bc_TonKhoCanDate : Form
     private Button _btnExport = null!;
     private TabControl _tabControl = null!;
 
-    private DateTimePicker _dtpBc01RefDate = null!;
+    private DateTimePicker _dtpStockRefDate = null!;
     private ComboBox _cboWarningDays = null!;
-    private ComboBox _cboBc01Group = null!;
-    private ComboBox _cboBc01Drug = null!;
-    private ComboBox _cboBc01Status = null!;
+    private ComboBox _cboStockGroup = null!;
+    private ComboBox _cboStockDrug = null!;
+    private ComboBox _cboStockStatus = null!;
     private CheckBox _chkOnlyNearOrExpired = null!;
-    private Button _btnLoadBc01 = null!;
-    private Button _btnResetBc01 = null!;
-    private Label _lblBc01Summary = null!;
-    private DataGridView _dgvBc01 = null!;
+    private Button _btnLoadStockReport = null!;
+    private Button _btnResetStockReport = null!;
+    private Label _lblStockSummary = null!;
+    private DataGridView _dgvStockReport = null!;
 
-    private DateTimePicker _dtpBc02From = null!;
-    private DateTimePicker _dtpBc02To = null!;
-    private ComboBox _cboBc02Supplier = null!;
-    private Button _btnLoadBc02 = null!;
-    private Label _lblBc02Summary = null!;
-    private DataGridView _dgvBc02Suppliers = null!;
-    private DataGridView _dgvBc02Imports = null!;
+    private DateTimePicker _dtpProcurementFrom = null!;
+    private DateTimePicker _dtpProcurementTo = null!;
+    private ComboBox _cboProcurementSupplier = null!;
+    private Button _btnLoadProcurementReport = null!;
+    private Label _lblProcurementSummary = null!;
+    private DataGridView _dgvProcurementSuppliers = null!;
+    private DataGridView _dgvProcurementImports = null!;
 
-    private StockExpiryReportResult? _lastBc01Result;
-    private ProcurementDebtReportResult? _lastBc02Result;
+    private StockExpiryReportResult? _lastStockReport;
+    private ProcurementDebtReportResult? _lastProcurementReport;
 
     public frm_bc_TonKhoCanDate(
         InventoryReportService reportService,
@@ -97,8 +97,8 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         LoadReferenceFilters();
         BindExportFormats();
-        LoadBc01Report();
-        LoadBc02Report();
+        LoadStockReport();
+        LoadProcurementReport();
     }
 
     private void InitializeLayout()
@@ -110,14 +110,14 @@ public sealed class frm_bc_TonKhoCanDate : Form
         Panel exportBar = BuildExportBar();
 
         _tabControl = new TabControl { Dock = DockStyle.Fill, Font = UITheme.DefaultFont };
-        var tabBc01 = new TabPage("BC01 — Tồn kho theo Lô & Cận date") { Padding = new Padding(8), BackColor = UITheme.Background };
-        var tabBc02 = new TabPage("BC02 — Nhập hàng theo kỳ & Công nợ NCC") { Padding = new Padding(8), BackColor = UITheme.Background };
+        var tabStockReport = new TabPage("BC01 — Tồn kho theo Lô & Cận date") { Padding = new Padding(8), BackColor = UITheme.Background };
+        var tabProcurementReport = new TabPage("BC02 — Nhập hàng theo kỳ & Công nợ NCC") { Padding = new Padding(8), BackColor = UITheme.Background };
 
-        BuildBc01Tab(tabBc01);
-        BuildBc02Tab(tabBc02);
+        BuildStockReportTab(tabStockReport);
+        BuildProcurementReportTab(tabProcurementReport);
 
-        _tabControl.TabPages.Add(tabBc01);
-        _tabControl.TabPages.Add(tabBc02);
+        _tabControl.TabPages.Add(tabStockReport);
+        _tabControl.TabPages.Add(tabProcurementReport);
 
         Controls.Add(_tabControl);
         Controls.Add(exportBar);
@@ -167,7 +167,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
         return bar;
     }
 
-    private void BuildBc01Tab(TabPage tab)
+    private void BuildStockReportTab(TabPage tab)
     {
         var filterCard = new Panel
         {
@@ -185,17 +185,17 @@ public sealed class frm_bc_TonKhoCanDate : Form
             WrapContents = true
         };
 
-        _dtpBc01RefDate = CreateDatePicker(DateTime.Today, 112);
+        _dtpStockRefDate = CreateDatePicker(DateTime.Today, 112);
         _cboWarningDays = new ComboBox { Width = 92, DropDownStyle = ComboBoxStyle.DropDownList };
         _cboWarningDays.Items.AddRange([30, 60, 90]);
         _cboWarningDays.SelectedIndex = 0;
 
-        _cboBc01Group = new ComboBox { Width = 160, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboBc01Drug = new ComboBox { Width = 195, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboBc01Status = new ComboBox { Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboBc01Status.DisplayMember = nameof(BatchStatusOption.Label);
-        _cboBc01Status.ValueMember = nameof(BatchStatusOption.Value);
-        _cboBc01Status.DataSource = new List<BatchStatusOption>
+        _cboStockGroup = new ComboBox { Width = 160, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboStockDrug = new ComboBox { Width = 195, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboStockStatus = new ComboBox { Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboStockStatus.DisplayMember = nameof(BatchStatusOption.Label);
+        _cboStockStatus.ValueMember = nameof(BatchStatusOption.Value);
+        _cboStockStatus.DataSource = new List<BatchStatusOption>
         {
             new(-1, "(Tất cả lô)"),
             new((int)BatchStatus.Active, "Đang bán (Active)"),
@@ -205,53 +205,53 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         _chkOnlyNearOrExpired = new CheckBox { Text = "Chỉ cận date / hết hạn", AutoSize = true, Margin = new Padding(6, 6, 6, 0) };
 
-        _btnLoadBc01 = new Button { Text = "Xem BC01", Width = 96 };
-        UITheme.StylePrimaryButton(_btnLoadBc01);
-        _btnLoadBc01.Click += (_, _) => LoadBc01Report();
+        _btnLoadStockReport = new Button { Text = "Xem BC01", Width = 96 };
+        UITheme.StylePrimaryButton(_btnLoadStockReport);
+        _btnLoadStockReport.Click += (_, _) => LoadStockReport();
 
-        _btnResetBc01 = new Button { Text = "Đặt lại", Width = 80 };
-        UITheme.StyleSecondaryButton(_btnResetBc01);
-        _btnResetBc01.Click += (_, _) => ResetBc01Filters();
+        _btnResetStockReport = new Button { Text = "Đặt lại", Width = 80 };
+        UITheme.StyleSecondaryButton(_btnResetStockReport);
+        _btnResetStockReport.Click += (_, _) => ResetStockReportFilters();
 
         flow.Controls.Add(new Label { Text = "Ngày mốc:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
-        flow.Controls.Add(_dtpBc01RefDate);
+        flow.Controls.Add(_dtpStockRefDate);
         flow.Controls.Add(new Label { Text = "Cận date (ngày):", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
         flow.Controls.Add(_cboWarningDays);
         flow.Controls.Add(new Label { Text = "Nhóm:", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
-        flow.Controls.Add(_cboBc01Group);
+        flow.Controls.Add(_cboStockGroup);
         flow.Controls.Add(new Label { Text = "Thuốc:", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
-        flow.Controls.Add(_cboBc01Drug);
-        flow.Controls.Add(_cboBc01Status);
+        flow.Controls.Add(_cboStockDrug);
+        flow.Controls.Add(_cboStockStatus);
         flow.Controls.Add(_chkOnlyNearOrExpired);
-        flow.Controls.Add(_btnLoadBc01);
-        flow.Controls.Add(_btnResetBc01);
+        flow.Controls.Add(_btnLoadStockReport);
+        flow.Controls.Add(_btnResetStockReport);
         filterCard.Controls.Add(flow);
 
         var summaryPanel = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4, 6, 4, 4) };
-        _lblBc01Summary = new Label
+        _lblStockSummary = new Label
         {
             Dock = DockStyle.Fill,
             Font = UITheme.BoldFont,
             ForeColor = UITheme.PrimaryDark,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        summaryPanel.Controls.Add(_lblBc01Summary);
+        summaryPanel.Controls.Add(_lblStockSummary);
 
         var gridCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
         UITheme.StyleCardPanel(gridCard);
 
-        _dgvBc01 = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvBc01);
-        ConfigureBc01Columns();
-        _dgvBc01.CellFormatting += OnBc01CellFormatting;
-        gridCard.Controls.Add(_dgvBc01);
+        _dgvStockReport = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvStockReport);
+        ConfigureStockReportColumns();
+        _dgvStockReport.CellFormatting += OnStockReportCellFormatting;
+        gridCard.Controls.Add(_dgvStockReport);
 
         tab.Controls.Add(gridCard);
         tab.Controls.Add(summaryPanel);
         tab.Controls.Add(filterCard);
     }
 
-    private void BuildBc02Tab(TabPage tab)
+    private void BuildProcurementReportTab(TabPage tab)
     {
         var filterCard = new Panel
         {
@@ -269,32 +269,32 @@ public sealed class frm_bc_TonKhoCanDate : Form
             WrapContents = false
         };
 
-        _dtpBc02From = CreateDatePicker(DateTime.Today.AddMonths(-3), 115);
-        _dtpBc02To = CreateDatePicker(DateTime.Today, 115);
-        _cboBc02Supplier = new ComboBox { Width = 240, DropDownStyle = ComboBoxStyle.DropDownList };
+        _dtpProcurementFrom = CreateDatePicker(DateTime.Today.AddMonths(-3), 115);
+        _dtpProcurementTo = CreateDatePicker(DateTime.Today, 115);
+        _cboProcurementSupplier = new ComboBox { Width = 240, DropDownStyle = ComboBoxStyle.DropDownList };
 
-        _btnLoadBc02 = new Button { Text = "Xem BC02", Width = 102 };
-        UITheme.StylePrimaryButton(_btnLoadBc02);
-        _btnLoadBc02.Click += (_, _) => LoadBc02Report();
+        _btnLoadProcurementReport = new Button { Text = "Xem BC02", Width = 102 };
+        UITheme.StylePrimaryButton(_btnLoadProcurementReport);
+        _btnLoadProcurementReport.Click += (_, _) => LoadProcurementReport();
 
         flow.Controls.Add(new Label { Text = "Từ ngày:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
-        flow.Controls.Add(_dtpBc02From);
+        flow.Controls.Add(_dtpProcurementFrom);
         flow.Controls.Add(new Label { Text = "Đến ngày:", AutoSize = true, Margin = new Padding(10, 6, 4, 0) });
-        flow.Controls.Add(_dtpBc02To);
+        flow.Controls.Add(_dtpProcurementTo);
         flow.Controls.Add(new Label { Text = "Nhà cung cấp:", AutoSize = true, Margin = new Padding(10, 6, 4, 0) });
-        flow.Controls.Add(_cboBc02Supplier);
-        flow.Controls.Add(_btnLoadBc02);
+        flow.Controls.Add(_cboProcurementSupplier);
+        flow.Controls.Add(_btnLoadProcurementReport);
         filterCard.Controls.Add(flow);
 
         var summaryPanel = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4, 6, 4, 4) };
-        _lblBc02Summary = new Label
+        _lblProcurementSummary = new Label
         {
             Dock = DockStyle.Fill,
             Font = UITheme.BoldFont,
             ForeColor = UITheme.PrimaryDark,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        summaryPanel.Controls.Add(_lblBc02Summary);
+        summaryPanel.Controls.Add(_lblProcurementSummary);
 
         var split = new SplitContainer
         {
@@ -305,7 +305,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         var topCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
         UITheme.StyleCardPanel(topCard);
-        topCard.Controls.Add(BuildBc02SupplierGrid());
+        topCard.Controls.Add(BuildProcurementSupplierGrid());
         topCard.Controls.Add(new Label
         {
             Text = "TỔNG HỢP NHẬP HÀNG & CÔNG NỢ HIỆN TẠI THEO NHÀ CUNG CẤP",
@@ -317,7 +317,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         var bottomCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
         UITheme.StyleCardPanel(bottomCard);
-        bottomCard.Controls.Add(BuildBc02ImportGrid());
+        bottomCard.Controls.Add(BuildProcurementImportGrid());
         bottomCard.Controls.Add(new Label
         {
             Text = "CHI TIẾT PHIẾU NHẬP TRONG KỲ",
@@ -335,93 +335,93 @@ public sealed class frm_bc_TonKhoCanDate : Form
         tab.Controls.Add(filterCard);
     }
 
-    private DataGridView BuildBc02SupplierGrid()
+    private DataGridView BuildProcurementSupplierGrid()
     {
-        _dgvBc02Suppliers = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvBc02Suppliers);
+        _dgvProcurementSuppliers = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvProcurementSuppliers);
 
-        _dgvBc02Suppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.MaNCC), HeaderText = "Mã NCC", FillWeight = 80 });
-        _dgvBc02Suppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.TenNCC), HeaderText = "Tên nhà cung cấp", FillWeight = 180 });
+        _dgvProcurementSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.SupplierCode), HeaderText = "Mã NCC", FillWeight = 80 });
+        _dgvProcurementSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.SupplierName), HeaderText = "Tên nhà cung cấp", FillWeight = 180 });
 
         var colCount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.CompletedImportsInPeriod), HeaderText = "Số phiếu hoàn thành", FillWeight = 85 };
         UIFormatHelper.ConfigureIntegerColumn(colCount);
-        _dgvBc02Suppliers.Columns.Add(colCount);
+        _dgvProcurementSuppliers.Columns.Add(colCount);
 
         var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.TotalImportAmountInPeriod), HeaderText = "Tổng nhập trong kỳ", FillWeight = 105 };
         UIFormatHelper.ConfigureCurrencyColumn(colTotal);
-        _dgvBc02Suppliers.Columns.Add(colTotal);
+        _dgvProcurementSuppliers.Columns.Add(colTotal);
 
         var colPaid = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.TotalPaidInPeriod), HeaderText = "Đã thanh toán kỳ", FillWeight = 105 };
         UIFormatHelper.ConfigureCurrencyColumn(colPaid);
-        _dgvBc02Suppliers.Columns.Add(colPaid);
+        _dgvProcurementSuppliers.Columns.Add(colPaid);
 
         var colDebt = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierDebtSummary.CurrentDebt), HeaderText = "Công nợ hiện tại", FillWeight = 105 };
         UIFormatHelper.ConfigureCurrencyColumn(colDebt);
-        _dgvBc02Suppliers.Columns.Add(colDebt);
+        _dgvProcurementSuppliers.Columns.Add(colDebt);
 
-        return _dgvBc02Suppliers;
+        return _dgvProcurementSuppliers;
     }
 
-    private DataGridView BuildBc02ImportGrid()
+    private DataGridView BuildProcurementImportGrid()
     {
-        _dgvBc02Imports = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvBc02Imports);
+        _dgvProcurementImports = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvProcurementImports);
 
-        _dgvBc02Imports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.MaPhieuNhap), HeaderText = "Mã phiếu nhập", FillWeight = 95 });
+        _dgvProcurementImports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.ImportReceiptCode), HeaderText = "Mã phiếu nhập", FillWeight = 95 });
 
-        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.NgayLap), HeaderText = "Ngày lập", FillWeight = 80 };
+        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.DocumentDate), HeaderText = "Ngày lập", FillWeight = 80 };
         UIFormatHelper.ConfigureDateColumn(colDate);
-        _dgvBc02Imports.Columns.Add(colDate);
+        _dgvProcurementImports.Columns.Add(colDate);
 
-        _dgvBc02Imports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.MaNCC), HeaderText = "Mã NCC", FillWeight = 75 });
-        _dgvBc02Imports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.TenNCC), HeaderText = "Nhà cung cấp", FillWeight = 155 });
+        _dgvProcurementImports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.SupplierCode), HeaderText = "Mã NCC", FillWeight = 75 });
+        _dgvProcurementImports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.SupplierName), HeaderText = "Nhà cung cấp", FillWeight = 155 });
 
-        var colLines = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.SoDongThuoc), HeaderText = "Số dòng", FillWeight = 60 };
+        var colLines = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.LineCount), HeaderText = "Số dòng", FillWeight = 60 };
         UIFormatHelper.ConfigureIntegerColumn(colLines);
-        _dgvBc02Imports.Columns.Add(colLines);
+        _dgvProcurementImports.Columns.Add(colLines);
 
-        var colAmount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.TongTienNhap), HeaderText = "Tổng tiền nhập", FillWeight = 100 };
+        var colAmount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.TotalImportAmount), HeaderText = "Tổng tiền nhập", FillWeight = 100 };
         UIFormatHelper.ConfigureCurrencyColumn(colAmount);
-        _dgvBc02Imports.Columns.Add(colAmount);
+        _dgvProcurementImports.Columns.Add(colAmount);
 
-        _dgvBc02Imports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 80 });
-        return _dgvBc02Imports;
+        _dgvProcurementImports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.Status), HeaderText = "Trạng thái", FillWeight = 80 });
+        return _dgvProcurementImports;
     }
 
-    private void ConfigureBc01Columns()
+    private void ConfigureStockReportColumns()
     {
-        _dgvBc01.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 72 });
-        _dgvBc01.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 140 });
-        _dgvBc01.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.TenNhom), HeaderText = "Nhóm", FillWeight = 88 });
-        _dgvBc01.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.DonViTinh), HeaderText = "ĐVT", FillWeight = 48 });
-        _dgvBc01.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.SoLo), HeaderText = "Số lô", FillWeight = 82 });
+        _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 72 });
+        _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 140 });
+        _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.GroupName), HeaderText = "Nhóm", FillWeight = 88 });
+        _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.Unit), HeaderText = "ĐVT", FillWeight = 48 });
+        _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.BatchNumber), HeaderText = "Số lô", FillWeight = 82 });
 
-        var colNsx = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.NgaySanXuat), HeaderText = "NSX", FillWeight = 74 };
-        UIFormatHelper.ConfigureDateColumn(colNsx);
-        _dgvBc01.Columns.Add(colNsx);
+        var colManufactureDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.ManufactureDate), HeaderText = "NSX", FillWeight = 74 };
+        UIFormatHelper.ConfigureDateColumn(colManufactureDate);
+        _dgvStockReport.Columns.Add(colManufactureDate);
 
-        var colHsd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.HanSuDung), HeaderText = "HSD", FillWeight = 74 };
-        UIFormatHelper.ConfigureDateColumn(colHsd);
-        _dgvBc01.Columns.Add(colHsd);
+        var colExpiryDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.ExpiryDate), HeaderText = "HSD", FillWeight = 74 };
+        UIFormatHelper.ConfigureDateColumn(colExpiryDate);
+        _dgvStockReport.Columns.Add(colExpiryDate);
 
-        var colDays = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.DaysRemaining), HeaderText = "Còn (ngày)", FillWeight = 62 };
+        var colDays = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.DaysRemaining), HeaderText = "Còn (ngày)", FillWeight = 62 };
         UIFormatHelper.ConfigureIntegerColumn(colDays);
-        _dgvBc01.Columns.Add(colDays);
+        _dgvStockReport.Columns.Add(colDays);
 
-        var colStock = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.SoLuongTon), HeaderText = "Tồn lô", FillWeight = 62 };
+        var colStock = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.QuantityOnHand), HeaderText = "Tồn lô", FillWeight = 62 };
         UIFormatHelper.ConfigureIntegerColumn(colStock);
-        _dgvBc01.Columns.Add(colStock);
+        _dgvStockReport.Columns.Add(colStock);
 
-        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.GiaNhapLichSu), HeaderText = "Giá vốn", FillWeight = 80 };
+        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.HistoricalCostPrice), HeaderText = "Giá vốn", FillWeight = 80 };
         UIFormatHelper.ConfigureCurrencyColumn(colPrice);
-        _dgvBc01.Columns.Add(colPrice);
+        _dgvStockReport.Columns.Add(colPrice);
 
-        var colVal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.StockValue), HeaderText = "Giá trị tồn", FillWeight = 95 };
+        var colVal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.StockValue), HeaderText = "Giá trị tồn", FillWeight = 95 };
         UIFormatHelper.ConfigureCurrencyColumn(colVal);
-        _dgvBc01.Columns.Add(colVal);
+        _dgvStockReport.Columns.Add(colVal);
 
-        _dgvBc01.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 70 });
-        _dgvBc01.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(Bc01GridRow.CanhBao), HeaderText = "Cảnh báo", FillWeight = 95 });
+        _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 70 });
+        _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.WarningText), HeaderText = "Cảnh báo", FillWeight = 95 });
     }
 
     private static DateTimePicker CreateDatePicker(DateTime initialValue, int width)
@@ -440,22 +440,22 @@ public sealed class frm_bc_TonKhoCanDate : Form
         try
         {
             var groupOptions = new List<IdNameOption> { new(0, "(Tất cả nhóm)") };
-            groupOptions.AddRange(_catalogService.GetAllGroups(includeInactive: true).Select(g => new IdNameOption(g.Id, g.TenNhom)));
-            _cboBc01Group.DisplayMember = nameof(IdNameOption.Name);
-            _cboBc01Group.ValueMember = nameof(IdNameOption.Id);
-            _cboBc01Group.DataSource = groupOptions;
+            groupOptions.AddRange(_catalogService.GetAllGroups(includeInactive: true).Select(g => new IdNameOption(g.Id, g.GroupName)));
+            _cboStockGroup.DisplayMember = nameof(IdNameOption.Name);
+            _cboStockGroup.ValueMember = nameof(IdNameOption.Id);
+            _cboStockGroup.DataSource = groupOptions;
 
             var drugOptions = new List<IdNameOption> { new(0, "(Tất cả thuốc)") };
-            drugOptions.AddRange(_catalogService.SearchDrugs(includeInactive: true).Select(d => new IdNameOption(d.ThuocId, $"{d.MaThuoc} - {d.TenThuoc}")));
-            _cboBc01Drug.DisplayMember = nameof(IdNameOption.Name);
-            _cboBc01Drug.ValueMember = nameof(IdNameOption.Id);
-            _cboBc01Drug.DataSource = drugOptions;
+            drugOptions.AddRange(_catalogService.SearchDrugs(includeInactive: true).Select(d => new IdNameOption(d.DrugId, $"{d.DrugCode} - {d.DrugName}")));
+            _cboStockDrug.DisplayMember = nameof(IdNameOption.Name);
+            _cboStockDrug.ValueMember = nameof(IdNameOption.Id);
+            _cboStockDrug.DataSource = drugOptions;
 
             var supplierOptions = new List<IdNameOption> { new(0, "(Tất cả nhà cung cấp)") };
-            supplierOptions.AddRange(_catalogService.GetSuppliers(includeInactive: true).Select(s => new IdNameOption(s.Id, $"{s.MaNCC} - {s.TenNCC}")));
-            _cboBc02Supplier.DisplayMember = nameof(IdNameOption.Name);
-            _cboBc02Supplier.ValueMember = nameof(IdNameOption.Id);
-            _cboBc02Supplier.DataSource = supplierOptions;
+            supplierOptions.AddRange(_catalogService.GetSuppliers(includeInactive: true).Select(s => new IdNameOption(s.Id, $"{s.SupplierCode} - {s.SupplierName}")));
+            _cboProcurementSupplier.DisplayMember = nameof(IdNameOption.Name);
+            _cboProcurementSupplier.ValueMember = nameof(IdNameOption.Id);
+            _cboProcurementSupplier.DataSource = supplierOptions;
         }
         catch (PharmacyDomainException ex)
         {
@@ -472,24 +472,24 @@ public sealed class frm_bc_TonKhoCanDate : Form
         _btnExport.Enabled = formats.Count > 0;
     }
 
-    private void LoadBc01Report()
+    private void LoadStockReport()
     {
         try
         {
             int warningDays = _cboWarningDays.SelectedItem is int days ? days : 30;
-            int? nhomId = _cboBc01Group.SelectedValue is int gid && gid > 0 ? gid : null;
-            int? thuocId = _cboBc01Drug.SelectedValue is int tid && tid > 0 ? tid : null;
-            BatchStatus? status = _cboBc01Status.SelectedValue is int st && st >= 0 ? (BatchStatus)st : null;
+            int? drugGroupId = _cboStockGroup.SelectedValue is int gid && gid > 0 ? gid : null;
+            int? drugId = _cboStockDrug.SelectedValue is int tid && tid > 0 ? tid : null;
+            BatchStatus? status = _cboStockStatus.SelectedValue is int st && st >= 0 ? (BatchStatus)st : null;
 
             StockExpiryReportResult result = _reportService.GetStockAndNearExpiryReport(
-                referenceDate: _dtpBc01RefDate.Value.Date,
+                referenceDate: _dtpStockRefDate.Value.Date,
                 warningDays: warningDays,
-                thuocId: thuocId,
-                nhomThuocId: nhomId,
-                trangThai: status,
+                drugId: drugId,
+                drugGroupId: drugGroupId,
+                status: status,
                 onlyNearExpiryOrExpired: _chkOnlyNearOrExpired.Checked);
 
-            _lastBc01Result = result;
+            _lastStockReport = result;
 
             var gridRows = result.Items.Select(item =>
             {
@@ -499,26 +499,26 @@ public sealed class frm_bc_TonKhoCanDate : Form
                         ? $"Cận date (≤ {result.WarningDays}n)"
                         : "Bình thường";
 
-                return new Bc01GridRow(
-                    item.Row.MaThuoc,
-                    item.Row.TenThuoc,
-                    item.Row.TenNhom,
-                    item.Row.DonViTinh,
-                    item.Row.SoLo,
-                    item.Row.NgaySanXuat,
-                    item.Row.HanSuDung,
+                return new StockExpiryGridRow(
+                    item.Row.DrugCode,
+                    item.Row.DrugName,
+                    item.Row.GroupName,
+                    item.Row.Unit,
+                    item.Row.BatchNumber,
+                    item.Row.ManufactureDate,
+                    item.Row.ExpiryDate,
                     item.DaysRemaining,
-                    item.Row.SoLuongTon,
-                    item.Row.GiaNhapLichSu,
+                    item.Row.QuantityOnHand,
+                    item.Row.HistoricalCostPrice,
                     item.StockValue,
-                    item.Row.TrangThai.ToString(),
+                    item.Row.Status.ToString(),
                     warningText,
                     item.IsExpired,
                     item.IsNearExpiry);
             }).ToList();
 
-            _dgvBc01.DataSource = new BindingList<Bc01GridRow>(gridRows);
-            _lblBc01Summary.Text =
+            _dgvStockReport.DataSource = new BindingList<StockExpiryGridRow>(gridRows);
+            _lblStockSummary.Text =
                 $"Tổng số lô: {UIFormatHelper.FormatNumber(result.TotalBatches)} | " +
                 $"Lô cận date: {UIFormatHelper.FormatNumber(result.NearExpiryBatchCount)} | " +
                 $"Lô hết hạn còn tồn: {UIFormatHelper.FormatNumber(result.ExpiredBatchCount)} | " +
@@ -531,50 +531,50 @@ public sealed class frm_bc_TonKhoCanDate : Form
         }
     }
 
-    private void ResetBc01Filters()
+    private void ResetStockReportFilters()
     {
-        _dtpBc01RefDate.Value = DateTime.Today;
+        _dtpStockRefDate.Value = DateTime.Today;
         _cboWarningDays.SelectedIndex = 0;
-        if (_cboBc01Group.Items.Count > 0)
+        if (_cboStockGroup.Items.Count > 0)
         {
-            _cboBc01Group.SelectedIndex = 0;
+            _cboStockGroup.SelectedIndex = 0;
         }
 
-        if (_cboBc01Drug.Items.Count > 0)
+        if (_cboStockDrug.Items.Count > 0)
         {
-            _cboBc01Drug.SelectedIndex = 0;
+            _cboStockDrug.SelectedIndex = 0;
         }
 
-        _cboBc01Status.SelectedIndex = 0;
+        _cboStockStatus.SelectedIndex = 0;
         _chkOnlyNearOrExpired.Checked = false;
-        LoadBc01Report();
+        LoadStockReport();
     }
 
-    private void LoadBc02Report()
+    private void LoadProcurementReport()
     {
-        _errorProvider.SetError(_dtpBc02To, string.Empty);
+        _errorProvider.SetError(_dtpProcurementTo, string.Empty);
 
-        DateTime fromDate = _dtpBc02From.Value.Date;
-        DateTime toDate = _dtpBc02To.Value.Date;
+        DateTime fromDate = _dtpProcurementFrom.Value.Date;
+        DateTime toDate = _dtpProcurementTo.Value.Date;
         if (toDate < fromDate)
         {
-            _errorProvider.SetError(_dtpBc02To, "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
+            _errorProvider.SetError(_dtpProcurementTo, "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
             return;
         }
 
         try
         {
-            int? supplierId = _cboBc02Supplier.SelectedValue is int sid && sid > 0 ? sid : null;
+            int? supplierId = _cboProcurementSupplier.SelectedValue is int sid && sid > 0 ? sid : null;
             ProcurementDebtReportResult result = _reportService.GetProcurementAndDebtReport(
                 fromDate: fromDate,
                 toDate: toDate.AddDays(1).AddSeconds(-1),
-                nhaCungCapId: supplierId);
+                supplierId: supplierId);
 
-            _lastBc02Result = result;
-            _dgvBc02Suppliers.DataSource = new BindingList<SupplierDebtSummary>([.. result.SupplierSummaries]);
-            _dgvBc02Imports.DataSource = new BindingList<SupplierProcurementReportRow>([.. result.ImportRows]);
+            _lastProcurementReport = result;
+            _dgvProcurementSuppliers.DataSource = new BindingList<SupplierDebtSummary>([.. result.SupplierSummaries]);
+            _dgvProcurementImports.DataSource = new BindingList<SupplierProcurementReportRow>([.. result.ImportRows]);
 
-            _lblBc02Summary.Text =
+            _lblProcurementSummary.Text =
                 $"Phiếu nhập hoàn thành: {UIFormatHelper.FormatNumber(result.TotalCompletedImports)} | " +
                 $"Tổng tiền nhập kỳ: {UIFormatHelper.FormatCurrency(result.TotalImportAmount)} | " +
                 $"Đã thanh toán kỳ: {UIFormatHelper.FormatCurrency(result.TotalDebtPaidInPeriod)} | " +
@@ -594,23 +594,23 @@ public sealed class frm_bc_TonKhoCanDate : Form
             return;
         }
 
-        bool isBc01 = _tabControl.SelectedIndex == 0;
-        if (isBc01 && _lastBc01Result is null)
+        bool isStockTab = _tabControl.SelectedIndex == 0;
+        if (isStockTab && _lastStockReport is null)
         {
-            LoadBc01Report();
+            LoadStockReport();
         }
-        else if (!isBc01 && _lastBc02Result is null)
+        else if (!isStockTab && _lastProcurementReport is null)
         {
-            LoadBc02Report();
+            LoadProcurementReport();
         }
 
-        ReportExportRequest? request = isBc01 ? BuildBc01ExportRequest() : BuildBc02ExportRequest();
+        ReportExportRequest? request = isStockTab ? BuildStockExportRequest() : BuildProcurementExportRequest();
         if (request is null)
         {
             return;
         }
 
-        string defaultPrefix = isBc01 ? "BC01_TonKho_CanDate" : "BC02_NhapHang_CongNoNCC";
+        string defaultPrefix = isStockTab ? "BC01_TonKho_CanDate" : "BC02_NhapHang_CongNoNCC";
         using var sfd = new SaveFileDialog
         {
             Title = $"Xuất {request.ReportTitle}",
@@ -653,9 +653,9 @@ public sealed class frm_bc_TonKhoCanDate : Form
         }
     }
 
-    private ReportExportRequest? BuildBc01ExportRequest()
+    private ReportExportRequest? BuildStockExportRequest()
     {
-        if (_lastBc01Result is null)
+        if (_lastStockReport is null)
         {
             return null;
         }
@@ -670,45 +670,45 @@ public sealed class frm_bc_TonKhoCanDate : Form
             "Còn (ngày)", "Tồn lô", "Giá vốn", "Giá trị tồn", "Trạng thái", "Cảnh báo"
         };
 
-        var rows = new List<IReadOnlyList<string>>(_lastBc01Result.Items.Count);
-        foreach (StockBatchReportItem item in _lastBc01Result.Items)
+        var rows = new List<IReadOnlyList<string>>(_lastStockReport.Items.Count);
+        foreach (StockBatchReportItem item in _lastStockReport.Items)
         {
             string warningText = item.IsExpired
                 ? "ĐÃ HẾT HẠN"
                 : item.IsNearExpiry
-                    ? $"Cận date (<= {_lastBc01Result.WarningDays} ngày)"
+                    ? $"Cận date (<= {_lastStockReport.WarningDays} ngày)"
                     : "Bình thường";
 
             rows.Add(
             [
-                item.Row.MaThuoc,
-                item.Row.TenThuoc,
-                item.Row.TenNhom,
-                item.Row.DonViTinh,
-                item.Row.SoLo,
-                UIFormatHelper.FormatDate(item.Row.NgaySanXuat),
-                UIFormatHelper.FormatDate(item.Row.HanSuDung),
+                item.Row.DrugCode,
+                item.Row.DrugName,
+                item.Row.GroupName,
+                item.Row.Unit,
+                item.Row.BatchNumber,
+                UIFormatHelper.FormatDate(item.Row.ManufactureDate),
+                UIFormatHelper.FormatDate(item.Row.ExpiryDate),
                 UIFormatHelper.FormatNumber(item.DaysRemaining),
-                UIFormatHelper.FormatNumber(item.Row.SoLuongTon),
-                UIFormatHelper.FormatCurrencyPlain(item.Row.GiaNhapLichSu),
+                UIFormatHelper.FormatNumber(item.Row.QuantityOnHand),
+                UIFormatHelper.FormatCurrencyPlain(item.Row.HistoricalCostPrice),
                 UIFormatHelper.FormatCurrencyPlain(item.StockValue),
-                item.Row.TrangThai.ToString(),
+                item.Row.Status.ToString(),
                 warningText
             ]);
         }
 
         var totals = new Dictionary<string, string>
         {
-            ["Tổng số lô"] = UIFormatHelper.FormatNumber(_lastBc01Result.TotalBatches),
-            ["Số lô cận date"] = UIFormatHelper.FormatNumber(_lastBc01Result.NearExpiryBatchCount),
-            ["Số lô hết hạn còn tồn"] = UIFormatHelper.FormatNumber(_lastBc01Result.ExpiredBatchCount),
-            ["Tổng đơn vị tồn"] = UIFormatHelper.FormatNumber(_lastBc01Result.TotalUnitsInStock),
-            ["Tổng giá trị tồn vốn"] = UIFormatHelper.FormatCurrency(_lastBc01Result.TotalStockCostValue)
+            ["Tổng số lô"] = UIFormatHelper.FormatNumber(_lastStockReport.TotalBatches),
+            ["Số lô cận date"] = UIFormatHelper.FormatNumber(_lastStockReport.NearExpiryBatchCount),
+            ["Số lô hết hạn còn tồn"] = UIFormatHelper.FormatNumber(_lastStockReport.ExpiredBatchCount),
+            ["Tổng đơn vị tồn"] = UIFormatHelper.FormatNumber(_lastStockReport.TotalUnitsInStock),
+            ["Tổng giá trị tồn vốn"] = UIFormatHelper.FormatCurrency(_lastStockReport.TotalStockCostValue)
         };
 
         return new ReportExportRequest(
             ReportTitle: "BÁO CÁO TỒN KHO THEO LÔ & CẢNH BÁO CẬN DATE (BC01)",
-            Subtitle: $"Ngày mốc: {UIFormatHelper.FormatDate(_lastBc01Result.ReferenceDate)} | Ngưỡng cận date: {_lastBc01Result.WarningDays} ngày",
+            Subtitle: $"Ngày mốc: {UIFormatHelper.FormatDate(_lastStockReport.ReferenceDate)} | Ngưỡng cận date: {_lastStockReport.WarningDays} ngày",
             GeneratedAt: DateTime.Now,
             GeneratedBy: userDisplay,
             Headers: headers,
@@ -716,9 +716,9 @@ public sealed class frm_bc_TonKhoCanDate : Form
             SummaryTotals: totals);
     }
 
-    private ReportExportRequest? BuildBc02ExportRequest()
+    private ReportExportRequest? BuildProcurementExportRequest()
     {
-        if (_lastBc02Result is null)
+        if (_lastProcurementReport is null)
         {
             return null;
         }
@@ -732,13 +732,13 @@ public sealed class frm_bc_TonKhoCanDate : Form
             "Mã NCC", "Tên nhà cung cấp", "Phiếu hoàn thành", "Tổng nhập trong kỳ (VNĐ)", "Đã thanh toán kỳ (VNĐ)", "Công nợ hiện tại (VNĐ)"
         };
 
-        var rows = new List<IReadOnlyList<string>>(_lastBc02Result.SupplierSummaries.Count);
-        foreach (SupplierDebtSummary s in _lastBc02Result.SupplierSummaries)
+        var rows = new List<IReadOnlyList<string>>(_lastProcurementReport.SupplierSummaries.Count);
+        foreach (SupplierDebtSummary s in _lastProcurementReport.SupplierSummaries)
         {
             rows.Add(
             [
-                s.MaNCC,
-                s.TenNCC,
+                s.SupplierCode,
+                s.SupplierName,
                 UIFormatHelper.FormatNumber(s.CompletedImportsInPeriod),
                 UIFormatHelper.FormatCurrencyPlain(s.TotalImportAmountInPeriod),
                 UIFormatHelper.FormatCurrencyPlain(s.TotalPaidInPeriod),
@@ -748,15 +748,15 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         var totals = new Dictionary<string, string>
         {
-            ["Tổng số phiếu hoàn thành"] = UIFormatHelper.FormatNumber(_lastBc02Result.TotalCompletedImports),
-            ["Tổng tiền nhập trong kỳ"] = UIFormatHelper.FormatCurrency(_lastBc02Result.TotalImportAmount),
-            ["Tổng đã thanh toán trong kỳ"] = UIFormatHelper.FormatCurrency(_lastBc02Result.TotalDebtPaidInPeriod),
-            ["Tổng công nợ NCC hiện tại"] = UIFormatHelper.FormatCurrency(_lastBc02Result.TotalOutstandingDebt)
+            ["Tổng số phiếu hoàn thành"] = UIFormatHelper.FormatNumber(_lastProcurementReport.TotalCompletedImports),
+            ["Tổng tiền nhập trong kỳ"] = UIFormatHelper.FormatCurrency(_lastProcurementReport.TotalImportAmount),
+            ["Tổng đã thanh toán trong kỳ"] = UIFormatHelper.FormatCurrency(_lastProcurementReport.TotalDebtPaidInPeriod),
+            ["Tổng công nợ NCC hiện tại"] = UIFormatHelper.FormatCurrency(_lastProcurementReport.TotalOutstandingDebt)
         };
 
         return new ReportExportRequest(
             ReportTitle: "BÁO CÁO NHẬP HÀNG THEO KỲ & CÔNG NỢ NHÀ CUNG CẤP (BC02)",
-            Subtitle: $"Từ {UIFormatHelper.FormatDate(_lastBc02Result.FromDate)} đến {UIFormatHelper.FormatDate(_lastBc02Result.ToDate)}",
+            Subtitle: $"Từ {UIFormatHelper.FormatDate(_lastProcurementReport.FromDate)} đến {UIFormatHelper.FormatDate(_lastProcurementReport.ToDate)}",
             GeneratedAt: DateTime.Now,
             GeneratedBy: userDisplay,
             Headers: headers,
@@ -764,19 +764,19 @@ public sealed class frm_bc_TonKhoCanDate : Form
             SummaryTotals: totals);
     }
 
-    private void OnBc01CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    private void OnStockReportCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
     {
-        if (e.RowIndex < 0 || e.RowIndex >= _dgvBc01.Rows.Count)
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvStockReport.Rows.Count)
         {
             return;
         }
 
-        if (_dgvBc01.Rows[e.RowIndex].DataBoundItem is not Bc01GridRow row || e.CellStyle is null)
+        if (_dgvStockReport.Rows[e.RowIndex].DataBoundItem is not StockExpiryGridRow row || e.CellStyle is null)
         {
             return;
         }
 
-        if (row.IsExpired && row.SoLuongTon > 0)
+        if (row.IsExpired && row.QuantityOnHand > 0)
         {
             e.CellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
         }

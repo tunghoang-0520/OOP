@@ -20,16 +20,16 @@ public sealed class frm_nv_ThanhToanCongNo : Form
 
     private sealed record PaymentGridRow(
         int Id,
-        string MaPhieuChi,
-        DateTime NgayThanhToan,
-        int NhaCungCapId,
-        string NhaCungCap,
-        decimal SoTienThanhToan,
-        string PhuongThuc,
-        string SoThamChieu,
-        DocumentStatus TrangThaiValue,
-        string TrangThai,
-        string GhiChu);
+        string PaymentCode,
+        DateTime PaymentDate,
+        int SupplierId,
+        string SupplierDisplay,
+        decimal PaymentAmount,
+        string PaymentMethodText,
+        string ReferenceNumber,
+        DocumentStatus Status,
+        string StatusText,
+        string Notes);
 
     private readonly SupplierDebtPaymentService _paymentService;
     private readonly CatalogService _catalogService;
@@ -45,15 +45,15 @@ public sealed class frm_nv_ThanhToanCongNo : Form
     private Label _lblSummary = null!;
     private DataGridView _dgvPayments = null!;
 
-    private TextBox _txtMaPhieuChi = null!;
+    private TextBox _txtPaymentCode = null!;
     private DateTimePicker _dtpPaymentDate = null!;
     private ComboBox _cboSupplier = null!;
     private TextBox _txtCurrentDebt = null!;
-    private TextBox _txtAmount = null!;
+    private TextBox _txtPaymentAmount = null!;
     private Button _btnPayFull = null!;
     private ComboBox _cboPaymentMethod = null!;
-    private TextBox _txtReferenceNo = null!;
-    private TextBox _txtNote = null!;
+    private TextBox _txtReferenceNumber = null!;
+    private TextBox _txtNotes = null!;
     private Label _lblSelectedStatus = null!;
     private Button _btnNew = null!;
     private Button _btnSubmitPayment = null!;
@@ -203,7 +203,7 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         formTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
         formTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _txtMaPhieuChi = new TextBox { Dock = DockStyle.Fill };
+        _txtPaymentCode = new TextBox { Dock = DockStyle.Fill };
         _dtpPaymentDate = CreateDatePicker(DateTime.Now, 180);
         _dtpPaymentDate.Dock = DockStyle.Fill;
 
@@ -221,12 +221,12 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         };
 
         var amountPanel = new Panel { Dock = DockStyle.Fill, Height = 30 };
-        _txtAmount = new TextBox { Dock = DockStyle.Fill, TextAlign = HorizontalAlignment.Right, PlaceholderText = "Nhập số tiền chi (VNĐ)..." };
+        _txtPaymentAmount = new TextBox { Dock = DockStyle.Fill, TextAlign = HorizontalAlignment.Right, PlaceholderText = "Nhập số tiền chi (VNĐ)..." };
         _btnPayFull = new Button { Text = "Trả hết", Dock = DockStyle.Right, Width = 72 };
         UITheme.StyleSecondaryButton(_btnPayFull);
         _btnPayFull.Height = 28;
         _btnPayFull.Click += (_, _) => FillFullDebt();
-        amountPanel.Controls.Add(_txtAmount);
+        amountPanel.Controls.Add(_txtPaymentAmount);
         amountPanel.Controls.Add(_btnPayFull);
 
         _cboPaymentMethod = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -239,8 +239,8 @@ public sealed class frm_nv_ThanhToanCongNo : Form
             new(PaymentMethod.Card, "Thẻ / Ủy nhiệm chi")
         };
 
-        _txtReferenceNo = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Số UNC / Phiếu chi..." };
-        _txtNote = new TextBox { Dock = DockStyle.Fill, Multiline = true, Height = 54, ScrollBars = ScrollBars.Vertical };
+        _txtReferenceNumber = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Số UNC / Phiếu chi..." };
+        _txtNotes = new TextBox { Dock = DockStyle.Fill, Multiline = true, Height = 54, ScrollBars = ScrollBars.Vertical };
         _lblSelectedStatus = new Label
         {
             Dock = DockStyle.Fill,
@@ -249,14 +249,14 @@ public sealed class frm_nv_ThanhToanCongNo : Form
             TextAlign = ContentAlignment.MiddleLeft
         };
 
-        AddFormRow(formTable, 0, "Mã phiếu chi (*):", _txtMaPhieuChi);
+        AddFormRow(formTable, 0, "Mã phiếu chi (*):", _txtPaymentCode);
         AddFormRow(formTable, 1, "Ngày chi (*):", _dtpPaymentDate);
         AddFormRow(formTable, 2, "Nhà cung cấp (*):", _cboSupplier);
         AddFormRow(formTable, 3, "Công nợ hiện tại:", _txtCurrentDebt);
         AddFormRow(formTable, 4, "Số tiền trả (*):", amountPanel);
         AddFormRow(formTable, 5, "Phương thức (*):", _cboPaymentMethod);
-        AddFormRow(formTable, 6, "Số tham chiếu:", _txtReferenceNo);
-        AddFormRow(formTable, 7, "Ghi chú:", _txtNote);
+        AddFormRow(formTable, 6, "Số tham chiếu:", _txtReferenceNumber);
+        AddFormRow(formTable, 7, "Ghi chú:", _txtNotes);
         AddFormRow(formTable, 8, "Trạng thái:", _lblSelectedStatus);
 
         var buttonBar = new FlowLayoutPanel
@@ -291,21 +291,21 @@ public sealed class frm_nv_ThanhToanCongNo : Form
 
     private void ConfigureColumns()
     {
-        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.MaPhieuChi), HeaderText = "Mã phiếu chi", FillWeight = 95 });
+        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.PaymentCode), HeaderText = "Mã phiếu chi", FillWeight = 95 });
 
-        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.NgayThanhToan), HeaderText = "Ngày chi", FillWeight = 95 };
+        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.PaymentDate), HeaderText = "Ngày chi", FillWeight = 95 };
         UIFormatHelper.ConfigureDateTimeColumn(colDate);
         _dgvPayments.Columns.Add(colDate);
 
-        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.NhaCungCap), HeaderText = "Nhà cung cấp", FillWeight = 165 });
+        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.SupplierDisplay), HeaderText = "Nhà cung cấp", FillWeight = 165 });
 
-        var colAmount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.SoTienThanhToan), HeaderText = "Số tiền chi", FillWeight = 105 };
+        var colAmount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.PaymentAmount), HeaderText = "Số tiền chi", FillWeight = 105 };
         UIFormatHelper.ConfigureCurrencyColumn(colAmount);
         _dgvPayments.Columns.Add(colAmount);
 
-        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.PhuongThuc), HeaderText = "Phương thức", FillWeight = 90 });
-        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.SoThamChieu), HeaderText = "Tham chiếu", FillWeight = 90 });
-        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 80 });
+        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.PaymentMethodText), HeaderText = "Phương thức", FillWeight = 90 });
+        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.ReferenceNumber), HeaderText = "Tham chiếu", FillWeight = 90 });
+        _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 80 });
     }
 
     private void ApplyRolePermissions()
@@ -326,7 +326,7 @@ public sealed class frm_nv_ThanhToanCongNo : Form
             _suppliersById = allSuppliers.ToDictionary(s => s.Id);
 
             var filterOptions = new List<SupplierOption> { new(0, "(Tất cả nhà cung cấp)", 0m) };
-            filterOptions.AddRange(allSuppliers.Select(s => new SupplierOption(s.Id, $"{s.MaNCC} - {s.TenNCC}", s.CongNoHienTai)));
+            filterOptions.AddRange(allSuppliers.Select(s => new SupplierOption(s.Id, $"{s.SupplierCode} - {s.SupplierName}", s.CurrentDebt)));
 
             int? currentFilterId = _cboFilterSupplier.SelectedValue as int?;
             _cboFilterSupplier.DisplayMember = nameof(SupplierOption.DisplayName);
@@ -339,7 +339,7 @@ public sealed class frm_nv_ThanhToanCongNo : Form
 
             var activeOptions = allSuppliers
                 .Where(s => s.IsActive)
-                .Select(s => new SupplierOption(s.Id, $"{s.MaNCC} - {s.TenNCC} (Nợ: {UIFormatHelper.FormatCurrencyPlain(s.CongNoHienTai)})", s.CongNoHienTai))
+                .Select(s => new SupplierOption(s.Id, $"{s.SupplierCode} - {s.SupplierName} (Nợ: {UIFormatHelper.FormatCurrencyPlain(s.CurrentDebt)})", s.CurrentDebt))
                 .ToList();
 
             int? selectedSupplierId = _cboSupplier.SelectedValue as int?;
@@ -379,36 +379,36 @@ public sealed class frm_nv_ThanhToanCongNo : Form
             IReadOnlyList<PhieuThanhToanCongNo> payments = _paymentService.GetPayments(
                 fromDate: fromDate,
                 toDate: toDate.AddDays(1).AddSeconds(-1),
-                nhaCungCapId: supplierId,
-                trangThai: status);
+                supplierId: supplierId,
+                status: status);
 
             var rows = payments.Select(p =>
             {
-                string supplierName = _suppliersById.TryGetValue(p.NhaCungCapId, out NhaCungCap? ncc)
-                    ? $"{ncc.MaNCC} - {ncc.TenNCC}"
-                    : $"NCC #{p.NhaCungCapId}";
+                string supplierName = _suppliersById.TryGetValue(p.SupplierId, out NhaCungCap? supplier)
+                    ? $"{supplier.SupplierCode} - {supplier.SupplierName}"
+                    : $"NCC #{p.SupplierId}";
 
                 return new PaymentGridRow(
                     p.Id,
-                    p.MaPhieuChi,
-                    p.NgayThanhToan,
-                    p.NhaCungCapId,
+                    p.PaymentCode,
+                    p.PaymentDate,
+                    p.SupplierId,
                     supplierName,
-                    p.SoTienThanhToan,
-                    FormatPaymentMethod(p.PhuongThucThanhToan),
-                    p.SoThamChieu ?? string.Empty,
-                    p.TrangThai,
-                    p.TrangThai.ToString(),
-                    p.GhiChu ?? string.Empty);
+                    p.PaymentAmount,
+                    FormatPaymentMethod(p.PaymentMethod),
+                    p.ReferenceNumber ?? string.Empty,
+                    p.Status,
+                    p.Status.ToString(),
+                    p.Notes ?? string.Empty);
             }).ToList();
 
             _dgvPayments.DataSource = new BindingList<PaymentGridRow>(rows);
 
-            int completedCount = rows.Count(r => r.TrangThaiValue == DocumentStatus.Completed);
+            int completedCount = rows.Count(r => r.Status == DocumentStatus.Completed);
             decimal totalCompleted = rows
-                .Where(r => r.TrangThaiValue == DocumentStatus.Completed)
-                .Sum(r => r.SoTienThanhToan);
-            decimal totalDebtRemaining = _suppliersById.Values.Sum(s => s.CongNoHienTai);
+                .Where(r => r.Status == DocumentStatus.Completed)
+                .Sum(r => r.PaymentAmount);
+            decimal totalDebtRemaining = _suppliersById.Values.Sum(s => s.CurrentDebt);
 
             _lblSummary.Text =
                 $"Số phiếu chi hoàn tất: {UIFormatHelper.FormatNumber(completedCount)} | " +
@@ -429,19 +429,19 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         }
 
         _selectedPaymentId = row.Id;
-        _selectedStatus = row.TrangThaiValue;
+        _selectedStatus = row.Status;
 
-        _txtMaPhieuChi.Text = row.MaPhieuChi;
-        _dtpPaymentDate.Value = row.NgayThanhToan;
-        _cboSupplier.SelectedValue = row.NhaCungCapId;
-        _txtAmount.Text = UIFormatHelper.FormatCurrencyPlain(row.SoTienThanhToan);
-        _txtReferenceNo.Text = row.SoThamChieu;
-        _txtNote.Text = row.GhiChu;
-        _lblSelectedStatus.Text = row.TrangThai;
+        _txtPaymentCode.Text = row.PaymentCode;
+        _dtpPaymentDate.Value = row.PaymentDate;
+        _cboSupplier.SelectedValue = row.SupplierId;
+        _txtPaymentAmount.Text = UIFormatHelper.FormatCurrencyPlain(row.PaymentAmount);
+        _txtReferenceNumber.Text = row.ReferenceNumber;
+        _txtNotes.Text = row.Notes;
+        _lblSelectedStatus.Text = row.StatusText;
 
-        _txtMaPhieuChi.ReadOnly = true;
+        _txtPaymentCode.ReadOnly = true;
         _btnSubmitPayment.Enabled = false;
-        _btnCancelPayment.Enabled = _userContext.Role == UserRole.Admin && row.TrangThaiValue == DocumentStatus.Completed;
+        _btnCancelPayment.Enabled = _userContext.Role == UserRole.Admin && row.Status == DocumentStatus.Completed;
     }
 
     private void PrepareNewPayment()
@@ -450,12 +450,12 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         _selectedPaymentId = null;
         _selectedStatus = DocumentStatus.Draft;
 
-        _txtMaPhieuChi.ReadOnly = false;
-        _txtMaPhieuChi.Text = $"PCN-{DateTime.Now:yyyyMMdd-HHmmss}";
+        _txtPaymentCode.ReadOnly = false;
+        _txtPaymentCode.Text = $"PCN-{DateTime.Now:yyyyMMdd-HHmmss}";
         _dtpPaymentDate.Value = DateTime.Now;
-        _txtAmount.Text = string.Empty;
-        _txtReferenceNo.Text = string.Empty;
-        _txtNote.Text = string.Empty;
+        _txtPaymentAmount.Text = string.Empty;
+        _txtReferenceNumber.Text = string.Empty;
+        _txtNotes.Text = string.Empty;
         _lblSelectedStatus.Text = "Phiếu mới (Chưa xác nhận)";
 
         bool canPay = _userContext.Role is UserRole.Admin or UserRole.WarehouseManager;
@@ -480,7 +480,7 @@ public sealed class frm_nv_ThanhToanCongNo : Form
     {
         if (_cboSupplier.SelectedItem is SupplierOption opt && opt.CurrentDebt > 0m)
         {
-            _txtAmount.Text = UIFormatHelper.FormatCurrencyPlain(opt.CurrentDebt);
+            _txtPaymentAmount.Text = UIFormatHelper.FormatCurrencyPlain(opt.CurrentDebt);
         }
     }
 
@@ -494,9 +494,9 @@ public sealed class frm_nv_ThanhToanCongNo : Form
 
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        bool validCode = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaPhieuChi, "Mã phiếu chi");
+        bool validCode = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtPaymentCode, "Mã phiếu chi");
         bool validSupplier = FormValidationHelper.RequireComboSelected(_errorProvider, _cboSupplier, "Nhà cung cấp");
-        bool validAmount = FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtAmount, "Số tiền thanh toán", out decimal amount);
+        bool validAmount = FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtPaymentAmount, "Số tiền thanh toán", out decimal amount);
 
         if (!validCode || !validSupplier || !validAmount)
         {
@@ -511,7 +511,7 @@ public sealed class frm_nv_ThanhToanCongNo : Form
 
         if (amount > supplier.CurrentDebt)
         {
-            _errorProvider.SetError(_txtAmount, $"Số tiền chi không được vượt công nợ hiện tại ({UIFormatHelper.FormatCurrency(supplier.CurrentDebt)}).");
+            _errorProvider.SetError(_txtPaymentAmount, $"Số tiền chi không được vượt công nợ hiện tại ({UIFormatHelper.FormatCurrency(supplier.CurrentDebt)}).");
             return;
         }
 
@@ -522,16 +522,16 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         try
         {
             PhieuThanhToanCongNo created = _paymentService.PaySupplierDebt(
-                maPhieuChi: _txtMaPhieuChi.Text.Trim(),
-                nhaCungCapId: supplier.Id,
-                soTienThanhToan: amount,
-                phuongThucThanhToan: method,
-                soThamChieu: _txtReferenceNo.Text,
-                ghiChu: _txtNote.Text,
+                paymentCode: _txtPaymentCode.Text.Trim(),
+                supplierId: supplier.Id,
+                paymentAmount: amount,
+                paymentMethod: method,
+                referenceNumber: _txtReferenceNumber.Text,
+                notes: _txtNotes.Text,
                 paymentDate: _dtpPaymentDate.Value);
 
             MessageBox.Show(
-                $"Đã lập phiếu chi {created.MaPhieuChi} thanh toán {UIFormatHelper.FormatCurrency(created.SoTienThanhToan)} thành công.",
+                $"Đã lập phiếu chi {created.PaymentCode} thanh toán {UIFormatHelper.FormatCurrency(created.PaymentAmount)} thành công.",
                 "Thanh toán công nợ NCC",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -553,9 +553,9 @@ public sealed class frm_nv_ThanhToanCongNo : Form
             return;
         }
 
-        string reason = string.IsNullOrWhiteSpace(_txtNote.Text)
+        string reason = string.IsNullOrWhiteSpace(_txtNotes.Text)
             ? "Hủy phiếu chi công nợ do sai sót chứng từ"
-            : _txtNote.Text.Trim();
+            : _txtNotes.Text.Trim();
 
         DialogResult confirm = MessageBox.Show(
             "Xác nhận hủy phiếu thanh toán công nợ này (trong hạn 24h) và hoàn lại dư nợ cho Nhà cung cấp?",
@@ -572,7 +572,7 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         {
             PhieuThanhToanCongNo cancelled = _paymentService.CancelPayment(_selectedPaymentId.Value, reason);
             MessageBox.Show(
-                $"Đã hủy phiếu {cancelled.MaPhieuChi} và hoàn lại {UIFormatHelper.FormatCurrency(cancelled.SoTienThanhToan)} vào công nợ NCC.",
+                $"Đã hủy phiếu {cancelled.PaymentCode} và hoàn lại {UIFormatHelper.FormatCurrency(cancelled.PaymentAmount)} vào công nợ NCC.",
                 "Hủy phiếu chi thành công",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);

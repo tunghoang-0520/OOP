@@ -14,7 +14,7 @@ public sealed class ValidationDomainException : PharmacyDomainException
 }
 
 /// <summary>
-/// Lỗi vi phạm quy tắc nghiệp vụ chung (BR01–BR10).
+/// Lỗi vi phạm quy tắc nghiệp vụ chung (BR01–BR15).
 /// </summary>
 public sealed class BusinessRuleException : PharmacyDomainException
 {
@@ -45,16 +45,16 @@ public sealed class InvalidStateTransitionException : PharmacyDomainException
 /// </summary>
 public sealed class InsufficientStockException : PharmacyDomainException
 {
-    public int ThuocId { get; }
+    public int DrugId { get; }
     public int RequestedQuantity { get; }
     public int AvailableQuantity { get; }
 
-    public InsufficientStockException(int thuocId, int requestedQuantity, int availableQuantity, string? message = null)
+    public InsufficientStockException(int drugId, int requestedQuantity, int availableQuantity, string? message = null)
         : base(
             "INSUFFICIENT_STOCK",
-            message ?? $"Thuốc mã #{thuocId} không đủ tồn kho khả dụng (yêu cầu: {requestedQuantity}, khả dụng: {availableQuantity}).")
+            message ?? $"Thuốc mã #{drugId} không đủ tồn kho khả dụng (yêu cầu: {requestedQuantity}, khả dụng: {availableQuantity}).")
     {
-        ThuocId = thuocId;
+        DrugId = drugId;
         RequestedQuantity = requestedQuantity;
         AvailableQuantity = availableQuantity;
     }
@@ -65,16 +65,16 @@ public sealed class InsufficientStockException : PharmacyDomainException
 /// </summary>
 public sealed class AllergyConflictException : PharmacyDomainException
 {
-    public int KhachHangId { get; }
-    public string HoatChat { get; }
+    public int CustomerId { get; }
+    public string ActiveIngredient { get; }
 
-    public AllergyConflictException(int khachHangId, string hoatChat, string? message = null)
+    public AllergyConflictException(int customerId, string activeIngredient, string? message = null)
         : base(
             "ALLERGY_CONFLICT",
-            message ?? $"Khách hàng #{khachHangId} có tiền sử dị ứng với hoạt chất '{hoatChat}'.")
+            message ?? $"Khách hàng #{customerId} có tiền sử dị ứng với hoạt chất '{activeIngredient}'.")
     {
-        KhachHangId = khachHangId;
-        HoatChat = hoatChat;
+        CustomerId = customerId;
+        ActiveIngredient = activeIngredient;
     }
 }
 

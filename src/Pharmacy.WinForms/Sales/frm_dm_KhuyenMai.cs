@@ -19,20 +19,20 @@ public sealed class frm_dm_KhuyenMai : Form
 
     private sealed record PromotionGridRow(
         int Id,
-        string MaKhuyenMai,
-        string TenChuongTrinh,
-        PromotionDiscountType LoaiGiamGiaValue,
-        string LoaiGiamGia,
-        decimal GiaTriGiam,
-        string MucGiamDisplay,
-        decimal? GiamToiDa,
-        decimal DonToiThieu,
-        DateTime NgayBatDau,
-        DateTime NgayKetThuc,
+        string PromotionCode,
+        string ProgramName,
+        PromotionDiscountType DiscountTypeValue,
+        string DiscountType,
+        decimal DiscountValue,
+        string DiscountDisplay,
+        decimal? MaxDiscountAmount,
+        decimal MinOrderAmount,
+        DateTime StartDate,
+        DateTime EndDate,
         bool IsActive,
         bool IsCurrentlyEffective,
-        string TrangThai,
-        string MoTa);
+        string StatusText,
+        string Description);
 
     private readonly PromotionService _promotionService;
     private readonly ICurrentUserContext _userContext;
@@ -47,15 +47,15 @@ public sealed class frm_dm_KhuyenMai : Form
     private Label _lblSummary = null!;
     private DataGridView _dgvPromotions = null!;
 
-    private TextBox _txtMaKM = null!;
-    private TextBox _txtTenCT = null!;
-    private ComboBox _cboLoaiGiam = null!;
-    private TextBox _txtGiaTriGiam = null!;
-    private TextBox _txtGiamToiDa = null!;
-    private TextBox _txtDonToiThieu = null!;
-    private DateTimePicker _dtpNgayBatDau = null!;
-    private DateTimePicker _dtpNgayKetThuc = null!;
-    private TextBox _txtMoTa = null!;
+    private TextBox _txtPromotionCode = null!;
+    private TextBox _txtProgramName = null!;
+    private ComboBox _cboDiscountType = null!;
+    private TextBox _txtDiscountValue = null!;
+    private TextBox _txtMaxDiscount = null!;
+    private TextBox _txtMinOrderAmount = null!;
+    private DateTimePicker _dtpStartDate = null!;
+    private DateTimePicker _dtpEndDate = null!;
+    private TextBox _txtDescription = null!;
     private Label _lblStatus = null!;
     private Button _btnNew = null!;
     private Button _btnSave = null!;
@@ -196,10 +196,10 @@ public sealed class frm_dm_KhuyenMai : Form
         formTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
         formTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _txtMaKM = new TextBox { Dock = DockStyle.Fill, MaxLength = 30, PlaceholderText = "VD: KM-TET-10" };
-        _txtTenCT = new TextBox { Dock = DockStyle.Fill, MaxLength = 150 };
+        _txtPromotionCode = new TextBox { Dock = DockStyle.Fill, MaxLength = 30, PlaceholderText = "VD: KM-TET-10" };
+        _txtProgramName = new TextBox { Dock = DockStyle.Fill, MaxLength = 150 };
 
-        _cboLoaiGiam = new ComboBox
+        _cboDiscountType = new ComboBox
         {
             Dock = DockStyle.Fill,
             DropDownStyle = ComboBoxStyle.DropDownList,
@@ -211,20 +211,20 @@ public sealed class frm_dm_KhuyenMai : Form
                 new(PromotionDiscountType.FixedAmount, "Giảm số tiền cố định (VNĐ)")
             }
         };
-        _cboLoaiGiam.SelectedIndexChanged += (_, _) => UpdateDiscountTypeHints();
+        _cboDiscountType.SelectedIndexChanged += (_, _) => UpdateDiscountTypeHints();
 
-        _txtGiaTriGiam = new TextBox { Dock = DockStyle.Fill, Text = "10" };
-        _txtGiamToiDa = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Để trống nếu không giới hạn trần" };
-        _txtDonToiThieu = new TextBox { Dock = DockStyle.Fill, Text = "0" };
+        _txtDiscountValue = new TextBox { Dock = DockStyle.Fill, Text = "10" };
+        _txtMaxDiscount = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Để trống nếu không giới hạn trần" };
+        _txtMinOrderAmount = new TextBox { Dock = DockStyle.Fill, Text = "0" };
 
-        _dtpNgayBatDau = new DateTimePicker
+        _dtpStartDate = new DateTimePicker
         {
             Dock = DockStyle.Fill,
             Format = DateTimePickerFormat.Custom,
             CustomFormat = UIFormatHelper.DateFormat,
             Value = DateTime.Today
         };
-        _dtpNgayKetThuc = new DateTimePicker
+        _dtpEndDate = new DateTimePicker
         {
             Dock = DockStyle.Fill,
             Format = DateTimePickerFormat.Custom,
@@ -232,7 +232,7 @@ public sealed class frm_dm_KhuyenMai : Form
             Value = DateTime.Today.AddDays(30)
         };
 
-        _txtMoTa = new TextBox { Dock = DockStyle.Fill, Multiline = true, Height = 54, ScrollBars = ScrollBars.Vertical, MaxLength = 400 };
+        _txtDescription = new TextBox { Dock = DockStyle.Fill, Multiline = true, Height = 54, ScrollBars = ScrollBars.Vertical, MaxLength = 400 };
         _lblStatus = new Label
         {
             Text = "Đang tạo CTKM mới",
@@ -242,15 +242,15 @@ public sealed class frm_dm_KhuyenMai : Form
             Anchor = AnchorStyles.Left
         };
 
-        AddFormRow(formTable, 0, "Mã khuyến mãi (*):", _txtMaKM);
-        AddFormRow(formTable, 1, "Tên chương trình (*):", _txtTenCT);
-        AddFormRow(formTable, 2, "Hình thức giảm (*):", _cboLoaiGiam);
-        AddFormRow(formTable, 3, "Giá trị giảm (*):", _txtGiaTriGiam);
-        AddFormRow(formTable, 4, "Giảm tối đa (VNĐ):", _txtGiamToiDa);
-        AddFormRow(formTable, 5, "Đơn tối thiểu (VNĐ):", _txtDonToiThieu);
-        AddFormRow(formTable, 6, "Từ ngày (*):", _dtpNgayBatDau);
-        AddFormRow(formTable, 7, "Đến ngày (*):", _dtpNgayKetThuc);
-        AddFormRow(formTable, 8, "Mô tả:", _txtMoTa);
+        AddFormRow(formTable, 0, "Mã khuyến mãi (*):", _txtPromotionCode);
+        AddFormRow(formTable, 1, "Tên chương trình (*):", _txtProgramName);
+        AddFormRow(formTable, 2, "Hình thức giảm (*):", _cboDiscountType);
+        AddFormRow(formTable, 3, "Giá trị giảm (*):", _txtDiscountValue);
+        AddFormRow(formTable, 4, "Giảm tối đa (VNĐ):", _txtMaxDiscount);
+        AddFormRow(formTable, 5, "Đơn tối thiểu (VNĐ):", _txtMinOrderAmount);
+        AddFormRow(formTable, 6, "Từ ngày (*):", _dtpStartDate);
+        AddFormRow(formTable, 7, "Đến ngày (*):", _dtpEndDate);
+        AddFormRow(formTable, 8, "Mô tả:", _txtDescription);
         AddFormRow(formTable, 9, "Trạng thái:", _lblStatus);
 
         var btnPanel = new FlowLayoutPanel
@@ -305,28 +305,28 @@ public sealed class frm_dm_KhuyenMai : Form
         };
         UITheme.StyleDataGridView(_dgvPromotions);
 
-        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.MaKhuyenMai), HeaderText = "Mã KM", FillWeight = 95 });
-        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.TenChuongTrinh), HeaderText = "Tên chương trình", FillWeight = 180 });
-        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.LoaiGiamGia), HeaderText = "Loại", FillWeight = 72 });
-        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.MucGiamDisplay), HeaderText = "Mức giảm", FillWeight = 90 });
+        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.PromotionCode), HeaderText = "Mã KM", FillWeight = 95 });
+        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.ProgramName), HeaderText = "Tên chương trình", FillWeight = 180 });
+        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.DiscountType), HeaderText = "Loại", FillWeight = 72 });
+        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.DiscountDisplay), HeaderText = "Mức giảm", FillWeight = 90 });
 
-        var colCap = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.GiamToiDa), HeaderText = "Tối đa", FillWeight = 82 };
+        var colCap = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.MaxDiscountAmount), HeaderText = "Tối đa", FillWeight = 82 };
         UIFormatHelper.ConfigureCurrencyColumn(colCap);
         _dgvPromotions.Columns.Add(colCap);
 
-        var colMin = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.DonToiThieu), HeaderText = "Đơn tối thiểu", FillWeight = 90 };
+        var colMin = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.MinOrderAmount), HeaderText = "Đơn tối thiểu", FillWeight = 90 };
         UIFormatHelper.ConfigureCurrencyColumn(colMin);
         _dgvPromotions.Columns.Add(colMin);
 
-        var colStart = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.NgayBatDau), HeaderText = "Từ ngày", FillWeight = 82 };
+        var colStart = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.StartDate), HeaderText = "Từ ngày", FillWeight = 82 };
         UIFormatHelper.ConfigureDateColumn(colStart);
         _dgvPromotions.Columns.Add(colStart);
 
-        var colEnd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.NgayKetThuc), HeaderText = "Đến ngày", FillWeight = 82 };
+        var colEnd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.EndDate), HeaderText = "Đến ngày", FillWeight = 82 };
         UIFormatHelper.ConfigureDateColumn(colEnd);
         _dgvPromotions.Columns.Add(colEnd);
 
-        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 92 });
+        _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 92 });
         _dgvPromotions.SelectionChanged += (_, _) => OnGridSelectionChanged();
         _dgvPromotions.RowPrePaint += OnGridRowPrePaint;
 
@@ -345,15 +345,15 @@ public sealed class frm_dm_KhuyenMai : Form
     private void ApplyRolePermissions()
     {
         bool isAdmin = RoleGuard.HasAnyRole(_userContext, UserRole.Admin);
-        _txtMaKM.ReadOnly = !isAdmin;
-        _txtTenCT.ReadOnly = !isAdmin;
-        _cboLoaiGiam.Enabled = isAdmin;
-        _txtGiaTriGiam.ReadOnly = !isAdmin;
-        _txtGiamToiDa.ReadOnly = !isAdmin;
-        _txtDonToiThieu.ReadOnly = !isAdmin;
-        _dtpNgayBatDau.Enabled = isAdmin;
-        _dtpNgayKetThuc.Enabled = isAdmin;
-        _txtMoTa.ReadOnly = !isAdmin;
+        _txtPromotionCode.ReadOnly = !isAdmin;
+        _txtProgramName.ReadOnly = !isAdmin;
+        _cboDiscountType.Enabled = isAdmin;
+        _txtDiscountValue.ReadOnly = !isAdmin;
+        _txtMaxDiscount.ReadOnly = !isAdmin;
+        _txtMinOrderAmount.ReadOnly = !isAdmin;
+        _dtpStartDate.Enabled = isAdmin;
+        _dtpEndDate.Enabled = isAdmin;
+        _txtDescription.ReadOnly = !isAdmin;
 
         _btnNew.Visible = isAdmin;
         _btnSave.Visible = isAdmin;
@@ -376,38 +376,38 @@ public sealed class frm_dm_KhuyenMai : Form
 
             IReadOnlyList<KhuyenMai> list = _promotionService.Search(
                 keyword: _txtSearch.Text,
-                loaiGiamGia: typeFilter,
+                discountType: typeFilter,
                 isActive: isActiveFilter,
                 effectiveDate: effectiveFilter);
 
             DateTime today = DateTime.Today;
-            var rows = list.Select(km =>
+            var rows = list.Select(promotion =>
             {
-                bool effectiveNow = km.IsEffectiveOn(today);
-                string statusText = !km.IsActive
+                bool effectiveNow = promotion.IsEffectiveOn(today);
+                string statusText = !promotion.IsActive
                     ? "Đã khóa"
                     : effectiveNow
                         ? "Đang áp dụng"
-                        : today < km.NgayBatDau.Date ? "Sắp diễn ra" : "Hết hạn";
+                        : today < promotion.StartDate.Date ? "Sắp diễn ra" : "Hết hạn";
 
                 return new PromotionGridRow(
-                    Id: km.Id,
-                    MaKhuyenMai: km.MaKhuyenMai,
-                    TenChuongTrinh: km.TenChuongTrinh,
-                    LoaiGiamGiaValue: km.LoaiGiamGia,
-                    LoaiGiamGia: km.LoaiGiamGia == PromotionDiscountType.Percentage ? "Phần trăm" : "Tiền mặt",
-                    GiaTriGiam: km.GiaTriGiam,
-                    MucGiamDisplay: km.LoaiGiamGia == PromotionDiscountType.Percentage
-                        ? $"{km.GiaTriGiam:0.##}%"
-                        : UIFormatHelper.FormatCurrency(km.GiaTriGiam),
-                    GiamToiDa: km.GiamToiDa,
-                    DonToiThieu: km.DonToiThieu,
-                    NgayBatDau: km.NgayBatDau,
-                    NgayKetThuc: km.NgayKetThuc,
-                    IsActive: km.IsActive,
+                    Id: promotion.Id,
+                    PromotionCode: promotion.PromotionCode,
+                    ProgramName: promotion.ProgramName,
+                    DiscountTypeValue: promotion.DiscountType,
+                    DiscountType: promotion.DiscountType == PromotionDiscountType.Percentage ? "Phần trăm" : "Tiền mặt",
+                    DiscountValue: promotion.DiscountValue,
+                    DiscountDisplay: promotion.DiscountType == PromotionDiscountType.Percentage
+                        ? $"{promotion.DiscountValue:0.##}%"
+                        : UIFormatHelper.FormatCurrency(promotion.DiscountValue),
+                    MaxDiscountAmount: promotion.MaxDiscountAmount,
+                    MinOrderAmount: promotion.MinOrderAmount,
+                    StartDate: promotion.StartDate,
+                    EndDate: promotion.EndDate,
+                    IsActive: promotion.IsActive,
                     IsCurrentlyEffective: effectiveNow,
-                    TrangThai: statusText,
-                    MoTa: km.MoTa ?? string.Empty);
+                    StatusText: statusText,
+                    Description: promotion.Description ?? string.Empty);
             }).ToList();
 
             _suppressSelectionChanged = true;
@@ -441,18 +441,18 @@ public sealed class frm_dm_KhuyenMai : Form
         _selectedPromotionId = row.Id;
         _selectedIsActive = row.IsActive;
 
-        _txtMaKM.Text = row.MaKhuyenMai;
-        _txtMaKM.ReadOnly = true;
-        _txtTenCT.Text = row.TenChuongTrinh;
-        SelectDiscountType(row.LoaiGiamGiaValue);
-        _txtGiaTriGiam.Text = row.GiaTriGiam.ToString("0.##");
-        _txtGiamToiDa.Text = row.GiamToiDa.HasValue ? row.GiamToiDa.Value.ToString("0") : string.Empty;
-        _txtDonToiThieu.Text = row.DonToiThieu.ToString("0");
-        _dtpNgayBatDau.Value = row.NgayBatDau;
-        _dtpNgayKetThuc.Value = row.NgayKetThuc;
-        _txtMoTa.Text = row.MoTa;
+        _txtPromotionCode.Text = row.PromotionCode;
+        _txtPromotionCode.ReadOnly = true;
+        _txtProgramName.Text = row.ProgramName;
+        SelectDiscountType(row.DiscountTypeValue);
+        _txtDiscountValue.Text = row.DiscountValue.ToString("0.##");
+        _txtMaxDiscount.Text = row.MaxDiscountAmount.HasValue ? row.MaxDiscountAmount.Value.ToString("0") : string.Empty;
+        _txtMinOrderAmount.Text = row.MinOrderAmount.ToString("0");
+        _dtpStartDate.Value = row.StartDate;
+        _dtpEndDate.Value = row.EndDate;
+        _txtDescription.Text = row.Description;
 
-        _lblStatus.Text = row.TrangThai;
+        _lblStatus.Text = row.StatusText;
         _lblStatus.ForeColor = row.IsCurrentlyEffective
             ? UITheme.Success
             : row.IsActive ? UITheme.Warning : UITheme.Danger;
@@ -468,22 +468,22 @@ public sealed class frm_dm_KhuyenMai : Form
         _selectedPromotionId = null;
         _selectedIsActive = true;
 
-        _txtMaKM.Text = string.Empty;
-        _txtMaKM.ReadOnly = !RoleGuard.HasAnyRole(_userContext, UserRole.Admin);
-        _txtTenCT.Text = string.Empty;
-        _cboLoaiGiam.SelectedIndex = 0;
-        _txtGiaTriGiam.Text = "10";
-        _txtGiamToiDa.Text = string.Empty;
-        _txtDonToiThieu.Text = "0";
-        _dtpNgayBatDau.Value = DateTime.Today;
-        _dtpNgayKetThuc.Value = DateTime.Today.AddDays(30);
-        _txtMoTa.Text = string.Empty;
+        _txtPromotionCode.Text = string.Empty;
+        _txtPromotionCode.ReadOnly = !RoleGuard.HasAnyRole(_userContext, UserRole.Admin);
+        _txtProgramName.Text = string.Empty;
+        _cboDiscountType.SelectedIndex = 0;
+        _txtDiscountValue.Text = "10";
+        _txtMaxDiscount.Text = string.Empty;
+        _txtMinOrderAmount.Text = "0";
+        _dtpStartDate.Value = DateTime.Today;
+        _dtpEndDate.Value = DateTime.Today.AddDays(30);
+        _txtDescription.Text = string.Empty;
         _lblStatus.Text = "Đang tạo CTKM mới";
         _lblStatus.ForeColor = UITheme.Primary;
         _btnToggleActive.Enabled = false;
         _btnToggleActive.Text = "Khóa CTKM";
         _dgvPromotions.ClearSelection();
-        _txtMaKM.Focus();
+        _txtPromotionCode.Focus();
     }
 
     private void SavePromotion()
@@ -491,47 +491,47 @@ public sealed class frm_dm_KhuyenMai : Form
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
         bool valid = true;
-        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaKM, "Mã khuyến mãi");
-        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtTenCT, "Tên chương trình");
-        valid &= FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtGiaTriGiam, "Giá trị giảm", out decimal giaTriGiam);
+        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtPromotionCode, "Mã khuyến mãi");
+        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtProgramName, "Tên chương trình");
+        valid &= FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtDiscountValue, "Giá trị giảm", out decimal discountValue);
 
-        PromotionDiscountType loaiGiam = _cboLoaiGiam.SelectedItem is TypeOption { Value: PromotionDiscountType t }
+        PromotionDiscountType discountType = _cboDiscountType.SelectedItem is TypeOption { Value: PromotionDiscountType t }
             ? t
             : PromotionDiscountType.Percentage;
 
-        if (valid && loaiGiam == PromotionDiscountType.Percentage && giaTriGiam > 100m)
+        if (valid && discountType == PromotionDiscountType.Percentage && discountValue > 100m)
         {
-            _errorProvider.SetError(_txtGiaTriGiam, "Tỷ lệ giảm phần trăm phải nằm trong khoảng (0, 100]%.");
+            _errorProvider.SetError(_txtDiscountValue, "Tỷ lệ giảm phần trăm phải nằm trong khoảng (0, 100]%.");
             valid = false;
         }
 
-        decimal? giamToiDa = null;
-        if (!string.IsNullOrWhiteSpace(_txtGiamToiDa.Text))
+        decimal? maxDiscountAmount = null;
+        if (!string.IsNullOrWhiteSpace(_txtMaxDiscount.Text))
         {
-            if (!FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtGiamToiDa, "Giảm tối đa", out decimal parsedCap))
+            if (!FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtMaxDiscount, "Giảm tối đa", out decimal parsedCap))
             {
                 valid = false;
             }
             else
             {
-                giamToiDa = parsedCap;
+                maxDiscountAmount = parsedCap;
             }
         }
 
-        decimal donToiThieu = 0m;
-        if (!string.IsNullOrWhiteSpace(_txtDonToiThieu.Text))
+        decimal minOrderAmount = 0m;
+        if (!string.IsNullOrWhiteSpace(_txtMinOrderAmount.Text))
         {
-            string rawMin = _txtDonToiThieu.Text.Trim().Replace(",", string.Empty).Replace(".", string.Empty);
-            if (!decimal.TryParse(rawMin, out donToiThieu) || donToiThieu < 0m)
+            string rawMin = _txtMinOrderAmount.Text.Trim().Replace(",", string.Empty).Replace(".", string.Empty);
+            if (!decimal.TryParse(rawMin, out minOrderAmount) || minOrderAmount < 0m)
             {
-                _errorProvider.SetError(_txtDonToiThieu, "Đơn tối thiểu phải là số >= 0.");
+                _errorProvider.SetError(_txtMinOrderAmount, "Đơn tối thiểu phải là số >= 0.");
                 valid = false;
             }
         }
 
-        if (_dtpNgayKetThuc.Value.Date < _dtpNgayBatDau.Value.Date)
+        if (_dtpEndDate.Value.Date < _dtpStartDate.Value.Date)
         {
-            _errorProvider.SetError(_dtpNgayKetThuc, "Ngày kết thúc phải >= ngày bắt đầu (BR14).");
+            _errorProvider.SetError(_dtpEndDate, "Ngày kết thúc phải >= ngày bắt đầu (BR14).");
             valid = false;
         }
 
@@ -545,30 +545,30 @@ public sealed class frm_dm_KhuyenMai : Form
             if (_selectedPromotionId.HasValue)
             {
                 _promotionService.UpdatePromotion(
-                    khuyenMaiId: _selectedPromotionId.Value,
-                    tenChuongTrinh: _txtTenCT.Text,
-                    loaiGiamGia: loaiGiam,
-                    giaTriGiam: giaTriGiam,
-                    giamToiDa: giamToiDa,
-                    donToiThieu: donToiThieu,
-                    ngayBatDau: _dtpNgayBatDau.Value.Date,
-                    ngayKetThuc: _dtpNgayKetThuc.Value.Date,
-                    moTa: _txtMoTa.Text);
+                    promotionId: _selectedPromotionId.Value,
+                    programName: _txtProgramName.Text,
+                    discountType: discountType,
+                    discountValue: discountValue,
+                    maxDiscountAmount: maxDiscountAmount,
+                    minOrderAmount: minOrderAmount,
+                    startDate: _dtpStartDate.Value.Date,
+                    endDate: _dtpEndDate.Value.Date,
+                    description: _txtDescription.Text);
 
                 MessageBox.Show("Đã cập nhật chương trình khuyến mãi thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {
                 _promotionService.CreatePromotion(
-                    maKhuyenMai: _txtMaKM.Text,
-                    tenChuongTrinh: _txtTenCT.Text,
-                    loaiGiamGia: loaiGiam,
-                    giaTriGiam: giaTriGiam,
-                    giamToiDa: giamToiDa,
-                    donToiThieu: donToiThieu,
-                    ngayBatDau: _dtpNgayBatDau.Value.Date,
-                    ngayKetThuc: _dtpNgayKetThuc.Value.Date,
-                    moTa: _txtMoTa.Text);
+                    promotionCode: _txtPromotionCode.Text,
+                    programName: _txtProgramName.Text,
+                    discountType: discountType,
+                    discountValue: discountValue,
+                    maxDiscountAmount: maxDiscountAmount,
+                    minOrderAmount: minOrderAmount,
+                    startDate: _dtpStartDate.Value.Date,
+                    endDate: _dtpEndDate.Value.Date,
+                    description: _txtDescription.Text);
 
                 MessageBox.Show("Đã thêm mới chương trình khuyến mãi thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -592,7 +592,7 @@ public sealed class frm_dm_KhuyenMai : Form
         bool nextState = !_selectedIsActive;
         string actionLabel = nextState ? "mở khóa" : "khóa mềm";
         DialogResult confirm = MessageBox.Show(
-            $"Bạn có chắc chắn muốn {actionLabel} chương trình khuyến mãi '{_txtMaKM.Text}'?",
+            $"Bạn có chắc chắn muốn {actionLabel} chương trình khuyến mãi '{_txtPromotionCode.Text}'?",
             "Xác nhận trạng thái CTKM",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
@@ -616,22 +616,22 @@ public sealed class frm_dm_KhuyenMai : Form
 
     private void UpdateDiscountTypeHints()
     {
-        PromotionDiscountType loaiGiam = _cboLoaiGiam.SelectedItem is TypeOption { Value: PromotionDiscountType t }
+        PromotionDiscountType discountType = _cboDiscountType.SelectedItem is TypeOption { Value: PromotionDiscountType t }
             ? t
             : PromotionDiscountType.Percentage;
 
-        _txtGiaTriGiam.PlaceholderText = loaiGiam == PromotionDiscountType.Percentage
+        _txtDiscountValue.PlaceholderText = discountType == PromotionDiscountType.Percentage
             ? "Nhập tỷ lệ % (1..100)"
             : "Nhập số tiền VNĐ (VD: 50000)";
     }
 
     private void SelectDiscountType(PromotionDiscountType type)
     {
-        for (int i = 0; i < _cboLoaiGiam.Items.Count; i++)
+        for (int i = 0; i < _cboDiscountType.Items.Count; i++)
         {
-            if (_cboLoaiGiam.Items[i] is TypeOption { Value: PromotionDiscountType v } && v == type)
+            if (_cboDiscountType.Items[i] is TypeOption { Value: PromotionDiscountType v } && v == type)
             {
-                _cboLoaiGiam.SelectedIndex = i;
+                _cboDiscountType.SelectedIndex = i;
                 return;
             }
         }

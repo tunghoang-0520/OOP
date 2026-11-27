@@ -5,69 +5,69 @@ namespace Pharmacy.Sales.Domain;
 
 /// <summary>
 /// Dòng chi tiết thuốc trong Phiếu Đổi Trả (Bảng n–n #5: PhieuDoiTra ↔ Thuoc/LoThuoc, BR15).
-/// Lưu snapshot DonGiaHoanLichSu và cờ CoHoanKho (quyết định có gọi hoàn lô FEFO sang TV1 hay không).
+/// Lưu snapshot HistoricalRefundUnitPrice và cờ RestockToInventory (quyết định có gọi hoàn lô FEFO sang TV1 hay không).
 /// </summary>
 public sealed class ChiTietDoiTra : BaseEntity
 {
-    public int PhieuDoiTraId { get; private set; }
-    public int ThuocId { get; private set; }
-    public int LoThuocId { get; private set; }
-    public int SoLuongTra { get; private set; }
-    public decimal DonGiaHoanLichSu { get; private set; }
-    public bool CoHoanKho { get; private set; }
+    public int ReturnDocumentId { get; private set; }
+    public int DrugId { get; private set; }
+    public int BatchId { get; private set; }
+    public int ReturnedQuantity { get; private set; }
+    public decimal HistoricalRefundUnitPrice { get; private set; }
+    public bool RestockToInventory { get; private set; }
 
-    public decimal ThanhTienHoan => SoLuongTra * DonGiaHoanLichSu;
+    public decimal RefundLineTotal => ReturnedQuantity * HistoricalRefundUnitPrice;
 
     public ChiTietDoiTra(
-        int thuocId,
-        int loThuocId,
-        int soLuongTra,
-        decimal donGiaHoanLichSu,
-        bool coHoanKho = true,
-        int phieuDoiTraId = 0,
+        int drugId,
+        int batchId,
+        int returnedQuantity,
+        decimal historicalRefundUnitPrice,
+        bool restockToInventory = true,
+        int returnDocumentId = 0,
         int id = 0)
         : base(id)
     {
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc đổi trả phải lớn hơn 0.");
         }
 
-        if (loThuocId <= 0)
+        if (batchId <= 0)
         {
             throw new ValidationDomainException("Mã lô thuốc đổi trả phải lớn hơn 0.");
         }
 
-        if (soLuongTra <= 0)
+        if (returnedQuantity <= 0)
         {
             throw new ValidationDomainException("Số lượng đổi trả phải lớn hơn 0 (BR15).");
         }
 
-        if (donGiaHoanLichSu <= 0m)
+        if (historicalRefundUnitPrice <= 0m)
         {
             throw new ValidationDomainException("Đơn giá hoàn lịch sử phải lớn hơn 0.");
         }
 
-        if (phieuDoiTraId < 0)
+        if (returnDocumentId < 0)
         {
             throw new ValidationDomainException("Mã phiếu đổi trả không hợp lệ.");
         }
 
-        PhieuDoiTraId = phieuDoiTraId;
-        ThuocId = thuocId;
-        LoThuocId = loThuocId;
-        SoLuongTra = soLuongTra;
-        DonGiaHoanLichSu = donGiaHoanLichSu;
-        CoHoanKho = coHoanKho;
+        ReturnDocumentId = returnDocumentId;
+        DrugId = drugId;
+        BatchId = batchId;
+        ReturnedQuantity = returnedQuantity;
+        HistoricalRefundUnitPrice = historicalRefundUnitPrice;
+        RestockToInventory = restockToInventory;
     }
 
-    public void AttachToReturn(int phieuDoiTraId)
+    public void AttachToReturn(int returnDocumentId)
     {
-        if (phieuDoiTraId <= 0)
+        if (returnDocumentId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu đổi trả gắn kết phải lớn hơn 0.");
         }
 
-        PhieuDoiTraId = phieuDoiTraId;
+        ReturnDocumentId = returnDocumentId;
     }
 }

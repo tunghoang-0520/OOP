@@ -22,7 +22,7 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
         _connectionFactory = connectionFactory;
     }
 
-    public KhachHang? GetById(int khachHangId, IUnitOfWork? uow = null)
+    public KhachHang? GetById(int customerId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -34,14 +34,14 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, khachHangId);
+            SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customerId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
         });
     }
 
-    public KhachHang? GetByCode(string maKhachHang, IUnitOfWork? uow = null)
+    public KhachHang? GetByCode(string customerCode, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -53,14 +53,14 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaKhachHang", SqlDbType.NVarChar, maKhachHang.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@MaKhachHang", SqlDbType.NVarChar, customerCode.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
         });
     }
 
-    public KhachHang? GetByPhone(string soDienThoai, IUnitOfWork? uow = null)
+    public KhachHang? GetByPhone(string phoneNumber, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -73,7 +73,7 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, soDienThoai.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, phoneNumber.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -82,7 +82,7 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
 
     public IReadOnlyList<KhachHang> Search(
         string? keyword = null,
-        CustomerTier? hangThanhVien = null,
+        CustomerTier? memberTier = null,
         bool? isActive = null,
         IUnitOfWork? uow = null)
     {
@@ -106,7 +106,7 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
             string? pattern = normalizedKeyword is null ? null : $"%{normalizedKeyword}%";
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, hangThanhVien.HasValue ? (byte)hangThanhVien.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, memberTier.HasValue ? (byte)memberTier.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, isActive);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
@@ -139,15 +139,15 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaKhachHang", SqlDbType.NVarChar, customer.MaKhachHang);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, customer.HoTen);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, customer.SoDienThoai);
+            SqlRepositoryHelper.AddParam(cmd, "@MaKhachHang", SqlDbType.NVarChar, customer.CustomerCode);
+            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, customer.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, customer.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, customer.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, customer.DiaChi);
-            SqlRepositoryHelper.AddParam(cmd, "@NgaySinh", SqlDbType.Date, customer.NgaySinh);
-            SqlRepositoryHelper.AddParam(cmd, "@TienSuDiUng", SqlDbType.NVarChar, customer.TienSuDiUng);
-            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, customer.DiemTichLuy);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)customer.HangThanhVien);
+            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, customer.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@NgaySinh", SqlDbType.Date, customer.DateOfBirth);
+            SqlRepositoryHelper.AddParam(cmd, "@TienSuDiUng", SqlDbType.NVarChar, customer.AllergyHistory);
+            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, customer.LoyaltyPoints);
+            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)customer.MemberTier);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, customer.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, customer.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, customer.UpdatedAt);
@@ -181,14 +181,14 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customer.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, customer.HoTen);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, customer.SoDienThoai);
+            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, customer.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, customer.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, customer.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, customer.DiaChi);
-            SqlRepositoryHelper.AddParam(cmd, "@NgaySinh", SqlDbType.Date, customer.NgaySinh);
-            SqlRepositoryHelper.AddParam(cmd, "@TienSuDiUng", SqlDbType.NVarChar, customer.TienSuDiUng);
-            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, customer.DiemTichLuy);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)customer.HangThanhVien);
+            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, customer.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@NgaySinh", SqlDbType.Date, customer.DateOfBirth);
+            SqlRepositoryHelper.AddParam(cmd, "@TienSuDiUng", SqlDbType.NVarChar, customer.AllergyHistory);
+            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, customer.LoyaltyPoints);
+            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)customer.MemberTier);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, customer.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, customer.UpdatedAt ?? DateTime.Now);
 
@@ -197,9 +197,9 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
     }
 
     public void UpdateLoyalty(
-        int khachHangId,
-        int diemTichLuy,
-        CustomerTier hangThanhVien,
+        int customerId,
+        int loyaltyPoints,
+        CustomerTier memberTier,
         DateTime updatedAt,
         IUnitOfWork? uow = null)
     {
@@ -214,9 +214,9 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, khachHangId);
-            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, diemTichLuy);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)hangThanhVien);
+            SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customerId);
+            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, loyaltyPoints);
+            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)memberTier);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, updatedAt);
 
             cmd.ExecuteNonQuery();
@@ -226,15 +226,15 @@ public sealed class SqlKhachHangRepository : IKhachHangRepository
     private static KhachHang Map(SqlDataReader reader)
     {
         return new KhachHang(
-            maKhachHang: reader.GetString(1),
-            hoTen: reader.GetString(2),
-            soDienThoai: reader.IsDBNull(3) ? null : reader.GetString(3),
+            customerCode: reader.GetString(1),
+            fullName: reader.GetString(2),
+            phoneNumber: reader.IsDBNull(3) ? null : reader.GetString(3),
             email: reader.IsDBNull(4) ? null : reader.GetString(4),
-            diaChi: reader.IsDBNull(5) ? null : reader.GetString(5),
-            ngaySinh: reader.IsDBNull(6) ? null : reader.GetDateTime(6),
-            tienSuDiUng: reader.IsDBNull(7) ? null : reader.GetString(7),
-            diemTichLuy: reader.GetInt32(8),
-            hangThanhVien: (CustomerTier)reader.GetByte(9),
+            address: reader.IsDBNull(5) ? null : reader.GetString(5),
+            dateOfBirth: reader.IsDBNull(6) ? null : reader.GetDateTime(6),
+            allergyHistory: reader.IsDBNull(7) ? null : reader.GetString(7),
+            loyaltyPoints: reader.GetInt32(8),
+            memberTier: (CustomerTier)reader.GetByte(9),
             isActive: reader.GetBoolean(10),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(11),

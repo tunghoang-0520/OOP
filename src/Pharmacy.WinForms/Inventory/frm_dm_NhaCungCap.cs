@@ -15,15 +15,15 @@ public sealed class frm_dm_NhaCungCap : Form
 {
     private sealed record SupplierGridRow(
         int Id,
-        string MaNCC,
-        string TenNCC,
-        string MaSoThue,
-        string SoDienThoai,
+        string SupplierCode,
+        string SupplierName,
+        string TaxCode,
+        string PhoneNumber,
         string Email,
-        string DiaChi,
-        decimal CongNoHienTai,
+        string Address,
+        decimal CurrentDebt,
         bool IsActive,
-        string TrangThai);
+        string StatusText);
 
     private readonly CatalogService _catalogService;
     private readonly ICurrentUserContext _userContext;
@@ -35,13 +35,13 @@ public sealed class frm_dm_NhaCungCap : Form
     private Button _btnResetFilter = null!;
     private DataGridView _dgvSuppliers = null!;
 
-    private TextBox _txtMaNCC = null!;
-    private TextBox _txtTenNCC = null!;
-    private TextBox _txtMaSoThue = null!;
-    private TextBox _txtSoDienThoai = null!;
+    private TextBox _txtSupplierCode = null!;
+    private TextBox _txtSupplierName = null!;
+    private TextBox _txtTaxCode = null!;
+    private TextBox _txtPhoneNumber = null!;
     private TextBox _txtEmail = null!;
-    private TextBox _txtDiaChi = null!;
-    private TextBox _txtCongNo = null!;
+    private TextBox _txtAddress = null!;
+    private TextBox _txtCurrentDebt = null!;
     private Label _lblStatus = null!;
     private Button _btnNew = null!;
     private Button _btnSave = null!;
@@ -148,13 +148,13 @@ public sealed class frm_dm_NhaCungCap : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _txtMaNCC = new TextBox { Dock = DockStyle.Fill };
-        _txtTenNCC = new TextBox { Dock = DockStyle.Fill };
-        _txtMaSoThue = new TextBox { Dock = DockStyle.Fill };
-        _txtSoDienThoai = new TextBox { Dock = DockStyle.Fill };
+        _txtSupplierCode = new TextBox { Dock = DockStyle.Fill };
+        _txtSupplierName = new TextBox { Dock = DockStyle.Fill };
+        _txtTaxCode = new TextBox { Dock = DockStyle.Fill };
+        _txtPhoneNumber = new TextBox { Dock = DockStyle.Fill };
         _txtEmail = new TextBox { Dock = DockStyle.Fill };
-        _txtDiaChi = new TextBox { Dock = DockStyle.Fill };
-        _txtCongNo = new TextBox
+        _txtAddress = new TextBox { Dock = DockStyle.Fill };
+        _txtCurrentDebt = new TextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
@@ -164,13 +164,13 @@ public sealed class frm_dm_NhaCungCap : Form
         };
         _lblStatus = new Label { Text = "Trạng thái: Thêm mới", AutoSize = true, ForeColor = UITheme.Primary, Font = UITheme.BoldFont };
 
-        AddRow(table, 0, "Mã NCC (*):", _txtMaNCC);
-        AddRow(table, 1, "Tên NCC (*):", _txtTenNCC);
-        AddRow(table, 2, "Mã số thuế:", _txtMaSoThue);
-        AddRow(table, 3, "Số điện thoại:", _txtSoDienThoai);
+        AddRow(table, 0, "Mã NCC (*):", _txtSupplierCode);
+        AddRow(table, 1, "Tên NCC (*):", _txtSupplierName);
+        AddRow(table, 2, "Mã số thuế:", _txtTaxCode);
+        AddRow(table, 3, "Số điện thoại:", _txtPhoneNumber);
         AddRow(table, 4, "Email:", _txtEmail);
-        AddRow(table, 5, "Địa chỉ:", _txtDiaChi);
-        AddRow(table, 6, "Công nợ hiện tại:", _txtCongNo);
+        AddRow(table, 5, "Địa chỉ:", _txtAddress);
+        AddRow(table, 6, "Công nợ hiện tại:", _txtCurrentDebt);
         AddRow(table, 7, "Trạng thái:", _lblStatus);
 
         var btnPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 84, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
@@ -207,17 +207,17 @@ public sealed class frm_dm_NhaCungCap : Form
     private void ConfigureColumns()
     {
         _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.Id), Visible = false });
-        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.MaNCC), HeaderText = "Mã NCC", FillWeight = 75 });
-        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.TenNCC), HeaderText = "Tên nhà cung cấp", FillWeight = 150 });
-        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.MaSoThue), HeaderText = "MST", FillWeight = 85 });
-        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.SoDienThoai), HeaderText = "SĐT", FillWeight = 90 });
+        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.SupplierCode), HeaderText = "Mã NCC", FillWeight = 75 });
+        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.SupplierName), HeaderText = "Tên nhà cung cấp", FillWeight = 150 });
+        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.TaxCode), HeaderText = "MST", FillWeight = 85 });
+        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.PhoneNumber), HeaderText = "SĐT", FillWeight = 90 });
         _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.Email), HeaderText = "Email", FillWeight = 110 });
 
-        var colDebt = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.CongNoHienTai), HeaderText = "Công nợ (VNĐ)", FillWeight = 100 };
+        var colDebt = new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.CurrentDebt), HeaderText = "Công nợ (VNĐ)", FillWeight = 100 };
         UIFormatHelper.ConfigureCurrencyColumn(colDebt);
         _dgvSuppliers.Columns.Add(colDebt);
 
-        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 85 });
+        _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 85 });
     }
 
     private void ApplyRolePermissions()
@@ -234,15 +234,15 @@ public sealed class frm_dm_NhaCungCap : Form
             IReadOnlyList<NhaCungCap> suppliers = _catalogService.GetSuppliers(_txtSearch.Text, _chkIncludeInactive.Checked);
             var rows = suppliers.Select(s => new SupplierGridRow(
                 Id: s.Id,
-                MaNCC: s.MaNCC,
-                TenNCC: s.TenNCC,
-                MaSoThue: s.MaSoThue ?? string.Empty,
-                SoDienThoai: s.SoDienThoai ?? string.Empty,
+                SupplierCode: s.SupplierCode,
+                SupplierName: s.SupplierName,
+                TaxCode: s.TaxCode ?? string.Empty,
+                PhoneNumber: s.PhoneNumber ?? string.Empty,
                 Email: s.Email ?? string.Empty,
-                DiaChi: s.DiaChi ?? string.Empty,
-                CongNoHienTai: s.CongNoHienTai,
+                Address: s.Address ?? string.Empty,
+                CurrentDebt: s.CurrentDebt,
                 IsActive: s.IsActive,
-                TrangThai: s.IsActive ? "Hoạt động" : "Ngừng HT")).ToList();
+                StatusText: s.IsActive ? "Hoạt động" : "Ngừng HT")).ToList();
 
             _dgvSuppliers.DataSource = new BindingList<SupplierGridRow>(rows);
             ClearEditor();
@@ -264,14 +264,14 @@ public sealed class frm_dm_NhaCungCap : Form
         _selectedSupplierId = row.Id;
         _selectedIsActive = row.IsActive;
 
-        _txtMaNCC.Text = row.MaNCC;
-        _txtMaNCC.ReadOnly = true;
-        _txtTenNCC.Text = row.TenNCC;
-        _txtMaSoThue.Text = row.MaSoThue;
-        _txtSoDienThoai.Text = row.SoDienThoai;
+        _txtSupplierCode.Text = row.SupplierCode;
+        _txtSupplierCode.ReadOnly = true;
+        _txtSupplierName.Text = row.SupplierName;
+        _txtTaxCode.Text = row.TaxCode;
+        _txtPhoneNumber.Text = row.PhoneNumber;
         _txtEmail.Text = row.Email;
-        _txtDiaChi.Text = row.DiaChi;
-        _txtCongNo.Text = UIFormatHelper.FormatCurrency(row.CongNoHienTai);
+        _txtAddress.Text = row.Address;
+        _txtCurrentDebt.Text = UIFormatHelper.FormatCurrency(row.CurrentDebt);
         _lblStatus.Text = row.IsActive ? "Trạng thái: Đang hợp tác" : "Trạng thái: Ngừng hợp tác";
         _lblStatus.ForeColor = row.IsActive ? UITheme.Success : UITheme.Danger;
         _btnToggleActive.Text = row.IsActive ? "Ngừng hợp tác" : "Kích hoạt lại";
@@ -284,14 +284,14 @@ public sealed class frm_dm_NhaCungCap : Form
         _selectedSupplierId = null;
         _selectedIsActive = true;
 
-        _txtMaNCC.Text = string.Empty;
-        _txtMaNCC.ReadOnly = false;
-        _txtTenNCC.Text = string.Empty;
-        _txtMaSoThue.Text = string.Empty;
-        _txtSoDienThoai.Text = string.Empty;
+        _txtSupplierCode.Text = string.Empty;
+        _txtSupplierCode.ReadOnly = false;
+        _txtSupplierName.Text = string.Empty;
+        _txtTaxCode.Text = string.Empty;
+        _txtPhoneNumber.Text = string.Empty;
         _txtEmail.Text = string.Empty;
-        _txtDiaChi.Text = string.Empty;
-        _txtCongNo.Text = UIFormatHelper.FormatCurrency(0m);
+        _txtAddress.Text = string.Empty;
+        _txtCurrentDebt.Text = UIFormatHelper.FormatCurrency(0m);
         _lblStatus.Text = "Trạng thái: Thêm mới";
         _lblStatus.ForeColor = UITheme.Primary;
         _btnToggleActive.Text = "Ngừng hợp tác";
@@ -302,9 +302,9 @@ public sealed class frm_dm_NhaCungCap : Form
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        bool valid = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaNCC, "Mã nhà cung cấp")
-            & FormValidationHelper.RequireNotEmpty(_errorProvider, _txtTenNCC, "Tên nhà cung cấp")
-            & FormValidationHelper.ValidateOptionalPhone(_errorProvider, _txtSoDienThoai)
+        bool valid = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtSupplierCode, "Mã nhà cung cấp")
+            & FormValidationHelper.RequireNotEmpty(_errorProvider, _txtSupplierName, "Tên nhà cung cấp")
+            & FormValidationHelper.ValidateOptionalPhone(_errorProvider, _txtPhoneNumber)
             & FormValidationHelper.ValidateOptionalEmail(_errorProvider, _txtEmail);
 
         if (!valid)
@@ -317,12 +317,12 @@ public sealed class frm_dm_NhaCungCap : Form
             if (_selectedSupplierId is null)
             {
                 var supplier = new NhaCungCap(
-                    maNCC: _txtMaNCC.Text,
-                    tenNCC: _txtTenNCC.Text,
-                    maSoThue: _txtMaSoThue.Text,
-                    soDienThoai: _txtSoDienThoai.Text,
+                    supplierCode: _txtSupplierCode.Text,
+                    supplierName: _txtSupplierName.Text,
+                    taxCode: _txtTaxCode.Text,
+                    phoneNumber: _txtPhoneNumber.Text,
                     email: _txtEmail.Text,
-                    diaChi: _txtDiaChi.Text);
+                    address: _txtAddress.Text);
 
                 _catalogService.CreateSupplier(supplier);
                 MessageBox.Show("Thêm nhà cung cấp thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -330,12 +330,12 @@ public sealed class frm_dm_NhaCungCap : Form
             else
             {
                 _catalogService.UpdateSupplier(
-                    nhaCungCapId: _selectedSupplierId.Value,
-                    tenNCC: _txtTenNCC.Text,
-                    maSoThue: _txtMaSoThue.Text,
-                    soDienThoai: _txtSoDienThoai.Text,
+                    supplierId: _selectedSupplierId.Value,
+                    supplierName: _txtSupplierName.Text,
+                    taxCode: _txtTaxCode.Text,
+                    phoneNumber: _txtPhoneNumber.Text,
                     email: _txtEmail.Text,
-                    diaChi: _txtDiaChi.Text);
+                    address: _txtAddress.Text);
 
                 MessageBox.Show("Cập nhật nhà cung cấp thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -357,7 +357,7 @@ public sealed class frm_dm_NhaCungCap : Form
 
         bool nextState = !_selectedIsActive;
         string actionName = nextState ? "kích hoạt lại" : "ngừng hợp tác";
-        if (MessageBox.Show($"Xác nhận {actionName} nhà cung cấp '{_txtTenNCC.Text}'?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (MessageBox.Show($"Xác nhận {actionName} nhà cung cấp '{_txtSupplierName.Text}'?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
             return;
         }

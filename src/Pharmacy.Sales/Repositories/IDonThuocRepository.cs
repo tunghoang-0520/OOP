@@ -9,14 +9,14 @@ namespace Pharmacy.Sales.Repositories;
 /// </summary>
 public interface IDonThuocRepository
 {
-    DonThuoc? GetById(int donThuocId, IUnitOfWork? uow = null);
-    DonThuoc? GetByCode(string maDonThuoc, IUnitOfWork? uow = null);
+    DonThuoc? GetById(int prescriptionId, IUnitOfWork? uow = null);
+    DonThuoc? GetByCode(string prescriptionCode, IUnitOfWork? uow = null);
 
     IReadOnlyList<DonThuoc> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? khachHangId = null,
-        PrescriptionStatus? trangThai = null,
+        int? customerId = null,
+        PrescriptionStatus? status = null,
         string? keyword = null,
         IUnitOfWork? uow = null);
 
@@ -24,9 +24,9 @@ public interface IDonThuocRepository
     void Update(DonThuoc prescription, IUnitOfWork? uow = null);
 
     void UpdateStatus(
-        int donThuocId,
-        PrescriptionStatus trangThai,
-        string? ghiChu,
+        int prescriptionId,
+        PrescriptionStatus status,
+        string? notes,
         DateTime updatedAt,
         IUnitOfWork? uow = null);
 }

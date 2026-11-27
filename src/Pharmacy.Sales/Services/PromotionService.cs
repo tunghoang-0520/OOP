@@ -13,131 +13,131 @@ namespace Pharmacy.Sales.Services;
 /// </summary>
 public sealed class PromotionService
 {
-    private readonly IKhuyenMaiRepository _khuyenMaiRepo;
+    private readonly IKhuyenMaiRepository _promotionRepo;
     private readonly ICurrentUserContext _userContext;
 
-    public PromotionService(IKhuyenMaiRepository khuyenMaiRepo, ICurrentUserContext userContext)
+    public PromotionService(IKhuyenMaiRepository promotionRepo, ICurrentUserContext userContext)
     {
-        ArgumentNullException.ThrowIfNull(khuyenMaiRepo);
+        ArgumentNullException.ThrowIfNull(promotionRepo);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _khuyenMaiRepo = khuyenMaiRepo;
+        _promotionRepo = promotionRepo;
         _userContext = userContext;
     }
 
-    public KhuyenMai? GetById(int khuyenMaiId)
+    public KhuyenMai? GetById(int promotionId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
-        if (khuyenMaiId <= 0)
+        if (promotionId <= 0)
         {
             throw new ValidationDomainException("Mã định danh khuyến mãi phải lớn hơn 0.");
         }
 
-        return _khuyenMaiRepo.GetById(khuyenMaiId);
+        return _promotionRepo.GetById(promotionId);
     }
 
-    public KhuyenMai? GetByCode(string maKhuyenMai)
+    public KhuyenMai? GetByCode(string promotionCode)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
-        if (string.IsNullOrWhiteSpace(maKhuyenMai))
+        if (string.IsNullOrWhiteSpace(promotionCode))
         {
             throw new ValidationDomainException("Mã khuyến mãi cần tìm không được để trống.");
         }
 
-        return _khuyenMaiRepo.GetByCode(maKhuyenMai.Trim());
+        return _promotionRepo.GetByCode(promotionCode.Trim());
     }
 
     public IReadOnlyList<KhuyenMai> Search(
         string? keyword = null,
-        PromotionDiscountType? loaiGiamGia = null,
+        PromotionDiscountType? discountType = null,
         bool? isActive = null,
         DateTime? effectiveDate = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _khuyenMaiRepo.Search(keyword, loaiGiamGia, isActive, effectiveDate);
+        return _promotionRepo.Search(keyword, discountType, isActive, effectiveDate);
     }
 
     public IReadOnlyList<KhuyenMai> GetEffectivePromotions(DateTime? asOfDate = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _khuyenMaiRepo.Search(isActive: true, effectiveDate: (asOfDate ?? DateTime.Now).Date);
+        return _promotionRepo.Search(isActive: true, effectiveDate: (asOfDate ?? DateTime.Now).Date);
     }
 
     public KhuyenMai CreatePromotion(
-        string maKhuyenMai,
-        string tenChuongTrinh,
-        PromotionDiscountType loaiGiamGia,
-        decimal giaTriGiam,
-        decimal? giamToiDa,
-        decimal donToiThieu,
-        DateTime ngayBatDau,
-        DateTime ngayKetThuc,
-        string? moTa = null)
+        string promotionCode,
+        string programName,
+        PromotionDiscountType discountType,
+        decimal discountValue,
+        decimal? maxDiscountAmount,
+        decimal minOrderAmount,
+        DateTime startDate,
+        DateTime endDate,
+        string? description = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        if (!string.IsNullOrWhiteSpace(maKhuyenMai)
-            && _khuyenMaiRepo.GetByCode(maKhuyenMai.Trim().ToUpperInvariant()) is not null)
+        if (!string.IsNullOrWhiteSpace(promotionCode)
+            && _promotionRepo.GetByCode(promotionCode.Trim().ToUpperInvariant()) is not null)
         {
-            throw new BusinessRuleException($"Mã khuyến mãi '{maKhuyenMai.Trim().ToUpperInvariant()}' đã tồn tại.");
+            throw new BusinessRuleException($"Mã khuyến mãi '{promotionCode.Trim().ToUpperInvariant()}' đã tồn tại.");
         }
 
         var promotion = new KhuyenMai(
-            maKhuyenMai: maKhuyenMai,
-            tenChuongTrinh: tenChuongTrinh,
-            loaiGiamGia: loaiGiamGia,
-            giaTriGiam: giaTriGiam,
-            giamToiDa: giamToiDa,
-            donToiThieu: donToiThieu,
-            ngayBatDau: ngayBatDau,
-            ngayKetThuc: ngayKetThuc,
+            promotionCode: promotionCode,
+            programName: programName,
+            discountType: discountType,
+            discountValue: discountValue,
+            maxDiscountAmount: maxDiscountAmount,
+            minOrderAmount: minOrderAmount,
+            startDate: startDate,
+            endDate: endDate,
             isActive: true,
-            moTa: moTa,
+            description: description,
             createdAt: DateTime.Now);
 
-        _khuyenMaiRepo.Insert(promotion);
+        _promotionRepo.Insert(promotion);
         return promotion;
     }
 
     public KhuyenMai UpdatePromotion(
-        int khuyenMaiId,
-        string tenChuongTrinh,
-        PromotionDiscountType loaiGiamGia,
-        decimal giaTriGiam,
-        decimal? giamToiDa,
-        decimal donToiThieu,
-        DateTime ngayBatDau,
-        DateTime ngayKetThuc,
-        string? moTa = null)
+        int promotionId,
+        string programName,
+        PromotionDiscountType discountType,
+        decimal discountValue,
+        decimal? maxDiscountAmount,
+        decimal minOrderAmount,
+        DateTime startDate,
+        DateTime endDate,
+        string? description = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        KhuyenMai promotion = _khuyenMaiRepo.GetById(khuyenMaiId)
-            ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{khuyenMaiId}.");
+        KhuyenMai promotion = _promotionRepo.GetById(promotionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{promotionId}.");
 
         promotion.UpdateInfo(
-            tenChuongTrinh: tenChuongTrinh,
-            loaiGiamGia: loaiGiamGia,
-            giaTriGiam: giaTriGiam,
-            giamToiDa: giamToiDa,
-            donToiThieu: donToiThieu,
-            ngayBatDau: ngayBatDau,
-            ngayKetThuc: ngayKetThuc,
-            moTa: moTa,
+            programName: programName,
+            discountType: discountType,
+            discountValue: discountValue,
+            maxDiscountAmount: maxDiscountAmount,
+            minOrderAmount: minOrderAmount,
+            startDate: startDate,
+            endDate: endDate,
+            description: description,
             now: DateTime.Now);
 
-        _khuyenMaiRepo.Update(promotion);
+        _promotionRepo.Update(promotion);
         return promotion;
     }
 
-    public KhuyenMai SetPromotionActive(int khuyenMaiId, bool isActive)
+    public KhuyenMai SetPromotionActive(int promotionId, bool isActive)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        KhuyenMai promotion = _khuyenMaiRepo.GetById(khuyenMaiId)
-            ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{khuyenMaiId}.");
+        KhuyenMai promotion = _promotionRepo.GetById(promotionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{promotionId}.");
 
         if (isActive)
         {
@@ -148,7 +148,7 @@ public sealed class PromotionService
             promotion.Deactivate(DateTime.Now);
         }
 
-        _khuyenMaiRepo.Update(promotion);
+        _promotionRepo.Update(promotion);
         return promotion;
     }
 }

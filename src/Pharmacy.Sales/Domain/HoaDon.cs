@@ -13,139 +13,139 @@ public sealed class HoaDon : BaseDocument
     public const int MaxCancelWindowHours = 24;
     public const string DefaultDiscountStrategyCode = "NONE";
 
-    private readonly List<ChiTietHoaDon> _chiTiet = new();
+    private readonly List<ChiTietHoaDon> _items = new();
 
-    public string MaHoaDon => MaChungTu;
-    public int? KhachHangId { get; private set; }
-    public int? DonThuocId { get; private set; }
-    public PaymentMethod PhuongThucThanhToan { get; private set; }
-    public string MaChienLuocGiamGia { get; private set; }
-    public decimal TamTinh { get; private set; }
-    public decimal TienGiamGia { get; private set; }
-    public decimal TongThanhToan { get; private set; }
-    public int DiemTichLuyCong { get; private set; }
-    public string? LyDoHuy { get; private set; }
-    public int? NguoiHuyId { get; private set; }
-    public DateTime? NgayHuy { get; private set; }
-    public IReadOnlyList<ChiTietHoaDon> ChiTiet => _chiTiet.AsReadOnly();
+    public string InvoiceCode => DocumentCode;
+    public int? CustomerId { get; private set; }
+    public int? PrescriptionId { get; private set; }
+    public PaymentMethod PaymentMethod { get; private set; }
+    public string DiscountStrategyCode { get; private set; }
+    public decimal Subtotal { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal TotalAmount { get; private set; }
+    public int EarnedPoints { get; private set; }
+    public string? CancelReason { get; private set; }
+    public int? CancelledByUserId { get; private set; }
+    public DateTime? CancelledAt { get; private set; }
+    public IReadOnlyList<ChiTietHoaDon> Items => _items.AsReadOnly();
     public override string DocumentTypeCode => "HD";
 
     public HoaDon(
-        string maHoaDon,
-        DateTime ngayLap,
-        int nguoiLapId,
-        int? khachHangId = null,
-        int? donThuocId = null,
-        PaymentMethod phuongThucThanhToan = PaymentMethod.Cash,
-        string maChienLuocGiamGia = DefaultDiscountStrategyCode,
-        DocumentStatus trangThai = DocumentStatus.Draft,
-        decimal tamTinh = 0m,
-        decimal tienGiamGia = 0m,
-        decimal? tongThanhToan = null,
-        int diemTichLuyCong = 0,
-        string? lyDoHuy = null,
-        int? nguoiHuyId = null,
-        DateTime? ngayHuy = null,
-        string? ghiChu = null,
+        string invoiceCode,
+        DateTime documentDate,
+        int createdByUserId,
+        int? customerId = null,
+        int? prescriptionId = null,
+        PaymentMethod paymentMethod = PaymentMethod.Cash,
+        string discountStrategyCode = DefaultDiscountStrategyCode,
+        DocumentStatus status = DocumentStatus.Draft,
+        decimal subtotal = 0m,
+        decimal discountAmount = 0m,
+        decimal? totalAmount = null,
+        int earnedPoints = 0,
+        string? cancelReason = null,
+        int? cancelledByUserId = null,
+        DateTime? cancelledAt = null,
+        string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(maHoaDon, ngayLap, nguoiLapId, trangThai, ghiChu, id, createdAt, updatedAt)
+        : base(invoiceCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
-        if (khachHangId.HasValue && khachHangId.Value <= 0)
+        if (customerId.HasValue && customerId.Value <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng trên hóa đơn phải lớn hơn 0.");
         }
 
-        if (donThuocId.HasValue && donThuocId.Value <= 0)
+        if (prescriptionId.HasValue && prescriptionId.Value <= 0)
         {
             throw new ValidationDomainException("Mã đơn thuốc Rx trên hóa đơn phải lớn hơn 0.");
         }
 
-        if (!Enum.IsDefined(typeof(PaymentMethod), phuongThucThanhToan))
+        if (!Enum.IsDefined(typeof(PaymentMethod), paymentMethod))
         {
-            throw new ValidationDomainException($"Phương thức thanh toán '{phuongThucThanhToan}' không hợp lệ.");
+            throw new ValidationDomainException($"Phương thức thanh toán '{paymentMethod}' không hợp lệ.");
         }
 
-        if (tamTinh < 0m)
+        if (subtotal < 0m)
         {
             throw new ValidationDomainException("Tạm tính hóa đơn không được âm (BR08).");
         }
 
-        if (tienGiamGia < 0m || tienGiamGia > tamTinh)
+        if (discountAmount < 0m || discountAmount > subtotal)
         {
             throw new BusinessRuleException(
-                $"Tiền giảm giá ({tienGiamGia:#,##0} VNĐ) phải nằm trong khoảng [0, {tamTinh:#,##0} VNĐ] (BR08).");
+                $"Tiền giảm giá ({discountAmount:#,##0} VNĐ) phải nằm trong khoảng [0, {subtotal:#,##0} VNĐ] (BR08).");
         }
 
-        decimal expectedPayable = tamTinh - tienGiamGia;
-        if (tongThanhToan.HasValue && tongThanhToan.Value != expectedPayable)
+        decimal expectedPayable = subtotal - discountAmount;
+        if (totalAmount.HasValue && totalAmount.Value != expectedPayable)
         {
             throw new BusinessRuleException(
-                $"Tổng thanh toán ({tongThanhToan.Value:#,##0} VNĐ) không khớp công thức TamTinh - TienGiamGia ({expectedPayable:#,##0} VNĐ) (BR08).");
+                $"Tổng thanh toán ({totalAmount.Value:#,##0} VNĐ) không khớp công thức TamTinh - TienGiamGia ({expectedPayable:#,##0} VNĐ) (BR08).");
         }
 
-        if (diemTichLuyCong < 0)
+        if (earnedPoints < 0)
         {
             throw new ValidationDomainException("Điểm tích lũy cộng từ hóa đơn không được âm.");
         }
 
-        if (nguoiHuyId.HasValue && nguoiHuyId.Value <= 0)
+        if (cancelledByUserId.HasValue && cancelledByUserId.Value <= 0)
         {
             throw new ValidationDomainException("Mã người hủy hóa đơn phải lớn hơn 0.");
         }
 
-        if (ngayHuy.HasValue && ngayHuy.Value < ngayLap)
+        if (cancelledAt.HasValue && cancelledAt.Value < documentDate)
         {
             throw new ValidationDomainException("Ngày hủy hóa đơn không được trước ngày lập hóa đơn.");
         }
 
-        KhachHangId = khachHangId;
-        DonThuocId = donThuocId;
-        PhuongThucThanhToan = phuongThucThanhToan;
-        MaChienLuocGiamGia = NormalizeStrategyCode(maChienLuocGiamGia);
-        TamTinh = tamTinh;
-        TienGiamGia = tienGiamGia;
-        TongThanhToan = expectedPayable;
-        DiemTichLuyCong = diemTichLuyCong;
-        LyDoHuy = string.IsNullOrWhiteSpace(lyDoHuy) ? null : lyDoHuy.Trim();
-        NguoiHuyId = nguoiHuyId;
-        NgayHuy = ngayHuy;
+        CustomerId = customerId;
+        PrescriptionId = prescriptionId;
+        PaymentMethod = paymentMethod;
+        DiscountStrategyCode = NormalizeStrategyCode(discountStrategyCode);
+        Subtotal = subtotal;
+        DiscountAmount = discountAmount;
+        TotalAmount = expectedPayable;
+        EarnedPoints = earnedPoints;
+        CancelReason = string.IsNullOrWhiteSpace(cancelReason) ? null : cancelReason.Trim();
+        CancelledByUserId = cancelledByUserId;
+        CancelledAt = cancelledAt;
     }
 
     /// <summary>
     /// Thêm dòng chi tiết thuốc kèm snapshot giá bán &amp; giá vốn theo lô FEFO và tự cập nhật tạm tính (BR08).
     /// </summary>
     public ChiTietHoaDon AddLineItem(
-        int thuocId,
-        int loThuocId,
-        int soLuong,
-        decimal donGiaBanLichSu,
-        decimal donGiaVonLichSu,
+        int drugId,
+        int batchId,
+        int quantity,
+        decimal historicalUnitPrice,
+        decimal historicalCostPrice,
         DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "thêm chi tiết hóa đơn");
 
-        if (_chiTiet.Any(x => x.LoThuocId == loThuocId))
+        if (_items.Any(x => x.BatchId == batchId))
         {
-            throw new BusinessRuleException($"Lô thuốc #{loThuocId} đã tồn tại trong hóa đơn {MaHoaDon}.");
+            throw new BusinessRuleException($"Lô thuốc #{batchId} đã tồn tại trong hóa đơn {InvoiceCode}.");
         }
 
-        var item = new ChiTietHoaDon(Id, thuocId, loThuocId, soLuong, donGiaBanLichSu, donGiaVonLichSu, createdAt: now);
-        _chiTiet.Add(item);
+        var item = new ChiTietHoaDon(Id, drugId, batchId, quantity, historicalUnitPrice, historicalCostPrice, createdAt: now);
+        _items.Add(item);
         RecalculateFinancials();
         MarkUpdated(now);
         return item;
     }
 
-    public void RemoveLineItem(int loThuocId, DateTime? now = null)
+    public void RemoveLineItem(int batchId, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "xóa chi tiết hóa đơn");
 
-        var target = _chiTiet.FirstOrDefault(x => x.LoThuocId == loThuocId)
-            ?? throw new ValidationDomainException($"Không tìm thấy dòng chi tiết lô #{loThuocId} trong hóa đơn {MaHoaDon}.");
+        var target = _items.FirstOrDefault(x => x.BatchId == batchId)
+            ?? throw new ValidationDomainException($"Không tìm thấy dòng chi tiết lô #{batchId} trong hóa đơn {InvoiceCode}.");
 
-        _chiTiet.Remove(target);
+        _items.Remove(target);
         RecalculateFinancials();
         MarkUpdated(now);
     }
@@ -157,37 +157,37 @@ public sealed class HoaDon : BaseDocument
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        if (_chiTiet.Any(x => x.LoThuocId == item.LoThuocId))
+        if (_items.Any(x => x.BatchId == item.BatchId))
         {
-            throw new BusinessRuleException($"Lô thuốc #{item.LoThuocId} bị trùng lặp khi nạp hóa đơn {MaHoaDon}.");
+            throw new BusinessRuleException($"Lô thuốc #{item.BatchId} bị trùng lặp khi nạp hóa đơn {InvoiceCode}.");
         }
 
-        _chiTiet.Add(item);
+        _items.Add(item);
     }
 
-    public void AssignCustomer(int? khachHangId, DateTime? now = null)
+    public void AssignCustomer(int? customerId, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "gắn khách hàng");
 
-        if (khachHangId.HasValue && khachHangId.Value <= 0)
+        if (customerId.HasValue && customerId.Value <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng phải lớn hơn 0.");
         }
 
-        KhachHangId = khachHangId;
+        CustomerId = customerId;
         MarkUpdated(now);
     }
 
-    public void AttachPrescription(int donThuocId, DateTime? now = null)
+    public void AttachPrescription(int prescriptionId, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "gắn đơn thuốc Rx");
 
-        if (donThuocId <= 0)
+        if (prescriptionId <= 0)
         {
             throw new ValidationDomainException("Mã đơn thuốc Rx phải lớn hơn 0.");
         }
 
-        DonThuocId = donThuocId;
+        PrescriptionId = prescriptionId;
         MarkUpdated(now);
     }
 
@@ -200,12 +200,12 @@ public sealed class HoaDon : BaseDocument
             throw new ValidationDomainException($"Phương thức thanh toán '{paymentMethod}' không hợp lệ.");
         }
 
-        PhuongThucThanhToan = paymentMethod;
+        PaymentMethod = paymentMethod;
         MarkUpdated(now);
     }
 
     /// <summary>
-    /// Áp dụng số tiền giảm giá vào hóa đơn nháp và cưỡng chế bất biến 0 &lt;= TienGiamGia &lt;= TamTinh (BR08).
+    /// Áp dụng số tiền giảm giá vào hóa đơn nháp và cưỡng chế bất biến 0 &lt;= DiscountAmount &lt;= Subtotal (BR08).
     /// </summary>
     public void ApplyDiscountAmount(
         decimal discountAmount,
@@ -219,15 +219,15 @@ public sealed class HoaDon : BaseDocument
             throw new ValidationDomainException("Tiền giảm giá không được âm (BR08).");
         }
 
-        if (discountAmount > TamTinh)
+        if (discountAmount > Subtotal)
         {
             throw new BusinessRuleException(
-                $"Tiền giảm giá ({discountAmount:#,##0} VNĐ) không được vượt quá tạm tính ({TamTinh:#,##0} VNĐ) (BR08).");
+                $"Tiền giảm giá ({discountAmount:#,##0} VNĐ) không được vượt quá tạm tính ({Subtotal:#,##0} VNĐ) (BR08).");
         }
 
-        TienGiamGia = discountAmount;
-        MaChienLuocGiamGia = NormalizeStrategyCode(strategyCode);
-        TongThanhToan = TamTinh - TienGiamGia;
+        DiscountAmount = discountAmount;
+        DiscountStrategyCode = NormalizeStrategyCode(strategyCode);
+        TotalAmount = Subtotal - DiscountAmount;
         MarkUpdated(now);
     }
 
@@ -257,20 +257,20 @@ public sealed class HoaDon : BaseDocument
             throw new ValidationDomainException("Điểm tích lũy cộng cho hóa đơn không được âm.");
         }
 
-        if (!KhachHangId.HasValue && awardedPoints > 0)
+        if (!CustomerId.HasValue && awardedPoints > 0)
         {
             throw new BusinessRuleException("Không thể ghi nhận điểm tích lũy cho hóa đơn khách vãng lai chưa gắn khách hàng.");
         }
 
-        DiemTichLuyCong = awardedPoints;
-        TrangThai = DocumentStatus.Completed;
+        EarnedPoints = awardedPoints;
+        Status = DocumentStatus.Completed;
         MarkUpdated(now);
     }
 
     /// <summary>
     /// Hủy hóa đơn theo BR09:
     /// - Cấm hủy hóa đơn đã Cancelled (ném InvalidStateTransitionException).
-    /// - Hóa đơn Completed: chỉ Admin được phép hủy (ném UnauthorizedAccessDomainException) và chỉ trong vòng 24 giờ kể từ NgayLap.
+    /// - Hóa đơn Completed: chỉ Admin được phép hủy (ném UnauthorizedAccessDomainException) và chỉ trong vòng 24 giờ kể từ DocumentDate.
     /// </summary>
     public void Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason)
     {
@@ -289,35 +289,35 @@ public sealed class HoaDon : BaseDocument
             throw new ValidationDomainException("Lý do hủy hóa đơn không được để trống.");
         }
 
-        if (TrangThai == DocumentStatus.Cancelled)
+        if (Status == DocumentStatus.Cancelled)
         {
             throw new InvalidStateTransitionException(
                 DocumentStatus.Cancelled.ToString(),
                 DocumentStatus.Cancelled.ToString(),
-                $"Hóa đơn {MaHoaDon} đã bị hủy trước đó, không thể hủy lần thứ hai (BR09).");
+                $"Hóa đơn {InvoiceCode} đã bị hủy trước đó, không thể hủy lần thứ hai (BR09).");
         }
 
-        if (TrangThai == DocumentStatus.Completed)
+        if (Status == DocumentStatus.Completed)
         {
             if (actorRole != UserRole.Admin)
             {
                 throw new UnauthorizedAccessDomainException(
                     new[] { UserRole.Admin },
                     actorRole,
-                    $"Chỉ Quản trị viên (Admin) mới được phép hủy hóa đơn đã thanh toán {MaHoaDon} (BR09).");
+                    $"Chỉ Quản trị viên (Admin) mới được phép hủy hóa đơn đã thanh toán {InvoiceCode} (BR09).");
             }
 
-            if (cancelTime < NgayLap)
+            if (cancelTime < DocumentDate)
             {
                 throw new ValidationDomainException(
-                    $"Thời điểm hủy ({cancelTime:dd/MM/yyyy HH:mm}) không được nhỏ hơn thời điểm lập hóa đơn ({NgayLap:dd/MM/yyyy HH:mm}).");
+                    $"Thời điểm hủy ({cancelTime:dd/MM/yyyy HH:mm}) không được nhỏ hơn thời điểm lập hóa đơn ({DocumentDate:dd/MM/yyyy HH:mm}).");
             }
 
-            TimeSpan elapsed = cancelTime - NgayLap;
+            TimeSpan elapsed = cancelTime - DocumentDate;
             if (elapsed > TimeSpan.FromHours(MaxCancelWindowHours))
             {
                 throw new BusinessRuleException(
-                    $"Hóa đơn {MaHoaDon} đã quá thời hạn hủy {MaxCancelWindowHours} giờ kể từ thời điểm lập ({NgayLap:dd/MM/yyyy HH:mm}) (BR09).");
+                    $"Hóa đơn {InvoiceCode} đã quá thời hạn hủy {MaxCancelWindowHours} giờ kể từ thời điểm lập ({DocumentDate:dd/MM/yyyy HH:mm}) (BR09).");
             }
         }
         else if (actorRole != UserRole.Admin && actorRole != UserRole.Pharmacist)
@@ -325,7 +325,7 @@ public sealed class HoaDon : BaseDocument
             throw new UnauthorizedAccessDomainException(
                 new[] { UserRole.Admin, UserRole.Pharmacist },
                 actorRole,
-                $"Vai trò {actorRole} không có quyền hủy hóa đơn nháp {MaHoaDon}.");
+                $"Vai trò {actorRole} không có quyền hủy hóa đơn nháp {InvoiceCode}.");
         }
 
         string trimmedReason = reason.Trim();
@@ -334,101 +334,101 @@ public sealed class HoaDon : BaseDocument
             throw new ValidationDomainException("Lý do hủy hóa đơn không được vượt quá 300 ký tự.");
         }
 
-        TrangThai = DocumentStatus.Cancelled;
-        LyDoHuy = trimmedReason;
-        NguoiHuyId = actorUserId;
-        NgayHuy = cancelTime;
+        Status = DocumentStatus.Cancelled;
+        CancelReason = trimmedReason;
+        CancelledByUserId = actorUserId;
+        CancelledAt = cancelTime;
         MarkUpdated(cancelTime);
     }
 
     /// <summary>
-    /// Tổng giá vốn hàng bán (COGS) dựa trên snapshot DonGiaVonLichSu của từng lô FEFO.
+    /// Tổng giá vốn hàng bán (COGS) dựa trên snapshot HistoricalCostPrice của từng lô FEFO.
     /// </summary>
     public decimal CalculateTotalCostOfGoods()
     {
         decimal totalCogs = 0m;
-        foreach (ChiTietHoaDon line in _chiTiet)
+        foreach (ChiTietHoaDon line in _items)
         {
-            totalCogs += line.TongGiaVon;
+            totalCogs += line.TotalCost;
         }
 
         return totalCogs;
     }
 
     /// <summary>
-    /// Lợi nhuận gộp của hóa đơn = Doanh thu thực (TongThanhToan) - Tổng giá vốn COGS (BC05).
+    /// Lợi nhuận gộp của hóa đơn = Doanh thu thực (TotalAmount) - Tổng giá vốn COGS (BC05).
     /// </summary>
     public decimal CalculateGrossProfit()
     {
-        return TongThanhToan - CalculateTotalCostOfGoods();
+        return TotalAmount - CalculateTotalCostOfGoods();
     }
 
     public override decimal CalculateTotalAmount()
     {
-        return TongThanhToan;
+        return TotalAmount;
     }
 
     public override void ValidateBusinessInvariants()
     {
-        if (_chiTiet.Count == 0)
+        if (_items.Count == 0)
         {
-            throw new BusinessRuleException($"Hóa đơn {MaHoaDon} phải có ít nhất một dòng thuốc chi tiết.");
+            throw new BusinessRuleException($"Hóa đơn {InvoiceCode} phải có ít nhất một dòng thuốc chi tiết.");
         }
 
         decimal expectedSubtotal = 0m;
-        foreach (ChiTietHoaDon line in _chiTiet)
+        foreach (ChiTietHoaDon line in _items)
         {
-            expectedSubtotal += line.ThanhTien;
+            expectedSubtotal += line.LineTotal;
         }
 
-        if (TamTinh != expectedSubtotal)
+        if (Subtotal != expectedSubtotal)
         {
             throw new BusinessRuleException(
-                $"Tạm tính của hóa đơn {MaHoaDon} ({TamTinh:#,##0} VNĐ) không khớp tổng chi tiết ({expectedSubtotal:#,##0} VNĐ) (BR08).");
+                $"Tạm tính của hóa đơn {InvoiceCode} ({Subtotal:#,##0} VNĐ) không khớp tổng chi tiết ({expectedSubtotal:#,##0} VNĐ) (BR08).");
         }
 
-        if (TienGiamGia < 0m || TienGiamGia > TamTinh)
+        if (DiscountAmount < 0m || DiscountAmount > Subtotal)
         {
             throw new BusinessRuleException(
-                $"Tiền giảm giá của hóa đơn {MaHoaDon} ({TienGiamGia:#,##0} VNĐ) vi phạm bất biến 0 <= TienGiamGia <= TamTinh (BR08).");
+                $"Tiền giảm giá của hóa đơn {InvoiceCode} ({DiscountAmount:#,##0} VNĐ) vi phạm bất biến 0 <= TienGiamGia <= TamTinh (BR08).");
         }
 
-        if (TongThanhToan != TamTinh - TienGiamGia)
+        if (TotalAmount != Subtotal - DiscountAmount)
         {
             throw new BusinessRuleException(
-                $"Tổng thanh toán của hóa đơn {MaHoaDon} ({TongThanhToan:#,##0} VNĐ) không khớp TamTinh - TienGiamGia (BR08).");
+                $"Tổng thanh toán của hóa đơn {InvoiceCode} ({TotalAmount:#,##0} VNĐ) không khớp TamTinh - TienGiamGia (BR08).");
         }
     }
 
     public override DocumentLedgerSummary GetLedgerSummary()
     {
-        string saleChannel = DonThuocId.HasValue ? "Rx" : "OTC";
+        string saleChannel = PrescriptionId.HasValue ? "Rx" : "OTC";
         return new DocumentLedgerSummary(
             DocumentTypeCode,
-            MaChungTu,
-            NgayLap,
-            TrangThai,
+            DocumentCode,
+            DocumentDate,
+            Status,
             CalculateTotalAmount(),
-            _chiTiet.Count,
-            $"Hóa đơn {saleChannel} | Giảm: {TienGiamGia:#,##0} VNĐ | TT: {PhuongThucThanhToan}");
+            _items.Count,
+            $"Hóa đơn {saleChannel} | Giảm: {DiscountAmount:#,##0} VNĐ | TT: {PaymentMethod}");
     }
 
     private void RecalculateFinancials()
     {
         decimal subtotal = 0m;
-        foreach (ChiTietHoaDon line in _chiTiet)
+        foreach (ChiTietHoaDon line in _items)
         {
-            subtotal += line.ThanhTien;
+            subtotal += line.LineTotal;
         }
 
-        TamTinh = subtotal;
-        if (TienGiamGia > TamTinh)
+        Subtotal = subtotal;
+        if (DiscountAmount > Subtotal)
         {
-            TienGiamGia = 0m;
-            MaChienLuocGiamGia = DefaultDiscountStrategyCode;
+            DiscountAmount = 0m;
+            DiscountStrategyCode = DefaultDiscountStrategyCode;
         }
 
-        TongThanhToan = TamTinh - TienGiamGia;
+        TotalAmount = Subtotal - DiscountAmount;
     }
 
     private static string NormalizeStrategyCode(string? strategyCode)

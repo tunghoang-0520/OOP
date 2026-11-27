@@ -19,16 +19,16 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
 
     private sealed record UserGridRow(
         int Id,
-        string MaNguoiDung,
-        string TenDangNhap,
-        string HoTen,
-        UserRole VaiTroValue,
-        string VaiTroLabel,
-        string SoDienThoai,
+        string UserCode,
+        string Username,
+        string FullName,
+        UserRole RoleValue,
+        string RoleLabel,
+        string PhoneNumber,
         string Email,
-        string DiaChi,
+        string Address,
         bool IsActive,
-        string TrangThai,
+        string StatusText,
         DateTime CreatedAt);
 
     private readonly AuthUserService _authUserService;
@@ -43,14 +43,14 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
     private Label _lblSummary = null!;
     private DataGridView _dgvUsers = null!;
 
-    private TextBox _txtMaND = null!;
+    private TextBox _txtUserCode = null!;
     private TextBox _txtUsername = null!;
     private TextBox _txtInitialPassword = null!;
-    private TextBox _txtHoTen = null!;
+    private TextBox _txtFullName = null!;
     private ComboBox _cboRole = null!;
-    private TextBox _txtSoDienThoai = null!;
+    private TextBox _txtPhoneNumber = null!;
     private TextBox _txtEmail = null!;
-    private TextBox _txtDiaChi = null!;
+    private TextBox _txtAddress = null!;
     private Label _lblStatus = null!;
     private Button _btnNew = null!;
     private Button _btnSave = null!;
@@ -226,7 +226,7 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 134));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _txtMaND = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: NV005" };
+        _txtUserCode = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: NV005" };
         _txtUsername = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "3–50 ký tự, không dấu" };
         _txtInitialPassword = new TextBox
         {
@@ -234,7 +234,7 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
             UseSystemPasswordChar = true,
             PlaceholderText = "Tối thiểu 6 ký tự (khi tạo mới)"
         };
-        _txtHoTen = new TextBox { Dock = DockStyle.Fill };
+        _txtFullName = new TextBox { Dock = DockStyle.Fill };
 
         _cboRole = new ComboBox
         {
@@ -250,9 +250,9 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
             }
         };
 
-        _txtSoDienThoai = new TextBox { Dock = DockStyle.Fill };
+        _txtPhoneNumber = new TextBox { Dock = DockStyle.Fill };
         _txtEmail = new TextBox { Dock = DockStyle.Fill };
-        _txtDiaChi = new TextBox { Dock = DockStyle.Fill };
+        _txtAddress = new TextBox { Dock = DockStyle.Fill };
         _lblStatus = new Label
         {
             Text = "Thêm mới tài khoản",
@@ -261,14 +261,14 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
             Font = UITheme.BoldFont
         };
 
-        AddRow(table, 0, "Mã nhân viên (*):", _txtMaND);
+        AddRow(table, 0, "Mã nhân viên (*):", _txtUserCode);
         AddRow(table, 1, "Tên đăng nhập (*):", _txtUsername);
         AddRow(table, 2, "Mật khẩu tạo (*):", _txtInitialPassword);
-        AddRow(table, 3, "Họ tên (*):", _txtHoTen);
+        AddRow(table, 3, "Họ tên (*):", _txtFullName);
         AddRow(table, 4, "Vai trò RBAC (*):", _cboRole);
-        AddRow(table, 5, "Số điện thoại:", _txtSoDienThoai);
+        AddRow(table, 5, "Số điện thoại:", _txtPhoneNumber);
         AddRow(table, 6, "Email:", _txtEmail);
-        AddRow(table, 7, "Địa chỉ:", _txtDiaChi);
+        AddRow(table, 7, "Địa chỉ:", _txtAddress);
         AddRow(table, 8, "Trạng thái:", _lblStatus);
 
         var btnPanel = new FlowLayoutPanel
@@ -380,12 +380,12 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
     private void ConfigureColumns()
     {
         _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.Id), Visible = false });
-        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.MaNguoiDung), HeaderText = "Mã NV", FillWeight = 68 });
-        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.TenDangNhap), HeaderText = "Tên đăng nhập", FillWeight = 95 });
-        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.HoTen), HeaderText = "Họ tên", FillWeight = 135 });
-        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.VaiTroLabel), HeaderText = "Vai trò", FillWeight = 115 });
-        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.SoDienThoai), HeaderText = "SĐT", FillWeight = 85 });
-        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 78 });
+        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.UserCode), HeaderText = "Mã NV", FillWeight = 68 });
+        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.Username), HeaderText = "Tên đăng nhập", FillWeight = 95 });
+        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.FullName), HeaderText = "Họ tên", FillWeight = 135 });
+        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.RoleLabel), HeaderText = "Vai trò", FillWeight = 115 });
+        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.PhoneNumber), HeaderText = "SĐT", FillWeight = 85 });
+        _dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 78 });
 
         var colCreated = new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.CreatedAt), HeaderText = "Ngày tạo", FillWeight = 80 };
         UIFormatHelper.ConfigureDateColumn(colCreated);
@@ -412,21 +412,21 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
 
             IReadOnlyList<NguoiDung> users = _authUserService.SearchUsers(
                 keyword: _txtSearch.Text,
-                vaiTro: filterRole,
+                role: filterRole,
                 isActive: filterActive);
 
             var rows = users.Select(u => new UserGridRow(
                 Id: u.Id,
-                MaNguoiDung: u.MaNguoiDung,
-                TenDangNhap: u.TenDangNhap,
-                HoTen: u.HoTen,
-                VaiTroValue: u.VaiTro,
-                VaiTroLabel: FormatRoleLabel(u.VaiTro),
-                SoDienThoai: u.SoDienThoai ?? string.Empty,
+                UserCode: u.UserCode,
+                Username: u.Username,
+                FullName: u.FullName,
+                RoleValue: u.Role,
+                RoleLabel: FormatRoleLabel(u.Role),
+                PhoneNumber: u.PhoneNumber ?? string.Empty,
                 Email: u.Email ?? string.Empty,
-                DiaChi: u.DiaChi ?? string.Empty,
+                Address: u.Address ?? string.Empty,
                 IsActive: u.IsActive,
-                TrangThai: u.IsActive ? "Hoạt động" : "Đã khóa",
+                StatusText: u.IsActive ? "Hoạt động" : "Đã khóa",
                 CreatedAt: u.CreatedAt)).ToList();
 
             int activeCount = rows.Count(r => r.IsActive);
@@ -477,27 +477,27 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
         _selectedUserId = row.Id;
         _selectedIsActive = row.IsActive;
 
-        _txtMaND.Text = row.MaNguoiDung;
-        _txtMaND.ReadOnly = true;
-        _txtMaND.BackColor = UITheme.Background;
+        _txtUserCode.Text = row.UserCode;
+        _txtUserCode.ReadOnly = true;
+        _txtUserCode.BackColor = UITheme.Background;
 
-        _txtUsername.Text = row.TenDangNhap;
+        _txtUsername.Text = row.Username;
         _txtUsername.ReadOnly = true;
         _txtUsername.BackColor = UITheme.Background;
 
         _txtInitialPassword.Clear();
         _txtInitialPassword.Enabled = false;
 
-        _txtHoTen.Text = row.HoTen;
-        SelectRoleOption(row.VaiTroValue);
-        _txtSoDienThoai.Text = row.SoDienThoai;
+        _txtFullName.Text = row.FullName;
+        SelectRoleOption(row.RoleValue);
+        _txtPhoneNumber.Text = row.PhoneNumber;
         _txtEmail.Text = row.Email;
-        _txtDiaChi.Text = row.DiaChi;
+        _txtAddress.Text = row.Address;
 
         _txtResetPassword.Clear();
         _txtConfirmResetPassword.Clear();
 
-        _lblStatus.Text = $"Đang sửa: {row.TenDangNhap} ({row.TrangThai})";
+        _lblStatus.Text = $"Đang sửa: {row.Username} ({row.StatusText})";
         _lblStatus.ForeColor = row.IsActive ? UITheme.Primary : UITheme.Danger;
 
         _btnToggleLock.Text = row.IsActive ? "Khóa TK" : "Mở khóa TK";
@@ -523,9 +523,9 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
         _selectedUserId = null;
         _selectedIsActive = true;
 
-        _txtMaND.Text = string.Empty;
-        _txtMaND.ReadOnly = false;
-        _txtMaND.BackColor = UITheme.Surface;
+        _txtUserCode.Text = string.Empty;
+        _txtUserCode.ReadOnly = false;
+        _txtUserCode.BackColor = UITheme.Surface;
 
         _txtUsername.Text = string.Empty;
         _txtUsername.ReadOnly = false;
@@ -534,11 +534,11 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
         _txtInitialPassword.Clear();
         _txtInitialPassword.Enabled = true;
 
-        _txtHoTen.Text = string.Empty;
+        _txtFullName.Text = string.Empty;
         SelectRoleOption(UserRole.Pharmacist);
-        _txtSoDienThoai.Text = string.Empty;
+        _txtPhoneNumber.Text = string.Empty;
         _txtEmail.Text = string.Empty;
-        _txtDiaChi.Text = string.Empty;
+        _txtAddress.Text = string.Empty;
 
         _txtResetPassword.Clear();
         _txtConfirmResetPassword.Clear();
@@ -557,7 +557,7 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
         bool ok = true;
         if (!_selectedUserId.HasValue)
         {
-            ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaND, "Mã nhân viên");
+            ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtUserCode, "Mã nhân viên");
             ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtUsername, "Tên đăng nhập");
             ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtInitialPassword, "Mật khẩu tạo");
 
@@ -568,9 +568,9 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
             }
         }
 
-        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtHoTen, "Họ tên");
+        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtFullName, "Họ tên");
         ok &= FormValidationHelper.RequireComboSelected(_errorProvider, _cboRole, "vai trò RBAC");
-        ok &= FormValidationHelper.ValidateOptionalPhone(_errorProvider, _txtSoDienThoai);
+        ok &= FormValidationHelper.ValidateOptionalPhone(_errorProvider, _txtPhoneNumber);
         ok &= FormValidationHelper.ValidateOptionalEmail(_errorProvider, _txtEmail);
         return ok;
     }
@@ -593,14 +593,14 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
             if (!_selectedUserId.HasValue)
             {
                 _authUserService.CreateUser(
-                    maNguoiDung: _txtMaND.Text.Trim(),
-                    tenDangNhap: _txtUsername.Text.Trim(),
+                    userCode: _txtUserCode.Text.Trim(),
+                    username: _txtUsername.Text.Trim(),
                     plainPassword: _txtInitialPassword.Text,
-                    hoTen: _txtHoTen.Text.Trim(),
-                    vaiTro: selectedRole,
-                    soDienThoai: _txtSoDienThoai.Text.Trim(),
+                    fullName: _txtFullName.Text.Trim(),
+                    role: selectedRole,
+                    phoneNumber: _txtPhoneNumber.Text.Trim(),
                     email: _txtEmail.Text.Trim(),
-                    diaChi: _txtDiaChi.Text.Trim());
+                    address: _txtAddress.Text.Trim());
 
                 MessageBox.Show("Tạo tài khoản mới (đã băm mật khẩu PBKDF2-SHA256) thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -608,11 +608,11 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
             {
                 _authUserService.UpdateUser(
                     userId: _selectedUserId.Value,
-                    hoTen: _txtHoTen.Text.Trim(),
-                    vaiTro: selectedRole,
-                    soDienThoai: _txtSoDienThoai.Text.Trim(),
+                    fullName: _txtFullName.Text.Trim(),
+                    role: selectedRole,
+                    phoneNumber: _txtPhoneNumber.Text.Trim(),
                     email: _txtEmail.Text.Trim(),
-                    diaChi: _txtDiaChi.Text.Trim());
+                    address: _txtAddress.Text.Trim());
 
                 MessageBox.Show("Cập nhật tài khoản & vai trò RBAC thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }

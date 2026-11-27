@@ -7,24 +7,24 @@ namespace Pharmacy.Shared.Domain;
 /// </summary>
 public sealed class Thuoc : BaseEntity
 {
-    public string MaThuoc { get; private set; }
-    public string TenThuoc { get; private set; }
-    public int NhomThuocId { get; private set; }
-    public string HoatChat { get; private set; }
-    public string DonViTinh { get; private set; }
-    public decimal GiaBanNiemYet { get; private set; }
-    public int DinhMucTonToiThieu { get; private set; }
+    public string DrugCode { get; private set; }
+    public string DrugName { get; private set; }
+    public int DrugGroupId { get; private set; }
+    public string ActiveIngredient { get; private set; }
+    public string Unit { get; private set; }
+    public decimal ListPrice { get; private set; }
+    public int MinimumStockLevel { get; private set; }
     public bool IsPrescriptionOnly { get; private set; }
     public bool IsActive { get; private set; }
 
     public Thuoc(
-        string maThuoc,
-        string tenThuoc,
-        int nhomThuocId,
-        string hoatChat,
-        string donViTinh,
-        decimal giaBanNiemYet,
-        int dinhMucTonToiThieu,
+        string drugCode,
+        string drugName,
+        int drugGroupId,
+        string activeIngredient,
+        string unit,
+        decimal listPrice,
+        int minimumStockLevel,
         bool isPrescriptionOnly,
         bool isActive = true,
         int id = 0,
@@ -32,42 +32,42 @@ public sealed class Thuoc : BaseEntity
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        MaThuoc = RequireText(maThuoc, "Mã thuốc");
-        TenThuoc = RequireText(tenThuoc, "Tên thuốc");
-        NhomThuocId = ValidateGroupId(nhomThuocId);
-        HoatChat = RequireText(hoatChat, "Hoạt chất");
-        DonViTinh = RequireText(donViTinh, "Đơn vị tính");
-        GiaBanNiemYet = ValidatePrice(giaBanNiemYet);
-        DinhMucTonToiThieu = ValidateThreshold(dinhMucTonToiThieu);
+        DrugCode = RequireText(drugCode, "Mã thuốc");
+        DrugName = RequireText(drugName, "Tên thuốc");
+        DrugGroupId = ValidateGroupId(drugGroupId);
+        ActiveIngredient = RequireText(activeIngredient, "Hoạt chất");
+        Unit = RequireText(unit, "Đơn vị tính");
+        ListPrice = ValidatePrice(listPrice);
+        MinimumStockLevel = ValidateThreshold(minimumStockLevel);
         IsPrescriptionOnly = isPrescriptionOnly;
         IsActive = isActive;
     }
 
     public void UpdateDetails(
-        string tenThuoc,
-        int nhomThuocId,
-        string hoatChat,
-        string donViTinh,
+        string drugName,
+        int drugGroupId,
+        string activeIngredient,
+        string unit,
         bool isPrescriptionOnly,
         DateTime? now = null)
     {
-        TenThuoc = RequireText(tenThuoc, "Tên thuốc");
-        NhomThuocId = ValidateGroupId(nhomThuocId);
-        HoatChat = RequireText(hoatChat, "Hoạt chất");
-        DonViTinh = RequireText(donViTinh, "Đơn vị tính");
+        DrugName = RequireText(drugName, "Tên thuốc");
+        DrugGroupId = ValidateGroupId(drugGroupId);
+        ActiveIngredient = RequireText(activeIngredient, "Hoạt chất");
+        Unit = RequireText(unit, "Đơn vị tính");
         IsPrescriptionOnly = isPrescriptionOnly;
         MarkUpdated(now);
     }
 
     public void ChangeListedPrice(decimal newPrice, DateTime? now = null)
     {
-        GiaBanNiemYet = ValidatePrice(newPrice);
+        ListPrice = ValidatePrice(newPrice);
         MarkUpdated(now);
     }
 
     public void UpdateMinimumStockThreshold(int newThreshold, DateTime? now = null)
     {
-        DinhMucTonToiThieu = ValidateThreshold(newThreshold);
+        MinimumStockLevel = ValidateThreshold(newThreshold);
         MarkUpdated(now);
     }
 
@@ -78,7 +78,7 @@ public sealed class Thuoc : BaseEntity
             throw new ValidationDomainException("Số lượng tồn khả dụng không được âm.");
         }
 
-        return currentAvailableStock <= DinhMucTonToiThieu;
+        return currentAvailableStock <= MinimumStockLevel;
     }
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed class Thuoc : BaseEntity
             return false;
         }
 
-        return HoatChat.Contains(allergen.Trim(), StringComparison.OrdinalIgnoreCase);
+        return ActiveIngredient.Contains(allergen.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     public void Deactivate(DateTime? now = null)
@@ -116,14 +116,14 @@ public sealed class Thuoc : BaseEntity
         return value.Trim();
     }
 
-    private static int ValidateGroupId(int nhomThuocId)
+    private static int ValidateGroupId(int drugGroupId)
     {
-        if (nhomThuocId <= 0)
+        if (drugGroupId <= 0)
         {
             throw new ValidationDomainException("Nhóm thuốc phải có mã lớn hơn 0.");
         }
 
-        return nhomThuocId;
+        return drugGroupId;
     }
 
     private static decimal ValidatePrice(decimal price)

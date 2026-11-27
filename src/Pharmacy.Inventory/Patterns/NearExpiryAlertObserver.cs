@@ -96,7 +96,7 @@ public sealed class NearExpiryAlertObserver :
         lock (_syncRoot)
         {
             DateTime refDate = domainEvent.OccurredAt.Date;
-            if (domainEvent.SoLuongTonHienTai > 0 && domainEvent.NearestExpiryDate.HasValue)
+            if (domainEvent.CurrentStockQuantity > 0 && domainEvent.NearestExpiryDate.HasValue)
             {
                 DateTime expiry = domainEvent.NearestExpiryDate.Value.Date;
                 int daysRemaining = (expiry - refDate).Days;
@@ -108,27 +108,27 @@ public sealed class NearExpiryAlertObserver :
                         : InventoryAlertSeverity.Warning;
 
                     string title = daysRemaining <= 0
-                        ? $"Lô hết hạn: {domainEvent.TenThuoc}"
-                        : $"Lô cận date ({daysRemaining} ngày): {domainEvent.TenThuoc}";
+                        ? $"Lô hết hạn: {domainEvent.DrugName}"
+                        : $"Lô cận date ({daysRemaining} ngày): {domainEvent.DrugName}";
 
                     string message =
-                        $"HSD gần nhất: {expiry:dd/MM/yyyy} | Tồn khả dụng: {domainEvent.SoLuongTonHienTai:#,##0}.";
+                        $"HSD gần nhất: {expiry:dd/MM/yyyy} | Tồn khả dụng: {domainEvent.CurrentStockQuantity:#,##0}.";
 
-                    _activeAlerts[domainEvent.ThuocId] = new InventoryAlertItem(
+                    _activeAlerts[domainEvent.DrugId] = new InventoryAlertItem(
                         Category: "Hạn sử dụng (FEFO)",
                         Severity: severity,
-                        ThuocId: domainEvent.ThuocId,
+                        DrugId: domainEvent.DrugId,
                         Title: title,
                         Message: message,
                         OccurredAt: domainEvent.OccurredAt);
                     changed = true;
                 }
-                else if (_activeAlerts.Remove(domainEvent.ThuocId))
+                else if (_activeAlerts.Remove(domainEvent.DrugId))
                 {
                     changed = true;
                 }
             }
-            else if (_activeAlerts.Remove(domainEvent.ThuocId))
+            else if (_activeAlerts.Remove(domainEvent.DrugId))
             {
                 changed = true;
             }
@@ -154,7 +154,7 @@ public sealed class NearExpiryAlertObserver :
         lock (_syncRoot)
         {
             LastInvoiceCompletedAt = domainEvent.CompletedAt;
-            LastInvoiceCode = domainEvent.MaHoaDon;
+            LastInvoiceCode = domainEvent.InvoiceCode;
 
             snapshot = _activeAlerts.Values
                 .OrderByDescending(a => a.Severity)

@@ -5,68 +5,68 @@ namespace Pharmacy.Sales.Domain;
 
 /// <summary>
 /// Chi tiết dòng thuốc bán trong Hóa đơn (bảng n-n #4: HoaDon &lt;-&gt; Thuoc/LoThuoc).
-/// Lưu cứng snapshot DonGiaBanLichSu &amp; DonGiaVonLichSu theo từng lô FEFO để bảo toàn lịch sử tài chính (BR08).
+/// Lưu cứng snapshot HistoricalUnitPrice &amp; HistoricalCostPrice theo từng lô FEFO để bảo toàn lịch sử tài chính (BR08).
 /// </summary>
 public sealed class ChiTietHoaDon : BaseEntity
 {
-    public int HoaDonId { get; private set; }
-    public int ThuocId { get; private set; }
-    public int LoThuocId { get; private set; }
-    public int SoLuong { get; private set; }
-    public decimal DonGiaBanLichSu { get; private set; }
-    public decimal DonGiaVonLichSu { get; private set; }
+    public int InvoiceId { get; private set; }
+    public int DrugId { get; private set; }
+    public int BatchId { get; private set; }
+    public int Quantity { get; private set; }
+    public decimal HistoricalUnitPrice { get; private set; }
+    public decimal HistoricalCostPrice { get; private set; }
 
-    public decimal ThanhTien => SoLuong * DonGiaBanLichSu;
-    public decimal TongGiaVon => SoLuong * DonGiaVonLichSu;
+    public decimal LineTotal => Quantity * HistoricalUnitPrice;
+    public decimal TotalCost => Quantity * HistoricalCostPrice;
 
     public ChiTietHoaDon(
-        int hoaDonId,
-        int thuocId,
-        int loThuocId,
-        int soLuong,
-        decimal donGiaBanLichSu,
-        decimal donGiaVonLichSu,
+        int invoiceId,
+        int drugId,
+        int batchId,
+        int quantity,
+        decimal historicalUnitPrice,
+        decimal historicalCostPrice,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        if (hoaDonId < 0)
+        if (invoiceId < 0)
         {
             throw new ValidationDomainException("Mã hóa đơn không được âm.");
         }
 
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc trên chi tiết hóa đơn phải lớn hơn 0.");
         }
 
-        if (loThuocId <= 0)
+        if (batchId <= 0)
         {
             throw new ValidationDomainException("Mã lô thuốc FEFO trên chi tiết hóa đơn phải lớn hơn 0.");
         }
 
-        if (soLuong <= 0)
+        if (quantity <= 0)
         {
             throw new ValidationDomainException("Số lượng bán trên chi tiết hóa đơn phải lớn hơn 0.");
         }
 
-        if (donGiaBanLichSu <= 0m)
+        if (historicalUnitPrice <= 0m)
         {
             throw new ValidationDomainException("Đơn giá bán lịch sử phải lớn hơn 0 (BR08).");
         }
 
-        if (donGiaVonLichSu < 0m)
+        if (historicalCostPrice < 0m)
         {
             throw new ValidationDomainException("Đơn giá vốn lịch sử không được âm (BR08).");
         }
 
-        HoaDonId = hoaDonId;
-        ThuocId = thuocId;
-        LoThuocId = loThuocId;
-        SoLuong = soLuong;
-        DonGiaBanLichSu = donGiaBanLichSu;
-        DonGiaVonLichSu = donGiaVonLichSu;
+        InvoiceId = invoiceId;
+        DrugId = drugId;
+        BatchId = batchId;
+        Quantity = quantity;
+        HistoricalUnitPrice = historicalUnitPrice;
+        HistoricalCostPrice = historicalCostPrice;
     }
 
     /// <summary>
@@ -74,21 +74,21 @@ public sealed class ChiTietHoaDon : BaseEntity
     /// </summary>
     public decimal CalculateGrossProfit()
     {
-        return (DonGiaBanLichSu - DonGiaVonLichSu) * SoLuong;
+        return (HistoricalUnitPrice - HistoricalCostPrice) * Quantity;
     }
 
-    public void AttachToInvoice(int hoaDonId)
+    public void AttachToInvoice(int invoiceId)
     {
-        if (hoaDonId <= 0)
+        if (invoiceId <= 0)
         {
             throw new ValidationDomainException("Mã hóa đơn gắn cho dòng chi tiết phải lớn hơn 0.");
         }
 
-        if (HoaDonId > 0 && HoaDonId != hoaDonId)
+        if (InvoiceId > 0 && InvoiceId != invoiceId)
         {
-            throw new BusinessRuleException($"Dòng chi tiết đã thuộc hóa đơn #{HoaDonId}, không thể chuyển sang #{hoaDonId}.");
+            throw new BusinessRuleException($"Dòng chi tiết đã thuộc hóa đơn #{InvoiceId}, không thể chuyển sang #{invoiceId}.");
         }
 
-        HoaDonId = hoaDonId;
+        InvoiceId = invoiceId;
     }
 }

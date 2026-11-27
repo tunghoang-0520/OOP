@@ -16,32 +16,32 @@ namespace Pharmacy.WinForms.Sales;
 /// </summary>
 public sealed class frm_nv_DonThuocRx : Form
 {
-    private sealed record CustomerOption(int Id, string MaKhachHang, string HoTen, string? TienSuDiUng, string DisplayName);
-    private sealed record RxDrugOption(int Id, string MaThuoc, string TenThuoc, string HoatChat, string DonViTinh, int TongTon, string DisplayName);
+    private sealed record CustomerOption(int Id, string CustomerCode, string FullName, string? AllergyHistory, string DisplayName);
+    private sealed record RxDrugOption(int Id, string DrugCode, string DrugName, string ActiveIngredient, string Unit, int TotalStock, string DisplayName);
     private sealed record StatusOption(int? Value, string Label);
 
     private sealed record PrescriptionMasterRow(
         int Id,
-        string MaDonThuoc,
-        int KhachHangId,
-        string TenKhachHang,
-        string BacSiKeDon,
-        string CoSoYTe,
-        DateTime NgayKeDon,
-        DateTime NgayHetHanDon,
-        int SoDongThuoc,
-        PrescriptionStatus TrangThaiValue,
-        string TrangThai);
+        string PrescriptionCode,
+        int CustomerId,
+        string CustomerName,
+        string PrescribingDoctor,
+        string MedicalFacility,
+        DateTime PrescriptionDate,
+        DateTime ExpiryDate,
+        int ItemCount,
+        PrescriptionStatus StatusValue,
+        string StatusText);
 
     private sealed record PrescriptionDetailRow(
-        int ThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        string HoatChat,
-        string DonViTinh,
-        int SoLuongKe,
-        string LieuDung,
-        string GhiChuCachDung);
+        int DrugId,
+        string DrugCode,
+        string DrugName,
+        string ActiveIngredient,
+        string Unit,
+        int PrescribedQuantity,
+        string Dosage,
+        string UsageInstructions);
 
     private readonly PrescriptionService _prescriptionService;
     private readonly CustomerService _customerService;
@@ -55,27 +55,27 @@ public sealed class frm_nv_DonThuocRx : Form
     private TextBox _txtFilterKeyword = null!;
     private Button _btnFilter = null!;
     private Button _btnNewDocument = null!;
-    private DataGridView _dgvDonThuoc = null!;
+    private DataGridView _dgvPrescriptions = null!;
 
-    private TextBox _txtMaDonThuoc = null!;
-    private ComboBox _cboKhachHang = null!;
+    private TextBox _txtPrescriptionCode = null!;
+    private ComboBox _cboCustomer = null!;
     private Label _lblAllergyWarning = null!;
-    private TextBox _txtBacSi = null!;
-    private TextBox _txtCoSoYTe = null!;
-    private TextBox _txtChanDoan = null!;
-    private DateTimePicker _dtpNgayKeDon = null!;
-    private TextBox _txtNgayHetHan = null!;
-    private TextBox _txtGhiChu = null!;
-    private Label _lblTrangThai = null!;
+    private TextBox _txtPrescribingDoctor = null!;
+    private TextBox _txtMedicalFacility = null!;
+    private TextBox _txtDiagnosis = null!;
+    private DateTimePicker _dtpPrescriptionDate = null!;
+    private TextBox _txtExpiryDate = null!;
+    private TextBox _txtNotes = null!;
+    private Label _lblStatus = null!;
 
-    private ComboBox _cboThuocRx = null!;
-    private NumericUpDown _nudSoLuongKe = null!;
-    private TextBox _txtLieuDung = null!;
-    private TextBox _txtCachDung = null!;
+    private ComboBox _cboRxDrug = null!;
+    private NumericUpDown _nudPrescribedQuantity = null!;
+    private TextBox _txtDosage = null!;
+    private TextBox _txtUsageInstructions = null!;
     private Button _btnAddLine = null!;
     private Button _btnUpdateLine = null!;
     private Button _btnRemoveLine = null!;
-    private DataGridView _dgvChiTiet = null!;
+    private DataGridView _dgvItems = null!;
     private Label _lblDetailSummary = null!;
 
     private Button _btnSavePrescription = null!;
@@ -85,7 +85,7 @@ public sealed class frm_nv_DonThuocRx : Form
     private readonly List<PrescriptionDetailRow> _workingLines = [];
     private Dictionary<int, CustomerOption> _customerOptionsById = new();
     private Dictionary<int, RxDrugOption> _rxDrugsById = new();
-    private int? _selectedDonThuocId;
+    private int? _selectedPrescriptionId;
     private PrescriptionStatus _selectedStatus = PrescriptionStatus.Pending;
     private int? _selectedDetailDrugId;
     private bool _isBindingMaster;
@@ -222,28 +222,28 @@ public sealed class frm_nv_DonThuocRx : Form
             Height = 28
         };
 
-        _dgvDonThuoc = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvDonThuoc);
+        _dgvPrescriptions = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvPrescriptions);
 
-        _dgvDonThuoc.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.Id), Visible = false });
-        _dgvDonThuoc.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.MaDonThuoc), HeaderText = "Mã đơn", FillWeight = 90 });
-        _dgvDonThuoc.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.TenKhachHang), HeaderText = "Khách hàng", FillWeight = 110 });
-        _dgvDonThuoc.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.BacSiKeDon), HeaderText = "Bác sĩ", FillWeight = 95 });
+        _dgvPrescriptions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.Id), Visible = false });
+        _dgvPrescriptions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.PrescriptionCode), HeaderText = "Mã đơn", FillWeight = 90 });
+        _dgvPrescriptions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.CustomerName), HeaderText = "Khách hàng", FillWeight = 110 });
+        _dgvPrescriptions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.PrescribingDoctor), HeaderText = "Bác sĩ", FillWeight = 95 });
 
-        var colIssue = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.NgayKeDon), HeaderText = "Ngày kê", FillWeight = 76 };
+        var colIssue = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.PrescriptionDate), HeaderText = "Ngày kê", FillWeight = 76 };
         UIFormatHelper.ConfigureDateColumn(colIssue);
-        _dgvDonThuoc.Columns.Add(colIssue);
+        _dgvPrescriptions.Columns.Add(colIssue);
 
-        var colExp = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.NgayHetHanDon), HeaderText = "Hạn đơn", FillWeight = 76 };
+        var colExp = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.ExpiryDate), HeaderText = "Hạn đơn", FillWeight = 76 };
         UIFormatHelper.ConfigureDateColumn(colExp);
-        _dgvDonThuoc.Columns.Add(colExp);
+        _dgvPrescriptions.Columns.Add(colExp);
 
-        _dgvDonThuoc.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 78 });
+        _dgvPrescriptions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.StatusText), HeaderText = "Trạng thái", FillWeight = 78 });
 
-        _dgvDonThuoc.SelectionChanged += (_, _) => OnMasterSelectionChanged();
-        _dgvDonThuoc.RowPrePaint += OnMasterRowPrePaint;
+        _dgvPrescriptions.SelectionChanged += (_, _) => OnMasterSelectionChanged();
+        _dgvPrescriptions.RowPrePaint += OnMasterRowPrePaint;
 
-        masterCard.Controls.Add(_dgvDonThuoc);
+        masterCard.Controls.Add(_dgvPrescriptions);
         masterCard.Controls.Add(lblHeader);
         return masterCard;
     }
@@ -279,27 +279,27 @@ public sealed class frm_nv_DonThuocRx : Form
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-        _txtMaDonThuoc = new TextBox { Dock = DockStyle.Fill };
-        _cboKhachHang = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboKhachHang.SelectedIndexChanged += (_, _) => UpdateCustomerAllergyBanner();
+        _txtPrescriptionCode = new TextBox { Dock = DockStyle.Fill };
+        _cboCustomer = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboCustomer.SelectedIndexChanged += (_, _) => UpdateCustomerAllergyBanner();
 
-        _txtBacSi = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "BS. Nguyễn Văn A" };
-        _txtCoSoYTe = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "BV Bạch Mai / PK Đa khoa..." };
-        _txtChanDoan = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Chẩn đoán bệnh..." };
+        _txtPrescribingDoctor = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "BS. Nguyễn Văn A" };
+        _txtMedicalFacility = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "BV Bạch Mai / PK Đa khoa..." };
+        _txtDiagnosis = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Chẩn đoán bệnh..." };
 
-        _dtpNgayKeDon = CreateDatePicker(DateTime.Today, 120);
-        _dtpNgayKeDon.Dock = DockStyle.Fill;
-        _dtpNgayKeDon.ValueChanged += (_, _) => UpdateExpiryPreview();
+        _dtpPrescriptionDate = CreateDatePicker(DateTime.Today, 120);
+        _dtpPrescriptionDate.Dock = DockStyle.Fill;
+        _dtpPrescriptionDate.ValueChanged += (_, _) => UpdateExpiryPreview();
 
-        _txtNgayHetHan = new TextBox
+        _txtExpiryDate = new TextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
             BackColor = UITheme.Background
         };
 
-        _txtGhiChu = new TextBox { Dock = DockStyle.Fill };
-        _lblTrangThai = new Label
+        _txtNotes = new TextBox { Dock = DockStyle.Fill };
+        _lblStatus = new Label
         {
             Text = "Lập mới (Pending)",
             AutoSize = true,
@@ -308,11 +308,11 @@ public sealed class frm_nv_DonThuocRx : Form
             Anchor = AnchorStyles.Left
         };
 
-        AddHeaderRow(headerTable, 0, "Mã đơn (*):", _txtMaDonThuoc, "Khách hàng (*):", _cboKhachHang);
-        AddHeaderRow(headerTable, 1, "Bác sĩ (*):", _txtBacSi, "Cơ sở y tế (*):", _txtCoSoYTe);
-        AddHeaderRow(headerTable, 2, "Ngày kê (*):", _dtpNgayKeDon, "Hạn đơn (+5 ngày):", _txtNgayHetHan);
-        AddHeaderRow(headerTable, 3, "Chẩn đoán (*):", _txtChanDoan, "Trạng thái:", _lblTrangThai);
-        AddHeaderRow(headerTable, 4, "Ghi chú:", _txtGhiChu, string.Empty, new Label { AutoSize = true });
+        AddHeaderRow(headerTable, 0, "Mã đơn (*):", _txtPrescriptionCode, "Khách hàng (*):", _cboCustomer);
+        AddHeaderRow(headerTable, 1, "Bác sĩ (*):", _txtPrescribingDoctor, "Cơ sở y tế (*):", _txtMedicalFacility);
+        AddHeaderRow(headerTable, 2, "Ngày kê (*):", _dtpPrescriptionDate, "Hạn đơn (+5 ngày):", _txtExpiryDate);
+        AddHeaderRow(headerTable, 3, "Chẩn đoán (*):", _txtDiagnosis, "Trạng thái:", _lblStatus);
+        AddHeaderRow(headerTable, 4, "Ghi chú:", _txtNotes, string.Empty, new Label { AutoSize = true });
 
         _lblAllergyWarning = new Label
         {
@@ -358,8 +358,8 @@ public sealed class frm_nv_DonThuocRx : Form
         lineTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
         lineTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
 
-        _cboThuocRx = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _nudSoLuongKe = new NumericUpDown
+        _cboRxDrug = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _nudPrescribedQuantity = new NumericUpDown
         {
             Dock = DockStyle.Fill,
             Minimum = 1,
@@ -367,11 +367,11 @@ public sealed class frm_nv_DonThuocRx : Form
             Value = 10,
             TextAlign = HorizontalAlignment.Right
         };
-        _txtLieuDung = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: Uống 1 viên x 2 lần/ngày sau ăn" };
-        _txtCachDung = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Ghi chú thêm (tùy chọn)" };
+        _txtDosage = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: Uống 1 viên x 2 lần/ngày sau ăn" };
+        _txtUsageInstructions = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Ghi chú thêm (tùy chọn)" };
 
-        AddHeaderRow(lineTable, 0, "Thuốc Rx (*):", _cboThuocRx, "SL kê (*):", _nudSoLuongKe);
-        AddHeaderRow(lineTable, 1, "Liều dùng (*):", _txtLieuDung, "Cách dùng:", _txtCachDung);
+        AddHeaderRow(lineTable, 0, "Thuốc Rx (*):", _cboRxDrug, "SL kê (*):", _nudPrescribedQuantity);
+        AddHeaderRow(lineTable, 1, "Liều dùng (*):", _txtDosage, "Cách dùng:", _txtUsageInstructions);
 
         var lineButtons = new FlowLayoutPanel
         {
@@ -446,25 +446,25 @@ public sealed class frm_nv_DonThuocRx : Form
         footerPanel.Controls.Add(actionFlow);
 
         // 4. Detail DataGridView
-        _dgvChiTiet = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvChiTiet);
+        _dgvItems = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvItems);
 
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.ThuocId), Visible = false });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 72 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.TenThuoc), HeaderText = "Tên thuốc Rx", FillWeight = 135 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.HoatChat), HeaderText = "Hoạt chất", FillWeight = 105 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.DonViTinh), HeaderText = "ĐVT", FillWeight = 55 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.DrugId), Visible = false });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 72 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.DrugName), HeaderText = "Tên thuốc Rx", FillWeight = 135 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.ActiveIngredient), HeaderText = "Hoạt chất", FillWeight = 105 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.Unit), HeaderText = "ĐVT", FillWeight = 55 });
 
-        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.SoLuongKe), HeaderText = "SL kê", FillWeight = 62 };
+        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.PrescribedQuantity), HeaderText = "SL kê", FillWeight = 62 };
         UIFormatHelper.ConfigureIntegerColumn(colQty);
-        _dgvChiTiet.Columns.Add(colQty);
+        _dgvItems.Columns.Add(colQty);
 
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.LieuDung), HeaderText = "Liều dùng", FillWeight = 140 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.GhiChuCachDung), HeaderText = "Cách dùng", FillWeight = 100 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.Dosage), HeaderText = "Liều dùng", FillWeight = 140 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionDetailRow.UsageInstructions), HeaderText = "Cách dùng", FillWeight = 100 });
 
-        _dgvChiTiet.SelectionChanged += (_, _) => OnDetailSelectionChanged();
+        _dgvItems.SelectionChanged += (_, _) => OnDetailSelectionChanged();
 
-        editorCard.Controls.Add(_dgvChiTiet);
+        editorCard.Controls.Add(_dgvItems);
         editorCard.Controls.Add(footerPanel);
         editorCard.Controls.Add(linePanel);
         editorCard.Controls.Add(headerGroup);
@@ -511,34 +511,34 @@ public sealed class frm_nv_DonThuocRx : Form
             List<CustomerOption> customerOptions = customers
                 .Select(c => new CustomerOption(
                     c.Id,
-                    c.MaKhachHang,
-                    c.HoTen,
-                    c.TienSuDiUng,
-                    $"[{c.MaKhachHang}] {c.HoTen}{(string.IsNullOrWhiteSpace(c.SoDienThoai) ? string.Empty : $" - {c.SoDienThoai}")}"))
+                    c.CustomerCode,
+                    c.FullName,
+                    c.AllergyHistory,
+                    $"[{c.CustomerCode}] {c.FullName}{(string.IsNullOrWhiteSpace(c.PhoneNumber) ? string.Empty : $" - {c.PhoneNumber}")}"))
                 .ToList();
 
             _customerOptionsById = customerOptions.ToDictionary(x => x.Id);
-            _cboKhachHang.DisplayMember = nameof(CustomerOption.DisplayName);
-            _cboKhachHang.ValueMember = nameof(CustomerOption.Id);
-            _cboKhachHang.DataSource = customerOptions;
+            _cboCustomer.DisplayMember = nameof(CustomerOption.DisplayName);
+            _cboCustomer.ValueMember = nameof(CustomerOption.Id);
+            _cboCustomer.DataSource = customerOptions;
 
             // Chỉ lọc thuốc kê đơn (IsPrescriptionOnly = true) qua IInventoryQueryService (ISP TV1↔TV2)
             IReadOnlyList<ThuocSummaryDto> rxDrugs = _inventoryQueryService.SearchAvailableDrugs(isPrescriptionOnly: true);
             List<RxDrugOption> drugOptions = rxDrugs
                 .Select(d => new RxDrugOption(
-                    d.ThuocId,
-                    d.MaThuoc,
-                    d.TenThuoc,
-                    d.HoatChat,
-                    d.DonViTinh,
-                    d.TongTonKhaDung,
-                    $"[{d.MaThuoc}] {d.TenThuoc} ({d.HoatChat}) | Tồn: {UIFormatHelper.FormatNumber(d.TongTonKhaDung)}"))
+                    d.DrugId,
+                    d.DrugCode,
+                    d.DrugName,
+                    d.ActiveIngredient,
+                    d.Unit,
+                    d.TotalAvailableStock,
+                    $"[{d.DrugCode}] {d.DrugName} ({d.ActiveIngredient}) | Tồn: {UIFormatHelper.FormatNumber(d.TotalAvailableStock)}"))
                 .ToList();
 
             _rxDrugsById = drugOptions.ToDictionary(x => x.Id);
-            _cboThuocRx.DisplayMember = nameof(RxDrugOption.DisplayName);
-            _cboThuocRx.ValueMember = nameof(RxDrugOption.Id);
-            _cboThuocRx.DataSource = drugOptions;
+            _cboRxDrug.DisplayMember = nameof(RxDrugOption.DisplayName);
+            _cboRxDrug.ValueMember = nameof(RxDrugOption.Id);
+            _cboRxDrug.DataSource = drugOptions;
         }
         catch (PharmacyDomainException ex)
         {
@@ -557,27 +557,27 @@ public sealed class frm_nv_DonThuocRx : Form
             IReadOnlyList<DonThuoc> list = _prescriptionService.Search(
                 fromDate: _dtpFilterFrom.Value.Date,
                 toDate: _dtpFilterTo.Value.Date,
-                trangThai: statusFilter,
+                status: statusFilter,
                 keyword: _txtFilterKeyword.Text);
 
-            var rows = list.Select(dt => new PrescriptionMasterRow(
-                Id: dt.Id,
-                MaDonThuoc: dt.MaDonThuoc,
-                KhachHangId: dt.KhachHangId,
-                TenKhachHang: _customerOptionsById.TryGetValue(dt.KhachHangId, out var c) ? c.HoTen : $"KH #{dt.KhachHangId}",
-                BacSiKeDon: dt.BacSiKeDon,
-                CoSoYTe: dt.CoSoYTe,
-                NgayKeDon: dt.NgayKeDon,
-                NgayHetHanDon: dt.NgayHetHanDon,
-                SoDongThuoc: dt.ChiTiet.Count,
-                TrangThaiValue: dt.TrangThaiDon,
-                TrangThai: FormatStatusLabel(dt.TrangThaiDon))).ToList();
+            var rows = list.Select(rx => new PrescriptionMasterRow(
+                Id: rx.Id,
+                PrescriptionCode: rx.PrescriptionCode,
+                CustomerId: rx.CustomerId,
+                CustomerName: _customerOptionsById.TryGetValue(rx.CustomerId, out var c) ? c.FullName : $"KH #{rx.CustomerId}",
+                PrescribingDoctor: rx.PrescribingDoctor,
+                MedicalFacility: rx.MedicalFacility,
+                PrescriptionDate: rx.PrescriptionDate,
+                ExpiryDate: rx.ExpiryDate,
+                ItemCount: rx.Items.Count,
+                StatusValue: rx.PrescriptionStatus,
+                StatusText: FormatStatusLabel(rx.PrescriptionStatus))).ToList();
 
             _isBindingMaster = true;
             try
             {
-                _dgvDonThuoc.DataSource = new BindingList<PrescriptionMasterRow>(rows);
-                _dgvDonThuoc.ClearSelection();
+                _dgvPrescriptions.DataSource = new BindingList<PrescriptionMasterRow>(rows);
+                _dgvPrescriptions.ClearSelection();
             }
             finally
             {
@@ -594,23 +594,23 @@ public sealed class frm_nv_DonThuocRx : Form
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        _selectedDonThuocId = null;
+        _selectedPrescriptionId = null;
         _selectedStatus = PrescriptionStatus.Pending;
         _selectedDetailDrugId = null;
         _workingLines.Clear();
 
-        _txtMaDonThuoc.Text = $"DT-{DateTime.Now:yyyyMMdd-HHmmss}";
-        _txtBacSi.Text = string.Empty;
-        _txtCoSoYTe.Text = string.Empty;
-        _txtChanDoan.Text = string.Empty;
-        _dtpNgayKeDon.Value = DateTime.Today;
-        _txtGhiChu.Text = string.Empty;
-        _nudSoLuongKe.Value = 10;
-        _txtLieuDung.Text = string.Empty;
-        _txtCachDung.Text = string.Empty;
+        _txtPrescriptionCode.Text = $"DT-{DateTime.Now:yyyyMMdd-HHmmss}";
+        _txtPrescribingDoctor.Text = string.Empty;
+        _txtMedicalFacility.Text = string.Empty;
+        _txtDiagnosis.Text = string.Empty;
+        _dtpPrescriptionDate.Value = DateTime.Today;
+        _txtNotes.Text = string.Empty;
+        _nudPrescribedQuantity.Value = 10;
+        _txtDosage.Text = string.Empty;
+        _txtUsageInstructions.Text = string.Empty;
 
-        _lblTrangThai.Text = "Lập mới (Pending)";
-        _lblTrangThai.ForeColor = UITheme.Primary;
+        _lblStatus.Text = "Lập mới (Pending)";
+        _lblStatus.ForeColor = UITheme.Primary;
 
         UpdateExpiryPreview();
         UpdateCustomerAllergyBanner();
@@ -620,7 +620,7 @@ public sealed class frm_nv_DonThuocRx : Form
 
     private void OnMasterSelectionChanged()
     {
-        if (_isBindingMaster || _dgvDonThuoc.CurrentRow?.DataBoundItem is not PrescriptionMasterRow masterRow)
+        if (_isBindingMaster || _dgvPrescriptions.CurrentRow?.DataBoundItem is not PrescriptionMasterRow masterRow)
         {
             return;
         }
@@ -634,21 +634,21 @@ public sealed class frm_nv_DonThuocRx : Form
             }
 
             FormValidationHelper.ClearErrors(_errorProvider, this);
-            _selectedDonThuocId = doc.Id;
-            _selectedStatus = doc.TrangThaiDon;
+            _selectedPrescriptionId = doc.Id;
+            _selectedStatus = doc.PrescriptionStatus;
             _selectedDetailDrugId = null;
 
-            _txtMaDonThuoc.Text = doc.MaDonThuoc;
-            SelectCustomerOption(doc.KhachHangId);
-            _txtBacSi.Text = doc.BacSiKeDon;
-            _txtCoSoYTe.Text = doc.CoSoYTe;
-            _txtChanDoan.Text = doc.ChanDoan;
-            _dtpNgayKeDon.Value = doc.NgayKeDon;
-            _txtNgayHetHan.Text = UIFormatHelper.FormatDate(doc.NgayHetHanDon);
-            _txtGhiChu.Text = doc.GhiChu ?? string.Empty;
+            _txtPrescriptionCode.Text = doc.PrescriptionCode;
+            SelectCustomerOption(doc.CustomerId);
+            _txtPrescribingDoctor.Text = doc.PrescribingDoctor;
+            _txtMedicalFacility.Text = doc.MedicalFacility;
+            _txtDiagnosis.Text = doc.Diagnosis;
+            _dtpPrescriptionDate.Value = doc.PrescriptionDate;
+            _txtExpiryDate.Text = UIFormatHelper.FormatDate(doc.ExpiryDate);
+            _txtNotes.Text = doc.Notes ?? string.Empty;
 
-            _lblTrangThai.Text = FormatStatusLabel(doc.TrangThaiDon);
-            _lblTrangThai.ForeColor = doc.TrangThaiDon switch
+            _lblStatus.Text = FormatStatusLabel(doc.PrescriptionStatus);
+            _lblStatus.ForeColor = doc.PrescriptionStatus switch
             {
                 PrescriptionStatus.Pending => UITheme.Primary,
                 PrescriptionStatus.Fulfilled => UITheme.Success,
@@ -656,20 +656,20 @@ public sealed class frm_nv_DonThuocRx : Form
             };
 
             _workingLines.Clear();
-            foreach (ChiTietDonThuoc line in doc.ChiTiet)
+            foreach (ChiTietDonThuoc line in doc.Items)
             {
-                RxDrugOption? drug = _rxDrugsById.GetValueOrDefault(line.ThuocId);
-                ThuocSummaryDto? fallback = drug is null ? _inventoryQueryService.GetDrugInfo(line.ThuocId) : null;
+                RxDrugOption? drug = _rxDrugsById.GetValueOrDefault(line.DrugId);
+                ThuocSummaryDto? fallback = drug is null ? _inventoryQueryService.GetDrugInfo(line.DrugId) : null;
 
                 _workingLines.Add(new PrescriptionDetailRow(
-                    ThuocId: line.ThuocId,
-                    MaThuoc: drug?.MaThuoc ?? fallback?.MaThuoc ?? $"TH{line.ThuocId:D3}",
-                    TenThuoc: drug?.TenThuoc ?? fallback?.TenThuoc ?? $"Thuốc #{line.ThuocId}",
-                    HoatChat: drug?.HoatChat ?? fallback?.HoatChat ?? string.Empty,
-                    DonViTinh: drug?.DonViTinh ?? fallback?.DonViTinh ?? string.Empty,
-                    SoLuongKe: line.SoLuongKe,
-                    LieuDung: line.LieuDung,
-                    GhiChuCachDung: line.GhiChuCachDung ?? string.Empty));
+                    DrugId: line.DrugId,
+                    DrugCode: drug?.DrugCode ?? fallback?.DrugCode ?? $"TH{line.DrugId:D3}",
+                    DrugName: drug?.DrugName ?? fallback?.DrugName ?? $"Thuốc #{line.DrugId}",
+                    ActiveIngredient: drug?.ActiveIngredient ?? fallback?.ActiveIngredient ?? string.Empty,
+                    Unit: drug?.Unit ?? fallback?.Unit ?? string.Empty,
+                    PrescribedQuantity: line.PrescribedQuantity,
+                    Dosage: line.Dosage,
+                    UsageInstructions: line.UsageInstructions ?? string.Empty));
             }
 
             UpdateCustomerAllergyBanner();
@@ -684,43 +684,43 @@ public sealed class frm_nv_DonThuocRx : Form
 
     private void OnMasterRowPrePaint(object? sender, DataGridViewRowPrePaintEventArgs e)
     {
-        if (e.RowIndex < 0 || e.RowIndex >= _dgvDonThuoc.Rows.Count)
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvPrescriptions.Rows.Count)
         {
             return;
         }
 
-        if (_dgvDonThuoc.Rows[e.RowIndex].DataBoundItem is not PrescriptionMasterRow row)
+        if (_dgvPrescriptions.Rows[e.RowIndex].DataBoundItem is not PrescriptionMasterRow row)
         {
             return;
         }
 
-        if (row.TrangThaiValue is PrescriptionStatus.Expired or PrescriptionStatus.Cancelled)
+        if (row.StatusValue is PrescriptionStatus.Expired or PrescriptionStatus.Cancelled)
         {
-            _dgvDonThuoc.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            _dgvPrescriptions.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
         }
-        else if (row.TrangThaiValue == PrescriptionStatus.Pending && DateTime.Today > row.NgayHetHanDon.Date)
+        else if (row.StatusValue == PrescriptionStatus.Pending && DateTime.Today > row.ExpiryDate.Date)
         {
-            _dgvDonThuoc.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.LowStockRowBackground;
+            _dgvPrescriptions.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.LowStockRowBackground;
         }
     }
 
     private void OnDetailSelectionChanged()
     {
-        if (_isBindingDetails || _dgvChiTiet.CurrentRow?.DataBoundItem is not PrescriptionDetailRow row)
+        if (_isBindingDetails || _dgvItems.CurrentRow?.DataBoundItem is not PrescriptionDetailRow row)
         {
             return;
         }
 
-        _selectedDetailDrugId = row.ThuocId;
-        SelectRxDrugOption(row.ThuocId);
-        _nudSoLuongKe.Value = Math.Clamp(row.SoLuongKe, (int)_nudSoLuongKe.Minimum, (int)_nudSoLuongKe.Maximum);
-        _txtLieuDung.Text = row.LieuDung;
-        _txtCachDung.Text = row.GhiChuCachDung;
+        _selectedDetailDrugId = row.DrugId;
+        SelectRxDrugOption(row.DrugId);
+        _nudPrescribedQuantity.Value = Math.Clamp(row.PrescribedQuantity, (int)_nudPrescribedQuantity.Minimum, (int)_nudPrescribedQuantity.Maximum);
+        _txtDosage.Text = row.Dosage;
+        _txtUsageInstructions.Text = row.UsageInstructions;
     }
 
     private void AddLineItem()
     {
-        if (_selectedDonThuocId.HasValue)
+        if (_selectedPrescriptionId.HasValue)
         {
             return;
         }
@@ -730,30 +730,30 @@ public sealed class frm_nv_DonThuocRx : Form
             return;
         }
 
-        if (_workingLines.Any(x => x.ThuocId == drug!.Id))
+        if (_workingLines.Any(x => x.DrugId == drug!.Id))
         {
-            MessageBox.Show($"Thuốc '{drug!.TenThuoc}' đã có trong đơn. Hãy dùng nút 'Cập nhật dòng'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show($"Thuốc '{drug!.DrugName}' đã có trong đơn. Hãy dùng nút 'Cập nhật dòng'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
         _workingLines.Add(new PrescriptionDetailRow(
-            ThuocId: drug!.Id,
-            MaThuoc: drug.MaThuoc,
-            TenThuoc: drug.TenThuoc,
-            HoatChat: drug.HoatChat,
-            DonViTinh: drug.DonViTinh,
-            SoLuongKe: qty,
-            LieuDung: _txtLieuDung.Text.Trim(),
-            GhiChuCachDung: _txtCachDung.Text.Trim()));
+            DrugId: drug!.Id,
+            DrugCode: drug.DrugCode,
+            DrugName: drug.DrugName,
+            ActiveIngredient: drug.ActiveIngredient,
+            Unit: drug.Unit,
+            PrescribedQuantity: qty,
+            Dosage: _txtDosage.Text.Trim(),
+            UsageInstructions: _txtUsageInstructions.Text.Trim()));
 
-        _txtLieuDung.Clear();
-        _txtCachDung.Clear();
+        _txtDosage.Clear();
+        _txtUsageInstructions.Clear();
         BindDetailGrid();
     }
 
     private void UpdateSelectedLineItem()
     {
-        if (_selectedDonThuocId.HasValue || !_selectedDetailDrugId.HasValue)
+        if (_selectedPrescriptionId.HasValue || !_selectedDetailDrugId.HasValue)
         {
             return;
         }
@@ -763,57 +763,57 @@ public sealed class frm_nv_DonThuocRx : Form
             return;
         }
 
-        int index = _workingLines.FindIndex(x => x.ThuocId == _selectedDetailDrugId.Value);
+        int index = _workingLines.FindIndex(x => x.DrugId == _selectedDetailDrugId.Value);
         if (index < 0)
         {
             return;
         }
 
-        if (drug!.Id != _selectedDetailDrugId.Value && _workingLines.Any(x => x.ThuocId == drug.Id))
+        if (drug!.Id != _selectedDetailDrugId.Value && _workingLines.Any(x => x.DrugId == drug.Id))
         {
-            MessageBox.Show($"Thuốc '{drug.TenThuoc}' đã tồn tại ở dòng khác.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show($"Thuốc '{drug.DrugName}' đã tồn tại ở dòng khác.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
         _workingLines[index] = new PrescriptionDetailRow(
-            ThuocId: drug.Id,
-            MaThuoc: drug.MaThuoc,
-            TenThuoc: drug.TenThuoc,
-            HoatChat: drug.HoatChat,
-            DonViTinh: drug.DonViTinh,
-            SoLuongKe: qty,
-            LieuDung: _txtLieuDung.Text.Trim(),
-            GhiChuCachDung: _txtCachDung.Text.Trim());
+            DrugId: drug.Id,
+            DrugCode: drug.DrugCode,
+            DrugName: drug.DrugName,
+            ActiveIngredient: drug.ActiveIngredient,
+            Unit: drug.Unit,
+            PrescribedQuantity: qty,
+            Dosage: _txtDosage.Text.Trim(),
+            UsageInstructions: _txtUsageInstructions.Text.Trim());
 
         BindDetailGrid();
     }
 
     private void RemoveSelectedLineItem()
     {
-        if (_selectedDonThuocId.HasValue || !_selectedDetailDrugId.HasValue)
+        if (_selectedPrescriptionId.HasValue || !_selectedDetailDrugId.HasValue)
         {
             return;
         }
 
-        _workingLines.RemoveAll(x => x.ThuocId == _selectedDetailDrugId.Value);
+        _workingLines.RemoveAll(x => x.DrugId == _selectedDetailDrugId.Value);
         _selectedDetailDrugId = null;
         BindDetailGrid();
     }
 
     private void SavePrescription()
     {
-        if (_selectedDonThuocId.HasValue)
+        if (_selectedPrescriptionId.HasValue)
         {
             return;
         }
 
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        bool ok = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaDonThuoc, "Mã đơn thuốc");
-        ok &= FormValidationHelper.RequireComboSelected(_errorProvider, _cboKhachHang, "khách hàng");
-        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtBacSi, "Tên bác sĩ kê đơn");
-        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtCoSoYTe, "Cơ sở y tế");
-        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtChanDoan, "Chẩn đoán");
+        bool ok = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtPrescriptionCode, "Mã đơn thuốc");
+        ok &= FormValidationHelper.RequireComboSelected(_errorProvider, _cboCustomer, "khách hàng");
+        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtPrescribingDoctor, "Tên bác sĩ kê đơn");
+        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMedicalFacility, "Cơ sở y tế");
+        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtDiagnosis, "Chẩn đoán");
 
         if (!ok)
         {
@@ -826,29 +826,29 @@ public sealed class frm_nv_DonThuocRx : Form
             return;
         }
 
-        if (_cboKhachHang.SelectedItem is not CustomerOption selectedCustomer)
+        if (_cboCustomer.SelectedItem is not CustomerOption selectedCustomer)
         {
             return;
         }
 
         var items = _workingLines
-            .Select(line => new PrescriptionItemInput(line.ThuocId, line.SoLuongKe, line.LieuDung, line.GhiChuCachDung))
+            .Select(line => new PrescriptionItemInput(line.DrugId, line.PrescribedQuantity, line.Dosage, line.UsageInstructions))
             .ToList();
 
         try
         {
             DonThuoc created = _prescriptionService.CreatePrescription(
-                maDonThuoc: _txtMaDonThuoc.Text.Trim(),
-                khachHangId: selectedCustomer.Id,
-                bacSiKeDon: _txtBacSi.Text.Trim(),
-                coSoYTe: _txtCoSoYTe.Text.Trim(),
-                chanDoan: _txtChanDoan.Text.Trim(),
-                ngayKeDon: _dtpNgayKeDon.Value.Date,
+                prescriptionCode: _txtPrescriptionCode.Text.Trim(),
+                customerId: selectedCustomer.Id,
+                prescribingDoctor: _txtPrescribingDoctor.Text.Trim(),
+                medicalFacility: _txtMedicalFacility.Text.Trim(),
+                diagnosis: _txtDiagnosis.Text.Trim(),
+                prescriptionDate: _dtpPrescriptionDate.Value.Date,
                 items: items,
-                ghiChu: _txtGhiChu.Text.Trim());
+                notes: _txtNotes.Text.Trim());
 
             MessageBox.Show(
-                $"Đã tiếp nhận đơn thuốc Rx '{created.MaDonThuoc}' (hạn hiệu lực đến {UIFormatHelper.FormatDate(created.NgayHetHanDon)}).",
+                $"Đã tiếp nhận đơn thuốc Rx '{created.PrescriptionCode}' (hạn hiệu lực đến {UIFormatHelper.FormatDate(created.ExpiryDate)}).",
                 "Thành công",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -864,15 +864,15 @@ public sealed class frm_nv_DonThuocRx : Form
 
     private void MarkSelectedExpired()
     {
-        if (!_selectedDonThuocId.HasValue)
+        if (!_selectedPrescriptionId.HasValue)
         {
             return;
         }
 
         try
         {
-            DonThuoc updated = _prescriptionService.MarkExpiredIfOverdue(_selectedDonThuocId.Value, DateTime.Now);
-            MessageBox.Show($"Đã đánh dấu đơn '{updated.MaDonThuoc}' hết hạn.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            DonThuoc updated = _prescriptionService.MarkExpiredIfOverdue(_selectedPrescriptionId.Value, DateTime.Now);
+            MessageBox.Show($"Đã đánh dấu đơn '{updated.PrescriptionCode}' hết hạn.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadPrescriptionGrid();
             StartNewPrescription();
         }
@@ -884,7 +884,7 @@ public sealed class frm_nv_DonThuocRx : Form
 
     private void CancelSelectedPrescription()
     {
-        if (!_selectedDonThuocId.HasValue)
+        if (!_selectedPrescriptionId.HasValue)
         {
             return;
         }
@@ -897,8 +897,8 @@ public sealed class frm_nv_DonThuocRx : Form
 
         try
         {
-            DonThuoc updated = _prescriptionService.CancelPrescription(_selectedDonThuocId.Value, reason);
-            MessageBox.Show($"Đã hủy đơn thuốc Rx '{updated.MaDonThuoc}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            DonThuoc updated = _prescriptionService.CancelPrescription(_selectedPrescriptionId.Value, reason);
+            MessageBox.Show($"Đã hủy đơn thuốc Rx '{updated.PrescriptionCode}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadPrescriptionGrid();
             StartNewPrescription();
         }
@@ -912,15 +912,15 @@ public sealed class frm_nv_DonThuocRx : Form
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        drug = _cboThuocRx.SelectedItem as RxDrugOption;
+        drug = _cboRxDrug.SelectedItem as RxDrugOption;
         bool ok = drug is not null;
         if (!ok)
         {
-            _errorProvider.SetError(_cboThuocRx, "Vui lòng chọn thuốc Rx.");
+            _errorProvider.SetError(_cboRxDrug, "Vui lòng chọn thuốc Rx.");
         }
 
-        ok &= FormValidationHelper.RequirePositiveInt(_errorProvider, _nudSoLuongKe, "Số lượng kê", out qty);
-        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtLieuDung, "Liều dùng");
+        ok &= FormValidationHelper.RequirePositiveInt(_errorProvider, _nudPrescribedQuantity, "Số lượng kê", out qty);
+        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtDosage, "Liều dùng");
         return ok;
     }
 
@@ -929,29 +929,29 @@ public sealed class frm_nv_DonThuocRx : Form
         _isBindingDetails = true;
         try
         {
-            _dgvChiTiet.DataSource = new BindingList<PrescriptionDetailRow>(_workingLines.ToList());
-            _dgvChiTiet.ClearSelection();
+            _dgvItems.DataSource = new BindingList<PrescriptionDetailRow>(_workingLines.ToList());
+            _dgvItems.ClearSelection();
         }
         finally
         {
             _isBindingDetails = false;
         }
 
-        int totalQty = _workingLines.Sum(x => x.SoLuongKe);
+        int totalQty = _workingLines.Sum(x => x.PrescribedQuantity);
         _lblDetailSummary.Text = $"Số dòng Rx: {UIFormatHelper.FormatNumber(_workingLines.Count)} | Tổng SL kê: {UIFormatHelper.FormatNumber(totalQty)}";
     }
 
     private void UpdateExpiryPreview()
     {
-        DateTime expiry = _dtpNgayKeDon.Value.Date.AddDays(DonThuoc.DefaultValidityDays);
-        _txtNgayHetHan.Text = UIFormatHelper.FormatDate(expiry);
+        DateTime expiry = _dtpPrescriptionDate.Value.Date.AddDays(DonThuoc.DefaultValidityDays);
+        _txtExpiryDate.Text = UIFormatHelper.FormatDate(expiry);
     }
 
     private void UpdateCustomerAllergyBanner()
     {
-        if (_cboKhachHang.SelectedItem is CustomerOption c && !string.IsNullOrWhiteSpace(c.TienSuDiUng))
+        if (_cboCustomer.SelectedItem is CustomerOption c && !string.IsNullOrWhiteSpace(c.AllergyHistory))
         {
-            _lblAllergyWarning.Text = $"CẢNH BÁO DỊ ỨNG (BR07) — {c.HoTen}: {c.TienSuDiUng}";
+            _lblAllergyWarning.Text = $"CẢNH BÁO DỊ ỨNG (BR07) — {c.FullName}: {c.AllergyHistory}";
             _lblAllergyWarning.Visible = true;
         }
         else
@@ -963,21 +963,21 @@ public sealed class frm_nv_DonThuocRx : Form
     private void UpdateEditorState()
     {
         bool canWrite = RoleGuard.HasAnyRole(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        bool isNewMode = !_selectedDonThuocId.HasValue;
-        bool isPendingExisting = _selectedDonThuocId.HasValue && _selectedStatus == PrescriptionStatus.Pending;
+        bool isNewMode = !_selectedPrescriptionId.HasValue;
+        bool isPendingExisting = _selectedPrescriptionId.HasValue && _selectedStatus == PrescriptionStatus.Pending;
 
-        _txtMaDonThuoc.ReadOnly = !isNewMode;
-        _cboKhachHang.Enabled = isNewMode;
-        _txtBacSi.ReadOnly = !isNewMode;
-        _txtCoSoYTe.ReadOnly = !isNewMode;
-        _txtChanDoan.ReadOnly = !isNewMode;
-        _dtpNgayKeDon.Enabled = isNewMode;
-        _txtGhiChu.ReadOnly = !isNewMode;
+        _txtPrescriptionCode.ReadOnly = !isNewMode;
+        _cboCustomer.Enabled = isNewMode;
+        _txtPrescribingDoctor.ReadOnly = !isNewMode;
+        _txtMedicalFacility.ReadOnly = !isNewMode;
+        _txtDiagnosis.ReadOnly = !isNewMode;
+        _dtpPrescriptionDate.Enabled = isNewMode;
+        _txtNotes.ReadOnly = !isNewMode;
 
-        _cboThuocRx.Enabled = isNewMode && canWrite;
-        _nudSoLuongKe.Enabled = isNewMode && canWrite;
-        _txtLieuDung.Enabled = isNewMode && canWrite;
-        _txtCachDung.Enabled = isNewMode && canWrite;
+        _cboRxDrug.Enabled = isNewMode && canWrite;
+        _nudPrescribedQuantity.Enabled = isNewMode && canWrite;
+        _txtDosage.Enabled = isNewMode && canWrite;
+        _txtUsageInstructions.Enabled = isNewMode && canWrite;
         _btnAddLine.Enabled = isNewMode && canWrite;
         _btnUpdateLine.Enabled = isNewMode && canWrite;
         _btnRemoveLine.Enabled = isNewMode && canWrite;
@@ -987,25 +987,25 @@ public sealed class frm_nv_DonThuocRx : Form
         _btnCancelPrescription.Enabled = isPendingExisting && canWrite;
     }
 
-    private void SelectCustomerOption(int khachHangId)
+    private void SelectCustomerOption(int customerId)
     {
-        for (int i = 0; i < _cboKhachHang.Items.Count; i++)
+        for (int i = 0; i < _cboCustomer.Items.Count; i++)
         {
-            if (_cboKhachHang.Items[i] is CustomerOption opt && opt.Id == khachHangId)
+            if (_cboCustomer.Items[i] is CustomerOption opt && opt.Id == customerId)
             {
-                _cboKhachHang.SelectedIndex = i;
+                _cboCustomer.SelectedIndex = i;
                 return;
             }
         }
     }
 
-    private void SelectRxDrugOption(int thuocId)
+    private void SelectRxDrugOption(int drugId)
     {
-        for (int i = 0; i < _cboThuocRx.Items.Count; i++)
+        for (int i = 0; i < _cboRxDrug.Items.Count; i++)
         {
-            if (_cboThuocRx.Items[i] is RxDrugOption opt && opt.Id == thuocId)
+            if (_cboRxDrug.Items[i] is RxDrugOption opt && opt.Id == drugId)
             {
-                _cboThuocRx.SelectedIndex = i;
+                _cboRxDrug.SelectedIndex = i;
                 return;
             }
         }

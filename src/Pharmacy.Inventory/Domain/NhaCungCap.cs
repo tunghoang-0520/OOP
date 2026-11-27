@@ -8,37 +8,37 @@ namespace Pharmacy.Inventory.Domain;
 /// </summary>
 public sealed class NhaCungCap : PersonBase
 {
-    public string MaNCC => MaDoiTuong;
-    public string TenNCC => HoTen;
-    public string? MaSoThue { get; private set; }
-    public decimal CongNoHienTai { get; private set; }
+    public string SupplierCode => Code;
+    public string SupplierName => FullName;
+    public string? TaxCode { get; private set; }
+    public decimal CurrentDebt { get; private set; }
 
     public NhaCungCap(
-        string maNCC,
-        string tenNCC,
-        string? maSoThue = null,
-        string? soDienThoai = null,
+        string supplierCode,
+        string supplierName,
+        string? taxCode = null,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null,
-        decimal congNoHienTai = 0m,
+        string? address = null,
+        decimal currentDebt = 0m,
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(maNCC, tenNCC, soDienThoai, email, diaChi, isActive, id, createdAt, updatedAt)
+        : base(supplierCode, supplierName, phoneNumber, email, address, isActive, id, createdAt, updatedAt)
     {
-        if (congNoHienTai < 0m)
+        if (currentDebt < 0m)
         {
             throw new ValidationDomainException("Công nợ nhà cung cấp không được âm.");
         }
 
-        MaSoThue = string.IsNullOrWhiteSpace(maSoThue) ? null : maSoThue.Trim();
-        CongNoHienTai = congNoHienTai;
+        TaxCode = string.IsNullOrWhiteSpace(taxCode) ? null : taxCode.Trim();
+        CurrentDebt = currentDebt;
     }
 
-    public void UpdateTaxCode(string? maSoThue, DateTime? now = null)
+    public void UpdateTaxCode(string? taxCode, DateTime? now = null)
     {
-        MaSoThue = string.IsNullOrWhiteSpace(maSoThue) ? null : maSoThue.Trim();
+        TaxCode = string.IsNullOrWhiteSpace(taxCode) ? null : taxCode.Trim();
         MarkUpdated(now);
     }
 
@@ -52,7 +52,7 @@ public sealed class NhaCungCap : PersonBase
             throw new ValidationDomainException("Số tiền tăng công nợ phải lớn hơn 0.");
         }
 
-        CongNoHienTai += amount;
+        CurrentDebt += amount;
         MarkUpdated(now);
     }
 
@@ -66,24 +66,24 @@ public sealed class NhaCungCap : PersonBase
             throw new ValidationDomainException("Số tiền giảm công nợ phải lớn hơn 0.");
         }
 
-        if (amount > CongNoHienTai)
+        if (amount > CurrentDebt)
         {
             throw new BusinessRuleException(
-                $"Số tiền giảm công nợ ({amount:#,##0} VNĐ) vượt quá công nợ hiện tại ({CongNoHienTai:#,##0} VNĐ) của {TenNCC}.");
+                $"Số tiền giảm công nợ ({amount:#,##0} VNĐ) vượt quá công nợ hiện tại ({CurrentDebt:#,##0} VNĐ) của {SupplierName}.");
         }
 
-        CongNoHienTai -= amount;
+        CurrentDebt -= amount;
         MarkUpdated(now);
     }
 
     public override string GetDisplayProfile()
     {
         var status = IsActive ? "Hoạt động" : "Ngừng hợp tác";
-        return $"[Nhà cung cấp] {MaNCC} - {TenNCC} | Công nợ: {CongNoHienTai:#,##0} VNĐ | {status}";
+        return $"[Nhà cung cấp] {SupplierCode} - {SupplierName} | Công nợ: {CurrentDebt:#,##0} VNĐ | {status}";
     }
 
     public override string GetContactSummary()
     {
-        return $"{base.GetContactSummary()} | MST: {MaSoThue ?? "Chưa cập nhật"} | Công nợ: {CongNoHienTai:#,##0} VNĐ";
+        return $"{base.GetContactSummary()} | MST: {TaxCode ?? "Chưa cập nhật"} | Công nợ: {CurrentDebt:#,##0} VNĐ";
     }
 }

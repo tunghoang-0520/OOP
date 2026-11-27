@@ -34,27 +34,27 @@ public sealed record BatchManagementResult(
 /// </summary>
 public sealed class InventoryBatchService
 {
-    private readonly ILoThuocRepo _loThuocRepo;
-    private readonly IThuocRepo _thuocRepo;
+    private readonly ILoThuocRepo _batchRepo;
+    private readonly IThuocRepo _drugRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
 
     public InventoryBatchService(
-        ILoThuocRepo loThuocRepo,
-        IThuocRepo thuocRepo,
+        ILoThuocRepo batchRepo,
+        IThuocRepo drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
         IPharmacyEventBus eventBus)
     {
-        ArgumentNullException.ThrowIfNull(loThuocRepo);
-        ArgumentNullException.ThrowIfNull(thuocRepo);
+        ArgumentNullException.ThrowIfNull(batchRepo);
+        ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(uow);
         ArgumentNullException.ThrowIfNull(userContext);
         ArgumentNullException.ThrowIfNull(eventBus);
 
-        _loThuocRepo = loThuocRepo;
-        _thuocRepo = thuocRepo;
+        _batchRepo = batchRepo;
+        _drugRepo = drugRepo;
         _uow = uow;
         _userContext = userContext;
         _eventBus = eventBus;
@@ -64,9 +64,9 @@ public sealed class InventoryBatchService
         DateTime referenceDate,
         int warningDays = 30,
         string? keyword = null,
-        int? thuocId = null,
-        int? nhomThuocId = null,
-        BatchStatus? trangThai = null,
+        int? drugId = null,
+        int? drugGroupId = null,
+        BatchStatus? status = null,
         bool onlyInStock = false,
         bool onlyNearExpiryOrExpired = false)
     {
@@ -77,11 +77,11 @@ public sealed class InventoryBatchService
             throw new ValidationDomainException("Ngưỡng ngày cảnh báo cận date phải lớn hơn 0.");
         }
 
-        IReadOnlyList<BatchManagementRow> rawRows = _loThuocRepo.GetBatchManagementRows(
+        IReadOnlyList<BatchManagementRow> rawRows = _batchRepo.GetBatchManagementRows(
             keyword: keyword,
-            thuocId: thuocId,
-            nhomThuocId: nhomThuocId,
-            trangThai: trangThai,
+            drugId: drugId,
+            drugGroupId: drugGroupId,
+            status: status,
             onlyInStock: onlyInStock);
 
         DateTime refDay = referenceDate.Date;
@@ -95,10 +95,10 @@ public sealed class InventoryBatchService
 
         foreach (BatchManagementRow row in rawRows)
         {
-            int daysRemaining = (row.HanSuDung.Date - refDay).Days;
-            bool isExpired = row.TrangThai != BatchStatus.Disposed && row.HanSuDung.Date <= refDay;
-            bool isNearExpiry = row.TrangThai == BatchStatus.Active
-                && row.SoLuongTon > 0
+            int daysRemaining = (row.ExpiryDate.Date - refDay).Days;
+            bool isExpired = row.Status != BatchStatus.Disposed && row.ExpiryDate.Date <= refDay;
+            bool isNearExpiry = row.Status == BatchStatus.Active
+                && row.QuantityOnHand > 0
                 && !isExpired
                 && daysRemaining <= warningDays;
 
@@ -107,15 +107,15 @@ public sealed class InventoryBatchService
                 continue;
             }
 
-            int usedQty = Math.Max(0, row.SoLuongNhapBanDau - row.SoLuongTon);
-            decimal stockValue = row.SoLuongTon * row.GiaNhapLichSu;
+            int usedQty = Math.Max(0, row.InitialQuantity - row.QuantityOnHand);
+            decimal stockValue = row.QuantityOnHand * row.HistoricalCostPrice;
             items.Add(new BatchManagementItem(row, daysRemaining, usedQty, isNearExpiry, isExpired, stockValue));
 
-            if (row.TrangThai == BatchStatus.Active)
+            if (row.Status == BatchStatus.Active)
             {
                 activeCount++;
             }
-            else if (row.TrangThai is BatchStatus.Disposed or BatchStatus.Depleted)
+            else if (row.Status is BatchStatus.Disposed or BatchStatus.Depleted)
             {
                 disposedOrDepleted++;
             }
@@ -125,14 +125,14 @@ public sealed class InventoryBatchService
                 nearExpiryCount++;
             }
 
-            if (isExpired && row.SoLuongTon > 0)
+            if (isExpired && row.QuantityOnHand > 0)
             {
                 expiredCount++;
             }
 
-            if (row.TrangThai != BatchStatus.Disposed && row.SoLuongTon > 0)
+            if (row.Status != BatchStatus.Disposed && row.QuantityOnHand > 0)
             {
-                totalUnits += row.SoLuongTon;
+                totalUnits += row.QuantityOnHand;
                 totalValue += stockValue;
             }
         }
@@ -164,12 +164,12 @@ public sealed class InventoryBatchService
         _uow.BeginTransaction();
         try
         {
-            IReadOnlyList<LoThuoc> overdueBatches = _loThuocRepo.GetActiveExpiredBatches(referenceDate, _uow);
+            IReadOnlyList<LoThuoc> overdueBatches = _batchRepo.GetActiveExpiredBatches(referenceDate, _uow);
             foreach (LoThuoc batch in overdueBatches)
             {
                 batch.MarkExpired(referenceDate, effectiveNow);
-                _loThuocRepo.Update(batch, _uow);
-                touchedDrugIds.Add(batch.ThuocId);
+                _batchRepo.Update(batch, _uow);
+                touchedDrugIds.Add(batch.DrugId);
                 updatedCount++;
             }
 
@@ -181,23 +181,23 @@ public sealed class InventoryBatchService
             throw;
         }
 
-        foreach (int thuocId in touchedDrugIds)
+        foreach (int drugId in touchedDrugIds)
         {
-            Thuoc? drug = _thuocRepo.GetById(thuocId);
+            Thuoc? drug = _drugRepo.GetById(drugId);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> sellableBatches = _loThuocRepo.GetSellableBatchesByDrugId(thuocId, referenceDate, null);
-            int remainingStock = sellableBatches.Sum(b => b.SoLuongTon);
-            DateTime? nearestExpiry = sellableBatches.Select(b => (DateTime?)b.HanSuDung).Min();
+            IReadOnlyList<LoThuoc> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, referenceDate, null);
+            int remainingStock = sellableBatches.Sum(b => b.QuantityOnHand);
+            DateTime? nearestExpiry = sellableBatches.Select(b => (DateTime?)b.ExpiryDate).Min();
 
             _eventBus.Publish(new StockChangedEvent(
-                ThuocId: drug.Id,
-                TenThuoc: drug.TenThuoc,
-                SoLuongTonHienTai: remainingStock,
-                DinhMucTonToiThieu: drug.DinhMucTonToiThieu,
+                DrugId: drug.Id,
+                DrugName: drug.DrugName,
+                CurrentStockQuantity: remainingStock,
+                MinimumStockLevel: drug.MinimumStockLevel,
                 Reason: "Cập nhật lô hết hạn sử dụng",
                 OccurredAt: effectiveNow,
                 NearestExpiryDate: nearestExpiry));

@@ -10,119 +10,119 @@ public sealed class ChiTietPhieuNhap : BaseEntity
 {
     public const int MinimumImportShelfLifeDays = 30;
 
-    public int PhieuNhapId { get; private set; }
-    public int ThuocId { get; private set; }
-    public string SoLo { get; private set; }
-    public DateTime NgaySanXuat { get; private set; }
-    public DateTime HanSuDung { get; private set; }
-    public int SoLuong { get; private set; }
-    public decimal DonGiaNhap { get; private set; }
-    public decimal ThanhTien => SoLuong * DonGiaNhap;
+    public int ImportReceiptId { get; private set; }
+    public int DrugId { get; private set; }
+    public string BatchNumber { get; private set; }
+    public DateTime ManufactureDate { get; private set; }
+    public DateTime ExpiryDate { get; private set; }
+    public int Quantity { get; private set; }
+    public decimal UnitImportPrice { get; private set; }
+    public decimal LineTotal => Quantity * UnitImportPrice;
 
     public ChiTietPhieuNhap(
-        int thuocId,
-        string soLo,
-        DateTime ngaySanXuat,
-        DateTime hanSuDung,
-        int soLuong,
-        decimal donGiaNhap,
-        int phieuNhapId = 0,
+        int drugId,
+        string batchNumber,
+        DateTime manufactureDate,
+        DateTime expiryDate,
+        int quantity,
+        decimal unitImportPrice,
+        int importReceiptId = 0,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc trong chi tiết phiếu nhập phải lớn hơn 0.");
         }
 
-        if (phieuNhapId < 0)
+        if (importReceiptId < 0)
         {
             throw new ValidationDomainException("Mã phiếu nhập không hợp lệ.");
         }
 
-        ThuocId = thuocId;
-        PhieuNhapId = phieuNhapId;
-        SoLo = ValidateBatchCode(soLo);
-        ValidateProductionAndExpiryDates(ngaySanXuat, hanSuDung);
-        NgaySanXuat = ngaySanXuat.Date;
-        HanSuDung = hanSuDung.Date;
-        SoLuong = ValidateQuantity(soLuong);
-        DonGiaNhap = ValidateUnitPrice(donGiaNhap);
+        DrugId = drugId;
+        ImportReceiptId = importReceiptId;
+        BatchNumber = ValidateBatchNumber(batchNumber);
+        ValidateProductionAndExpiryDates(manufactureDate, expiryDate);
+        ManufactureDate = manufactureDate.Date;
+        ExpiryDate = expiryDate.Date;
+        Quantity = ValidateQuantity(quantity);
+        UnitImportPrice = ValidateUnitPrice(unitImportPrice);
     }
 
-    public void ValidateShelfLifeForImport(DateTime ngayNhap)
+    public void ValidateShelfLifeForImport(DateTime importDate)
     {
-        if (HanSuDung.Date <= ngayNhap.Date.AddDays(MinimumImportShelfLifeDays))
+        if (ExpiryDate.Date <= importDate.Date.AddDays(MinimumImportShelfLifeDays))
         {
             throw new BusinessRuleException(
-                $"Lô thuốc '{SoLo}' có hạn sử dụng ({HanSuDung:dd/MM/yyyy}) phải lớn hơn ngày nhập tối thiểu {MinimumImportShelfLifeDays} ngày (BR01).");
+                $"Lô thuốc '{BatchNumber}' có hạn sử dụng ({ExpiryDate:dd/MM/yyyy}) phải lớn hơn ngày nhập tối thiểu {MinimumImportShelfLifeDays} ngày (BR01).");
         }
     }
 
     public void UpdateLine(
-        string soLo,
-        DateTime ngaySanXuat,
-        DateTime hanSuDung,
-        int soLuong,
-        decimal donGiaNhap,
+        string batchNumber,
+        DateTime manufactureDate,
+        DateTime expiryDate,
+        int quantity,
+        decimal unitImportPrice,
         DateTime? now = null)
     {
-        SoLo = ValidateBatchCode(soLo);
-        ValidateProductionAndExpiryDates(ngaySanXuat, hanSuDung);
-        NgaySanXuat = ngaySanXuat.Date;
-        HanSuDung = hanSuDung.Date;
-        SoLuong = ValidateQuantity(soLuong);
-        DonGiaNhap = ValidateUnitPrice(donGiaNhap);
+        BatchNumber = ValidateBatchNumber(batchNumber);
+        ValidateProductionAndExpiryDates(manufactureDate, expiryDate);
+        ManufactureDate = manufactureDate.Date;
+        ExpiryDate = expiryDate.Date;
+        Quantity = ValidateQuantity(quantity);
+        UnitImportPrice = ValidateUnitPrice(unitImportPrice);
         MarkUpdated(now);
     }
 
-    internal void AssignPhieuNhapId(int phieuNhapId)
+    internal void AssignImportReceiptId(int importReceiptId)
     {
-        if (phieuNhapId <= 0)
+        if (importReceiptId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu nhập gán cho chi tiết phải lớn hơn 0.");
         }
 
-        PhieuNhapId = phieuNhapId;
+        ImportReceiptId = importReceiptId;
     }
 
-    private static string ValidateBatchCode(string soLo)
+    private static string ValidateBatchNumber(string batchNumber)
     {
-        if (string.IsNullOrWhiteSpace(soLo))
+        if (string.IsNullOrWhiteSpace(batchNumber))
         {
             throw new ValidationDomainException("Số lô trong chi tiết nhập không được để trống.");
         }
 
-        return soLo.Trim();
+        return batchNumber.Trim();
     }
 
-    private static void ValidateProductionAndExpiryDates(DateTime ngaySanXuat, DateTime hanSuDung)
+    private static void ValidateProductionAndExpiryDates(DateTime manufactureDate, DateTime expiryDate)
     {
-        if (ngaySanXuat == default || hanSuDung == default || hanSuDung.Date <= ngaySanXuat.Date)
+        if (manufactureDate == default || expiryDate == default || expiryDate.Date <= manufactureDate.Date)
         {
             throw new ValidationDomainException("Hạn sử dụng phải lớn hơn ngày sản xuất (BR01).");
         }
     }
 
-    private static int ValidateQuantity(int soLuong)
+    private static int ValidateQuantity(int quantity)
     {
-        if (soLuong <= 0)
+        if (quantity <= 0)
         {
             throw new ValidationDomainException("Số lượng nhập phải lớn hơn 0 (BR01).");
         }
 
-        return soLuong;
+        return quantity;
     }
 
-    private static decimal ValidateUnitPrice(decimal donGiaNhap)
+    private static decimal ValidateUnitPrice(decimal unitImportPrice)
     {
-        if (donGiaNhap <= 0m)
+        if (unitImportPrice <= 0m)
         {
             throw new ValidationDomainException("Đơn giá nhập phải lớn hơn 0 (BR01).");
         }
 
-        return donGiaNhap;
+        return unitImportPrice;
     }
 }

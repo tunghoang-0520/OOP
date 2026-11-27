@@ -11,24 +11,24 @@ public sealed class LoThuocTests
 
     private static LoThuoc CreateBatch(
         int id = 1,
-        int thuocId = 1,
-        string soLo = "LOT-TEST-01",
-        DateTime? hsd = null,
+        int drugId = 1,
+        string batchNumber = "LOT-TEST-01",
+        DateTime? expiryDate = null,
         int initialQty = 50,
         int currentStock = 20,
         decimal unitCost = 45_000m,
         BatchStatus status = BatchStatus.Active)
     {
         return new LoThuoc(
-            thuocId: thuocId,
-            phieuNhapId: 1,
-            soLo: soLo,
-            ngaySanXuat: FixedImportDate.AddMonths(-6),
-            hanSuDung: hsd ?? new DateTime(2027, 6, 30),
-            soLuongNhapBanDau: initialQty,
-            soLuongTon: currentStock,
-            giaNhapLichSu: unitCost,
-            trangThai: status,
+            drugId: drugId,
+            importReceiptId: 1,
+            batchNumber: batchNumber,
+            manufactureDate: FixedImportDate.AddMonths(-6),
+            expiryDate: expiryDate ?? new DateTime(2027, 6, 30),
+            initialQuantity: initialQty,
+            quantityOnHand: currentStock,
+            historicalCostPrice: unitCost,
+            status: status,
             id: id,
             createdAt: FixedImportDate);
     }
@@ -43,8 +43,8 @@ public sealed class LoThuocTests
         batch.DeductStock(quantity: 20, saleDate: FixedSaleDate, now: FixedSaleDate);
 
         // Assert
-        Assert.Equal(0, batch.SoLuongTon);
-        Assert.Equal(BatchStatus.Depleted, batch.TrangThai);
+        Assert.Equal(0, batch.QuantityOnHand);
+        Assert.Equal(BatchStatus.Depleted, batch.Status);
         Assert.Equal(FixedSaleDate, batch.UpdatedAt);
     }
 
@@ -52,18 +52,18 @@ public sealed class LoThuocTests
     public void UT01_DeductStock_WhenQuantityExceedsStockByOne_ShouldThrowInsufficientStockException()
     {
         // Arrange
-        LoThuoc batch = CreateBatch(thuocId: 3, initialQty: 50, currentStock: 20);
+        LoThuoc batch = CreateBatch(drugId: 3, initialQty: 50, currentStock: 20);
 
         // Act
         InsufficientStockException ex = Assert.Throws<InsufficientStockException>(() =>
             batch.DeductStock(quantity: 21, saleDate: FixedSaleDate, now: FixedSaleDate));
 
         // Assert
-        Assert.Equal(3, ex.ThuocId);
+        Assert.Equal(3, ex.DrugId);
         Assert.Equal(21, ex.RequestedQuantity);
         Assert.Equal(20, ex.AvailableQuantity);
-        Assert.Equal(20, batch.SoLuongTon);
-        Assert.Equal(BatchStatus.Active, batch.TrangThai);
+        Assert.Equal(20, batch.QuantityOnHand);
+        Assert.Equal(BatchStatus.Active, batch.Status);
     }
 
     [Theory]
@@ -73,7 +73,7 @@ public sealed class LoThuocTests
     {
         // Arrange
         DateTime expiryDate = DateTime.ParseExact(expiryIso, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        LoThuoc batch = CreateBatch(hsd: expiryDate, initialQty: 40, currentStock: 15, status: BatchStatus.Active);
+        LoThuoc batch = CreateBatch(expiryDate: expiryDate, initialQty: 40, currentStock: 15, status: BatchStatus.Active);
 
         // Act
         BusinessRuleException ex = Assert.Throws<BusinessRuleException>(() =>
@@ -81,8 +81,8 @@ public sealed class LoThuocTests
 
         // Assert
         Assert.Contains("BR03", ex.Message);
-        Assert.Equal(BatchStatus.Expired, batch.TrangThai);
-        Assert.Equal(15, batch.SoLuongTon);
+        Assert.Equal(BatchStatus.Expired, batch.Status);
+        Assert.Equal(15, batch.QuantityOnHand);
     }
 
     [Theory]
@@ -111,8 +111,8 @@ public sealed class LoThuocTests
         batch.RestoreStock(quantity: 12, now: restoreTime);
 
         // Assert
-        Assert.Equal(12, batch.SoLuongTon);
-        Assert.Equal(BatchStatus.Active, batch.TrangThai);
+        Assert.Equal(12, batch.QuantityOnHand);
+        Assert.Equal(BatchStatus.Active, batch.Status);
         Assert.Equal(restoreTime, batch.UpdatedAt);
     }
 
@@ -128,7 +128,7 @@ public sealed class LoThuocTests
 
         // Assert
         Assert.Contains("BR05", ex.Message);
-        Assert.Equal(20, batch.SoLuongTon);
+        Assert.Equal(20, batch.QuantityOnHand);
     }
 
     [Fact]

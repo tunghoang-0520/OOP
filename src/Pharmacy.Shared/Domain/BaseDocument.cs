@@ -7,56 +7,56 @@ namespace Pharmacy.Shared.Domain;
 /// </summary>
 public sealed record DocumentLedgerSummary(
     string DocumentTypeCode,
-    string MaChungTu,
-    DateTime NgayLap,
-    DocumentStatus TrangThai,
+    string DocumentCode,
+    DateTime DocumentDate,
+    DocumentStatus Status,
     decimal TotalAmount,
     int LineCount,
     string SummaryNote);
 
 /// <summary>
-/// Lớp cha trừu tượng dùng chung cho mọi chứng từ (Phiếu nhập, Xuất hủy, Đơn thuốc, Hóa đơn).
+/// Lớp cha trừu tượng dùng chung cho mọi chứng từ (Phiếu nhập, Xuất hủy, Đơn thuốc, Hóa đơn, Đổi trả).
 /// Bảo đảm Liskov Substitution Principle xuyên phân hệ TV1 ↔ TV2.
 /// </summary>
 public abstract class BaseDocument : BaseEntity
 {
-    public string MaChungTu { get; protected set; }
-    public DateTime NgayLap { get; protected set; }
-    public int NguoiLapId { get; protected set; }
-    public DocumentStatus TrangThai { get; protected set; }
-    public string? GhiChu { get; protected set; }
+    public string DocumentCode { get; protected set; }
+    public DateTime DocumentDate { get; protected set; }
+    public int CreatedByUserId { get; protected set; }
+    public DocumentStatus Status { get; protected set; }
+    public string? Notes { get; protected set; }
 
     protected BaseDocument(
-        string maChungTu,
-        DateTime ngayLap,
-        int nguoiLapId,
-        DocumentStatus trangThai = DocumentStatus.Draft,
-        string? ghiChu = null,
+        string documentCode,
+        DateTime documentDate,
+        int createdByUserId,
+        DocumentStatus status = DocumentStatus.Draft,
+        string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        if (string.IsNullOrWhiteSpace(maChungTu))
+        if (string.IsNullOrWhiteSpace(documentCode))
         {
             throw new ValidationDomainException("Mã chứng từ không được để trống.");
         }
 
-        if (ngayLap == default)
+        if (documentDate == default)
         {
             throw new ValidationDomainException("Ngày lập chứng từ không hợp lệ.");
         }
 
-        if (nguoiLapId <= 0)
+        if (createdByUserId <= 0)
         {
             throw new ValidationDomainException("Người lập chứng từ phải lớn hơn 0.");
         }
 
-        MaChungTu = maChungTu.Trim();
-        NgayLap = ngayLap;
-        NguoiLapId = nguoiLapId;
-        TrangThai = trangThai;
-        GhiChu = string.IsNullOrWhiteSpace(ghiChu) ? null : ghiChu.Trim();
+        DocumentCode = documentCode.Trim();
+        DocumentDate = documentDate;
+        CreatedByUserId = createdByUserId;
+        Status = status;
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
     }
 
     /// <summary>
@@ -64,18 +64,18 @@ public abstract class BaseDocument : BaseEntity
     /// </summary>
     protected void EnsureStatus(DocumentStatus expected, string actionName)
     {
-        if (TrangThai != expected)
+        if (Status != expected)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 actionName,
-                $"Không thể thực hiện '{actionName}' khi chứng từ {MaChungTu} đang ở trạng thái {TrangThai} (yêu cầu {expected}).");
+                $"Không thể thực hiện '{actionName}' khi chứng từ {DocumentCode} đang ở trạng thái {Status} (yêu cầu {expected}).");
         }
     }
 
-    public void UpdateNote(string? ghiChu, DateTime? now = null)
+    public void UpdateNote(string? notes, DateTime? now = null)
     {
-        GhiChu = string.IsNullOrWhiteSpace(ghiChu) ? null : ghiChu.Trim();
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         MarkUpdated(now);
     }
 

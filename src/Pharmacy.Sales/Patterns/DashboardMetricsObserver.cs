@@ -88,11 +88,11 @@ public sealed class DashboardMetricsObserver :
         lock (_syncRoot)
         {
             _completedCount++;
-            _completedRevenue += domainEvent.TongThanhToan;
+            _completedRevenue += domainEvent.TotalAmount;
             _lastUpdatedAt = domainEvent.CompletedAt;
 
             EnqueueActivity(
-                $"[{domainEvent.CompletedAt:HH:mm:ss}] Hoàn tất HĐ {domainEvent.MaHoaDon}: +{domainEvent.TongThanhToan:#,##0} VNĐ");
+                $"[{domainEvent.CompletedAt:HH:mm:ss}] Hoàn tất HĐ {domainEvent.InvoiceCode}: +{domainEvent.TotalAmount:#,##0} VNĐ");
 
             snapshot = BuildSnapshotUnsafe();
         }
@@ -108,11 +108,11 @@ public sealed class DashboardMetricsObserver :
         lock (_syncRoot)
         {
             _cancelledCount++;
-            _cancelledAmount += domainEvent.TongThanhToan;
+            _cancelledAmount += domainEvent.TotalAmount;
             _lastUpdatedAt = domainEvent.CancelledAt;
 
             EnqueueActivity(
-                $"[{domainEvent.CancelledAt:HH:mm:ss}] Hủy HĐ {domainEvent.MaHoaDon}: -{domainEvent.TongThanhToan:#,##0} VNĐ ({domainEvent.Reason})");
+                $"[{domainEvent.CancelledAt:HH:mm:ss}] Hủy HĐ {domainEvent.InvoiceCode}: -{domainEvent.TotalAmount:#,##0} VNĐ ({domainEvent.Reason})");
 
             snapshot = BuildSnapshotUnsafe();
         }

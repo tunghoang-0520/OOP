@@ -20,7 +20,7 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
         _connectionFactory = connectionFactory;
     }
 
-    public KhuyenMai? GetById(int khuyenMaiId, IUnitOfWork? uow = null)
+    public KhuyenMai? GetById(int promotionId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -32,14 +32,14 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@KhuyenMaiId", SqlDbType.Int, khuyenMaiId);
+            SqlRepositoryHelper.AddParam(cmd, "@KhuyenMaiId", SqlDbType.Int, promotionId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
         });
     }
 
-    public KhuyenMai? GetByCode(string maKhuyenMai, IUnitOfWork? uow = null)
+    public KhuyenMai? GetByCode(string promotionCode, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -51,7 +51,7 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaKhuyenMai", SqlDbType.NVarChar, maKhuyenMai.Trim().ToUpperInvariant());
+            SqlRepositoryHelper.AddParam(cmd, "@MaKhuyenMai", SqlDbType.NVarChar, promotionCode.Trim().ToUpperInvariant());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -60,7 +60,7 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
 
     public IReadOnlyList<KhuyenMai> Search(
         string? keyword = null,
-        PromotionDiscountType? loaiGiamGia = null,
+        PromotionDiscountType? discountType = null,
         bool? isActive = null,
         DateTime? effectiveDate = null,
         IUnitOfWork? uow = null)
@@ -85,7 +85,7 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
             string? pattern = normalizedKeyword is null ? null : $"%{normalizedKeyword}%";
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@LoaiGiamGia", SqlDbType.TinyInt, loaiGiamGia.HasValue ? (byte)loaiGiamGia.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@LoaiGiamGia", SqlDbType.TinyInt, discountType.HasValue ? (byte)discountType.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, isActive);
             SqlRepositoryHelper.AddParam(cmd, "@EffectiveDate", SqlDbType.Date, effectiveDate?.Date);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
@@ -119,16 +119,16 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaKhuyenMai", SqlDbType.NVarChar, promotion.MaKhuyenMai);
-            SqlRepositoryHelper.AddParam(cmd, "@TenChuongTrinh", SqlDbType.NVarChar, promotion.TenChuongTrinh);
-            SqlRepositoryHelper.AddParam(cmd, "@LoaiGiamGia", SqlDbType.TinyInt, (byte)promotion.LoaiGiamGia);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaTriGiam", promotion.GiaTriGiam);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiamToiDa", promotion.GiamToiDa);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonToiThieu", promotion.DonToiThieu);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayBatDau", SqlDbType.Date, promotion.NgayBatDau.Date);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayKetThuc", SqlDbType.Date, promotion.NgayKetThuc.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@MaKhuyenMai", SqlDbType.NVarChar, promotion.PromotionCode);
+            SqlRepositoryHelper.AddParam(cmd, "@TenChuongTrinh", SqlDbType.NVarChar, promotion.ProgramName);
+            SqlRepositoryHelper.AddParam(cmd, "@LoaiGiamGia", SqlDbType.TinyInt, (byte)promotion.DiscountType);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaTriGiam", promotion.DiscountValue);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiamToiDa", promotion.MaxDiscountAmount);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonToiThieu", promotion.MinOrderAmount);
+            SqlRepositoryHelper.AddParam(cmd, "@NgayBatDau", SqlDbType.Date, promotion.StartDate.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@NgayKetThuc", SqlDbType.Date, promotion.EndDate.Date);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, promotion.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, promotion.MoTa);
+            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, promotion.Description);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, promotion.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, promotion.UpdatedAt);
 
@@ -161,15 +161,15 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@KhuyenMaiId", SqlDbType.Int, promotion.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TenChuongTrinh", SqlDbType.NVarChar, promotion.TenChuongTrinh);
-            SqlRepositoryHelper.AddParam(cmd, "@LoaiGiamGia", SqlDbType.TinyInt, (byte)promotion.LoaiGiamGia);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaTriGiam", promotion.GiaTriGiam);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiamToiDa", promotion.GiamToiDa);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonToiThieu", promotion.DonToiThieu);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayBatDau", SqlDbType.Date, promotion.NgayBatDau.Date);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayKetThuc", SqlDbType.Date, promotion.NgayKetThuc.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@TenChuongTrinh", SqlDbType.NVarChar, promotion.ProgramName);
+            SqlRepositoryHelper.AddParam(cmd, "@LoaiGiamGia", SqlDbType.TinyInt, (byte)promotion.DiscountType);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaTriGiam", promotion.DiscountValue);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiamToiDa", promotion.MaxDiscountAmount);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonToiThieu", promotion.MinOrderAmount);
+            SqlRepositoryHelper.AddParam(cmd, "@NgayBatDau", SqlDbType.Date, promotion.StartDate.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@NgayKetThuc", SqlDbType.Date, promotion.EndDate.Date);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, promotion.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, promotion.MoTa);
+            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, promotion.Description);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, promotion.UpdatedAt ?? DateTime.Now);
 
             cmd.ExecuteNonQuery();
@@ -179,16 +179,16 @@ public sealed class SqlKhuyenMaiRepository : IKhuyenMaiRepository
     private static KhuyenMai Map(SqlDataReader reader)
     {
         return new KhuyenMai(
-            maKhuyenMai: reader.GetString(1),
-            tenChuongTrinh: reader.GetString(2),
-            loaiGiamGia: (PromotionDiscountType)reader.GetByte(3),
-            giaTriGiam: reader.GetDecimal(4),
-            giamToiDa: reader.IsDBNull(5) ? null : reader.GetDecimal(5),
-            donToiThieu: reader.GetDecimal(6),
-            ngayBatDau: reader.GetDateTime(7),
-            ngayKetThuc: reader.GetDateTime(8),
+            promotionCode: reader.GetString(1),
+            programName: reader.GetString(2),
+            discountType: (PromotionDiscountType)reader.GetByte(3),
+            discountValue: reader.GetDecimal(4),
+            maxDiscountAmount: reader.IsDBNull(5) ? null : reader.GetDecimal(5),
+            minOrderAmount: reader.GetDecimal(6),
+            startDate: reader.GetDateTime(7),
+            endDate: reader.GetDateTime(8),
             isActive: reader.GetBoolean(9),
-            moTa: reader.IsDBNull(10) ? null : reader.GetString(10),
+            description: reader.IsDBNull(10) ? null : reader.GetString(10),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(11),
             updatedAt: reader.IsDBNull(12) ? null : reader.GetDateTime(12));

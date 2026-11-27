@@ -12,44 +12,44 @@ public abstract class PersonBase : BaseEntity
 {
     private static readonly Regex PhonePattern = new(@"^[0-9+\-\s]{8,15}$", RegexOptions.Compiled);
 
-    public string MaDoiTuong { get; protected set; }
-    public string HoTen { get; protected set; }
-    public string? SoDienThoai { get; protected set; }
+    public string Code { get; protected set; }
+    public string FullName { get; protected set; }
+    public string? PhoneNumber { get; protected set; }
     public string? Email { get; protected set; }
-    public string? DiaChi { get; protected set; }
+    public string? Address { get; protected set; }
     public bool IsActive { get; protected set; }
 
     protected PersonBase(
-        string maDoiTuong,
-        string hoTen,
-        string? soDienThoai = null,
+        string code,
+        string fullName,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null,
+        string? address = null,
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        if (string.IsNullOrWhiteSpace(maDoiTuong))
+        if (string.IsNullOrWhiteSpace(code))
         {
             throw new ValidationDomainException("Mã đối tượng không được để trống.");
         }
 
-        MaDoiTuong = maDoiTuong.Trim();
-        HoTen = ValidateName(hoTen);
-        SoDienThoai = ValidatePhone(soDienThoai);
+        Code = code.Trim();
+        FullName = ValidateName(fullName);
+        PhoneNumber = ValidatePhone(phoneNumber);
         Email = ValidateEmail(email);
-        DiaChi = string.IsNullOrWhiteSpace(diaChi) ? null : diaChi.Trim();
+        Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
         IsActive = isActive;
     }
 
-    public void UpdateContactInfo(string hoTen, string? soDienThoai, string? email, string? diaChi, DateTime? now = null)
+    public void UpdateContactInfo(string fullName, string? phoneNumber, string? email, string? address, DateTime? now = null)
     {
-        HoTen = ValidateName(hoTen);
-        SoDienThoai = ValidatePhone(soDienThoai);
+        FullName = ValidateName(fullName);
+        PhoneNumber = ValidatePhone(phoneNumber);
         Email = ValidateEmail(email);
-        DiaChi = string.IsNullOrWhiteSpace(diaChi) ? null : diaChi.Trim();
+        Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
         MarkUpdated(now);
     }
 
@@ -72,11 +72,11 @@ public abstract class PersonBase : BaseEntity
     /// </summary>
     public virtual string GetContactSummary()
     {
-        var parts = new List<string> { $"{HoTen} ({MaDoiTuong})" };
+        var parts = new List<string> { $"{FullName} ({Code})" };
 
-        if (!string.IsNullOrWhiteSpace(SoDienThoai))
+        if (!string.IsNullOrWhiteSpace(PhoneNumber))
         {
-            parts.Add($"SĐT: {SoDienThoai}");
+            parts.Add($"SĐT: {PhoneNumber}");
         }
 
         if (!string.IsNullOrWhiteSpace(Email))
@@ -84,32 +84,32 @@ public abstract class PersonBase : BaseEntity
             parts.Add($"Email: {Email}");
         }
 
-        if (!string.IsNullOrWhiteSpace(DiaChi))
+        if (!string.IsNullOrWhiteSpace(Address))
         {
-            parts.Add($"Đ/c: {DiaChi}");
+            parts.Add($"Đ/c: {Address}");
         }
 
         return string.Join(" | ", parts);
     }
 
-    private static string ValidateName(string hoTen)
+    private static string ValidateName(string fullName)
     {
-        if (string.IsNullOrWhiteSpace(hoTen))
+        if (string.IsNullOrWhiteSpace(fullName))
         {
             throw new ValidationDomainException("Họ tên / tên đối tác không được để trống.");
         }
 
-        return hoTen.Trim();
+        return fullName.Trim();
     }
 
-    private static string? ValidatePhone(string? soDienThoai)
+    private static string? ValidatePhone(string? phoneNumber)
     {
-        if (string.IsNullOrWhiteSpace(soDienThoai))
+        if (string.IsNullOrWhiteSpace(phoneNumber))
         {
             return null;
         }
 
-        var trimmed = soDienThoai.Trim();
+        var trimmed = phoneNumber.Trim();
         var digitCount = trimmed.Count(char.IsDigit);
         if (!PhonePattern.IsMatch(trimmed) || digitCount is < 8 or > 15)
         {
@@ -129,8 +129,8 @@ public abstract class PersonBase : BaseEntity
         var trimmed = email.Trim();
         try
         {
-            var addr = new MailAddress(trimmed);
-            if (!string.Equals(addr.Address, trimmed, StringComparison.OrdinalIgnoreCase) || !trimmed.Contains('.'))
+            var address = new MailAddress(trimmed);
+            if (!string.Equals(address.Address, trimmed, StringComparison.OrdinalIgnoreCase) || !trimmed.Contains('.'))
             {
                 throw new ValidationDomainException($"Địa chỉ email '{trimmed}' không hợp lệ.");
             }

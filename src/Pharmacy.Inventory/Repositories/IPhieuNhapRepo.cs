@@ -6,19 +6,19 @@ namespace Pharmacy.Inventory.Repositories;
 
 public interface IPhieuNhapRepo
 {
-    PhieuNhap? GetById(int phieuNhapId, IUnitOfWork? uow = null);
+    PhieuNhap? GetById(int importReceiptId, IUnitOfWork? uow = null);
     IReadOnlyList<PhieuNhap> GetAll(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? nhaCungCapId = null,
-        DocumentStatus? trangThai = null,
+        int? supplierId = null,
+        DocumentStatus? status = null,
         IUnitOfWork? uow = null);
 
-    int Add(PhieuNhap phieuNhap, IUnitOfWork? uow = null);
-    void Update(PhieuNhap phieuNhap, IUnitOfWork? uow = null);
+    int Add(PhieuNhap importReceipt, IUnitOfWork? uow = null);
+    void Update(PhieuNhap importReceipt, IUnitOfWork? uow = null);
     IReadOnlyList<SupplierProcurementReportRow> GetProcurementReportRows(
         DateTime fromDate,
         DateTime toDate,
-        int? nhaCungCapId = null,
+        int? supplierId = null,
         IUnitOfWork? uow = null);
 }

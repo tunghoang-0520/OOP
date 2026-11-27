@@ -34,49 +34,49 @@ public sealed class SalesIntegrationCollection : ICollectionFixture<SalesIntegra
 /// Ảnh chụp trực tiếp bản ghi dbo.HoaDon từ kết nối SQL độc lập (ngoài IUnitOfWork) để kiểm chứng Commit/Rollback thật.
 /// </summary>
 public sealed record DbInvoiceSnapshot(
-    int HoaDonId,
-    string MaHoaDon,
-    DocumentStatus TrangThai,
-    int? NguoiHuyId,
-    DateTime? NgayHuy,
-    string? LyDoHuy,
-    decimal TongThanhToan,
-    int DiemTichLuyCong);
+    int InvoiceId,
+    string InvoiceCode,
+    DocumentStatus Status,
+    int? CancelledByUserId,
+    DateTime? CancelledAt,
+    string? CancelReason,
+    decimal TotalAmount,
+    int EarnedPoints);
 
 /// <summary>
 /// Ảnh chụp trực tiếp bản ghi dbo.LoThuoc (phân hệ TV1) từ kết nối SQL độc lập.
 /// </summary>
 public sealed record DbBatchSnapshot(
-    int LoThuocId,
-    int ThuocId,
-    int SoLuongNhapBanDau,
-    int SoLuongTon,
-    BatchStatus TrangThai);
+    int BatchId,
+    int DrugId,
+    int InitialQuantity,
+    int QuantityOnHand,
+    BatchStatus Status);
 
 /// <summary>
 /// Ảnh chụp trực tiếp bản ghi dbo.KhachHang từ kết nối SQL độc lập.
 /// </summary>
 public sealed record DbCustomerSnapshot(
-    int KhachHangId,
-    string MaKhachHang,
-    int DiemTichLuy,
-    CustomerTier HangThanhVien);
+    int CustomerId,
+    string CustomerCode,
+    int LoyaltyPoints,
+    CustomerTier MemberTier);
 
 /// <summary>
 /// Ảnh chụp trực tiếp bản ghi dbo.PhieuDoiTra từ kết nối SQL độc lập để kiểm chứng Commit/Rollback thật.
 /// </summary>
 public sealed record DbReturnDocSnapshot(
-    int PhieuDoiTraId,
-    string MaPhieuDoiTra,
-    int HoaDonGocId,
-    int? KhachHangId,
-    ReturnExchangeType LoaiGiaoDich,
-    decimal TongTienHoan,
-    DocumentStatus TrangThai);
+    int ReturnDocumentId,
+    string ReturnDocumentCode,
+    int OriginalInvoiceId,
+    int? CustomerId,
+    ReturnExchangeType TransactionType,
+    decimal TotalRefundAmount,
+    DocumentStatus Status);
 
 /// <summary>
-/// Hạ tầng quản lý SQL Server thật cho 5 Integration Tests TV2 (IT02, IT04, IT06, IT07, IT10).
-/// Đọc duy nhất chuỗi kết nối từ appsettings.json qua AppConfigLoader (0 hard-code), nạp sạch Schema 3NF &amp; Seed 178 dòng.
+/// Hạ tầng quản lý SQL Server thật cho 7 Integration Tests TV2 (IT02, IT04, IT06, IT07, IT10, IT13, IT14).
+/// Đọc duy nhất chuỗi kết nối từ appsettings.json qua AppConfigLoader (0 hard-code), nạp sạch Schema 3NF &amp; Seed 190 dòng.
 /// </summary>
 public sealed class SalesIntegrationTestDatabase : IDisposable
 {
@@ -175,7 +175,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         return new SalesIntegrationScope(ConnectionFactory, wrapCustomerRepo);
     }
 
-    public DbBatchSnapshot GetBatchSnapshot(int loThuocId)
+    public DbBatchSnapshot GetBatchSnapshot(int batchId)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
         conn.Open();
@@ -188,23 +188,23 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@LoThuocId", SqlDbType.Int).Value = loThuocId;
+        cmd.Parameters.Add("@LoThuocId", SqlDbType.Int).Value = batchId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
         {
-            throw new InvalidOperationException($"Không tìm thấy LoThuoc #{loThuocId} trong CSDL.");
+            throw new InvalidOperationException($"Không tìm thấy LoThuoc #{batchId} trong CSDL.");
         }
 
         return new DbBatchSnapshot(
-            LoThuocId: reader.GetInt32(0),
-            ThuocId: reader.GetInt32(1),
-            SoLuongNhapBanDau: reader.GetInt32(2),
-            SoLuongTon: reader.GetInt32(3),
-            TrangThai: (BatchStatus)reader.GetByte(4));
+            BatchId: reader.GetInt32(0),
+            DrugId: reader.GetInt32(1),
+            InitialQuantity: reader.GetInt32(2),
+            QuantityOnHand: reader.GetInt32(3),
+            Status: (BatchStatus)reader.GetByte(4));
     }
 
-    public DbInvoiceSnapshot? GetInvoiceSnapshot(int hoaDonId)
+    public DbInvoiceSnapshot? GetInvoiceSnapshot(int invoiceId)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
         conn.Open();
@@ -217,7 +217,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@HoaDonId", SqlDbType.Int).Value = hoaDonId;
+        cmd.Parameters.Add("@HoaDonId", SqlDbType.Int).Value = invoiceId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
@@ -226,24 +226,24 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         }
 
         return new DbInvoiceSnapshot(
-            HoaDonId: reader.GetInt32(0),
-            MaHoaDon: reader.GetString(1),
-            TrangThai: (DocumentStatus)reader.GetByte(2),
-            NguoiHuyId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
-            NgayHuy: reader.IsDBNull(4) ? null : reader.GetDateTime(4),
-            LyDoHuy: reader.IsDBNull(5) ? null : reader.GetString(5),
-            TongThanhToan: reader.GetDecimal(6),
-            DiemTichLuyCong: reader.GetInt32(7));
+            InvoiceId: reader.GetInt32(0),
+            InvoiceCode: reader.GetString(1),
+            Status: (DocumentStatus)reader.GetByte(2),
+            CancelledByUserId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
+            CancelledAt: reader.IsDBNull(4) ? null : reader.GetDateTime(4),
+            CancelReason: reader.IsDBNull(5) ? null : reader.GetString(5),
+            TotalAmount: reader.GetDecimal(6),
+            EarnedPoints: reader.GetInt32(7));
     }
 
-    public bool InvoiceCodeExists(string maHoaDon)
+    public bool InvoiceCodeExists(string invoiceCode)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
         conn.Open();
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT COUNT(1) FROM dbo.HoaDon WHERE MaHoaDon = @MaHoaDon;";
-        cmd.Parameters.Add("@MaHoaDon", SqlDbType.NVarChar, 30).Value = maHoaDon;
+        cmd.Parameters.Add("@MaHoaDon", SqlDbType.NVarChar, 30).Value = invoiceCode;
         return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
     }
 
@@ -255,18 +255,18 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
     public int GetReturnLineCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.ChiTietDoiTra;");
 
-    public bool ReturnCodeExists(string maPhieuDoiTra)
+    public bool ReturnCodeExists(string returnDocumentCode)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
         conn.Open();
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT COUNT(1) FROM dbo.PhieuDoiTra WHERE MaPhieuDoiTra = @MaPhieuDoiTra;";
-        cmd.Parameters.Add("@MaPhieuDoiTra", SqlDbType.NVarChar, 30).Value = maPhieuDoiTra;
+        cmd.Parameters.Add("@MaPhieuDoiTra", SqlDbType.NVarChar, 30).Value = returnDocumentCode;
         return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
     }
 
-    public DbReturnDocSnapshot? GetReturnDocSnapshot(int phieuDoiTraId)
+    public DbReturnDocSnapshot? GetReturnDocSnapshot(int returnDocumentId)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
         conn.Open();
@@ -279,7 +279,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@PhieuDoiTraId", SqlDbType.Int).Value = phieuDoiTraId;
+        cmd.Parameters.Add("@PhieuDoiTraId", SqlDbType.Int).Value = returnDocumentId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
@@ -288,16 +288,16 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         }
 
         return new DbReturnDocSnapshot(
-            PhieuDoiTraId: reader.GetInt32(0),
-            MaPhieuDoiTra: reader.GetString(1),
-            HoaDonGocId: reader.GetInt32(2),
-            KhachHangId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
-            LoaiGiaoDich: (ReturnExchangeType)reader.GetByte(4),
-            TongTienHoan: reader.GetDecimal(5),
-            TrangThai: (DocumentStatus)reader.GetByte(6));
+            ReturnDocumentId: reader.GetInt32(0),
+            ReturnDocumentCode: reader.GetString(1),
+            OriginalInvoiceId: reader.GetInt32(2),
+            CustomerId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
+            TransactionType: (ReturnExchangeType)reader.GetByte(4),
+            TotalRefundAmount: reader.GetDecimal(5),
+            Status: (DocumentStatus)reader.GetByte(6));
     }
 
-    public DbCustomerSnapshot GetCustomerSnapshot(int khachHangId)
+    public DbCustomerSnapshot GetCustomerSnapshot(int customerId)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
         conn.Open();
@@ -310,31 +310,31 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@KhachHangId", SqlDbType.Int).Value = khachHangId;
+        cmd.Parameters.Add("@KhachHangId", SqlDbType.Int).Value = customerId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
         {
-            throw new InvalidOperationException($"Không tìm thấy KhachHang #{khachHangId} trong CSDL.");
+            throw new InvalidOperationException($"Không tìm thấy KhachHang #{customerId} trong CSDL.");
         }
 
         return new DbCustomerSnapshot(
-            KhachHangId: reader.GetInt32(0),
-            MaKhachHang: reader.GetString(1),
-            DiemTichLuy: reader.GetInt32(2),
-            HangThanhVien: (CustomerTier)reader.GetByte(3));
+            CustomerId: reader.GetInt32(0),
+            CustomerCode: reader.GetString(1),
+            LoyaltyPoints: reader.GetInt32(2),
+            MemberTier: (CustomerTier)reader.GetByte(3));
     }
 
-    public PrescriptionStatus GetPrescriptionStatus(int donThuocId)
+    public PrescriptionStatus GetPrescriptionStatus(int prescriptionId)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
         conn.Open();
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT TrangThai FROM dbo.DonThuoc WHERE DonThuocId = @DonThuocId;";
-        cmd.Parameters.Add("@DonThuocId", SqlDbType.Int).Value = donThuocId;
+        cmd.Parameters.Add("@DonThuocId", SqlDbType.Int).Value = prescriptionId;
         object? value = cmd.ExecuteScalar()
-            ?? throw new InvalidOperationException($"Không tìm thấy DonThuoc #{donThuocId} trong CSDL.");
+            ?? throw new InvalidOperationException($"Không tìm thấy DonThuoc #{prescriptionId} trong CSDL.");
 
         return (PrescriptionStatus)Convert.ToByte(value);
     }
@@ -449,11 +449,11 @@ public sealed class SalesIntegrationScope : IDisposable
     public IInventoryService InventoryService { get; }
     public IInventoryQueryService InventoryQueryService { get; }
     public InventoryReportService InventoryReportService { get; }
-    public IHoaDonRepository HoaDonRepository { get; }
-    public IDonThuocRepository DonThuocRepository { get; }
-    public IKhachHangRepository KhachHangRepository { get; }
-    public IKhuyenMaiRepository KhuyenMaiRepository { get; }
-    public IPhieuDoiTraRepository PhieuDoiTraRepository { get; }
+    public IHoaDonRepository InvoiceRepository { get; }
+    public IDonThuocRepository PrescriptionRepository { get; }
+    public IKhachHangRepository CustomerRepository { get; }
+    public IKhuyenMaiRepository PromotionRepository { get; }
+    public IPhieuDoiTraRepository ReturnReceiptRepository { get; }
     public IConsolidatedReportRepository ConsolidatedReportRepository { get; }
     public PharmacyCheckoutFacade CheckoutFacade { get; }
     public PromotionService PromotionService { get; }
@@ -476,29 +476,29 @@ public sealed class SalesIntegrationScope : IDisposable
             new PdfReportExporter()
         ]);
 
-        IThuocRepo thuocRepo = new SqlThuocRepo(connectionFactory);
-        ILoThuocRepo loThuocRepo = new SqlLoThuocRepo(connectionFactory);
-        INhaCungCapRepo nhaCungCapRepo = new SqlNhaCungCapRepo(connectionFactory);
-        IPhieuNhapRepo phieuNhapRepo = new SqlPhieuNhapRepo(connectionFactory);
-        IPhieuThanhToanCongNoRepo thanhToanCongNoRepo = new SqlPhieuThanhToanCongNoRepo(connectionFactory);
-        var inventoryImpl = new InventoryService(thuocRepo, loThuocRepo, new FefoAllocator(), EventBus);
+        IThuocRepo drugRepo = new SqlThuocRepo(connectionFactory);
+        ILoThuocRepo batchRepo = new SqlLoThuocRepo(connectionFactory);
+        INhaCungCapRepo supplierRepo = new SqlNhaCungCapRepo(connectionFactory);
+        IPhieuNhapRepo importReceiptRepo = new SqlPhieuNhapRepo(connectionFactory);
+        IPhieuThanhToanCongNoRepo debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(connectionFactory);
+        var inventoryImpl = new InventoryService(drugRepo, batchRepo, new FefoAllocator(), EventBus);
         InventoryService = inventoryImpl;
         InventoryQueryService = inventoryImpl;
         InventoryReportService = new InventoryReportService(
-            loThuocRepo,
-            phieuNhapRepo,
-            nhaCungCapRepo,
+            batchRepo,
+            importReceiptRepo,
+            supplierRepo,
             UserContext,
-            thanhToanCongNoRepo);
+            debtPaymentRepo);
 
-        HoaDonRepository = new SqlHoaDonRepository(connectionFactory);
-        DonThuocRepository = new SqlDonThuocRepository(connectionFactory);
+        InvoiceRepository = new SqlHoaDonRepository(connectionFactory);
+        PrescriptionRepository = new SqlDonThuocRepository(connectionFactory);
 
         IKhachHangRepository baseCustomerRepo = new SqlKhachHangRepository(connectionFactory);
-        KhachHangRepository = wrapCustomerRepo is null ? baseCustomerRepo : wrapCustomerRepo(baseCustomerRepo);
+        CustomerRepository = wrapCustomerRepo is null ? baseCustomerRepo : wrapCustomerRepo(baseCustomerRepo);
 
-        KhuyenMaiRepository = new SqlKhuyenMaiRepository(connectionFactory);
-        PhieuDoiTraRepository = new SqlPhieuDoiTraRepository(connectionFactory);
+        PromotionRepository = new SqlKhuyenMaiRepository(connectionFactory);
+        ReturnReceiptRepository = new SqlPhieuDoiTraRepository(connectionFactory);
         ConsolidatedReportRepository = new SqlConsolidatedReportRepository(connectionFactory);
 
         DiscountStrategyResolver = new DiscountStrategyResolver(
@@ -507,34 +507,34 @@ public sealed class SalesIntegrationScope : IDisposable
             new MemberTierDiscountStrategy(),
             new BulkOrderDiscountStrategy(),
             new NearExpiryClearanceStrategy()
-        ], KhuyenMaiRepository);
+        ], PromotionRepository);
 
         CheckoutFacade = new PharmacyCheckoutFacade(
             inventoryService: InventoryService,
             inventoryQueryService: InventoryQueryService,
-            hoaDonRepo: HoaDonRepository,
-            donThuocRepo: DonThuocRepository,
-            khachHangRepo: KhachHangRepository,
+            invoiceRepo: InvoiceRepository,
+            prescriptionRepo: PrescriptionRepository,
+            customerRepo: CustomerRepository,
             discountStrategyResolver: DiscountStrategyResolver,
             uow: UnitOfWork,
             eventBus: EventBus,
             userContext: UserContext);
 
         PromotionService = new PromotionService(
-            khuyenMaiRepo: KhuyenMaiRepository,
+            promotionRepo: PromotionRepository,
             userContext: UserContext);
 
         SalesService = new SalesService(
-            hoaDonRepo: HoaDonRepository,
-            khachHangRepo: KhachHangRepository,
+            invoiceRepo: InvoiceRepository,
+            customerRepo: CustomerRepository,
             discountStrategyResolver: DiscountStrategyResolver,
             checkoutFacade: CheckoutFacade,
             userContext: UserContext);
 
         ReturnExchangeService = new ReturnExchangeService(
-            returnRepo: PhieuDoiTraRepository,
-            hoaDonRepo: HoaDonRepository,
-            khachHangRepo: KhachHangRepository,
+            returnRepo: ReturnReceiptRepository,
+            invoiceRepo: InvoiceRepository,
+            customerRepo: CustomerRepository,
             inventoryService: InventoryService,
             uow: UnitOfWork,
             eventBus: EventBus,

@@ -8,12 +8,12 @@ namespace Pharmacy.Sales.Repositories;
 /// </summary>
 public interface IKhuyenMaiRepository
 {
-    KhuyenMai? GetById(int khuyenMaiId, IUnitOfWork? uow = null);
-    KhuyenMai? GetByCode(string maKhuyenMai, IUnitOfWork? uow = null);
+    KhuyenMai? GetById(int promotionId, IUnitOfWork? uow = null);
+    KhuyenMai? GetByCode(string promotionCode, IUnitOfWork? uow = null);
 
     IReadOnlyList<KhuyenMai> Search(
         string? keyword = null,
-        PromotionDiscountType? loaiGiamGia = null,
+        PromotionDiscountType? discountType = null,
         bool? isActive = null,
         DateTime? effectiveDate = null,
         IUnitOfWork? uow = null);

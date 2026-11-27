@@ -8,13 +8,13 @@ namespace Pharmacy.Sales.Repositories;
 /// </summary>
 public interface INguoiDungRepository
 {
-    NguoiDung? GetById(int nguoiDungId, IUnitOfWork? uow = null);
-    NguoiDung? GetByUsername(string tenDangNhap, IUnitOfWork? uow = null);
-    NguoiDung? GetByCode(string maNguoiDung, IUnitOfWork? uow = null);
+    NguoiDung? GetById(int userId, IUnitOfWork? uow = null);
+    NguoiDung? GetByUsername(string username, IUnitOfWork? uow = null);
+    NguoiDung? GetByCode(string userCode, IUnitOfWork? uow = null);
 
     IReadOnlyList<NguoiDung> Search(
         string? keyword = null,
-        UserRole? vaiTro = null,
+        UserRole? role = null,
         bool? isActive = null,
         IUnitOfWork? uow = null);
 

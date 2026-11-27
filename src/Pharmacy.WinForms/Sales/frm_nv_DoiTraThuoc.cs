@@ -23,41 +23,41 @@ public sealed class frm_nv_DoiTraThuoc : Form
 
     private sealed record InvoiceOption(
         int Id,
-        string MaHoaDon,
-        DateTime NgayLap,
+        string InvoiceCode,
+        DateTime DocumentDate,
         string DisplayName);
 
     private sealed record ReturnableLineOption(
-        int ThuocId,
-        int LoThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        int SoLuongMua,
-        int SoLuongDaTra,
-        int SoLuongConDuocTra,
-        decimal DonGiaHoanLichSu,
+        int DrugId,
+        int BatchId,
+        string DrugCode,
+        string DrugName,
+        int PurchasedQuantity,
+        int AlreadyReturnedQuantity,
+        int RemainingReturnableQuantity,
+        decimal HistoricalRefundUnitPrice,
         string DisplayName);
 
     private sealed record ReturnMasterRow(
         int Id,
-        string MaPhieuDoiTra,
-        DateTime NgayLap,
-        int HoaDonGocId,
-        string LoaiGiaoDich,
-        decimal TongTienHoan,
-        DocumentStatus TrangThaiValue,
-        string TrangThai);
+        string ReturnDocumentCode,
+        DateTime DocumentDate,
+        int OriginalInvoiceId,
+        string TransactionType,
+        decimal TotalRefundAmount,
+        DocumentStatus StatusValue,
+        string StatusText);
 
     private sealed record ReturnDetailRow(
-        int ThuocId,
-        int LoThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        int SoLuongTra,
-        decimal DonGiaHoanLichSu,
-        decimal ThanhTienHoan,
-        bool CoHoanKho,
-        string HoanKhoText);
+        int DrugId,
+        int BatchId,
+        string DrugCode,
+        string DrugName,
+        int ReturnedQuantity,
+        decimal HistoricalRefundUnitPrice,
+        decimal RefundLineTotal,
+        bool RestockToInventory,
+        string RestockText);
 
     private readonly ReturnExchangeService _returnService;
     private readonly SalesService _salesService;
@@ -74,21 +74,21 @@ public sealed class frm_nv_DoiTraThuoc : Form
     private Button _btnNewReturn = null!;
     private DataGridView _dgvReturns = null!;
 
-    private TextBox _txtMaPhieu = null!;
+    private TextBox _txtDocumentCode = null!;
     private ComboBox _cboOriginalInvoice = null!;
-    private ComboBox _cboReturnType = null!;
-    private TextBox _txtLyDo = null!;
-    private TextBox _txtGhiChu = null!;
+    private ComboBox _cboTransactionType = null!;
+    private TextBox _txtReason = null!;
+    private TextBox _txtNotes = null!;
     private Label _lblStatus = null!;
 
     private ComboBox _cboReturnableLine = null!;
-    private NumericUpDown _nudSoLuongTra = null!;
-    private CheckBox _chkCoHoanKho = null!;
+    private NumericUpDown _nudReturnedQuantity = null!;
+    private CheckBox _chkRestockToInventory = null!;
     private Button _btnAddLine = null!;
     private Button _btnRemoveLine = null!;
     private DataGridView _dgvLines = null!;
 
-    private Label _lblTongTienHoan = null!;
+    private Label _lblTotalRefundAmount = null!;
     private Button _btnSubmitReturn = null!;
     private Button _btnCancelReturn = null!;
 
@@ -169,8 +169,8 @@ public sealed class frm_nv_DoiTraThuoc : Form
             DataSource = new List<TypeOption>
             {
                 new(null, "Tất cả loại"),
-                new(ReturnExchangeType.TraHang, "Trả hàng"),
-                new(ReturnExchangeType.DoiHang, "Đổi hàng")
+                new(ReturnExchangeType.Return, "Trả hàng"),
+                new(ReturnExchangeType.Exchange, "Đổi hàng")
             }
         };
 
@@ -253,15 +253,15 @@ public sealed class frm_nv_DoiTraThuoc : Form
         };
         UITheme.StyleDataGridView(_dgvReturns);
 
-        _dgvReturns.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.MaPhieuDoiTra), HeaderText = "Mã phiếu", FillWeight = 110 });
-        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.NgayLap), HeaderText = "Ngày lập", FillWeight = 95 };
+        _dgvReturns.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.ReturnDocumentCode), HeaderText = "Mã phiếu", FillWeight = 110 });
+        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.DocumentDate), HeaderText = "Ngày lập", FillWeight = 95 };
         UIFormatHelper.ConfigureDateTimeColumn(colDate);
         _dgvReturns.Columns.Add(colDate);
-        _dgvReturns.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.LoaiGiaoDich), HeaderText = "Loại", FillWeight = 68 });
-        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.TongTienHoan), HeaderText = "Tiền hoàn", FillWeight = 95 };
+        _dgvReturns.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.TransactionType), HeaderText = "Loại", FillWeight = 68 });
+        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.TotalRefundAmount), HeaderText = "Tiền hoàn", FillWeight = 95 };
         UIFormatHelper.ConfigureCurrencyColumn(colTotal);
         _dgvReturns.Columns.Add(colTotal);
-        _dgvReturns.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.TrangThai), HeaderText = "TT", FillWeight = 72 });
+        _dgvReturns.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.StatusText), HeaderText = "TT", FillWeight = 72 });
 
         _dgvReturns.SelectionChanged += (_, _) => OnMasterSelectionChanged();
         _dgvReturns.RowPrePaint += OnMasterRowPrePaint;
@@ -302,12 +302,12 @@ public sealed class frm_nv_DoiTraThuoc : Form
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-        _txtMaPhieu = new TextBox { Dock = DockStyle.Fill, MaxLength = 30 };
+        _txtDocumentCode = new TextBox { Dock = DockStyle.Fill, MaxLength = 30 };
 
         _cboOriginalInvoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         _cboOriginalInvoice.SelectedIndexChanged += (_, _) => OnOriginalInvoiceChanged();
 
-        _cboReturnType = new ComboBox
+        _cboTransactionType = new ComboBox
         {
             Dock = DockStyle.Fill,
             DropDownStyle = ComboBoxStyle.DropDownList,
@@ -315,13 +315,13 @@ public sealed class frm_nv_DoiTraThuoc : Form
             ValueMember = nameof(TypeOption.Value),
             DataSource = new List<TypeOption>
             {
-                new(ReturnExchangeType.TraHang, "Trả hàng hoàn tiền"),
-                new(ReturnExchangeType.DoiHang, "Đổi hàng")
+                new(ReturnExchangeType.Return, "Trả hàng hoàn tiền"),
+                new(ReturnExchangeType.Exchange, "Đổi hàng")
             }
         };
 
-        _txtLyDo = new TextBox { Dock = DockStyle.Fill, MaxLength = 300, PlaceholderText = "Bắt buộc nhập lý do đổi trả..." };
-        _txtGhiChu = new TextBox { Dock = DockStyle.Fill, MaxLength = 400 };
+        _txtReason = new TextBox { Dock = DockStyle.Fill, MaxLength = 300, PlaceholderText = "Bắt buộc nhập lý do đổi trả..." };
+        _txtNotes = new TextBox { Dock = DockStyle.Fill, MaxLength = 400 };
         _lblStatus = new Label
         {
             Text = "Phiếu mới (Draft)",
@@ -331,9 +331,9 @@ public sealed class frm_nv_DoiTraThuoc : Form
             Anchor = AnchorStyles.Left
         };
 
-        AddHeaderRow(headerTable, 0, "Mã phiếu (*):", _txtMaPhieu, "Loại GD (*):", _cboReturnType);
+        AddHeaderRow(headerTable, 0, "Mã phiếu (*):", _txtDocumentCode, "Loại GD (*):", _cboTransactionType);
         AddHeaderRow(headerTable, 1, "Hóa đơn gốc (*):", _cboOriginalInvoice, "Trạng thái:", _lblStatus);
-        AddHeaderRow(headerTable, 2, "Lý do (*):", _txtLyDo, "Ghi chú:", _txtGhiChu);
+        AddHeaderRow(headerTable, 2, "Lý do (*):", _txtReason, "Ghi chú:", _txtNotes);
 
         headerGroup.Controls.Add(headerTable);
         headerGroup.Controls.Add(lblTitle);
@@ -371,7 +371,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
         };
         _cboReturnableLine.SelectedIndexChanged += (_, _) => OnSelectedReturnableLineChanged();
 
-        _nudSoLuongTra = new NumericUpDown
+        _nudReturnedQuantity = new NumericUpDown
         {
             Minimum = 1,
             Maximum = 9999,
@@ -380,7 +380,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
             Margin = new Padding(4, 4, 8, 0)
         };
 
-        _chkCoHoanKho = new CheckBox
+        _chkRestockToInventory = new CheckBox
         {
             Text = "Hoàn tồn về đúng lô TV1",
             Checked = true,
@@ -392,8 +392,8 @@ public sealed class frm_nv_DoiTraThuoc : Form
         {
             _cboReturnableLine,
             new Label { Text = "SL trả:", AutoSize = true, Margin = new Padding(0, 7, 2, 0) },
-            _nudSoLuongTra,
-            _chkCoHoanKho
+            _nudReturnedQuantity,
+            _chkRestockToInventory
         });
 
         var lineBtnFlow = new FlowLayoutPanel
@@ -427,30 +427,30 @@ public sealed class frm_nv_DoiTraThuoc : Form
         };
         UITheme.StyleDataGridView(_dgvLines);
 
-        _dgvLines.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 75 });
-        _dgvLines.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 165 });
-        var colBatch = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.LoThuocId), HeaderText = "Lô #", FillWeight = 58 };
+        _dgvLines.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 75 });
+        _dgvLines.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 165 });
+        var colBatch = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.BatchId), HeaderText = "Lô #", FillWeight = 58 };
         UIFormatHelper.ConfigureIntegerColumn(colBatch);
         _dgvLines.Columns.Add(colBatch);
 
-        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.SoLuongTra), HeaderText = "SL trả", FillWeight = 62 };
+        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.ReturnedQuantity), HeaderText = "SL trả", FillWeight = 62 };
         UIFormatHelper.ConfigureIntegerColumn(colQty);
         _dgvLines.Columns.Add(colQty);
 
-        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.DonGiaHoanLichSu), HeaderText = "Đơn giá hoàn", FillWeight = 95 };
+        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.HistoricalRefundUnitPrice), HeaderText = "Đơn giá hoàn", FillWeight = 95 };
         UIFormatHelper.ConfigureCurrencyColumn(colPrice);
         _dgvLines.Columns.Add(colPrice);
 
-        var colSub = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.ThanhTienHoan), HeaderText = "Thành tiền", FillWeight = 100 };
+        var colSub = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.RefundLineTotal), HeaderText = "Thành tiền", FillWeight = 100 };
         UIFormatHelper.ConfigureCurrencyColumn(colSub);
         _dgvLines.Columns.Add(colSub);
 
-        _dgvLines.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.HoanKhoText), HeaderText = "Hoàn kho", FillWeight = 75 });
+        _dgvLines.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnDetailRow.RestockText), HeaderText = "Hoàn kho", FillWeight = 75 });
         _dgvLines.SelectionChanged += (_, _) =>
         {
             if (!_isBindingDetails && _dgvLines.CurrentRow?.DataBoundItem is ReturnDetailRow row)
             {
-                _selectedDetailBatchId = row.LoThuocId;
+                _selectedDetailBatchId = row.BatchId;
             }
         };
 
@@ -462,7 +462,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
             Padding = new Padding(0, 10, 0, 0)
         };
 
-        _lblTongTienHoan = new Label
+        _lblTotalRefundAmount = new Label
         {
             Text = "TỔNG TIỀN HOÀN: 0 VNĐ",
             Font = UITheme.HeaderFont,
@@ -491,7 +491,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
         actionFlow.Controls.Add(_btnSubmitReturn);
         actionFlow.Controls.Add(_btnCancelReturn);
 
-        footerPanel.Controls.Add(_lblTongTienHoan);
+        footerPanel.Controls.Add(_lblTotalRefundAmount);
         footerPanel.Controls.Add(actionFlow);
 
         card.Controls.Add(_dgvLines);
@@ -506,20 +506,20 @@ public sealed class frm_nv_DoiTraThuoc : Form
         try
         {
             IReadOnlyList<ThuocSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
-            _drugCache = drugs.ToDictionary(d => d.ThuocId);
+            _drugCache = drugs.ToDictionary(d => d.DrugId);
 
             // Nạp hóa đơn Completed trong vòng 7 ngày gần nhất (cùng hóa đơn gần đây để kiểm tra BR15)
             DateTime cutoff = DateTime.Today.AddDays(-PhieuDoiTra.MaxReturnWindowDays);
             IReadOnlyList<HoaDon> recentCompleted = _salesService.SearchInvoices(
                 fromDate: cutoff,
                 toDate: DateTime.Today.AddDays(1),
-                trangThai: DocumentStatus.Completed);
+                status: DocumentStatus.Completed);
 
-            var options = recentCompleted.Select(hd => new InvoiceOption(
-                Id: hd.Id,
-                MaHoaDon: hd.MaHoaDon,
-                NgayLap: hd.NgayLap,
-                DisplayName: $"{hd.MaHoaDon} | {UIFormatHelper.FormatDateTime(hd.NgayLap)} | {UIFormatHelper.FormatCurrency(hd.TongThanhToan)}")).ToList();
+            var options = recentCompleted.Select(invoice => new InvoiceOption(
+                Id: invoice.Id,
+                InvoiceCode: invoice.InvoiceCode,
+                DocumentDate: invoice.DocumentDate,
+                DisplayName: $"{invoice.InvoiceCode} | {UIFormatHelper.FormatDateTime(invoice.DocumentDate)} | {UIFormatHelper.FormatCurrency(invoice.TotalAmount)}")).ToList();
 
             _cboOriginalInvoice.DisplayMember = nameof(InvoiceOption.DisplayName);
             _cboOriginalInvoice.ValueMember = nameof(InvoiceOption.Id);
@@ -541,19 +541,19 @@ public sealed class frm_nv_DoiTraThuoc : Form
             IReadOnlyList<PhieuDoiTra> list = _returnService.Search(
                 fromDate: _dtpFilterFrom.Value.Date,
                 toDate: _dtpFilterTo.Value.Date,
-                loaiGiaoDich: typeFilter,
-                trangThai: statusFilter,
+                transactionType: typeFilter,
+                status: statusFilter,
                 keyword: _txtFilterKeyword.Text);
 
-            var rows = list.Select(p => new ReturnMasterRow(
-                Id: p.Id,
-                MaPhieuDoiTra: p.MaPhieuDoiTra,
-                NgayLap: p.NgayLap,
-                HoaDonGocId: p.HoaDonGocId,
-                LoaiGiaoDich: p.LoaiGiaoDich == ReturnExchangeType.TraHang ? "Trả hàng" : "Đổi hàng",
-                TongTienHoan: p.TongTienHoan,
-                TrangThaiValue: p.TrangThai,
-                TrangThai: FormatStatus(p.TrangThai))).ToList();
+            var rows = list.Select(doc => new ReturnMasterRow(
+                Id: doc.Id,
+                ReturnDocumentCode: doc.ReturnDocumentCode,
+                DocumentDate: doc.DocumentDate,
+                OriginalInvoiceId: doc.OriginalInvoiceId,
+                TransactionType: doc.TransactionType == ReturnExchangeType.Return ? "Trả hàng" : "Đổi hàng",
+                TotalRefundAmount: doc.TotalRefundAmount,
+                StatusValue: doc.Status,
+                StatusText: FormatStatus(doc.Status))).ToList();
 
             _isBindingMaster = true;
             try
@@ -580,11 +580,11 @@ public sealed class frm_nv_DoiTraThuoc : Form
         _selectedDetailBatchId = null;
         _draftLines.Clear();
 
-        _txtMaPhieu.Text = $"PDT-{DateTime.Now:yyyyMMdd-HHmmss}";
-        _txtLyDo.Text = string.Empty;
-        _txtGhiChu.Text = string.Empty;
-        _cboReturnType.SelectedIndex = 0;
-        _chkCoHoanKho.Checked = true;
+        _txtDocumentCode.Text = $"PDT-{DateTime.Now:yyyyMMdd-HHmmss}";
+        _txtReason.Text = string.Empty;
+        _txtNotes.Text = string.Empty;
+        _cboTransactionType.SelectedIndex = 0;
+        _chkRestockToInventory.Checked = true;
         _lblStatus.Text = "Phiếu mới (Draft)";
         _lblStatus.ForeColor = UITheme.Primary;
 
@@ -630,30 +630,30 @@ public sealed class frm_nv_DoiTraThuoc : Form
             var options = new List<ReturnableLineOption>();
             foreach (ReturnableInvoiceLineDto line in lines)
             {
-                if (line.SoLuongConDuocTra <= 0)
+                if (line.RemainingReturnableQuantity <= 0)
                 {
                     continue;
                 }
 
-                ThuocSummaryDto? drug = _drugCache.GetValueOrDefault(line.ThuocId)
-                    ?? _inventoryQueryService.GetDrugInfo(line.ThuocId);
-                string ma = drug?.MaThuoc ?? $"TH{line.ThuocId:D3}";
-                string ten = drug?.TenThuoc ?? $"Thuốc #{line.ThuocId}";
+                ThuocSummaryDto? drug = _drugCache.GetValueOrDefault(line.DrugId)
+                    ?? _inventoryQueryService.GetDrugInfo(line.DrugId);
+                string drugCode = drug?.DrugCode ?? $"TH{line.DrugId:D3}";
+                string drugName = drug?.DrugName ?? $"Thuốc #{line.DrugId}";
 
                 options.Add(new ReturnableLineOption(
-                    ThuocId: line.ThuocId,
-                    LoThuocId: line.LoThuocId,
-                    MaThuoc: ma,
-                    TenThuoc: ten,
-                    SoLuongMua: line.SoLuongMua,
-                    SoLuongDaTra: line.SoLuongDaTra,
-                    SoLuongConDuocTra: line.SoLuongConDuocTra,
-                    DonGiaHoanLichSu: line.DonGiaBanLichSu,
-                    DisplayName: $"{ma} — {ten} | Lô #{line.LoThuocId} | Mua:{line.SoLuongMua} Đã trả:{line.SoLuongDaTra} Còn:{line.SoLuongConDuocTra} | {UIFormatHelper.FormatCurrencyPlain(line.DonGiaBanLichSu)}đ"));
+                    DrugId: line.DrugId,
+                    BatchId: line.BatchId,
+                    DrugCode: drugCode,
+                    DrugName: drugName,
+                    PurchasedQuantity: line.PurchasedQuantity,
+                    AlreadyReturnedQuantity: line.AlreadyReturnedQuantity,
+                    RemainingReturnableQuantity: line.RemainingReturnableQuantity,
+                    HistoricalRefundUnitPrice: line.HistoricalUnitPrice,
+                    DisplayName: $"{drugCode} — {drugName} | Lô #{line.BatchId} | Mua:{line.PurchasedQuantity} Đã trả:{line.AlreadyReturnedQuantity} Còn:{line.RemainingReturnableQuantity} | {UIFormatHelper.FormatCurrencyPlain(line.HistoricalUnitPrice)}đ"));
             }
 
             _cboReturnableLine.DisplayMember = nameof(ReturnableLineOption.DisplayName);
-            _cboReturnableLine.ValueMember = nameof(ReturnableLineOption.LoThuocId);
+            _cboReturnableLine.ValueMember = nameof(ReturnableLineOption.BatchId);
             _cboReturnableLine.DataSource = options;
             OnSelectedReturnableLineChanged();
         }
@@ -667,8 +667,8 @@ public sealed class frm_nv_DoiTraThuoc : Form
     {
         if (_cboReturnableLine.SelectedItem is ReturnableLineOption opt)
         {
-            _nudSoLuongTra.Maximum = Math.Max(1, opt.SoLuongConDuocTra);
-            _nudSoLuongTra.Value = 1;
+            _nudReturnedQuantity.Maximum = Math.Max(1, opt.RemainingReturnableQuantity);
+            _nudReturnedQuantity.Value = 1;
         }
     }
 
@@ -685,17 +685,17 @@ public sealed class frm_nv_DoiTraThuoc : Form
             return;
         }
 
-        if (!FormValidationHelper.RequirePositiveInt(_errorProvider, _nudSoLuongTra, "Số lượng trả", out int qty))
+        if (!FormValidationHelper.RequirePositiveInt(_errorProvider, _nudReturnedQuantity, "Số lượng trả", out int qty))
         {
             return;
         }
 
-        int existingIndex = _draftLines.FindIndex(x => x.LoThuocId == opt.LoThuocId);
-        int proposedTotal = existingIndex >= 0 ? _draftLines[existingIndex].SoLuongTra + qty : qty;
-        if (proposedTotal > opt.SoLuongConDuocTra)
+        int existingIndex = _draftLines.FindIndex(x => x.BatchId == opt.BatchId);
+        int proposedTotal = existingIndex >= 0 ? _draftLines[existingIndex].ReturnedQuantity + qty : qty;
+        if (proposedTotal > opt.RemainingReturnableQuantity)
         {
             MessageBox.Show(
-                $"Tổng số lượng trả ({proposedTotal}) vượt quá số lượng tối đa còn được phép trả ({opt.SoLuongConDuocTra}) của lô #{opt.LoThuocId} (BR15).",
+                $"Tổng số lượng trả ({proposedTotal}) vượt quá số lượng tối đa còn được phép trả ({opt.RemainingReturnableQuantity}) của lô #{opt.BatchId} (BR15).",
                 "Vượt số lượng mua",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
@@ -703,15 +703,15 @@ public sealed class frm_nv_DoiTraThuoc : Form
         }
 
         var row = new ReturnDetailRow(
-            ThuocId: opt.ThuocId,
-            LoThuocId: opt.LoThuocId,
-            MaThuoc: opt.MaThuoc,
-            TenThuoc: opt.TenThuoc,
-            SoLuongTra: proposedTotal,
-            DonGiaHoanLichSu: opt.DonGiaHoanLichSu,
-            ThanhTienHoan: proposedTotal * opt.DonGiaHoanLichSu,
-            CoHoanKho: _chkCoHoanKho.Checked,
-            HoanKhoText: _chkCoHoanKho.Checked ? "Có hoàn lô" : "Không hoàn");
+            DrugId: opt.DrugId,
+            BatchId: opt.BatchId,
+            DrugCode: opt.DrugCode,
+            DrugName: opt.DrugName,
+            ReturnedQuantity: proposedTotal,
+            HistoricalRefundUnitPrice: opt.HistoricalRefundUnitPrice,
+            RefundLineTotal: proposedTotal * opt.HistoricalRefundUnitPrice,
+            RestockToInventory: _chkRestockToInventory.Checked,
+            RestockText: _chkRestockToInventory.Checked ? "Có hoàn lô" : "Không hoàn");
 
         if (existingIndex >= 0)
         {
@@ -733,7 +733,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
             return;
         }
 
-        _draftLines.RemoveAll(x => x.LoThuocId == _selectedDetailBatchId.Value);
+        _draftLines.RemoveAll(x => x.BatchId == _selectedDetailBatchId.Value);
         _selectedDetailBatchId = null;
         BindDetailGrid();
         UpdateTotalLabel();
@@ -749,8 +749,8 @@ public sealed class frm_nv_DoiTraThuoc : Form
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
         bool valid = true;
-        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaPhieu, "Mã phiếu đổi trả");
-        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtLyDo, "Lý do đổi trả");
+        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtDocumentCode, "Mã phiếu đổi trả");
+        valid &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtReason, "Lý do đổi trả");
         if (!valid)
         {
             return;
@@ -768,25 +768,25 @@ public sealed class frm_nv_DoiTraThuoc : Form
             return;
         }
 
-        ReturnExchangeType loai = _cboReturnType.SelectedItem is TypeOption { Value: ReturnExchangeType v }
+        ReturnExchangeType transactionType = _cboTransactionType.SelectedItem is TypeOption { Value: ReturnExchangeType v }
             ? v
-            : ReturnExchangeType.TraHang;
+            : ReturnExchangeType.Return;
 
         var request = new CreateReturnExchangeRequest(
-            MaPhieuDoiTra: _txtMaPhieu.Text.Trim(),
-            HoaDonGocId: inv.Id,
-            LoaiGiaoDich: loai,
-            LyDo: _txtLyDo.Text.Trim(),
-            Items: _draftLines.Select(x => new ReturnExchangeItemRequest(x.ThuocId, x.LoThuocId, x.SoLuongTra, x.CoHoanKho)).ToList(),
-            GhiChu: _txtGhiChu.Text.Trim(),
+            ReturnDocumentCode: _txtDocumentCode.Text.Trim(),
+            OriginalInvoiceId: inv.Id,
+            TransactionType: transactionType,
+            Reason: _txtReason.Text.Trim(),
+            Items: _draftLines.Select(x => new ReturnExchangeItemRequest(x.DrugId, x.BatchId, x.ReturnedQuantity, x.RestockToInventory)).ToList(),
+            Notes: _txtNotes.Text.Trim(),
             ReturnDate: DateTime.Now);
 
         try
         {
             ReturnExchangeResult result = _returnService.CreateAndCompleteReturn(request);
             MessageBox.Show(
-                $"Hoàn tất phiếu đổi trả '{result.ReturnDocument.MaPhieuDoiTra}'!\n" +
-                $"• Tổng tiền hoàn: {UIFormatHelper.FormatCurrency(result.ReturnDocument.TongTienHoan)}\n" +
+                $"Hoàn tất phiếu đổi trả '{result.ReturnDocument.ReturnDocumentCode}'!\n" +
+                $"• Tổng tiền hoàn: {UIFormatHelper.FormatCurrency(result.ReturnDocument.TotalRefundAmount)}\n" +
                 $"• Số lô hoàn tồn kho TV1: {result.RestoredBatchCount}\n" +
                 $"• Điểm tích lũy trừ tương ứng: -{UIFormatHelper.FormatNumber(result.PointsDeducted)} điểm",
                 "Đổi trả thành công (ACID)",
@@ -811,7 +811,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
         }
 
         DialogResult confirm = MessageBox.Show(
-            $"Admin xác nhận hủy phiếu đổi trả '{_txtMaPhieu.Text}'?",
+            $"Admin xác nhận hủy phiếu đổi trả '{_txtDocumentCode.Text}'?",
             "Xác nhận hủy phiếu đổi trả (BR15)",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning);
@@ -824,7 +824,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
         try
         {
             PhieuDoiTra cancelled = _returnService.CancelReturn(_selectedReturnId.Value, "Admin hủy phiếu đổi trả trên màn hình quản lý", DateTime.Now);
-            MessageBox.Show($"Đã hủy phiếu đổi trả '{cancelled.MaPhieuDoiTra}' thành công.", "Đã hủy", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show($"Đã hủy phiếu đổi trả '{cancelled.ReturnDocumentCode}' thành công.", "Đã hủy", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             LoadReferenceData();
             StartNewReturn();
@@ -853,48 +853,48 @@ public sealed class frm_nv_DoiTraThuoc : Form
 
             FormValidationHelper.ClearErrors(_errorProvider, this);
             _selectedReturnId = doc.Id;
-            _selectedStatus = doc.TrangThai;
+            _selectedStatus = doc.Status;
 
-            _txtMaPhieu.Text = doc.MaPhieuDoiTra;
-            _txtLyDo.Text = doc.LyDo;
-            _txtGhiChu.Text = doc.GhiChu ?? string.Empty;
-            _lblStatus.Text = FormatStatus(doc.TrangThai);
-            _lblStatus.ForeColor = doc.TrangThai switch
+            _txtDocumentCode.Text = doc.ReturnDocumentCode;
+            _txtReason.Text = doc.Reason;
+            _txtNotes.Text = doc.Notes ?? string.Empty;
+            _lblStatus.Text = FormatStatus(doc.Status);
+            _lblStatus.ForeColor = doc.Status switch
             {
                 DocumentStatus.Completed => UITheme.Success,
                 DocumentStatus.Cancelled => UITheme.Danger,
                 _ => UITheme.Warning
             };
 
-            for (int i = 0; i < _cboReturnType.Items.Count; i++)
+            for (int i = 0; i < _cboTransactionType.Items.Count; i++)
             {
-                if (_cboReturnType.Items[i] is TypeOption { Value: ReturnExchangeType t } && t == doc.LoaiGiaoDich)
+                if (_cboTransactionType.Items[i] is TypeOption { Value: ReturnExchangeType t } && t == doc.TransactionType)
                 {
-                    _cboReturnType.SelectedIndex = i;
+                    _cboTransactionType.SelectedIndex = i;
                     break;
                 }
             }
 
             _draftLines.Clear();
-            foreach (ChiTietDoiTra line in doc.ChiTiet)
+            foreach (ChiTietDoiTra line in doc.Items)
             {
-                ThuocSummaryDto? drug = _drugCache.GetValueOrDefault(line.ThuocId)
-                    ?? _inventoryQueryService.GetDrugInfo(line.ThuocId);
+                ThuocSummaryDto? drug = _drugCache.GetValueOrDefault(line.DrugId)
+                    ?? _inventoryQueryService.GetDrugInfo(line.DrugId);
 
                 _draftLines.Add(new ReturnDetailRow(
-                    ThuocId: line.ThuocId,
-                    LoThuocId: line.LoThuocId,
-                    MaThuoc: drug?.MaThuoc ?? $"TH{line.ThuocId:D3}",
-                    TenThuoc: drug?.TenThuoc ?? $"Thuốc #{line.ThuocId}",
-                    SoLuongTra: line.SoLuongTra,
-                    DonGiaHoanLichSu: line.DonGiaHoanLichSu,
-                    ThanhTienHoan: line.ThanhTienHoan,
-                    CoHoanKho: line.CoHoanKho,
-                    HoanKhoText: line.CoHoanKho ? "Có hoàn lô" : "Không hoàn"));
+                    DrugId: line.DrugId,
+                    BatchId: line.BatchId,
+                    DrugCode: drug?.DrugCode ?? $"TH{line.DrugId:D3}",
+                    DrugName: drug?.DrugName ?? $"Thuốc #{line.DrugId}",
+                    ReturnedQuantity: line.ReturnedQuantity,
+                    HistoricalRefundUnitPrice: line.HistoricalRefundUnitPrice,
+                    RefundLineTotal: line.RefundLineTotal,
+                    RestockToInventory: line.RestockToInventory,
+                    RestockText: line.RestockToInventory ? "Có hoàn lô" : "Không hoàn"));
             }
 
             BindDetailGrid();
-            _lblTongTienHoan.Text = $"TỔNG TIỀN HOÀN: {UIFormatHelper.FormatCurrency(doc.TongTienHoan)}";
+            _lblTotalRefundAmount.Text = $"TỔNG TIỀN HOÀN: {UIFormatHelper.FormatCurrency(doc.TotalRefundAmount)}";
             UpdateEditorMode();
         }
         catch (PharmacyDomainException ex)
@@ -915,12 +915,12 @@ public sealed class frm_nv_DoiTraThuoc : Form
             return;
         }
 
-        if (row.TrangThaiValue == DocumentStatus.Cancelled)
+        if (row.StatusValue == DocumentStatus.Cancelled)
         {
             _dgvReturns.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
             _dgvReturns.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
         }
-        else if (row.TrangThaiValue == DocumentStatus.Draft)
+        else if (row.StatusValue == DocumentStatus.Draft)
         {
             _dgvReturns.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.LowStockRowBackground;
         }
@@ -942,8 +942,8 @@ public sealed class frm_nv_DoiTraThuoc : Form
 
     private void UpdateTotalLabel()
     {
-        decimal total = _draftLines.Sum(x => x.ThanhTienHoan);
-        _lblTongTienHoan.Text = $"TỔNG TIỀN HOÀN: {UIFormatHelper.FormatCurrency(total)}";
+        decimal total = _draftLines.Sum(x => x.RefundLineTotal);
+        _lblTotalRefundAmount.Text = $"TỔNG TIỀN HOÀN: {UIFormatHelper.FormatCurrency(total)}";
     }
 
     private void UpdateEditorMode()
@@ -952,15 +952,15 @@ public sealed class frm_nv_DoiTraThuoc : Form
         bool isAdmin = RoleGuard.HasAnyRole(_userContext, UserRole.Admin);
         bool isNewMode = !_selectedReturnId.HasValue;
 
-        _txtMaPhieu.ReadOnly = !isNewMode;
+        _txtDocumentCode.ReadOnly = !isNewMode;
         _cboOriginalInvoice.Enabled = isNewMode && canOperate;
-        _cboReturnType.Enabled = isNewMode && canOperate;
-        _txtLyDo.ReadOnly = !isNewMode;
-        _txtGhiChu.ReadOnly = !isNewMode;
+        _cboTransactionType.Enabled = isNewMode && canOperate;
+        _txtReason.ReadOnly = !isNewMode;
+        _txtNotes.ReadOnly = !isNewMode;
 
         _cboReturnableLine.Enabled = isNewMode && canOperate;
-        _nudSoLuongTra.Enabled = isNewMode && canOperate;
-        _chkCoHoanKho.Enabled = isNewMode && canOperate;
+        _nudReturnedQuantity.Enabled = isNewMode && canOperate;
+        _chkRestockToInventory.Enabled = isNewMode && canOperate;
         _btnAddLine.Enabled = isNewMode && canOperate;
         _btnRemoveLine.Enabled = isNewMode && canOperate;
 

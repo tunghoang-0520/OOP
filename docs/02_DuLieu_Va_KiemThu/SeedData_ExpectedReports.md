@@ -209,17 +209,17 @@ Kỳ kiểm chứng Integration Test `IT07` & `IT14`: **`01/09/2026 – 01/12/20
 
 | Chỉ tiêu `ConsolidatedProfitSummaryDto` | Nguồn phân hệ | Công thức đối chiếu | Giá trị chuẩn (Expected) |
 | :--- | :---: | :--- | ---: |
-| `SoHoaDonHoanTat` | TV2 | `COUNT(HoaDon WHERE TrangThai = 2)` | **`14`** |
-| `SoHoaDonBiHuy` | TV2 | `COUNT(HoaDon WHERE TrangThai = 3)` | **`2`** |
-| `TongTamTinh` | TV2 | `SUM(HoaDon.TamTinh)` (14 HĐ `Completed`) | **`20,906,000 VNĐ`** |
-| `TongGiamGia` | TV2 | `SUM(HoaDon.TienGiamGia)` (14 HĐ `Completed`) | **`856,280 VNĐ`** |
-| **`TongTienHoanDoiTra`** | **TV2 (`4.3`)** | `SUM(PhieuDoiTra.TongTienHoan WHERE TrangThai = 2)` (`PDT-202611-001`) | **`45,000 VNĐ`** |
-| **`DoanhThuThuc`** *(sau đổi trả)* | **TV2** | `TongTamTinh - TongGiamGia - TongTienHoanDoiTra` | **`20,004,720 VNĐ`** |
-| **`TongGiaVonCogs`** *(thuần)* | **TV2 ↔ TV1** | `SUM(CTHD.SoLuong * DonGiaVon) - SUM(CTDT[CoHoanKho=1].SoLuongTra * DonGiaVon)` | **`14,477,000 VNĐ`** |
-| **`TongThietHaiXuatHuy`** | **TV1** | `SUM(PhieuXuatHuy.TongGiaTriThietHai WHERE TrangThai = 2)` (`PXH-202611-001`) | **`1,380,000 VNĐ`** |
-| `TongGiaTriNhapKho` | TV1 | `SUM(PhieuNhap.TongTienNhap WHERE TrangThai = 2)` (6 PN `Completed`) | **`51,593,000 VNĐ`** |
-| **`LoiNhuanGop`** | **TV1 ↔ TV2** | `DoanhThuThuc - TongGiaVonCogs - TongThietHaiXuatHuy` | **`4,147,720 VNĐ`** |
-| **`TySuatLoiNhuanPhanTram`** | **TV1 ↔ TV2** | `ROUND(LoiNhuanGop / DoanhThuThuc * 100, 2)` | **`20.73%`** |
+| `CompletedInvoiceCount` | TV2 | `COUNT(HoaDon WHERE TrangThai = 2)` | **`14`** |
+| `CancelledInvoiceCount` | TV2 | `COUNT(HoaDon WHERE TrangThai = 3)` | **`2`** |
+| `TotalSubtotal` | TV2 | `SUM(HoaDon.TamTinh)` (14 HĐ `Completed`) | **`20,906,000 VNĐ`** |
+| `TotalDiscount` | TV2 | `SUM(HoaDon.TienGiamGia)` (14 HĐ `Completed`) | **`856,280 VNĐ`** |
+| **`TotalReturnRefund`** | **TV2 (`4.3`)** | `SUM(PhieuDoiTra.TongTienHoan WHERE TrangThai = 2)` (`PDT-202611-001`) | **`45,000 VNĐ`** |
+| **`NetRevenue`** *(sau đổi trả)* | **TV2** | `TotalSubtotal - TotalDiscount - TotalReturnRefund` | **`20,004,720 VNĐ`** |
+| **`TotalCogs`** *(thuần)* | **TV2 ↔ TV1** | `SUM(CTHD.SoLuong * DonGiaVon) - SUM(CTDT[CoHoanKho=1].SoLuongTra * DonGiaVon)` | **`14,477,000 VNĐ`** |
+| **`TotalDisposalLoss`** | **TV1** | `SUM(PhieuXuatHuy.TongGiaTriThietHai WHERE TrangThai = 2)` (`PXH-202611-001`) | **`1,380,000 VNĐ`** |
+| `TotalImportValue` | TV1 | `SUM(PhieuNhap.TongTienNhap WHERE TrangThai = 2)` (6 PN `Completed`) | **`51,593,000 VNĐ`** |
+| **`GrossProfit`** | **TV1 ↔ TV2** | `NetRevenue - TotalCogs - TotalDisposalLoss` | **`4,147,720 VNĐ`** |
+| **`GrossProfitMarginPercent`** | **TV1 ↔ TV2** | `ROUND(GrossProfit / NetRevenue * 100, 2)` | **`20.73%`** |
 
 > **Kiểm tra công thức `BC05`**: `(20,906,000 − 856,280 − 45,000)` − `14,477,000` − `1,380,000` = **`4,147,720 VNĐ`** (`20.73`%).  
-> *(Lưu ý: `PDT-202611-001` có `CoHoanKho = 0` nên không trừ COGS; khi phát sinh phiếu đổi trả có `CoHoanKho = 1` như trong `IT14`, `SqlConsolidatedReportRepository` tự động trừ thêm phần giá vốn hoàn kho ở cả tổng `TongGiaVonCogs` lẫn chi tiết `ChiTietTheoThuoc`.)*
+> *(Lưu ý: `PDT-202611-001` có `CoHoanKho = 0` nên không trừ COGS; khi phát sinh phiếu đổi trả có `CoHoanKho = 1` như trong `IT14`, `SqlConsolidatedReportRepository` tự động trừ thêm phần giá vốn hoàn kho ở cả tổng `TotalCogs` lẫn chi tiết `DrugDetails`.)*

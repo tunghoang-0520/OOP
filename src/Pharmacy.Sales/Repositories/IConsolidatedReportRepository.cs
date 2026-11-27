@@ -14,7 +14,7 @@ public interface IConsolidatedReportRepository
     IReadOnlyList<RevenueReportRow> GetRevenueReport(
         DateTime fromDate,
         DateTime toDate,
-        int? nguoiLapId = null,
+        int? createdByUserId = null,
         bool? isPrescriptionOnly = null,
         IUnitOfWork? uow = null);
 
@@ -24,7 +24,7 @@ public interface IConsolidatedReportRepository
     IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        CustomerTier? hangThanhVien = null,
+        CustomerTier? memberTier = null,
         string? keyword = null,
         IUnitOfWork? uow = null);
 

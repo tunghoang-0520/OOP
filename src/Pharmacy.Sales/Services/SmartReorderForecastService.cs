@@ -15,14 +15,14 @@ public enum ReorderPriority
 }
 
 public sealed record DrugReorderSuggestion(
-    int ThuocId,
-    string MaThuoc,
-    string TenThuoc,
-    string DonViTinh,
+    int DrugId,
+    string DrugCode,
+    string DrugName,
+    string Unit,
     bool IsPrescriptionOnly,
-    int TonKhoHienTai,
-    int DinhMucTonToiThieu,
-    int TongSoLuongBanTrongKy,
+    int CurrentStockQuantity,
+    int MinimumStockLevel,
+    int PeriodSoldQuantity,
     decimal AvgDailySales,
     decimal DaysOfSupply,
     int SuggestedReorderQty,
@@ -41,18 +41,18 @@ public sealed record SmartForecastSummary(
     IReadOnlyList<DrugReorderSuggestion> Suggestions);
 
 public sealed record NearExpiryClearanceExportItem(
-    string MaThuoc,
-    string TenThuoc,
-    string SoLo,
-    DateTime HanSuDung,
-    int SoNgayConLai,
-    int SoLuongTon,
-    decimal GiaNhapLichSu,
-    decimal GiaBanNiemYet,
-    decimal GiaBanXaKho,
-    decimal VonNguyCo,
-    decimal DoanhThuDuKien,
-    string KhuyenNghi);
+    string DrugCode,
+    string DrugName,
+    string BatchNumber,
+    DateTime ExpiryDate,
+    int DaysRemaining,
+    int QuantityOnHand,
+    decimal HistoricalCostPrice,
+    decimal ListPrice,
+    decimal ClearancePrice,
+    decimal AtRiskCapital,
+    decimal ProjectedRevenue,
+    string Recommendation);
 
 /// <summary>
 /// Dịch vụ Dự báo Nhập hàng Thông minh theo tốc độ tiêu thụ thực tế (F2.4.2 — Khác biệt so với POS phổ thông):
@@ -102,15 +102,15 @@ public sealed class SmartReorderForecastService
         ConsolidatedProfitSummaryDto consolidated = _reportRepo.GetConsolidatedProfitReport(fromDate, toDate);
         IReadOnlyList<ThuocSummaryDto> activeDrugs = _inventoryQueryService.SearchAvailableDrugs();
 
-        var minStockByDrugId = activeDrugs.ToDictionary(d => d.ThuocId, d => d.DinhMucTonToiThieu);
-        var activeDrugIds = activeDrugs.Select(d => d.ThuocId).ToHashSet();
+        var minStockByDrugId = activeDrugs.ToDictionary(d => d.DrugId, d => d.MinimumStockLevel);
+        var activeDrugIds = activeDrugs.Select(d => d.DrugId).ToHashSet();
 
         return CalculateForecast(
             fromDate,
             toDate,
             periodDays,
             targetCoverDays,
-            consolidated.ChiTietTheoThuoc.Where(r => activeDrugIds.Contains(r.ThuocId)).ToList(),
+            consolidated.DrugDetails.Where(r => activeDrugIds.Contains(r.DrugId)).ToList(),
             minStockByDrugId);
     }
 
@@ -143,13 +143,13 @@ public sealed class SmartReorderForecastService
 
         foreach (ConsolidatedInventoryProfitRow row in drugRows)
         {
-            int minStock = minStockByDrugId.GetValueOrDefault(row.ThuocId, 0);
-            decimal avgDailySales = row.TongSoLuongBan > 0
-                ? Math.Round(row.TongSoLuongBan / periodDaysDec, 2, MidpointRounding.AwayFromZero)
+            int minStock = minStockByDrugId.GetValueOrDefault(row.DrugId, 0);
+            decimal avgDailySales = row.TotalSoldQuantity > 0
+                ? Math.Round(row.TotalSoldQuantity / periodDaysDec, 2, MidpointRounding.AwayFromZero)
                 : 0m;
 
             decimal daysOfSupply = avgDailySales > 0m
-                ? Math.Min(MaxDisplayDaysOfSupply, Math.Round(row.TonKhoHienTai / avgDailySales, 1, MidpointRounding.AwayFromZero))
+                ? Math.Min(MaxDisplayDaysOfSupply, Math.Round(row.CurrentStockQuantity / avgDailySales, 1, MidpointRounding.AwayFromZero))
                 : MaxDisplayDaysOfSupply;
 
             int demandForTargetPeriod = avgDailySales > 0m
@@ -158,15 +158,15 @@ public sealed class SmartReorderForecastService
 
             // Tồn mục tiêu tối thiểu đảm bảo đủ bán targetCoverDays VÀ vượt định mức an toàn
             int desiredStock = Math.Max(minStock * 2, demandForTargetPeriod);
-            int suggestedQty = Math.Max(0, desiredStock - row.TonKhoHienTai);
+            int suggestedQty = Math.Max(0, desiredStock - row.CurrentStockQuantity);
 
             ReorderPriority priority;
             string reason;
 
-            if (row.TonKhoHienTai <= minStock)
+            if (row.CurrentStockQuantity <= minStock)
             {
                 priority = ReorderPriority.Urgent;
-                reason = $"Tồn khả dụng ({row.TonKhoHienTai}) ≤ định mức tối thiểu ({minStock}); cần bổ sung ngay.";
+                reason = $"Tồn khả dụng ({row.CurrentStockQuantity}) ≤ định mức tối thiểu ({minStock}); cần bổ sung ngay.";
             }
             else if (avgDailySales > 0m && daysOfSupply < 14m)
             {
@@ -188,14 +188,14 @@ public sealed class SmartReorderForecastService
             }
 
             suggestions.Add(new DrugReorderSuggestion(
-                ThuocId: row.ThuocId,
-                MaThuoc: row.MaThuoc,
-                TenThuoc: row.TenThuoc,
-                DonViTinh: row.DonViTinh,
+                DrugId: row.DrugId,
+                DrugCode: row.DrugCode,
+                DrugName: row.DrugName,
+                Unit: row.Unit,
                 IsPrescriptionOnly: row.IsPrescriptionOnly,
-                TonKhoHienTai: row.TonKhoHienTai,
-                DinhMucTonToiThieu: minStock,
-                TongSoLuongBanTrongKy: row.TongSoLuongBan,
+                CurrentStockQuantity: row.CurrentStockQuantity,
+                MinimumStockLevel: minStock,
+                PeriodSoldQuantity: row.TotalSoldQuantity,
                 AvgDailySales: avgDailySales,
                 DaysOfSupply: daysOfSupply,
                 SuggestedReorderQty: suggestedQty,
@@ -207,7 +207,7 @@ public sealed class SmartReorderForecastService
             .OrderByDescending(s => s.Priority)
             .ThenBy(s => s.DaysOfSupply)
             .ThenByDescending(s => s.SuggestedReorderQty)
-            .ThenBy(s => s.MaThuoc, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(s => s.DrugCode, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         return new SmartForecastSummary(
@@ -238,12 +238,12 @@ public sealed class SmartReorderForecastService
 
         var rows = summary.Suggestions.Select(s => (IReadOnlyList<string>)new[]
         {
-            s.MaThuoc,
-            s.TenThuoc,
+            s.DrugCode,
+            s.DrugName,
             s.IsPrescriptionOnly ? "Rx" : "OTC",
-            s.TonKhoHienTai.ToString("#,##0"),
-            s.DinhMucTonToiThieu.ToString("#,##0"),
-            s.TongSoLuongBanTrongKy.ToString("#,##0"),
+            s.CurrentStockQuantity.ToString("#,##0"),
+            s.MinimumStockLevel.ToString("#,##0"),
+            s.PeriodSoldQuantity.ToString("#,##0"),
             s.AvgDailySales.ToString("0.00"),
             s.DaysOfSupply.ToString("0.0"),
             s.SuggestedReorderQty.ToString("#,##0"),
@@ -295,22 +295,22 @@ public sealed class SmartReorderForecastService
 
         var rows = items.Select(r => (IReadOnlyList<string>)new[]
         {
-            r.MaThuoc,
-            r.TenThuoc,
-            r.SoLo,
-            r.HanSuDung.ToString("dd/MM/yyyy"),
-            r.SoNgayConLai.ToString("#,##0"),
-            r.SoLuongTon.ToString("#,##0"),
-            r.GiaNhapLichSu.ToString("#,##0"),
-            r.GiaBanNiemYet.ToString("#,##0"),
-            r.GiaBanXaKho.ToString("#,##0"),
-            r.VonNguyCo.ToString("#,##0"),
-            r.DoanhThuDuKien.ToString("#,##0"),
-            r.KhuyenNghi
+            r.DrugCode,
+            r.DrugName,
+            r.BatchNumber,
+            r.ExpiryDate.ToString("dd/MM/yyyy"),
+            r.DaysRemaining.ToString("#,##0"),
+            r.QuantityOnHand.ToString("#,##0"),
+            r.HistoricalCostPrice.ToString("#,##0"),
+            r.ListPrice.ToString("#,##0"),
+            r.ClearancePrice.ToString("#,##0"),
+            r.AtRiskCapital.ToString("#,##0"),
+            r.ProjectedRevenue.ToString("#,##0"),
+            r.Recommendation
         }).ToList();
 
-        decimal totalRisk = items.Sum(x => x.VonNguyCo);
-        decimal totalRev = items.Sum(x => x.DoanhThuDuKien);
+        decimal totalRisk = items.Sum(x => x.AtRiskCapital);
+        decimal totalRev = items.Sum(x => x.ProjectedRevenue);
         decimal totalMargin = totalRev - totalRisk;
 
         var totals = new Dictionary<string, string>

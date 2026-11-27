@@ -11,42 +11,42 @@ namespace Pharmacy.WinForms.Inventory;
 
 /// <summary>
 /// Form Nghiệp vụ Kiểm kê &amp; Xuất hủy lô thuốc Master-Detail #2 (UC03, BR04 — chỉ Admin được duyệt).
-/// Tự nạp DonGiaVonLichSu theo lô, tính tổng giá trị thiệt hại tức thì và phân quyền RBAC rõ ràng.
+/// Tự nạp HistoricalCostPrice theo lô, tính tổng giá trị thiệt hại tức thì và phân quyền RBAC rõ ràng.
 /// </summary>
 public sealed class frm_nv_KiemKeXuatHuy : Form
 {
     private sealed record BatchOption(
-        int LoThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        string SoLo,
-        DateTime HanSuDung,
-        int SoLuongTon,
-        decimal GiaNhapLichSu,
+        int BatchId,
+        string DrugCode,
+        string DrugName,
+        string BatchNumber,
+        DateTime ExpiryDate,
+        int QuantityOnHand,
+        decimal HistoricalCostPrice,
         string DisplayName);
 
     private sealed record StatusOption(int Value, string Label);
 
     private sealed record DisposalMasterRow(
         int Id,
-        string MaPhieuXuatHuy,
-        DateTime NgayLap,
-        string LyDoHuy,
-        int SoLo,
-        decimal TongGiaTriThietHai,
-        DocumentStatus TrangThaiValue,
-        string TrangThai,
-        DateTime? NgayDuyet);
+        string DisposalReceiptCode,
+        DateTime DocumentDate,
+        string DisposalReason,
+        int BatchCount,
+        decimal TotalLossAmount,
+        DocumentStatus Status,
+        string StatusText,
+        DateTime? ApprovedAt);
 
     private sealed record DisposalDetailRow(
-        int LoThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        string SoLo,
-        DateTime? HanSuDung,
-        int SoLuongHuy,
-        decimal DonGiaVonLichSu,
-        decimal GiaTriThietHai);
+        int BatchId,
+        string DrugCode,
+        string DrugName,
+        string BatchNumber,
+        DateTime? ExpiryDate,
+        int DisposedQuantity,
+        decimal HistoricalCostPrice,
+        decimal LossAmount);
 
     private readonly StockDisposalService _disposalService;
     private readonly ICurrentUserContext _userContext;
@@ -57,25 +57,25 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
     private ComboBox _cboFilterStatus = null!;
     private Button _btnFilter = null!;
     private Button _btnNewDocument = null!;
-    private DataGridView _dgvPhieuXuatHuy = null!;
+    private DataGridView _dgvDisposalReceipts = null!;
 
-    private TextBox _txtMaPhieu = null!;
-    private DateTimePicker _dtpNgayLap = null!;
-    private TextBox _txtLyDoHuy = null!;
-    private TextBox _txtGhiChu = null!;
-    private Label _lblTrangThai = null!;
-    private Label _lblTongThietHai = null!;
+    private TextBox _txtDisposalReceiptCode = null!;
+    private DateTimePicker _dtpDocumentDate = null!;
+    private TextBox _txtReason = null!;
+    private TextBox _txtNotes = null!;
+    private Label _lblStatus = null!;
+    private Label _lblTotalLoss = null!;
     private Label _lblRbacHint = null!;
 
-    private ComboBox _cboLoThuoc = null!;
-    private Label _lblTonHienTai = null!;
-    private Label _lblGiaVonLichSu = null!;
-    private NumericUpDown _nudSoLuongHuy = null!;
+    private ComboBox _cboBatch = null!;
+    private Label _lblCurrentStock = null!;
+    private Label _lblHistoricalCost = null!;
+    private NumericUpDown _nudDisposedQuantity = null!;
     private Button _btnAddLine = null!;
     private Button _btnUpdateLine = null!;
     private Button _btnRemoveLine = null!;
     private Button _btnClearLine = null!;
-    private DataGridView _dgvChiTiet = null!;
+    private DataGridView _dgvItems = null!;
 
     private Button _btnSaveDraft = null!;
     private Button _btnApprove = null!;
@@ -196,13 +196,13 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             Height = 28
         };
 
-        _dgvPhieuXuatHuy = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvPhieuXuatHuy);
+        _dgvDisposalReceipts = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvDisposalReceipts);
         ConfigureMasterColumns();
-        _dgvPhieuXuatHuy.SelectionChanged += (_, _) => OnMasterSelectionChanged();
-        _dgvPhieuXuatHuy.CellFormatting += OnMasterCellFormatting;
+        _dgvDisposalReceipts.SelectionChanged += (_, _) => OnMasterSelectionChanged();
+        _dgvDisposalReceipts.CellFormatting += OnMasterCellFormatting;
 
-        masterCard.Controls.Add(_dgvPhieuXuatHuy);
+        masterCard.Controls.Add(_dgvDisposalReceipts);
         masterCard.Controls.Add(lblTitle);
         return masterCard;
     }
@@ -221,11 +221,11 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         Panel footerPanel = BuildActionFooterPanel();
 
         var gridPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 6) };
-        _dgvChiTiet = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvChiTiet);
+        _dgvItems = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvItems);
         ConfigureDetailColumns();
-        _dgvChiTiet.SelectionChanged += (_, _) => OnDetailSelectionChanged();
-        gridPanel.Controls.Add(_dgvChiTiet);
+        _dgvItems.SelectionChanged += (_, _) => OnDetailSelectionChanged();
+        gridPanel.Controls.Add(_dgvItems);
 
         editorCard.Controls.Add(gridPanel);
         editorCard.Controls.Add(footerPanel);
@@ -259,12 +259,12 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
 
-        _txtMaPhieu = new TextBox { Dock = DockStyle.Fill };
-        _dtpNgayLap = CreateDatePicker(DateTime.Today, 140);
-        _dtpNgayLap.Dock = DockStyle.Fill;
-        _txtLyDoHuy = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: Thuốc hết hạn sử dụng / Hư hỏng bảo quản" };
-        _txtGhiChu = new TextBox { Dock = DockStyle.Fill };
-        _lblTrangThai = new Label
+        _txtDisposalReceiptCode = new TextBox { Dock = DockStyle.Fill };
+        _dtpDocumentDate = CreateDatePicker(DateTime.Today, 140);
+        _dtpDocumentDate.Dock = DockStyle.Fill;
+        _txtReason = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: Thuốc hết hạn sử dụng / Hư hỏng bảo quản" };
+        _txtNotes = new TextBox { Dock = DockStyle.Fill };
+        _lblStatus = new Label
         {
             Text = "Nháp (Draft)",
             Dock = DockStyle.Fill,
@@ -272,7 +272,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             Font = UITheme.BoldFont,
             ForeColor = UITheme.Primary
         };
-        _lblTongThietHai = new Label
+        _lblTotalLoss = new Label
         {
             Text = UIFormatHelper.FormatCurrency(0m),
             Dock = DockStyle.Fill,
@@ -281,12 +281,12 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             ForeColor = UITheme.Danger
         };
 
-        AddHeaderCell(table, 0, 0, "Mã phiếu (*):", _txtMaPhieu);
-        AddHeaderCell(table, 2, 0, "Ngày lập (*):", _dtpNgayLap);
-        AddHeaderCell(table, 0, 1, "Lý do hủy (*):", _txtLyDoHuy);
-        AddHeaderCell(table, 2, 1, "Trạng thái:", _lblTrangThai);
-        AddHeaderCell(table, 0, 2, "Ghi chú:", _txtGhiChu);
-        AddHeaderCell(table, 2, 2, "Tổng thiệt hại:", _lblTongThietHai);
+        AddHeaderCell(table, 0, 0, "Mã phiếu (*):", _txtDisposalReceiptCode);
+        AddHeaderCell(table, 2, 0, "Ngày lập (*):", _dtpDocumentDate);
+        AddHeaderCell(table, 0, 1, "Lý do hủy (*):", _txtReason);
+        AddHeaderCell(table, 2, 1, "Trạng thái:", _lblStatus);
+        AddHeaderCell(table, 0, 2, "Ghi chú:", _txtNotes);
+        AddHeaderCell(table, 2, 2, "Tổng thiệt hại:", _lblTotalLoss);
 
         _lblRbacHint = new Label
         {
@@ -328,10 +328,10 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16));
 
-        _cboLoThuoc = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboLoThuoc.SelectedIndexChanged += (_, _) => OnSelectedBatchChanged();
+        _cboBatch = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboBatch.SelectedIndexChanged += (_, _) => OnSelectedBatchChanged();
 
-        _lblTonHienTai = new Label
+        _lblCurrentStock = new Label
         {
             Text = "0",
             Dock = DockStyle.Fill,
@@ -341,7 +341,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             BackColor = UITheme.Background
         };
 
-        _lblGiaVonLichSu = new Label
+        _lblHistoricalCost = new Label
         {
             Text = UIFormatHelper.FormatCurrency(0m),
             Dock = DockStyle.Fill,
@@ -351,7 +351,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             BackColor = UITheme.Background
         };
 
-        _nudSoLuongHuy = new NumericUpDown
+        _nudDisposedQuantity = new NumericUpDown
         {
             Dock = DockStyle.Fill,
             Minimum = 0,
@@ -365,10 +365,10 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         grid.Controls.Add(new Label { Text = "Giá vốn lịch sử", AutoSize = true, Font = UITheme.SmallFont }, 2, 0);
         grid.Controls.Add(new Label { Text = "SL xuất hủy (*)", AutoSize = true, Font = UITheme.SmallFont }, 3, 0);
 
-        grid.Controls.Add(_cboLoThuoc, 0, 1);
-        grid.Controls.Add(_lblTonHienTai, 1, 1);
-        grid.Controls.Add(_lblGiaVonLichSu, 2, 1);
-        grid.Controls.Add(_nudSoLuongHuy, 3, 1);
+        grid.Controls.Add(_cboBatch, 0, 1);
+        grid.Controls.Add(_lblCurrentStock, 1, 1);
+        grid.Controls.Add(_lblHistoricalCost, 2, 1);
+        grid.Controls.Add(_nudDisposedQuantity, 3, 1);
 
         var lineButtons = new FlowLayoutPanel
         {
@@ -459,51 +459,51 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private void ConfigureMasterColumns()
     {
-        _dgvPhieuXuatHuy.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.Id), Visible = false });
-        _dgvPhieuXuatHuy.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.MaPhieuXuatHuy), HeaderText = "Mã phiếu", FillWeight = 90 });
+        _dgvDisposalReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.Id), Visible = false });
+        _dgvDisposalReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.DisposalReceiptCode), HeaderText = "Mã phiếu", FillWeight = 90 });
 
-        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.NgayLap), HeaderText = "Ngày lập", FillWeight = 74 };
+        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.DocumentDate), HeaderText = "Ngày lập", FillWeight = 74 };
         UIFormatHelper.ConfigureDateColumn(colDate);
-        _dgvPhieuXuatHuy.Columns.Add(colDate);
+        _dgvDisposalReceipts.Columns.Add(colDate);
 
-        _dgvPhieuXuatHuy.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.LyDoHuy), HeaderText = "Lý do hủy", FillWeight = 115 });
+        _dgvDisposalReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.DisposalReason), HeaderText = "Lý do hủy", FillWeight = 115 });
 
-        var colCount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.SoLo), HeaderText = "Lô", FillWeight = 40 };
+        var colCount = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.BatchCount), HeaderText = "Lô", FillWeight = 40 };
         UIFormatHelper.ConfigureIntegerColumn(colCount);
-        _dgvPhieuXuatHuy.Columns.Add(colCount);
+        _dgvDisposalReceipts.Columns.Add(colCount);
 
-        var colLoss = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.TongGiaTriThietHai), HeaderText = "Thiệt hại", FillWeight = 92 };
+        var colLoss = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.TotalLossAmount), HeaderText = "Thiệt hại", FillWeight = 92 };
         UIFormatHelper.ConfigureCurrencyColumn(colLoss);
-        _dgvPhieuXuatHuy.Columns.Add(colLoss);
+        _dgvDisposalReceipts.Columns.Add(colLoss);
 
-        _dgvPhieuXuatHuy.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 72 });
+        _dgvDisposalReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.StatusText), HeaderText = "Trạng thái", FillWeight = 72 });
 
-        var colApproved = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.NgayDuyet), HeaderText = "Ngày duyệt", FillWeight = 85 };
+        var colApproved = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.ApprovedAt), HeaderText = "Ngày duyệt", FillWeight = 85 };
         UIFormatHelper.ConfigureDateTimeColumn(colApproved);
-        _dgvPhieuXuatHuy.Columns.Add(colApproved);
+        _dgvDisposalReceipts.Columns.Add(colApproved);
     }
 
     private void ConfigureDetailColumns()
     {
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 75 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 150 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.SoLo), HeaderText = "Số lô", FillWeight = 85 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 75 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 150 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.BatchNumber), HeaderText = "Số lô", FillWeight = 85 });
 
-        var colHsd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.HanSuDung), HeaderText = "HSD", FillWeight = 78 };
-        UIFormatHelper.ConfigureDateColumn(colHsd);
-        _dgvChiTiet.Columns.Add(colHsd);
+        var colExpiryDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.ExpiryDate), HeaderText = "HSD", FillWeight = 78 };
+        UIFormatHelper.ConfigureDateColumn(colExpiryDate);
+        _dgvItems.Columns.Add(colExpiryDate);
 
-        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.SoLuongHuy), HeaderText = "SL hủy", FillWeight = 62 };
+        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.DisposedQuantity), HeaderText = "SL hủy", FillWeight = 62 };
         UIFormatHelper.ConfigureIntegerColumn(colQty);
-        _dgvChiTiet.Columns.Add(colQty);
+        _dgvItems.Columns.Add(colQty);
 
-        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.DonGiaVonLichSu), HeaderText = "Giá vốn lịch sử", FillWeight = 95 };
+        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.HistoricalCostPrice), HeaderText = "Giá vốn lịch sử", FillWeight = 95 };
         UIFormatHelper.ConfigureCurrencyColumn(colCost);
-        _dgvChiTiet.Columns.Add(colCost);
+        _dgvItems.Columns.Add(colCost);
 
-        var colLoss = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.GiaTriThietHai), HeaderText = "Giá trị thiệt hại", FillWeight = 105 };
+        var colLoss = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalDetailRow.LossAmount), HeaderText = "Giá trị thiệt hại", FillWeight = 105 };
         UIFormatHelper.ConfigureCurrencyColumn(colLoss);
-        _dgvChiTiet.Columns.Add(colLoss);
+        _dgvItems.Columns.Add(colLoss);
     }
 
     private void LoadDisposableBatches()
@@ -515,15 +515,15 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
             var options = batches.Select(b =>
             {
-                string tag = b.HanSuDung.Date <= today ? "[HẾT HẠN] " : string.Empty;
-                string display = $"{tag}[{b.SoLo}] {b.TenThuoc} | HSD: {UIFormatHelper.FormatDate(b.HanSuDung)} | Tồn: {UIFormatHelper.FormatNumber(b.SoLuongTon)} | Vốn: {UIFormatHelper.FormatCurrencyPlain(b.GiaNhapLichSu)}";
-                return new BatchOption(b.LoThuocId, b.MaThuoc, b.TenThuoc, b.SoLo, b.HanSuDung, b.SoLuongTon, b.GiaNhapLichSu, display);
+                string tag = b.ExpiryDate.Date <= today ? "[HẾT HẠN] " : string.Empty;
+                string display = $"{tag}[{b.BatchNumber}] {b.DrugName} | HSD: {UIFormatHelper.FormatDate(b.ExpiryDate)} | Tồn: {UIFormatHelper.FormatNumber(b.QuantityOnHand)} | Vốn: {UIFormatHelper.FormatCurrencyPlain(b.HistoricalCostPrice)}";
+                return new BatchOption(b.BatchId, b.DrugCode, b.DrugName, b.BatchNumber, b.ExpiryDate, b.QuantityOnHand, b.HistoricalCostPrice, display);
             }).ToList();
 
-            _batchLookupById = options.ToDictionary(b => b.LoThuocId);
-            _cboLoThuoc.DisplayMember = nameof(BatchOption.DisplayName);
-            _cboLoThuoc.ValueMember = nameof(BatchOption.LoThuocId);
-            _cboLoThuoc.DataSource = options;
+            _batchLookupById = options.ToDictionary(b => b.BatchId);
+            _cboBatch.DisplayMember = nameof(BatchOption.DisplayName);
+            _cboBatch.ValueMember = nameof(BatchOption.BatchId);
+            _cboBatch.DataSource = options;
             OnSelectedBatchChanged();
         }
         catch (PharmacyDomainException ex)
@@ -534,18 +534,18 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private void OnSelectedBatchChanged()
     {
-        if (_cboLoThuoc.SelectedItem is not BatchOption batch)
+        if (_cboBatch.SelectedItem is not BatchOption batch)
         {
-            _lblTonHienTai.Text = "0";
-            _lblGiaVonLichSu.Text = UIFormatHelper.FormatCurrency(0m);
+            _lblCurrentStock.Text = "0";
+            _lblHistoricalCost.Text = UIFormatHelper.FormatCurrency(0m);
             return;
         }
 
-        _lblTonHienTai.Text = UIFormatHelper.FormatNumber(batch.SoLuongTon);
-        _lblGiaVonLichSu.Text = UIFormatHelper.FormatCurrency(batch.GiaNhapLichSu);
-        if (_selectedDetailBatchId is null || _selectedDetailBatchId.Value != batch.LoThuocId)
+        _lblCurrentStock.Text = UIFormatHelper.FormatNumber(batch.QuantityOnHand);
+        _lblHistoricalCost.Text = UIFormatHelper.FormatCurrency(batch.HistoricalCostPrice);
+        if (_selectedDetailBatchId is null || _selectedDetailBatchId.Value != batch.BatchId)
         {
-            _nudSoLuongHuy.Value = Math.Clamp(batch.SoLuongTon, (int)_nudSoLuongHuy.Minimum, (int)_nudSoLuongHuy.Maximum);
+            _nudDisposedQuantity.Value = Math.Clamp(batch.QuantityOnHand, (int)_nudDisposedQuantity.Minimum, (int)_nudDisposedQuantity.Maximum);
         }
     }
 
@@ -557,30 +557,30 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             IReadOnlyList<PhieuXuatHuy> docs = _disposalService.GetDisposals(
                 fromDate: _dtpFilterFrom.Value.Date,
                 toDate: _dtpFilterTo.Value.Date.AddDays(1).AddSeconds(-1),
-                trangThai: status);
+                status: status);
 
             var rows = docs.Select(d => new DisposalMasterRow(
                 Id: d.Id,
-                MaPhieuXuatHuy: d.MaPhieuXuatHuy,
-                NgayLap: d.NgayLap,
-                LyDoHuy: d.LyDoHuy,
-                SoLo: d.ChiTiet.Count,
-                TongGiaTriThietHai: d.CalculateTotalAmount(),
-                TrangThaiValue: d.TrangThai,
-                TrangThai: FormatDocumentStatus(d.TrangThai),
-                NgayDuyet: d.NgayDuyet)).ToList();
+                DisposalReceiptCode: d.DisposalReceiptCode,
+                DocumentDate: d.DocumentDate,
+                DisposalReason: d.DisposalReason,
+                BatchCount: d.Items.Count,
+                TotalLossAmount: d.CalculateTotalAmount(),
+                Status: d.Status,
+                StatusText: FormatDocumentStatus(d.Status),
+                ApprovedAt: d.ApprovedAt)).ToList();
 
             _isBindingMaster = true;
             try
             {
-                _dgvPhieuXuatHuy.DataSource = new BindingList<DisposalMasterRow>(rows);
+                _dgvDisposalReceipts.DataSource = new BindingList<DisposalMasterRow>(rows);
                 if (selectId.HasValue)
                 {
                     SelectMasterRowById(selectId.Value);
                 }
                 else
                 {
-                    _dgvPhieuXuatHuy.ClearSelection();
+                    _dgvDisposalReceipts.ClearSelection();
                 }
             }
             finally
@@ -596,12 +596,12 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private void SelectMasterRowById(int id)
     {
-        foreach (DataGridViewRow gridRow in _dgvPhieuXuatHuy.Rows)
+        foreach (DataGridViewRow gridRow in _dgvDisposalReceipts.Rows)
         {
             if (gridRow.DataBoundItem is DisposalMasterRow row && row.Id == id)
             {
                 gridRow.Selected = true;
-                _dgvPhieuXuatHuy.CurrentCell = gridRow.Cells[1];
+                _dgvDisposalReceipts.CurrentCell = gridRow.Cells[1];
                 return;
             }
         }
@@ -609,7 +609,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private void OnMasterSelectionChanged()
     {
-        if (_isBindingMaster || _dgvPhieuXuatHuy.CurrentRow?.DataBoundItem is not DisposalMasterRow row)
+        if (_isBindingMaster || _dgvDisposalReceipts.CurrentRow?.DataBoundItem is not DisposalMasterRow row)
         {
             return;
         }
@@ -634,40 +634,40 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
         _selectedDisposalId = doc.Id;
-        _currentStatus = doc.TrangThai;
+        _currentStatus = doc.Status;
 
-        _txtMaPhieu.Text = doc.MaPhieuXuatHuy;
-        _txtMaPhieu.ReadOnly = true;
-        _dtpNgayLap.Value = doc.NgayLap;
-        _txtLyDoHuy.Text = doc.LyDoHuy;
-        _txtGhiChu.Text = doc.GhiChu ?? string.Empty;
+        _txtDisposalReceiptCode.Text = doc.DisposalReceiptCode;
+        _txtDisposalReceiptCode.ReadOnly = true;
+        _dtpDocumentDate.Value = doc.DocumentDate;
+        _txtReason.Text = doc.DisposalReason;
+        _txtNotes.Text = doc.Notes ?? string.Empty;
 
         _workingLines.Clear();
-        foreach (ChiTietXuatHuy line in doc.ChiTiet)
+        foreach (ChiTietXuatHuy line in doc.Items)
         {
-            if (_batchLookupById.TryGetValue(line.LoThuocId, out BatchOption? batch))
+            if (_batchLookupById.TryGetValue(line.BatchId, out BatchOption? batch))
             {
                 _workingLines.Add(new DisposalDetailRow(
-                    line.LoThuocId,
-                    batch.MaThuoc,
-                    batch.TenThuoc,
-                    batch.SoLo,
-                    batch.HanSuDung,
-                    line.SoLuongHuy,
-                    line.DonGiaVonLichSu,
-                    line.GiaTriThietHai));
+                    line.BatchId,
+                    batch.DrugCode,
+                    batch.DrugName,
+                    batch.BatchNumber,
+                    batch.ExpiryDate,
+                    line.DisposedQuantity,
+                    line.HistoricalCostPrice,
+                    line.LossAmount));
             }
             else
             {
                 _workingLines.Add(new DisposalDetailRow(
-                    line.LoThuocId,
-                    $"#{line.LoThuocId}",
-                    $"Lô thuốc #{line.LoThuocId} (đã xuất hủy)",
-                    $"LOT#{line.LoThuocId}",
+                    line.BatchId,
+                    $"#{line.BatchId}",
+                    $"Lô thuốc #{line.BatchId} (đã xuất hủy)",
+                    $"LOT#{line.BatchId}",
                     null,
-                    line.SoLuongHuy,
-                    line.DonGiaVonLichSu,
-                    line.GiaTriThietHai));
+                    line.DisposedQuantity,
+                    line.HistoricalCostPrice,
+                    line.LossAmount));
             }
         }
 
@@ -682,11 +682,11 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         _selectedDisposalId = null;
         _currentStatus = DocumentStatus.Draft;
 
-        _txtMaPhieu.Text = $"PXH-{DateTime.Now:yyyyMMdd-HHmmss}";
-        _txtMaPhieu.ReadOnly = false;
-        _dtpNgayLap.Value = DateTime.Today;
-        _txtLyDoHuy.Text = string.Empty;
-        _txtGhiChu.Text = string.Empty;
+        _txtDisposalReceiptCode.Text = $"PXH-{DateTime.Now:yyyyMMdd-HHmmss}";
+        _txtDisposalReceiptCode.ReadOnly = false;
+        _dtpDocumentDate.Value = DateTime.Today;
+        _txtReason.Text = string.Empty;
+        _txtNotes.Text = string.Empty;
 
         _workingLines.Clear();
         RefreshDetailGrid();
@@ -696,18 +696,18 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private void OnDetailSelectionChanged()
     {
-        if (_isBindingDetails || _dgvChiTiet.CurrentRow?.DataBoundItem is not DisposalDetailRow row)
+        if (_isBindingDetails || _dgvItems.CurrentRow?.DataBoundItem is not DisposalDetailRow row)
         {
             return;
         }
 
-        _selectedDetailBatchId = row.LoThuocId;
-        if (_batchLookupById.ContainsKey(row.LoThuocId))
+        _selectedDetailBatchId = row.BatchId;
+        if (_batchLookupById.ContainsKey(row.BatchId))
         {
-            _cboLoThuoc.SelectedValue = row.LoThuocId;
+            _cboBatch.SelectedValue = row.BatchId;
         }
 
-        _nudSoLuongHuy.Value = Math.Clamp(row.SoLuongHuy, (int)_nudSoLuongHuy.Minimum, (int)_nudSoLuongHuy.Maximum);
+        _nudDisposedQuantity.Value = Math.Clamp(row.DisposedQuantity, (int)_nudDisposedQuantity.Minimum, (int)_nudDisposedQuantity.Maximum);
         UpdateStatusAndPermissions();
     }
 
@@ -718,9 +718,9 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             return;
         }
 
-        if (_workingLines.Any(x => x.LoThuocId == row.LoThuocId))
+        if (_workingLines.Any(x => x.BatchId == row.BatchId))
         {
-            _errorProvider.SetError(_cboLoThuoc, $"Lô '{row.SoLo}' đã có trong phiếu xuất hủy.");
+            _errorProvider.SetError(_cboBatch, $"Lô '{row.BatchNumber}' đã có trong phiếu xuất hủy.");
             return;
         }
 
@@ -742,16 +742,16 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             return;
         }
 
-        int targetIndex = _workingLines.FindIndex(x => x.LoThuocId == _selectedDetailBatchId.Value);
+        int targetIndex = _workingLines.FindIndex(x => x.BatchId == _selectedDetailBatchId.Value);
         if (targetIndex < 0)
         {
             return;
         }
 
-        bool duplicate = _workingLines.Where((_, idx) => idx != targetIndex).Any(x => x.LoThuocId == updated.LoThuocId);
+        bool duplicate = _workingLines.Where((_, idx) => idx != targetIndex).Any(x => x.BatchId == updated.BatchId);
         if (duplicate)
         {
-            _errorProvider.SetError(_cboLoThuoc, $"Lô '{updated.SoLo}' bị trùng trên dòng khác.");
+            _errorProvider.SetError(_cboBatch, $"Lô '{updated.BatchNumber}' bị trùng trên dòng khác.");
             return;
         }
 
@@ -768,7 +768,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             return;
         }
 
-        int removed = _workingLines.RemoveAll(x => x.LoThuocId == _selectedDetailBatchId.Value);
+        int removed = _workingLines.RemoveAll(x => x.BatchId == _selectedDetailBatchId.Value);
         if (removed > 0)
         {
             RefreshDetailGrid();
@@ -779,14 +779,14 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
     private void ClearLineInputs()
     {
         _selectedDetailBatchId = null;
-        if (_cboLoThuoc.Items.Count > 0)
+        if (_cboBatch.Items.Count > 0)
         {
-            _cboLoThuoc.SelectedIndex = 0;
+            _cboBatch.SelectedIndex = 0;
         }
 
         OnSelectedBatchChanged();
-        _errorProvider.SetError(_cboLoThuoc, string.Empty);
-        _errorProvider.SetError(_nudSoLuongHuy, string.Empty);
+        _errorProvider.SetError(_cboBatch, string.Empty);
+        _errorProvider.SetError(_nudDisposedQuantity, string.Empty);
         UpdateStatusAndPermissions();
     }
 
@@ -795,30 +795,30 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         row = null;
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        bool valid = FormValidationHelper.RequireComboSelected(_errorProvider, _cboLoThuoc, "lô thuốc")
-            & FormValidationHelper.RequirePositiveInt(_errorProvider, _nudSoLuongHuy, "Số lượng xuất hủy", out int soLuongHuy);
+        bool valid = FormValidationHelper.RequireComboSelected(_errorProvider, _cboBatch, "lô thuốc")
+            & FormValidationHelper.RequirePositiveInt(_errorProvider, _nudDisposedQuantity, "Số lượng xuất hủy", out int disposedQuantity);
 
-        if (!valid || _cboLoThuoc.SelectedValue is not int loThuocId || !_batchLookupById.TryGetValue(loThuocId, out BatchOption? batch))
+        if (!valid || _cboBatch.SelectedValue is not int batchId || !_batchLookupById.TryGetValue(batchId, out BatchOption? batch))
         {
             return false;
         }
 
-        if (soLuongHuy > batch.SoLuongTon)
+        if (disposedQuantity > batch.QuantityOnHand)
         {
-            _errorProvider.SetError(_nudSoLuongHuy, $"Số lượng hủy ({soLuongHuy}) không được vượt tồn lô ({batch.SoLuongTon}).");
+            _errorProvider.SetError(_nudDisposedQuantity, $"Số lượng hủy ({disposedQuantity}) không được vượt tồn lô ({batch.QuantityOnHand}).");
             return false;
         }
 
-        decimal giaTriThietHai = soLuongHuy * batch.GiaNhapLichSu;
+        decimal lossAmount = disposedQuantity * batch.HistoricalCostPrice;
         row = new DisposalDetailRow(
-            batch.LoThuocId,
-            batch.MaThuoc,
-            batch.TenThuoc,
-            batch.SoLo,
-            batch.HanSuDung,
-            soLuongHuy,
-            batch.GiaNhapLichSu,
-            giaTriThietHai);
+            batch.BatchId,
+            batch.DrugCode,
+            batch.DrugName,
+            batch.BatchNumber,
+            batch.ExpiryDate,
+            disposedQuantity,
+            batch.HistoricalCostPrice,
+            lossAmount);
         return true;
     }
 
@@ -827,8 +827,8 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         _isBindingDetails = true;
         try
         {
-            _dgvChiTiet.DataSource = new BindingList<DisposalDetailRow>([.. _workingLines]);
-            _dgvChiTiet.ClearSelection();
+            _dgvItems.DataSource = new BindingList<DisposalDetailRow>([.. _workingLines]);
+            _dgvItems.ClearSelection();
         }
         finally
         {
@@ -838,18 +838,18 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         decimal totalLoss = 0m;
         foreach (DisposalDetailRow item in _workingLines)
         {
-            totalLoss += item.GiaTriThietHai;
+            totalLoss += item.LossAmount;
         }
 
-        _lblTongThietHai.Text = UIFormatHelper.FormatCurrency(totalLoss);
+        _lblTotalLoss.Text = UIFormatHelper.FormatCurrency(totalLoss);
     }
 
     private void SaveDraft()
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        bool validHeader = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaPhieu, "Mã phiếu xuất hủy")
-            & FormValidationHelper.RequireNotEmpty(_errorProvider, _txtLyDoHuy, "Lý do xuất hủy");
+        bool validHeader = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtDisposalReceiptCode, "Mã phiếu xuất hủy")
+            & FormValidationHelper.RequireNotEmpty(_errorProvider, _txtReason, "Lý do xuất hủy");
         if (!validHeader)
         {
             return;
@@ -865,30 +865,30 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         {
             int userId = RoleGuard.RequireAuthenticatedUserId(_userContext);
             var doc = new PhieuXuatHuy(
-                maPhieuXuatHuy: _txtMaPhieu.Text,
-                ngayLap: _dtpNgayLap.Value.Date,
-                nguoiLapId: userId,
-                lyDoHuy: _txtLyDoHuy.Text,
-                trangThai: DocumentStatus.Draft,
-                ghiChu: _txtGhiChu.Text,
+                disposalReceiptCode: _txtDisposalReceiptCode.Text,
+                documentDate: _dtpDocumentDate.Value.Date,
+                createdByUserId: userId,
+                disposalReason: _txtReason.Text,
+                status: DocumentStatus.Draft,
+                notes: _txtNotes.Text,
                 id: _selectedDisposalId ?? 0);
 
             foreach (DisposalDetailRow line in _workingLines)
             {
-                doc.AddLineItem(line.LoThuocId, line.SoLuongHuy, line.DonGiaVonLichSu);
+                doc.AddLineItem(line.BatchId, line.DisposedQuantity, line.HistoricalCostPrice);
             }
 
             if (_selectedDisposalId is null)
             {
                 _selectedDisposalId = _disposalService.CreateDraft(doc);
                 _currentStatus = DocumentStatus.Draft;
-                _txtMaPhieu.ReadOnly = true;
-                MessageBox.Show($"Đã lập phiếu xuất hủy nháp '{doc.MaPhieuXuatHuy}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _txtDisposalReceiptCode.ReadOnly = true;
+                MessageBox.Show($"Đã lập phiếu xuất hủy nháp '{doc.DisposalReceiptCode}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {
                 _disposalService.UpdateDraft(doc);
-                MessageBox.Show($"Đã cập nhật phiếu xuất hủy nháp '{doc.MaPhieuXuatHuy}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"Đã cập nhật phiếu xuất hủy nháp '{doc.DisposalReceiptCode}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
 
             LoadDisposalGrid(_selectedDisposalId);
@@ -909,7 +909,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         }
 
         DialogResult confirm = MessageBox.Show(
-            $"Xác nhận duyệt xuất hủy phiếu '{_txtMaPhieu.Text}'? Tồn lô sẽ bị trừ vĩnh viễn.",
+            $"Xác nhận duyệt xuất hủy phiếu '{_txtDisposalReceiptCode.Text}'? Tồn lô sẽ bị trừ vĩnh viễn.",
             "Xác nhận duyệt xuất hủy (Admin)",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning);
@@ -922,7 +922,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         try
         {
             _disposalService.ApproveDisposal(_selectedDisposalId.Value);
-            MessageBox.Show($"Đã duyệt xuất hủy phiếu '{_txtMaPhieu.Text}' thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show($"Đã duyệt xuất hủy phiếu '{_txtDisposalReceiptCode.Text}' thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             LoadDisposableBatches();
             LoadDisposalGrid(_selectedDisposalId);
@@ -947,7 +947,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         }
 
         DialogResult confirm = MessageBox.Show(
-            $"Xác nhận hủy bỏ phiếu nháp '{_txtMaPhieu.Text}'?",
+            $"Xác nhận hủy bỏ phiếu nháp '{_txtDisposalReceiptCode.Text}'?",
             "Xác nhận hủy nháp",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
@@ -959,8 +959,8 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
         try
         {
-            _disposalService.CancelDraft(_selectedDisposalId.Value, _txtGhiChu.Text);
-            MessageBox.Show($"Đã hủy phiếu xuất hủy '{_txtMaPhieu.Text}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _disposalService.CancelDraft(_selectedDisposalId.Value, _txtNotes.Text);
+            MessageBox.Show($"Đã hủy phiếu xuất hủy '{_txtDisposalReceiptCode.Text}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             LoadDisposalGrid(_selectedDisposalId);
             PhieuXuatHuy? refreshed = _disposalService.GetDisposalById(_selectedDisposalId.Value);
@@ -978,8 +978,8 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private void UpdateStatusAndPermissions()
     {
-        _lblTrangThai.Text = FormatDocumentStatus(_currentStatus);
-        _lblTrangThai.ForeColor = _currentStatus switch
+        _lblStatus.Text = FormatDocumentStatus(_currentStatus);
+        _lblStatus.ForeColor = _currentStatus switch
         {
             DocumentStatus.Completed => UITheme.Success,
             DocumentStatus.Cancelled => UITheme.Danger,
@@ -991,13 +991,13 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         bool isDraft = _currentStatus == DocumentStatus.Draft;
         bool editableDraft = canWrite && isDraft;
 
-        _txtMaPhieu.ReadOnly = !editableDraft || _selectedDisposalId.HasValue;
-        _dtpNgayLap.Enabled = editableDraft;
-        _txtLyDoHuy.ReadOnly = !editableDraft;
-        _txtGhiChu.ReadOnly = !editableDraft;
+        _txtDisposalReceiptCode.ReadOnly = !editableDraft || _selectedDisposalId.HasValue;
+        _dtpDocumentDate.Enabled = editableDraft;
+        _txtReason.ReadOnly = !editableDraft;
+        _txtNotes.ReadOnly = !editableDraft;
 
-        _cboLoThuoc.Enabled = editableDraft;
-        _nudSoLuongHuy.Enabled = editableDraft;
+        _cboBatch.Enabled = editableDraft;
+        _nudDisposedQuantity.Enabled = editableDraft;
         _btnAddLine.Enabled = editableDraft;
         _btnUpdateLine.Enabled = editableDraft && _selectedDetailBatchId is not null;
         _btnRemoveLine.Enabled = editableDraft && _selectedDetailBatchId is not null;
@@ -1026,21 +1026,21 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private void OnMasterCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
     {
-        if (e.RowIndex < 0 || e.RowIndex >= _dgvPhieuXuatHuy.Rows.Count)
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvDisposalReceipts.Rows.Count)
         {
             return;
         }
 
-        if (_dgvPhieuXuatHuy.Rows[e.RowIndex].DataBoundItem is not DisposalMasterRow row || e.CellStyle is null)
+        if (_dgvDisposalReceipts.Rows[e.RowIndex].DataBoundItem is not DisposalMasterRow row || e.CellStyle is null)
         {
             return;
         }
 
-        if (row.TrangThaiValue == DocumentStatus.Cancelled)
+        if (row.Status == DocumentStatus.Cancelled)
         {
             e.CellStyle.ForeColor = UITheme.TextMuted;
         }
-        else if (row.TrangThaiValue == DocumentStatus.Draft)
+        else if (row.Status == DocumentStatus.Draft)
         {
             e.CellStyle.BackColor = UITheme.LowStockRowBackground;
         }

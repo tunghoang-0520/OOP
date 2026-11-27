@@ -113,39 +113,39 @@ public sealed class ClinicalSafetyAdvisor
     ];
 
     private readonly IInventoryQueryService _inventoryQueryService;
-    private readonly IKhachHangRepository _khachHangRepo;
+    private readonly IKhachHangRepository _customerRepo;
     private readonly ICurrentUserContext _userContext;
 
     public ClinicalSafetyAdvisor(
         IInventoryQueryService inventoryQueryService,
-        IKhachHangRepository khachHangRepo,
+        IKhachHangRepository customerRepo,
         ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
-        ArgumentNullException.ThrowIfNull(khachHangRepo);
+        ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(userContext);
 
         _inventoryQueryService = inventoryQueryService;
-        _khachHangRepo = khachHangRepo;
+        _customerRepo = customerRepo;
         _userContext = userContext;
     }
 
     /// <summary>
     /// Đánh giá toàn diện an toàn lâm sàng cho danh sách mã thuốc trong giỏ hàng và khách hàng hiện chọn.
     /// </summary>
-    public ClinicalSafetyReport EvaluateCart(IReadOnlyList<int> thuocIds, int? khachHangId = null)
+    public ClinicalSafetyReport EvaluateCart(IReadOnlyList<int> drugIds, int? customerId = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        ArgumentNullException.ThrowIfNull(thuocIds);
+        ArgumentNullException.ThrowIfNull(drugIds);
 
-        var distinctIds = thuocIds.Where(id => id > 0).Distinct().ToList();
+        var distinctIds = drugIds.Where(id => id > 0).Distinct().ToList();
         if (distinctIds.Count == 0)
         {
             return new ClinicalSafetyReport(Array.Empty<ClinicalSafetyWarning>());
         }
 
-        KhachHang? customer = khachHangId.HasValue
-            ? _khachHangRepo.GetById(khachHangId.Value)
+        KhachHang? customer = customerId.HasValue
+            ? _customerRepo.GetById(customerId.Value)
             : null;
 
         var drugs = new List<ThuocSummaryDto>();
@@ -177,17 +177,17 @@ public sealed class ClinicalSafetyAdvisor
         }
 
         // 1. BR07+: Kiểm tra dị ứng trực tiếp & dị ứng chéo nhóm dược lý cho khách hàng
-        if (customer is not null && !string.IsNullOrWhiteSpace(customer.TienSuDiUng))
+        if (customer is not null && !string.IsNullOrWhiteSpace(customer.AllergyHistory))
         {
             foreach (ThuocSummaryDto drug in drugs)
             {
-                if (customer.HasAllergyConflict(drug.HoatChat))
+                if (customer.HasAllergyConflict(drug.ActiveIngredient))
                 {
                     warnings.Add(new ClinicalSafetyWarning(
                         Severity: ClinicalWarningSeverity.Critical,
                         Category: "Dị ứng / Dị ứng chéo (BR07+)",
-                        Title: $"CẤM BÁN: {drug.TenThuoc} xung đột dị ứng của {customer.HoTen}",
-                        Detail: $"Khách hàng có tiền sử dị ứng '{customer.TienSuDiUng}', xung đột trực tiếp hoặc dị ứng chéo với hoạt chất '{drug.HoatChat}'.",
+                        Title: $"CẤM BÁN: {drug.DrugName} xung đột dị ứng của {customer.FullName}",
+                        Detail: $"Khách hàng có tiền sử dị ứng '{customer.AllergyHistory}', xung đột trực tiếp hoặc dị ứng chéo với hoạt chất '{drug.ActiveIngredient}'.",
                         Recommendation: "Loại bỏ ngay thuốc này khỏi giỏ hàng và tư vấn hoạt chất thay thế an toàn."));
                 }
             }
@@ -197,7 +197,7 @@ public sealed class ClinicalSafetyAdvisor
         var drugsByIngredient = new Dictionary<string, List<ThuocSummaryDto>>(StringComparer.OrdinalIgnoreCase);
         foreach (ThuocSummaryDto drug in drugs)
         {
-            foreach (string token in ExtractNormalizedIngredients(drug.HoatChat))
+            foreach (string token in ExtractNormalizedIngredients(drug.ActiveIngredient))
             {
                 if (!drugsByIngredient.TryGetValue(token, out List<ThuocSummaryDto>? list))
                 {
@@ -205,7 +205,7 @@ public sealed class ClinicalSafetyAdvisor
                     drugsByIngredient[token] = list;
                 }
 
-                if (list.All(d => d.ThuocId != drug.ThuocId))
+                if (list.All(d => d.DrugId != drug.DrugId))
                 {
                     list.Add(drug);
                 }
@@ -219,7 +219,7 @@ public sealed class ClinicalSafetyAdvisor
                 continue;
             }
 
-            string drugNames = string.Join(" + ", pair.Value.Select(d => d.TenThuoc));
+            string drugNames = string.Join(" + ", pair.Value.Select(d => d.DrugName));
             bool isHighRisk = pair.Key.Contains("Paracetamol", StringComparison.OrdinalIgnoreCase)
                 || pair.Key.Contains("Amoxicillin", StringComparison.OrdinalIgnoreCase)
                 || pair.Key.Contains("Aspirin", StringComparison.OrdinalIgnoreCase);
@@ -243,17 +243,17 @@ public sealed class ClinicalSafetyAdvisor
 
                 foreach (InteractionRule rule in InteractionRules)
                 {
-                    bool directMatch = ContainsIngredient(first.HoatChat, rule.IngredientA)
-                        && ContainsIngredient(second.HoatChat, rule.IngredientB);
-                    bool reverseMatch = ContainsIngredient(first.HoatChat, rule.IngredientB)
-                        && ContainsIngredient(second.HoatChat, rule.IngredientA);
+                    bool directMatch = ContainsIngredient(first.ActiveIngredient, rule.IngredientA)
+                        && ContainsIngredient(second.ActiveIngredient, rule.IngredientB);
+                    bool reverseMatch = ContainsIngredient(first.ActiveIngredient, rule.IngredientB)
+                        && ContainsIngredient(second.ActiveIngredient, rule.IngredientA);
 
                     if (!directMatch && !reverseMatch)
                     {
                         continue;
                     }
 
-                    string dedupeKey = $"{rule.Title}|{Math.Min(first.ThuocId, second.ThuocId)}-{Math.Max(first.ThuocId, second.ThuocId)}";
+                    string dedupeKey = $"{rule.Title}|{Math.Min(first.DrugId, second.DrugId)}-{Math.Max(first.DrugId, second.DrugId)}";
                     if (!triggeredRules.Add(dedupeKey))
                     {
                         continue;
@@ -262,8 +262,8 @@ public sealed class ClinicalSafetyAdvisor
                     warnings.Add(new ClinicalSafetyWarning(
                         Severity: rule.Severity,
                         Category: "Tương tác thuốc (BR11)",
-                        Title: $"{rule.Title} ({first.MaThuoc} ↔ {second.MaThuoc})",
-                        Detail: $"{first.TenThuoc} + {second.TenThuoc}: {rule.Detail}",
+                        Title: $"{rule.Title} ({first.DrugCode} ↔ {second.DrugCode})",
+                        Detail: $"{first.DrugName} + {second.DrugName}: {rule.Detail}",
                         Recommendation: rule.Recommendation));
                 }
             }
@@ -277,14 +277,14 @@ public sealed class ClinicalSafetyAdvisor
         return new ClinicalSafetyReport(ordered.AsReadOnly());
     }
 
-    private static IEnumerable<string> ExtractNormalizedIngredients(string? hoatChat)
+    private static IEnumerable<string> ExtractNormalizedIngredients(string? activeIngredient)
     {
-        if (string.IsNullOrWhiteSpace(hoatChat))
+        if (string.IsNullOrWhiteSpace(activeIngredient))
         {
             yield break;
         }
 
-        foreach (string raw in hoatChat.Split(IngredientSeparators, StringSplitOptions.RemoveEmptyEntries))
+        foreach (string raw in activeIngredient.Split(IngredientSeparators, StringSplitOptions.RemoveEmptyEntries))
         {
             string trimmed = raw.Trim();
             if (trimmed.Length == 0)
@@ -305,9 +305,9 @@ public sealed class ClinicalSafetyAdvisor
         }
     }
 
-    private static bool ContainsIngredient(string? hoatChat, string keyword)
+    private static bool ContainsIngredient(string? activeIngredient, string keyword)
     {
-        return !string.IsNullOrWhiteSpace(hoatChat)
-            && hoatChat.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+        return !string.IsNullOrWhiteSpace(activeIngredient)
+            && activeIngredient.Contains(keyword, StringComparison.OrdinalIgnoreCase);
     }
 }

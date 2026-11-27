@@ -4,9 +4,9 @@ namespace Pharmacy.Shared.Events;
 /// Sự kiện hủy hóa đơn và hoàn tồn kho thành công.
 /// </summary>
 public sealed record InvoiceCancelledEvent(
-    int HoaDonId,
-    string MaHoaDon,
-    int? KhachHangId,
-    decimal TongThanhToan,
+    int InvoiceId,
+    string InvoiceCode,
+    int? CustomerId,
+    decimal TotalAmount,
     DateTime CancelledAt,
     string Reason);

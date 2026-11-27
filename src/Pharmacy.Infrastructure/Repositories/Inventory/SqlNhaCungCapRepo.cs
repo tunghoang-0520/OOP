@@ -20,7 +20,7 @@ public sealed class SqlNhaCungCapRepo : INhaCungCapRepo
         _connectionFactory = connectionFactory;
     }
 
-    public NhaCungCap? GetById(int nhaCungCapId, IUnitOfWork? uow = null)
+    public NhaCungCap? GetById(int supplierId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -32,14 +32,14 @@ public sealed class SqlNhaCungCapRepo : INhaCungCapRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, nhaCungCapId);
+            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplierId);
 
             using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapNhaCungCap(reader) : null;
+            return reader.Read() ? MapSupplier(reader) : null;
         });
     }
 
-    public NhaCungCap? GetByCode(string maNCC, IUnitOfWork? uow = null)
+    public NhaCungCap? GetByCode(string supplierCode, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -51,10 +51,10 @@ public sealed class SqlNhaCungCapRepo : INhaCungCapRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNCC", SqlDbType.NVarChar, maNCC.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@MaNCC", SqlDbType.NVarChar, supplierCode.Trim());
 
             using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapNhaCungCap(reader) : null;
+            return reader.Read() ? MapSupplier(reader) : null;
         });
     }
 
@@ -81,16 +81,16 @@ public sealed class SqlNhaCungCapRepo : INhaCungCapRepo
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                results.Add(MapNhaCungCap(reader));
+                results.Add(MapSupplier(reader));
             }
 
             return (IReadOnlyList<NhaCungCap>)results;
         });
     }
 
-    public int Add(NhaCungCap nhaCungCap, IUnitOfWork? uow = null)
+    public int Add(NhaCungCap supplier, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(nhaCungCap);
+        ArgumentNullException.ThrowIfNull(supplier);
 
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -103,26 +103,26 @@ public sealed class SqlNhaCungCapRepo : INhaCungCapRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNCC", SqlDbType.NVarChar, nhaCungCap.MaNCC);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNCC", SqlDbType.NVarChar, nhaCungCap.TenNCC);
-            SqlRepositoryHelper.AddParam(cmd, "@MaSoThue", SqlDbType.NVarChar, nhaCungCap.MaSoThue);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, nhaCungCap.SoDienThoai);
-            SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, nhaCungCap.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, nhaCungCap.DiaChi);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@CongNoHienTai", nhaCungCap.CongNoHienTai);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, nhaCungCap.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, nhaCungCap.CreatedAt);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, nhaCungCap.UpdatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@MaNCC", SqlDbType.NVarChar, supplier.SupplierCode);
+            SqlRepositoryHelper.AddParam(cmd, "@TenNCC", SqlDbType.NVarChar, supplier.SupplierName);
+            SqlRepositoryHelper.AddParam(cmd, "@MaSoThue", SqlDbType.NVarChar, supplier.TaxCode);
+            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, supplier.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, supplier.Email);
+            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, supplier.Address);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@CongNoHienTai", supplier.CurrentDebt);
+            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, supplier.IsActive);
+            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, supplier.CreatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, supplier.UpdatedAt);
 
             int newId = (int)cmd.ExecuteScalar()!;
-            nhaCungCap.SetId(newId);
+            supplier.SetId(newId);
             return newId;
         });
     }
 
-    public void Update(NhaCungCap nhaCungCap, IUnitOfWork? uow = null)
+    public void Update(NhaCungCap supplier, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(nhaCungCap);
+        ArgumentNullException.ThrowIfNull(supplier);
 
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -140,29 +140,29 @@ public sealed class SqlNhaCungCapRepo : INhaCungCapRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, nhaCungCap.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNCC", SqlDbType.NVarChar, nhaCungCap.TenNCC);
-            SqlRepositoryHelper.AddParam(cmd, "@MaSoThue", SqlDbType.NVarChar, nhaCungCap.MaSoThue);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, nhaCungCap.SoDienThoai);
-            SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, nhaCungCap.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, nhaCungCap.DiaChi);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@CongNoHienTai", nhaCungCap.CongNoHienTai);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, nhaCungCap.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, nhaCungCap.UpdatedAt ?? DateTime.Now);
+            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplier.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@TenNCC", SqlDbType.NVarChar, supplier.SupplierName);
+            SqlRepositoryHelper.AddParam(cmd, "@MaSoThue", SqlDbType.NVarChar, supplier.TaxCode);
+            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, supplier.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, supplier.Email);
+            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, supplier.Address);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@CongNoHienTai", supplier.CurrentDebt);
+            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, supplier.IsActive);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, supplier.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
         });
     }
 
-    private static NhaCungCap MapNhaCungCap(SqlDataReader reader)
+    private static NhaCungCap MapSupplier(SqlDataReader reader)
     {
         return new NhaCungCap(
-            maNCC: reader.GetString(reader.GetOrdinal("MaNCC")),
-            tenNCC: reader.GetString(reader.GetOrdinal("TenNCC")),
-            maSoThue: reader.IsDBNull(reader.GetOrdinal("MaSoThue")) ? null : reader.GetString(reader.GetOrdinal("MaSoThue")),
-            soDienThoai: reader.IsDBNull(reader.GetOrdinal("SoDienThoai")) ? null : reader.GetString(reader.GetOrdinal("SoDienThoai")),
+            supplierCode: reader.GetString(reader.GetOrdinal("MaNCC")),
+            supplierName: reader.GetString(reader.GetOrdinal("TenNCC")),
+            taxCode: reader.IsDBNull(reader.GetOrdinal("MaSoThue")) ? null : reader.GetString(reader.GetOrdinal("MaSoThue")),
+            phoneNumber: reader.IsDBNull(reader.GetOrdinal("SoDienThoai")) ? null : reader.GetString(reader.GetOrdinal("SoDienThoai")),
             email: reader.IsDBNull(reader.GetOrdinal("Email")) ? null : reader.GetString(reader.GetOrdinal("Email")),
-            diaChi: reader.IsDBNull(reader.GetOrdinal("DiaChi")) ? null : reader.GetString(reader.GetOrdinal("DiaChi")),
-            congNoHienTai: reader.GetDecimal(reader.GetOrdinal("CongNoHienTai")),
+            address: reader.IsDBNull(reader.GetOrdinal("DiaChi")) ? null : reader.GetString(reader.GetOrdinal("DiaChi")),
+            currentDebt: reader.GetDecimal(reader.GetOrdinal("CongNoHienTai")),
             isActive: reader.GetBoolean(reader.GetOrdinal("IsActive")),
             id: reader.GetInt32(reader.GetOrdinal("NhaCungCapId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),

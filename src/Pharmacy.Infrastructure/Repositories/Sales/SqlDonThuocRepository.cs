@@ -21,7 +21,7 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
         _connectionFactory = connectionFactory;
     }
 
-    public DonThuoc? GetById(int donThuocId, IUnitOfWork? uow = null)
+    public DonThuoc? GetById(int prescriptionId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -35,7 +35,7 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
             DonThuoc? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, donThuocId);
+                SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, prescriptionId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -50,7 +50,7 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
         });
     }
 
-    public DonThuoc? GetByCode(string maDonThuoc, IUnitOfWork? uow = null)
+    public DonThuoc? GetByCode(string prescriptionCode, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -64,7 +64,7 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
             DonThuoc? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaDonThuoc", SqlDbType.NVarChar, maDonThuoc.Trim());
+                SqlRepositoryHelper.AddParam(cmd, "@MaDonThuoc", SqlDbType.NVarChar, prescriptionCode.Trim());
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -82,8 +82,8 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
     public IReadOnlyList<DonThuoc> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? khachHangId = null,
-        PrescriptionStatus? trangThai = null,
+        int? customerId = null,
+        PrescriptionStatus? status = null,
         string? keyword = null,
         IUnitOfWork? uow = null)
     {
@@ -111,7 +111,7 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddSearchParams(cmd, fromDate, toDate, khachHangId, trangThai, keyword);
+                AddSearchParams(cmd, fromDate, toDate, customerId, status, keyword);
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
@@ -144,12 +144,12 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddSearchParams(lineCmd, fromDate, toDate, khachHangId, trangThai, keyword);
+                AddSearchParams(lineCmd, fromDate, toDate, customerId, status, keyword);
                 using var lineReader = lineCmd.ExecuteReader();
                 while (lineReader.Read())
                 {
                     var line = MapLine(lineReader);
-                    if (docsById.TryGetValue(line.DonThuocId, out var owner))
+                    if (docsById.TryGetValue(line.PrescriptionId, out var owner))
                     {
                         owner.LoadExistingLineItem(line);
                     }
@@ -179,17 +179,17 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaDonThuoc", SqlDbType.NVarChar, prescription.MaDonThuoc);
-                SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, prescription.KhachHangId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, prescription.NguoiLapId);
-                SqlRepositoryHelper.AddParam(cmd, "@BacSiKeDon", SqlDbType.NVarChar, prescription.BacSiKeDon);
-                SqlRepositoryHelper.AddParam(cmd, "@CoSoYTe", SqlDbType.NVarChar, prescription.CoSoYTe);
-                SqlRepositoryHelper.AddParam(cmd, "@ChanDoan", SqlDbType.NVarChar, prescription.ChanDoan);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayKeDon", SqlDbType.Date, prescription.NgayKeDon);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayHetHanDon", SqlDbType.Date, prescription.NgayHetHanDon);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, prescription.NgayLap);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)prescription.TrangThaiDon);
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, prescription.GhiChu);
+                SqlRepositoryHelper.AddParam(cmd, "@MaDonThuoc", SqlDbType.NVarChar, prescription.PrescriptionCode);
+                SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, prescription.CustomerId);
+                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, prescription.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@BacSiKeDon", SqlDbType.NVarChar, prescription.PrescribingDoctor);
+                SqlRepositoryHelper.AddParam(cmd, "@CoSoYTe", SqlDbType.NVarChar, prescription.MedicalFacility);
+                SqlRepositoryHelper.AddParam(cmd, "@ChanDoan", SqlDbType.NVarChar, prescription.Diagnosis);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayKeDon", SqlDbType.Date, prescription.PrescriptionDate);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayHetHanDon", SqlDbType.Date, prescription.ExpiryDate);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, prescription.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)prescription.PrescriptionStatus);
+                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, prescription.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, prescription.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, prescription.UpdatedAt);
 
@@ -224,13 +224,13 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, updateHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
                 SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, prescription.Id);
-                SqlRepositoryHelper.AddParam(cmd, "@BacSiKeDon", SqlDbType.NVarChar, prescription.BacSiKeDon);
-                SqlRepositoryHelper.AddParam(cmd, "@CoSoYTe", SqlDbType.NVarChar, prescription.CoSoYTe);
-                SqlRepositoryHelper.AddParam(cmd, "@ChanDoan", SqlDbType.NVarChar, prescription.ChanDoan);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayKeDon", SqlDbType.Date, prescription.NgayKeDon);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayHetHanDon", SqlDbType.Date, prescription.NgayHetHanDon);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)prescription.TrangThaiDon);
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, prescription.GhiChu);
+                SqlRepositoryHelper.AddParam(cmd, "@BacSiKeDon", SqlDbType.NVarChar, prescription.PrescribingDoctor);
+                SqlRepositoryHelper.AddParam(cmd, "@CoSoYTe", SqlDbType.NVarChar, prescription.MedicalFacility);
+                SqlRepositoryHelper.AddParam(cmd, "@ChanDoan", SqlDbType.NVarChar, prescription.Diagnosis);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayKeDon", SqlDbType.Date, prescription.PrescriptionDate);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayHetHanDon", SqlDbType.Date, prescription.ExpiryDate);
+                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)prescription.PrescriptionStatus);
+                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, prescription.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, prescription.UpdatedAt ?? DateTime.Now);
 
                 cmd.ExecuteNonQuery();
@@ -252,9 +252,9 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
     }
 
     public void UpdateStatus(
-        int donThuocId,
-        PrescriptionStatus trangThai,
-        string? ghiChu,
+        int prescriptionId,
+        PrescriptionStatus status,
+        string? notes,
         DateTime updatedAt,
         IUnitOfWork? uow = null)
     {
@@ -269,9 +269,9 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, donThuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)trangThai);
-            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, ghiChu);
+            SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, prescriptionId);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)status);
+            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, notes);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, updatedAt);
 
             cmd.ExecuteNonQuery();
@@ -288,16 +288,16 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
             SELECT CAST(SCOPE_IDENTITY() AS INT);
             """;
 
-        foreach (ChiTietDonThuoc line in prescription.ChiTiet)
+        foreach (ChiTietDonThuoc line in prescription.Items)
         {
             line.AttachToPrescription(prescription.Id);
 
             using var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, lineSql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(lineCmd, "@DonThuocId", SqlDbType.Int, prescription.Id);
-            SqlRepositoryHelper.AddParam(lineCmd, "@ThuocId", SqlDbType.Int, line.ThuocId);
-            SqlRepositoryHelper.AddParam(lineCmd, "@SoLuongKe", SqlDbType.Int, line.SoLuongKe);
-            SqlRepositoryHelper.AddParam(lineCmd, "@LieuDung", SqlDbType.NVarChar, line.LieuDung);
-            SqlRepositoryHelper.AddParam(lineCmd, "@GhiChuCachDung", SqlDbType.NVarChar, line.GhiChuCachDung);
+            SqlRepositoryHelper.AddParam(lineCmd, "@ThuocId", SqlDbType.Int, line.DrugId);
+            SqlRepositoryHelper.AddParam(lineCmd, "@SoLuongKe", SqlDbType.Int, line.PrescribedQuantity);
+            SqlRepositoryHelper.AddParam(lineCmd, "@LieuDung", SqlDbType.NVarChar, line.Dosage);
+            SqlRepositoryHelper.AddParam(lineCmd, "@GhiChuCachDung", SqlDbType.NVarChar, line.UsageInstructions);
 
             int lineId = Convert.ToInt32(lineCmd.ExecuteScalar());
             if (line.Id == 0)
@@ -329,8 +329,8 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
         SqlCommand cmd,
         DateTime? fromDate,
         DateTime? toDate,
-        int? khachHangId,
-        PrescriptionStatus? trangThai,
+        int? customerId,
+        PrescriptionStatus? status,
         string? keyword)
     {
         string? normalizedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
@@ -338,8 +338,8 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
 
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.Date, fromDate?.Date);
         SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.Date, toDate?.Date);
-        SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, khachHangId);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, trangThai.HasValue ? (byte)trangThai.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customerId);
+        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
         SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
         SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
     }
@@ -347,17 +347,17 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
     private static DonThuoc MapHeader(SqlDataReader reader)
     {
         return new DonThuoc(
-            maDonThuoc: reader.GetString(1),
-            khachHangId: reader.GetInt32(2),
-            nguoiLapId: reader.GetInt32(3),
-            bacSiKeDon: reader.GetString(4),
-            coSoYTe: reader.GetString(5),
-            chanDoan: reader.GetString(6),
-            ngayKeDon: reader.GetDateTime(7),
-            ngayHetHanDon: reader.GetDateTime(8),
-            ngayLap: reader.GetDateTime(9),
-            trangThaiDon: (PrescriptionStatus)reader.GetByte(10),
-            ghiChu: reader.IsDBNull(11) ? null : reader.GetString(11),
+            prescriptionCode: reader.GetString(1),
+            customerId: reader.GetInt32(2),
+            createdByUserId: reader.GetInt32(3),
+            prescribingDoctor: reader.GetString(4),
+            medicalFacility: reader.GetString(5),
+            diagnosis: reader.GetString(6),
+            prescriptionDate: reader.GetDateTime(7),
+            expiryDate: reader.GetDateTime(8),
+            documentDate: reader.GetDateTime(9),
+            prescriptionStatus: (PrescriptionStatus)reader.GetByte(10),
+            notes: reader.IsDBNull(11) ? null : reader.GetString(11),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(12),
             updatedAt: reader.IsDBNull(13) ? null : reader.GetDateTime(13));
@@ -366,11 +366,11 @@ public sealed class SqlDonThuocRepository : IDonThuocRepository
     private static ChiTietDonThuoc MapLine(SqlDataReader reader)
     {
         return new ChiTietDonThuoc(
-            donThuocId: reader.GetInt32(1),
-            thuocId: reader.GetInt32(2),
-            soLuongKe: reader.GetInt32(3),
-            lieuDung: reader.GetString(4),
-            ghiChuCachDung: reader.IsDBNull(5) ? null : reader.GetString(5),
+            prescriptionId: reader.GetInt32(1),
+            drugId: reader.GetInt32(2),
+            prescribedQuantity: reader.GetInt32(3),
+            dosage: reader.GetString(4),
+            usageInstructions: reader.IsDBNull(5) ? null : reader.GetString(5),
             id: reader.GetInt32(0));
     }
 }

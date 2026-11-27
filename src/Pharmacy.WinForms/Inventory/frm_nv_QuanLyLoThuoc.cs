@@ -17,28 +17,28 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
     private sealed record StatusOption(int Value, string Label);
 
     private sealed record BatchGridRow(
-        int LoThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        string HoatChat,
-        string TenNhom,
-        string SoLo,
-        string MaPhieuNhap,
-        DateTime NgayNhap,
-        string TenNCC,
-        DateTime NgaySanXuat,
-        DateTime HanSuDung,
+        int BatchId,
+        string DrugCode,
+        string DrugName,
+        string ActiveIngredient,
+        string GroupName,
+        string BatchNumber,
+        string ImportReceiptCode,
+        DateTime ImportDate,
+        string SupplierDisplay,
+        DateTime ManufactureDate,
+        DateTime ExpiryDate,
         int DaysRemaining,
-        int SoLuongNhapBanDau,
+        int InitialQuantity,
         int SoldOrUsedQuantity,
-        int SoLuongTon,
-        decimal GiaNhapLichSu,
+        int QuantityOnHand,
+        decimal HistoricalCostPrice,
         decimal StockValue,
-        string TrangThai,
-        string CanhBao,
+        string StatusText,
+        string WarningText,
         bool IsExpired,
         bool IsNearExpiry,
-        BatchStatus StatusValue);
+        BatchStatus Status);
 
     private readonly InventoryBatchService _batchService;
     private readonly CatalogService _catalogService;
@@ -208,24 +208,24 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
 
     private void ConfigureColumns()
     {
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.SoLo), HeaderText = "Số lô", FillWeight = 86 });
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 66 });
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 135 });
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.MaPhieuNhap), HeaderText = "Phiếu nhập", FillWeight = 85 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.BatchNumber), HeaderText = "Số lô", FillWeight = 86 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 66 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 135 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.ImportReceiptCode), HeaderText = "Phiếu nhập", FillWeight = 85 });
 
-        var colNsx = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.NgaySanXuat), HeaderText = "NSX", FillWeight = 72 };
-        UIFormatHelper.ConfigureDateColumn(colNsx);
-        _dgvBatches.Columns.Add(colNsx);
+        var colManufactureDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.ManufactureDate), HeaderText = "NSX", FillWeight = 72 };
+        UIFormatHelper.ConfigureDateColumn(colManufactureDate);
+        _dgvBatches.Columns.Add(colManufactureDate);
 
-        var colHsd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.HanSuDung), HeaderText = "HSD", FillWeight = 72 };
-        UIFormatHelper.ConfigureDateColumn(colHsd);
-        _dgvBatches.Columns.Add(colHsd);
+        var colExpiryDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.ExpiryDate), HeaderText = "HSD", FillWeight = 72 };
+        UIFormatHelper.ConfigureDateColumn(colExpiryDate);
+        _dgvBatches.Columns.Add(colExpiryDate);
 
         var colDays = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.DaysRemaining), HeaderText = "Còn (n)", FillWeight = 55 };
         UIFormatHelper.ConfigureIntegerColumn(colDays);
         _dgvBatches.Columns.Add(colDays);
 
-        var colInit = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.SoLuongNhapBanDau), HeaderText = "Nhập ĐK", FillWeight = 58 };
+        var colInit = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.InitialQuantity), HeaderText = "Nhập ĐK", FillWeight = 58 };
         UIFormatHelper.ConfigureIntegerColumn(colInit);
         _dgvBatches.Columns.Add(colInit);
 
@@ -233,16 +233,16 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         UIFormatHelper.ConfigureIntegerColumn(colUsed);
         _dgvBatches.Columns.Add(colUsed);
 
-        var colStock = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.SoLuongTon), HeaderText = "Tồn", FillWeight = 54 };
+        var colStock = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.QuantityOnHand), HeaderText = "Tồn", FillWeight = 54 };
         UIFormatHelper.ConfigureIntegerColumn(colStock);
         _dgvBatches.Columns.Add(colStock);
 
-        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.GiaNhapLichSu), HeaderText = "Giá vốn", FillWeight = 78 };
+        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.HistoricalCostPrice), HeaderText = "Giá vốn", FillWeight = 78 };
         UIFormatHelper.ConfigureCurrencyColumn(colCost);
         _dgvBatches.Columns.Add(colCost);
 
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 68 });
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.CanhBao), HeaderText = "Cảnh báo", FillWeight = 90 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 68 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.WarningText), HeaderText = "Cảnh báo", FillWeight = 90 });
     }
 
     private void ApplyRolePermissions()
@@ -256,13 +256,13 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         try
         {
             var groupOptions = new List<IdNameOption> { new(0, "(Tất cả nhóm)") };
-            groupOptions.AddRange(_catalogService.GetAllGroups(includeInactive: true).Select(g => new IdNameOption(g.Id, g.TenNhom)));
+            groupOptions.AddRange(_catalogService.GetAllGroups(includeInactive: true).Select(g => new IdNameOption(g.Id, g.GroupName)));
             _cboGroup.DisplayMember = nameof(IdNameOption.Name);
             _cboGroup.ValueMember = nameof(IdNameOption.Id);
             _cboGroup.DataSource = groupOptions;
 
             var drugOptions = new List<IdNameOption> { new(0, "(Tất cả thuốc)") };
-            drugOptions.AddRange(_catalogService.SearchDrugs(includeInactive: true).Select(d => new IdNameOption(d.ThuocId, $"{d.MaThuoc} - {d.TenThuoc}")));
+            drugOptions.AddRange(_catalogService.SearchDrugs(includeInactive: true).Select(d => new IdNameOption(d.DrugId, $"{d.DrugCode} - {d.DrugName}")));
             _cboDrug.DisplayMember = nameof(IdNameOption.Name);
             _cboDrug.ValueMember = nameof(IdNameOption.Id);
             _cboDrug.DataSource = drugOptions;
@@ -278,55 +278,55 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         try
         {
             int warningDays = _cboWarningDays.SelectedItem is int days ? days : 30;
-            int? nhomId = _cboGroup.SelectedValue is int gid && gid > 0 ? gid : null;
-            int? thuocId = _cboDrug.SelectedValue is int tid && tid > 0 ? tid : null;
+            int? drugGroupId = _cboGroup.SelectedValue is int gid && gid > 0 ? gid : null;
+            int? drugId = _cboDrug.SelectedValue is int tid && tid > 0 ? tid : null;
             BatchStatus? status = _cboStatus.SelectedValue is int st && st >= 0 ? (BatchStatus)st : null;
 
             BatchManagementResult result = _batchService.SearchBatches(
                 referenceDate: _dtpRefDate.Value.Date,
                 warningDays: warningDays,
                 keyword: _txtKeyword.Text,
-                thuocId: thuocId,
-                nhomThuocId: nhomId,
-                trangThai: status,
+                drugId: drugId,
+                drugGroupId: drugGroupId,
+                status: status,
                 onlyInStock: _chkOnlyInStock.Checked,
                 onlyNearExpiryOrExpired: _chkOnlyNearOrExpired.Checked);
 
             var rows = result.Items.Select(item =>
             {
-                string warningText = item.Row.TrangThai == BatchStatus.Disposed
+                string warningText = item.Row.Status == BatchStatus.Disposed
                     ? "Đã xuất hủy"
                     : item.IsExpired
                         ? "ĐÃ HẾT HẠN"
                         : item.IsNearExpiry
                             ? $"Cận date (≤ {result.WarningDays}n)"
-                            : item.Row.SoLuongTon == 0
+                            : item.Row.QuantityOnHand == 0
                                 ? "Hết tồn"
                                 : "An toàn";
 
                 return new BatchGridRow(
-                    item.Row.LoThuocId,
-                    item.Row.MaThuoc,
-                    item.Row.TenThuoc,
-                    item.Row.HoatChat,
-                    item.Row.TenNhom,
-                    item.Row.SoLo,
-                    item.Row.MaPhieuNhap,
-                    item.Row.NgayNhap,
-                    $"{item.Row.MaNCC} - {item.Row.TenNCC}",
-                    item.Row.NgaySanXuat,
-                    item.Row.HanSuDung,
+                    item.Row.BatchId,
+                    item.Row.DrugCode,
+                    item.Row.DrugName,
+                    item.Row.ActiveIngredient,
+                    item.Row.GroupName,
+                    item.Row.BatchNumber,
+                    item.Row.ImportReceiptCode,
+                    item.Row.ImportDate,
+                    $"{item.Row.SupplierCode} - {item.Row.SupplierName}",
+                    item.Row.ManufactureDate,
+                    item.Row.ExpiryDate,
                     item.DaysRemaining,
-                    item.Row.SoLuongNhapBanDau,
+                    item.Row.InitialQuantity,
                     item.SoldOrUsedQuantity,
-                    item.Row.SoLuongTon,
-                    item.Row.GiaNhapLichSu,
+                    item.Row.QuantityOnHand,
+                    item.Row.HistoricalCostPrice,
                     item.StockValue,
-                    item.Row.TrangThai.ToString(),
+                    item.Row.Status.ToString(),
                     warningText,
                     item.IsExpired,
                     item.IsNearExpiry,
-                    item.Row.TrangThai);
+                    item.Row.Status);
             }).ToList();
 
             _dgvBatches.DataSource = new BindingList<BatchGridRow>(rows);
@@ -409,10 +409,10 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         }
 
         _lblDetailInfo.Text =
-            $"Lô [{row.SoLo}] — {row.MaThuoc} {row.TenThuoc} (Hoạt chất: {row.HoatChat} | Nhóm: {row.TenNhom})\r\n" +
-            $"Nguồn nhập: {row.MaPhieuNhap} ngày {UIFormatHelper.FormatDate(row.NgayNhap)} | NCC: {row.TenNCC}\r\n" +
-            $"Nhập ban đầu: {UIFormatHelper.FormatNumber(row.SoLuongNhapBanDau)} | Đã xuất/hủy: {UIFormatHelper.FormatNumber(row.SoldOrUsedQuantity)} | " +
-            $"Tồn hiện tại: {UIFormatHelper.FormatNumber(row.SoLuongTon)} | Giá trị tồn vốn: {UIFormatHelper.FormatCurrency(row.StockValue)}";
+            $"Lô [{row.BatchNumber}] — {row.DrugCode} {row.DrugName} (Hoạt chất: {row.ActiveIngredient} | Nhóm: {row.GroupName})\r\n" +
+            $"Nguồn nhập: {row.ImportReceiptCode} ngày {UIFormatHelper.FormatDate(row.ImportDate)} | NCC: {row.SupplierDisplay}\r\n" +
+            $"Nhập ban đầu: {UIFormatHelper.FormatNumber(row.InitialQuantity)} | Đã xuất/hủy: {UIFormatHelper.FormatNumber(row.SoldOrUsedQuantity)} | " +
+            $"Tồn hiện tại: {UIFormatHelper.FormatNumber(row.QuantityOnHand)} | Giá trị tồn vốn: {UIFormatHelper.FormatCurrency(row.StockValue)}";
     }
 
     private void OnCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
@@ -427,7 +427,7 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
             return;
         }
 
-        if (row.StatusValue == BatchStatus.Disposed || (row.IsExpired && row.SoLuongTon > 0))
+        if (row.Status == BatchStatus.Disposed || (row.IsExpired && row.QuantityOnHand > 0))
         {
             e.CellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
         }
@@ -435,7 +435,7 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         {
             e.CellStyle.BackColor = UITheme.LowStockRowBackground;
         }
-        else if (row.StatusValue == BatchStatus.Active && row.SoLuongTon > 0)
+        else if (row.Status == BatchStatus.Active && row.QuantityOnHand > 0)
         {
             e.CellStyle.BackColor = ColorTranslator.FromHtml("#F0FDF4");
         }

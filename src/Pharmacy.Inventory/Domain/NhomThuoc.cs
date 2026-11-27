@@ -8,31 +8,31 @@ namespace Pharmacy.Inventory.Domain;
 /// </summary>
 public sealed class NhomThuoc : BaseEntity
 {
-    public string MaNhom { get; private set; }
-    public string TenNhom { get; private set; }
-    public string? MoTa { get; private set; }
+    public string GroupCode { get; private set; }
+    public string GroupName { get; private set; }
+    public string? Description { get; private set; }
     public bool IsActive { get; private set; }
 
     public NhomThuoc(
-        string maNhom,
-        string tenNhom,
-        string? moTa = null,
+        string groupCode,
+        string groupName,
+        string? description = null,
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        MaNhom = RequireText(maNhom, "Mã nhóm thuốc");
-        TenNhom = RequireText(tenNhom, "Tên nhóm thuốc");
-        MoTa = string.IsNullOrWhiteSpace(moTa) ? null : moTa.Trim();
+        GroupCode = RequireText(groupCode, "Mã nhóm thuốc");
+        GroupName = RequireText(groupName, "Tên nhóm thuốc");
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         IsActive = isActive;
     }
 
-    public void UpdateInfo(string tenNhom, string? moTa, DateTime? now = null)
+    public void UpdateInfo(string groupName, string? description, DateTime? now = null)
     {
-        TenNhom = RequireText(tenNhom, "Tên nhóm thuốc");
-        MoTa = string.IsNullOrWhiteSpace(moTa) ? null : moTa.Trim();
+        GroupName = RequireText(groupName, "Tên nhóm thuốc");
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         MarkUpdated(now);
     }
 

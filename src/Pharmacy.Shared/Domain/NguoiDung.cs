@@ -15,44 +15,44 @@ public sealed class NguoiDung : PersonBase
     private const int MinPasswordLength = 6;
     private static readonly Regex UsernamePattern = new(@"^[A-Za-z0-9._\-]{3,50}$", RegexOptions.Compiled);
 
-    public string MaNguoiDung => MaDoiTuong;
-    public string TenDangNhap { get; private set; }
-    public string MatKhauHash { get; private set; }
-    public UserRole VaiTro { get; private set; }
+    public string UserCode => Code;
+    public string Username { get; private set; }
+    public string PasswordHash { get; private set; }
+    public UserRole Role { get; private set; }
 
     public NguoiDung(
-        string maNguoiDung,
-        string tenDangNhap,
-        string matKhauHash,
-        string hoTen,
-        UserRole vaiTro,
-        string? soDienThoai = null,
+        string userCode,
+        string username,
+        string passwordHash,
+        string fullName,
+        UserRole role,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null,
+        string? address = null,
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(maNguoiDung, hoTen, soDienThoai, email, diaChi, isActive, id, createdAt, updatedAt)
+        : base(userCode, fullName, phoneNumber, email, address, isActive, id, createdAt, updatedAt)
     {
-        TenDangNhap = ValidateUsername(tenDangNhap);
-        MatKhauHash = ValidatePasswordHash(matKhauHash);
-        VaiTro = ValidateRole(vaiTro);
+        Username = ValidateUsername(username);
+        PasswordHash = ValidatePasswordHash(passwordHash);
+        Role = ValidateRole(role);
     }
 
     /// <summary>
     /// Tạo mới người dùng từ mật khẩu thuần và băm an toàn qua IPasswordHasher.
     /// </summary>
     public static NguoiDung CreateWithPlainPassword(
-        string maNguoiDung,
-        string tenDangNhap,
+        string userCode,
+        string username,
         string plainPassword,
-        string hoTen,
-        UserRole vaiTro,
+        string fullName,
+        UserRole role,
         IPasswordHasher passwordHasher,
-        string? soDienThoai = null,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null,
+        string? address = null,
         DateTime? now = null)
     {
         ArgumentNullException.ThrowIfNull(passwordHasher);
@@ -60,14 +60,14 @@ public sealed class NguoiDung : PersonBase
 
         var hash = passwordHasher.HashPassword(plainPassword);
         return new NguoiDung(
-            maNguoiDung: maNguoiDung,
-            tenDangNhap: tenDangNhap,
-            matKhauHash: hash,
-            hoTen: hoTen,
-            vaiTro: vaiTro,
-            soDienThoai: soDienThoai,
+            userCode: userCode,
+            username: username,
+            passwordHash: hash,
+            fullName: fullName,
+            role: role,
+            phoneNumber: phoneNumber,
             email: email,
-            diaChi: diaChi,
+            address: address,
             isActive: true,
             id: 0,
             createdAt: now ?? DateTime.Now);
@@ -85,7 +85,7 @@ public sealed class NguoiDung : PersonBase
             return false;
         }
 
-        return passwordHasher.VerifyPassword(plainPassword, MatKhauHash);
+        return passwordHasher.VerifyPassword(plainPassword, PasswordHash);
     }
 
     /// <summary>
@@ -95,7 +95,7 @@ public sealed class NguoiDung : PersonBase
     {
         if (!IsActive)
         {
-            throw new BusinessRuleException($"Tài khoản '{TenDangNhap}' đã bị khóa và không thể sử dụng.");
+            throw new BusinessRuleException($"Tài khoản '{Username}' đã bị khóa và không thể sử dụng.");
         }
     }
 
@@ -123,7 +123,7 @@ public sealed class NguoiDung : PersonBase
             throw new ValidationDomainException("Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
 
-        MatKhauHash = ValidatePasswordHash(passwordHasher.HashPassword(newPlainPassword));
+        PasswordHash = ValidatePasswordHash(passwordHasher.HashPassword(newPlainPassword));
         MarkUpdated(now);
     }
 
@@ -135,7 +135,7 @@ public sealed class NguoiDung : PersonBase
         ArgumentNullException.ThrowIfNull(passwordHasher);
         ValidatePlainPassword(newPlainPassword);
 
-        MatKhauHash = ValidatePasswordHash(passwordHasher.HashPassword(newPlainPassword));
+        PasswordHash = ValidatePasswordHash(passwordHasher.HashPassword(newPlainPassword));
         MarkUpdated(now);
     }
 
@@ -149,7 +149,7 @@ public sealed class NguoiDung : PersonBase
             throw new InvalidStateTransitionException(
                 "Locked",
                 "Locked",
-                $"Tài khoản '{TenDangNhap}' đã bị khóa trước đó.");
+                $"Tài khoản '{Username}' đã bị khóa trước đó.");
         }
 
         Deactivate(now);
@@ -165,7 +165,7 @@ public sealed class NguoiDung : PersonBase
             throw new InvalidStateTransitionException(
                 "Active",
                 "Active",
-                $"Tài khoản '{TenDangNhap}' đang ở trạng thái hoạt động.");
+                $"Tài khoản '{Username}' đang ở trạng thái hoạt động.");
         }
 
         Activate(now);
@@ -176,7 +176,7 @@ public sealed class NguoiDung : PersonBase
     /// </summary>
     public void ChangeRole(UserRole newRole, DateTime? now = null)
     {
-        VaiTro = ValidateRole(newRole);
+        Role = ValidateRole(newRole);
         MarkUpdated(now);
     }
 
@@ -185,7 +185,7 @@ public sealed class NguoiDung : PersonBase
     /// </summary>
     public bool HasRole(UserRole role)
     {
-        return VaiTro == role;
+        return Role == role;
     }
 
     /// <summary>
@@ -193,28 +193,28 @@ public sealed class NguoiDung : PersonBase
     /// </summary>
     public bool HasAnyRole(params UserRole[] roles)
     {
-        return roles is not null && roles.Contains(VaiTro);
+        return roles is not null && roles.Contains(Role);
     }
 
     public override string GetDisplayProfile()
     {
         var status = IsActive ? "Hoạt động" : "Đã khóa";
-        return $"[Người dùng] {MaNguoiDung} - {HoTen} ({TenDangNhap} | {VaiTro} | {status})";
+        return $"[Người dùng] {UserCode} - {FullName} ({Username} | {Role} | {status})";
     }
 
     public override string GetContactSummary()
     {
-        return $"{base.GetContactSummary()} | Tài khoản: {TenDangNhap} | Vai trò: {VaiTro}";
+        return $"{base.GetContactSummary()} | Tài khoản: {Username} | Vai trò: {Role}";
     }
 
-    private static string ValidateUsername(string tenDangNhap)
+    private static string ValidateUsername(string username)
     {
-        if (string.IsNullOrWhiteSpace(tenDangNhap))
+        if (string.IsNullOrWhiteSpace(username))
         {
             throw new ValidationDomainException("Tên đăng nhập không được để trống.");
         }
 
-        var trimmed = tenDangNhap.Trim();
+        var trimmed = username.Trim();
         if (trimmed.Length < MinUsernameLength || trimmed.Length > MaxUsernameLength || !UsernamePattern.IsMatch(trimmed))
         {
             throw new ValidationDomainException(
@@ -224,14 +224,14 @@ public sealed class NguoiDung : PersonBase
         return trimmed;
     }
 
-    private static string ValidatePasswordHash(string matKhauHash)
+    private static string ValidatePasswordHash(string passwordHash)
     {
-        if (string.IsNullOrWhiteSpace(matKhauHash))
+        if (string.IsNullOrWhiteSpace(passwordHash))
         {
             throw new ValidationDomainException("Chuỗi băm mật khẩu không được để trống.");
         }
 
-        var trimmed = matKhauHash.Trim();
+        var trimmed = passwordHash.Trim();
         if (trimmed.Length > 256)
         {
             throw new ValidationDomainException("Chuỗi băm mật khẩu vượt quá độ dài tối đa 256 ký tự.");

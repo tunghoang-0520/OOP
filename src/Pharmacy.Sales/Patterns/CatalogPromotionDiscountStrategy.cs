@@ -19,15 +19,15 @@ public sealed class CatalogPromotionDiscountStrategy : IDiscountStrategy
         Promotion = promotion;
     }
 
-    public string Code => $"{CodePrefix}{Promotion.MaKhuyenMai}";
+    public string Code => $"{CodePrefix}{Promotion.PromotionCode}";
 
     public string DisplayName =>
-        $"[CTKM] {Promotion.MaKhuyenMai} — {Promotion.TenChuongTrinh} ({Promotion.GetDiscountSummary()})";
+        $"[CTKM] {Promotion.PromotionCode} — {Promotion.ProgramName} ({Promotion.GetDiscountSummary()})";
 
     public decimal CalculateDiscount(HoaDon invoice, KhachHang? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        return Promotion.CalculateDiscountAmount(invoice.NgayLap, invoice.TamTinh);
+        return Promotion.CalculateDiscountAmount(invoice.DocumentDate, invoice.Subtotal);
     }
 
     public static string ExtractPromotionCode(string strategyCode)

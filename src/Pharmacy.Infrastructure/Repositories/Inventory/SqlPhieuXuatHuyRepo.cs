@@ -21,7 +21,7 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
         _connectionFactory = connectionFactory;
     }
 
-    public PhieuXuatHuy? GetById(int phieuXuatHuyId, IUnitOfWork? uow = null)
+    public PhieuXuatHuy? GetById(int disposalReceiptId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -35,7 +35,7 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
             PhieuXuatHuy? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, phieuXuatHuyId);
+                SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceiptId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -54,7 +54,7 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(lineCmd, "@PhieuXuatHuyId", SqlDbType.Int, phieuXuatHuyId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceiptId);
                 using var lineReader = lineCmd.ExecuteReader();
                 while (lineReader.Read())
                 {
@@ -69,7 +69,7 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
     public IReadOnlyList<PhieuXuatHuy> GetAll(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        DocumentStatus? trangThai = null,
+        DocumentStatus? status = null,
         IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
@@ -89,7 +89,7 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddFilterParams(cmd, fromDate, toDate, trangThai);
+                AddFilterParams(cmd, fromDate, toDate, status);
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
@@ -116,12 +116,12 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddFilterParams(lineCmd, fromDate, toDate, trangThai);
+                AddFilterParams(lineCmd, fromDate, toDate, status);
                 using var lineReader = lineCmd.ExecuteReader();
                 while (lineReader.Read())
                 {
                     var line = MapLine(lineReader);
-                    if (docsById.TryGetValue(line.PhieuXuatHuyId, out var parent))
+                    if (docsById.TryGetValue(line.DisposalReceiptId, out var parent))
                     {
                         parent.AddRehydratedLineItem(line);
                     }
@@ -132,9 +132,9 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
         });
     }
 
-    public int Add(PhieuXuatHuy phieuXuatHuy, IUnitOfWork? uow = null)
+    public int Add(PhieuXuatHuy disposalReceipt, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(phieuXuatHuy);
+        ArgumentNullException.ThrowIfNull(disposalReceipt);
 
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -151,30 +151,30 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, insertHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuXuatHuy", SqlDbType.NVarChar, phieuXuatHuy.MaPhieuXuatHuy);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, phieuXuatHuy.NgayLap);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, phieuXuatHuy.NguoiLapId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiDuyetId", SqlDbType.Int, phieuXuatHuy.NguoiDuyetId);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayDuyet", SqlDbType.DateTime2, phieuXuatHuy.NgayDuyet);
-                SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, phieuXuatHuy.LyDoHuy);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)phieuXuatHuy.TrangThai);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongGiaTriThietHai", phieuXuatHuy.CalculateTotalAmount());
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, phieuXuatHuy.GhiChu);
-                SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, phieuXuatHuy.CreatedAt);
-                SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, phieuXuatHuy.UpdatedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuXuatHuy", SqlDbType.NVarChar, disposalReceipt.DisposalReceiptCode);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, disposalReceipt.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, disposalReceipt.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@NguoiDuyetId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayDuyet", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
+                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongGiaTriThietHai", disposalReceipt.CalculateTotalAmount());
+                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, disposalReceipt.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, disposalReceipt.CreatedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, disposalReceipt.UpdatedAt);
 
                 newId = (int)cmd.ExecuteScalar()!;
-                phieuXuatHuy.SetId(newId);
+                disposalReceipt.SetId(newId);
             }
 
-            InsertLineItems(conn, tx, newId, phieuXuatHuy.ChiTiet);
+            InsertLineItems(conn, tx, newId, disposalReceipt.Items);
             return newId;
         });
     }
 
-    public void Update(PhieuXuatHuy phieuXuatHuy, IUnitOfWork? uow = null)
+    public void Update(PhieuXuatHuy disposalReceipt, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(phieuXuatHuy);
+        ArgumentNullException.ThrowIfNull(disposalReceipt);
 
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -192,25 +192,25 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, updateHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, phieuXuatHuy.Id);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiDuyetId", SqlDbType.Int, phieuXuatHuy.NguoiDuyetId);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayDuyet", SqlDbType.DateTime2, phieuXuatHuy.NgayDuyet);
-                SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, phieuXuatHuy.LyDoHuy);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)phieuXuatHuy.TrangThai);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongGiaTriThietHai", phieuXuatHuy.CalculateTotalAmount());
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, phieuXuatHuy.GhiChu);
-                SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, phieuXuatHuy.UpdatedAt ?? DateTime.Now);
+                SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceipt.Id);
+                SqlRepositoryHelper.AddParam(cmd, "@NguoiDuyetId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayDuyet", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
+                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongGiaTriThietHai", disposalReceipt.CalculateTotalAmount());
+                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, disposalReceipt.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, disposalReceipt.UpdatedAt ?? DateTime.Now);
                 cmd.ExecuteNonQuery();
             }
 
-            if (phieuXuatHuy.TrangThai == DocumentStatus.Draft)
+            if (disposalReceipt.Status == DocumentStatus.Draft)
             {
                 const string deleteLinesSql = "DELETE FROM dbo.ChiTietXuatHuy WHERE PhieuXuatHuyId = @PhieuXuatHuyId;";
                 using var deleteCmd = SqlRepositoryHelper.CreateCommand(conn, tx, deleteLinesSql, _connectionFactory.CommandTimeoutSeconds);
-                SqlRepositoryHelper.AddParam(deleteCmd, "@PhieuXuatHuyId", SqlDbType.Int, phieuXuatHuy.Id);
+                SqlRepositoryHelper.AddParam(deleteCmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceipt.Id);
                 deleteCmd.ExecuteNonQuery();
 
-                InsertLineItems(conn, tx, phieuXuatHuy.Id, phieuXuatHuy.ChiTiet);
+                InsertLineItems(conn, tx, disposalReceipt.Id, disposalReceipt.Items);
             }
         });
     }
@@ -218,7 +218,7 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
     private void InsertLineItems(
         SqlConnection conn,
         SqlTransaction? tx,
-        int phieuXuatHuyId,
+        int disposalReceiptId,
         IReadOnlyList<ChiTietXuatHuy> items)
     {
         const string insertLineSql = """
@@ -232,13 +232,13 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
         foreach (var line in items)
         {
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, insertLineSql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, phieuXuatHuyId);
-            SqlRepositoryHelper.AddParam(cmd, "@LoThuocId", SqlDbType.Int, line.LoThuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLuongHuy", SqlDbType.Int, line.SoLuongHuy);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonGiaVonLichSu", line.DonGiaVonLichSu);
+            SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceiptId);
+            SqlRepositoryHelper.AddParam(cmd, "@LoThuocId", SqlDbType.Int, line.BatchId);
+            SqlRepositoryHelper.AddParam(cmd, "@SoLuongHuy", SqlDbType.Int, line.DisposedQuantity);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonGiaVonLichSu", line.HistoricalCostPrice);
 
             int lineId = (int)cmd.ExecuteScalar()!;
-            line.AssignPhieuXuatHuyId(phieuXuatHuyId);
+            line.AssignDisposalReceiptId(disposalReceiptId);
             line.SetId(lineId);
         }
     }
@@ -247,24 +247,24 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
         SqlCommand cmd,
         DateTime? fromDate,
         DateTime? toDate,
-        DocumentStatus? trangThai)
+        DocumentStatus? status)
     {
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
         SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, trangThai.HasValue ? (byte)trangThai.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
     }
 
     private static PhieuXuatHuy MapHeader(SqlDataReader reader)
     {
         return new PhieuXuatHuy(
-            maPhieuXuatHuy: reader.GetString(reader.GetOrdinal("MaPhieuXuatHuy")),
-            ngayLap: reader.GetDateTime(reader.GetOrdinal("NgayLap")),
-            nguoiLapId: reader.GetInt32(reader.GetOrdinal("NguoiLapId")),
-            lyDoHuy: reader.GetString(reader.GetOrdinal("LyDoHuy")),
-            trangThai: (DocumentStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
-            nguoiDuyetId: reader.IsDBNull(reader.GetOrdinal("NguoiDuyetId")) ? null : reader.GetInt32(reader.GetOrdinal("NguoiDuyetId")),
-            ngayDuyet: reader.IsDBNull(reader.GetOrdinal("NgayDuyet")) ? null : reader.GetDateTime(reader.GetOrdinal("NgayDuyet")),
-            ghiChu: reader.IsDBNull(reader.GetOrdinal("GhiChu")) ? null : reader.GetString(reader.GetOrdinal("GhiChu")),
+            disposalReceiptCode: reader.GetString(reader.GetOrdinal("MaPhieuXuatHuy")),
+            documentDate: reader.GetDateTime(reader.GetOrdinal("NgayLap")),
+            createdByUserId: reader.GetInt32(reader.GetOrdinal("NguoiLapId")),
+            disposalReason: reader.GetString(reader.GetOrdinal("LyDoHuy")),
+            status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
+            approvedByUserId: reader.IsDBNull(reader.GetOrdinal("NguoiDuyetId")) ? null : reader.GetInt32(reader.GetOrdinal("NguoiDuyetId")),
+            approvedAt: reader.IsDBNull(reader.GetOrdinal("NgayDuyet")) ? null : reader.GetDateTime(reader.GetOrdinal("NgayDuyet")),
+            notes: reader.IsDBNull(reader.GetOrdinal("GhiChu")) ? null : reader.GetString(reader.GetOrdinal("GhiChu")),
             id: reader.GetInt32(reader.GetOrdinal("PhieuXuatHuyId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
@@ -273,10 +273,10 @@ public sealed class SqlPhieuXuatHuyRepo : IPhieuXuatHuyRepo
     private static ChiTietXuatHuy MapLine(SqlDataReader reader)
     {
         return new ChiTietXuatHuy(
-            loThuocId: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
-            soLuongHuy: reader.GetInt32(reader.GetOrdinal("SoLuongHuy")),
-            donGiaVonLichSu: reader.GetDecimal(reader.GetOrdinal("DonGiaVonLichSu")),
-            phieuXuatHuyId: reader.GetInt32(reader.GetOrdinal("PhieuXuatHuyId")),
+            batchId: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
+            disposedQuantity: reader.GetInt32(reader.GetOrdinal("SoLuongHuy")),
+            historicalCostPrice: reader.GetDecimal(reader.GetOrdinal("DonGiaVonLichSu")),
+            disposalReceiptId: reader.GetInt32(reader.GetOrdinal("PhieuXuatHuyId")),
             id: reader.GetInt32(reader.GetOrdinal("ChiTietXuatHuyId")));
     }
 }

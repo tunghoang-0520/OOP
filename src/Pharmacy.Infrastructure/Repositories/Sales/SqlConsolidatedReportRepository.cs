@@ -25,7 +25,7 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
     public IReadOnlyList<RevenueReportRow> GetRevenueReport(
         DateTime fromDate,
         DateTime toDate,
-        int? nguoiLapId = null,
+        int? createdByUserId = null,
         bool? isPrescriptionOnly = null,
         IUnitOfWork? uow = null)
     {
@@ -102,30 +102,30 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
             SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toDateExclusive);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, nguoiLapId);
+            SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, createdByUserId);
             SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, isPrescriptionOnly);
 
             var rows = new List<RevenueReportRow>();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                decimal tienHoanDoiTra = reader.GetDecimal(8);
-                decimal doanhThuThuc = reader.GetDecimal(9);
-                decimal tongGiaVon = reader.GetDecimal(10);
+                decimal totalReturnRefund = reader.GetDecimal(8);
+                decimal netRevenue = reader.GetDecimal(9);
+                decimal totalCogs = reader.GetDecimal(10);
 
                 rows.Add(new RevenueReportRow(
-                    Ngay: reader.GetDateTime(0),
-                    NguoiLapId: reader.GetInt32(1),
-                    MaNguoiDung: reader.GetString(2),
-                    TenNhanVien: reader.GetString(3),
+                    Date: reader.GetDateTime(0),
+                    CreatedByUserId: reader.GetInt32(1),
+                    UserCode: reader.GetString(2),
+                    StaffName: reader.GetString(3),
                     IsPrescriptionSale: reader.GetBoolean(4),
-                    SoHoaDon: reader.GetInt32(5),
-                    TongTamTinh: reader.GetDecimal(6),
-                    TongGiamGia: reader.GetDecimal(7),
-                    DoanhThuThuc: doanhThuThuc,
-                    TongGiaVon: tongGiaVon,
-                    LoiNhuanGop: doanhThuThuc - tongGiaVon,
-                    TienHoanDoiTra: tienHoanDoiTra));
+                    InvoiceCount: reader.GetInt32(5),
+                    TotalSubtotal: reader.GetDecimal(6),
+                    TotalDiscount: reader.GetDecimal(7),
+                    NetRevenue: netRevenue,
+                    TotalCogs: totalCogs,
+                    GrossProfit: netRevenue - totalCogs,
+                    TotalReturnRefund: totalReturnRefund));
             }
 
             return (IReadOnlyList<RevenueReportRow>)rows.AsReadOnly();
@@ -136,7 +136,7 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
     public IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        CustomerTier? hangThanhVien = null,
+        CustomerTier? memberTier = null,
         string? keyword = null,
         IUnitOfWork? uow = null)
     {
@@ -199,7 +199,7 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
             SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toDateExclusive);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, hangThanhVien.HasValue ? (byte)hangThanhVien.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, memberTier.HasValue ? (byte)memberTier.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
 
@@ -208,19 +208,19 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
             while (reader.Read())
             {
                 rows.Add(new CustomerPrescriptionReportRow(
-                    KhachHangId: reader.GetInt32(0),
-                    MaKhachHang: reader.GetString(1),
-                    HoTen: reader.GetString(2),
-                    SoDienThoai: reader.IsDBNull(3) ? null : reader.GetString(3),
-                    HangThanhVien: (CustomerTier)reader.GetByte(4),
-                    DiemTichLuy: reader.GetInt32(5),
-                    TienSuDiUng: reader.IsDBNull(6) ? null : reader.GetString(6),
-                    SoDonRxTong: reader.GetInt32(7),
-                    SoDonRxDaCapPhat: reader.GetInt32(8),
-                    SoDonRxChoCapPhat: reader.GetInt32(9),
-                    SoDonRxHetHan: reader.GetInt32(10),
-                    SoHoaDonHoanTat: reader.GetInt32(11),
-                    TongChiTieu: reader.GetDecimal(12)));
+                    CustomerId: reader.GetInt32(0),
+                    CustomerCode: reader.GetString(1),
+                    FullName: reader.GetString(2),
+                    PhoneNumber: reader.IsDBNull(3) ? null : reader.GetString(3),
+                    MemberTier: (CustomerTier)reader.GetByte(4),
+                    LoyaltyPoints: reader.GetInt32(5),
+                    AllergyHistory: reader.IsDBNull(6) ? null : reader.GetString(6),
+                    TotalPrescriptions: reader.GetInt32(7),
+                    FulfilledPrescriptions: reader.GetInt32(8),
+                    PendingPrescriptions: reader.GetInt32(9),
+                    ExpiredPrescriptions: reader.GetInt32(10),
+                    CompletedInvoices: reader.GetInt32(11),
+                    TotalSpent: reader.GetDecimal(12)));
             }
 
             return (IReadOnlyList<CustomerPrescriptionReportRow>)rows.AsReadOnly();
@@ -312,15 +312,15 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                 CROSS JOIN ImportSummary imp;
                 """;
 
-            int soHoaDonHoanTat = 0;
-            int soHoaDonBiHuy = 0;
-            decimal tongTamTinh = 0m;
-            decimal tongGiamGia = 0m;
-            decimal doanhThuThuc = 0m;
-            decimal tongGiaVonCogs = 0m;
-            decimal tongThietHaiXuatHuy = 0m;
-            decimal tongGiaTriNhapKho = 0m;
-            decimal tongTienHoanDoiTra = 0m;
+            int completedInvoiceCount = 0;
+            int cancelledInvoiceCount = 0;
+            decimal totalSubtotal = 0m;
+            decimal totalDiscount = 0m;
+            decimal netRevenue = 0m;
+            decimal totalCogs = 0m;
+            decimal totalDisposalLoss = 0m;
+            decimal totalImportValue = 0m;
+            decimal totalReturnRefund = 0m;
 
             using (var summaryCmd = SqlRepositoryHelper.CreateCommand(conn, tx, summarySql, _connectionFactory.CommandTimeoutSeconds))
             {
@@ -330,15 +330,15 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                 using var reader = summaryCmd.ExecuteReader();
                 if (reader.Read())
                 {
-                    soHoaDonHoanTat = reader.GetInt32(0);
-                    soHoaDonBiHuy = reader.GetInt32(1);
-                    tongTamTinh = reader.GetDecimal(2);
-                    tongGiamGia = reader.GetDecimal(3);
-                    doanhThuThuc = reader.GetDecimal(4);
-                    tongGiaVonCogs = reader.GetDecimal(5);
-                    tongThietHaiXuatHuy = reader.GetDecimal(6);
-                    tongGiaTriNhapKho = reader.GetDecimal(7);
-                    tongTienHoanDoiTra = reader.GetDecimal(8);
+                    completedInvoiceCount = reader.GetInt32(0);
+                    cancelledInvoiceCount = reader.GetInt32(1);
+                    totalSubtotal = reader.GetDecimal(2);
+                    totalDiscount = reader.GetDecimal(3);
+                    netRevenue = reader.GetDecimal(4);
+                    totalCogs = reader.GetDecimal(5);
+                    totalDisposalLoss = reader.GetDecimal(6);
+                    totalImportValue = reader.GetDecimal(7);
+                    totalReturnRefund = reader.GetDecimal(8);
                 }
             }
 
@@ -435,42 +435,42 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                 while (reader.Read())
                 {
                     detailRows.Add(new ConsolidatedInventoryProfitRow(
-                        ThuocId: reader.GetInt32(0),
-                        MaThuoc: reader.GetString(1),
-                        TenThuoc: reader.GetString(2),
-                        DonViTinh: reader.GetString(3),
+                        DrugId: reader.GetInt32(0),
+                        DrugCode: reader.GetString(1),
+                        DrugName: reader.GetString(2),
+                        Unit: reader.GetString(3),
                         IsPrescriptionOnly: reader.GetBoolean(4),
-                        TongSoLuongNhap: reader.GetInt32(5),
-                        TongGiaTriNhap: reader.GetDecimal(6),
-                        TongSoLuongBan: reader.GetInt32(7),
-                        TongTienBanTruocGiam: reader.GetDecimal(8),
-                        TongGiaVonBan: reader.GetDecimal(9),
-                        TongSoLuongXuatHuy: reader.GetInt32(10),
-                        TongThietHaiXuatHuy: reader.GetDecimal(11),
-                        TonKhoHienTai: reader.GetInt32(12)));
+                        TotalImportedQuantity: reader.GetInt32(5),
+                        TotalImportValue: reader.GetDecimal(6),
+                        TotalSoldQuantity: reader.GetInt32(7),
+                        TotalGrossSales: reader.GetDecimal(8),
+                        TotalSalesCogs: reader.GetDecimal(9),
+                        TotalDisposedQuantity: reader.GetInt32(10),
+                        TotalDisposalLoss: reader.GetDecimal(11),
+                        CurrentStockQuantity: reader.GetInt32(12)));
                 }
             }
 
-            decimal loiNhuanGop = doanhThuThuc - tongGiaVonCogs - tongThietHaiXuatHuy;
-            decimal tySuatLoiNhuan = doanhThuThuc > 0m
-                ? Math.Round((loiNhuanGop / doanhThuThuc) * 100m, 2, MidpointRounding.AwayFromZero)
+            decimal grossProfit = netRevenue - totalCogs - totalDisposalLoss;
+            decimal grossProfitMarginPercent = netRevenue > 0m
+                ? Math.Round((grossProfit / netRevenue) * 100m, 2, MidpointRounding.AwayFromZero)
                 : 0m;
 
             return new ConsolidatedProfitSummaryDto(
                 FromDate: fromDate,
                 ToDate: toDate,
-                SoHoaDonHoanTat: soHoaDonHoanTat,
-                SoHoaDonBiHuy: soHoaDonBiHuy,
-                TongTamTinh: tongTamTinh,
-                TongGiamGia: tongGiamGia,
-                DoanhThuThuc: doanhThuThuc,
-                TongGiaVonCogs: tongGiaVonCogs,
-                TongThietHaiXuatHuy: tongThietHaiXuatHuy,
-                TongGiaTriNhapKho: tongGiaTriNhapKho,
-                LoiNhuanGop: loiNhuanGop,
-                TySuatLoiNhuanPhanTram: tySuatLoiNhuan,
-                ChiTietTheoThuoc: detailRows.AsReadOnly(),
-                TongTienHoanDoiTra: tongTienHoanDoiTra);
+                CompletedInvoiceCount: completedInvoiceCount,
+                CancelledInvoiceCount: cancelledInvoiceCount,
+                TotalSubtotal: totalSubtotal,
+                TotalDiscount: totalDiscount,
+                NetRevenue: netRevenue,
+                TotalCogs: totalCogs,
+                TotalDisposalLoss: totalDisposalLoss,
+                TotalImportValue: totalImportValue,
+                GrossProfit: grossProfit,
+                GrossProfitMarginPercent: grossProfitMarginPercent,
+                DrugDetails: detailRows.AsReadOnly(),
+                TotalReturnRefund: totalReturnRefund);
         });
     }
 

@@ -22,7 +22,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
     IPharmacyEventObserver<InvoiceCompletedEvent>,
     IPharmacyEventObserver<InvoiceCancelledEvent>
 {
-    private sealed record CustomerOption(int? Id, string DisplayName, string? TienSuDiUng, CustomerTier? Tier, int Points);
+    private sealed record CustomerOption(int? Id, string DisplayName, string? AllergyHistory, CustomerTier? Tier, int Points);
     private sealed record PrescriptionOption(int? Id, string DisplayName);
     private sealed record PaymentOption(PaymentMethod Value, string Label);
     private sealed record StatusFilterOption(int? Value, string Label);
@@ -30,34 +30,34 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
     private sealed record DrugSaleOption(
         int Id,
-        string MaThuoc,
-        string TenThuoc,
-        string HoatChat,
-        string DonViTinh,
-        decimal GiaBanNiemYet,
-        int TongTonKhaDung,
+        string DrugCode,
+        string DrugName,
+        string ActiveIngredient,
+        string Unit,
+        decimal ListPrice,
+        int TotalAvailableStock,
         bool IsPrescriptionOnly,
         string DisplayName);
 
     private sealed record InvoiceMasterRow(
         int Id,
-        string MaHoaDon,
-        DateTime NgayLap,
-        string KenhBan,
-        decimal TongThanhToan,
-        DocumentStatus TrangThaiValue,
-        string TrangThai);
+        string InvoiceCode,
+        DateTime DocumentDate,
+        string SalesChannel,
+        decimal TotalAmount,
+        DocumentStatus StatusValue,
+        string StatusText);
 
     private sealed record InvoiceDetailRow(
-        int ThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        string HoatChat,
-        string LoaiThuoc,
-        string LoFefoInfo,
-        int SoLuong,
-        decimal DonGiaBan,
-        decimal ThanhTien);
+        int DrugId,
+        string DrugCode,
+        string DrugName,
+        string ActiveIngredient,
+        string DrugCategory,
+        string FefoBatchInfo,
+        int Quantity,
+        decimal UnitPrice,
+        decimal LineTotal);
 
     private readonly PharmacyCheckoutFacade _checkoutFacade;
     private readonly SalesService _salesService;
@@ -77,30 +77,30 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
     private TextBox _txtFilterKeyword = null!;
     private Button _btnFilter = null!;
     private Button _btnNewInvoice = null!;
-    private DataGridView _dgvHoaDon = null!;
+    private DataGridView _dgvInvoices = null!;
 
-    private TextBox _txtMaHoaDon = null!;
-    private ComboBox _cboKhachHang = null!;
-    private ComboBox _cboDonThuocRx = null!;
+    private TextBox _txtInvoiceCode = null!;
+    private ComboBox _cboCustomer = null!;
+    private ComboBox _cboPrescription = null!;
     private ComboBox _cboDiscountStrategy = null!;
     private ComboBox _cboPaymentMethod = null!;
-    private TextBox _txtGhiChu = null!;
+    private TextBox _txtNotes = null!;
     private Label _lblInvoiceStatus = null!;
     private Label _lblAllergyBanner = null!;
 
-    private ComboBox _cboThuoc = null!;
-    private NumericUpDown _nudSoLuong = null!;
-    private TextBox _txtDonGiaPreview = null!;
-    private TextBox _txtTonKhaDung = null!;
+    private ComboBox _cboDrug = null!;
+    private NumericUpDown _nudQuantity = null!;
+    private TextBox _txtUnitPricePreview = null!;
+    private TextBox _txtAvailableStock = null!;
     private Button _btnAddLine = null!;
     private Button _btnUpdateLine = null!;
     private Button _btnRemoveLine = null!;
-    private DataGridView _dgvChiTiet = null!;
+    private DataGridView _dgvItems = null!;
 
-    private Label _lblTamTinh = null!;
-    private Label _lblGiamGia = null!;
-    private Label _lblTongThanhToan = null!;
-    private Label _lblDiemDuKien = null!;
+    private Label _lblSubtotal = null!;
+    private Label _lblDiscountAmount = null!;
+    private Label _lblTotalAmount = null!;
+    private Label _lblEstimatedPoints = null!;
     private Button _btnCheckout = null!;
     private Button _btnCancelInvoice = null!;
 
@@ -350,28 +350,28 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             Height = 28
         };
 
-        _dgvHoaDon = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvHoaDon);
+        _dgvInvoices = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvInvoices);
 
-        _dgvHoaDon.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.Id), Visible = false });
-        _dgvHoaDon.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.MaHoaDon), HeaderText = "Mã HĐ", FillWeight = 95 });
+        _dgvInvoices.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.Id), Visible = false });
+        _dgvInvoices.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.InvoiceCode), HeaderText = "Mã HĐ", FillWeight = 95 });
 
-        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.NgayLap), HeaderText = "Ngày lập", FillWeight = 100 };
+        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.DocumentDate), HeaderText = "Ngày lập", FillWeight = 100 };
         UIFormatHelper.ConfigureDateTimeColumn(colDate);
-        _dgvHoaDon.Columns.Add(colDate);
+        _dgvInvoices.Columns.Add(colDate);
 
-        _dgvHoaDon.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.KenhBan), HeaderText = "Loại", FillWeight = 48 });
+        _dgvInvoices.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.SalesChannel), HeaderText = "Loại", FillWeight = 48 });
 
-        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.TongThanhToan), HeaderText = "Thanh toán", FillWeight = 90 };
+        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.TotalAmount), HeaderText = "Thanh toán", FillWeight = 90 };
         UIFormatHelper.ConfigureCurrencyColumn(colTotal);
-        _dgvHoaDon.Columns.Add(colTotal);
+        _dgvInvoices.Columns.Add(colTotal);
 
-        _dgvHoaDon.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.TrangThai), HeaderText = "TT", FillWeight = 66 });
+        _dgvInvoices.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.StatusText), HeaderText = "TT", FillWeight = 66 });
 
-        _dgvHoaDon.SelectionChanged += (_, _) => OnMasterSelectionChanged();
-        _dgvHoaDon.RowPrePaint += OnMasterRowPrePaint;
+        _dgvInvoices.SelectionChanged += (_, _) => OnMasterSelectionChanged();
+        _dgvInvoices.RowPrePaint += OnMasterRowPrePaint;
 
-        masterCard.Controls.Add(_dgvHoaDon);
+        masterCard.Controls.Add(_dgvInvoices);
         masterCard.Controls.Add(lblHeader);
         return masterCard;
     }
@@ -407,12 +407,12 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-        _txtMaHoaDon = new TextBox { Dock = DockStyle.Fill };
+        _txtInvoiceCode = new TextBox { Dock = DockStyle.Fill };
 
-        _cboKhachHang = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboKhachHang.SelectedIndexChanged += (_, _) => OnCustomerChanged();
+        _cboCustomer = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboCustomer.SelectedIndexChanged += (_, _) => OnCustomerChanged();
 
-        _cboDonThuocRx = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboPrescription = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
 
         // Nạp ĐỘNG danh sách chiến lược (4 Strategy OCP + CTKM đang hiệu lực từ danh mục dbo.KhuyenMai)
         _cboDiscountStrategy = new ComboBox
@@ -439,7 +439,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             }
         };
 
-        _txtGhiChu = new TextBox { Dock = DockStyle.Fill };
+        _txtNotes = new TextBox { Dock = DockStyle.Fill };
         _lblInvoiceStatus = new Label
         {
             Text = "Đơn mới (Draft)",
@@ -449,10 +449,10 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             Anchor = AnchorStyles.Left
         };
 
-        AddHeaderRow(headerTable, 0, "Mã hóa đơn (*):", _txtMaHoaDon, "Khách hàng:", _cboKhachHang);
-        AddHeaderRow(headerTable, 1, "Đơn thuốc Rx:", _cboDonThuocRx, "Chiến lược GG:", _cboDiscountStrategy);
+        AddHeaderRow(headerTable, 0, "Mã hóa đơn (*):", _txtInvoiceCode, "Khách hàng:", _cboCustomer);
+        AddHeaderRow(headerTable, 1, "Đơn thuốc Rx:", _cboPrescription, "Chiến lược GG:", _cboDiscountStrategy);
         AddHeaderRow(headerTable, 2, "Thanh toán:", _cboPaymentMethod, "Trạng thái:", _lblInvoiceStatus);
-        AddHeaderRow(headerTable, 3, "Ghi chú:", _txtGhiChu, string.Empty, new Label { AutoSize = true });
+        AddHeaderRow(headerTable, 3, "Ghi chú:", _txtNotes, string.Empty, new Label { AutoSize = true });
 
         _lblAllergyBanner = new Label
         {
@@ -500,10 +500,10 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         lineTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 74));
         lineTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
 
-        _cboThuoc = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboThuoc.SelectedIndexChanged += (_, _) => UpdateSelectedDrugPreview();
+        _cboDrug = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboDrug.SelectedIndexChanged += (_, _) => UpdateSelectedDrugPreview();
 
-        _nudSoLuong = new NumericUpDown
+        _nudQuantity = new NumericUpDown
         {
             Dock = DockStyle.Fill,
             Minimum = 1,
@@ -512,7 +512,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             TextAlign = HorizontalAlignment.Right
         };
 
-        _txtDonGiaPreview = new TextBox
+        _txtUnitPricePreview = new TextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
@@ -520,7 +520,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             BackColor = UITheme.Background
         };
 
-        _txtTonKhaDung = new TextBox
+        _txtAvailableStock = new TextBox
         {
             Width = 100,
             ReadOnly = true,
@@ -531,11 +531,11 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
         lineTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         lineTable.Controls.Add(new Label { Text = "Thuốc (*):", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 4, 4) }, 0, 0);
-        lineTable.Controls.Add(_cboThuoc, 1, 0);
+        lineTable.Controls.Add(_cboDrug, 1, 0);
         lineTable.Controls.Add(new Label { Text = "SL (*):", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(8, 6, 4, 4) }, 2, 0);
-        lineTable.Controls.Add(_nudSoLuong, 3, 0);
+        lineTable.Controls.Add(_nudQuantity, 3, 0);
         lineTable.Controls.Add(new Label { Text = "Đơn giá:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(8, 6, 4, 4) }, 4, 0);
-        lineTable.Controls.Add(_txtDonGiaPreview, 5, 0);
+        lineTable.Controls.Add(_txtUnitPricePreview, 5, 0);
 
         var lineButtonBar = new FlowLayoutPanel
         {
@@ -560,7 +560,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         lineButtonBar.Controls.Add(_btnUpdateLine);
         lineButtonBar.Controls.Add(_btnRemoveLine);
         lineButtonBar.Controls.Add(new Label { Text = "Tồn khả dụng:", AutoSize = true, Margin = new Padding(12, 7, 2, 0) });
-        lineButtonBar.Controls.Add(_txtTonKhaDung);
+        lineButtonBar.Controls.Add(_txtAvailableStock);
 
         linePanel.Controls.Add(lineButtonBar);
         linePanel.Controls.Add(lineTable);
@@ -586,19 +586,19 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         totalsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
         totalsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _lblTamTinh = CreateAmountLabel("0 VNĐ", UITheme.DefaultFont, UITheme.TextPrimary);
-        _lblGiamGia = CreateAmountLabel("0 VNĐ", UITheme.DefaultFont, UITheme.Success);
-        _lblTongThanhToan = CreateAmountLabel("0 VNĐ", UITheme.SectionFont, UITheme.Primary);
-        _lblDiemDuKien = CreateAmountLabel("0 điểm", UITheme.SmallFont, UITheme.TextMuted);
+        _lblSubtotal = CreateAmountLabel("0 VNĐ", UITheme.DefaultFont, UITheme.TextPrimary);
+        _lblDiscountAmount = CreateAmountLabel("0 VNĐ", UITheme.DefaultFont, UITheme.Success);
+        _lblTotalAmount = CreateAmountLabel("0 VNĐ", UITheme.SectionFont, UITheme.Primary);
+        _lblEstimatedPoints = CreateAmountLabel("0 điểm", UITheme.SmallFont, UITheme.TextMuted);
 
         totalsTable.Controls.Add(new Label { Text = "Tạm tính:", AutoSize = true }, 0, 0);
-        totalsTable.Controls.Add(_lblTamTinh, 1, 0);
+        totalsTable.Controls.Add(_lblSubtotal, 1, 0);
         totalsTable.Controls.Add(new Label { Text = "Giảm giá (Strategy):", AutoSize = true }, 0, 1);
-        totalsTable.Controls.Add(_lblGiamGia, 1, 1);
+        totalsTable.Controls.Add(_lblDiscountAmount, 1, 1);
         totalsTable.Controls.Add(new Label { Text = "TỔNG THANH TOÁN:", AutoSize = true, Font = UITheme.BoldFont }, 0, 2);
-        totalsTable.Controls.Add(_lblTongThanhToan, 1, 2);
+        totalsTable.Controls.Add(_lblTotalAmount, 1, 2);
         totalsTable.Controls.Add(new Label { Text = "Điểm tích lũy (BR10):", AutoSize = true, Font = UITheme.SmallFont, ForeColor = UITheme.TextMuted }, 0, 3);
-        totalsTable.Controls.Add(_lblDiemDuKien, 1, 3);
+        totalsTable.Controls.Add(_lblEstimatedPoints, 1, 3);
 
         var checkoutFlow = new FlowLayoutPanel
         {
@@ -623,31 +623,31 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         footerPanel.Controls.Add(checkoutFlow);
 
         // 4. Cart / Detail DataGridView
-        _dgvChiTiet = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvChiTiet);
+        _dgvItems = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvItems);
 
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.ThuocId), Visible = false });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 68 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 135 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.HoatChat), HeaderText = "Hoạt chất", FillWeight = 100 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.LoaiThuoc), HeaderText = "Loại", FillWeight = 48 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.LoFefoInfo), HeaderText = "Lô FEFO", FillWeight = 90 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.DrugId), Visible = false });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 68 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 135 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.ActiveIngredient), HeaderText = "Hoạt chất", FillWeight = 100 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.DrugCategory), HeaderText = "Loại", FillWeight = 48 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.FefoBatchInfo), HeaderText = "Lô FEFO", FillWeight = 90 });
 
-        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.SoLuong), HeaderText = "SL", FillWeight = 52 };
+        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.Quantity), HeaderText = "SL", FillWeight = 52 };
         UIFormatHelper.ConfigureIntegerColumn(colQty);
-        _dgvChiTiet.Columns.Add(colQty);
+        _dgvItems.Columns.Add(colQty);
 
-        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.DonGiaBan), HeaderText = "Đơn giá bán", FillWeight = 88 };
+        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.UnitPrice), HeaderText = "Đơn giá bán", FillWeight = 88 };
         UIFormatHelper.ConfigureCurrencyColumn(colPrice);
-        _dgvChiTiet.Columns.Add(colPrice);
+        _dgvItems.Columns.Add(colPrice);
 
-        var colLineTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.ThanhTien), HeaderText = "Thành tiền", FillWeight = 96 };
+        var colLineTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.LineTotal), HeaderText = "Thành tiền", FillWeight = 96 };
         UIFormatHelper.ConfigureCurrencyColumn(colLineTotal);
-        _dgvChiTiet.Columns.Add(colLineTotal);
+        _dgvItems.Columns.Add(colLineTotal);
 
-        _dgvChiTiet.SelectionChanged += (_, _) => OnDetailSelectionChanged();
+        _dgvItems.SelectionChanged += (_, _) => OnDetailSelectionChanged();
 
-        posCard.Controls.Add(_dgvChiTiet);
+        posCard.Controls.Add(_dgvItems);
         posCard.Controls.Add(footerPanel);
         posCard.Controls.Add(linePanel);
         posCard.Controls.Add(headerGroup);
@@ -709,14 +709,14 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             };
             customerOptions.AddRange(customers.Select(c => new CustomerOption(
                 c.Id,
-                $"[{c.MaKhachHang}] {c.HoTen} ({c.HangThanhVien} - {UIFormatHelper.FormatNumber(c.DiemTichLuy)}đ)",
-                c.TienSuDiUng,
-                c.HangThanhVien,
-                c.DiemTichLuy)));
+                $"[{c.CustomerCode}] {c.FullName} ({c.MemberTier} - {UIFormatHelper.FormatNumber(c.LoyaltyPoints)}đ)",
+                c.AllergyHistory,
+                c.MemberTier,
+                c.LoyaltyPoints)));
 
-            _cboKhachHang.DisplayMember = nameof(CustomerOption.DisplayName);
-            _cboKhachHang.ValueMember = nameof(CustomerOption.Id);
-            _cboKhachHang.DataSource = customerOptions;
+            _cboCustomer.DisplayMember = nameof(CustomerOption.DisplayName);
+            _cboCustomer.ValueMember = nameof(CustomerOption.Id);
+            _cboCustomer.DataSource = customerOptions;
 
             LoadAvailableDrugsOnly();
             LoadAvailableDiscountStrategies();
@@ -756,20 +756,20 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         {
             IReadOnlyList<ThuocSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
             List<DrugSaleOption> drugOptions = drugs.Select(d => new DrugSaleOption(
-                d.ThuocId,
-                d.MaThuoc,
-                d.TenThuoc,
-                d.HoatChat,
-                d.DonViTinh,
-                d.GiaBanNiemYet,
-                d.TongTonKhaDung,
+                d.DrugId,
+                d.DrugCode,
+                d.DrugName,
+                d.ActiveIngredient,
+                d.Unit,
+                d.ListPrice,
+                d.TotalAvailableStock,
                 d.IsPrescriptionOnly,
-                $"[{d.MaThuoc}] {d.TenThuoc} ({(d.IsPrescriptionOnly ? "Rx" : "OTC")}) | {UIFormatHelper.FormatCurrencyPlain(d.GiaBanNiemYet)}đ | Tồn: {UIFormatHelper.FormatNumber(d.TongTonKhaDung)}")).ToList();
+                $"[{d.DrugCode}] {d.DrugName} ({(d.IsPrescriptionOnly ? "Rx" : "OTC")}) | {UIFormatHelper.FormatCurrencyPlain(d.ListPrice)}đ | Tồn: {UIFormatHelper.FormatNumber(d.TotalAvailableStock)}")).ToList();
 
             _drugsById = drugOptions.ToDictionary(x => x.Id);
-            _cboThuoc.DisplayMember = nameof(DrugSaleOption.DisplayName);
-            _cboThuoc.ValueMember = nameof(DrugSaleOption.Id);
-            _cboThuoc.DataSource = drugOptions;
+            _cboDrug.DisplayMember = nameof(DrugSaleOption.DisplayName);
+            _cboDrug.ValueMember = nameof(DrugSaleOption.Id);
+            _cboDrug.DataSource = drugOptions;
             UpdateSelectedDrugPreview();
         }
         catch (PharmacyDomainException ex)
@@ -785,14 +785,14 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             new(null, "(Không gắn đơn thuốc Rx)")
         };
 
-        if (_cboKhachHang.SelectedItem is CustomerOption { Id: int khId })
+        if (_cboCustomer.SelectedItem is CustomerOption { Id: int customerId })
         {
             try
             {
-                IReadOnlyList<DonThuoc> validRx = _prescriptionService.GetValidPendingForCustomer(khId, DateTime.Now);
+                IReadOnlyList<DonThuoc> validRx = _prescriptionService.GetValidPendingForCustomer(customerId, DateTime.Now);
                 options.AddRange(validRx.Select(rx => new PrescriptionOption(
                     rx.Id,
-                    $"{rx.MaDonThuoc} | BS: {rx.BacSiKeDon} (Hạn: {UIFormatHelper.FormatDate(rx.NgayHetHanDon)})")));
+                    $"{rx.PrescriptionCode} | BS: {rx.PrescribingDoctor} (Hạn: {UIFormatHelper.FormatDate(rx.ExpiryDate)})")));
             }
             catch (PharmacyDomainException ex)
             {
@@ -800,9 +800,9 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             }
         }
 
-        _cboDonThuocRx.DisplayMember = nameof(PrescriptionOption.DisplayName);
-        _cboDonThuocRx.ValueMember = nameof(PrescriptionOption.Id);
-        _cboDonThuocRx.DataSource = options;
+        _cboPrescription.DisplayMember = nameof(PrescriptionOption.DisplayName);
+        _cboPrescription.ValueMember = nameof(PrescriptionOption.Id);
+        _cboPrescription.DataSource = options;
     }
 
     private void LoadInvoiceHistoryGrid()
@@ -817,24 +817,24 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             IReadOnlyList<HoaDon> invoices = _salesService.SearchInvoices(
                 fromDate: _dtpFilterFrom.Value.Date,
                 toDate: _dtpFilterTo.Value.Date,
-                trangThai: statusFilter,
+                status: statusFilter,
                 isPrescriptionSale: rxFilter,
                 keyword: _txtFilterKeyword.Text);
 
-            var rows = invoices.Select(hd => new InvoiceMasterRow(
-                Id: hd.Id,
-                MaHoaDon: hd.MaHoaDon,
-                NgayLap: hd.NgayLap,
-                KenhBan: hd.DonThuocId.HasValue ? "Rx" : "OTC",
-                TongThanhToan: hd.TongThanhToan,
-                TrangThaiValue: hd.TrangThai,
-                TrangThai: FormatInvoiceStatus(hd.TrangThai))).ToList();
+            var rows = invoices.Select(inv => new InvoiceMasterRow(
+                Id: inv.Id,
+                InvoiceCode: inv.InvoiceCode,
+                DocumentDate: inv.DocumentDate,
+                SalesChannel: inv.PrescriptionId.HasValue ? "Rx" : "OTC",
+                TotalAmount: inv.TotalAmount,
+                StatusValue: inv.Status,
+                StatusText: FormatInvoiceStatus(inv.Status))).ToList();
 
             _isBindingMaster = true;
             try
             {
-                _dgvHoaDon.DataSource = new BindingList<InvoiceMasterRow>(rows);
-                _dgvHoaDon.ClearSelection();
+                _dgvInvoices.DataSource = new BindingList<InvoiceMasterRow>(rows);
+                _dgvInvoices.ClearSelection();
             }
             finally
             {
@@ -856,10 +856,10 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         _selectedCartDrugId = null;
         _cartLines.Clear();
 
-        _txtMaHoaDon.Text = $"HD-{DateTime.Now:yyyyMMdd-HHmmss}";
-        if (_cboKhachHang.Items.Count > 0)
+        _txtInvoiceCode.Text = $"HD-{DateTime.Now:yyyyMMdd-HHmmss}";
+        if (_cboCustomer.Items.Count > 0)
         {
-            _cboKhachHang.SelectedIndex = 0;
+            _cboCustomer.SelectedIndex = 0;
         }
 
         if (_cboDiscountStrategy.Items.Count > 0)
@@ -872,8 +872,8 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             _cboPaymentMethod.SelectedIndex = 0;
         }
 
-        _txtGhiChu.Text = string.Empty;
-        _nudSoLuong.Value = 1;
+        _txtNotes.Text = string.Empty;
+        _nudQuantity.Value = 1;
         _lblInvoiceStatus.Text = "Đơn mới (Draft)";
         _lblInvoiceStatus.ForeColor = UITheme.Primary;
 
@@ -896,21 +896,21 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
     private void UpdateSelectedDrugPreview()
     {
-        if (_cboThuoc.SelectedItem is DrugSaleOption drug)
+        if (_cboDrug.SelectedItem is DrugSaleOption drug)
         {
-            _txtDonGiaPreview.Text = UIFormatHelper.FormatCurrency(drug.GiaBanNiemYet);
-            _txtTonKhaDung.Text = UIFormatHelper.FormatNumber(drug.TongTonKhaDung);
+            _txtUnitPricePreview.Text = UIFormatHelper.FormatCurrency(drug.ListPrice);
+            _txtAvailableStock.Text = UIFormatHelper.FormatNumber(drug.TotalAvailableStock);
         }
         else
         {
-            _txtDonGiaPreview.Text = "0 VNĐ";
-            _txtTonKhaDung.Text = "0";
+            _txtUnitPricePreview.Text = "0 VNĐ";
+            _txtAvailableStock.Text = "0";
         }
     }
 
     private void OnMasterSelectionChanged()
     {
-        if (_isBindingMaster || _dgvHoaDon.CurrentRow?.DataBoundItem is not InvoiceMasterRow masterRow)
+        if (_isBindingMaster || _dgvInvoices.CurrentRow?.DataBoundItem is not InvoiceMasterRow masterRow)
         {
             return;
         }
@@ -926,19 +926,19 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             FormValidationHelper.ClearErrors(_errorProvider, this);
 
             _selectedInvoiceId = invoice.Id;
-            _selectedInvoiceStatus = invoice.TrangThai;
+            _selectedInvoiceStatus = invoice.Status;
             _selectedCartDrugId = null;
 
-            _txtMaHoaDon.Text = invoice.MaHoaDon;
-            SelectCustomerById(invoice.KhachHangId);
-            SelectStrategyByCode(invoice.MaChienLuocGiamGia);
-            SelectPaymentMethod(invoice.PhuongThucThanhToan);
-            _txtGhiChu.Text = invoice.TrangThai == DocumentStatus.Cancelled && !string.IsNullOrWhiteSpace(invoice.LyDoHuy)
-                ? $"[ĐÃ HỦY] {invoice.LyDoHuy}"
-                : invoice.GhiChu ?? string.Empty;
+            _txtInvoiceCode.Text = invoice.InvoiceCode;
+            SelectCustomerById(invoice.CustomerId);
+            SelectStrategyByCode(invoice.DiscountStrategyCode);
+            SelectPaymentMethod(invoice.PaymentMethod);
+            _txtNotes.Text = invoice.Status == DocumentStatus.Cancelled && !string.IsNullOrWhiteSpace(invoice.CancelReason)
+                ? $"[ĐÃ HỦY] {invoice.CancelReason}"
+                : invoice.Notes ?? string.Empty;
 
-            _lblInvoiceStatus.Text = FormatInvoiceStatus(invoice.TrangThai);
-            _lblInvoiceStatus.ForeColor = invoice.TrangThai switch
+            _lblInvoiceStatus.Text = FormatInvoiceStatus(invoice.Status);
+            _lblInvoiceStatus.ForeColor = invoice.Status switch
             {
                 DocumentStatus.Completed => UITheme.Success,
                 DocumentStatus.Cancelled => UITheme.Danger,
@@ -946,28 +946,28 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             };
 
             _cartLines.Clear();
-            foreach (ChiTietHoaDon line in invoice.ChiTiet)
+            foreach (ChiTietHoaDon line in invoice.Items)
             {
-                DrugSaleOption? drug = _drugsById.GetValueOrDefault(line.ThuocId);
-                ThuocSummaryDto? fallback = drug is null ? _inventoryQueryService.GetDrugInfo(line.ThuocId) : null;
+                DrugSaleOption? drug = _drugsById.GetValueOrDefault(line.DrugId);
+                ThuocSummaryDto? fallback = drug is null ? _inventoryQueryService.GetDrugInfo(line.DrugId) : null;
 
                 _cartLines.Add(new InvoiceDetailRow(
-                    ThuocId: line.ThuocId,
-                    MaThuoc: drug?.MaThuoc ?? fallback?.MaThuoc ?? $"TH{line.ThuocId:D3}",
-                    TenThuoc: drug?.TenThuoc ?? fallback?.TenThuoc ?? $"Thuốc #{line.ThuocId}",
-                    HoatChat: drug?.HoatChat ?? fallback?.HoatChat ?? string.Empty,
-                    LoaiThuoc: (drug?.IsPrescriptionOnly ?? fallback?.IsPrescriptionOnly ?? false) ? "Rx" : "OTC",
-                    LoFefoInfo: $"Lô #{line.LoThuocId}",
-                    SoLuong: line.SoLuong,
-                    DonGiaBan: line.DonGiaBanLichSu,
-                    ThanhTien: line.ThanhTien));
+                    DrugId: line.DrugId,
+                    DrugCode: drug?.DrugCode ?? fallback?.DrugCode ?? $"TH{line.DrugId:D3}",
+                    DrugName: drug?.DrugName ?? fallback?.DrugName ?? $"Thuốc #{line.DrugId}",
+                    ActiveIngredient: drug?.ActiveIngredient ?? fallback?.ActiveIngredient ?? string.Empty,
+                    DrugCategory: (drug?.IsPrescriptionOnly ?? fallback?.IsPrescriptionOnly ?? false) ? "Rx" : "OTC",
+                    FefoBatchInfo: $"Lô #{line.BatchId}",
+                    Quantity: line.Quantity,
+                    UnitPrice: line.HistoricalUnitPrice,
+                    LineTotal: line.LineTotal));
             }
 
             BindDetailGrid();
-            _lblTamTinh.Text = UIFormatHelper.FormatCurrency(invoice.TamTinh);
-            _lblGiamGia.Text = $"-{UIFormatHelper.FormatCurrency(invoice.TienGiamGia)}";
-            _lblTongThanhToan.Text = UIFormatHelper.FormatCurrency(invoice.TongThanhToan);
-            _lblDiemDuKien.Text = $"+{UIFormatHelper.FormatNumber(invoice.DiemTichLuyCong)} điểm";
+            _lblSubtotal.Text = UIFormatHelper.FormatCurrency(invoice.Subtotal);
+            _lblDiscountAmount.Text = $"-{UIFormatHelper.FormatCurrency(invoice.DiscountAmount)}";
+            _lblTotalAmount.Text = UIFormatHelper.FormatCurrency(invoice.TotalAmount);
+            _lblEstimatedPoints.Text = $"+{UIFormatHelper.FormatNumber(invoice.EarnedPoints)} điểm";
 
             UpdateEditorMode();
         }
@@ -979,28 +979,28 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
     private void OnMasterRowPrePaint(object? sender, DataGridViewRowPrePaintEventArgs e)
     {
-        if (e.RowIndex < 0 || e.RowIndex >= _dgvHoaDon.Rows.Count)
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvInvoices.Rows.Count)
         {
             return;
         }
 
-        if (_dgvHoaDon.Rows[e.RowIndex].DataBoundItem is InvoiceMasterRow row && row.TrangThaiValue == DocumentStatus.Cancelled)
+        if (_dgvInvoices.Rows[e.RowIndex].DataBoundItem is InvoiceMasterRow row && row.StatusValue == DocumentStatus.Cancelled)
         {
-            _dgvHoaDon.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
-            _dgvHoaDon.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
+            _dgvInvoices.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            _dgvInvoices.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
         }
     }
 
     private void OnDetailSelectionChanged()
     {
-        if (_isBindingDetails || _dgvChiTiet.CurrentRow?.DataBoundItem is not InvoiceDetailRow row)
+        if (_isBindingDetails || _dgvItems.CurrentRow?.DataBoundItem is not InvoiceDetailRow row)
         {
             return;
         }
 
-        _selectedCartDrugId = row.ThuocId;
-        SelectDrugById(row.ThuocId);
-        _nudSoLuong.Value = Math.Clamp(row.SoLuong, (int)_nudSoLuong.Minimum, (int)_nudSoLuong.Maximum);
+        _selectedCartDrugId = row.DrugId;
+        SelectDrugById(row.DrugId);
+        _nudQuantity.Value = Math.Clamp(row.Quantity, (int)_nudQuantity.Minimum, (int)_nudQuantity.Maximum);
     }
 
     private void AddCartLine()
@@ -1012,43 +1012,43 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        if (_cboThuoc.SelectedItem is not DrugSaleOption drug)
+        if (_cboDrug.SelectedItem is not DrugSaleOption drug)
         {
-            _errorProvider.SetError(_cboThuoc, "Vui lòng chọn thuốc cần bán.");
+            _errorProvider.SetError(_cboDrug, "Vui lòng chọn thuốc cần bán.");
             return;
         }
 
-        if (!FormValidationHelper.RequirePositiveInt(_errorProvider, _nudSoLuong, "Số lượng", out int qty))
+        if (!FormValidationHelper.RequirePositiveInt(_errorProvider, _nudQuantity, "Số lượng", out int qty))
         {
             return;
         }
 
-        int existingIndex = _cartLines.FindIndex(x => x.ThuocId == drug.Id);
+        int existingIndex = _cartLines.FindIndex(x => x.DrugId == drug.Id);
         if (existingIndex >= 0)
         {
             InvoiceDetailRow current = _cartLines[existingIndex];
-            int newQty = current.SoLuong + qty;
+            int newQty = current.Quantity + qty;
             _cartLines[existingIndex] = current with
             {
-                SoLuong = newQty,
-                ThanhTien = newQty * current.DonGiaBan
+                Quantity = newQty,
+                LineTotal = newQty * current.UnitPrice
             };
         }
         else
         {
             _cartLines.Add(new InvoiceDetailRow(
-                ThuocId: drug.Id,
-                MaThuoc: drug.MaThuoc,
-                TenThuoc: drug.TenThuoc,
-                HoatChat: drug.HoatChat,
-                LoaiThuoc: drug.IsPrescriptionOnly ? "Rx" : "OTC",
-                LoFefoInfo: "Tự phân bổ FEFO",
-                SoLuong: qty,
-                DonGiaBan: drug.GiaBanNiemYet,
-                ThanhTien: qty * drug.GiaBanNiemYet));
+                DrugId: drug.Id,
+                DrugCode: drug.DrugCode,
+                DrugName: drug.DrugName,
+                ActiveIngredient: drug.ActiveIngredient,
+                DrugCategory: drug.IsPrescriptionOnly ? "Rx" : "OTC",
+                FefoBatchInfo: "Tự phân bổ FEFO",
+                Quantity: qty,
+                UnitPrice: drug.ListPrice,
+                LineTotal: qty * drug.ListPrice));
         }
 
-        _nudSoLuong.Value = 1;
+        _nudQuantity.Value = 1;
         BindDetailGrid();
         RecalculateDynamicTotals();
     }
@@ -1060,12 +1060,12 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             return;
         }
 
-        if (!FormValidationHelper.RequirePositiveInt(_errorProvider, _nudSoLuong, "Số lượng", out int qty))
+        if (!FormValidationHelper.RequirePositiveInt(_errorProvider, _nudQuantity, "Số lượng", out int qty))
         {
             return;
         }
 
-        int index = _cartLines.FindIndex(x => x.ThuocId == _selectedCartDrugId.Value);
+        int index = _cartLines.FindIndex(x => x.DrugId == _selectedCartDrugId.Value);
         if (index < 0)
         {
             return;
@@ -1074,8 +1074,8 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         InvoiceDetailRow current = _cartLines[index];
         _cartLines[index] = current with
         {
-            SoLuong = qty,
-            ThanhTien = qty * current.DonGiaBan
+            Quantity = qty,
+            LineTotal = qty * current.UnitPrice
         };
 
         BindDetailGrid();
@@ -1089,7 +1089,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             return;
         }
 
-        _cartLines.RemoveAll(x => x.ThuocId == _selectedCartDrugId.Value);
+        _cartLines.RemoveAll(x => x.DrugId == _selectedCartDrugId.Value);
         _selectedCartDrugId = null;
         BindDetailGrid();
         RecalculateDynamicTotals();
@@ -1102,24 +1102,24 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             return;
         }
 
-        decimal subtotal = _cartLines.Sum(x => x.ThanhTien);
+        decimal subtotal = _cartLines.Sum(x => x.LineTotal);
         string? strategyCode = (_cboDiscountStrategy.SelectedItem as IDiscountStrategy)?.Code;
-        int? customerId = (_cboKhachHang.SelectedItem as CustomerOption)?.Id;
+        int? customerId = (_cboCustomer.SelectedItem as CustomerOption)?.Id;
 
         try
         {
             DiscountPreviewResult preview = _salesService.PreviewDiscount(subtotal, strategyCode, customerId);
-            _lblTamTinh.Text = UIFormatHelper.FormatCurrency(preview.TamTinh);
-            _lblGiamGia.Text = $"-{UIFormatHelper.FormatCurrency(preview.TienGiamGia)}";
-            _lblTongThanhToan.Text = UIFormatHelper.FormatCurrency(preview.TongThanhToan);
-            _lblDiemDuKien.Text = $"+{UIFormatHelper.FormatNumber(preview.DuKienDiemCong)} điểm";
+            _lblSubtotal.Text = UIFormatHelper.FormatCurrency(preview.Subtotal);
+            _lblDiscountAmount.Text = $"-{UIFormatHelper.FormatCurrency(preview.DiscountAmount)}";
+            _lblTotalAmount.Text = UIFormatHelper.FormatCurrency(preview.TotalAmount);
+            _lblEstimatedPoints.Text = $"+{UIFormatHelper.FormatNumber(preview.EstimatedPoints)} điểm";
         }
         catch (PharmacyDomainException ex)
         {
-            _lblTamTinh.Text = UIFormatHelper.FormatCurrency(subtotal);
-            _lblGiamGia.Text = "0 VNĐ";
-            _lblTongThanhToan.Text = UIFormatHelper.FormatCurrency(subtotal);
-            _lblDiemDuKien.Text = ex.Message;
+            _lblSubtotal.Text = UIFormatHelper.FormatCurrency(subtotal);
+            _lblDiscountAmount.Text = "0 VNĐ";
+            _lblTotalAmount.Text = UIFormatHelper.FormatCurrency(subtotal);
+            _lblEstimatedPoints.Text = ex.Message;
         }
 
         RefreshClinicalSafetyBanner();
@@ -1132,8 +1132,8 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             return new ClinicalSafetyReport(Array.Empty<ClinicalSafetyWarning>());
         }
 
-        int? customerId = (_cboKhachHang.SelectedItem as CustomerOption)?.Id;
-        List<int> drugIds = _cartLines.Select(x => x.ThuocId).Distinct().ToList();
+        int? customerId = (_cboCustomer.SelectedItem as CustomerOption)?.Id;
+        List<int> drugIds = _cartLines.Select(x => x.DrugId).Distinct().ToList();
         return _clinicalSafetyAdvisor.EvaluateCart(drugIds, customerId);
     }
 
@@ -1177,9 +1177,9 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             return;
         }
 
-        if (_cboKhachHang.SelectedItem is CustomerOption c && !string.IsNullOrWhiteSpace(c.TienSuDiUng))
+        if (_cboCustomer.SelectedItem is CustomerOption c && !string.IsNullOrWhiteSpace(c.AllergyHistory))
         {
-            _lblAllergyBanner.Text = $"CẢNH BÁO DỊ ỨNG (BR07+): {c.TienSuDiUng}";
+            _lblAllergyBanner.Text = $"CẢNH BÁO DỊ ỨNG (BR07+): {c.AllergyHistory}";
             _lblAllergyBanner.BackColor = UITheme.LowStockRowBackground;
             _lblAllergyBanner.ForeColor = UITheme.Danger;
             _lblAllergyBanner.Visible = true;
@@ -1199,7 +1199,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        if (!FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaHoaDon, "Mã hóa đơn"))
+        if (!FormValidationHelper.RequireNotEmpty(_errorProvider, _txtInvoiceCode, "Mã hóa đơn"))
         {
             return;
         }
@@ -1210,19 +1210,19 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             return;
         }
 
-        int? customerId = (_cboKhachHang.SelectedItem as CustomerOption)?.Id;
-        int? prescriptionId = (_cboDonThuocRx.SelectedItem as PrescriptionOption)?.Id;
+        int? customerId = (_cboCustomer.SelectedItem as CustomerOption)?.Id;
+        int? prescriptionId = (_cboPrescription.SelectedItem as PrescriptionOption)?.Id;
         string? strategyCode = (_cboDiscountStrategy.SelectedItem as IDiscountStrategy)?.Code;
         PaymentMethod paymentMethod = _cboPaymentMethod.SelectedItem is PaymentOption pay ? pay.Value : PaymentMethod.Cash;
 
         var saleRequest = new CompleteSaleRequest(
-            MaHoaDon: _txtMaHoaDon.Text.Trim(),
-            Items: _cartLines.Select(x => new SaleItemRequest(x.ThuocId, x.SoLuong)).ToList(),
-            KhachHangId: customerId,
-            DonThuocId: prescriptionId,
+            InvoiceCode: _txtInvoiceCode.Text.Trim(),
+            Items: _cartLines.Select(x => new SaleItemRequest(x.DrugId, x.Quantity)).ToList(),
+            CustomerId: customerId,
+            PrescriptionId: prescriptionId,
             DiscountStrategyCode: strategyCode,
             PaymentMethod: paymentMethod,
-            GhiChu: _txtGhiChu.Text.Trim(),
+            Notes: _txtNotes.Text.Trim(),
             SaleDate: DateTime.Now);
 
         try
@@ -1259,9 +1259,9 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
                 : string.Empty;
 
             MessageBox.Show(
-                $"Thanh toán thành công hóa đơn '{result.Invoice.MaHoaDon}'!\n" +
-                $"• Số dòng lô FEFO đã xuất: {result.Invoice.ChiTiet.Count}\n" +
-                $"• Tổng thanh toán: {UIFormatHelper.FormatCurrency(result.Invoice.TongThanhToan)}\n" +
+                $"Thanh toán thành công hóa đơn '{result.Invoice.InvoiceCode}'!\n" +
+                $"• Số dòng lô FEFO đã xuất: {result.Invoice.Items.Count}\n" +
+                $"• Tổng thanh toán: {UIFormatHelper.FormatCurrency(result.Invoice.TotalAmount)}\n" +
                 $"• Điểm tích lũy cộng: +{UIFormatHelper.FormatNumber(result.PointsEarned)} điểm{tierMessage}",
                 "Xuất hóa đơn thành công",
                 MessageBoxButtons.OK,
@@ -1294,7 +1294,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         {
             HoaDon cancelled = _checkoutFacade.CancelInvoice(_selectedInvoiceId.Value, reason, DateTime.Now);
             MessageBox.Show(
-                $"Đã hủy hóa đơn '{cancelled.MaHoaDon}' thành công.\n" +
+                $"Đã hủy hóa đơn '{cancelled.InvoiceCode}' thành công.\n" +
                 "Tồn kho từng lô FEFO (TV1) và điểm tích lũy khách hàng đã được hoàn trả nguyên tử.",
                 "Hủy hóa đơn thành công",
                 MessageBoxButtons.OK,
@@ -1315,8 +1315,8 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         _isBindingDetails = true;
         try
         {
-            _dgvChiTiet.DataSource = new BindingList<InvoiceDetailRow>(_cartLines.ToList());
-            _dgvChiTiet.ClearSelection();
+            _dgvItems.DataSource = new BindingList<InvoiceDetailRow>(_cartLines.ToList());
+            _dgvItems.ClearSelection();
         }
         finally
         {
@@ -1330,15 +1330,15 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         bool isAdmin = RoleGuard.HasAnyRole(_userContext, UserRole.Admin);
         bool isNewMode = !_selectedInvoiceId.HasValue;
 
-        _txtMaHoaDon.ReadOnly = !isNewMode;
-        _cboKhachHang.Enabled = isNewMode && canSell;
-        _cboDonThuocRx.Enabled = isNewMode && canSell;
+        _txtInvoiceCode.ReadOnly = !isNewMode;
+        _cboCustomer.Enabled = isNewMode && canSell;
+        _cboPrescription.Enabled = isNewMode && canSell;
         _cboDiscountStrategy.Enabled = isNewMode && canSell;
         _cboPaymentMethod.Enabled = isNewMode && canSell;
-        _txtGhiChu.ReadOnly = !isNewMode;
+        _txtNotes.ReadOnly = !isNewMode;
 
-        _cboThuoc.Enabled = isNewMode && canSell;
-        _nudSoLuong.Enabled = isNewMode && canSell;
+        _cboDrug.Enabled = isNewMode && canSell;
+        _nudQuantity.Enabled = isNewMode && canSell;
         _btnAddLine.Enabled = isNewMode && canSell;
         _btnUpdateLine.Enabled = isNewMode && canSell;
         _btnRemoveLine.Enabled = isNewMode && canSell;
@@ -1349,11 +1349,11 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
     private void SelectCustomerById(int? customerId)
     {
-        for (int i = 0; i < _cboKhachHang.Items.Count; i++)
+        for (int i = 0; i < _cboCustomer.Items.Count; i++)
         {
-            if (_cboKhachHang.Items[i] is CustomerOption opt && opt.Id == customerId)
+            if (_cboCustomer.Items[i] is CustomerOption opt && opt.Id == customerId)
             {
-                _cboKhachHang.SelectedIndex = i;
+                _cboCustomer.SelectedIndex = i;
                 return;
             }
         }
@@ -1384,13 +1384,13 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         }
     }
 
-    private void SelectDrugById(int thuocId)
+    private void SelectDrugById(int drugId)
     {
-        for (int i = 0; i < _cboThuoc.Items.Count; i++)
+        for (int i = 0; i < _cboDrug.Items.Count; i++)
         {
-            if (_cboThuoc.Items[i] is DrugSaleOption d && d.Id == thuocId)
+            if (_cboDrug.Items[i] is DrugSaleOption d && d.Id == drugId)
             {
-                _cboThuoc.SelectedIndex = i;
+                _cboDrug.SelectedIndex = i;
                 return;
             }
         }

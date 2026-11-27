@@ -12,10 +12,10 @@ namespace Pharmacy.Sales.Services;
 /// Dòng thuốc bác sĩ kê khi tiếp nhận Đơn thuốc Rx (UC06).
 /// </summary>
 public sealed record PrescriptionItemInput(
-    int ThuocId,
-    int SoLuongKe,
-    string LieuDung,
-    string? GhiChuCachDung = null);
+    int DrugId,
+    int PrescribedQuantity,
+    string Dosage,
+    string? UsageInstructions = null);
 
 /// <summary>
 /// Dịch vụ tiếp nhận và quản lý Đơn thuốc Bác sĩ (Rx — UC06, BR06, BR07).
@@ -23,64 +23,64 @@ public sealed record PrescriptionItemInput(
 /// </summary>
 public sealed class PrescriptionService
 {
-    private readonly IDonThuocRepository _donThuocRepo;
-    private readonly IKhachHangRepository _khachHangRepo;
+    private readonly IDonThuocRepository _prescriptionRepo;
+    private readonly IKhachHangRepository _customerRepo;
     private readonly IInventoryQueryService _inventoryQueryService;
     private readonly ICurrentUserContext _userContext;
 
     public PrescriptionService(
-        IDonThuocRepository donThuocRepo,
-        IKhachHangRepository khachHangRepo,
+        IDonThuocRepository prescriptionRepo,
+        IKhachHangRepository customerRepo,
         IInventoryQueryService inventoryQueryService,
         ICurrentUserContext userContext)
     {
-        ArgumentNullException.ThrowIfNull(donThuocRepo);
-        ArgumentNullException.ThrowIfNull(khachHangRepo);
+        ArgumentNullException.ThrowIfNull(prescriptionRepo);
+        ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _donThuocRepo = donThuocRepo;
-        _khachHangRepo = khachHangRepo;
+        _prescriptionRepo = prescriptionRepo;
+        _customerRepo = customerRepo;
         _inventoryQueryService = inventoryQueryService;
         _userContext = userContext;
     }
 
-    public DonThuoc? GetById(int donThuocId)
+    public DonThuoc? GetById(int prescriptionId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        if (donThuocId <= 0)
+        if (prescriptionId <= 0)
         {
             throw new ValidationDomainException("Mã đơn thuốc phải lớn hơn 0.");
         }
 
-        return _donThuocRepo.GetById(donThuocId);
+        return _prescriptionRepo.GetById(prescriptionId);
     }
 
     public IReadOnlyList<DonThuoc> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? khachHangId = null,
-        PrescriptionStatus? trangThai = null,
+        int? customerId = null,
+        PrescriptionStatus? status = null,
         string? keyword = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        return _donThuocRepo.Search(fromDate, toDate, khachHangId, trangThai, keyword);
+        return _prescriptionRepo.Search(fromDate, toDate, customerId, status, keyword);
     }
 
-    public IReadOnlyList<DonThuoc> GetValidPendingForCustomer(int khachHangId, DateTime? asOfDate = null)
+    public IReadOnlyList<DonThuoc> GetValidPendingForCustomer(int customerId, DateTime? asOfDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        if (khachHangId <= 0)
+        if (customerId <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng phải lớn hơn 0.");
         }
 
         DateTime checkDate = asOfDate ?? DateTime.Now;
-        IReadOnlyList<DonThuoc> pending = _donThuocRepo.Search(
-            khachHangId: khachHangId,
-            trangThai: PrescriptionStatus.Pending);
+        IReadOnlyList<DonThuoc> pending = _prescriptionRepo.Search(
+            customerId: customerId,
+            status: PrescriptionStatus.Pending);
 
         return pending
             .Where(rx => rx.IsValidForDispensing(checkDate))
@@ -89,15 +89,15 @@ public sealed class PrescriptionService
     }
 
     public DonThuoc CreatePrescription(
-        string maDonThuoc,
-        int khachHangId,
-        string bacSiKeDon,
-        string coSoYTe,
-        string chanDoan,
-        DateTime ngayKeDon,
+        string prescriptionCode,
+        int customerId,
+        string prescribingDoctor,
+        string medicalFacility,
+        string diagnosis,
+        DateTime prescriptionDate,
         IReadOnlyList<PrescriptionItemInput> items,
-        string? ghiChu = null,
-        DateTime? ngayLap = null)
+        string? notes = null,
+        DateTime? documentDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
         int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
@@ -107,89 +107,89 @@ public sealed class PrescriptionService
             throw new ValidationDomainException("Đơn thuốc Rx phải có ít nhất một dòng thuốc kê đơn.");
         }
 
-        if (!string.IsNullOrWhiteSpace(maDonThuoc) && _donThuocRepo.GetByCode(maDonThuoc.Trim()) is not null)
+        if (!string.IsNullOrWhiteSpace(prescriptionCode) && _prescriptionRepo.GetByCode(prescriptionCode.Trim()) is not null)
         {
-            throw new BusinessRuleException($"Mã đơn thuốc '{maDonThuoc.Trim()}' đã tồn tại.");
+            throw new BusinessRuleException($"Mã đơn thuốc '{prescriptionCode.Trim()}' đã tồn tại.");
         }
 
-        KhachHang customer = _khachHangRepo.GetById(khachHangId)
-            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{khachHangId}.");
+        KhachHang customer = _customerRepo.GetById(customerId)
+            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         if (!customer.IsActive)
         {
-            throw new BusinessRuleException($"Khách hàng '{customer.HoTen}' đang ngừng hoạt động.");
+            throw new BusinessRuleException($"Khách hàng '{customer.FullName}' đang ngừng hoạt động.");
         }
 
-        DateTime createdAt = ngayLap ?? DateTime.Now;
+        DateTime createdAt = documentDate ?? DateTime.Now;
         var prescription = new DonThuoc(
-            maDonThuoc: maDonThuoc,
-            khachHangId: khachHangId,
-            nguoiLapId: actorUserId,
-            bacSiKeDon: bacSiKeDon,
-            coSoYTe: coSoYTe,
-            chanDoan: chanDoan,
-            ngayKeDon: ngayKeDon,
-            ngayHetHanDon: ngayKeDon.Date.AddDays(DonThuoc.DefaultValidityDays),
-            ngayLap: createdAt,
-            trangThaiDon: PrescriptionStatus.Pending,
-            ghiChu: ghiChu,
+            prescriptionCode: prescriptionCode,
+            customerId: customerId,
+            createdByUserId: actorUserId,
+            prescribingDoctor: prescribingDoctor,
+            medicalFacility: medicalFacility,
+            diagnosis: diagnosis,
+            prescriptionDate: prescriptionDate,
+            expiryDate: prescriptionDate.Date.AddDays(DonThuoc.DefaultValidityDays),
+            documentDate: createdAt,
+            prescriptionStatus: PrescriptionStatus.Pending,
+            notes: notes,
             createdAt: createdAt);
 
         foreach (PrescriptionItemInput item in items)
         {
-            ThuocSummaryDto drug = _inventoryQueryService.GetDrugInfo(item.ThuocId)
-                ?? throw new BusinessRuleException($"Không tìm thấy thuốc #{item.ThuocId} trong danh mục kho.");
+            ThuocSummaryDto drug = _inventoryQueryService.GetDrugInfo(item.DrugId)
+                ?? throw new BusinessRuleException($"Không tìm thấy thuốc #{item.DrugId} trong danh mục kho.");
 
             if (!drug.IsActive)
             {
-                throw new BusinessRuleException($"Thuốc '{drug.TenThuoc}' đã ngừng kinh doanh.");
+                throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh.");
             }
 
             // BR07: Cảnh báo/chặn ngay nếu đơn Rx có thuốc chứa hoạt chất khách hàng dị ứng
-            customer.EnsureNoAllergyConflict(drug.HoatChat);
+            customer.EnsureNoAllergyConflict(drug.ActiveIngredient);
 
             prescription.AddPrescribedDrug(
-                thuocId: item.ThuocId,
-                soLuongKe: item.SoLuongKe,
-                lieuDung: item.LieuDung,
-                ghiChuCachDung: item.GhiChuCachDung,
+                drugId: item.DrugId,
+                prescribedQuantity: item.PrescribedQuantity,
+                dosage: item.Dosage,
+                usageInstructions: item.UsageInstructions,
                 now: createdAt);
         }
 
         prescription.ValidateBusinessInvariants();
-        _donThuocRepo.Insert(prescription);
+        _prescriptionRepo.Insert(prescription);
         return prescription;
     }
 
-    public DonThuoc CancelPrescription(int donThuocId, string reason)
+    public DonThuoc CancelPrescription(int prescriptionId, string reason)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        DonThuoc prescription = _donThuocRepo.GetById(donThuocId)
-            ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{donThuocId}.");
+        DonThuoc prescription = _prescriptionRepo.GetById(prescriptionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{prescriptionId}.");
 
         DateTime now = DateTime.Now;
         prescription.Cancel(reason, now);
-        _donThuocRepo.UpdateStatus(prescription.Id, prescription.TrangThaiDon, prescription.GhiChu, now);
+        _prescriptionRepo.UpdateStatus(prescription.Id, prescription.PrescriptionStatus, prescription.Notes, now);
         return prescription;
     }
 
-    public DonThuoc MarkExpiredIfOverdue(int donThuocId, DateTime? asOfDate = null)
+    public DonThuoc MarkExpiredIfOverdue(int prescriptionId, DateTime? asOfDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        DonThuoc prescription = _donThuocRepo.GetById(donThuocId)
-            ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{donThuocId}.");
+        DonThuoc prescription = _prescriptionRepo.GetById(prescriptionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{prescriptionId}.");
 
         DateTime checkDate = asOfDate ?? DateTime.Now;
         if (!prescription.IsExpired(checkDate))
         {
             throw new BusinessRuleException(
-                $"Đơn thuốc {prescription.MaDonThuoc} vẫn còn hạn đến ngày {prescription.NgayHetHanDon:dd/MM/yyyy}.");
+                $"Đơn thuốc {prescription.PrescriptionCode} vẫn còn hạn đến ngày {prescription.ExpiryDate:dd/MM/yyyy}.");
         }
 
         prescription.MarkExpired(checkDate);
-        _donThuocRepo.UpdateStatus(prescription.Id, prescription.TrangThaiDon, prescription.GhiChu, checkDate);
+        _prescriptionRepo.UpdateStatus(prescription.Id, prescription.PrescriptionStatus, prescription.Notes, checkDate);
         return prescription;
     }
 }

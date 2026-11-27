@@ -16,30 +16,30 @@ namespace Pharmacy.WinForms.Inventory;
 public sealed class frm_nv_PhieuNhapKho : Form
 {
     private sealed record SupplierOption(int Id, string DisplayName);
-    private sealed record DrugOption(int Id, string MaThuoc, string TenThuoc, string DisplayName);
+    private sealed record DrugOption(int Id, string DrugCode, string DrugName, string DisplayName);
     private sealed record StatusOption(int Value, string Label);
 
     private sealed record ImportMasterRow(
         int Id,
-        string MaPhieuNhap,
-        DateTime NgayLap,
-        int NhaCungCapId,
-        string TenNCC,
-        int SoDong,
-        decimal TongTienNhap,
-        DocumentStatus TrangThaiValue,
-        string TrangThai);
+        string ImportReceiptCode,
+        DateTime DocumentDate,
+        int SupplierId,
+        string SupplierName,
+        int LineCount,
+        decimal TotalImportAmount,
+        DocumentStatus Status,
+        string StatusText);
 
     private sealed record ImportDetailRow(
-        int ThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        string SoLo,
-        DateTime NgaySanXuat,
-        DateTime HanSuDung,
-        int SoLuong,
-        decimal DonGiaNhap,
-        decimal ThanhTien);
+        int DrugId,
+        string DrugCode,
+        string DrugName,
+        string BatchNumber,
+        DateTime ManufactureDate,
+        DateTime ExpiryDate,
+        int Quantity,
+        decimal UnitImportPrice,
+        decimal LineTotal);
 
     private readonly ProcurementService _procurementService;
     private readonly CatalogService _catalogService;
@@ -52,26 +52,26 @@ public sealed class frm_nv_PhieuNhapKho : Form
     private ComboBox _cboFilterStatus = null!;
     private Button _btnFilter = null!;
     private Button _btnNewDocument = null!;
-    private DataGridView _dgvPhieuNhap = null!;
+    private DataGridView _dgvImportReceipts = null!;
 
-    private TextBox _txtMaPhieuNhap = null!;
-    private DateTimePicker _dtpNgayLap = null!;
-    private ComboBox _cboNhaCungCap = null!;
-    private TextBox _txtGhiChu = null!;
-    private Label _lblTrangThai = null!;
-    private Label _lblTongTien = null!;
+    private TextBox _txtImportReceiptCode = null!;
+    private DateTimePicker _dtpDocumentDate = null!;
+    private ComboBox _cboSupplier = null!;
+    private TextBox _txtNotes = null!;
+    private Label _lblStatus = null!;
+    private Label _lblTotalAmount = null!;
 
-    private ComboBox _cboThuoc = null!;
-    private TextBox _txtSoLo = null!;
-    private DateTimePicker _dtpNgaySanXuat = null!;
-    private DateTimePicker _dtpHanSuDung = null!;
-    private NumericUpDown _nudSoLuong = null!;
-    private TextBox _txtDonGiaNhap = null!;
+    private ComboBox _cboDrug = null!;
+    private TextBox _txtBatchNumber = null!;
+    private DateTimePicker _dtpManufactureDate = null!;
+    private DateTimePicker _dtpExpiryDate = null!;
+    private NumericUpDown _nudQuantity = null!;
+    private TextBox _txtUnitImportPrice = null!;
     private Button _btnAddLine = null!;
     private Button _btnUpdateLine = null!;
     private Button _btnRemoveLine = null!;
     private Button _btnClearLine = null!;
-    private DataGridView _dgvChiTiet = null!;
+    private DataGridView _dgvItems = null!;
 
     private Button _btnSaveDraft = null!;
     private Button _btnApprove = null!;
@@ -80,9 +80,9 @@ public sealed class frm_nv_PhieuNhapKho : Form
     private readonly List<ImportDetailRow> _workingLines = [];
     private Dictionary<int, string> _supplierNames = new();
     private Dictionary<int, DrugOption> _drugOptionsById = new();
-    private int? _selectedPhieuNhapId;
+    private int? _selectedImportReceiptId;
     private DocumentStatus _currentStatus = DocumentStatus.Draft;
-    private (int ThuocId, string SoLo)? _selectedDetailKey;
+    private (int DrugId, string BatchNumber)? _selectedDetailKey;
     private bool _isBindingMaster;
     private bool _isBindingDetails;
 
@@ -201,13 +201,13 @@ public sealed class frm_nv_PhieuNhapKho : Form
             Height = 28
         };
 
-        _dgvPhieuNhap = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvPhieuNhap);
+        _dgvImportReceipts = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvImportReceipts);
         ConfigureMasterColumns();
-        _dgvPhieuNhap.SelectionChanged += (_, _) => OnMasterSelectionChanged();
-        _dgvPhieuNhap.CellFormatting += OnMasterCellFormatting;
+        _dgvImportReceipts.SelectionChanged += (_, _) => OnMasterSelectionChanged();
+        _dgvImportReceipts.CellFormatting += OnMasterCellFormatting;
 
-        masterCard.Controls.Add(_dgvPhieuNhap);
+        masterCard.Controls.Add(_dgvImportReceipts);
         masterCard.Controls.Add(lblTitle);
         return masterCard;
     }
@@ -226,11 +226,11 @@ public sealed class frm_nv_PhieuNhapKho : Form
         Panel actionFooter = BuildActionFooterPanel();
 
         var gridPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 6) };
-        _dgvChiTiet = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
-        UITheme.StyleDataGridView(_dgvChiTiet);
+        _dgvItems = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+        UITheme.StyleDataGridView(_dgvItems);
         ConfigureDetailColumns();
-        _dgvChiTiet.SelectionChanged += (_, _) => OnDetailSelectionChanged();
-        gridPanel.Controls.Add(_dgvChiTiet);
+        _dgvItems.SelectionChanged += (_, _) => OnDetailSelectionChanged();
+        gridPanel.Controls.Add(_dgvItems);
 
         editorCard.Controls.Add(gridPanel);
         editorCard.Controls.Add(actionFooter);
@@ -263,12 +263,12 @@ public sealed class frm_nv_PhieuNhapKho : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 105));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
 
-        _txtMaPhieuNhap = new TextBox { Dock = DockStyle.Fill };
-        _dtpNgayLap = CreateDatePicker(DateTime.Today, 140);
-        _dtpNgayLap.Dock = DockStyle.Fill;
-        _cboNhaCungCap = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _txtGhiChu = new TextBox { Dock = DockStyle.Fill };
-        _lblTrangThai = new Label
+        _txtImportReceiptCode = new TextBox { Dock = DockStyle.Fill };
+        _dtpDocumentDate = CreateDatePicker(DateTime.Today, 140);
+        _dtpDocumentDate.Dock = DockStyle.Fill;
+        _cboSupplier = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _txtNotes = new TextBox { Dock = DockStyle.Fill };
+        _lblStatus = new Label
         {
             Text = "Nháp (Draft)",
             Dock = DockStyle.Fill,
@@ -276,7 +276,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
             Font = UITheme.BoldFont,
             ForeColor = UITheme.Primary
         };
-        _lblTongTien = new Label
+        _lblTotalAmount = new Label
         {
             Text = UIFormatHelper.FormatCurrency(0m),
             Dock = DockStyle.Fill,
@@ -285,12 +285,12 @@ public sealed class frm_nv_PhieuNhapKho : Form
             ForeColor = UITheme.PrimaryDark
         };
 
-        AddHeaderCell(table, 0, 0, "Mã phiếu (*):", _txtMaPhieuNhap);
-        AddHeaderCell(table, 2, 0, "Ngày nhập (*):", _dtpNgayLap);
-        AddHeaderCell(table, 0, 1, "Nhà cung cấp (*):", _cboNhaCungCap);
-        AddHeaderCell(table, 2, 1, "Trạng thái:", _lblTrangThai);
-        AddHeaderCell(table, 0, 2, "Ghi chú:", _txtGhiChu);
-        AddHeaderCell(table, 2, 2, "Tổng phiếu:", _lblTongTien);
+        AddHeaderCell(table, 0, 0, "Mã phiếu (*):", _txtImportReceiptCode);
+        AddHeaderCell(table, 2, 0, "Ngày nhập (*):", _dtpDocumentDate);
+        AddHeaderCell(table, 0, 1, "Nhà cung cấp (*):", _cboSupplier);
+        AddHeaderCell(table, 2, 1, "Trạng thái:", _lblStatus);
+        AddHeaderCell(table, 0, 2, "Ghi chú:", _txtNotes);
+        AddHeaderCell(table, 2, 2, "Tổng phiếu:", _lblTotalAmount);
 
         headerPanel.Controls.Add(table);
         headerPanel.Controls.Add(lblHeaderTitle);
@@ -324,13 +324,13 @@ public sealed class frm_nv_PhieuNhapKho : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 12));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16));
 
-        _cboThuoc = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _txtSoLo = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: LOT2401" };
-        _dtpNgaySanXuat = CreateDatePicker(DateTime.Today.AddMonths(-2), 110);
-        _dtpNgaySanXuat.Dock = DockStyle.Fill;
-        _dtpHanSuDung = CreateDatePicker(DateTime.Today.AddYears(1), 110);
-        _dtpHanSuDung.Dock = DockStyle.Fill;
-        _nudSoLuong = new NumericUpDown
+        _cboDrug = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        _txtBatchNumber = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: LOT2401" };
+        _dtpManufactureDate = CreateDatePicker(DateTime.Today.AddMonths(-2), 110);
+        _dtpManufactureDate.Dock = DockStyle.Fill;
+        _dtpExpiryDate = CreateDatePicker(DateTime.Today.AddYears(1), 110);
+        _dtpExpiryDate.Dock = DockStyle.Fill;
+        _nudQuantity = new NumericUpDown
         {
             Dock = DockStyle.Fill,
             Minimum = 0,
@@ -338,7 +338,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
             Value = 10,
             TextAlign = HorizontalAlignment.Right
         };
-        _txtDonGiaNhap = new TextBox { Dock = DockStyle.Fill, TextAlign = HorizontalAlignment.Right, PlaceholderText = "VNĐ" };
+        _txtUnitImportPrice = new TextBox { Dock = DockStyle.Fill, TextAlign = HorizontalAlignment.Right, PlaceholderText = "VNĐ" };
 
         grid.Controls.Add(new Label { Text = "Thuốc (*)", AutoSize = true, Font = UITheme.SmallFont }, 0, 0);
         grid.Controls.Add(new Label { Text = "Số lô (*)", AutoSize = true, Font = UITheme.SmallFont }, 1, 0);
@@ -347,12 +347,12 @@ public sealed class frm_nv_PhieuNhapKho : Form
         grid.Controls.Add(new Label { Text = "SL nhập (*)", AutoSize = true, Font = UITheme.SmallFont }, 4, 0);
         grid.Controls.Add(new Label { Text = "Đơn giá nhập (*)", AutoSize = true, Font = UITheme.SmallFont }, 5, 0);
 
-        grid.Controls.Add(_cboThuoc, 0, 1);
-        grid.Controls.Add(_txtSoLo, 1, 1);
-        grid.Controls.Add(_dtpNgaySanXuat, 2, 1);
-        grid.Controls.Add(_dtpHanSuDung, 3, 1);
-        grid.Controls.Add(_nudSoLuong, 4, 1);
-        grid.Controls.Add(_txtDonGiaNhap, 5, 1);
+        grid.Controls.Add(_cboDrug, 0, 1);
+        grid.Controls.Add(_txtBatchNumber, 1, 1);
+        grid.Controls.Add(_dtpManufactureDate, 2, 1);
+        grid.Controls.Add(_dtpExpiryDate, 3, 1);
+        grid.Controls.Add(_nudQuantity, 4, 1);
+        grid.Controls.Add(_txtUnitImportPrice, 5, 1);
 
         var lineButtons = new FlowLayoutPanel
         {
@@ -443,51 +443,51 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private void ConfigureMasterColumns()
     {
-        _dgvPhieuNhap.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.Id), Visible = false });
-        _dgvPhieuNhap.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.MaPhieuNhap), HeaderText = "Mã phiếu", FillWeight = 95 });
+        _dgvImportReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.Id), Visible = false });
+        _dgvImportReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.ImportReceiptCode), HeaderText = "Mã phiếu", FillWeight = 95 });
 
-        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.NgayLap), HeaderText = "Ngày lập", FillWeight = 78 };
+        var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.DocumentDate), HeaderText = "Ngày lập", FillWeight = 78 };
         UIFormatHelper.ConfigureDateColumn(colDate);
-        _dgvPhieuNhap.Columns.Add(colDate);
+        _dgvImportReceipts.Columns.Add(colDate);
 
-        _dgvPhieuNhap.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.TenNCC), HeaderText = "Nhà cung cấp", FillWeight = 115 });
+        _dgvImportReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.SupplierName), HeaderText = "Nhà cung cấp", FillWeight = 115 });
 
-        var colLines = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.SoDong), HeaderText = "Dòng", FillWeight = 45 };
+        var colLines = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.LineCount), HeaderText = "Dòng", FillWeight = 45 };
         UIFormatHelper.ConfigureIntegerColumn(colLines);
-        _dgvPhieuNhap.Columns.Add(colLines);
+        _dgvImportReceipts.Columns.Add(colLines);
 
-        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.TongTienNhap), HeaderText = "Tổng tiền", FillWeight = 95 };
+        var colTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.TotalImportAmount), HeaderText = "Tổng tiền", FillWeight = 95 };
         UIFormatHelper.ConfigureCurrencyColumn(colTotal);
-        _dgvPhieuNhap.Columns.Add(colTotal);
+        _dgvImportReceipts.Columns.Add(colTotal);
 
-        _dgvPhieuNhap.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 72 });
+        _dgvImportReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.StatusText), HeaderText = "Trạng thái", FillWeight = 72 });
     }
 
     private void ConfigureDetailColumns()
     {
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.MaThuoc), HeaderText = "Mã thuốc", FillWeight = 75 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 145 });
-        _dgvChiTiet.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.SoLo), HeaderText = "Số lô", FillWeight = 85 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 75 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 145 });
+        _dgvItems.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.BatchNumber), HeaderText = "Số lô", FillWeight = 85 });
 
-        var colNsx = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.NgaySanXuat), HeaderText = "NSX", FillWeight = 75 };
-        UIFormatHelper.ConfigureDateColumn(colNsx);
-        _dgvChiTiet.Columns.Add(colNsx);
+        var colManufactureDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.ManufactureDate), HeaderText = "NSX", FillWeight = 75 };
+        UIFormatHelper.ConfigureDateColumn(colManufactureDate);
+        _dgvItems.Columns.Add(colManufactureDate);
 
-        var colHsd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.HanSuDung), HeaderText = "HSD", FillWeight = 75 };
-        UIFormatHelper.ConfigureDateColumn(colHsd);
-        _dgvChiTiet.Columns.Add(colHsd);
+        var colExpiryDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.ExpiryDate), HeaderText = "HSD", FillWeight = 75 };
+        UIFormatHelper.ConfigureDateColumn(colExpiryDate);
+        _dgvItems.Columns.Add(colExpiryDate);
 
-        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.SoLuong), HeaderText = "SL", FillWeight = 55 };
+        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.Quantity), HeaderText = "SL", FillWeight = 55 };
         UIFormatHelper.ConfigureIntegerColumn(colQty);
-        _dgvChiTiet.Columns.Add(colQty);
+        _dgvItems.Columns.Add(colQty);
 
-        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.DonGiaNhap), HeaderText = "Đơn giá nhập", FillWeight = 90 };
+        var colPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.UnitImportPrice), HeaderText = "Đơn giá nhập", FillWeight = 90 };
         UIFormatHelper.ConfigureCurrencyColumn(colPrice);
-        _dgvChiTiet.Columns.Add(colPrice);
+        _dgvItems.Columns.Add(colPrice);
 
-        var colSub = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.ThanhTien), HeaderText = "Thành tiền", FillWeight = 100 };
+        var colSub = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportDetailRow.LineTotal), HeaderText = "Thành tiền", FillWeight = 100 };
         UIFormatHelper.ConfigureCurrencyColumn(colSub);
-        _dgvChiTiet.Columns.Add(colSub);
+        _dgvItems.Columns.Add(colSub);
     }
 
     private void LoadReferenceData()
@@ -495,35 +495,35 @@ public sealed class frm_nv_PhieuNhapKho : Form
         try
         {
             IReadOnlyList<NhaCungCap> allSuppliers = _catalogService.GetSuppliers(includeInactive: true);
-            _supplierNames = allSuppliers.ToDictionary(s => s.Id, s => s.TenNCC);
+            _supplierNames = allSuppliers.ToDictionary(s => s.Id, s => s.SupplierName);
 
             var filterOptions = new List<SupplierOption> { new(0, "(Tất cả nhà cung cấp)") };
-            filterOptions.AddRange(allSuppliers.Select(s => new SupplierOption(s.Id, $"{s.MaNCC} - {s.TenNCC}")));
+            filterOptions.AddRange(allSuppliers.Select(s => new SupplierOption(s.Id, $"{s.SupplierCode} - {s.SupplierName}")));
             _cboFilterSupplier.DisplayMember = nameof(SupplierOption.DisplayName);
             _cboFilterSupplier.ValueMember = nameof(SupplierOption.Id);
             _cboFilterSupplier.DataSource = filterOptions;
 
             var activeSupplierOptions = allSuppliers
                 .Where(s => s.IsActive)
-                .Select(s => new SupplierOption(s.Id, $"{s.MaNCC} - {s.TenNCC}"))
+                .Select(s => new SupplierOption(s.Id, $"{s.SupplierCode} - {s.SupplierName}"))
                 .ToList();
-            _cboNhaCungCap.DisplayMember = nameof(SupplierOption.DisplayName);
-            _cboNhaCungCap.ValueMember = nameof(SupplierOption.Id);
-            _cboNhaCungCap.DataSource = activeSupplierOptions;
+            _cboSupplier.DisplayMember = nameof(SupplierOption.DisplayName);
+            _cboSupplier.ValueMember = nameof(SupplierOption.Id);
+            _cboSupplier.DataSource = activeSupplierOptions;
 
             IReadOnlyList<ThuocSummaryDto> allDrugs = _catalogService.SearchDrugs(includeInactive: true);
             var drugList = allDrugs
-                .Select(d => new DrugOption(d.ThuocId, d.MaThuoc, d.TenThuoc, $"{d.MaThuoc} - {d.TenThuoc} ({d.DonViTinh})"))
+                .Select(d => new DrugOption(d.DrugId, d.DrugCode, d.DrugName, $"{d.DrugCode} - {d.DrugName} ({d.Unit})"))
                 .ToList();
             _drugOptionsById = drugList.ToDictionary(d => d.Id);
 
             var activeDrugList = allDrugs
                 .Where(d => d.IsActive)
-                .Select(d => new DrugOption(d.ThuocId, d.MaThuoc, d.TenThuoc, $"{d.MaThuoc} - {d.TenThuoc} ({d.DonViTinh})"))
+                .Select(d => new DrugOption(d.DrugId, d.DrugCode, d.DrugName, $"{d.DrugCode} - {d.DrugName} ({d.Unit})"))
                 .ToList();
-            _cboThuoc.DisplayMember = nameof(DrugOption.DisplayName);
-            _cboThuoc.ValueMember = nameof(DrugOption.Id);
-            _cboThuoc.DataSource = activeDrugList;
+            _cboDrug.DisplayMember = nameof(DrugOption.DisplayName);
+            _cboDrug.ValueMember = nameof(DrugOption.Id);
+            _cboDrug.DataSource = activeDrugList;
         }
         catch (PharmacyDomainException ex)
         {
@@ -541,31 +541,31 @@ public sealed class frm_nv_PhieuNhapKho : Form
             IReadOnlyList<PhieuNhap> docs = _procurementService.GetImports(
                 fromDate: _dtpFilterFrom.Value.Date,
                 toDate: _dtpFilterTo.Value.Date.AddDays(1).AddSeconds(-1),
-                nhaCungCapId: supplierId,
-                trangThai: status);
+                supplierId: supplierId,
+                status: status);
 
             var rows = docs.Select(d => new ImportMasterRow(
                 Id: d.Id,
-                MaPhieuNhap: d.MaPhieuNhap,
-                NgayLap: d.NgayLap,
-                NhaCungCapId: d.NhaCungCapId,
-                TenNCC: _supplierNames.TryGetValue(d.NhaCungCapId, out string? name) ? name : $"NCC #{d.NhaCungCapId}",
-                SoDong: d.ChiTiet.Count,
-                TongTienNhap: d.CalculateTotalAmount(),
-                TrangThaiValue: d.TrangThai,
-                TrangThai: FormatDocumentStatus(d.TrangThai))).ToList();
+                ImportReceiptCode: d.ImportReceiptCode,
+                DocumentDate: d.DocumentDate,
+                SupplierId: d.SupplierId,
+                SupplierName: _supplierNames.TryGetValue(d.SupplierId, out string? name) ? name : $"NCC #{d.SupplierId}",
+                LineCount: d.Items.Count,
+                TotalImportAmount: d.CalculateTotalAmount(),
+                Status: d.Status,
+                StatusText: FormatDocumentStatus(d.Status))).ToList();
 
             _isBindingMaster = true;
             try
             {
-                _dgvPhieuNhap.DataSource = new BindingList<ImportMasterRow>(rows);
+                _dgvImportReceipts.DataSource = new BindingList<ImportMasterRow>(rows);
                 if (selectId.HasValue)
                 {
                     SelectMasterRowById(selectId.Value);
                 }
                 else
                 {
-                    _dgvPhieuNhap.ClearSelection();
+                    _dgvImportReceipts.ClearSelection();
                 }
             }
             finally
@@ -581,12 +581,12 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private void SelectMasterRowById(int id)
     {
-        foreach (DataGridViewRow gridRow in _dgvPhieuNhap.Rows)
+        foreach (DataGridViewRow gridRow in _dgvImportReceipts.Rows)
         {
             if (gridRow.DataBoundItem is ImportMasterRow row && row.Id == id)
             {
                 gridRow.Selected = true;
-                _dgvPhieuNhap.CurrentCell = gridRow.Cells[1];
+                _dgvImportReceipts.CurrentCell = gridRow.Cells[1];
                 return;
             }
         }
@@ -594,7 +594,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private void OnMasterSelectionChanged()
     {
-        if (_isBindingMaster || _dgvPhieuNhap.CurrentRow?.DataBoundItem is not ImportMasterRow row)
+        if (_isBindingMaster || _dgvImportReceipts.CurrentRow?.DataBoundItem is not ImportMasterRow row)
         {
             return;
         }
@@ -618,32 +618,32 @@ public sealed class frm_nv_PhieuNhapKho : Form
     private void BindDocumentToEditor(PhieuNhap doc)
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
-        _selectedPhieuNhapId = doc.Id;
-        _currentStatus = doc.TrangThai;
+        _selectedImportReceiptId = doc.Id;
+        _currentStatus = doc.Status;
 
-        _txtMaPhieuNhap.Text = doc.MaPhieuNhap;
-        _txtMaPhieuNhap.ReadOnly = true;
-        _dtpNgayLap.Value = doc.NgayLap;
-        _cboNhaCungCap.SelectedValue = doc.NhaCungCapId;
-        _txtGhiChu.Text = doc.GhiChu ?? string.Empty;
+        _txtImportReceiptCode.Text = doc.ImportReceiptCode;
+        _txtImportReceiptCode.ReadOnly = true;
+        _dtpDocumentDate.Value = doc.DocumentDate;
+        _cboSupplier.SelectedValue = doc.SupplierId;
+        _txtNotes.Text = doc.Notes ?? string.Empty;
 
         _workingLines.Clear();
-        foreach (ChiTietPhieuNhap line in doc.ChiTiet)
+        foreach (ChiTietPhieuNhap line in doc.Items)
         {
-            (string maThuoc, string tenThuoc) = _drugOptionsById.TryGetValue(line.ThuocId, out DrugOption? drug)
-                ? (drug.MaThuoc, drug.TenThuoc)
-                : ($"#{line.ThuocId}", $"Thuốc #{line.ThuocId}");
+            (string drugCode, string drugName) = _drugOptionsById.TryGetValue(line.DrugId, out DrugOption? drug)
+                ? (drug.DrugCode, drug.DrugName)
+                : ($"#{line.DrugId}", $"Thuốc #{line.DrugId}");
 
             _workingLines.Add(new ImportDetailRow(
-                ThuocId: line.ThuocId,
-                MaThuoc: maThuoc,
-                TenThuoc: tenThuoc,
-                SoLo: line.SoLo,
-                NgaySanXuat: line.NgaySanXuat,
-                HanSuDung: line.HanSuDung,
-                SoLuong: line.SoLuong,
-                DonGiaNhap: line.DonGiaNhap,
-                ThanhTien: line.ThanhTien));
+                DrugId: line.DrugId,
+                DrugCode: drugCode,
+                DrugName: drugName,
+                BatchNumber: line.BatchNumber,
+                ManufactureDate: line.ManufactureDate,
+                ExpiryDate: line.ExpiryDate,
+                Quantity: line.Quantity,
+                UnitImportPrice: line.UnitImportPrice,
+                LineTotal: line.LineTotal));
         }
 
         RefreshDetailGrid();
@@ -654,18 +654,18 @@ public sealed class frm_nv_PhieuNhapKho : Form
     private void StartNewDocument()
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
-        _selectedPhieuNhapId = null;
+        _selectedImportReceiptId = null;
         _currentStatus = DocumentStatus.Draft;
 
-        _txtMaPhieuNhap.Text = $"PN-{DateTime.Now:yyyyMMdd-HHmmss}";
-        _txtMaPhieuNhap.ReadOnly = false;
-        _dtpNgayLap.Value = DateTime.Today;
-        if (_cboNhaCungCap.Items.Count > 0)
+        _txtImportReceiptCode.Text = $"PN-{DateTime.Now:yyyyMMdd-HHmmss}";
+        _txtImportReceiptCode.ReadOnly = false;
+        _dtpDocumentDate.Value = DateTime.Today;
+        if (_cboSupplier.Items.Count > 0)
         {
-            _cboNhaCungCap.SelectedIndex = 0;
+            _cboSupplier.SelectedIndex = 0;
         }
 
-        _txtGhiChu.Text = string.Empty;
+        _txtNotes.Text = string.Empty;
         _workingLines.Clear();
         RefreshDetailGrid();
         ClearLineInputs();
@@ -674,18 +674,18 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private void OnDetailSelectionChanged()
     {
-        if (_isBindingDetails || _dgvChiTiet.CurrentRow?.DataBoundItem is not ImportDetailRow row)
+        if (_isBindingDetails || _dgvItems.CurrentRow?.DataBoundItem is not ImportDetailRow row)
         {
             return;
         }
 
-        _selectedDetailKey = (row.ThuocId, row.SoLo);
-        _cboThuoc.SelectedValue = row.ThuocId;
-        _txtSoLo.Text = row.SoLo;
-        _dtpNgaySanXuat.Value = row.NgaySanXuat;
-        _dtpHanSuDung.Value = row.HanSuDung;
-        _nudSoLuong.Value = Math.Clamp(row.SoLuong, (int)_nudSoLuong.Minimum, (int)_nudSoLuong.Maximum);
-        _txtDonGiaNhap.Text = UIFormatHelper.FormatCurrencyPlain(row.DonGiaNhap);
+        _selectedDetailKey = (row.DrugId, row.BatchNumber);
+        _cboDrug.SelectedValue = row.DrugId;
+        _txtBatchNumber.Text = row.BatchNumber;
+        _dtpManufactureDate.Value = row.ManufactureDate;
+        _dtpExpiryDate.Value = row.ExpiryDate;
+        _nudQuantity.Value = Math.Clamp(row.Quantity, (int)_nudQuantity.Minimum, (int)_nudQuantity.Maximum);
+        _txtUnitImportPrice.Text = UIFormatHelper.FormatCurrencyPlain(row.UnitImportPrice);
         UpdateStatusAndPermissions();
     }
 
@@ -697,10 +697,10 @@ public sealed class frm_nv_PhieuNhapKho : Form
         }
 
         bool duplicate = _workingLines.Any(x =>
-            x.ThuocId == newRow.ThuocId && string.Equals(x.SoLo, newRow.SoLo, StringComparison.OrdinalIgnoreCase));
+            x.DrugId == newRow.DrugId && string.Equals(x.BatchNumber, newRow.BatchNumber, StringComparison.OrdinalIgnoreCase));
         if (duplicate)
         {
-            _errorProvider.SetError(_txtSoLo, $"Thuốc và số lô '{newRow.SoLo}' đã tồn tại trong phiếu.");
+            _errorProvider.SetError(_txtBatchNumber, $"Thuốc và số lô '{newRow.BatchNumber}' đã tồn tại trong phiếu.");
             return;
         }
 
@@ -723,18 +723,18 @@ public sealed class frm_nv_PhieuNhapKho : Form
         }
 
         int targetIndex = _workingLines.FindIndex(x =>
-            x.ThuocId == _selectedDetailKey.Value.ThuocId
-            && string.Equals(x.SoLo, _selectedDetailKey.Value.SoLo, StringComparison.OrdinalIgnoreCase));
+            x.DrugId == _selectedDetailKey.Value.DrugId
+            && string.Equals(x.BatchNumber, _selectedDetailKey.Value.BatchNumber, StringComparison.OrdinalIgnoreCase));
         if (targetIndex < 0)
         {
             return;
         }
 
         bool duplicate = _workingLines.Where((_, idx) => idx != targetIndex).Any(x =>
-            x.ThuocId == updated.ThuocId && string.Equals(x.SoLo, updated.SoLo, StringComparison.OrdinalIgnoreCase));
+            x.DrugId == updated.DrugId && string.Equals(x.BatchNumber, updated.BatchNumber, StringComparison.OrdinalIgnoreCase));
         if (duplicate)
         {
-            _errorProvider.SetError(_txtSoLo, $"Số lô '{updated.SoLo}' bị trùng trên dòng khác.");
+            _errorProvider.SetError(_txtBatchNumber, $"Số lô '{updated.BatchNumber}' bị trùng trên dòng khác.");
             return;
         }
 
@@ -752,8 +752,8 @@ public sealed class frm_nv_PhieuNhapKho : Form
         }
 
         int removed = _workingLines.RemoveAll(x =>
-            x.ThuocId == _selectedDetailKey.Value.ThuocId
-            && string.Equals(x.SoLo, _selectedDetailKey.Value.SoLo, StringComparison.OrdinalIgnoreCase));
+            x.DrugId == _selectedDetailKey.Value.DrugId
+            && string.Equals(x.BatchNumber, _selectedDetailKey.Value.BatchNumber, StringComparison.OrdinalIgnoreCase));
 
         if (removed > 0)
         {
@@ -765,20 +765,20 @@ public sealed class frm_nv_PhieuNhapKho : Form
     private void ClearLineInputs()
     {
         _selectedDetailKey = null;
-        if (_cboThuoc.Items.Count > 0)
+        if (_cboDrug.Items.Count > 0)
         {
-            _cboThuoc.SelectedIndex = 0;
+            _cboDrug.SelectedIndex = 0;
         }
 
-        _txtSoLo.Text = string.Empty;
-        _dtpNgaySanXuat.Value = DateTime.Today.AddMonths(-2);
-        _dtpHanSuDung.Value = DateTime.Today.AddYears(1);
-        _nudSoLuong.Value = 10;
-        _txtDonGiaNhap.Text = string.Empty;
-        _errorProvider.SetError(_txtSoLo, string.Empty);
-        _errorProvider.SetError(_dtpHanSuDung, string.Empty);
-        _errorProvider.SetError(_nudSoLuong, string.Empty);
-        _errorProvider.SetError(_txtDonGiaNhap, string.Empty);
+        _txtBatchNumber.Text = string.Empty;
+        _dtpManufactureDate.Value = DateTime.Today.AddMonths(-2);
+        _dtpExpiryDate.Value = DateTime.Today.AddYears(1);
+        _nudQuantity.Value = 10;
+        _txtUnitImportPrice.Text = string.Empty;
+        _errorProvider.SetError(_txtBatchNumber, string.Empty);
+        _errorProvider.SetError(_dtpExpiryDate, string.Empty);
+        _errorProvider.SetError(_nudQuantity, string.Empty);
+        _errorProvider.SetError(_txtUnitImportPrice, string.Empty);
         UpdateStatusAndPermissions();
     }
 
@@ -787,36 +787,36 @@ public sealed class frm_nv_PhieuNhapKho : Form
         row = null;
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        bool valid = FormValidationHelper.RequireComboSelected(_errorProvider, _cboThuoc, "thuốc")
-            & FormValidationHelper.RequireNotEmpty(_errorProvider, _txtSoLo, "Số lô")
-            & FormValidationHelper.RequirePositiveInt(_errorProvider, _nudSoLuong, "Số lượng nhập", out int soLuong)
-            & FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtDonGiaNhap, "Đơn giá nhập", out decimal donGia);
+        bool valid = FormValidationHelper.RequireComboSelected(_errorProvider, _cboDrug, "thuốc")
+            & FormValidationHelper.RequireNotEmpty(_errorProvider, _txtBatchNumber, "Số lô")
+            & FormValidationHelper.RequirePositiveInt(_errorProvider, _nudQuantity, "Số lượng nhập", out int quantity)
+            & FormValidationHelper.RequirePositiveDecimal(_errorProvider, _txtUnitImportPrice, "Đơn giá nhập", out decimal unitImportPrice);
 
-        DateTime nsx = _dtpNgaySanXuat.Value.Date;
-        DateTime hsd = _dtpHanSuDung.Value.Date;
-        DateTime ngayNhap = _dtpNgayLap.Value.Date;
+        DateTime manufactureDate = _dtpManufactureDate.Value.Date;
+        DateTime expiryDate = _dtpExpiryDate.Value.Date;
+        DateTime importDate = _dtpDocumentDate.Value.Date;
 
-        if (hsd <= nsx)
+        if (expiryDate <= manufactureDate)
         {
-            _errorProvider.SetError(_dtpHanSuDung, "Hạn sử dụng phải lớn hơn ngày sản xuất (BR01).");
+            _errorProvider.SetError(_dtpExpiryDate, "Hạn sử dụng phải lớn hơn ngày sản xuất (BR01).");
             valid = false;
         }
-        else if (hsd <= ngayNhap.AddDays(ChiTietPhieuNhap.MinimumImportShelfLifeDays))
+        else if (expiryDate <= importDate.AddDays(ChiTietPhieuNhap.MinimumImportShelfLifeDays))
         {
             _errorProvider.SetError(
-                _dtpHanSuDung,
+                _dtpExpiryDate,
                 $"Hạn sử dụng phải lớn hơn ngày nhập tối thiểu {ChiTietPhieuNhap.MinimumImportShelfLifeDays} ngày (BR01).");
             valid = false;
         }
 
-        if (!valid || _cboThuoc.SelectedValue is not int thuocId || !_drugOptionsById.TryGetValue(thuocId, out DrugOption? drug))
+        if (!valid || _cboDrug.SelectedValue is not int drugId || !_drugOptionsById.TryGetValue(drugId, out DrugOption? drug))
         {
             return false;
         }
 
-        string soLo = _txtSoLo.Text.Trim();
-        decimal thanhTien = soLuong * donGia;
-        row = new ImportDetailRow(thuocId, drug.MaThuoc, drug.TenThuoc, soLo, nsx, hsd, soLuong, donGia, thanhTien);
+        string batchNumber = _txtBatchNumber.Text.Trim();
+        decimal lineTotal = quantity * unitImportPrice;
+        row = new ImportDetailRow(drugId, drug.DrugCode, drug.DrugName, batchNumber, manufactureDate, expiryDate, quantity, unitImportPrice, lineTotal);
         return true;
     }
 
@@ -825,8 +825,8 @@ public sealed class frm_nv_PhieuNhapKho : Form
         _isBindingDetails = true;
         try
         {
-            _dgvChiTiet.DataSource = new BindingList<ImportDetailRow>([.. _workingLines]);
-            _dgvChiTiet.ClearSelection();
+            _dgvItems.DataSource = new BindingList<ImportDetailRow>([.. _workingLines]);
+            _dgvItems.ClearSelection();
         }
         finally
         {
@@ -836,10 +836,10 @@ public sealed class frm_nv_PhieuNhapKho : Form
         decimal totalAmount = 0m;
         foreach (ImportDetailRow item in _workingLines)
         {
-            totalAmount += item.ThanhTien;
+            totalAmount += item.LineTotal;
         }
 
-        _lblTongTien.Text = UIFormatHelper.FormatCurrency(totalAmount);
+        _lblTotalAmount.Text = UIFormatHelper.FormatCurrency(totalAmount);
     }
 
     private void SaveDraft()
@@ -849,17 +849,17 @@ public sealed class frm_nv_PhieuNhapKho : Form
             return;
         }
 
-        LoadImportGrid(_selectedPhieuNhapId);
+        LoadImportGrid(_selectedImportReceiptId);
     }
 
     private bool TryPersistDraft(bool showSuccessMessage)
     {
         FormValidationHelper.ClearErrors(_errorProvider, this);
 
-        bool validHeader = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaPhieuNhap, "Mã phiếu nhập")
-            & FormValidationHelper.RequireComboSelected(_errorProvider, _cboNhaCungCap, "nhà cung cấp");
+        bool validHeader = FormValidationHelper.RequireNotEmpty(_errorProvider, _txtImportReceiptCode, "Mã phiếu nhập")
+            & FormValidationHelper.RequireComboSelected(_errorProvider, _cboSupplier, "nhà cung cấp");
 
-        if (!validHeader || _cboNhaCungCap.SelectedValue is not int supplierId)
+        if (!validHeader || _cboSupplier.SelectedValue is not int supplierId)
         {
             return false;
         }
@@ -874,28 +874,28 @@ public sealed class frm_nv_PhieuNhapKho : Form
         {
             int userId = RoleGuard.RequireAuthenticatedUserId(_userContext);
             var doc = new PhieuNhap(
-                maPhieuNhap: _txtMaPhieuNhap.Text,
-                ngayLap: _dtpNgayLap.Value.Date,
-                nhaCungCapId: supplierId,
-                nguoiLapId: userId,
-                trangThai: DocumentStatus.Draft,
-                ghiChu: _txtGhiChu.Text,
-                id: _selectedPhieuNhapId ?? 0);
+                importReceiptCode: _txtImportReceiptCode.Text,
+                documentDate: _dtpDocumentDate.Value.Date,
+                supplierId: supplierId,
+                createdByUserId: userId,
+                status: DocumentStatus.Draft,
+                notes: _txtNotes.Text,
+                id: _selectedImportReceiptId ?? 0);
 
             foreach (ImportDetailRow line in _workingLines)
             {
-                doc.AddLineItem(line.ThuocId, line.SoLo, line.NgaySanXuat, line.HanSuDung, line.SoLuong, line.DonGiaNhap);
+                doc.AddLineItem(line.DrugId, line.BatchNumber, line.ManufactureDate, line.ExpiryDate, line.Quantity, line.UnitImportPrice);
             }
 
-            if (_selectedPhieuNhapId is null)
+            if (_selectedImportReceiptId is null)
             {
                 int newId = _procurementService.CreateDraft(doc);
-                _selectedPhieuNhapId = newId;
+                _selectedImportReceiptId = newId;
                 _currentStatus = DocumentStatus.Draft;
-                _txtMaPhieuNhap.ReadOnly = true;
+                _txtImportReceiptCode.ReadOnly = true;
                 if (showSuccessMessage)
                 {
-                    MessageBox.Show($"Đã lưu phiếu nhập nháp '{doc.MaPhieuNhap}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show($"Đã lưu phiếu nhập nháp '{doc.ImportReceiptCode}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             else
@@ -903,7 +903,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
                 _procurementService.UpdateDraft(doc);
                 if (showSuccessMessage)
                 {
-                    MessageBox.Show($"Đã cập nhật phiếu nhập nháp '{doc.MaPhieuNhap}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show($"Đã cập nhật phiếu nhập nháp '{doc.ImportReceiptCode}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
 
@@ -920,7 +920,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private void ApproveImport()
     {
-        if (_selectedPhieuNhapId is null || _currentStatus == DocumentStatus.Draft)
+        if (_selectedImportReceiptId is null || _currentStatus == DocumentStatus.Draft)
         {
             if (!TryPersistDraft(showSuccessMessage: false))
             {
@@ -928,13 +928,13 @@ public sealed class frm_nv_PhieuNhapKho : Form
             }
         }
 
-        if (_selectedPhieuNhapId is null)
+        if (_selectedImportReceiptId is null)
         {
             return;
         }
 
         DialogResult confirm = MessageBox.Show(
-            $"Xác nhận duyệt nhập kho phiếu '{_txtMaPhieuNhap.Text}'? Hệ thống sẽ sinh lô FEFO và tăng công nợ nhà cung cấp.",
+            $"Xác nhận duyệt nhập kho phiếu '{_txtImportReceiptCode.Text}'? Hệ thống sẽ sinh lô FEFO và tăng công nợ nhà cung cấp.",
             "Xác nhận duyệt nhập kho",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
@@ -946,15 +946,15 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
         try
         {
-            IReadOnlyList<LoThuoc> batches = _procurementService.ApproveImport(_selectedPhieuNhapId.Value);
+            IReadOnlyList<LoThuoc> batches = _procurementService.ApproveImport(_selectedImportReceiptId.Value);
             MessageBox.Show(
-                $"Duyệt phiếu '{_txtMaPhieuNhap.Text}' thành công. Đã tạo {batches.Count} lô thuốc khả dụng.",
+                $"Duyệt phiếu '{_txtImportReceiptCode.Text}' thành công. Đã tạo {batches.Count} lô thuốc khả dụng.",
                 "Duyệt nhập kho",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
 
-            LoadImportGrid(_selectedPhieuNhapId);
-            PhieuNhap? refreshed = _procurementService.GetImportById(_selectedPhieuNhapId.Value);
+            LoadImportGrid(_selectedImportReceiptId);
+            PhieuNhap? refreshed = _procurementService.GetImportById(_selectedImportReceiptId.Value);
             if (refreshed is not null)
             {
                 BindDocumentToEditor(refreshed);
@@ -969,13 +969,13 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private void CancelSelectedImport()
     {
-        if (_selectedPhieuNhapId is null)
+        if (_selectedImportReceiptId is null)
         {
             return;
         }
 
         DialogResult confirm = MessageBox.Show(
-            $"Xác nhận hủy phiếu nhập '{_txtMaPhieuNhap.Text}'?",
+            $"Xác nhận hủy phiếu nhập '{_txtImportReceiptCode.Text}'?",
             "Xác nhận hủy phiếu",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);
@@ -987,11 +987,11 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
         try
         {
-            _procurementService.CancelImport(_selectedPhieuNhapId.Value, _txtGhiChu.Text);
-            MessageBox.Show($"Đã hủy phiếu nhập '{_txtMaPhieuNhap.Text}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _procurementService.CancelImport(_selectedImportReceiptId.Value, _txtNotes.Text);
+            MessageBox.Show($"Đã hủy phiếu nhập '{_txtImportReceiptCode.Text}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-            LoadImportGrid(_selectedPhieuNhapId);
-            PhieuNhap? refreshed = _procurementService.GetImportById(_selectedPhieuNhapId.Value);
+            LoadImportGrid(_selectedImportReceiptId);
+            PhieuNhap? refreshed = _procurementService.GetImportById(_selectedImportReceiptId.Value);
             if (refreshed is not null)
             {
                 BindDocumentToEditor(refreshed);
@@ -1006,8 +1006,8 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private void UpdateStatusAndPermissions()
     {
-        _lblTrangThai.Text = FormatDocumentStatus(_currentStatus);
-        _lblTrangThai.ForeColor = _currentStatus switch
+        _lblStatus.Text = FormatDocumentStatus(_currentStatus);
+        _lblStatus.ForeColor = _currentStatus switch
         {
             DocumentStatus.Completed => UITheme.Success,
             DocumentStatus.Cancelled => UITheme.Danger,
@@ -1018,17 +1018,17 @@ public sealed class frm_nv_PhieuNhapKho : Form
         bool isDraft = _currentStatus == DocumentStatus.Draft;
         bool editableDraft = canWrite && isDraft;
 
-        _txtMaPhieuNhap.ReadOnly = !editableDraft || _selectedPhieuNhapId.HasValue;
-        _dtpNgayLap.Enabled = editableDraft;
-        _cboNhaCungCap.Enabled = editableDraft;
-        _txtGhiChu.ReadOnly = !editableDraft;
+        _txtImportReceiptCode.ReadOnly = !editableDraft || _selectedImportReceiptId.HasValue;
+        _dtpDocumentDate.Enabled = editableDraft;
+        _cboSupplier.Enabled = editableDraft;
+        _txtNotes.ReadOnly = !editableDraft;
 
-        _cboThuoc.Enabled = editableDraft;
-        _txtSoLo.ReadOnly = !editableDraft;
-        _dtpNgaySanXuat.Enabled = editableDraft;
-        _dtpHanSuDung.Enabled = editableDraft;
-        _nudSoLuong.Enabled = editableDraft;
-        _txtDonGiaNhap.ReadOnly = !editableDraft;
+        _cboDrug.Enabled = editableDraft;
+        _txtBatchNumber.ReadOnly = !editableDraft;
+        _dtpManufactureDate.Enabled = editableDraft;
+        _dtpExpiryDate.Enabled = editableDraft;
+        _nudQuantity.Enabled = editableDraft;
+        _txtUnitImportPrice.ReadOnly = !editableDraft;
 
         _btnAddLine.Enabled = editableDraft;
         _btnUpdateLine.Enabled = editableDraft && _selectedDetailKey is not null;
@@ -1038,26 +1038,26 @@ public sealed class frm_nv_PhieuNhapKho : Form
         _btnNewDocument.Enabled = canWrite;
         _btnSaveDraft.Enabled = editableDraft;
         _btnApprove.Enabled = editableDraft;
-        _btnCancel.Enabled = canWrite && _selectedPhieuNhapId.HasValue && _currentStatus != DocumentStatus.Cancelled;
+        _btnCancel.Enabled = canWrite && _selectedImportReceiptId.HasValue && _currentStatus != DocumentStatus.Cancelled;
     }
 
     private void OnMasterCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
     {
-        if (e.RowIndex < 0 || e.RowIndex >= _dgvPhieuNhap.Rows.Count)
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvImportReceipts.Rows.Count)
         {
             return;
         }
 
-        if (_dgvPhieuNhap.Rows[e.RowIndex].DataBoundItem is not ImportMasterRow row || e.CellStyle is null)
+        if (_dgvImportReceipts.Rows[e.RowIndex].DataBoundItem is not ImportMasterRow row || e.CellStyle is null)
         {
             return;
         }
 
-        if (row.TrangThaiValue == DocumentStatus.Cancelled)
+        if (row.Status == DocumentStatus.Cancelled)
         {
             e.CellStyle.ForeColor = UITheme.TextMuted;
         }
-        else if (row.TrangThaiValue == DocumentStatus.Draft)
+        else if (row.Status == DocumentStatus.Draft)
         {
             e.CellStyle.BackColor = UITheme.LowStockRowBackground;
         }

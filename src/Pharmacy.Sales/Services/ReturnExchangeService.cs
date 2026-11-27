@@ -10,18 +10,18 @@ using Pharmacy.Shared.Security;
 namespace Pharmacy.Sales.Services;
 
 public sealed record ReturnExchangeItemRequest(
-    int ThuocId,
-    int LoThuocId,
-    int SoLuongTra,
-    bool CoHoanKho = true);
+    int DrugId,
+    int BatchId,
+    int ReturnedQuantity,
+    bool RestockToInventory = true);
 
 public sealed record CreateReturnExchangeRequest(
-    string MaPhieuDoiTra,
-    int HoaDonGocId,
-    ReturnExchangeType LoaiGiaoDich,
-    string LyDo,
+    string ReturnDocumentCode,
+    int OriginalInvoiceId,
+    ReturnExchangeType TransactionType,
+    string Reason,
     IReadOnlyList<ReturnExchangeItemRequest> Items,
-    string? GhiChu = null,
+    string? Notes = null,
     DateTime? ReturnDate = null);
 
 public sealed record ReturnExchangeResult(
@@ -30,12 +30,12 @@ public sealed record ReturnExchangeResult(
     int RestoredBatchCount);
 
 public sealed record ReturnableInvoiceLineDto(
-    int ThuocId,
-    int LoThuocId,
-    int SoLuongMua,
-    int SoLuongDaTra,
-    int SoLuongConDuocTra,
-    decimal DonGiaBanLichSu);
+    int DrugId,
+    int BatchId,
+    int PurchasedQuantity,
+    int AlreadyReturnedQuantity,
+    int RemainingReturnableQuantity,
+    decimal HistoricalUnitPrice);
 
 /// <summary>
 /// Dịch vụ Quản lý Đổi Trả Thuốc liên phân hệ TV2 ↔ TV1 (BFD 4.3, BR15).
@@ -45,8 +45,8 @@ public sealed record ReturnableInvoiceLineDto(
 public sealed class ReturnExchangeService
 {
     private readonly IPhieuDoiTraRepository _returnRepo;
-    private readonly IHoaDonRepository _hoaDonRepo;
-    private readonly IKhachHangRepository _khachHangRepo;
+    private readonly IHoaDonRepository _invoiceRepo;
+    private readonly IKhachHangRepository _customerRepo;
     private readonly IInventoryService _inventoryService;
     private readonly IUnitOfWork _uow;
     private readonly IPharmacyEventBus _eventBus;
@@ -54,48 +54,48 @@ public sealed class ReturnExchangeService
 
     public ReturnExchangeService(
         IPhieuDoiTraRepository returnRepo,
-        IHoaDonRepository hoaDonRepo,
-        IKhachHangRepository khachHangRepo,
+        IHoaDonRepository invoiceRepo,
+        IKhachHangRepository customerRepo,
         IInventoryService inventoryService,
         IUnitOfWork uow,
         IPharmacyEventBus eventBus,
         ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(returnRepo);
-        ArgumentNullException.ThrowIfNull(hoaDonRepo);
-        ArgumentNullException.ThrowIfNull(khachHangRepo);
+        ArgumentNullException.ThrowIfNull(invoiceRepo);
+        ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(inventoryService);
         ArgumentNullException.ThrowIfNull(uow);
         ArgumentNullException.ThrowIfNull(eventBus);
         ArgumentNullException.ThrowIfNull(userContext);
 
         _returnRepo = returnRepo;
-        _hoaDonRepo = hoaDonRepo;
-        _khachHangRepo = khachHangRepo;
+        _invoiceRepo = invoiceRepo;
+        _customerRepo = customerRepo;
         _inventoryService = inventoryService;
         _uow = uow;
         _eventBus = eventBus;
         _userContext = userContext;
     }
 
-    public PhieuDoiTra? GetById(int phieuDoiTraId)
+    public PhieuDoiTra? GetById(int returnDocumentId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        if (phieuDoiTraId <= 0)
+        if (returnDocumentId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu đổi trả phải lớn hơn 0.");
         }
 
-        return _returnRepo.GetById(phieuDoiTraId);
+        return _returnRepo.GetById(returnDocumentId);
     }
 
     public IReadOnlyList<PhieuDoiTra> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? hoaDonGocId = null,
-        ReturnExchangeType? loaiGiaoDich = null,
-        DocumentStatus? trangThai = null,
+        int? originalInvoiceId = null,
+        ReturnExchangeType? transactionType = null,
+        DocumentStatus? status = null,
         string? keyword = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
@@ -105,44 +105,44 @@ public sealed class ReturnExchangeService
             throw new ValidationDomainException("Từ ngày lọc phiếu đổi trả không được lớn hơn đến ngày.");
         }
 
-        return _returnRepo.Search(fromDate, toDate, hoaDonGocId, loaiGiaoDich, trangThai, keyword);
+        return _returnRepo.Search(fromDate, toDate, originalInvoiceId, transactionType, status, keyword);
     }
 
     /// <summary>
     /// Nạp danh sách các dòng thuốc trên hóa đơn gốc kèm SL đã trả trước đó và SL tối đa còn được phép trả (BR15).
     /// </summary>
-    public IReadOnlyList<ReturnableInvoiceLineDto> GetReturnableLinesForInvoice(int hoaDonGocId)
+    public IReadOnlyList<ReturnableInvoiceLineDto> GetReturnableLinesForInvoice(int originalInvoiceId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        if (hoaDonGocId <= 0)
+        if (originalInvoiceId <= 0)
         {
             throw new ValidationDomainException("Mã hóa đơn gốc phải lớn hơn 0.");
         }
 
-        HoaDon invoice = _hoaDonRepo.GetById(hoaDonGocId)
-            ?? throw new BusinessRuleException($"Không tìm thấy hóa đơn gốc #{hoaDonGocId}.");
+        HoaDon invoice = _invoiceRepo.GetById(originalInvoiceId)
+            ?? throw new BusinessRuleException($"Không tìm thấy hóa đơn gốc #{originalInvoiceId}.");
 
-        if (invoice.TrangThai != DocumentStatus.Completed)
+        if (invoice.Status != DocumentStatus.Completed)
         {
             throw new BusinessRuleException(
-                $"Chỉ được lập đổi trả cho hóa đơn đang ở trạng thái Completed (hóa đơn {invoice.MaHoaDon} đang {invoice.TrangThai}) (BR15).");
+                $"Chỉ được lập đổi trả cho hóa đơn đang ở trạng thái Completed (hóa đơn {invoice.InvoiceCode} đang {invoice.Status}) (BR15).");
         }
 
-        IReadOnlyDictionary<int, int> returnedByBatch = _returnRepo.GetReturnedQuantitiesByInvoiceId(hoaDonGocId);
+        IReadOnlyDictionary<int, int> returnedByBatch = _returnRepo.GetReturnedQuantitiesByInvoiceId(originalInvoiceId);
 
-        var lines = new List<ReturnableInvoiceLineDto>(invoice.ChiTiet.Count);
-        foreach (ChiTietHoaDon line in invoice.ChiTiet)
+        var lines = new List<ReturnableInvoiceLineDto>(invoice.Items.Count);
+        foreach (ChiTietHoaDon line in invoice.Items)
         {
-            int alreadyReturned = returnedByBatch.GetValueOrDefault(line.LoThuocId, 0);
-            int remaining = Math.Max(0, line.SoLuong - alreadyReturned);
+            int alreadyReturned = returnedByBatch.GetValueOrDefault(line.BatchId, 0);
+            int remaining = Math.Max(0, line.Quantity - alreadyReturned);
             lines.Add(new ReturnableInvoiceLineDto(
-                ThuocId: line.ThuocId,
-                LoThuocId: line.LoThuocId,
-                SoLuongMua: line.SoLuong,
-                SoLuongDaTra: alreadyReturned,
-                SoLuongConDuocTra: remaining,
-                DonGiaBanLichSu: line.DonGiaBanLichSu));
+                DrugId: line.DrugId,
+                BatchId: line.BatchId,
+                PurchasedQuantity: line.Quantity,
+                AlreadyReturnedQuantity: alreadyReturned,
+                RemainingReturnableQuantity: remaining,
+                HistoricalUnitPrice: line.HistoricalUnitPrice));
         }
 
         return lines.AsReadOnly();
@@ -152,7 +152,7 @@ public sealed class ReturnExchangeService
     /// Lập và hoàn tất phiếu đổi trả trong 1 ACID Transaction xuyên phân hệ (BR15):
     /// RBAC (Admin/Pharmacist) → Kiểm tra hóa đơn Completed &amp; hạn &lt;= 7 ngày →
     /// Kiểm tra tổng SL trả cộng dồn &lt;= SL đã mua → BeginTransaction → Insert PhieuDoiTra + ChiTietDoiTra →
-    /// Nếu CoHoanKho = true gọi IInventoryService.RestoreBatchStock (TV1) → Trừ điểm KH → Commit → Publish Events.
+    /// Nếu RestockToInventory = true gọi IInventoryService.RestoreBatchStock (TV1) → Trừ điểm KH → Commit → Publish Events.
     /// </summary>
     public ReturnExchangeResult CreateAndCompleteReturn(CreateReturnExchangeRequest request)
     {
@@ -161,7 +161,7 @@ public sealed class ReturnExchangeService
 
         ArgumentNullException.ThrowIfNull(request);
 
-        if (string.IsNullOrWhiteSpace(request.MaPhieuDoiTra))
+        if (string.IsNullOrWhiteSpace(request.ReturnDocumentCode))
         {
             throw new ValidationDomainException("Mã phiếu đổi trả không được để trống.");
         }
@@ -171,72 +171,72 @@ public sealed class ReturnExchangeService
             throw new ValidationDomainException("Phiếu đổi trả phải có ít nhất một dòng thuốc cần đổi trả.");
         }
 
-        if (_returnRepo.GetByCode(request.MaPhieuDoiTra.Trim()) is not null)
+        if (_returnRepo.GetByCode(request.ReturnDocumentCode.Trim()) is not null)
         {
-            throw new BusinessRuleException($"Mã phiếu đổi trả '{request.MaPhieuDoiTra.Trim()}' đã tồn tại.");
+            throw new BusinessRuleException($"Mã phiếu đổi trả '{request.ReturnDocumentCode.Trim()}' đã tồn tại.");
         }
 
-        HoaDon originalInvoice = _hoaDonRepo.GetById(request.HoaDonGocId)
-            ?? throw new BusinessRuleException($"Không tìm thấy hóa đơn gốc #{request.HoaDonGocId} (BR15).");
+        HoaDon originalInvoice = _invoiceRepo.GetById(request.OriginalInvoiceId)
+            ?? throw new BusinessRuleException($"Không tìm thấy hóa đơn gốc #{request.OriginalInvoiceId} (BR15).");
 
-        if (originalInvoice.TrangThai != DocumentStatus.Completed)
+        if (originalInvoice.Status != DocumentStatus.Completed)
         {
             throw new BusinessRuleException(
-                $"Chỉ cho phép đổi trả hóa đơn ở trạng thái Completed (hóa đơn {originalInvoice.MaHoaDon} đang {originalInvoice.TrangThai}) (BR15).");
+                $"Chỉ cho phép đổi trả hóa đơn ở trạng thái Completed (hóa đơn {originalInvoice.InvoiceCode} đang {originalInvoice.Status}) (BR15).");
         }
 
         DateTime returnDate = request.ReturnDate ?? DateTime.Now;
         var returnDoc = new PhieuDoiTra(
-            maPhieuDoiTra: request.MaPhieuDoiTra,
-            hoaDonGocId: originalInvoice.Id,
-            ngayLap: returnDate,
-            nguoiLapId: actorUserId,
-            loaiGiaoDich: request.LoaiGiaoDich,
-            lyDo: request.LyDo,
-            khachHangId: originalInvoice.KhachHangId,
-            ghiChu: request.GhiChu,
+            returnDocumentCode: request.ReturnDocumentCode,
+            originalInvoiceId: originalInvoice.Id,
+            documentDate: returnDate,
+            createdByUserId: actorUserId,
+            transactionType: request.TransactionType,
+            reason: request.Reason,
+            customerId: originalInvoice.CustomerId,
+            notes: request.Notes,
             createdAt: returnDate);
 
         // BR15: Kiểm tra hạn đổi trả <= 7 ngày kể từ ngày lập hóa đơn gốc
-        returnDoc.EnsureWithinReturnWindow(originalInvoice.NgayLap);
+        returnDoc.EnsureWithinReturnWindow(originalInvoice.DocumentDate);
 
         IReadOnlyDictionary<int, int> alreadyReturnedByBatch = _returnRepo.GetReturnedQuantitiesByInvoiceId(originalInvoice.Id);
-        Dictionary<int, ChiTietHoaDon> originalLinesByBatch = originalInvoice.ChiTiet.ToDictionary(x => x.LoThuocId);
+        Dictionary<int, ChiTietHoaDon> originalLinesByBatch = originalInvoice.Items.ToDictionary(x => x.BatchId);
 
         var restoreRequests = new List<BatchRestoreRequest>();
         foreach (ReturnExchangeItemRequest item in request.Items)
         {
-            if (item.SoLuongTra <= 0)
+            if (item.ReturnedQuantity <= 0)
             {
                 throw new ValidationDomainException("Số lượng đổi trả của từng dòng phải lớn hơn 0.");
             }
 
-            if (!originalLinesByBatch.TryGetValue(item.LoThuocId, out ChiTietHoaDon? origLine)
-                || origLine.ThuocId != item.ThuocId)
+            if (!originalLinesByBatch.TryGetValue(item.BatchId, out ChiTietHoaDon? origLine)
+                || origLine.DrugId != item.DrugId)
             {
                 throw new BusinessRuleException(
-                    $"Lô thuốc #{item.LoThuocId} (Thuốc #{item.ThuocId}) không tồn tại trên hóa đơn gốc {originalInvoice.MaHoaDon} (BR15).");
+                    $"Lô thuốc #{item.BatchId} (Thuốc #{item.DrugId}) không tồn tại trên hóa đơn gốc {originalInvoice.InvoiceCode} (BR15).");
             }
 
-            int alreadyReturned = alreadyReturnedByBatch.GetValueOrDefault(item.LoThuocId, 0);
-            int remainingQty = origLine.SoLuong - alreadyReturned;
-            if (item.SoLuongTra > remainingQty)
+            int alreadyReturned = alreadyReturnedByBatch.GetValueOrDefault(item.BatchId, 0);
+            int remainingQty = origLine.Quantity - alreadyReturned;
+            if (item.ReturnedQuantity > remainingQty)
             {
                 throw new BusinessRuleException(
-                    $"Số lượng đổi trả ({item.SoLuongTra}) cho lô #{item.LoThuocId} vượt quá số lượng còn được phép trả ({remainingQty}, đã mua {origLine.SoLuong}, đã trả trước đó {alreadyReturned}) (BR15).");
+                    $"Số lượng đổi trả ({item.ReturnedQuantity}) cho lô #{item.BatchId} vượt quá số lượng còn được phép trả ({remainingQty}, đã mua {origLine.Quantity}, đã trả trước đó {alreadyReturned}) (BR15).");
             }
 
             returnDoc.AddLineItem(
-                thuocId: origLine.ThuocId,
-                loThuocId: origLine.LoThuocId,
-                soLuongTra: item.SoLuongTra,
-                donGiaHoanLichSu: origLine.DonGiaBanLichSu,
-                coHoanKho: item.CoHoanKho,
+                drugId: origLine.DrugId,
+                batchId: origLine.BatchId,
+                returnedQuantity: item.ReturnedQuantity,
+                historicalRefundUnitPrice: origLine.HistoricalUnitPrice,
+                restockToInventory: item.RestockToInventory,
                 now: returnDate);
 
-            if (item.CoHoanKho)
+            if (item.RestockToInventory)
             {
-                restoreRequests.Add(new BatchRestoreRequest(origLine.LoThuocId, item.SoLuongTra));
+                restoreRequests.Add(new BatchRestoreRequest(origLine.BatchId, item.ReturnedQuantity));
             }
         }
 
@@ -250,27 +250,27 @@ public sealed class ReturnExchangeService
             returnDoc.Complete(returnDate);
             _returnRepo.Insert(returnDoc, _uow);
 
-            // Gọi TV1 hoàn tồn kho đúng từng LoThuocId nếu có dòng CoHoanKho = true
+            // Gọi TV1 hoàn tồn kho đúng từng BatchId nếu có dòng RestockToInventory = true
             if (restoreRequests.Count > 0)
             {
                 _inventoryService.RestoreBatchStock(restoreRequests.AsReadOnly(), _uow);
             }
 
             // Trừ điểm tích lũy khách hàng tương ứng với số tiền hoàn trả (BR10 + BR15)
-            if (originalInvoice.KhachHangId.HasValue && returnDoc.TongTienHoan > 0m)
+            if (originalInvoice.CustomerId.HasValue && returnDoc.TotalRefundAmount > 0m)
             {
-                KhachHang? customer = _khachHangRepo.GetById(originalInvoice.KhachHangId.Value, _uow);
+                KhachHang? customer = _customerRepo.GetById(originalInvoice.CustomerId.Value, _uow);
                 if (customer is not null)
                 {
-                    int pointsToDeduct = KhachHang.CalculatePointsFromAmount(returnDoc.TongTienHoan);
+                    int pointsToDeduct = KhachHang.CalculatePointsFromAmount(returnDoc.TotalRefundAmount);
                     if (pointsToDeduct > 0)
                     {
-                        previousTier = customer.HangThanhVien;
+                        previousTier = customer.MemberTier;
                         pointsDeducted = customer.DeductPoints(pointsToDeduct, returnDate);
-                        _khachHangRepo.UpdateLoyalty(
+                        _customerRepo.UpdateLoyalty(
                             customer.Id,
-                            customer.DiemTichLuy,
-                            customer.HangThanhVien,
+                            customer.LoyaltyPoints,
+                            customer.MemberTier,
                             returnDate,
                             _uow);
                         updatedCustomer = customer;
@@ -288,23 +288,23 @@ public sealed class ReturnExchangeService
 
         // Chỉ publish sự kiện sau khi ACID Transaction đã Commit thành công
         _eventBus.Publish(new ReturnExchangeCompletedEvent(
-            PhieuDoiTraId: returnDoc.Id,
-            MaPhieuDoiTra: returnDoc.MaPhieuDoiTra,
-            HoaDonGocId: returnDoc.HoaDonGocId,
-            KhachHangId: returnDoc.KhachHangId,
-            TongTienHoan: returnDoc.TongTienHoan,
+            ReturnDocumentId: returnDoc.Id,
+            ReturnDocumentCode: returnDoc.ReturnDocumentCode,
+            OriginalInvoiceId: returnDoc.OriginalInvoiceId,
+            CustomerId: returnDoc.CustomerId,
+            TotalRefundAmount: returnDoc.TotalRefundAmount,
             HasRestoredStock: restoreRequests.Count > 0,
             CompletedAt: returnDate));
 
-        if (updatedCustomer is not null && previousTier.HasValue && previousTier.Value != updatedCustomer.HangThanhVien)
+        if (updatedCustomer is not null && previousTier.HasValue && previousTier.Value != updatedCustomer.MemberTier)
         {
             _eventBus.Publish(new CustomerTierChangedEvent(
-                KhachHangId: updatedCustomer.Id,
-                MaKhachHang: updatedCustomer.MaKhachHang,
-                HoTen: updatedCustomer.HoTen,
+                CustomerId: updatedCustomer.Id,
+                CustomerCode: updatedCustomer.CustomerCode,
+                FullName: updatedCustomer.FullName,
                 PreviousTier: previousTier.Value,
-                NewTier: updatedCustomer.HangThanhVien,
-                CurrentPoints: updatedCustomer.DiemTichLuy,
+                NewTier: updatedCustomer.MemberTier,
+                CurrentPoints: updatedCustomer.LoyaltyPoints,
                 ChangedAt: returnDate));
         }
 
@@ -317,20 +317,20 @@ public sealed class ReturnExchangeService
     /// <summary>
     /// Hủy phiếu đổi trả (BR15): chỉ Admin được phép hủy (trong vòng 24 giờ đối với phiếu Completed).
     /// </summary>
-    public PhieuDoiTra CancelReturn(int phieuDoiTraId, string reason, DateTime? cancelTime = null)
+    public PhieuDoiTra CancelReturn(int returnDocumentId, string reason, DateTime? cancelTime = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        if (phieuDoiTraId <= 0)
+        if (returnDocumentId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu đổi trả cần hủy phải lớn hơn 0.");
         }
 
-        PhieuDoiTra returnDoc = _returnRepo.GetById(phieuDoiTraId)
-            ?? throw new BusinessRuleException($"Không tìm thấy phiếu đổi trả #{phieuDoiTraId}.");
+        PhieuDoiTra returnDoc = _returnRepo.GetById(returnDocumentId)
+            ?? throw new BusinessRuleException($"Không tìm thấy phiếu đổi trả #{returnDocumentId}.");
 
         DateTime effectiveCancelTime = cancelTime ?? DateTime.Now;
-        bool wasCompleted = returnDoc.TrangThai == DocumentStatus.Completed;
+        bool wasCompleted = returnDoc.Status == DocumentStatus.Completed;
         returnDoc.Cancel(UserRole.Admin, effectiveCancelTime, reason);
 
         _uow.BeginTransaction();
@@ -339,18 +339,18 @@ public sealed class ReturnExchangeService
             _returnRepo.UpdateStatus(returnDoc, _uow);
 
             // Nếu hủy phiếu đã Completed của khách hàng thành viên, cộng hoàn lại điểm đã bị trừ trước đó
-            if (wasCompleted && returnDoc.KhachHangId.HasValue && returnDoc.TongTienHoan > 0m)
+            if (wasCompleted && returnDoc.CustomerId.HasValue && returnDoc.TotalRefundAmount > 0m)
             {
-                KhachHang? customer = _khachHangRepo.GetById(returnDoc.KhachHangId.Value, _uow);
+                KhachHang? customer = _customerRepo.GetById(returnDoc.CustomerId.Value, _uow);
                 if (customer is not null)
                 {
-                    int earnedBack = customer.EarnPoints(returnDoc.TongTienHoan, effectiveCancelTime);
+                    int earnedBack = customer.EarnPoints(returnDoc.TotalRefundAmount, effectiveCancelTime);
                     if (earnedBack > 0)
                     {
-                        _khachHangRepo.UpdateLoyalty(
+                        _customerRepo.UpdateLoyalty(
                             customer.Id,
-                            customer.DiemTichLuy,
-                            customer.HangThanhVien,
+                            customer.LoyaltyPoints,
+                            customer.MemberTier,
                             effectiveCancelTime,
                             _uow);
                     }
@@ -366,10 +366,10 @@ public sealed class ReturnExchangeService
         }
 
         _eventBus.Publish(new ReturnExchangeCancelledEvent(
-            PhieuDoiTraId: returnDoc.Id,
-            MaPhieuDoiTra: returnDoc.MaPhieuDoiTra,
-            HoaDonGocId: returnDoc.HoaDonGocId,
-            TongTienHoan: returnDoc.TongTienHoan,
+            ReturnDocumentId: returnDoc.Id,
+            ReturnDocumentCode: returnDoc.ReturnDocumentCode,
+            OriginalInvoiceId: returnDoc.OriginalInvoiceId,
+            TotalRefundAmount: returnDoc.TotalRefundAmount,
             CancelledAt: effectiveCancelTime));
 
         return returnDoc;

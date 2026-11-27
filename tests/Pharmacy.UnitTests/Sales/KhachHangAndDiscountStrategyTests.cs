@@ -16,44 +16,44 @@ public sealed class KhachHangAndDiscountStrategyTests
     {
         // Arrange — Khách hàng ở đúng biên dưới 99 điểm (Standard) kèm tiền sử dị ứng Penicillin, Aspirin
         var customer = new KhachHang(
-            maKhachHang: "KH-UT17",
-            hoTen: "Phạm Hoàng Dũng",
-            soDienThoai: "0912345678",
-            tienSuDiUng: "Penicillin, Aspirin",
-            diemTichLuy: 99,
+            customerCode: "KH-UT17",
+            fullName: "Phạm Hoàng Dũng",
+            phoneNumber: "0912345678",
+            allergyHistory: "Penicillin, Aspirin",
+            loyaltyPoints: 99,
             id: 4);
 
         // Act & Assert 1 — BVA số tiền < 10,000đ (9,999đ -> 0 điểm) vẫn giữ 99 điểm Standard
         int zeroEarned = customer.EarnPoints(9_999m);
         Assert.Equal(0, zeroEarned);
-        Assert.Equal(99, customer.DiemTichLuy);
-        Assert.Equal(CustomerTier.Standard, customer.HangThanhVien);
+        Assert.Equal(99, customer.LoyaltyPoints);
+        Assert.Equal(CustomerTier.Standard, customer.MemberTier);
 
         // Act & Assert 2 — BVA biên 99 → 100 điểm (thanh toán 10,000đ -> +1 điểm) tự động thăng hạng Silver
         int oneEarned = customer.EarnPoints(10_000m);
         Assert.Equal(1, oneEarned);
-        Assert.Equal(100, customer.DiemTichLuy);
-        Assert.Equal(CustomerTier.Silver, customer.HangThanhVien);
+        Assert.Equal(100, customer.LoyaltyPoints);
+        Assert.Equal(CustomerTier.Silver, customer.MemberTier);
 
         // Act & Assert 3 — BVA thăng hạng Gold (500) và VIP (1000)
         customer.EarnPoints(4_000_000m); // +400 -> 500
-        Assert.Equal(500, customer.DiemTichLuy);
-        Assert.Equal(CustomerTier.Gold, customer.HangThanhVien);
+        Assert.Equal(500, customer.LoyaltyPoints);
+        Assert.Equal(CustomerTier.Gold, customer.MemberTier);
 
         customer.EarnPoints(5_000_000m); // +500 -> 1000
-        Assert.Equal(1000, customer.DiemTichLuy);
-        Assert.Equal(CustomerTier.VIP, customer.HangThanhVien);
+        Assert.Equal(1000, customer.LoyaltyPoints);
+        Assert.Equal(CustomerTier.VIP, customer.MemberTier);
 
         // Act & Assert 4 — Trừ 1 điểm khi hủy đơn (1000 -> 999 hạ xuống Gold) và trừ vượt điểm hiện có không bao giờ âm
         int deductedOne = customer.DeductPoints(1);
         Assert.Equal(1, deductedOne);
-        Assert.Equal(999, customer.DiemTichLuy);
-        Assert.Equal(CustomerTier.Gold, customer.HangThanhVien);
+        Assert.Equal(999, customer.LoyaltyPoints);
+        Assert.Equal(CustomerTier.Gold, customer.MemberTier);
 
         int deductedRest = customer.DeductPoints(5_000);
         Assert.Equal(999, deductedRest);
-        Assert.Equal(0, customer.DiemTichLuy);
-        Assert.Equal(CustomerTier.Standard, customer.HangThanhVien);
+        Assert.Equal(0, customer.LoyaltyPoints);
+        Assert.Equal(CustomerTier.Standard, customer.MemberTier);
 
         // Act & Assert 5 — BR07 kiểm tra dị ứng hoạt chất không phân biệt hoa thường
         Assert.True(customer.HasAllergyConflict("Amoxicillin (PENICILLIN) + Clavulanic Acid"));
@@ -62,8 +62,8 @@ public sealed class KhachHangAndDiscountStrategyTests
 
         AllergyConflictException allergyEx = Assert.Throws<AllergyConflictException>(() =>
             customer.EnsureNoAllergyConflict("Aspirin pH8 500mg"));
-        Assert.Equal(4, allergyEx.KhachHangId);
-        Assert.Equal("Aspirin pH8 500mg", allergyEx.HoatChat);
+        Assert.Equal(4, allergyEx.CustomerId);
+        Assert.Equal("Aspirin pH8 500mg", allergyEx.ActiveIngredient);
     }
 
     [Fact]
@@ -75,10 +75,10 @@ public sealed class KhachHangAndDiscountStrategyTests
         var bulkOrder = new BulkOrderDiscountStrategy();
         var resolver = new DiscountStrategyResolver([noDiscount, memberTier, bulkOrder]);
 
-        var standardCustomer = new KhachHang("KH-STD", "KH Standard", diemTichLuy: 50);
-        var silverCustomer = new KhachHang("KH-SLV", "KH Silver", diemTichLuy: 100);
-        var goldCustomer = new KhachHang("KH-GLD", "KH Gold", diemTichLuy: 500);
-        var vipCustomer = new KhachHang("KH-VIP", "KH VIP", diemTichLuy: 1000);
+        var standardCustomer = new KhachHang("KH-STD", "KH Standard", loyaltyPoints: 50);
+        var silverCustomer = new KhachHang("KH-SLV", "KH Silver", loyaltyPoints: 100);
+        var goldCustomer = new KhachHang("KH-GLD", "KH Gold", loyaltyPoints: 500);
+        var vipCustomer = new KhachHang("KH-VIP", "KH VIP", loyaltyPoints: 1000);
 
         var invoiceMidpoint = CreateDraftInvoiceWithSubtotal("HD-UT18-MID", 333_350m);
         var invoiceGold = CreateDraftInvoiceWithSubtotal("HD-UT18-GLD", 440_000m);
@@ -114,8 +114,8 @@ public sealed class KhachHangAndDiscountStrategyTests
     private static HoaDon CreateDraftInvoiceWithSubtotal(string code, decimal subtotal)
     {
         var saleDate = new DateTime(2026, 11, 20, 11, 0, 0);
-        var invoice = new HoaDon(code, saleDate, nguoiLapId: 3);
-        invoice.AddLineItem(thuocId: 1, loThuocId: 1, soLuong: 1, donGiaBanLichSu: subtotal, donGiaVonLichSu: 0m, now: saleDate);
+        var invoice = new HoaDon(code, saleDate, createdByUserId: 3);
+        invoice.AddLineItem(drugId: 1, batchId: 1, quantity: 1, historicalUnitPrice: subtotal, historicalCostPrice: 0m, now: saleDate);
         return invoice;
     }
 }

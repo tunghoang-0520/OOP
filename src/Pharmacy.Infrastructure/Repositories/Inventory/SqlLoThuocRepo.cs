@@ -21,7 +21,7 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
         _connectionFactory = connectionFactory;
     }
 
-    public LoThuoc? GetById(int loThuocId, IUnitOfWork? uow = null)
+    public LoThuoc? GetById(int batchId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -33,14 +33,14 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@LoThuocId", SqlDbType.Int, loThuocId);
+            SqlRepositoryHelper.AddParam(cmd, "@LoThuocId", SqlDbType.Int, batchId);
 
             using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapLoThuoc(reader) : null;
+            return reader.Read() ? MapBatch(reader) : null;
         });
     }
 
-    public IReadOnlyList<LoThuoc> GetSellableBatchesByDrugId(int thuocId, DateTime saleDate, IUnitOfWork? uow = null)
+    public IReadOnlyList<LoThuoc> GetSellableBatchesByDrugId(int drugId, DateTime saleDate, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -56,21 +56,21 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, thuocId);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
             SqlRepositoryHelper.AddParam(cmd, "@SaleDate", SqlDbType.Date, saleDate.Date);
 
             var results = new List<LoThuoc>();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                results.Add(MapLoThuoc(reader));
+                results.Add(MapBatch(reader));
             }
 
             return (IReadOnlyList<LoThuoc>)results;
         });
     }
 
-    public IReadOnlyList<LoThuoc> GetByPhieuNhapId(int phieuNhapId, IUnitOfWork? uow = null)
+    public IReadOnlyList<LoThuoc> GetByImportReceiptId(int importReceiptId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -83,13 +83,13 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, phieuNhapId);
+            SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, importReceiptId);
 
             var results = new List<LoThuoc>();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                results.Add(MapLoThuoc(reader));
+                results.Add(MapBatch(reader));
             }
 
             return (IReadOnlyList<LoThuoc>)results;
@@ -114,7 +114,7 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                results.Add(MapLoThuoc(reader));
+                results.Add(MapBatch(reader));
             }
 
             return (IReadOnlyList<LoThuoc>)results;
@@ -122,9 +122,9 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
     }
 
     public IReadOnlyList<StockBatchReportRow> GetStockReportRows(
-        int? thuocId = null,
-        int? nhomThuocId = null,
-        BatchStatus? trangThai = null,
+        int? drugId = null,
+        int? drugGroupId = null,
+        BatchStatus? status = null,
         IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
@@ -143,31 +143,31 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, thuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, nhomThuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, trangThai.HasValue ? (byte)trangThai.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
+            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
 
             var results = new List<StockBatchReportRow>();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
                 results.Add(new StockBatchReportRow(
-                    LoThuocId: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
-                    ThuocId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
-                    MaThuoc: reader.GetString(reader.GetOrdinal("MaThuoc")),
-                    TenThuoc: reader.GetString(reader.GetOrdinal("TenThuoc")),
-                    TenNhom: reader.GetString(reader.GetOrdinal("TenNhom")),
-                    HoatChat: reader.GetString(reader.GetOrdinal("HoatChat")),
-                    DonViTinh: reader.GetString(reader.GetOrdinal("DonViTinh")),
-                    SoLo: reader.GetString(reader.GetOrdinal("SoLo")),
-                    NgaySanXuat: reader.GetDateTime(reader.GetOrdinal("NgaySanXuat")),
-                    HanSuDung: reader.GetDateTime(reader.GetOrdinal("HanSuDung")),
-                    SoLuongNhapBanDau: reader.GetInt32(reader.GetOrdinal("SoLuongNhapBanDau")),
-                    SoLuongTon: reader.GetInt32(reader.GetOrdinal("SoLuongTon")),
-                    GiaNhapLichSu: reader.GetDecimal(reader.GetOrdinal("GiaNhapLichSu")),
-                    GiaBanNiemYet: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
-                    TrangThai: (BatchStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
-                    DinhMucTonToiThieu: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu"))));
+                    BatchId: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
+                    DrugId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
+                    DrugCode: reader.GetString(reader.GetOrdinal("MaThuoc")),
+                    DrugName: reader.GetString(reader.GetOrdinal("TenThuoc")),
+                    GroupName: reader.GetString(reader.GetOrdinal("TenNhom")),
+                    ActiveIngredient: reader.GetString(reader.GetOrdinal("HoatChat")),
+                    Unit: reader.GetString(reader.GetOrdinal("DonViTinh")),
+                    BatchNumber: reader.GetString(reader.GetOrdinal("SoLo")),
+                    ManufactureDate: reader.GetDateTime(reader.GetOrdinal("NgaySanXuat")),
+                    ExpiryDate: reader.GetDateTime(reader.GetOrdinal("HanSuDung")),
+                    InitialQuantity: reader.GetInt32(reader.GetOrdinal("SoLuongNhapBanDau")),
+                    QuantityOnHand: reader.GetInt32(reader.GetOrdinal("SoLuongTon")),
+                    HistoricalCostPrice: reader.GetDecimal(reader.GetOrdinal("GiaNhapLichSu")),
+                    ListPrice: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
+                    Status: (BatchStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
+                    MinimumStockLevel: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu"))));
             }
 
             return (IReadOnlyList<StockBatchReportRow>)results;
@@ -176,9 +176,9 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
 
     public IReadOnlyList<BatchManagementRow> GetBatchManagementRows(
         string? keyword = null,
-        int? thuocId = null,
-        int? nhomThuocId = null,
-        BatchStatus? trangThai = null,
+        int? drugId = null,
+        int? drugGroupId = null,
+        BatchStatus? status = null,
         bool onlyInStock = false,
         IUnitOfWork? uow = null)
     {
@@ -211,9 +211,9 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
             string? trimmedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, trimmedKeyword);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, thuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, nhomThuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, trangThai.HasValue ? (byte)trangThai.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
+            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@OnlyInStock", SqlDbType.Bit, onlyInStock ? 1 : 0);
 
             var results = new List<BatchManagementRow>();
@@ -221,28 +221,28 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
             while (reader.Read())
             {
                 results.Add(new BatchManagementRow(
-                    LoThuocId: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
-                    ThuocId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
-                    MaThuoc: reader.GetString(reader.GetOrdinal("MaThuoc")),
-                    TenThuoc: reader.GetString(reader.GetOrdinal("TenThuoc")),
-                    NhomThuocId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
-                    TenNhom: reader.GetString(reader.GetOrdinal("TenNhom")),
-                    HoatChat: reader.GetString(reader.GetOrdinal("HoatChat")),
-                    DonViTinh: reader.GetString(reader.GetOrdinal("DonViTinh")),
-                    PhieuNhapId: reader.GetInt32(reader.GetOrdinal("PhieuNhapId")),
-                    MaPhieuNhap: reader.GetString(reader.GetOrdinal("MaPhieuNhap")),
-                    NgayNhap: reader.GetDateTime(reader.GetOrdinal("NgayNhap")),
-                    MaNCC: reader.GetString(reader.GetOrdinal("MaNCC")),
-                    TenNCC: reader.GetString(reader.GetOrdinal("TenNCC")),
-                    SoLo: reader.GetString(reader.GetOrdinal("SoLo")),
-                    NgaySanXuat: reader.GetDateTime(reader.GetOrdinal("NgaySanXuat")),
-                    HanSuDung: reader.GetDateTime(reader.GetOrdinal("HanSuDung")),
-                    SoLuongNhapBanDau: reader.GetInt32(reader.GetOrdinal("SoLuongNhapBanDau")),
-                    SoLuongTon: reader.GetInt32(reader.GetOrdinal("SoLuongTon")),
-                    GiaNhapLichSu: reader.GetDecimal(reader.GetOrdinal("GiaNhapLichSu")),
-                    GiaBanNiemYet: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
-                    TrangThai: (BatchStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
-                    DinhMucTonToiThieu: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu"))));
+                    BatchId: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
+                    DrugId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
+                    DrugCode: reader.GetString(reader.GetOrdinal("MaThuoc")),
+                    DrugName: reader.GetString(reader.GetOrdinal("TenThuoc")),
+                    DrugGroupId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
+                    GroupName: reader.GetString(reader.GetOrdinal("TenNhom")),
+                    ActiveIngredient: reader.GetString(reader.GetOrdinal("HoatChat")),
+                    Unit: reader.GetString(reader.GetOrdinal("DonViTinh")),
+                    ImportReceiptId: reader.GetInt32(reader.GetOrdinal("PhieuNhapId")),
+                    ImportReceiptCode: reader.GetString(reader.GetOrdinal("MaPhieuNhap")),
+                    ImportDate: reader.GetDateTime(reader.GetOrdinal("NgayNhap")),
+                    SupplierCode: reader.GetString(reader.GetOrdinal("MaNCC")),
+                    SupplierName: reader.GetString(reader.GetOrdinal("TenNCC")),
+                    BatchNumber: reader.GetString(reader.GetOrdinal("SoLo")),
+                    ManufactureDate: reader.GetDateTime(reader.GetOrdinal("NgaySanXuat")),
+                    ExpiryDate: reader.GetDateTime(reader.GetOrdinal("HanSuDung")),
+                    InitialQuantity: reader.GetInt32(reader.GetOrdinal("SoLuongNhapBanDau")),
+                    QuantityOnHand: reader.GetInt32(reader.GetOrdinal("SoLuongTon")),
+                    HistoricalCostPrice: reader.GetDecimal(reader.GetOrdinal("GiaNhapLichSu")),
+                    ListPrice: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
+                    Status: (BatchStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
+                    MinimumStockLevel: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu"))));
             }
 
             return (IReadOnlyList<BatchManagementRow>)results;
@@ -269,14 +269,14 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                results.Add(MapLoThuoc(reader));
+                results.Add(MapBatch(reader));
             }
 
             return (IReadOnlyList<LoThuoc>)results;
         });
     }
 
-    public int GetTotalAvailableStock(int thuocId, DateTime asOfDate, IUnitOfWork? uow = null)
+    public int GetTotalAvailableStock(int drugId, DateTime asOfDate, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -290,15 +290,15 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, thuocId);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
             SqlRepositoryHelper.AddParam(cmd, "@AsOfDate", SqlDbType.Date, asOfDate.Date);
             return (int)cmd.ExecuteScalar()!;
         });
     }
 
-    public int Add(LoThuoc loThuoc, IUnitOfWork? uow = null)
+    public int Add(LoThuoc batch, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(loThuoc);
+        ArgumentNullException.ThrowIfNull(batch);
 
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -313,27 +313,27 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, loThuoc.ThuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, loThuoc.PhieuNhapId);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLo", SqlDbType.NVarChar, loThuoc.SoLo);
-            SqlRepositoryHelper.AddParam(cmd, "@NgaySanXuat", SqlDbType.Date, loThuoc.NgaySanXuat.Date);
-            SqlRepositoryHelper.AddParam(cmd, "@HanSuDung", SqlDbType.Date, loThuoc.HanSuDung.Date);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLuongNhapBanDau", SqlDbType.Int, loThuoc.SoLuongNhapBanDau);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLuongTon", SqlDbType.Int, loThuoc.SoLuongTon);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaNhapLichSu", loThuoc.GiaNhapLichSu);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)loThuoc.TrangThai);
-            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, loThuoc.CreatedAt);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, loThuoc.UpdatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, batch.DrugId);
+            SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, batch.ImportReceiptId);
+            SqlRepositoryHelper.AddParam(cmd, "@SoLo", SqlDbType.NVarChar, batch.BatchNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@NgaySanXuat", SqlDbType.Date, batch.ManufactureDate.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@HanSuDung", SqlDbType.Date, batch.ExpiryDate.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@SoLuongNhapBanDau", SqlDbType.Int, batch.InitialQuantity);
+            SqlRepositoryHelper.AddParam(cmd, "@SoLuongTon", SqlDbType.Int, batch.QuantityOnHand);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaNhapLichSu", batch.HistoricalCostPrice);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)batch.Status);
+            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, batch.CreatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, batch.UpdatedAt);
 
             int newId = (int)cmd.ExecuteScalar()!;
-            loThuoc.SetId(newId);
+            batch.SetId(newId);
             return newId;
         });
     }
 
-    public void Update(LoThuoc loThuoc, IUnitOfWork? uow = null)
+    public void Update(LoThuoc batch, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(loThuoc);
+        ArgumentNullException.ThrowIfNull(batch);
 
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -346,37 +346,37 @@ public sealed class SqlLoThuocRepo : ILoThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@LoThuocId", SqlDbType.Int, loThuoc.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLuongTon", SqlDbType.Int, loThuoc.SoLuongTon);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)loThuoc.TrangThai);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, loThuoc.UpdatedAt ?? DateTime.Now);
+            SqlRepositoryHelper.AddParam(cmd, "@LoThuocId", SqlDbType.Int, batch.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@SoLuongTon", SqlDbType.Int, batch.QuantityOnHand);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)batch.Status);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, batch.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
         });
     }
 
-    public void DeleteByPhieuNhapId(int phieuNhapId, IUnitOfWork? uow = null)
+    public void DeleteByImportReceiptId(int importReceiptId, IUnitOfWork? uow = null)
     {
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = "DELETE FROM dbo.LoThuoc WHERE PhieuNhapId = @PhieuNhapId;";
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, phieuNhapId);
+            SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, importReceiptId);
             cmd.ExecuteNonQuery();
         });
     }
 
-    private static LoThuoc MapLoThuoc(SqlDataReader reader)
+    private static LoThuoc MapBatch(SqlDataReader reader)
     {
         return new LoThuoc(
-            thuocId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
-            phieuNhapId: reader.GetInt32(reader.GetOrdinal("PhieuNhapId")),
-            soLo: reader.GetString(reader.GetOrdinal("SoLo")),
-            ngaySanXuat: reader.GetDateTime(reader.GetOrdinal("NgaySanXuat")),
-            hanSuDung: reader.GetDateTime(reader.GetOrdinal("HanSuDung")),
-            soLuongNhapBanDau: reader.GetInt32(reader.GetOrdinal("SoLuongNhapBanDau")),
-            soLuongTon: reader.GetInt32(reader.GetOrdinal("SoLuongTon")),
-            giaNhapLichSu: reader.GetDecimal(reader.GetOrdinal("GiaNhapLichSu")),
-            trangThai: (BatchStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
+            drugId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
+            importReceiptId: reader.GetInt32(reader.GetOrdinal("PhieuNhapId")),
+            batchNumber: reader.GetString(reader.GetOrdinal("SoLo")),
+            manufactureDate: reader.GetDateTime(reader.GetOrdinal("NgaySanXuat")),
+            expiryDate: reader.GetDateTime(reader.GetOrdinal("HanSuDung")),
+            initialQuantity: reader.GetInt32(reader.GetOrdinal("SoLuongNhapBanDau")),
+            quantityOnHand: reader.GetInt32(reader.GetOrdinal("SoLuongTon")),
+            historicalCostPrice: reader.GetDecimal(reader.GetOrdinal("GiaNhapLichSu")),
+            status: (BatchStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
             id: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));

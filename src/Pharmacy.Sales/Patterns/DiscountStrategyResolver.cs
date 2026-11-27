@@ -14,11 +14,11 @@ public sealed class DiscountStrategyResolver
 {
     private readonly Dictionary<string, IDiscountStrategy> _strategiesByCode;
     private readonly IReadOnlyList<IDiscountStrategy> _orderedStrategies;
-    private readonly IKhuyenMaiRepository? _khuyenMaiRepo;
+    private readonly IKhuyenMaiRepository? _promotionRepo;
 
     public DiscountStrategyResolver(
         IEnumerable<IDiscountStrategy> strategies,
-        IKhuyenMaiRepository? khuyenMaiRepo = null)
+        IKhuyenMaiRepository? promotionRepo = null)
     {
         ArgumentNullException.ThrowIfNull(strategies);
 
@@ -55,7 +55,7 @@ public sealed class DiscountStrategyResolver
 
         _strategiesByCode = lookup;
         _orderedStrategies = ordered.AsReadOnly();
-        _khuyenMaiRepo = khuyenMaiRepo;
+        _promotionRepo = promotionRepo;
     }
 
     /// <summary>
@@ -71,13 +71,13 @@ public sealed class DiscountStrategyResolver
     /// </summary>
     public IReadOnlyList<IDiscountStrategy> GetAllStrategiesWithCatalogPromotions(DateTime? asOfDate = null)
     {
-        if (_khuyenMaiRepo is null)
+        if (_promotionRepo is null)
         {
             return _orderedStrategies;
         }
 
         DateTime effectiveDay = (asOfDate ?? DateTime.Now).Date;
-        IReadOnlyList<KhuyenMai> activePromotions = _khuyenMaiRepo.Search(isActive: true, effectiveDate: effectiveDay);
+        IReadOnlyList<KhuyenMai> activePromotions = _promotionRepo.Search(isActive: true, effectiveDate: effectiveDay);
         if (activePromotions.Count == 0)
         {
             return _orderedStrategies;
@@ -114,12 +114,12 @@ public sealed class DiscountStrategyResolver
             return matched;
         }
 
-        if (_khuyenMaiRepo is not null)
+        if (_promotionRepo is not null)
         {
             string promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
             if (!string.IsNullOrWhiteSpace(promoCode))
             {
-                KhuyenMai? promotion = _khuyenMaiRepo.GetByCode(promoCode);
+                KhuyenMai? promotion = _promotionRepo.GetByCode(promoCode);
                 if (promotion is not null)
                 {
                     return new CatalogPromotionDiscountStrategy(promotion);
@@ -144,12 +144,12 @@ public sealed class DiscountStrategyResolver
             return true;
         }
 
-        if (_khuyenMaiRepo is not null)
+        if (_promotionRepo is not null)
         {
             string promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
             if (!string.IsNullOrWhiteSpace(promoCode))
             {
-                KhuyenMai? promotion = _khuyenMaiRepo.GetByCode(promoCode);
+                KhuyenMai? promotion = _promotionRepo.GetByCode(promoCode);
                 if (promotion is not null)
                 {
                     strategy = new CatalogPromotionDiscountStrategy(promotion);

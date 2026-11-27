@@ -21,7 +21,7 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
         _connectionFactory = connectionFactory;
     }
 
-    public PhieuDoiTra? GetById(int phieuDoiTraId, IUnitOfWork? uow = null)
+    public PhieuDoiTra? GetById(int returnDocumentId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -35,7 +35,7 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
             PhieuDoiTra? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuDoiTraId", SqlDbType.Int, phieuDoiTraId);
+                SqlRepositoryHelper.AddParam(cmd, "@PhieuDoiTraId", SqlDbType.Int, returnDocumentId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -50,7 +50,7 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
         });
     }
 
-    public PhieuDoiTra? GetByCode(string maPhieuDoiTra, IUnitOfWork? uow = null)
+    public PhieuDoiTra? GetByCode(string returnDocumentCode, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -64,7 +64,7 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
             PhieuDoiTra? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuDoiTra", SqlDbType.NVarChar, maPhieuDoiTra.Trim());
+                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuDoiTra", SqlDbType.NVarChar, returnDocumentCode.Trim());
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -79,12 +79,12 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
         });
     }
 
-    public IReadOnlyList<PhieuDoiTra> GetByOriginalInvoiceId(int hoaDonGocId, IUnitOfWork? uow = null)
+    public IReadOnlyList<PhieuDoiTra> GetByOriginalInvoiceId(int originalInvoiceId, IUnitOfWork? uow = null)
     {
-        return Search(hoaDonGocId: hoaDonGocId, uow: uow);
+        return Search(originalInvoiceId: originalInvoiceId, uow: uow);
     }
 
-    public IReadOnlyDictionary<int, int> GetReturnedQuantitiesByInvoiceId(int hoaDonGocId, IUnitOfWork? uow = null)
+    public IReadOnlyDictionary<int, int> GetReturnedQuantitiesByInvoiceId(int originalInvoiceId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -99,7 +99,7 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
 
             var result = new Dictionary<int, int>();
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, hoaDonGocId);
+            SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, originalInvoiceId);
 
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -114,9 +114,9 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
     public IReadOnlyList<PhieuDoiTra> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? hoaDonGocId = null,
-        ReturnExchangeType? loaiGiaoDich = null,
-        DocumentStatus? trangThai = null,
+        int? originalInvoiceId = null,
+        ReturnExchangeType? transactionType = null,
+        DocumentStatus? status = null,
         string? keyword = null,
         IUnitOfWork? uow = null)
     {
@@ -147,7 +147,7 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddSearchParams(cmd, fromDate, toDate, hoaDonGocId, loaiGiaoDich, trangThai, keyword);
+                AddSearchParams(cmd, fromDate, toDate, originalInvoiceId, transactionType, status, keyword);
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
@@ -184,12 +184,12 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddSearchParams(lineCmd, fromDate, toDate, hoaDonGocId, loaiGiaoDich, trangThai, keyword);
+                AddSearchParams(lineCmd, fromDate, toDate, originalInvoiceId, transactionType, status, keyword);
                 using var lineReader = lineCmd.ExecuteReader();
                 while (lineReader.Read())
                 {
                     ChiTietDoiTra line = MapLine(lineReader);
-                    if (docsById.TryGetValue(line.PhieuDoiTraId, out PhieuDoiTra? owner))
+                    if (docsById.TryGetValue(line.ReturnDocumentId, out PhieuDoiTra? owner))
                     {
                         owner.LoadExistingLineItem(line);
                     }
@@ -219,16 +219,16 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuDoiTra", SqlDbType.NVarChar, returnDoc.MaPhieuDoiTra);
-                SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, returnDoc.HoaDonGocId);
-                SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, returnDoc.KhachHangId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, returnDoc.NguoiLapId);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, returnDoc.NgayLap);
-                SqlRepositoryHelper.AddParam(cmd, "@LoaiGiaoDich", SqlDbType.TinyInt, (byte)returnDoc.LoaiGiaoDich);
-                SqlRepositoryHelper.AddParam(cmd, "@LyDo", SqlDbType.NVarChar, returnDoc.LyDo);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongTienHoan", returnDoc.TongTienHoan);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)returnDoc.TrangThai);
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, returnDoc.GhiChu);
+                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuDoiTra", SqlDbType.NVarChar, returnDoc.ReturnDocumentCode);
+                SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, returnDoc.OriginalInvoiceId);
+                SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, returnDoc.CustomerId);
+                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, returnDoc.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, returnDoc.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@LoaiGiaoDich", SqlDbType.TinyInt, (byte)returnDoc.TransactionType);
+                SqlRepositoryHelper.AddParam(cmd, "@LyDo", SqlDbType.NVarChar, returnDoc.Reason);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongTienHoan", returnDoc.TotalRefundAmount);
+                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)returnDoc.Status);
+                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, returnDoc.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, returnDoc.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, returnDoc.UpdatedAt);
 
@@ -245,16 +245,16 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
-            foreach (ChiTietDoiTra line in returnDoc.ChiTiet)
+            foreach (ChiTietDoiTra line in returnDoc.Items)
             {
                 line.AttachToReturn(newId);
                 using var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, lineSql, _connectionFactory.CommandTimeoutSeconds);
                 SqlRepositoryHelper.AddParam(lineCmd, "@PhieuDoiTraId", SqlDbType.Int, newId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@ThuocId", SqlDbType.Int, line.ThuocId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@LoThuocId", SqlDbType.Int, line.LoThuocId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@SoLuongTra", SqlDbType.Int, line.SoLuongTra);
-                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@DonGiaHoanLichSu", line.DonGiaHoanLichSu);
-                SqlRepositoryHelper.AddParam(lineCmd, "@CoHoanKho", SqlDbType.Bit, line.CoHoanKho);
+                SqlRepositoryHelper.AddParam(lineCmd, "@ThuocId", SqlDbType.Int, line.DrugId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@LoThuocId", SqlDbType.Int, line.BatchId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@SoLuongTra", SqlDbType.Int, line.ReturnedQuantity);
+                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@DonGiaHoanLichSu", line.HistoricalRefundUnitPrice);
+                SqlRepositoryHelper.AddParam(lineCmd, "@CoHoanKho", SqlDbType.Bit, line.RestockToInventory);
 
                 int lineId = Convert.ToInt32(lineCmd.ExecuteScalar());
                 line.SetId(lineId);
@@ -280,8 +280,8 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@PhieuDoiTraId", SqlDbType.Int, returnDoc.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)returnDoc.TrangThai);
-            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, returnDoc.GhiChu);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)returnDoc.Status);
+            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, returnDoc.Notes);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, returnDoc.UpdatedAt ?? DateTime.Now);
 
             cmd.ExecuteNonQuery();
@@ -311,9 +311,9 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
         SqlCommand cmd,
         DateTime? fromDate,
         DateTime? toDate,
-        int? hoaDonGocId,
-        ReturnExchangeType? loaiGiaoDich,
-        DocumentStatus? trangThai,
+        int? originalInvoiceId,
+        ReturnExchangeType? transactionType,
+        DocumentStatus? status,
         string? keyword)
     {
         DateTime? toExclusive = toDate?.Date.AddDays(1);
@@ -322,9 +322,9 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
 
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate?.Date);
         SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toExclusive);
-        SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, hoaDonGocId);
-        SqlRepositoryHelper.AddParam(cmd, "@LoaiGiaoDich", SqlDbType.TinyInt, loaiGiaoDich.HasValue ? (byte)loaiGiaoDich.Value : null);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, trangThai.HasValue ? (byte)trangThai.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, originalInvoiceId);
+        SqlRepositoryHelper.AddParam(cmd, "@LoaiGiaoDich", SqlDbType.TinyInt, transactionType.HasValue ? (byte)transactionType.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
         SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
         SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
     }
@@ -332,16 +332,16 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
     private static PhieuDoiTra MapHeader(SqlDataReader reader)
     {
         return new PhieuDoiTra(
-            maPhieuDoiTra: reader.GetString(1),
-            hoaDonGocId: reader.GetInt32(2),
-            ngayLap: reader.GetDateTime(5),
-            nguoiLapId: reader.GetInt32(4),
-            loaiGiaoDich: (ReturnExchangeType)reader.GetByte(6),
-            lyDo: reader.GetString(7),
-            khachHangId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
-            tongTienHoan: reader.GetDecimal(8),
-            trangThai: (DocumentStatus)reader.GetByte(9),
-            ghiChu: reader.IsDBNull(10) ? null : reader.GetString(10),
+            returnDocumentCode: reader.GetString(1),
+            originalInvoiceId: reader.GetInt32(2),
+            documentDate: reader.GetDateTime(5),
+            createdByUserId: reader.GetInt32(4),
+            transactionType: (ReturnExchangeType)reader.GetByte(6),
+            reason: reader.GetString(7),
+            customerId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
+            totalRefundAmount: reader.GetDecimal(8),
+            status: (DocumentStatus)reader.GetByte(9),
+            notes: reader.IsDBNull(10) ? null : reader.GetString(10),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(11),
             updatedAt: reader.IsDBNull(12) ? null : reader.GetDateTime(12));
@@ -350,12 +350,12 @@ public sealed class SqlPhieuDoiTraRepository : IPhieuDoiTraRepository
     private static ChiTietDoiTra MapLine(SqlDataReader reader)
     {
         return new ChiTietDoiTra(
-            thuocId: reader.GetInt32(2),
-            loThuocId: reader.GetInt32(3),
-            soLuongTra: reader.GetInt32(4),
-            donGiaHoanLichSu: reader.GetDecimal(5),
-            coHoanKho: reader.GetBoolean(6),
-            phieuDoiTraId: reader.GetInt32(1),
+            drugId: reader.GetInt32(2),
+            batchId: reader.GetInt32(3),
+            returnedQuantity: reader.GetInt32(4),
+            historicalRefundUnitPrice: reader.GetDecimal(5),
+            restockToInventory: reader.GetBoolean(6),
+            returnDocumentId: reader.GetInt32(1),
             id: reader.GetInt32(0));
     }
 }

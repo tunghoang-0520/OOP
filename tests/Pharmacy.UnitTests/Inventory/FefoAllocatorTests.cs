@@ -12,24 +12,24 @@ public sealed class FefoAllocatorTests
 
     private static LoThuoc CreateBatch(
         int id,
-        int thuocId,
-        string soLo,
-        DateTime hsd,
+        int drugId,
+        string batchNumber,
+        DateTime expiryDate,
         int initialQty,
         int currentStock,
         decimal unitCost,
         BatchStatus status = BatchStatus.Active)
     {
         return new LoThuoc(
-            thuocId: thuocId,
-            phieuNhapId: 1,
-            soLo: soLo,
-            ngaySanXuat: new DateTime(2026, 1, 1),
-            hanSuDung: hsd,
-            soLuongNhapBanDau: initialQty,
-            soLuongTon: currentStock,
-            giaNhapLichSu: unitCost,
-            trangThai: status,
+            drugId: drugId,
+            importReceiptId: 1,
+            batchNumber: batchNumber,
+            manufactureDate: new DateTime(2026, 1, 1),
+            expiryDate: expiryDate,
+            initialQuantity: initialQty,
+            quantityOnHand: currentStock,
+            historicalCostPrice: unitCost,
+            status: status,
             id: id,
             createdAt: new DateTime(2026, 9, 1));
     }
@@ -46,7 +46,7 @@ public sealed class FefoAllocatorTests
 
         // Act
         IReadOnlyList<BatchAllocationResult> result = allocator.Allocate(
-            thuocId: 1,
+            drugId: 1,
             requestedQuantity: 15,
             saleDate: FixedSaleDate,
             candidateBatches: [laterBatch, expiredBatch, otherDrugBatch, earliestBatch],
@@ -54,15 +54,15 @@ public sealed class FefoAllocatorTests
 
         // Assert
         BatchAllocationResult allocated = Assert.Single(result);
-        Assert.Equal(3, allocated.LoThuocId);
-        Assert.Equal("LOT-EARLIEST", allocated.SoLo);
-        Assert.Equal(15, allocated.SoLuongXuat);
-        Assert.Equal(44_000m, allocated.GiaNhapLichSu);
+        Assert.Equal(3, allocated.BatchId);
+        Assert.Equal("LOT-EARLIEST", allocated.BatchNumber);
+        Assert.Equal(15, allocated.AllocatedQuantity);
+        Assert.Equal(44_000m, allocated.HistoricalCostPrice);
 
-        Assert.Equal(15, earliestBatch.SoLuongTon);
-        Assert.Equal(80, laterBatch.SoLuongTon);
-        Assert.Equal(20, expiredBatch.SoLuongTon);
-        Assert.Equal(50, otherDrugBatch.SoLuongTon);
+        Assert.Equal(15, earliestBatch.QuantityOnHand);
+        Assert.Equal(80, laterBatch.QuantityOnHand);
+        Assert.Equal(20, expiredBatch.QuantityOnHand);
+        Assert.Equal(50, otherDrugBatch.QuantityOnHand);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class FefoAllocatorTests
 
         // Act (requested == 18 + 22 == 40 exact total boundary to kill >= -> > mutation)
         IReadOnlyList<BatchAllocationResult> result = allocator.Allocate(
-            thuocId: 4,
+            drugId: 4,
             requestedQuantity: 40,
             saleDate: FixedSaleDate,
             candidateBatches: [secondExpiry, firstExpiry],
@@ -83,18 +83,18 @@ public sealed class FefoAllocatorTests
 
         // Assert
         Assert.Equal(2, result.Count);
-        Assert.Equal(10, result[0].LoThuocId);
-        Assert.Equal(18, result[0].SoLuongXuat);
-        Assert.Equal(38_000m, result[0].GiaNhapLichSu);
+        Assert.Equal(10, result[0].BatchId);
+        Assert.Equal(18, result[0].AllocatedQuantity);
+        Assert.Equal(38_000m, result[0].HistoricalCostPrice);
 
-        Assert.Equal(11, result[1].LoThuocId);
-        Assert.Equal(22, result[1].SoLuongXuat);
-        Assert.Equal(39_000m, result[1].GiaNhapLichSu);
+        Assert.Equal(11, result[1].BatchId);
+        Assert.Equal(22, result[1].AllocatedQuantity);
+        Assert.Equal(39_000m, result[1].HistoricalCostPrice);
 
-        Assert.Equal(0, firstExpiry.SoLuongTon);
-        Assert.Equal(BatchStatus.Depleted, firstExpiry.TrangThai);
-        Assert.Equal(0, secondExpiry.SoLuongTon);
-        Assert.Equal(BatchStatus.Depleted, secondExpiry.TrangThai);
+        Assert.Equal(0, firstExpiry.QuantityOnHand);
+        Assert.Equal(BatchStatus.Depleted, firstExpiry.Status);
+        Assert.Equal(0, secondExpiry.QuantityOnHand);
+        Assert.Equal(BatchStatus.Depleted, secondExpiry.Status);
     }
 
     [Fact]
@@ -108,19 +108,19 @@ public sealed class FefoAllocatorTests
         // Act
         InsufficientStockException ex = Assert.Throws<InsufficientStockException>(() =>
             allocator.Allocate(
-                thuocId: 4,
+                drugId: 4,
                 requestedQuantity: 41,
                 saleDate: FixedSaleDate,
                 candidateBatches: [batchA, batchB],
                 now: FixedSaleDate));
 
         // Assert
-        Assert.Equal(4, ex.ThuocId);
+        Assert.Equal(4, ex.DrugId);
         Assert.Equal(41, ex.RequestedQuantity);
         Assert.Equal(40, ex.AvailableQuantity);
-        Assert.Equal(18, batchA.SoLuongTon);
-        Assert.Equal(22, batchB.SoLuongTon);
-        Assert.Equal(BatchStatus.Active, batchA.TrangThai);
-        Assert.Equal(BatchStatus.Active, batchB.TrangThai);
+        Assert.Equal(18, batchA.QuantityOnHand);
+        Assert.Equal(22, batchB.QuantityOnHand);
+        Assert.Equal(BatchStatus.Active, batchA.Status);
+        Assert.Equal(BatchStatus.Active, batchB.Status);
     }
 }

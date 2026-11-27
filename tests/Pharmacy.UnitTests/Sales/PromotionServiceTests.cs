@@ -13,7 +13,7 @@ namespace Pharmacy.UnitTests.Sales;
 
 /// <summary>
 /// Bộ Unit Tests AAA (100% độc lập SQL Server) kiểm chứng Danh mục Khuyến mãi (BFD 2.4 &amp; 4.2, BR14):
-/// - UT29: BVA biên ngày bắt đầu/kết thúc, tỷ lệ % (0 / 100 / 101), trần GiamToiDa, DonToiThieu,
+/// - UT29: BVA biên ngày bắt đầu/kết thúc, tỷ lệ % (0 / 100 / 101), trần MaxDiscountAmount, MinOrderAmount,
 ///         làm tròn decimal AwayFromZero và CatalogPromotionDiscountStrategy + DiscountStrategyResolver.
 /// - UT30: RBAC tầng Service (chặn Pharmacist &amp; WarehouseManager tạo/sửa/khóa CTKM; cho phép tra cứu)
 ///         và PharmacyCheckoutFacade chặn CTKM hết hạn / bị khóa (BR14) trước khi mở Transaction.
@@ -29,7 +29,7 @@ public sealed class PromotionServiceTests
 
         Assert.Throws<BusinessRuleException>(() => new KhuyenMai(
             "KM-BAD-DATE", "Sai ngày", PromotionDiscountType.Percentage, 10m, null, 0m,
-            ngayBatDau: new DateTime(2026, 11, 10), ngayKetThuc: new DateTime(2026, 11, 9)));
+            startDate: new DateTime(2026, 11, 10), endDate: new DateTime(2026, 11, 9)));
 
         Assert.Throws<ValidationDomainException>(() => new KhuyenMai(
             "KM-PCT-0", "Tỷ lệ 0%", PromotionDiscountType.Percentage, 0m, null, 0m, startDate, endDate));
@@ -38,58 +38,58 @@ public sealed class PromotionServiceTests
             "KM-PCT-101", "Tỷ lệ 101%", PromotionDiscountType.Percentage, 101m, null, 0m, startDate, endDate));
 
         Assert.Throws<ValidationDomainException>(() => new KhuyenMai(
-            "KM-BAD-CAP", "Trần 0", PromotionDiscountType.Percentage, 10m, giamToiDa: 0m, 0m, startDate, endDate));
+            "KM-BAD-CAP", "Trần 0", PromotionDiscountType.Percentage, 10m, maxDiscountAmount: 0m, 0m, startDate, endDate));
 
         Assert.Throws<ValidationDomainException>(() => new KhuyenMai(
-            "KM-BAD-MIN", "Đơn tối thiểu âm", PromotionDiscountType.FixedAmount, 20_000m, null, donToiThieu: -1m, startDate, endDate));
+            "KM-BAD-MIN", "Đơn tối thiểu âm", PromotionDiscountType.FixedAmount, 20_000m, null, minOrderAmount: -1m, startDate, endDate));
 
         // Biên hợp lệ 100%
         var fullPercent = new KhuyenMai(
-            "KM-PCT-100", "Biên 100%", PromotionDiscountType.Percentage, 100m, giamToiDa: 50_000m, donToiThieu: 0m, startDate, endDate);
+            "KM-PCT-100", "Biên 100%", PromotionDiscountType.Percentage, 100m, maxDiscountAmount: 50_000m, minOrderAmount: 0m, startDate, endDate);
         Assert.Equal(50_000m, fullPercent.CalculateDiscountAmount(startDate, 80_000m));
 
         // Arrange — CTKM giảm % (15%, tối đa 120,000đ, đơn >= 200,000đ) và CTKM giảm cố định (50,000đ, đơn >= 30,000đ)
-        var pctPromo = new KhuyenMai(
-            maKhuyenMai: "KM-THANG11-15",
-            tenChuongTrinh: "Ưu đãi tháng 11 (-15%)",
-            loaiGiamGia: PromotionDiscountType.Percentage,
-            giaTriGiam: 15m,
-            giamToiDa: 120_000m,
-            donToiThieu: 200_000m,
-            ngayBatDau: startDate,
-            ngayKetThuc: endDate,
+        var percentPromo = new KhuyenMai(
+            promotionCode: "KM-THANG11-15",
+            programName: "Ưu đãi tháng 11 (-15%)",
+            discountType: PromotionDiscountType.Percentage,
+            discountValue: 15m,
+            maxDiscountAmount: 120_000m,
+            minOrderAmount: 200_000m,
+            startDate: startDate,
+            endDate: endDate,
             isActive: true,
             id: 1);
 
         var fixedPromo = new KhuyenMai(
-            maKhuyenMai: "KM-GIAM50K",
-            tenChuongTrinh: "Giảm thẳng 50.000đ",
-            loaiGiamGia: PromotionDiscountType.FixedAmount,
-            giaTriGiam: 50_000m,
-            giamToiDa: null,
-            donToiThieu: 30_000m,
-            ngayBatDau: startDate,
-            ngayKetThuc: endDate,
+            promotionCode: "KM-GIAM50K",
+            programName: "Giảm thẳng 50.000đ",
+            discountType: PromotionDiscountType.FixedAmount,
+            discountValue: 50_000m,
+            maxDiscountAmount: null,
+            minOrderAmount: 30_000m,
+            startDate: startDate,
+            endDate: endDate,
             isActive: true,
             id: 2);
 
         // Act & Assert 1 — BVA biên ngày bắt đầu / kết thúc
-        Assert.False(pctPromo.IsEffectiveOn(new DateTime(2026, 10, 31)));
-        Assert.Equal(0m, pctPromo.CalculateDiscountAmount(new DateTime(2026, 10, 31), 500_000m));
+        Assert.False(percentPromo.IsEffectiveOn(new DateTime(2026, 10, 31)));
+        Assert.Equal(0m, percentPromo.CalculateDiscountAmount(new DateTime(2026, 10, 31), 500_000m));
 
-        Assert.True(pctPromo.IsEffectiveOn(new DateTime(2026, 11, 1)));
-        Assert.True(pctPromo.IsEffectiveOn(new DateTime(2026, 11, 30)));
+        Assert.True(percentPromo.IsEffectiveOn(new DateTime(2026, 11, 1)));
+        Assert.True(percentPromo.IsEffectiveOn(new DateTime(2026, 11, 30)));
 
-        Assert.False(pctPromo.IsEffectiveOn(new DateTime(2026, 12, 1)));
-        Assert.Equal(0m, pctPromo.CalculateDiscountAmount(new DateTime(2026, 12, 1), 500_000m));
+        Assert.False(percentPromo.IsEffectiveOn(new DateTime(2026, 12, 1)));
+        Assert.Equal(0m, percentPromo.CalculateDiscountAmount(new DateTime(2026, 12, 1), 500_000m));
 
-        // Act & Assert 2 — BVA DonToiThieu, làm tròn decimal AwayFromZero & trần GiamToiDa
-        Assert.Equal(0m, pctPromo.CalculateDiscountAmount(startDate, 199_999m));      // dưới ngưỡng 200k
-        Assert.Equal(30_000m, pctPromo.CalculateDiscountAmount(startDate, 200_000m)); // 200,000 * 15% = 30,000
-        Assert.Equal(30_002m, pctPromo.CalculateDiscountAmount(startDate, 200_010m)); // 200,010 * 15% = 30,001.5 -> 30,002
-        Assert.Equal(120_000m, pctPromo.CalculateDiscountAmount(endDate, 1_000_000m)); // 150,000 -> trần 120,000
+        // Act & Assert 2 — BVA MinOrderAmount, làm tròn decimal AwayFromZero & trần MaxDiscountAmount
+        Assert.Equal(0m, percentPromo.CalculateDiscountAmount(startDate, 199_999m));      // dưới ngưỡng 200k
+        Assert.Equal(30_000m, percentPromo.CalculateDiscountAmount(startDate, 200_000m)); // 200,000 * 15% = 30,000
+        Assert.Equal(30_002m, percentPromo.CalculateDiscountAmount(startDate, 200_010m)); // 200,010 * 15% = 30,001.5 -> 30,002
+        Assert.Equal(120_000m, percentPromo.CalculateDiscountAmount(endDate, 1_000_000m)); // 150,000 -> trần 120,000
 
-        // Act & Assert 3 — FixedAmount không vượt quá TamTinh
+        // Act & Assert 3 — FixedAmount không vượt quá Subtotal
         Assert.Equal(0m, fixedPromo.CalculateDiscountAmount(startDate, 29_999m));
         Assert.Equal(40_000m, fixedPromo.CalculateDiscountAmount(startDate, 40_000m)); // không vượt 40,000đ
         Assert.Equal(50_000m, fixedPromo.CalculateDiscountAmount(startDate, 500_000m));
@@ -97,8 +97,8 @@ public sealed class PromotionServiceTests
         // Act & Assert 4 — CatalogPromotionDiscountStrategy & DiscountStrategyResolver (song song 4 Strategy OCP)
         var promoRepoMock = new Mock<IKhuyenMaiRepository>(MockBehavior.Strict);
         promoRepoMock.Setup(r => r.Search(null, null, true, new DateTime(2026, 11, 15), null))
-            .Returns([pctPromo, fixedPromo]);
-        promoRepoMock.Setup(r => r.GetByCode("KM-THANG11-15", null)).Returns(pctPromo);
+            .Returns([percentPromo, fixedPromo]);
+        promoRepoMock.Setup(r => r.GetByCode("KM-THANG11-15", null)).Returns(percentPromo);
 
         var resolver = new DiscountStrategyResolver(
         [
@@ -117,8 +117,8 @@ public sealed class PromotionServiceTests
         Assert.Equal("KM:KM-THANG11-15", resolvedByPrefixed.Code);
         Assert.Equal("KM:KM-THANG11-15", resolvedByRaw.Code);
 
-        var draftInvoice = new HoaDon("HD-UT29", new DateTime(2026, 11, 15, 10, 0, 0), nguoiLapId: 3);
-        draftInvoice.AddLineItem(thuocId: 1, loThuocId: 1, soLuong: 1, donGiaBanLichSu: 500_000m, donGiaVonLichSu: 300_000m);
+        var draftInvoice = new HoaDon("HD-UT29", new DateTime(2026, 11, 15, 10, 0, 0), createdByUserId: 3);
+        draftInvoice.AddLineItem(drugId: 1, batchId: 1, quantity: 1, historicalUnitPrice: 500_000m, historicalCostPrice: 300_000m);
         Assert.Equal(75_000m, resolvedByPrefixed.CalculateDiscount(draftInvoice, customer: null));
     }
 
@@ -127,18 +127,18 @@ public sealed class PromotionServiceTests
     {
         // Arrange 1 — RBAC trên PromotionService: Pharmacist & WarehouseManager bị chặn Create/Update/Deactivate
         var promoRepoMock = new Mock<IKhuyenMaiRepository>(MockBehavior.Strict);
-        var pharmacistCtx = new CurrentUserContext();
-        pharmacistCtx.SetCurrentUser(3, "banhang01", "Dược sĩ An", UserRole.Pharmacist);
+        var pharmacistContext = new CurrentUserContext();
+        pharmacistContext.SetCurrentUser(3, "banhang01", "Dược sĩ An", UserRole.Pharmacist);
 
-        var warehouseCtx = new CurrentUserContext();
-        warehouseCtx.SetCurrentUser(2, "kho01", "Dược sĩ Kho", UserRole.WarehouseManager);
+        var warehouseContext = new CurrentUserContext();
+        warehouseContext.SetCurrentUser(2, "kho01", "Dược sĩ Kho", UserRole.WarehouseManager);
 
-        var adminCtx = new CurrentUserContext();
-        adminCtx.SetCurrentUser(1, "admin", "Chủ nhà thuốc", UserRole.Admin);
+        var adminContext = new CurrentUserContext();
+        adminContext.SetCurrentUser(1, "admin", "Chủ nhà thuốc", UserRole.Admin);
 
-        var pharmacistService = new PromotionService(promoRepoMock.Object, pharmacistCtx);
-        var warehouseService = new PromotionService(promoRepoMock.Object, warehouseCtx);
-        var adminService = new PromotionService(promoRepoMock.Object, adminCtx);
+        var pharmacistService = new PromotionService(promoRepoMock.Object, pharmacistContext);
+        var warehouseService = new PromotionService(promoRepoMock.Object, warehouseContext);
+        var adminService = new PromotionService(promoRepoMock.Object, adminContext);
 
         var startDate = new DateTime(2026, 11, 1);
         var endDate = new DateTime(2026, 12, 31);
@@ -161,15 +161,15 @@ public sealed class PromotionServiceTests
         promoRepoMock.Setup(r => r.Search(null, null, true, new DateTime(2026, 11, 20), null)).Returns([activePromo]);
         IReadOnlyList<KhuyenMai> visibleToPharmacist = pharmacistService.GetEffectivePromotions(new DateTime(2026, 11, 20));
         Assert.Single(visibleToPharmacist);
-        Assert.Equal("KM-ACT", visibleToPharmacist[0].MaKhuyenMai);
+        Assert.Equal("KM-ACT", visibleToPharmacist[0].PromotionCode);
 
         // Act & Assert 3 — Admin tạo thành công & chặn trùng mã
         promoRepoMock.Setup(r => r.GetByCode("KM-WINTER", null)).Returns((KhuyenMai?)null);
-        promoRepoMock.Setup(r => r.Insert(It.IsAny<KhuyenMai>(), null)).Callback<KhuyenMai, IUnitOfWork?>((km, _) => km.SetId(10)).Returns(10);
+        promoRepoMock.Setup(r => r.Insert(It.IsAny<KhuyenMai>(), null)).Callback<KhuyenMai, IUnitOfWork?>((promotion, _) => promotion.SetId(10)).Returns(10);
 
         KhuyenMai created = adminService.CreatePromotion("km-winter", "Khuyến mãi đông", PromotionDiscountType.Percentage, 12m, 100_000m, 150_000m, startDate, endDate);
         Assert.Equal(10, created.Id);
-        Assert.Equal("KM-WINTER", created.MaKhuyenMai);
+        Assert.Equal("KM-WINTER", created.PromotionCode);
 
         promoRepoMock.Setup(r => r.GetByCode("KM-ACT", null)).Returns(activePromo);
         Assert.Throws<BusinessRuleException>(() =>
@@ -184,35 +184,35 @@ public sealed class PromotionServiceTests
         facadePromoRepo.Setup(r => r.GetByCode("KM-EXPIRED", null)).Returns(expiredPromo);
 
         var resolver = new DiscountStrategyResolver([new NoDiscountStrategy()], facadePromoRepo.Object);
-        var invServiceMock = new Mock<IInventoryService>(MockBehavior.Strict);
-        var invQueryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
-        var hoaDonRepoMock = new Mock<IHoaDonRepository>(MockBehavior.Strict);
-        var donThuocRepoMock = new Mock<IDonThuocRepository>(MockBehavior.Strict);
-        var khachHangRepoMock = new Mock<IKhachHangRepository>(MockBehavior.Strict);
+        var inventoryServiceMock = new Mock<IInventoryService>(MockBehavior.Strict);
+        var inventoryQueryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
+        var invoiceRepoMock = new Mock<IHoaDonRepository>(MockBehavior.Strict);
+        var prescriptionRepoMock = new Mock<IDonThuocRepository>(MockBehavior.Strict);
+        var customerRepoMock = new Mock<IKhachHangRepository>(MockBehavior.Strict);
         var uowMock = new Mock<IUnitOfWork>(MockBehavior.Strict);
-        var busMock = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
+        var eventBusMock = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
 
         var facade = new PharmacyCheckoutFacade(
-            invServiceMock.Object,
-            invQueryMock.Object,
-            hoaDonRepoMock.Object,
-            donThuocRepoMock.Object,
-            khachHangRepoMock.Object,
+            inventoryServiceMock.Object,
+            inventoryQueryMock.Object,
+            invoiceRepoMock.Object,
+            prescriptionRepoMock.Object,
+            customerRepoMock.Object,
             resolver,
             uowMock.Object,
-            busMock.Object,
-            pharmacistCtx);
+            eventBusMock.Object,
+            pharmacistContext);
 
         var saleRequest = new CompleteSaleRequest(
-            MaHoaDon: "HD-UT30-EXP",
+            InvoiceCode: "HD-UT30-EXP",
             Items: [new SaleItemRequest(1, 2)],
             DiscountStrategyCode: "KM:KM-EXPIRED",
             SaleDate: new DateTime(2026, 11, 25, 9, 30, 0));
 
-        BusinessRuleException brEx = Assert.Throws<BusinessRuleException>(() => facade.CompleteSale(saleRequest));
-        Assert.Contains("BR14", brEx.Message, StringComparison.OrdinalIgnoreCase);
+        BusinessRuleException ruleEx = Assert.Throws<BusinessRuleException>(() => facade.CompleteSale(saleRequest));
+        Assert.Contains("BR14", ruleEx.Message, StringComparison.OrdinalIgnoreCase);
         uowMock.Verify(u => u.BeginTransaction(), Times.Never);
-        invServiceMock.Verify(
+        inventoryServiceMock.Verify(
             s => s.AllocateAndDeductFefo(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork>()),
             Times.Never);
     }
