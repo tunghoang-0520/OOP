@@ -28,3 +28,25 @@ public sealed record CustomerTierChangedEvent(
     CustomerTier NewTier,
     int CurrentPoints,
     DateTime ChangedAt);
+
+/// <summary>
+/// Sự kiện hoàn tất phiếu đổi trả thuốc (BFD 4.3, BR15).
+/// </summary>
+public sealed record ReturnExchangeCompletedEvent(
+    int PhieuDoiTraId,
+    string MaPhieuDoiTra,
+    int HoaDonGocId,
+    int? KhachHangId,
+    decimal TongTienHoan,
+    bool HasRestoredStock,
+    DateTime CompletedAt);
+
+/// <summary>
+/// Sự kiện hủy phiếu đổi trả thuốc (Admin — BR15).
+/// </summary>
+public sealed record ReturnExchangeCancelledEvent(
+    int PhieuDoiTraId,
+    string MaPhieuDoiTra,
+    int HoaDonGocId,
+    decimal TongTienHoan,
+    DateTime CancelledAt);
