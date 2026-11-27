@@ -92,19 +92,20 @@ public sealed class SalesService
         return _hoaDonRepo.Search(fromDate, toDate, khachHangId, nguoiLapId, trangThai, isPrescriptionSale, keyword);
     }
 
-    public IReadOnlyList<IDiscountStrategy> GetAvailableDiscountStrategies()
+    public IReadOnlyList<IDiscountStrategy> GetAvailableDiscountStrategies(DateTime? asOfDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        return _discountStrategyResolver.GetAllStrategies();
+        return _discountStrategyResolver.GetAllStrategiesWithCatalogPromotions(asOfDate);
     }
 
     /// <summary>
-    /// Xem trước số tiền giảm giá và điểm dự kiến ngay khi người dùng thay đổi giỏ hàng hoặc chọn Strategy trên POS.
+    /// Xem trước số tiền giảm giá và điểm dự kiến ngay khi người dùng thay đổi giỏ hàng hoặc chọn Strategy/CTKM trên POS.
     /// </summary>
     public DiscountPreviewResult PreviewDiscount(
         decimal subtotal,
         string? strategyCode,
-        int? khachHangId = null)
+        int? khachHangId = null,
+        DateTime? saleDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
         int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
@@ -116,10 +117,11 @@ public sealed class SalesService
 
         IDiscountStrategy strategy = _discountStrategyResolver.Resolve(strategyCode);
         KhachHang? customer = khachHangId.HasValue ? _khachHangRepo.GetById(khachHangId.Value) : null;
+        DateTime effectiveTime = saleDate ?? DateTime.Now;
 
         var previewInvoice = new HoaDon(
             maHoaDon: "PREVIEW",
-            ngayLap: DateTime.Now,
+            ngayLap: effectiveTime,
             nguoiLapId: actorUserId,
             khachHangId: customer?.Id,
             tamTinh: subtotal,

@@ -138,6 +138,12 @@ public sealed class PharmacyCheckoutFacade
         }
 
         IDiscountStrategy discountStrategy = _discountStrategyResolver.Resolve(request.DiscountStrategyCode);
+        if (discountStrategy is CatalogPromotionDiscountStrategy catalogPromotion
+            && !catalogPromotion.Promotion.IsEffectiveOn(saleDate))
+        {
+            throw new BusinessRuleException(
+                $"Chương trình khuyến mãi '{catalogPromotion.Promotion.MaKhuyenMai}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
+        }
 
         KhachHang? customer = null;
         if (request.KhachHangId.HasValue)

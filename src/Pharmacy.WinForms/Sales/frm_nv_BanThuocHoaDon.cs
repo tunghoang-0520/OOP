@@ -201,7 +201,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         }
     }
 
-    protected override void OnFormClosing(FormClosingEventArgs e)
+    private void UnsubscribeEventBus()
     {
         if (_isSubscribed)
         {
@@ -209,8 +209,23 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             _eventBus.Unsubscribe<InvoiceCancelledEvent>(this);
             _isSubscribed = false;
         }
+    }
 
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        UnsubscribeEventBus();
         base.OnFormClosing(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            UnsubscribeEventBus();
+            _errorProvider.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     private void InitializeLayout()
@@ -399,14 +414,14 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
         _cboDonThuocRx = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
 
-        // Nạp ĐỘNG danh sách chiến lược từ DiscountStrategyResolver.GetAllStrategies() (Chuẩn Live OCP!)
+        // Nạp ĐỘNG danh sách chiến lược (4 Strategy OCP + CTKM đang hiệu lực từ danh mục dbo.KhuyenMai)
         _cboDiscountStrategy = new ComboBox
         {
             Dock = DockStyle.Fill,
             DropDownStyle = ComboBoxStyle.DropDownList,
             DisplayMember = nameof(IDiscountStrategy.DisplayName),
             ValueMember = nameof(IDiscountStrategy.Code),
-            DataSource = _discountStrategyResolver.GetAllStrategies().ToList()
+            DataSource = _discountStrategyResolver.GetAllStrategiesWithCatalogPromotions().ToList()
         };
         _cboDiscountStrategy.SelectedIndexChanged += (_, _) => RecalculateDynamicTotals();
 
@@ -704,7 +719,30 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             _cboKhachHang.DataSource = customerOptions;
 
             LoadAvailableDrugsOnly();
+            LoadAvailableDiscountStrategies();
             LoadValidPrescriptionsForSelectedCustomer();
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Cảnh báo nghiệp vụ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void LoadAvailableDiscountStrategies()
+    {
+        try
+        {
+            string? selectedCode = (_cboDiscountStrategy.SelectedItem as IDiscountStrategy)?.Code;
+            List<IDiscountStrategy> strategies = _salesService.GetAvailableDiscountStrategies(DateTime.Now).ToList();
+
+            _cboDiscountStrategy.DisplayMember = nameof(IDiscountStrategy.DisplayName);
+            _cboDiscountStrategy.ValueMember = nameof(IDiscountStrategy.Code);
+            _cboDiscountStrategy.DataSource = strategies;
+
+            if (!string.IsNullOrWhiteSpace(selectedCode))
+            {
+                SelectStrategyByCode(selectedCode);
+            }
         }
         catch (PharmacyDomainException ex)
         {

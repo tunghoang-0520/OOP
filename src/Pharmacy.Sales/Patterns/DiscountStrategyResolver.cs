@@ -1,18 +1,24 @@
+using Pharmacy.Sales.Domain;
+using Pharmacy.Sales.Repositories;
 using Pharmacy.Shared.Exceptions;
 
 namespace Pharmacy.Sales.Patterns;
 
 /// <summary>
 /// Bộ định tuyến/tra cứu động các chiến lược giảm giá qua Constructor Injection (tuân thủ tuyệt đối OCP &amp; DIP).
-/// Không dùng if/else hay switch-case cứng theo loại chiến lược: khi thêm chiến lược mới (VD: HolidayDiscountStrategy),
-/// chỉ cần đăng ký thêm 1 dòng tại CompositionRoot mà không sửa bất kỳ lớp nghiệp vụ hay UI nào.
+/// Hỗ trợ song song:
+/// - Các Concrete Strategy OCP (NoDiscount, MemberTier, BulkOrder, NearExpiryClearance và điểm Live OCP HolidayDiscountStrategy).
+/// - Các chương trình khuyến mãi động từ danh mục dbo.KhuyenMai (BR14) qua CatalogPromotionDiscountStrategy.
 /// </summary>
 public sealed class DiscountStrategyResolver
 {
     private readonly Dictionary<string, IDiscountStrategy> _strategiesByCode;
     private readonly IReadOnlyList<IDiscountStrategy> _orderedStrategies;
+    private readonly IKhuyenMaiRepository? _khuyenMaiRepo;
 
-    public DiscountStrategyResolver(IEnumerable<IDiscountStrategy> strategies)
+    public DiscountStrategyResolver(
+        IEnumerable<IDiscountStrategy> strategies,
+        IKhuyenMaiRepository? khuyenMaiRepo = null)
     {
         ArgumentNullException.ThrowIfNull(strategies);
 
@@ -49,10 +55,11 @@ public sealed class DiscountStrategyResolver
 
         _strategiesByCode = lookup;
         _orderedStrategies = ordered.AsReadOnly();
+        _khuyenMaiRepo = khuyenMaiRepo;
     }
 
     /// <summary>
-    /// Trả về toàn bộ danh sách chiến lược đã đăng ký theo thứ tự để nạp động lên giao diện.
+    /// Trả về toàn bộ danh sách chiến lược OCP cốt lõi đã đăng ký theo thứ tự.
     /// </summary>
     public IReadOnlyList<IDiscountStrategy> GetAllStrategies()
     {
@@ -60,7 +67,34 @@ public sealed class DiscountStrategyResolver
     }
 
     /// <summary>
-    /// Tra cứu chiến lược theo mã Code; nếu để trống sẽ trả về chiến lược mặc định (NONE hoặc phần tử đầu tiên).
+    /// Trả về danh sách đầy đủ cho quầy POS: gồm các Strategy OCP cốt lõi + các CTKM đang hiệu lực từ danh mục dbo.KhuyenMai (BR14).
+    /// </summary>
+    public IReadOnlyList<IDiscountStrategy> GetAllStrategiesWithCatalogPromotions(DateTime? asOfDate = null)
+    {
+        if (_khuyenMaiRepo is null)
+        {
+            return _orderedStrategies;
+        }
+
+        DateTime effectiveDay = (asOfDate ?? DateTime.Now).Date;
+        IReadOnlyList<KhuyenMai> activePromotions = _khuyenMaiRepo.Search(isActive: true, effectiveDate: effectiveDay);
+        if (activePromotions.Count == 0)
+        {
+            return _orderedStrategies;
+        }
+
+        var combined = new List<IDiscountStrategy>(_orderedStrategies.Count + activePromotions.Count);
+        combined.AddRange(_orderedStrategies);
+        foreach (KhuyenMai promo in activePromotions)
+        {
+            combined.Add(new CatalogPromotionDiscountStrategy(promo));
+        }
+
+        return combined.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Tra cứu chiến lược theo mã Code (ưu tiên Strategy OCP đã đăng ký, sau đó tra cứu danh mục KhuyenMai nếu có).
     /// </summary>
     public IDiscountStrategy Resolve(string? code)
     {
@@ -80,6 +114,19 @@ public sealed class DiscountStrategyResolver
             return matched;
         }
 
+        if (_khuyenMaiRepo is not null)
+        {
+            string promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
+            if (!string.IsNullOrWhiteSpace(promoCode))
+            {
+                KhuyenMai? promotion = _khuyenMaiRepo.GetByCode(promoCode);
+                if (promotion is not null)
+                {
+                    return new CatalogPromotionDiscountStrategy(promotion);
+                }
+            }
+        }
+
         throw new ValidationDomainException($"Không tìm thấy chiến lược giảm giá có mã '{normalizedCode}'.");
     }
 
@@ -91,6 +138,27 @@ public sealed class DiscountStrategyResolver
             return false;
         }
 
-        return _strategiesByCode.TryGetValue(code.Trim(), out strategy);
+        string normalizedCode = code.Trim();
+        if (_strategiesByCode.TryGetValue(normalizedCode, out strategy))
+        {
+            return true;
+        }
+
+        if (_khuyenMaiRepo is not null)
+        {
+            string promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
+            if (!string.IsNullOrWhiteSpace(promoCode))
+            {
+                KhuyenMai? promotion = _khuyenMaiRepo.GetByCode(promoCode);
+                if (promotion is not null)
+                {
+                    strategy = new CatalogPromotionDiscountStrategy(promotion);
+                    return true;
+                }
+            }
+        }
+
+        strategy = null;
+        return false;
     }
 }
