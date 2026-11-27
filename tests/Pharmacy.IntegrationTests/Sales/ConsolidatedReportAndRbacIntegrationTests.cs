@@ -40,33 +40,37 @@ public sealed class ConsolidatedReportAndRbacIntegrationTests
         IReadOnlyList<RevenueReportRow> bc03Rx = scope.ConsolidatedReportService.GetRevenueReport(fromDate, toDate, isPrescriptionOnly: true);
         IReadOnlyList<CustomerPrescriptionReportRow> bc04 = scope.ConsolidatedReportService.GetCustomerPrescriptionReport(fromDate, toDate);
 
-        // Assert BC05 — 100% hằng số tính tay trong SeedData_ExpectedReports.md (chắc chắn loại trừ 2 Draft & 2 Cancelled)
+        // Assert BC05 — 100% hằng số tính tay (đồng bộ trừ PDT-202611-001 Completed 45,000đ, loại trừ Draft & Cancelled)
         Assert.Equal(14, bc05.SoHoaDonHoanTat);
         Assert.Equal(2, bc05.SoHoaDonBiHuy);
         Assert.Equal(20_906_000m, bc05.TongTamTinh);
         Assert.Equal(856_280m, bc05.TongGiamGia);
-        Assert.Equal(20_049_720m, bc05.DoanhThuThuc);
-        Assert.Equal(14_477_000m, bc05.TongGiaVonCogs);
+        Assert.Equal(45_000m, bc05.TongTienHoanDoiTra);       // PDT-202611-001 (Completed, CoHoanKho = 0)
+        Assert.Equal(20_004_720m, bc05.DoanhThuThuc);         // 20,049,720 - 45,000
+        Assert.Equal(14_477_000m, bc05.TongGiaVonCogs);       // Không giảm COGS vì CoHoanKho = 0
         Assert.Equal(1_380_000m, bc05.TongThietHaiXuatHuy);   // PXH-202611-001 (Approved TV1)
         Assert.Equal(51_593_000m, bc05.TongGiaTriNhapKho);    // 6 PhieuNhap Completed (TV1)
-        Assert.Equal(4_192_720m, bc05.LoiNhuanGop);           // 20,049,720 - 14,477,000 - 1,380,000
-        Assert.Equal(20.91m, bc05.TySuatLoiNhuanPhanTram);    // ROUND(4,192,720 / 20,049,720 * 100, 2)
+        Assert.Equal(4_147_720m, bc05.LoiNhuanGop);           // 20,004,720 - 14,477,000 - 1,380,000
+        Assert.Equal(20.73m, bc05.TySuatLoiNhuanPhanTram);    // ROUND(4,147,720 / 20,004,720 * 100, 2)
         Assert.Equal(14, bc05.ChiTietTheoThuoc.Count);
 
-        // Assert đối chiếu chéo BC03 — Tổng, OTC vs Rx và theo nhân viên
+        // Assert đối chiếu chéo BC03 — Tổng, OTC vs Rx và theo nhân viên (đã trừ hoàn đổi trả PDT-202611-001 trên HD #15 OTC/NV #3)
         Assert.Equal(14, bc03All.Sum(r => r.SoHoaDon));
-        Assert.Equal(20_049_720m, bc03All.Sum(r => r.DoanhThuThuc));
+        Assert.Equal(45_000m, bc03All.Sum(r => r.TienHoanDoiTra));
+        Assert.Equal(20_004_720m, bc03All.Sum(r => r.DoanhThuThuc));
         Assert.Equal(14_477_000m, bc03All.Sum(r => r.TongGiaVon));
-        Assert.Equal(5_572_720m, bc03All.Sum(r => r.LoiNhuanGop));
+        Assert.Equal(5_527_720m, bc03All.Sum(r => r.LoiNhuanGop));
 
         Assert.Equal(11, bc03Otc.Sum(r => r.SoHoaDon));
-        Assert.Equal(12_506_520m, bc03Otc.Sum(r => r.DoanhThuThuc));
+        Assert.Equal(45_000m, bc03Otc.Sum(r => r.TienHoanDoiTra));
+        Assert.Equal(12_461_520m, bc03Otc.Sum(r => r.DoanhThuThuc));
 
         Assert.Equal(3, bc03Rx.Sum(r => r.SoHoaDon));
+        Assert.Equal(0m, bc03Rx.Sum(r => r.TienHoanDoiTra));
         Assert.Equal(7_543_200m, bc03Rx.Sum(r => r.DoanhThuThuc));
 
         Assert.Equal(1_236_900m, bc03All.Where(r => r.NguoiLapId == 1).Sum(r => r.DoanhThuThuc));
-        Assert.Equal(12_779_000m, bc03All.Where(r => r.NguoiLapId == 3).Sum(r => r.DoanhThuThuc));
+        Assert.Equal(12_734_000m, bc03All.Where(r => r.NguoiLapId == 3).Sum(r => r.DoanhThuThuc));
         Assert.Equal(6_033_820m, bc03All.Where(r => r.NguoiLapId == 5).Sum(r => r.DoanhThuThuc));
 
         // Assert đối chiếu chéo BC04 — 12 khách hàng, 6 đơn Rx (3 Fulfilled, 2 Pending, 1 Expired), top KH002
@@ -158,6 +162,7 @@ public sealed class ConsolidatedReportAndRbacIntegrationTests
             new DateTime(2026, 12, 1));
         Assert.Equal(14, bc05After.SoHoaDonHoanTat);
         Assert.Equal(3, bc05After.SoHoaDonBiHuy);
-        Assert.Equal(4_192_720m, bc05After.LoiNhuanGop);
+        Assert.Equal(45_000m, bc05After.TongTienHoanDoiTra);
+        Assert.Equal(4_147_720m, bc05After.LoiNhuanGop);
     }
 }

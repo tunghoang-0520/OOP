@@ -180,4 +180,125 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram name="Sales_UML_And_ERD" id="tv2-sales-uml-erd-2026">
+    <mxGraphModel dx="1502" dy="911" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="s0" />
+        <mxCell id="s1" parent="s0" />
+        <mxCell id="s-title" parent="s1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=18;fontStyle=1;fontColor=#0F766E;" value="TV2 — Sơ đồ Lớp &amp; Thực thể Mở rộng: Khuyến mãi (BR14), Đổi trả Liên phân hệ (BR15) &amp; Cross-Module LSP" vertex="1">
+          <mxGeometry height="36" width="1080" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-basedoc" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#F0FDFA;strokeColor=#0F766E;fontSize=12;" value="&lt;b&gt;&amp;lt;&amp;lt;abstract&amp;gt;&amp;gt; BaseDocument&lt;/b&gt; (Pharmacy.Shared)&lt;hr/&gt;+ Id, DocumentCode, DocumentDate&lt;br/&gt;+ TrangThai : DocumentStatus&lt;br/&gt;+ DocumentTypeCode : string&lt;hr/&gt;+ CalculateTotalAmount() : decimal&lt;br/&gt;+ Complete() / Cancel()" vertex="1">
+          <mxGeometry height="130" width="270" x="460" y="75" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-audit" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#FEF3C7;strokeColor=#B45309;fontSize=12;" value="&lt;b&gt;DocumentAuditEngine&lt;/b&gt; (TV1 — Cross-Module LSP)&lt;hr/&gt;+ GenerateAuditSummary(&lt;br/&gt;&amp;nbsp;&amp;nbsp;IEnumerable&amp;lt;BaseDocument&amp;gt;)&lt;br/&gt;&lt;i&gt;0 cast: PhieuNhap + PhieuThanhToanCongNo&lt;br/&gt;+ HoaDon + PhieuDoiTra&lt;/i&gt;" vertex="1">
+          <mxGeometry height="120" width="300" x="850" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-khuyenmai" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontSize=12;" value="&lt;b&gt;KhuyenMai : BaseEntity&lt;/b&gt; [dbo.KhuyenMai]&lt;hr/&gt;- MaKhuyenMai (UQ), TenChuongTrinh&lt;br/&gt;- LoaiGiamGia : PromotionDiscountType (1/2)&lt;br/&gt;- GiaTriGiam, GiamToiDa?, DonToiThieu&lt;br/&gt;- NgayBatDau, NgayKetThuc, IsActive&lt;hr/&gt;+ IsEligibleAt(saleDate, subtotal) : bool&lt;br/&gt;+ CalculateDiscountAmount(subtotal, date) : decimal&lt;br/&gt;+ UpdateInfo(...) / Activate() / Deactivate()" vertex="1">
+          <mxGeometry height="175" width="310" x="40" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-hoadon" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontSize=12;" value="&lt;b&gt;HoaDon : BaseDocument&lt;/b&gt; [dbo.HoaDon]&lt;hr/&gt;- MaHoaDon (UQ), KhachHangId?, DonThuocId?&lt;br/&gt;- TamTinh, TienGiamGia, TongThanhToan&lt;br/&gt;- ChiTiet : IReadOnlyList&amp;lt;ChiTietHoaDon&amp;gt;&lt;hr/&gt;+ ApplyDiscountAmount(decimal)&lt;br/&gt;+ Complete() / Cancel(Admin, &amp;lt;=24h)" vertex="1">
+          <mxGeometry height="150" width="290" x="410" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-phieudoitra" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#ECFDF5;strokeColor=#047857;fontSize=12;" value="&lt;b&gt;PhieuDoiTra : BaseDocument&lt;/b&gt; [dbo.PhieuDoiTra]&lt;hr/&gt;- MaPhieuDoiTra (UQ), HoaDonGocId (FK)&lt;br/&gt;- KhachHangId? (FK), NguoiLapId (FK)&lt;br/&gt;- LoaiGiaoDich (1=TraHang, 2=DoiHang)&lt;br/&gt;- TongTienHoan, LyDo, TrangThai&lt;br/&gt;- ChiTiet : IReadOnlyList&amp;lt;ChiTietDoiTra&amp;gt;&lt;hr/&gt;+ EnsureWithinReturnWindow(invoiceDate) [BR15 &amp;lt;=7d]&lt;br/&gt;+ AddLineItem(...) / Complete() / Cancel(Admin)" vertex="1">
+          <mxGeometry height="190" width="320" x="760" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-ctdoitra" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#ECFDF5;strokeColor=#047857;fontSize=12;" value="&lt;b&gt;ChiTietDoiTra&lt;/b&gt; [dbo.ChiTietDoiTra — n-n #5]&lt;hr/&gt;- PhieuDoiTraId (FK)&lt;br/&gt;- ThuocId (FK nối #4 TV2-&amp;gt;TV1)&lt;br/&gt;- LoThuocId (FK nối #5 TV2-&amp;gt;TV1)&lt;br/&gt;- SoLuongTra (&amp;gt;0), DonGiaHoanLichSu&lt;br/&gt;- CoHoanKho : bool&lt;hr/&gt;+ ThanhTienHoan : decimal" vertex="1">
+          <mxGeometry height="155" width="270" x="1110" y="265" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-promosvc" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#FFF7ED;strokeColor=#C2410C;fontSize=12;" value="&lt;b&gt;PromotionService&lt;/b&gt; (BR14 + RBAC)&lt;hr/&gt;- IKhuyenMaiRepository&lt;br/&gt;- ICurrentUserContext&lt;hr/&gt;+ Search() / GetEffectivePromotions() [All]&lt;br/&gt;+ CreatePromotion() / UpdatePromotion() [Admin]&lt;br/&gt;+ SetPromotionActive() [Admin]" vertex="1">
+          <mxGeometry height="140" width="310" x="40" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-promostrat" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#FFF7ED;strokeColor=#C2410C;fontSize=12;" value="&lt;b&gt;CatalogPromotionDiscountStrategy&lt;/b&gt;&lt;br/&gt;implements &lt;i&gt;IDiscountStrategy&lt;/i&gt; (GoF Strategy)&lt;hr/&gt;- KhuyenMai _promotion&lt;hr/&gt;+ CalculateDiscount(DiscountContext) : decimal&lt;br/&gt;&lt;i&gt;Song song 4 Strategy OCP trong DiscountStrategyResolver&lt;/i&gt;" vertex="1">
+          <mxGeometry height="130" width="330" x="390" y="495" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-returnsvc" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#FFF7ED;strokeColor=#C2410C;fontSize=12;" value="&lt;b&gt;ReturnExchangeService&lt;/b&gt; (BR15 + ACID + RBAC)&lt;hr/&gt;- IPhieuDoiTraRepository, IHoaDonRepository&lt;br/&gt;- IKhachHangRepository, IInventoryService (TV1)&lt;br/&gt;- IUnitOfWork, IPharmacyEventBus&lt;hr/&gt;+ GetReturnableLinesForInvoice(hoaDonId)&lt;br/&gt;+ CreateAndCompleteReturn(req) [Admin/Pharm]&lt;br/&gt;+ CancelReturn(id, reason) [Admin &amp;lt;=24h]" vertex="1">
+          <mxGeometry height="160" width="340" x="760" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-invcontract" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#F3E8FF;strokeColor=#7E22CE;fontSize=12;" value="&lt;b&gt;&amp;lt;&amp;lt;interface&amp;gt;&amp;gt; IInventoryService&lt;/b&gt;&lt;br/&gt;(Pharmacy.Shared.Contracts)&lt;hr/&gt;+ AllocateAndDeductFefo(..., IUnitOfWork)&lt;br/&gt;+ RestoreBatchStock(items, IUnitOfWork)&lt;hr/&gt;&lt;i&gt;Implemented by TV1 InventoryService&lt;br/&gt;0 direct ref Pharmacy.Inventory in Sales&lt;/i&gt;" vertex="1">
+          <mxGeometry height="145" width="270" x="1110" y="498" as="geometry" />
+        </mxCell>
+        <mxCell id="cls-report" parent="s1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#F0F9FF;strokeColor=#0369A1;fontSize=12;" value="&lt;b&gt;ConsolidatedReportService &amp;amp; SmartReorderForecastService&lt;/b&gt;&lt;hr/&gt;+ BC03 &amp;amp; BC05: trừ PhieuDoiTra (Completed) &amp;amp; giá vốn hoàn kho (CoHoanKho = 1)&lt;br/&gt;+ Mục 5.4: BuildForecastExportRequest() &amp;amp; BuildNearExpiryClearanceExportRequest() -&amp;gt; ReportExporterFactory (TV1 Excel/PDF)" vertex="1">
+          <mxGeometry height="95" width="1030" x="40" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="e-hd-doc" edge="1" parent="s1" source="cls-hoadon" style="endArrow=block;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#0F766E;" target="cls-basedoc" value="extends">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-pdt-doc" edge="1" parent="s1" source="cls-phieudoitra" style="endArrow=block;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#0F766E;" target="cls-basedoc" value="extends (LSP)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-audit-doc" edge="1" parent="s1" source="cls-audit" style="endArrow=open;dashed=1;html=1;strokeColor=#B45309;" target="cls-basedoc" value="uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-pdt-hd" edge="1" parent="s1" source="cls-phieudoitra" style="endArrow=open;html=1;strokeColor=#1D4ED8;" target="cls-hoadon" value="HoaDonGocId">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-pdt-ct" edge="1" parent="s1" source="cls-phieudoitra" style="endArrow=diamond;endFill=1;html=1;strokeColor=#047857;" target="cls-ctdoitra" value="1..*">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-promosvc-km" edge="1" parent="s1" source="cls-promosvc" style="endArrow=open;html=1;strokeColor=#C2410C;" target="cls-khuyenmai" value="manages">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-strat-km" edge="1" parent="s1" source="cls-promostrat" style="endArrow=open;html=1;strokeColor=#C2410C;" target="cls-khuyenmai" value="wraps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-retsvc-pdt" edge="1" parent="s1" source="cls-returnsvc" style="endArrow=open;html=1;strokeColor=#C2410C;" target="cls-phieudoitra" value="creates/cancels">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-retsvc-inv" edge="1" parent="s1" source="cls-returnsvc" style="endArrow=open;dashed=1;html=1;strokeColor=#7E22CE;strokeWidth=2;" target="cls-invcontract" value="DIP: RestoreBatchStock">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Sequence_ReturnExchange_BR15" id="tv2-seq-return-exchange-2026">
+    <mxGraphModel dx="1502" dy="911" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="820" math="0" shadow="0">
+      <root>
+        <mxCell id="q0" />
+        <mxCell id="q1" parent="q0" />
+        <mxCell id="q-title" parent="q1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=18;fontStyle=1;fontColor=#0F766E;" value="Luồng ACID Xuyên phân hệ TV2 ↔ TV1: Đổi trả thuốc &amp; Hoàn kho (BFD 4.3, BR15, IT13)" vertex="1">
+          <mxGeometry height="36" width="1100" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="q-ui" parent="q1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;fontStyle=1;" value="frm_nv_DoiTraThuoc&#xa;(Master-Detail #5)" vertex="1">
+          <mxGeometry height="50" width="170" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="q-svc" parent="q1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#C2410C;fontStyle=1;" value="ReturnExchangeService&#xa;(TV2 — BR15)" vertex="1">
+          <mxGeometry height="50" width="190" x="260" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="q-uow" parent="q1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;fontStyle=1;" value="SqlUnitOfWork&#xa;(1 SqlTransaction)" vertex="1">
+          <mxGeometry height="50" width="160" x="500" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="q-repo" parent="q1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#047857;fontStyle=1;" value="SqlPhieuDoiTraRepo&#xa;&amp; SqlKhachHangRepo" vertex="1">
+          <mxGeometry height="50" width="180" x="710" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="q-inv" parent="q1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7E22CE;fontStyle=1;" value="IInventoryService&#xa;(TV1 InventoryService)" vertex="1">
+          <mxGeometry height="50" width="180" x="940" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="q-bus" parent="q1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDFA;strokeColor=#0F766E;fontStyle=1;" value="IPharmacyEventBus&#xa;(GoF Observer)" vertex="1">
+          <mxGeometry height="50" width="160" x="1170" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="q-step1" parent="q1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacing=8;fillColor=#FFFFFF;strokeColor=#64748B;" value="1. RoleGuard(Admin/Pharmacist) + Validate HĐ gốc Completed &amp;lt;= 7 ngày + Tổng SL trả cộng dồn &amp;lt;= SL mua (BR15)" vertex="1">
+          <mxGeometry height="44" width="1290" x="40" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="q-step2" parent="q1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacing=8;fillColor=#FEF9C3;strokeColor=#CA8A04;" value="2. SqlUnitOfWork.BeginTransaction() — Khởi tạo Transaction dùng chung cho cả TV2 và TV1" vertex="1">
+          <mxGeometry height="40" width="1290" x="40" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="q-step3" parent="q1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacing=8;fillColor=#ECFDF5;strokeColor=#059669;" value="3. PhieuDoiTra.Complete() -&amp;gt; SqlPhieuDoiTraRepository.Insert(PhieuDoiTra + ChiTietDoiTra, uow)" vertex="1">
+          <mxGeometry height="40" width="1290" x="40" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="q-step4" parent="q1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacing=8;fillColor=#F3E8FF;strokeColor=#7E22CE;" value="4. [Nếu CoHoanKho == true] IInventoryService.RestoreBatchStock(restoreRequests, uow) -&amp;gt; Cộng tồn đúng LoThuocId (TV1)" vertex="1">
+          <mxGeometry height="40" width="1290" x="40" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="q-step5" parent="q1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacing=8;fillColor=#EFF6FF;strokeColor=#2563EB;" value="5. [Nếu có KhachHangId] KhachHang.DeductPoints(TongTienHoan) -&amp;gt; SqlKhachHangRepository.UpdateLoyalty(..., uow)" vertex="1">
+          <mxGeometry height="40" width="1290" x="40" y="385" as="geometry" />
+        </mxCell>
+        <mxCell id="q-step6" parent="q1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacing=8;fillColor=#DCFCE7;strokeColor=#15803D;fontStyle=1;" value="6A. Thành công: uow.Commit() -&amp;gt; EventBus.Publish(ReturnExchangeCompletedEvent &amp;amp; CustomerTierChangedEvent nếu đổi hạng)" vertex="1">
+          <mxGeometry height="44" width="1290" x="40" y="445" as="geometry" />
+        </mxCell>
+        <mxCell id="q-step7" parent="q1" style="rounded=0;whiteSpace=wrap;html=1;align=left;spacing=8;fillColor=#FEE2E2;strokeColor=#B91C1C;fontStyle=1;" value="6B. Lỗi ở bất kỳ bước nào (VD: Fault-Injection IT13 tại bước 5): uow.Rollback() 100% -&amp;gt; 0 phiếu rác, không cộng đúp tồn kho TV1, 0 Event" vertex="1">
+          <mxGeometry height="44" width="1290" x="40" y="505" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

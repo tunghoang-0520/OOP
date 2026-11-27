@@ -1,7 +1,7 @@
 # MA TRẬN CA KIỂM THỬ CHUNG (TEST MATRIX — TIÊU CHÍ 5.1, 5.2, 5.3)
 
 > **Chuẩn áp dụng**: AAA (`Arrange – Act – Assert`), F.I.R.S.T., EP (Phân hoạch tương đương), BVA (Phân tích giá trị biên), State Transition Guard, Exception Mapping, Mock/Stub tách DB.  
-> **Trạng thái hiện tại (trên nhánh `main`)**: **53/53 tests PASS** (**41** Unit Tests phủ trọn `UT01–UT28` khi tắt SQL Server + **12** Integration Tests `IT01–IT12` trên SQL Server thực).  
+> **Trạng thái hiện tại (hoàn thiện 18/18 chức năng `BFD.pdf`)**: **59/59 tests PASS (100%)** (**45** Unit Tests phủ trọn `UT01–UT32` khi tắt SQL Server + **14** Integration Tests `IT01–IT14` trên SQL Server thực).  
 > **Tài liệu liên quan**: [SeedData_ExpectedReports.md](SeedData_ExpectedReports.md) · [MutationCheck_Log.md](MutationCheck_Log.md).
 
 ---
@@ -49,12 +49,12 @@
 | **`IT02`** | `UC08` (Hủy HĐ `Completed` hoàn kho TV1 + trừ điểm) | `PharmacyCheckoutFacade.CancelInvoice` trên Seed DB thật | Seed DB `02_SeedData_120Plus.sql` (`HD-202611-007`) | DB `HoaDon.TrangThai = 3`, tồn từng `LoThuoc` TV1 tăng hoàn đủ, `KhachHang.DiemTichLuy` giảm tương ứng | **DONE (PASS)** |
 | **`IT04`** | ACID Rollback xuyên PH #1 (Lỗi lúc bán) | `PharmacyCheckoutFacade.CompleteSale` + Fault-Injection Repo | Tiêm `DataAccessException` khi cập nhật điểm KH sau khi TV1 đã trừ `LoThuoc` | Rollback 100%: `LoThuoc.SoLuongTon` TV1 giữ nguyên, 0 `HoaDon` mồ côi | **DONE (PASS)** |
 | **`IT06`** | ACID Rollback xuyên PH #2 (Lỗi lúc hủy) | `PharmacyCheckoutFacade.CancelInvoice` + Fault-Injection Repo | Tiêm lỗi khi trừ điểm KH sau khi TV1 đã hoàn tồn `LoThuoc` | Rollback 100%: `HoaDon` giữ `Completed`, tồn kho TV1 không bị cộng đúp | **DONE (PASS)** |
-| **`IT07`** | `BC05` Tổng hợp liên PH khớp tính tay | `ConsolidatedReportService.GetGrossProfitReport` | Seed DB `02_SeedData_120Plus.sql` (`01/09–01/12/2026`) | Khớp 100% `SeedData_ExpectedReports.md`: `DoanhThuThuc = 20_049_720m`, `COGS = 14_477_000m`, `ThietHai = 1_380_000m`, `LoiNhuanGop = 4_192_720m` | **DONE (PASS)** |
-| **`IT10`** | `3.3` RBAC 3 vai trò tầng Service (vượt UI) | `SalesService.CancelInvoice` & `PharmacyCheckoutFacade.CompleteSale` | `Pharmacist` gọi hủy HĐ; `WarehouseManager` gọi bán hàng; `Admin` gọi hợp lệ | `Pharmacist` & `WarehouseManager` bị chặn bằng `UnauthorizedAccessDomainException`; `Admin` PASS | **DONE (PASS)** |
+| **`IT07`** | `BC05` Tổng hợp liên PH khớp tính tay | `ConsolidatedReportService.GetGrossProfitReport` | Seed DB `02_SeedData_120Plus.sql` (`01/09–01/12/2026`, gồm `PDT-202611-001` `-45k`) | Khớp 100% `SeedData_ExpectedReports.md`: `TienHoanDoiTra = 45_000m`, `DoanhThuThuc = 20_004_720m`, `COGS = 14_477_000m`, `ThietHai = 1_380_000m`, `LoiNhuanGop = 4_147_720m` (`20.73%`) | **DONE (PASS)** |
+| **`IT10`** | `3.3` RBAC 3 vai trò tầng Service (vượt UI) | `SalesService.CancelInvoice` & `PharmacyCheckoutFacade.CompleteSale` | `Pharmacist` gọi hủy HĐ; `WarehouseManager` gọi bán hàng; `Admin` gọi hợp lệ | `Pharmacist` & `WarehouseManager` bị chặn bằng `UnauthorizedAccessDomainException`; `Admin` PASS (`LoiNhuanGop = 4_147_720m`) | **DONE (PASS)** |
 
 ---
 
-## 3. LỘ TRÌNH CA KIỂM THỬ MỞ RỘNG THEO `BFD.pdf` (`UT25–UT32` & `IT11–IT14`)
+## 3. CA KIỂM THỬ MỞ RỘNG THEO `BFD.pdf` (`UT25–UT32` & `IT11–IT14` — **100% DONE**)
 
 *(Chi tiết phân công triển khai xem tại [`PhanTich_BFD_Va_PhanCong_TV1_TV2.md`](../01_PhanTich_Va_PhanCong/PhanTich_BFD_Va_PhanCong_TV1_TV2.md).)*
 
@@ -64,11 +64,11 @@
 | **`UT26`** | `[TV1]` | `BR13` (Hủy phiếu trả nợ ≤ 24h) | `SupplierDebtPaymentService.CancelPayment` | Chỉ `Admin` hủy trong 24h & cộng hoàn lại công nợ; quá 24h01m ném `BusinessRuleException`; hủy lần 2 ném `InvalidStateTransitionException` | **DONE (PASS)** |
 | **`UT27`** | `[TV1]` | `3.2` Quét lô hết hạn | `InventoryBatchService.MarkExpiredBatches` | Chuyển đúng lô `Active` có `HanSuDung <= referenceDate` sang `Expired`, phát `StockChangedEvent`, chặn `Pharmacist` RBAC | **DONE (PASS)** |
 | **`UT28`** | `[TV1]` | `4.4` Cross-Module LSP | `DocumentAuditEngine.GenerateAuditSummary` | Nhận thêm `PhieuThanhToanCongNo` (TV1) + `PhieuNhap` (TV1) + `HoaDon` (TV2) không `cast` | **DONE (PASS)** |
-| **`UT29`** | `[TV2]` | `BR14` (Biên ngày & trần KM) | `KhuyenMai.CalculateDiscount` | Ngoài khoảng `[NgayBatDau, NgayKetThuc]` hoặc dưới `DonToiThieu` trả `0m`; không vượt `GiamToiDa` | **PLANNED** |
-| **`UT30`** | `[TV2]` | `2.4` Cầu nối KM vào Strategy | `CatalogPromotionDiscountStrategy` | Tương thích `DiscountStrategyResolver` và tính chính xác bằng `decimal` | **PLANNED** |
-| **`UT31`** | `[TV2]` | `BR15` (Hạn 7 ngày & SL trả) | `PhieuDoiTra` | HĐ chưa `Completed`, quá 7 ngày, hoặc `SLTra > SLMua - SLDaTra` đều bị chặn | **PLANNED** |
-| **`UT32`** | `[TV2]` | `4.3` + **Mock TV1** Đổi trả | `ReturnExchangeService` (Mock `IInventoryService`) | `CoHoanKho = true` gọi `RestoreBatchStock` 1 lần; `CoHoanKho = false` không hoàn kho; lỗi thì `Rollback` | **PLANNED** |
+| **`UT29`** | `[TV2]` | `BR14` (BVA ngày, `%`, trần & `DonToiThieu`) | `KhuyenMai` & `PromotionService` (`PromotionServiceTests.cs`) | BVA ngày `[NgayBatDau, NgayKetThuc]`, `%` biên `0 / 100 / 101`, trần `GiamToiDa`, dưới `DonToiThieu` trả `0m`; RBAC chặn `Pharmacist` tạo/sửa/khóa CTKM | **DONE (PASS)** |
+| **`UT30`** | `[TV2]` | `2.4` Cầu nối KM vào Strategy OCP | `CatalogPromotionDiscountStrategy` & `DiscountStrategyResolver` | Nạp động CTKM qua `KM:<MaKM>` song song 4 Strategy OCP, làm tròn `decimal` `MidpointRounding.AwayFromZero`, không vượt `TamTinh` | **DONE (PASS)** |
+| **`UT31`** | `[TV2]` | `BR15` (Hạn 7 ngày, SL cộng dồn & Cross-Module LSP) | `PhieuDoiTra` (`ReturnExchangeTests.cs`) & `DocumentAuditEngine` | BVA ngày thứ 7 hợp lệ vs ngày thứ 8 bị chặn; vượt SL mua / cộng dồn 2 lần trả bị chặn; chạy đa hình `PhieuDoiTra : BaseDocument` qua `DocumentAuditEngine` không `cast` | **DONE (PASS)** |
+| **`UT32`** | `[TV2]` | `4.3` + **Mock TV1** Đổi trả ACID | `ReturnExchangeService` (Moq `IInventoryService` & `IUnitOfWork`) | `CoHoanKho = true` gọi `RestoreBatchStock` `Times.Once`; `CoHoanKho = false` `Times.Never`; lỗi giữa chừng gọi `uow.Rollback()` và không publish event | **DONE (PASS)** |
 | **`IT11`** | `[TV1]` | `3.4` ACID Thanh toán công nợ | `SupplierDebtPaymentService` trên SQL Server | Thanh toán thành công giảm `NhaCungCap.CongNoHienTai`; hủy hoàn nợ; tiêm lỗi Rollback sạch 100%; chặn `Pharmacist` | **DONE (PASS)** |
 | **`IT12`** | `[TV1]` | `5.3` Báo cáo `BC02` & Quét lô | `InventoryReportService` & `InventoryBatchService` trên SQL Server | Cột `TotalPaidInPeriod` khớp tổng phiếu chi công nợ hoàn tất (`19M`); `MarkExpiredBatches` cập nhật DB thật | **DONE (PASS)** |
-| **`IT13`** | `[TV2]` | `4.3` ACID Đổi trả liên PH | `ReturnExchangeService` trên SQL Server | Hoàn tồn đúng `LoThuoc` TV1 + trừ điểm KH; tiêm lỗi Rollback sạch 100% | **PLANNED** |
-| **`IT14`** | `[TV2]` | `5.1` Đối chiếu `BC05` sau đổi trả | `ConsolidatedReportService.GetGrossProfitReport` | Doanh thu thuần & lợi nhuận gộp `BC05` trừ chính xác khoản hoàn đổi trả | **PLANNED** |
+| **`IT13`** | `[TV2]` | `4.3` ACID Đổi trả liên PH + Rollback + RBAC | `ReturnExchangeService` (`SalesReturnAndPromotionIntegrationTests.cs`) trên SQL Server | Trả 1 phần hoàn tồn đúng `LoThuocId` TV1 (`65→67`) + trừ điểm KH (`240→227`); Fault-Injection ở `UpdateLoyalty` Rollback 100% không cộng đúp tồn; chặn `WarehouseManager` lập & chặn `Pharmacist` hủy phiếu `Completed` | **DONE (PASS)** |
+| **`IT14`** | `[TV2]` | `2.4`, `5.1`, `5.4` CRUD KM + `BC03`/`BC05` + Xuất Excel/PDF | `PromotionService`, `CheckoutFacade`, `ReturnExchangeService`, `ConsolidatedReportService`, `SmartReorderForecastService`, `ReportExporterFactory` trên SQL Server | CRUD `KhuyenMai` + áp `KM:KM-IT14-DEC15` (`-50k` trần) + trả hàng `CoHoanKho=1` đối chứng khớp 100% `BC03`/`BC05` (`DoanhThuThuc = 20_149_720m`, `COGS = 14_612_000m`, `LoiNhuanGop = 4_157_720m`) & xuất `.xlsx`/`.pdf` sạch cho Dự báo & Xả kho | **DONE (PASS)** |

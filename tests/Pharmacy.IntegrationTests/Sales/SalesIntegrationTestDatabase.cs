@@ -3,9 +3,11 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Pharmacy.Infrastructure.Config;
 using Pharmacy.Infrastructure.Data;
+using Pharmacy.Infrastructure.Exporters;
 using Pharmacy.Infrastructure.Repositories.Inventory;
 using Pharmacy.Infrastructure.Repositories.Sales;
 using Pharmacy.Inventory.Domain;
+using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Sales.Domain;
@@ -59,6 +61,18 @@ public sealed record DbCustomerSnapshot(
     string MaKhachHang,
     int DiemTichLuy,
     CustomerTier HangThanhVien);
+
+/// <summary>
+/// Ảnh chụp trực tiếp bản ghi dbo.PhieuDoiTra từ kết nối SQL độc lập để kiểm chứng Commit/Rollback thật.
+/// </summary>
+public sealed record DbReturnDocSnapshot(
+    int PhieuDoiTraId,
+    string MaPhieuDoiTra,
+    int HoaDonGocId,
+    int? KhachHangId,
+    ReturnExchangeType LoaiGiaoDich,
+    decimal TongTienHoan,
+    DocumentStatus TrangThai);
 
 /// <summary>
 /// Hạ tầng quản lý SQL Server thật cho 5 Integration Tests TV2 (IT02, IT04, IT06, IT07, IT10).
@@ -237,6 +251,52 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
     public int GetInvoiceLineCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.ChiTietHoaDon;");
 
+    public int GetReturnDocCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.PhieuDoiTra;");
+
+    public int GetReturnLineCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.ChiTietDoiTra;");
+
+    public bool ReturnCodeExists(string maPhieuDoiTra)
+    {
+        using SqlConnection conn = ConnectionFactory.CreateConnection();
+        conn.Open();
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(1) FROM dbo.PhieuDoiTra WHERE MaPhieuDoiTra = @MaPhieuDoiTra;";
+        cmd.Parameters.Add("@MaPhieuDoiTra", SqlDbType.NVarChar, 30).Value = maPhieuDoiTra;
+        return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+    }
+
+    public DbReturnDocSnapshot? GetReturnDocSnapshot(int phieuDoiTraId)
+    {
+        using SqlConnection conn = ConnectionFactory.CreateConnection();
+        conn.Open();
+
+        const string sql = """
+            SELECT PhieuDoiTraId, MaPhieuDoiTra, HoaDonGocId, KhachHangId, LoaiGiaoDich, TongTienHoan, TrangThai
+            FROM dbo.PhieuDoiTra
+            WHERE PhieuDoiTraId = @PhieuDoiTraId;
+            """;
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.Add("@PhieuDoiTraId", SqlDbType.Int).Value = phieuDoiTraId;
+
+        using SqlDataReader reader = cmd.ExecuteReader();
+        if (!reader.Read())
+        {
+            return null;
+        }
+
+        return new DbReturnDocSnapshot(
+            PhieuDoiTraId: reader.GetInt32(0),
+            MaPhieuDoiTra: reader.GetString(1),
+            HoaDonGocId: reader.GetInt32(2),
+            KhachHangId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
+            LoaiGiaoDich: (ReturnExchangeType)reader.GetByte(4),
+            TongTienHoan: reader.GetDecimal(5),
+            TrangThai: (DocumentStatus)reader.GetByte(6));
+    }
+
     public DbCustomerSnapshot GetCustomerSnapshot(int khachHangId)
     {
         using SqlConnection conn = ConnectionFactory.CreateConnection();
@@ -384,16 +444,23 @@ public sealed class SalesIntegrationScope : IDisposable
     public SqlUnitOfWork UnitOfWork { get; }
     public CurrentUserContext UserContext { get; }
     public PharmacyEventBus EventBus { get; }
+    public ReportExporterFactory ReportExporterFactory { get; }
     public DiscountStrategyResolver DiscountStrategyResolver { get; }
     public IInventoryService InventoryService { get; }
     public IInventoryQueryService InventoryQueryService { get; }
+    public InventoryReportService InventoryReportService { get; }
     public IHoaDonRepository HoaDonRepository { get; }
     public IDonThuocRepository DonThuocRepository { get; }
     public IKhachHangRepository KhachHangRepository { get; }
+    public IKhuyenMaiRepository KhuyenMaiRepository { get; }
+    public IPhieuDoiTraRepository PhieuDoiTraRepository { get; }
     public IConsolidatedReportRepository ConsolidatedReportRepository { get; }
     public PharmacyCheckoutFacade CheckoutFacade { get; }
+    public PromotionService PromotionService { get; }
     public SalesService SalesService { get; }
+    public ReturnExchangeService ReturnExchangeService { get; }
     public ConsolidatedReportService ConsolidatedReportService { get; }
+    public SmartReorderForecastService SmartReorderForecastService { get; }
 
     public SalesIntegrationScope(
         SqlConnectionFactory connectionFactory,
@@ -403,11 +470,26 @@ public sealed class SalesIntegrationScope : IDisposable
         UserContext = new CurrentUserContext();
         EventBus = new PharmacyEventBus();
 
+        ReportExporterFactory = new ReportExporterFactory(
+        [
+            new ExcelReportExporter(),
+            new PdfReportExporter()
+        ]);
+
         IThuocRepo thuocRepo = new SqlThuocRepo(connectionFactory);
         ILoThuocRepo loThuocRepo = new SqlLoThuocRepo(connectionFactory);
+        INhaCungCapRepo nhaCungCapRepo = new SqlNhaCungCapRepo(connectionFactory);
+        IPhieuNhapRepo phieuNhapRepo = new SqlPhieuNhapRepo(connectionFactory);
+        IPhieuThanhToanCongNoRepo thanhToanCongNoRepo = new SqlPhieuThanhToanCongNoRepo(connectionFactory);
         var inventoryImpl = new InventoryService(thuocRepo, loThuocRepo, new FefoAllocator(), EventBus);
         InventoryService = inventoryImpl;
         InventoryQueryService = inventoryImpl;
+        InventoryReportService = new InventoryReportService(
+            loThuocRepo,
+            phieuNhapRepo,
+            nhaCungCapRepo,
+            UserContext,
+            thanhToanCongNoRepo);
 
         HoaDonRepository = new SqlHoaDonRepository(connectionFactory);
         DonThuocRepository = new SqlDonThuocRepository(connectionFactory);
@@ -415,14 +497,17 @@ public sealed class SalesIntegrationScope : IDisposable
         IKhachHangRepository baseCustomerRepo = new SqlKhachHangRepository(connectionFactory);
         KhachHangRepository = wrapCustomerRepo is null ? baseCustomerRepo : wrapCustomerRepo(baseCustomerRepo);
 
+        KhuyenMaiRepository = new SqlKhuyenMaiRepository(connectionFactory);
+        PhieuDoiTraRepository = new SqlPhieuDoiTraRepository(connectionFactory);
         ConsolidatedReportRepository = new SqlConsolidatedReportRepository(connectionFactory);
 
         DiscountStrategyResolver = new DiscountStrategyResolver(
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
-            new BulkOrderDiscountStrategy()
-        ]);
+            new BulkOrderDiscountStrategy(),
+            new NearExpiryClearanceStrategy()
+        ], KhuyenMaiRepository);
 
         CheckoutFacade = new PharmacyCheckoutFacade(
             inventoryService: InventoryService,
@@ -435,6 +520,10 @@ public sealed class SalesIntegrationScope : IDisposable
             eventBus: EventBus,
             userContext: UserContext);
 
+        PromotionService = new PromotionService(
+            khuyenMaiRepo: KhuyenMaiRepository,
+            userContext: UserContext);
+
         SalesService = new SalesService(
             hoaDonRepo: HoaDonRepository,
             khachHangRepo: KhachHangRepository,
@@ -442,8 +531,22 @@ public sealed class SalesIntegrationScope : IDisposable
             checkoutFacade: CheckoutFacade,
             userContext: UserContext);
 
+        ReturnExchangeService = new ReturnExchangeService(
+            returnRepo: PhieuDoiTraRepository,
+            hoaDonRepo: HoaDonRepository,
+            khachHangRepo: KhachHangRepository,
+            inventoryService: InventoryService,
+            uow: UnitOfWork,
+            eventBus: EventBus,
+            userContext: UserContext);
+
         ConsolidatedReportService = new ConsolidatedReportService(
             reportRepo: ConsolidatedReportRepository,
+            userContext: UserContext);
+
+        SmartReorderForecastService = new SmartReorderForecastService(
+            reportRepo: ConsolidatedReportRepository,
+            inventoryQueryService: InventoryQueryService,
             userContext: UserContext);
     }
 
