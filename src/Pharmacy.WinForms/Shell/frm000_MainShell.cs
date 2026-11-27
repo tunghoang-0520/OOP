@@ -15,17 +15,29 @@ public class frm000_MainShell : Form
 
     private static readonly NavItemSpec[] NavItems =
     [
-        new("frm_dm_Thuoc", "Danh mục Thuốc", "TV1", UserRole.Admin, UserRole.WarehouseManager, UserRole.Pharmacist),
-        new("frm_dm_NhaCungCap", "Nhà cung cấp", "TV1", UserRole.Admin, UserRole.WarehouseManager),
-        new("frm_nv_PhieuNhapKho", "Nhập kho thuốc", "TV1", UserRole.Admin, UserRole.WarehouseManager),
-        new("frm_nv_KiemKeXuatHuy", "Kiểm kê & Xuất hủy", "TV1", UserRole.Admin, UserRole.WarehouseManager),
-        new("frm_bc_TonKhoCanDate", "Báo cáo Tồn & Cận date", "TV1", UserRole.Admin, UserRole.WarehouseManager),
-        new("frm_dm_KhachHang", "Khách hàng", "TV2", UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager),
-        new("frm_nv_DonThuocRx", "Đơn thuốc Rx", "TV2", UserRole.Admin, UserRole.Pharmacist),
-        new("frm_nv_BanThuocHoaDon", "Bán thuốc & Hóa đơn", "TV2", UserRole.Admin, UserRole.Pharmacist),
-        new("frm_nv_QuanLyNguoiDung", "Quản lý Tài khoản", "TV2", UserRole.Admin),
-        new("frm_bc_DoanhThuLoiNhuan", "Báo cáo Doanh thu & LN", "TV2", UserRole.Admin, UserRole.Pharmacist),
-        new("frm_nv_TroLyLamSangVaDuBao", "Trợ lý Lâm sàng & Dự báo", "TV2", UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager)
+        // 1. Quản trị hệ thống (BFD.pdf)
+        new("frm_nv_QuanLyNguoiDung", "Quản lý Tài khoản", "SYS", UserRole.Admin),
+
+        // 2. Quản lý thông tin danh mục (BFD.pdf)
+        new("frm_dm_Thuoc", "Danh mục Thuốc", "CAT", UserRole.Admin, UserRole.WarehouseManager, UserRole.Pharmacist),
+        new("frm_dm_NhaCungCap", "Danh mục Nhà cung cấp", "CAT", UserRole.Admin, UserRole.WarehouseManager),
+        new("frm_dm_KhachHang", "Danh mục Khách hàng", "CAT", UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager),
+
+        // 3. Quản lý kho thuốc (BFD.pdf)
+        new("frm_nv_PhieuNhapKho", "Quản lý Nhập kho", "INV", UserRole.Admin, UserRole.WarehouseManager),
+        new("frm_nv_QuanLyLoThuoc", "Quản lý Lô thuốc", "INV", UserRole.Admin, UserRole.WarehouseManager, UserRole.Pharmacist),
+        new("frm_nv_KiemKeXuatHuy", "Kiểm kê & Xuất hủy", "INV", UserRole.Admin, UserRole.WarehouseManager),
+        new("frm_nv_ThanhToanCongNo", "Thanh toán Công nợ NCC", "INV", UserRole.Admin, UserRole.WarehouseManager),
+
+        // 4. Quản lý bán thuốc (BFD.pdf)
+        new("frm_nv_DonThuocRx", "Quản lý Đơn thuốc Rx", "SAL", UserRole.Admin, UserRole.Pharmacist),
+        new("frm_nv_BanThuocHoaDon", "Lập Hóa đơn & Thanh toán", "SAL", UserRole.Admin, UserRole.Pharmacist),
+
+        // 5. Báo cáo thống kê (BFD.pdf)
+        new("frm_bc_DoanhThuLoiNhuan", "BC Doanh thu & Lợi nhuận", "RPT", UserRole.Admin, UserRole.Pharmacist),
+        new("frm_bc_TonKhoCanDate", "BC Tồn kho & Cận date", "RPT", UserRole.Admin, UserRole.WarehouseManager),
+        new("frm_bc_NhapHangCongNo", "BC Nhập hàng & Công nợ", "RPT", UserRole.Admin, UserRole.WarehouseManager),
+        new("frm_nv_TroLyLamSangVaDuBao", "Dự báo Nhập, Xả kho & LS", "RPT", UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager)
     ];
 
     private readonly ICurrentUserContext _userContext;
@@ -41,12 +53,15 @@ public class frm000_MainShell : Form
     private ListBox _lstAlerts = null!;
     private Label _lblPageTitle = null!;
     private Button _btnAlerts = null!;
+    private Button _btnLogout = null!;
     private StatusStrip _statusStrip = null!;
     private ToolStripStatusLabel _lblUserStatus = null!;
     private ToolStripStatusLabel _lblTimeStatus = null!;
     private System.Windows.Forms.Timer _clockTimer = null!;
     private Form? _activeChildForm;
     private string? _activeNavKey;
+
+    public bool LogoutRequested { get; private set; }
 
     public frm000_MainShell()
         : this(new GuestUserContext())
@@ -116,8 +131,11 @@ public class frm000_MainShell : Form
             BackColor = UITheme.SidebarBackground
         };
 
-        AddNavSection(navContainer, "PHÂN HỆ KHO THUỐC (TV1)", NavItems.Where(n => n.Group == "TV1"));
-        AddNavSection(navContainer, "PHÂN HỆ BÁN THUỐC (TV2)", NavItems.Where(n => n.Group == "TV2"));
+        AddNavSection(navContainer, "1. QUẢN TRỊ HỆ THỐNG", NavItems.Where(n => n.Group == "SYS"));
+        AddNavSection(navContainer, "2. THÔNG TIN DANH MỤC", NavItems.Where(n => n.Group == "CAT"));
+        AddNavSection(navContainer, "3. QUẢN LÝ KHO THUỐC", NavItems.Where(n => n.Group == "INV"));
+        AddNavSection(navContainer, "4. QUẢN LÝ BÁN THUỐC", NavItems.Where(n => n.Group == "SAL"));
+        AddNavSection(navContainer, "5. BÁO CÁO & DỰ BÁO", NavItems.Where(n => n.Group == "RPT"));
 
         _pnlSidebar.Controls.Add(navContainer);
         navContainer.BringToFront();
@@ -155,8 +173,19 @@ public class frm000_MainShell : Form
         UITheme.StyleSecondaryButton(_btnAlerts);
         _btnAlerts.Click += (_, _) => _pnlAlertDrawer.Visible = !_pnlAlertDrawer.Visible;
 
+        _btnLogout = new Button
+        {
+            Text = "Đăng xuất",
+            Dock = DockStyle.Right,
+            Width = 104,
+            Margin = new Padding(8, 0, 0, 0)
+        };
+        UITheme.StyleDangerButton(_btnLogout);
+        _btnLogout.Click += (_, _) => RequestLogout();
+
         _pnlHeader.Controls.Add(_lblPageTitle);
         _pnlHeader.Controls.Add(_btnAlerts);
+        _pnlHeader.Controls.Add(_btnLogout);
 
         _pnlAlertDrawer = new Panel
         {
@@ -397,13 +426,40 @@ public class frm000_MainShell : Form
     {
         if (_lowStockObserver is not null)
         {
+            _lowStockObserver.Attach();
             _lowStockObserver.AlertsChanged += OnAlertsChanged;
         }
 
         if (_nearExpiryObserver is not null)
         {
+            _nearExpiryObserver.Attach();
             _nearExpiryObserver.AlertsChanged += OnAlertsChanged;
         }
+    }
+
+    private void RequestLogout()
+    {
+        if (!_userContext.IsAuthenticated)
+        {
+            LogoutRequested = true;
+            Close();
+            return;
+        }
+
+        DialogResult confirm = MessageBox.Show(
+            $"Đăng xuất khỏi tài khoản '{_userContext.FullName} ({_userContext.Username})'?",
+            "Xác nhận đăng xuất",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (confirm != DialogResult.Yes)
+        {
+            return;
+        }
+
+        _userContext.Clear();
+        LogoutRequested = true;
+        Close();
     }
 
     private void OnAlertsChanged(IReadOnlyList<InventoryAlertItem> _)

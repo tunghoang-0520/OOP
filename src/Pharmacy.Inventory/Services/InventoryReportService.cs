@@ -28,7 +28,8 @@ public sealed record SupplierDebtSummary(
     string TenNCC,
     int CompletedImportsInPeriod,
     decimal TotalImportAmountInPeriod,
-    decimal CurrentDebt);
+    decimal CurrentDebt,
+    decimal TotalPaidInPeriod = 0m);
 
 public sealed record ProcurementDebtReportResult(
     DateTime FromDate,
@@ -37,7 +38,8 @@ public sealed record ProcurementDebtReportResult(
     decimal TotalImportAmount,
     decimal TotalOutstandingDebt,
     IReadOnlyList<SupplierProcurementReportRow> ImportRows,
-    IReadOnlyList<SupplierDebtSummary> SupplierSummaries);
+    IReadOnlyList<SupplierDebtSummary> SupplierSummaries,
+    decimal TotalDebtPaidInPeriod = 0m);
 
 /// <summary>
 /// Dịch vụ tổng hợp Báo cáo Kho BC01 (Tồn theo Lô &amp; Cận date) và BC02 (Nhập hàng &amp; Công nợ NCC).
@@ -47,13 +49,15 @@ public sealed class InventoryReportService
     private readonly ILoThuocRepo _loThuocRepo;
     private readonly IPhieuNhapRepo _phieuNhapRepo;
     private readonly INhaCungCapRepo _nhaCungCapRepo;
+    private readonly IPhieuThanhToanCongNoRepo? _debtPaymentRepo;
     private readonly ICurrentUserContext _userContext;
 
     public InventoryReportService(
         ILoThuocRepo loThuocRepo,
         IPhieuNhapRepo phieuNhapRepo,
         INhaCungCapRepo nhaCungCapRepo,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        IPhieuThanhToanCongNoRepo? debtPaymentRepo = null)
     {
         ArgumentNullException.ThrowIfNull(loThuocRepo);
         ArgumentNullException.ThrowIfNull(phieuNhapRepo);
@@ -64,6 +68,7 @@ public sealed class InventoryReportService
         _phieuNhapRepo = phieuNhapRepo;
         _nhaCungCapRepo = nhaCungCapRepo;
         _userContext = userContext;
+        _debtPaymentRepo = debtPaymentRepo;
     }
 
     public StockExpiryReportResult GetStockAndNearExpiryReport(
@@ -159,17 +164,25 @@ public sealed class InventoryReportService
                 g => g.Key,
                 g => (Count: g.Count(), Total: g.Sum(x => x.TongTienNhap)));
 
+        IReadOnlyDictionary<int, decimal>? paidBySupplier = _debtPaymentRepo?
+            .GetCompletedPaidTotalsBySupplier(fromDate, toDate, nhaCungCapId);
+
         var summaries = new List<SupplierDebtSummary>(suppliers.Count);
         foreach (var supplier in suppliers)
         {
             completedGrouped.TryGetValue(supplier.Id, out var stat);
+            decimal paidInPeriod = paidBySupplier is not null && paidBySupplier.TryGetValue(supplier.Id, out decimal paid)
+                ? paid
+                : 0m;
+
             summaries.Add(new SupplierDebtSummary(
                 NhaCungCapId: supplier.Id,
                 MaNCC: supplier.MaNCC,
                 TenNCC: supplier.TenNCC,
                 CompletedImportsInPeriod: stat.Count,
                 TotalImportAmountInPeriod: stat.Total,
-                CurrentDebt: supplier.CongNoHienTai));
+                CurrentDebt: supplier.CongNoHienTai,
+                TotalPaidInPeriod: paidInPeriod));
         }
 
         int totalCompletedImports = rows.Count(r => r.TrangThai == DocumentStatus.Completed);
@@ -177,6 +190,7 @@ public sealed class InventoryReportService
             .Where(r => r.TrangThai == DocumentStatus.Completed)
             .Sum(r => r.TongTienNhap);
         decimal totalOutstandingDebt = summaries.Sum(s => s.CurrentDebt);
+        decimal totalDebtPaidInPeriod = summaries.Sum(s => s.TotalPaidInPeriod);
 
         return new ProcurementDebtReportResult(
             FromDate: fromDate,
@@ -185,6 +199,7 @@ public sealed class InventoryReportService
             TotalImportAmount: totalImportAmount,
             TotalOutstandingDebt: totalOutstandingDebt,
             ImportRows: rows,
-            SupplierSummaries: summaries.AsReadOnly());
+            SupplierSummaries: summaries.AsReadOnly(),
+            TotalDebtPaidInPeriod: totalDebtPaidInPeriod);
     }
 }

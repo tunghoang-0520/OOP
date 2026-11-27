@@ -26,19 +26,20 @@ Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.
 | :--- | :--- | :---: | :--- |
 | `dbo.NguoiDung` | Dùng chung | `5` | Đủ 3 vai trò RBAC (`admin`, `kho01`, `banhang01`, `banhang02`) + 1 tài khoản khóa mềm (`nv_nghi`) |
 | `dbo.NhomThuoc` | TV1 | `6` | `NT01–NT06` |
-| `dbo.NhaCungCap` | TV1 | `5` | 4 NCC hoạt động có công nợ khớp `PhieuNhap` Completed + 1 NCC ngừng hợp tác |
+| `dbo.NhaCungCap` | TV1 | `5` | 4 NCC hoạt động có công nợ khớp `PhieuNhap Completed − PhieuThanhToanCongNo Completed` + 1 NCC ngừng hợp tác |
 | `dbo.Thuoc` | TV1 (cha chung) | `14` | Phủ OTC/Rx, hoạt chất dị ứng (`Aspirin`, `Amoxicillin`, `Penicillin`), 3 thuốc dưới định mức, 1 thuốc khóa mềm (`TH014`) |
 | `dbo.PhieuNhap` | TV1 | `8` | 6 `Completed`, 1 `Draft`, 1 `Cancelled` |
 | `dbo.ChiTietPhieuNhap` | TV1 (`n-n #1`) | `26` | 100% thỏa `BR01` tại thời điểm nhập (`HSD > NSX` và `HSD > NgayLap + 30 ngày`) |
 | `dbo.LoThuoc` | TV1 | `22` | 16 `Active` (gồm 3 cận date ≤30n, 2 cận date 31–90n), 2 `Depleted`, 2 `Expired` còn tồn, 2 `Disposed` |
 | `dbo.PhieuXuatHuy` | TV1 | `3` | 1 `Completed` (`Admin` duyệt), 1 `Draft` (chờ `Admin`), 1 `Cancelled` |
 | `dbo.ChiTietXuatHuy` | TV1 (`n-n #2`) | `5` | Khớp đúng `DonGiaVonLichSu` theo từng lô |
+| `dbo.PhieuThanhToanCongNo` | TV1 | `4` | 3 `Completed` (`10M`, `5M`, `4M` = `19,000,000 VNĐ`), 1 `Cancelled` (`2M`) |
 | `dbo.KhachHang` | TV2 | `12` | Đủ 4 hạng (`Standard` gồm `KH004 = 99đ` BVA, `Silver`, `Gold`, `VIP`); `KH003` dị ứng `Penicillin`, `KH007` dị ứng `Aspirin` |
 | `dbo.DonThuoc` | TV2 | `6` | 3 `Fulfilled`, 2 `Pending` còn hạn tại `01/12/2026`, 1 `Expired` |
 | `dbo.ChiTietDonThuoc` | TV2 (`n-n #3`) | `12` | 100% thuốc kê đơn (`IsPrescriptionOnly = 1`), 2 thuốc/đơn |
 | `dbo.HoaDon` | TV2 | `18` | **14 `Completed`** (09–11/2026), **2 `Draft`**, **2 `Cancelled`** |
 | `dbo.ChiTietHoaDon` | TV2 (`n-n #4`) | `36` | Khớp 100% `ThuocId`, `LoThuocId` & `GiaNhapLichSu` TV1; bảo toàn 100% tồn kho `Nhap - Ban = Ton` |
-| **TỔNG HỢP NHÓM (TV1 + TV2)** | **14 bảng 3NF** | **`178`** | **93 dòng TV1 + 85 dòng TV2 (`banhang02` + 5 bảng Bán hàng) — vượt chuẩn ≥ 120 bản ghi** |
+| **TỔNG HỢP NHÓM (TV1 + TV2)** | **15 bảng 3NF** | **`182`** | **97 dòng TV1 + 85 dòng TV2 (`banhang02` + 5 bảng Bán hàng) — vượt chuẩn ≥ 120 bản ghi** |
 
 ---
 
@@ -116,14 +117,14 @@ Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`**.
 
 ### 4.2. Tổng hợp theo Nhà cung cấp (`SupplierDebtSummary`)
 
-| Mã NCC | Tên nhà cung cấp | Số phiếu `Completed` trong kỳ | Tổng nhập kỳ (`VNĐ`) | Công nợ hiện tại (`VNĐ`) |
-| :--- | :--- | :---: | :---: | :---: |
-| `NCC01` | `Công ty CP Dược phẩm Hậu Giang (DHG)` | `2` | `25,160,000` | `25,160,000` |
-| `NCC02` | `Công ty CP Traphaco Miền Bắc` | `2` | `11,383,000` | `11,383,000` |
-| `NCC03` | `Công ty TNHH Phân phối Dược Zuellig Pharma` | `1` | `9,390,000` | `9,390,000` |
-| `NCC04` | `Công ty CP Dược phẩm Imexpharm` | `1` | `5,660,000` | `5,660,000` |
-| `NCC05` | `Công ty Dược Minh Tâm (Ngừng hợp tác)` | `0` | `0` | `0` |
-| **TỔNG CỘNG `BC02`** | **5 NCC** | **`6` phiếu hoàn thành** | **`51,593,000`** | **`51,593,000`** |
+| Mã NCC | Tên nhà cung cấp | Số phiếu `Completed` trong kỳ | Tổng nhập kỳ (`VNĐ`) | Đã thanh toán kỳ (`VNĐ`) | Công nợ hiện tại (`VNĐ`) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `NCC01` | `Công ty CP Dược phẩm Hậu Giang (DHG)` | `2` | `25,160,000` | `10,000,000` | `15,160,000` |
+| `NCC02` | `Công ty CP Traphaco Miền Bắc` | `2` | `11,383,000` | `5,000,000` | `6,383,000` |
+| `NCC03` | `Công ty TNHH Phân phối Dược Zuellig Pharma` | `1` | `9,390,000` | `4,000,000` | `5,390,000` |
+| `NCC04` | `Công ty CP Dược phẩm Imexpharm` | `1` | `5,660,000` | `0` *(phiếu 2M đã hủy)* | `5,660,000` |
+| `NCC05` | `Công ty Dược Minh Tâm (Ngừng hợp tác)` | `0` | `0` | `0` | `0` |
+| **TỔNG CỘNG `BC02`** | **5 NCC** | **`6` phiếu hoàn thành** | **`51,593,000`** | **`19,000,000`** | **`32,593,000`** |
 
 ---
 

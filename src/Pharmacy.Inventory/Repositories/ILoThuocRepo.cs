@@ -16,6 +16,16 @@ public interface ILoThuocRepo
         BatchStatus? trangThai = null,
         IUnitOfWork? uow = null);
 
+    IReadOnlyList<BatchManagementRow> GetBatchManagementRows(
+        string? keyword = null,
+        int? thuocId = null,
+        int? nhomThuocId = null,
+        BatchStatus? trangThai = null,
+        bool onlyInStock = false,
+        IUnitOfWork? uow = null);
+
+    IReadOnlyList<LoThuoc> GetActiveExpiredBatches(DateTime referenceDate, IUnitOfWork? uow = null);
+
     int GetTotalAvailableStock(int thuocId, DateTime asOfDate, IUnitOfWork? uow = null);
     int Add(LoThuoc loThuoc, IUnitOfWork? uow = null);
     void Update(LoThuoc loThuoc, IUnitOfWork? uow = null);

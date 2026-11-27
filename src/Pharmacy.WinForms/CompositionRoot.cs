@@ -49,6 +49,8 @@ public sealed class CompositionRoot : IDisposable
     public CatalogService CatalogService { get; }
     public ProcurementService ProcurementService { get; }
     public StockDisposalService StockDisposalService { get; }
+    public SupplierDebtPaymentService SupplierDebtPaymentService { get; }
+    public InventoryBatchService InventoryBatchService { get; }
     public InventoryReportService InventoryReportService { get; }
     public DocumentAuditEngine DocumentAuditEngine { get; }
 
@@ -76,6 +78,7 @@ public sealed class CompositionRoot : IDisposable
         INhaCungCapRepo nhaCungCapRepo = new SqlNhaCungCapRepo(ConnectionFactory);
         IPhieuNhapRepo phieuNhapRepo = new SqlPhieuNhapRepo(ConnectionFactory);
         IPhieuXuatHuyRepo phieuXuatHuyRepo = new SqlPhieuXuatHuyRepo(ConnectionFactory);
+        IPhieuThanhToanCongNoRepo phieuThanhToanCongNoRepo = new SqlPhieuThanhToanCongNoRepo(ConnectionFactory);
 
         // Repositories TV2 (ADO.NET Parameterized)
         INguoiDungRepository nguoiDungRepo = new SqlNguoiDungRepository(ConnectionFactory);
@@ -113,7 +116,9 @@ public sealed class CompositionRoot : IDisposable
         CatalogService = new CatalogService(thuocRepo, nhaCungCapRepo, UserContext);
         ProcurementService = new ProcurementService(phieuNhapRepo, loThuocRepo, nhaCungCapRepo, thuocRepo, UnitOfWork, UserContext, EventBus);
         StockDisposalService = new StockDisposalService(phieuXuatHuyRepo, loThuocRepo, thuocRepo, UnitOfWork, UserContext, EventBus);
-        InventoryReportService = new InventoryReportService(loThuocRepo, phieuNhapRepo, nhaCungCapRepo, UserContext);
+        SupplierDebtPaymentService = new SupplierDebtPaymentService(phieuThanhToanCongNoRepo, nhaCungCapRepo, UnitOfWork, UserContext);
+        InventoryBatchService = new InventoryBatchService(loThuocRepo, thuocRepo, UnitOfWork, UserContext, EventBus);
+        InventoryReportService = new InventoryReportService(loThuocRepo, phieuNhapRepo, nhaCungCapRepo, UserContext, phieuThanhToanCongNoRepo);
         DocumentAuditEngine = new DocumentAuditEngine();
 
         // GoF Facade (Cầu nối TV2 → TV1 trong 1 ACID Transaction)
@@ -159,12 +164,15 @@ public sealed class CompositionRoot : IDisposable
     {
         var formFactories = new Dictionary<string, Func<Form>>(StringComparer.OrdinalIgnoreCase)
         {
-            // 5 Form phân hệ Kho thuốc (TV1)
+            // Form phân hệ Kho thuốc (TV1)
             ["frm_dm_Thuoc"] = () => new frm_dm_Thuoc(CatalogService, UserContext),
             ["frm_dm_NhaCungCap"] = () => new frm_dm_NhaCungCap(CatalogService, UserContext),
             ["frm_nv_PhieuNhapKho"] = () => new frm_nv_PhieuNhapKho(ProcurementService, CatalogService, UserContext),
+            ["frm_nv_QuanLyLoThuoc"] = () => new frm_nv_QuanLyLoThuoc(InventoryBatchService, CatalogService, UserContext),
             ["frm_nv_KiemKeXuatHuy"] = () => new frm_nv_KiemKeXuatHuy(StockDisposalService, UserContext),
-            ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext),
+            ["frm_nv_ThanhToanCongNo"] = () => new frm_nv_ThanhToanCongNo(SupplierDebtPaymentService, CatalogService, UserContext),
+            ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 0),
+            ["frm_bc_NhapHangCongNo"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 1),
 
             // 6 Form phân hệ Bán thuốc, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
             ["frm_dm_KhachHang"] = () => new frm_dm_KhachHang(CustomerService, UserContext),
