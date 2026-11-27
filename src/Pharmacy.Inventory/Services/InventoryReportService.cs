@@ -23,9 +23,9 @@ public sealed record StockExpiryReportResult(
     IReadOnlyList<StockBatchReportItem> Items);
 
 public sealed record SupplierDebtSummary(
-    int NhaCungCapId,
-    string MaNCC,
-    string TenNCC,
+    int SupplierId,
+    string SupplierCode,
+    string SupplierName,
     int CompletedImportsInPeriod,
     decimal TotalImportAmountInPeriod,
     decimal CurrentDebt,
@@ -46,27 +46,27 @@ public sealed record ProcurementDebtReportResult(
 /// </summary>
 public sealed class InventoryReportService
 {
-    private readonly ILoThuocRepo _loThuocRepo;
-    private readonly IPhieuNhapRepo _phieuNhapRepo;
-    private readonly INhaCungCapRepo _nhaCungCapRepo;
+    private readonly ILoThuocRepo _batchRepo;
+    private readonly IPhieuNhapRepo _importReceiptRepo;
+    private readonly INhaCungCapRepo _supplierRepo;
     private readonly IPhieuThanhToanCongNoRepo? _debtPaymentRepo;
     private readonly ICurrentUserContext _userContext;
 
     public InventoryReportService(
-        ILoThuocRepo loThuocRepo,
-        IPhieuNhapRepo phieuNhapRepo,
-        INhaCungCapRepo nhaCungCapRepo,
+        ILoThuocRepo batchRepo,
+        IPhieuNhapRepo importReceiptRepo,
+        INhaCungCapRepo supplierRepo,
         ICurrentUserContext userContext,
         IPhieuThanhToanCongNoRepo? debtPaymentRepo = null)
     {
-        ArgumentNullException.ThrowIfNull(loThuocRepo);
-        ArgumentNullException.ThrowIfNull(phieuNhapRepo);
-        ArgumentNullException.ThrowIfNull(nhaCungCapRepo);
+        ArgumentNullException.ThrowIfNull(batchRepo);
+        ArgumentNullException.ThrowIfNull(importReceiptRepo);
+        ArgumentNullException.ThrowIfNull(supplierRepo);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _loThuocRepo = loThuocRepo;
-        _phieuNhapRepo = phieuNhapRepo;
-        _nhaCungCapRepo = nhaCungCapRepo;
+        _batchRepo = batchRepo;
+        _importReceiptRepo = importReceiptRepo;
+        _supplierRepo = supplierRepo;
         _userContext = userContext;
         _debtPaymentRepo = debtPaymentRepo;
     }
@@ -74,9 +74,9 @@ public sealed class InventoryReportService
     public StockExpiryReportResult GetStockAndNearExpiryReport(
         DateTime referenceDate,
         int warningDays = 30,
-        int? thuocId = null,
-        int? nhomThuocId = null,
-        BatchStatus? trangThai = null,
+        int? drugId = null,
+        int? drugGroupId = null,
+        BatchStatus? status = null,
         bool onlyNearExpiryOrExpired = false)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
@@ -86,7 +86,7 @@ public sealed class InventoryReportService
             throw new ValidationDomainException("Ngưỡng ngày cảnh báo cận date phải lớn hơn 0.");
         }
 
-        IReadOnlyList<StockBatchReportRow> rawRows = _loThuocRepo.GetStockReportRows(thuocId, nhomThuocId, trangThai);
+        IReadOnlyList<StockBatchReportRow> rawRows = _batchRepo.GetStockReportRows(drugId, drugGroupId, status);
         DateTime refDay = referenceDate.Date;
 
         var items = new List<StockBatchReportItem>(rawRows.Count);
@@ -97,10 +97,10 @@ public sealed class InventoryReportService
 
         foreach (var row in rawRows)
         {
-            int daysRemaining = (row.HanSuDung.Date - refDay).Days;
-            bool isExpired = row.TrangThai != BatchStatus.Disposed && row.HanSuDung.Date <= refDay;
-            bool isNearExpiry = row.TrangThai == BatchStatus.Active
-                && row.SoLuongTon > 0
+            int daysRemaining = (row.ExpiryDate.Date - refDay).Days;
+            bool isExpired = row.Status != BatchStatus.Disposed && row.ExpiryDate.Date <= refDay;
+            bool isNearExpiry = row.Status == BatchStatus.Active
+                && row.QuantityOnHand > 0
                 && !isExpired
                 && daysRemaining <= warningDays;
 
@@ -109,7 +109,7 @@ public sealed class InventoryReportService
                 continue;
             }
 
-            decimal stockValue = row.SoLuongTon * row.GiaNhapLichSu;
+            decimal stockValue = row.QuantityOnHand * row.HistoricalCostPrice;
             items.Add(new StockBatchReportItem(row, daysRemaining, isNearExpiry, isExpired, stockValue));
 
             if (isNearExpiry)
@@ -117,14 +117,14 @@ public sealed class InventoryReportService
                 nearExpiryCount++;
             }
 
-            if (isExpired && row.SoLuongTon > 0)
+            if (isExpired && row.QuantityOnHand > 0)
             {
                 expiredCount++;
             }
 
-            if (row.TrangThai != BatchStatus.Disposed && row.SoLuongTon > 0)
+            if (row.Status != BatchStatus.Disposed && row.QuantityOnHand > 0)
             {
-                totalUnits += row.SoLuongTon;
+                totalUnits += row.QuantityOnHand;
                 totalValue += stockValue;
             }
         }
@@ -143,7 +143,7 @@ public sealed class InventoryReportService
     public ProcurementDebtReportResult GetProcurementAndDebtReport(
         DateTime fromDate,
         DateTime toDate,
-        int? nhaCungCapId = null)
+        int? supplierId = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
@@ -152,20 +152,20 @@ public sealed class InventoryReportService
             throw new ValidationDomainException("Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
         }
 
-        IReadOnlyList<SupplierProcurementReportRow> rows = _phieuNhapRepo.GetProcurementReportRows(fromDate, toDate, nhaCungCapId);
-        var suppliers = _nhaCungCapRepo.GetAll(includeInactive: true)
-            .Where(s => nhaCungCapId is null || s.Id == nhaCungCapId.Value)
+        IReadOnlyList<SupplierProcurementReportRow> rows = _importReceiptRepo.GetProcurementReportRows(fromDate, toDate, supplierId);
+        var suppliers = _supplierRepo.GetAll(includeInactive: true)
+            .Where(s => supplierId is null || s.Id == supplierId.Value)
             .ToList();
 
         var completedGrouped = rows
-            .Where(r => r.TrangThai == DocumentStatus.Completed)
-            .GroupBy(r => r.NhaCungCapId)
+            .Where(r => r.Status == DocumentStatus.Completed)
+            .GroupBy(r => r.SupplierId)
             .ToDictionary(
                 g => g.Key,
-                g => (Count: g.Count(), Total: g.Sum(x => x.TongTienNhap)));
+                g => (Count: g.Count(), Total: g.Sum(x => x.TotalImportAmount)));
 
         IReadOnlyDictionary<int, decimal>? paidBySupplier = _debtPaymentRepo?
-            .GetCompletedPaidTotalsBySupplier(fromDate, toDate, nhaCungCapId);
+            .GetCompletedPaidTotalsBySupplier(fromDate, toDate, supplierId);
 
         var summaries = new List<SupplierDebtSummary>(suppliers.Count);
         foreach (var supplier in suppliers)
@@ -176,19 +176,19 @@ public sealed class InventoryReportService
                 : 0m;
 
             summaries.Add(new SupplierDebtSummary(
-                NhaCungCapId: supplier.Id,
-                MaNCC: supplier.MaNCC,
-                TenNCC: supplier.TenNCC,
+                SupplierId: supplier.Id,
+                SupplierCode: supplier.SupplierCode,
+                SupplierName: supplier.SupplierName,
                 CompletedImportsInPeriod: stat.Count,
                 TotalImportAmountInPeriod: stat.Total,
-                CurrentDebt: supplier.CongNoHienTai,
+                CurrentDebt: supplier.CurrentDebt,
                 TotalPaidInPeriod: paidInPeriod));
         }
 
-        int totalCompletedImports = rows.Count(r => r.TrangThai == DocumentStatus.Completed);
+        int totalCompletedImports = rows.Count(r => r.Status == DocumentStatus.Completed);
         decimal totalImportAmount = rows
-            .Where(r => r.TrangThai == DocumentStatus.Completed)
-            .Sum(r => r.TongTienNhap);
+            .Where(r => r.Status == DocumentStatus.Completed)
+            .Sum(r => r.TotalImportAmount);
         decimal totalOutstandingDebt = summaries.Sum(s => s.CurrentDebt);
         decimal totalDebtPaidInPeriod = summaries.Sum(s => s.TotalPaidInPeriod);
 

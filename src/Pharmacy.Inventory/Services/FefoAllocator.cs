@@ -10,13 +10,13 @@ namespace Pharmacy.Inventory.Services;
 public sealed class FefoAllocator
 {
     public IReadOnlyList<BatchAllocationResult> Allocate(
-        int thuocId,
+        int drugId,
         int requestedQuantity,
         DateTime saleDate,
         IEnumerable<LoThuoc> candidateBatches,
         DateTime? now = null)
     {
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc phân bổ FEFO phải lớn hơn 0.");
         }
@@ -29,16 +29,16 @@ public sealed class FefoAllocator
         ArgumentNullException.ThrowIfNull(candidateBatches);
 
         var eligibleBatches = candidateBatches
-            .Where(b => b.ThuocId == thuocId && b.IsSellableAt(saleDate))
-            .OrderBy(b => b.HanSuDung.Date)
+            .Where(b => b.DrugId == drugId && b.IsSellableAt(saleDate))
+            .OrderBy(b => b.ExpiryDate.Date)
             .ThenBy(b => b.Id)
             .ToList();
 
-        int totalAvailable = eligibleBatches.Sum(b => b.SoLuongTon);
+        int totalAvailable = eligibleBatches.Sum(b => b.QuantityOnHand);
         bool hasEnoughStock = totalAvailable >= requestedQuantity;
         if (!hasEnoughStock)
         {
-            throw new InsufficientStockException(thuocId, requestedQuantity, totalAvailable);
+            throw new InsufficientStockException(drugId, requestedQuantity, totalAvailable);
         }
 
         var effectiveNow = now ?? saleDate;
@@ -52,16 +52,16 @@ public sealed class FefoAllocator
                 break;
             }
 
-            int take = Math.Min(remaining, batch.SoLuongTon);
+            int take = Math.Min(remaining, batch.QuantityOnHand);
             batch.DeductStock(take, saleDate, effectiveNow);
 
             allocations.Add(new BatchAllocationResult(
-                LoThuocId: batch.Id,
-                ThuocId: batch.ThuocId,
-                SoLo: batch.SoLo,
-                HanSuDung: batch.HanSuDung,
-                SoLuongXuat: take,
-                GiaNhapLichSu: batch.GiaNhapLichSu));
+                BatchId: batch.Id,
+                DrugId: batch.DrugId,
+                BatchNumber: batch.BatchNumber,
+                ExpiryDate: batch.ExpiryDate,
+                AllocatedQuantity: take,
+                HistoricalCostPrice: batch.HistoricalCostPrice));
 
             remaining -= take;
         }

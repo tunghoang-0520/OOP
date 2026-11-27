@@ -11,80 +11,80 @@ public sealed class PhieuThanhToanCongNo : BaseDocument
 {
     public const int MaxCancelWindowHours = 24;
 
-    public string MaPhieuChi => MaChungTu;
-    public DateTime NgayThanhToan => NgayLap;
-    public int NhaCungCapId { get; private set; }
-    public decimal SoTienThanhToan { get; private set; }
-    public PaymentMethod PhuongThucThanhToan { get; private set; }
-    public string? SoThamChieu { get; private set; }
-    public string? LyDoHuy { get; private set; }
-    public int? NguoiHuyId { get; private set; }
-    public DateTime? NgayHuy { get; private set; }
+    public string PaymentCode => DocumentCode;
+    public DateTime PaymentDate => DocumentDate;
+    public int SupplierId { get; private set; }
+    public decimal PaymentAmount { get; private set; }
+    public PaymentMethod PaymentMethod { get; private set; }
+    public string? ReferenceNumber { get; private set; }
+    public string? CancelReason { get; private set; }
+    public int? CancelledByUserId { get; private set; }
+    public DateTime? CancelledAt { get; private set; }
 
     public PhieuThanhToanCongNo(
-        string maPhieuChi,
-        DateTime ngayThanhToan,
-        int nhaCungCapId,
-        int nguoiLapId,
-        decimal soTienThanhToan,
-        PaymentMethod phuongThucThanhToan = PaymentMethod.BankTransfer,
-        string? soThamChieu = null,
-        DocumentStatus trangThai = DocumentStatus.Draft,
-        string? lyDoHuy = null,
-        int? nguoiHuyId = null,
-        DateTime? ngayHuy = null,
-        string? ghiChu = null,
+        string paymentCode,
+        DateTime paymentDate,
+        int supplierId,
+        int createdByUserId,
+        decimal paymentAmount,
+        PaymentMethod paymentMethod = PaymentMethod.BankTransfer,
+        string? referenceNumber = null,
+        DocumentStatus status = DocumentStatus.Draft,
+        string? cancelReason = null,
+        int? cancelledByUserId = null,
+        DateTime? cancelledAt = null,
+        string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(maPhieuChi, ngayThanhToan, nguoiLapId, trangThai, ghiChu, id, createdAt, updatedAt)
+        : base(paymentCode, paymentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
-        if (nhaCungCapId <= 0)
+        if (supplierId <= 0)
         {
             throw new ValidationDomainException("Mã nhà cung cấp thanh toán công nợ phải lớn hơn 0.");
         }
 
-        if (soTienThanhToan <= 0m)
+        if (paymentAmount <= 0m)
         {
             throw new ValidationDomainException("Số tiền thanh toán công nợ phải lớn hơn 0 (BR13).");
         }
 
-        if (!Enum.IsDefined(typeof(PaymentMethod), phuongThucThanhToan))
+        if (!Enum.IsDefined(typeof(PaymentMethod), paymentMethod))
         {
-            throw new ValidationDomainException($"Phương thức thanh toán '{phuongThucThanhToan}' không hợp lệ.");
+            throw new ValidationDomainException($"Phương thức thanh toán '{paymentMethod}' không hợp lệ.");
         }
 
-        if (ngayHuy.HasValue && ngayHuy.Value < ngayThanhToan)
+        if (cancelledAt.HasValue && cancelledAt.Value < paymentDate)
         {
             throw new ValidationDomainException("Thời điểm hủy phiếu chi không được nhỏ hơn ngày thanh toán.");
         }
 
-        NhaCungCapId = nhaCungCapId;
-        SoTienThanhToan = soTienThanhToan;
-        PhuongThucThanhToan = phuongThucThanhToan;
-        SoThamChieu = string.IsNullOrWhiteSpace(soThamChieu) ? null : soThamChieu.Trim();
-        LyDoHuy = string.IsNullOrWhiteSpace(lyDoHuy) ? null : lyDoHuy.Trim();
-        NguoiHuyId = nguoiHuyId;
-        NgayHuy = ngayHuy;
+        SupplierId = supplierId;
+        PaymentAmount = paymentAmount;
+        PaymentMethod = paymentMethod;
+        ReferenceNumber = string.IsNullOrWhiteSpace(referenceNumber) ? null : referenceNumber.Trim();
+        CancelReason = string.IsNullOrWhiteSpace(cancelReason) ? null : cancelReason.Trim();
+        CancelledByUserId = cancelledByUserId;
+        CancelledAt = cancelledAt;
     }
 
     public override string DocumentTypeCode => "PCN";
 
-    public override decimal CalculateTotalAmount() => SoTienThanhToan;
+    public override decimal CalculateTotalAmount() => PaymentAmount;
 
     public override void ValidateBusinessInvariants()
     {
-        if (NhaCungCapId <= 0)
+        if (SupplierId <= 0)
         {
             throw new BusinessRuleException("Phiếu thanh toán công nợ phải gắn với một nhà cung cấp hợp lệ.");
         }
 
-        if (SoTienThanhToan <= 0m)
+        if (PaymentAmount <= 0m)
         {
             throw new BusinessRuleException("Số tiền thanh toán công nợ phải lớn hơn 0 (BR13).");
         }
 
-        if (TrangThai == DocumentStatus.Cancelled && string.IsNullOrWhiteSpace(LyDoHuy))
+        if (Status == DocumentStatus.Cancelled && string.IsNullOrWhiteSpace(CancelReason))
         {
             throw new BusinessRuleException("Phiếu thanh toán công nợ đã hủy phải có lý do hủy.");
         }
@@ -94,12 +94,12 @@ public sealed class PhieuThanhToanCongNo : BaseDocument
     {
         return new DocumentLedgerSummary(
             DocumentTypeCode: DocumentTypeCode,
-            MaChungTu: MaPhieuChi,
-            NgayLap: NgayThanhToan,
-            TrangThai: TrangThai,
-            TotalAmount: SoTienThanhToan,
+            DocumentCode: PaymentCode,
+            DocumentDate: PaymentDate,
+            Status: Status,
+            TotalAmount: PaymentAmount,
             LineCount: 1,
-            SummaryNote: $"Chi nợ NCC #{NhaCungCapId} ({PhuongThucThanhToan})");
+            SummaryNote: $"Chi nợ NCC #{SupplierId} ({PaymentMethod})");
     }
 
     /// <summary>
@@ -114,13 +114,13 @@ public sealed class PhieuThanhToanCongNo : BaseDocument
             throw new BusinessRuleException("Nhà cung cấp hiện không còn dư nợ để thanh toán (BR13).");
         }
 
-        if (SoTienThanhToan > currentSupplierDebt)
+        if (PaymentAmount > currentSupplierDebt)
         {
             throw new BusinessRuleException(
-                $"Số tiền thanh toán ({SoTienThanhToan:#,##0} VNĐ) vượt quá công nợ hiện tại ({currentSupplierDebt:#,##0} VNĐ) (BR13).");
+                $"Số tiền thanh toán ({PaymentAmount:#,##0} VNĐ) vượt quá công nợ hiện tại ({currentSupplierDebt:#,##0} VNĐ) (BR13).");
         }
 
-        TrangThai = DocumentStatus.Completed;
+        Status = DocumentStatus.Completed;
         MarkUpdated(now);
     }
 
@@ -139,41 +139,41 @@ public sealed class PhieuThanhToanCongNo : BaseDocument
             throw new ValidationDomainException("Lý do hủy phiếu thanh toán công nợ không được để trống.");
         }
 
-        if (TrangThai == DocumentStatus.Cancelled)
+        if (Status == DocumentStatus.Cancelled)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 DocumentStatus.Cancelled.ToString(),
-                $"Phiếu chi công nợ {MaPhieuChi} đã bị hủy trước đó, không thể hủy lần 2.");
+                $"Phiếu chi công nợ {PaymentCode} đã bị hủy trước đó, không thể hủy lần 2.");
         }
 
-        if (TrangThai == DocumentStatus.Completed)
+        if (Status == DocumentStatus.Completed)
         {
             if (actorRole != UserRole.Admin)
             {
                 throw new UnauthorizedAccessDomainException(
                     [UserRole.Admin],
                     actorRole,
-                    $"Chỉ Admin mới có quyền hủy phiếu thanh toán công nợ đã hoàn tất ({MaPhieuChi}) (BR13).");
+                    $"Chỉ Admin mới có quyền hủy phiếu thanh toán công nợ đã hoàn tất ({PaymentCode}) (BR13).");
             }
 
-            if (cancelTime < NgayThanhToan)
+            if (cancelTime < PaymentDate)
             {
                 throw new BusinessRuleException("Thời điểm hủy không được sớm hơn thời điểm lập phiếu.");
             }
 
-            double elapsedHours = (cancelTime - NgayThanhToan).TotalHours;
+            double elapsedHours = (cancelTime - PaymentDate).TotalHours;
             if (elapsedHours > MaxCancelWindowHours)
             {
                 throw new BusinessRuleException(
-                    $"Phiếu chi {MaPhieuChi} đã quá thời hạn hủy {MaxCancelWindowHours} giờ ({elapsedHours:0.##}h) (BR13).");
+                    $"Phiếu chi {PaymentCode} đã quá thời hạn hủy {MaxCancelWindowHours} giờ ({elapsedHours:0.##}h) (BR13).");
             }
         }
 
-        TrangThai = DocumentStatus.Cancelled;
-        LyDoHuy = reason.Trim();
-        NguoiHuyId = actorUserId;
-        NgayHuy = cancelTime;
+        Status = DocumentStatus.Cancelled;
+        CancelReason = reason.Trim();
+        CancelledByUserId = actorUserId;
+        CancelledAt = cancelTime;
         MarkUpdated(cancelTime);
     }
 }

@@ -8,56 +8,56 @@ namespace Pharmacy.Inventory.Domain;
 /// </summary>
 public sealed class PhieuXuatHuy : BaseDocument
 {
-    private readonly List<ChiTietXuatHuy> _chiTiet = new();
+    private readonly List<ChiTietXuatHuy> _items = new();
 
-    public string MaPhieuXuatHuy => MaChungTu;
-    public string LyDoHuy { get; private set; }
-    public int? NguoiDuyetId { get; private set; }
-    public DateTime? NgayDuyet { get; private set; }
-    public IReadOnlyList<ChiTietXuatHuy> ChiTiet => _chiTiet.AsReadOnly();
+    public string DisposalReceiptCode => DocumentCode;
+    public string DisposalReason { get; private set; }
+    public int? ApprovedByUserId { get; private set; }
+    public DateTime? ApprovedAt { get; private set; }
+    public IReadOnlyList<ChiTietXuatHuy> Items => _items.AsReadOnly();
     public override string DocumentTypeCode => "PXH";
 
     public PhieuXuatHuy(
-        string maPhieuXuatHuy,
-        DateTime ngayLap,
-        int nguoiLapId,
-        string lyDoHuy,
-        DocumentStatus trangThai = DocumentStatus.Draft,
-        int? nguoiDuyetId = null,
-        DateTime? ngayDuyet = null,
-        string? ghiChu = null,
+        string disposalReceiptCode,
+        DateTime documentDate,
+        int createdByUserId,
+        string disposalReason,
+        DocumentStatus status = DocumentStatus.Draft,
+        int? approvedByUserId = null,
+        DateTime? approvedAt = null,
+        string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(maPhieuXuatHuy, ngayLap, nguoiLapId, trangThai, ghiChu, id, createdAt, updatedAt)
+        : base(disposalReceiptCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
-        LyDoHuy = ValidateReason(lyDoHuy);
-        NguoiDuyetId = nguoiDuyetId;
-        NgayDuyet = ngayDuyet;
+        DisposalReason = ValidateReason(disposalReason);
+        ApprovedByUserId = approvedByUserId;
+        ApprovedAt = approvedAt;
     }
 
-    public void UpdateReason(string lyDoHuy, DateTime? now = null)
+    public void UpdateReason(string disposalReason, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "cập nhật lý do xuất hủy");
-        LyDoHuy = ValidateReason(lyDoHuy);
+        DisposalReason = ValidateReason(disposalReason);
         MarkUpdated(now);
     }
 
     public ChiTietXuatHuy AddLineItem(
-        int loThuocId,
-        int soLuongHuy,
-        decimal donGiaVonLichSu,
+        int batchId,
+        int disposedQuantity,
+        decimal historicalCostPrice,
         DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "thêm lô xuất hủy");
 
-        if (_chiTiet.Any(x => x.LoThuocId == loThuocId))
+        if (_items.Any(x => x.BatchId == batchId))
         {
-            throw new BusinessRuleException($"Lô thuốc #{loThuocId} đã có trong phiếu xuất hủy {MaPhieuXuatHuy}.");
+            throw new BusinessRuleException($"Lô thuốc #{batchId} đã có trong phiếu xuất hủy {DisposalReceiptCode}.");
         }
 
-        var item = new ChiTietXuatHuy(loThuocId, soLuongHuy, donGiaVonLichSu, Id);
-        _chiTiet.Add(item);
+        var item = new ChiTietXuatHuy(batchId, disposedQuantity, historicalCostPrice, Id);
+        _items.Add(item);
         MarkUpdated(now);
         return item;
     }
@@ -66,53 +66,53 @@ public sealed class PhieuXuatHuy : BaseDocument
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        if (Id > 0 && line.PhieuXuatHuyId != Id)
+        if (Id > 0 && line.DisposalReceiptId != Id)
         {
-            line.AssignPhieuXuatHuyId(Id);
+            line.AssignDisposalReceiptId(Id);
         }
 
-        _chiTiet.Add(line);
+        _items.Add(line);
     }
 
-    public void UpdateLineItem(int loThuocId, int soLuongHuy, DateTime? now = null)
+    public void UpdateLineItem(int batchId, int disposedQuantity, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "cập nhật số lượng xuất hủy");
 
-        var target = _chiTiet.FirstOrDefault(x => x.LoThuocId == loThuocId)
-            ?? throw new ValidationDomainException($"Không tìm thấy lô #{loThuocId} trong phiếu xuất hủy {MaPhieuXuatHuy}.");
+        var target = _items.FirstOrDefault(x => x.BatchId == batchId)
+            ?? throw new ValidationDomainException($"Không tìm thấy lô #{batchId} trong phiếu xuất hủy {DisposalReceiptCode}.");
 
-        target.UpdateQuantity(soLuongHuy, now);
+        target.UpdateQuantity(disposedQuantity, now);
         MarkUpdated(now);
     }
 
-    public void RemoveLineItem(int loThuocId, DateTime? now = null)
+    public void RemoveLineItem(int batchId, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "xóa dòng xuất hủy");
 
-        var target = _chiTiet.FirstOrDefault(x => x.LoThuocId == loThuocId)
-            ?? throw new ValidationDomainException($"Không tìm thấy lô #{loThuocId} để xóa khỏi phiếu {MaPhieuXuatHuy}.");
+        var target = _items.FirstOrDefault(x => x.BatchId == batchId)
+            ?? throw new ValidationDomainException($"Không tìm thấy lô #{batchId} để xóa khỏi phiếu {DisposalReceiptCode}.");
 
-        _chiTiet.Remove(target);
+        _items.Remove(target);
         MarkUpdated(now);
     }
 
     /// <summary>
     /// Duyệt phiếu xuất hủy (BR04): chỉ duyệt từ Draft và ghi nhận người duyệt (Admin).
     /// </summary>
-    public void Approve(int nguoiDuyetId, DateTime? now = null)
+    public void Approve(int approvedByUserId, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "duyệt xuất hủy");
 
-        if (nguoiDuyetId <= 0)
+        if (approvedByUserId <= 0)
         {
             throw new ValidationDomainException("Mã người duyệt xuất hủy phải lớn hơn 0.");
         }
 
         ValidateBusinessInvariants();
 
-        NguoiDuyetId = nguoiDuyetId;
-        NgayDuyet = now ?? DateTime.Now;
-        TrangThai = DocumentStatus.Completed;
+        ApprovedByUserId = approvedByUserId;
+        ApprovedAt = now ?? DateTime.Now;
+        Status = DocumentStatus.Completed;
         MarkUpdated(now);
     }
 
@@ -123,19 +123,19 @@ public sealed class PhieuXuatHuy : BaseDocument
         if (!string.IsNullOrWhiteSpace(reason))
         {
             var note = $"Hủy phiếu: {reason.Trim()}";
-            UpdateNote(string.IsNullOrWhiteSpace(GhiChu) ? note : $"{GhiChu} | {note}", now);
+            UpdateNote(string.IsNullOrWhiteSpace(Notes) ? note : $"{Notes} | {note}", now);
         }
 
-        TrangThai = DocumentStatus.Cancelled;
+        Status = DocumentStatus.Cancelled;
         MarkUpdated(now);
     }
 
     public override decimal CalculateTotalAmount()
     {
         decimal total = 0m;
-        foreach (var item in _chiTiet)
+        foreach (var item in _items)
         {
-            total += item.GiaTriThietHai;
+            total += item.LossAmount;
         }
 
         return total;
@@ -143,14 +143,14 @@ public sealed class PhieuXuatHuy : BaseDocument
 
     public override void ValidateBusinessInvariants()
     {
-        if (string.IsNullOrWhiteSpace(LyDoHuy))
+        if (string.IsNullOrWhiteSpace(DisposalReason))
         {
             throw new ValidationDomainException("Lý do xuất hủy không được để trống.");
         }
 
-        if (_chiTiet.Count == 0)
+        if (_items.Count == 0)
         {
-            throw new BusinessRuleException($"Phiếu xuất hủy {MaPhieuXuatHuy} phải có ít nhất một lô thuốc.");
+            throw new BusinessRuleException($"Phiếu xuất hủy {DisposalReceiptCode} phải có ít nhất một lô thuốc.");
         }
     }
 
@@ -158,21 +158,21 @@ public sealed class PhieuXuatHuy : BaseDocument
     {
         return new DocumentLedgerSummary(
             DocumentTypeCode,
-            MaChungTu,
-            NgayLap,
-            TrangThai,
+            DocumentCode,
+            DocumentDate,
+            Status,
             CalculateTotalAmount(),
-            _chiTiet.Count,
-            $"Xuất hủy: {LyDoHuy}");
+            _items.Count,
+            $"Xuất hủy: {DisposalReason}");
     }
 
-    private static string ValidateReason(string lyDoHuy)
+    private static string ValidateReason(string disposalReason)
     {
-        if (string.IsNullOrWhiteSpace(lyDoHuy))
+        if (string.IsNullOrWhiteSpace(disposalReason))
         {
             throw new ValidationDomainException("Lý do xuất hủy không được để trống.");
         }
 
-        return lyDoHuy.Trim();
+        return disposalReason.Trim();
     }
 }

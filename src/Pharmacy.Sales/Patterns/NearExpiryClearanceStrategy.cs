@@ -21,13 +21,13 @@ public sealed class NearExpiryClearanceStrategy : IDiscountStrategy
     {
         ArgumentNullException.ThrowIfNull(invoice);
 
-        if (invoice.TamTinh < MinimumSubtotal)
+        if (invoice.Subtotal < MinimumSubtotal)
         {
             return 0m;
         }
 
-        decimal rawDiscount = Math.Round(invoice.TamTinh * DiscountRate, 0, MidpointRounding.AwayFromZero);
+        decimal rawDiscount = Math.Round(invoice.Subtotal * DiscountRate, 0, MidpointRounding.AwayFromZero);
         decimal cappedDiscount = Math.Min(rawDiscount, MaxDiscountCap);
-        return Math.Min(cappedDiscount, invoice.TamTinh);
+        return Math.Min(cappedDiscount, invoice.Subtotal);
     }
 }

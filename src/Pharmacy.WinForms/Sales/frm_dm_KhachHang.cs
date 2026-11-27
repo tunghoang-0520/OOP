@@ -18,18 +18,18 @@ public sealed class frm_dm_KhachHang : Form
 
     private sealed record CustomerGridRow(
         int Id,
-        string MaKhachHang,
-        string HoTen,
-        string SoDienThoai,
+        string CustomerCode,
+        string FullName,
+        string PhoneNumber,
         string Email,
-        string DiaChi,
-        DateTime? NgaySinh,
-        CustomerTier HangThanhVienValue,
-        string HangThanhVien,
-        int DiemTichLuy,
-        string TienSuDiUng,
+        string Address,
+        DateTime? DateOfBirth,
+        CustomerTier MemberTierValue,
+        string MemberTier,
+        int LoyaltyPoints,
+        string AllergyHistory,
         bool IsActive,
-        string TrangThai);
+        string StatusText);
 
     private readonly CustomerService _customerService;
     private readonly ICurrentUserContext _userContext;
@@ -43,15 +43,15 @@ public sealed class frm_dm_KhachHang : Form
     private Label _lblSummary = null!;
     private DataGridView _dgvCustomers = null!;
 
-    private TextBox _txtMaKH = null!;
-    private TextBox _txtHoTen = null!;
-    private TextBox _txtSoDienThoai = null!;
+    private TextBox _txtCustomerCode = null!;
+    private TextBox _txtFullName = null!;
+    private TextBox _txtPhoneNumber = null!;
     private TextBox _txtEmail = null!;
-    private DateTimePicker _dtpNgaySinh = null!;
-    private TextBox _txtDiaChi = null!;
-    private TextBox _txtTienSuDiUng = null!;
-    private TextBox _txtDiemTichLuy = null!;
-    private TextBox _txtHangThanhVien = null!;
+    private DateTimePicker _dtpDateOfBirth = null!;
+    private TextBox _txtAddress = null!;
+    private TextBox _txtAllergyHistory = null!;
+    private TextBox _txtLoyaltyPoints = null!;
+    private TextBox _txtMemberTier = null!;
     private Label _lblStatus = null!;
     private Button _btnNew = null!;
     private Button _btnSave = null!;
@@ -216,12 +216,12 @@ public sealed class frm_dm_KhachHang : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 126));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _txtMaKH = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: KH013" };
-        _txtHoTen = new TextBox { Dock = DockStyle.Fill };
-        _txtSoDienThoai = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "8–15 chữ số" };
+        _txtCustomerCode = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "VD: KH013" };
+        _txtFullName = new TextBox { Dock = DockStyle.Fill };
+        _txtPhoneNumber = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "8–15 chữ số" };
         _txtEmail = new TextBox { Dock = DockStyle.Fill };
 
-        _dtpNgaySinh = new DateTimePicker
+        _dtpDateOfBirth = new DateTimePicker
         {
             Dock = DockStyle.Fill,
             Format = DateTimePickerFormat.Custom,
@@ -231,8 +231,8 @@ public sealed class frm_dm_KhachHang : Form
             Value = DateTime.Today.AddYears(-25)
         };
 
-        _txtDiaChi = new TextBox { Dock = DockStyle.Fill };
-        _txtTienSuDiUng = new TextBox
+        _txtAddress = new TextBox { Dock = DockStyle.Fill };
+        _txtAllergyHistory = new TextBox
         {
             Dock = DockStyle.Fill,
             Multiline = true,
@@ -241,7 +241,7 @@ public sealed class frm_dm_KhachHang : Form
             PlaceholderText = "VD: Penicillin, Aspirin (để trống nếu không)"
         };
 
-        _txtDiemTichLuy = new TextBox
+        _txtLoyaltyPoints = new TextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
@@ -250,7 +250,7 @@ public sealed class frm_dm_KhachHang : Form
             BackColor = UITheme.Background
         };
 
-        _txtHangThanhVien = new TextBox
+        _txtMemberTier = new TextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
@@ -266,15 +266,15 @@ public sealed class frm_dm_KhachHang : Form
             Font = UITheme.BoldFont
         };
 
-        AddRow(table, 0, "Mã KH (*):", _txtMaKH);
-        AddRow(table, 1, "Họ tên (*):", _txtHoTen);
-        AddRow(table, 2, "Số điện thoại:", _txtSoDienThoai);
+        AddRow(table, 0, "Mã KH (*):", _txtCustomerCode);
+        AddRow(table, 1, "Họ tên (*):", _txtFullName);
+        AddRow(table, 2, "Số điện thoại:", _txtPhoneNumber);
         AddRow(table, 3, "Email:", _txtEmail);
-        AddRow(table, 4, "Ngày sinh:", _dtpNgaySinh);
-        AddRow(table, 5, "Địa chỉ:", _txtDiaChi);
-        AddRow(table, 6, "Tiền sử dị ứng:", _txtTienSuDiUng);
-        AddRow(table, 7, "Điểm tích lũy:", _txtDiemTichLuy);
-        AddRow(table, 8, "Hạng thành viên:", _txtHangThanhVien);
+        AddRow(table, 4, "Ngày sinh:", _dtpDateOfBirth);
+        AddRow(table, 5, "Địa chỉ:", _txtAddress);
+        AddRow(table, 6, "Tiền sử dị ứng:", _txtAllergyHistory);
+        AddRow(table, 7, "Điểm tích lũy:", _txtLoyaltyPoints);
+        AddRow(table, 8, "Hạng thành viên:", _txtMemberTier);
         AddRow(table, 9, "Trạng thái:", _lblStatus);
 
         var btnPanel = new FlowLayoutPanel
@@ -324,22 +324,22 @@ public sealed class frm_dm_KhachHang : Form
     private void ConfigureColumns()
     {
         _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.Id), Visible = false });
-        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.MaKhachHang), HeaderText = "Mã KH", FillWeight = 68 });
-        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.HoTen), HeaderText = "Họ tên", FillWeight = 130 });
-        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.SoDienThoai), HeaderText = "SĐT", FillWeight = 88 });
+        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.CustomerCode), HeaderText = "Mã KH", FillWeight = 68 });
+        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.FullName), HeaderText = "Họ tên", FillWeight = 130 });
+        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.PhoneNumber), HeaderText = "SĐT", FillWeight = 88 });
 
-        var colBirth = new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.NgaySinh), HeaderText = "Ngày sinh", FillWeight = 82 };
+        var colBirth = new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.DateOfBirth), HeaderText = "Ngày sinh", FillWeight = 82 };
         UIFormatHelper.ConfigureDateColumn(colBirth);
         _dgvCustomers.Columns.Add(colBirth);
 
-        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.HangThanhVien), HeaderText = "Hạng", FillWeight = 72 });
+        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.MemberTier), HeaderText = "Hạng", FillWeight = 72 });
 
-        var colPoints = new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.DiemTichLuy), HeaderText = "Điểm", FillWeight = 65 };
+        var colPoints = new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.LoyaltyPoints), HeaderText = "Điểm", FillWeight = 65 };
         UIFormatHelper.ConfigureIntegerColumn(colPoints);
         _dgvCustomers.Columns.Add(colPoints);
 
-        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.TienSuDiUng), HeaderText = "Tiền sử dị ứng (BR07)", FillWeight = 135 });
-        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.TrangThai), HeaderText = "Trạng thái", FillWeight = 78 });
+        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.AllergyHistory), HeaderText = "Tiền sử dị ứng (BR07)", FillWeight = 135 });
+        _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 78 });
     }
 
     private void ApplyRolePermissions()
@@ -361,25 +361,25 @@ public sealed class frm_dm_KhachHang : Form
 
             IReadOnlyList<KhachHang> customers = _customerService.Search(
                 keyword: _txtSearch.Text,
-                hangThanhVien: filterTier,
+                memberTier: filterTier,
                 isActive: isActiveFilter);
 
             var rows = customers.Select(c => new CustomerGridRow(
                 Id: c.Id,
-                MaKhachHang: c.MaKhachHang,
-                HoTen: c.HoTen,
-                SoDienThoai: c.SoDienThoai ?? string.Empty,
+                CustomerCode: c.CustomerCode,
+                FullName: c.FullName,
+                PhoneNumber: c.PhoneNumber ?? string.Empty,
                 Email: c.Email ?? string.Empty,
-                DiaChi: c.DiaChi ?? string.Empty,
-                NgaySinh: c.NgaySinh,
-                HangThanhVienValue: c.HangThanhVien,
-                HangThanhVien: c.HangThanhVien.ToString(),
-                DiemTichLuy: c.DiemTichLuy,
-                TienSuDiUng: c.TienSuDiUng ?? string.Empty,
+                Address: c.Address ?? string.Empty,
+                DateOfBirth: c.DateOfBirth,
+                MemberTierValue: c.MemberTier,
+                MemberTier: c.MemberTier.ToString(),
+                LoyaltyPoints: c.LoyaltyPoints,
+                AllergyHistory: c.AllergyHistory ?? string.Empty,
                 IsActive: c.IsActive,
-                TrangThai: c.IsActive ? "Hoạt động" : "Đã khóa")).ToList();
+                StatusText: c.IsActive ? "Hoạt động" : "Đã khóa")).ToList();
 
-            int allergyCount = rows.Count(r => !string.IsNullOrWhiteSpace(r.TienSuDiUng));
+            int allergyCount = rows.Count(r => !string.IsNullOrWhiteSpace(r.AllergyHistory));
             _lblSummary.Text = $"Tổng: {UIFormatHelper.FormatNumber(rows.Count)} khách hàng | Có tiền sử dị ứng (BR07): {UIFormatHelper.FormatNumber(allergyCount)}";
 
             _suppressSelectionChanged = true;
@@ -418,7 +418,7 @@ public sealed class frm_dm_KhachHang : Form
             _dgvCustomers.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#F1F5F9");
             _dgvCustomers.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
         }
-        else if (!string.IsNullOrWhiteSpace(row.TienSuDiUng))
+        else if (!string.IsNullOrWhiteSpace(row.AllergyHistory))
         {
             _dgvCustomers.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.LowStockRowBackground;
         }
@@ -436,30 +436,30 @@ public sealed class frm_dm_KhachHang : Form
         _selectedCustomerId = row.Id;
         _selectedIsActive = row.IsActive;
 
-        _txtMaKH.Text = row.MaKhachHang;
-        _txtMaKH.ReadOnly = true;
-        _txtMaKH.BackColor = UITheme.Background;
+        _txtCustomerCode.Text = row.CustomerCode;
+        _txtCustomerCode.ReadOnly = true;
+        _txtCustomerCode.BackColor = UITheme.Background;
 
-        _txtHoTen.Text = row.HoTen;
-        _txtSoDienThoai.Text = row.SoDienThoai;
+        _txtFullName.Text = row.FullName;
+        _txtPhoneNumber.Text = row.PhoneNumber;
         _txtEmail.Text = row.Email;
 
-        if (row.NgaySinh.HasValue)
+        if (row.DateOfBirth.HasValue)
         {
-            _dtpNgaySinh.Value = row.NgaySinh.Value;
-            _dtpNgaySinh.Checked = true;
+            _dtpDateOfBirth.Value = row.DateOfBirth.Value;
+            _dtpDateOfBirth.Checked = true;
         }
         else
         {
-            _dtpNgaySinh.Checked = false;
+            _dtpDateOfBirth.Checked = false;
         }
 
-        _txtDiaChi.Text = row.DiaChi;
-        _txtTienSuDiUng.Text = row.TienSuDiUng;
-        _txtDiemTichLuy.Text = UIFormatHelper.FormatNumber(row.DiemTichLuy);
-        _txtHangThanhVien.Text = row.HangThanhVien;
+        _txtAddress.Text = row.Address;
+        _txtAllergyHistory.Text = row.AllergyHistory;
+        _txtLoyaltyPoints.Text = UIFormatHelper.FormatNumber(row.LoyaltyPoints);
+        _txtMemberTier.Text = row.MemberTier;
 
-        _lblStatus.Text = $"Đang sửa: {row.MaKhachHang} ({row.TrangThai})";
+        _lblStatus.Text = $"Đang sửa: {row.CustomerCode} ({row.StatusText})";
         _lblStatus.ForeColor = row.IsActive ? UITheme.Primary : UITheme.Danger;
 
         _btnToggleActive.Text = row.IsActive ? "Khóa KH" : "Kích hoạt lại";
@@ -473,18 +473,18 @@ public sealed class frm_dm_KhachHang : Form
         _selectedCustomerId = null;
         _selectedIsActive = true;
 
-        _txtMaKH.Text = string.Empty;
-        _txtMaKH.ReadOnly = false;
-        _txtMaKH.BackColor = UITheme.Surface;
+        _txtCustomerCode.Text = string.Empty;
+        _txtCustomerCode.ReadOnly = false;
+        _txtCustomerCode.BackColor = UITheme.Surface;
 
-        _txtHoTen.Text = string.Empty;
-        _txtSoDienThoai.Text = string.Empty;
+        _txtFullName.Text = string.Empty;
+        _txtPhoneNumber.Text = string.Empty;
         _txtEmail.Text = string.Empty;
-        _dtpNgaySinh.Checked = false;
-        _txtDiaChi.Text = string.Empty;
-        _txtTienSuDiUng.Text = string.Empty;
-        _txtDiemTichLuy.Text = "0";
-        _txtHangThanhVien.Text = CustomerTier.Standard.ToString();
+        _dtpDateOfBirth.Checked = false;
+        _txtAddress.Text = string.Empty;
+        _txtAllergyHistory.Text = string.Empty;
+        _txtLoyaltyPoints.Text = "0";
+        _txtMemberTier.Text = CustomerTier.Standard.ToString();
 
         _lblStatus.Text = "Thêm mới khách hàng";
         _lblStatus.ForeColor = UITheme.Primary;
@@ -500,16 +500,16 @@ public sealed class frm_dm_KhachHang : Form
         bool ok = true;
         if (!_selectedCustomerId.HasValue)
         {
-            ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtMaKH, "Mã khách hàng");
+            ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtCustomerCode, "Mã khách hàng");
         }
 
-        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtHoTen, "Họ tên khách hàng");
-        ok &= FormValidationHelper.ValidateOptionalPhone(_errorProvider, _txtSoDienThoai);
+        ok &= FormValidationHelper.RequireNotEmpty(_errorProvider, _txtFullName, "Họ tên khách hàng");
+        ok &= FormValidationHelper.ValidateOptionalPhone(_errorProvider, _txtPhoneNumber);
         ok &= FormValidationHelper.ValidateOptionalEmail(_errorProvider, _txtEmail);
 
-        if (_dtpNgaySinh.Checked && _dtpNgaySinh.Value.Date > DateTime.Today)
+        if (_dtpDateOfBirth.Checked && _dtpDateOfBirth.Value.Date > DateTime.Today)
         {
-            _errorProvider.SetError(_dtpNgaySinh, "Ngày sinh không được lớn hơn ngày hiện tại.");
+            _errorProvider.SetError(_dtpDateOfBirth, "Ngày sinh không được lớn hơn ngày hiện tại.");
             ok = false;
         }
 
@@ -523,33 +523,33 @@ public sealed class frm_dm_KhachHang : Form
             return;
         }
 
-        DateTime? birthDate = _dtpNgaySinh.Checked ? _dtpNgaySinh.Value.Date : null;
+        DateTime? birthDate = _dtpDateOfBirth.Checked ? _dtpDateOfBirth.Value.Date : null;
 
         try
         {
             if (!_selectedCustomerId.HasValue)
             {
                 _customerService.CreateCustomer(
-                    maKhachHang: _txtMaKH.Text.Trim(),
-                    hoTen: _txtHoTen.Text.Trim(),
-                    soDienThoai: _txtSoDienThoai.Text.Trim(),
+                    customerCode: _txtCustomerCode.Text.Trim(),
+                    fullName: _txtFullName.Text.Trim(),
+                    phoneNumber: _txtPhoneNumber.Text.Trim(),
                     email: _txtEmail.Text.Trim(),
-                    diaChi: _txtDiaChi.Text.Trim(),
-                    ngaySinh: birthDate,
-                    tienSuDiUng: _txtTienSuDiUng.Text.Trim());
+                    address: _txtAddress.Text.Trim(),
+                    dateOfBirth: birthDate,
+                    allergyHistory: _txtAllergyHistory.Text.Trim());
 
                 MessageBox.Show("Thêm mới khách hàng thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {
                 _customerService.UpdateCustomer(
-                    khachHangId: _selectedCustomerId.Value,
-                    hoTen: _txtHoTen.Text.Trim(),
-                    soDienThoai: _txtSoDienThoai.Text.Trim(),
+                    customerId: _selectedCustomerId.Value,
+                    fullName: _txtFullName.Text.Trim(),
+                    phoneNumber: _txtPhoneNumber.Text.Trim(),
                     email: _txtEmail.Text.Trim(),
-                    diaChi: _txtDiaChi.Text.Trim(),
-                    ngaySinh: birthDate,
-                    tienSuDiUng: _txtTienSuDiUng.Text.Trim());
+                    address: _txtAddress.Text.Trim(),
+                    dateOfBirth: birthDate,
+                    allergyHistory: _txtAllergyHistory.Text.Trim());
 
                 MessageBox.Show("Cập nhật thông tin khách hàng thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -572,7 +572,7 @@ public sealed class frm_dm_KhachHang : Form
         bool nextState = !_selectedIsActive;
         string actionText = nextState ? "kích hoạt lại" : "khóa theo dõi";
         DialogResult confirm = MessageBox.Show(
-            $"Bạn có chắc chắn muốn {actionText} khách hàng '{_txtHoTen.Text.Trim()}' ({_txtMaKH.Text.Trim()})?",
+            $"Bạn có chắc chắn muốn {actionText} khách hàng '{_txtFullName.Text.Trim()}' ({_txtCustomerCode.Text.Trim()})?",
             "Xác nhận",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question);

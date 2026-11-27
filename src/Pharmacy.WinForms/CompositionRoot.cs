@@ -57,8 +57,10 @@ public sealed class CompositionRoot : IDisposable
     // Services TV2 (Sales & Consolidated Reports)
     public AuthUserService AuthUserService { get; }
     public CustomerService CustomerService { get; }
+    public PromotionService PromotionService { get; }
     public PrescriptionService PrescriptionService { get; }
     public SalesService SalesService { get; }
+    public ReturnExchangeService ReturnExchangeService { get; }
     public ConsolidatedReportService ConsolidatedReportService { get; }
     public ClinicalSafetyAdvisor ClinicalSafetyAdvisor { get; }
     public SmartReorderForecastService SmartReorderForecastService { get; }
@@ -73,18 +75,20 @@ public sealed class CompositionRoot : IDisposable
         EventBus = new PharmacyEventBus();
 
         // Repositories TV1 (ADO.NET Parameterized)
-        IThuocRepo thuocRepo = new SqlThuocRepo(ConnectionFactory);
-        ILoThuocRepo loThuocRepo = new SqlLoThuocRepo(ConnectionFactory);
-        INhaCungCapRepo nhaCungCapRepo = new SqlNhaCungCapRepo(ConnectionFactory);
-        IPhieuNhapRepo phieuNhapRepo = new SqlPhieuNhapRepo(ConnectionFactory);
-        IPhieuXuatHuyRepo phieuXuatHuyRepo = new SqlPhieuXuatHuyRepo(ConnectionFactory);
-        IPhieuThanhToanCongNoRepo phieuThanhToanCongNoRepo = new SqlPhieuThanhToanCongNoRepo(ConnectionFactory);
+        IThuocRepo drugRepo = new SqlThuocRepo(ConnectionFactory);
+        ILoThuocRepo batchRepo = new SqlLoThuocRepo(ConnectionFactory);
+        INhaCungCapRepo supplierRepo = new SqlNhaCungCapRepo(ConnectionFactory);
+        IPhieuNhapRepo importReceiptRepo = new SqlPhieuNhapRepo(ConnectionFactory);
+        IPhieuXuatHuyRepo disposalReceiptRepo = new SqlPhieuXuatHuyRepo(ConnectionFactory);
+        IPhieuThanhToanCongNoRepo debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(ConnectionFactory);
 
         // Repositories TV2 (ADO.NET Parameterized)
-        INguoiDungRepository nguoiDungRepo = new SqlNguoiDungRepository(ConnectionFactory);
-        IKhachHangRepository khachHangRepo = new SqlKhachHangRepository(ConnectionFactory);
-        IDonThuocRepository donThuocRepo = new SqlDonThuocRepository(ConnectionFactory);
-        IHoaDonRepository hoaDonRepo = new SqlHoaDonRepository(ConnectionFactory);
+        INguoiDungRepository userRepo = new SqlNguoiDungRepository(ConnectionFactory);
+        IKhachHangRepository customerRepo = new SqlKhachHangRepository(ConnectionFactory);
+        IKhuyenMaiRepository promotionRepo = new SqlKhuyenMaiRepository(ConnectionFactory);
+        IDonThuocRepository prescriptionRepo = new SqlDonThuocRepository(ConnectionFactory);
+        IHoaDonRepository invoiceRepo = new SqlHoaDonRepository(ConnectionFactory);
+        IPhieuDoiTraRepository returnReceiptRepo = new SqlPhieuDoiTraRepository(ConnectionFactory);
         IConsolidatedReportRepository consolidatedReportRepo = new SqlConsolidatedReportRepository(ConnectionFactory);
 
         // GoF Factory Method (Điểm Live OCP TV1: thêm CsvReportExporter chỉ cần 1 dòng tại đây)
@@ -94,14 +98,15 @@ public sealed class CompositionRoot : IDisposable
             new PdfReportExporter()
         ]);
 
-        // GoF Strategy (Điểm Live OCP TV2: thêm chiến lược giảm giá mới chỉ cần 1 dòng tại đây)
+        // GoF Strategy (Điểm Live OCP TV2: thêm HolidayDiscountStrategy chỉ cần 1 dòng tại đây;
+        // kết hợp tra cứu động CTKM từ danh mục dbo.KhuyenMai qua promotionRepo)
         DiscountStrategyResolver = new DiscountStrategyResolver(
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
             new BulkOrderDiscountStrategy(),
             new NearExpiryClearanceStrategy()
-        ]);
+        ], promotionRepo);
 
         // GoF Observer (Cầu nối TV1 ↔ TV2 qua IPharmacyEventBus)
         LowStockObserver = new LowStockAlertObserver(EventBus, autoSubscribe: true);
@@ -110,36 +115,45 @@ public sealed class CompositionRoot : IDisposable
 
         // Services TV1
         var fefoAllocator = new FefoAllocator();
-        var inventoryServiceImpl = new InventoryService(thuocRepo, loThuocRepo, fefoAllocator, EventBus);
+        var inventoryServiceImpl = new InventoryService(drugRepo, batchRepo, fefoAllocator, EventBus);
         InventoryService = inventoryServiceImpl;
         InventoryQueryService = inventoryServiceImpl;
-        CatalogService = new CatalogService(thuocRepo, nhaCungCapRepo, UserContext);
-        ProcurementService = new ProcurementService(phieuNhapRepo, loThuocRepo, nhaCungCapRepo, thuocRepo, UnitOfWork, UserContext, EventBus);
-        StockDisposalService = new StockDisposalService(phieuXuatHuyRepo, loThuocRepo, thuocRepo, UnitOfWork, UserContext, EventBus);
-        SupplierDebtPaymentService = new SupplierDebtPaymentService(phieuThanhToanCongNoRepo, nhaCungCapRepo, UnitOfWork, UserContext);
-        InventoryBatchService = new InventoryBatchService(loThuocRepo, thuocRepo, UnitOfWork, UserContext, EventBus);
-        InventoryReportService = new InventoryReportService(loThuocRepo, phieuNhapRepo, nhaCungCapRepo, UserContext, phieuThanhToanCongNoRepo);
+        CatalogService = new CatalogService(drugRepo, supplierRepo, UserContext);
+        ProcurementService = new ProcurementService(importReceiptRepo, batchRepo, supplierRepo, drugRepo, UnitOfWork, UserContext, EventBus);
+        StockDisposalService = new StockDisposalService(disposalReceiptRepo, batchRepo, drugRepo, UnitOfWork, UserContext, EventBus);
+        SupplierDebtPaymentService = new SupplierDebtPaymentService(debtPaymentRepo, supplierRepo, UnitOfWork, UserContext);
+        InventoryBatchService = new InventoryBatchService(batchRepo, drugRepo, UnitOfWork, UserContext, EventBus);
+        InventoryReportService = new InventoryReportService(batchRepo, importReceiptRepo, supplierRepo, UserContext, debtPaymentRepo);
         DocumentAuditEngine = new DocumentAuditEngine();
 
         // GoF Facade (Cầu nối TV2 → TV1 trong 1 ACID Transaction)
         CheckoutFacade = new PharmacyCheckoutFacade(
             inventoryService: InventoryService,
             inventoryQueryService: InventoryQueryService,
-            hoaDonRepo: hoaDonRepo,
-            donThuocRepo: donThuocRepo,
-            khachHangRepo: khachHangRepo,
+            invoiceRepo: invoiceRepo,
+            prescriptionRepo: prescriptionRepo,
+            customerRepo: customerRepo,
             discountStrategyResolver: DiscountStrategyResolver,
             uow: UnitOfWork,
             eventBus: EventBus,
             userContext: UserContext);
 
         // Services TV2
-        AuthUserService = new AuthUserService(nguoiDungRepo, PasswordHasher, UserContext);
-        CustomerService = new CustomerService(khachHangRepo, UserContext);
-        PrescriptionService = new PrescriptionService(donThuocRepo, khachHangRepo, InventoryQueryService, UserContext);
-        SalesService = new SalesService(hoaDonRepo, khachHangRepo, DiscountStrategyResolver, CheckoutFacade, UserContext);
+        AuthUserService = new AuthUserService(userRepo, PasswordHasher, UserContext);
+        CustomerService = new CustomerService(customerRepo, UserContext);
+        PromotionService = new PromotionService(promotionRepo, UserContext);
+        PrescriptionService = new PrescriptionService(prescriptionRepo, customerRepo, InventoryQueryService, UserContext);
+        SalesService = new SalesService(invoiceRepo, customerRepo, DiscountStrategyResolver, CheckoutFacade, UserContext);
+        ReturnExchangeService = new ReturnExchangeService(
+            returnRepo: returnReceiptRepo,
+            invoiceRepo: invoiceRepo,
+            customerRepo: customerRepo,
+            inventoryService: InventoryService,
+            uow: UnitOfWork,
+            eventBus: EventBus,
+            userContext: UserContext);
         ConsolidatedReportService = new ConsolidatedReportService(consolidatedReportRepo, UserContext);
-        ClinicalSafetyAdvisor = new ClinicalSafetyAdvisor(InventoryQueryService, khachHangRepo, UserContext);
+        ClinicalSafetyAdvisor = new ClinicalSafetyAdvisor(InventoryQueryService, customerRepo, UserContext);
         SmartReorderForecastService = new SmartReorderForecastService(consolidatedReportRepo, InventoryQueryService, UserContext);
     }
 
@@ -174,8 +188,9 @@ public sealed class CompositionRoot : IDisposable
             ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 0),
             ["frm_bc_NhapHangCongNo"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 1),
 
-            // 6 Form phân hệ Bán thuốc, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
+            // 8 Form phân hệ Bán thuốc, Khuyến mãi, Đổi trả, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
             ["frm_dm_KhachHang"] = () => new frm_dm_KhachHang(CustomerService, UserContext),
+            ["frm_dm_KhuyenMai"] = () => new frm_dm_KhuyenMai(PromotionService, UserContext),
             ["frm_nv_DonThuocRx"] = () => new frm_nv_DonThuocRx(PrescriptionService, CustomerService, InventoryQueryService, UserContext),
             ["frm_nv_BanThuocHoaDon"] = () => new frm_nv_BanThuocHoaDon(
                 CheckoutFacade,
@@ -187,6 +202,11 @@ public sealed class CompositionRoot : IDisposable
                 EventBus,
                 UserContext,
                 ClinicalSafetyAdvisor),
+            ["frm_nv_DoiTraThuoc"] = () => new frm_nv_DoiTraThuoc(
+                ReturnExchangeService,
+                SalesService,
+                InventoryQueryService,
+                UserContext),
             ["frm_nv_QuanLyNguoiDung"] = () => new frm_nv_QuanLyNguoiDung(AuthUserService, UserContext),
             ["frm_bc_DoanhThuLoiNhuan"] = () => new frm_bc_DoanhThuLoiNhuan(
                 ConsolidatedReportService,
@@ -200,6 +220,7 @@ public sealed class CompositionRoot : IDisposable
                 InventoryReportService,
                 CustomerService,
                 InventoryQueryService,
+                ReportExporterFactory,
                 UserContext)
         };
 

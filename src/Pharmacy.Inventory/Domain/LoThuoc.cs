@@ -8,84 +8,84 @@ namespace Pharmacy.Inventory.Domain;
 /// </summary>
 public sealed class LoThuoc : BaseEntity
 {
-    public int ThuocId { get; private set; }
-    public int PhieuNhapId { get; private set; }
-    public string SoLo { get; private set; }
-    public DateTime NgaySanXuat { get; private set; }
-    public DateTime HanSuDung { get; private set; }
-    public int SoLuongNhapBanDau { get; private set; }
-    public int SoLuongTon { get; private set; }
-    public decimal GiaNhapLichSu { get; private set; }
-    public BatchStatus TrangThai { get; private set; }
+    public int DrugId { get; private set; }
+    public int ImportReceiptId { get; private set; }
+    public string BatchNumber { get; private set; }
+    public DateTime ManufactureDate { get; private set; }
+    public DateTime ExpiryDate { get; private set; }
+    public int InitialQuantity { get; private set; }
+    public int QuantityOnHand { get; private set; }
+    public decimal HistoricalCostPrice { get; private set; }
+    public BatchStatus Status { get; private set; }
 
     public LoThuoc(
-        int thuocId,
-        int phieuNhapId,
-        string soLo,
-        DateTime ngaySanXuat,
-        DateTime hanSuDung,
-        int soLuongNhapBanDau,
-        int soLuongTon,
-        decimal giaNhapLichSu,
-        BatchStatus trangThai = BatchStatus.Active,
+        int drugId,
+        int importReceiptId,
+        string batchNumber,
+        DateTime manufactureDate,
+        DateTime expiryDate,
+        int initialQuantity,
+        int quantityOnHand,
+        decimal historicalCostPrice,
+        BatchStatus status = BatchStatus.Active,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc của lô phải lớn hơn 0.");
         }
 
-        if (phieuNhapId < 0)
+        if (importReceiptId < 0)
         {
             throw new ValidationDomainException("Mã phiếu nhập của lô không hợp lệ.");
         }
 
-        if (string.IsNullOrWhiteSpace(soLo))
+        if (string.IsNullOrWhiteSpace(batchNumber))
         {
             throw new ValidationDomainException("Số lô thuốc không được để trống.");
         }
 
-        if (ngaySanXuat == default || hanSuDung == default || hanSuDung.Date <= ngaySanXuat.Date)
+        if (manufactureDate == default || expiryDate == default || expiryDate.Date <= manufactureDate.Date)
         {
             throw new ValidationDomainException("Hạn sử dụng phải lớn hơn ngày sản xuất.");
         }
 
-        if (soLuongNhapBanDau <= 0)
+        if (initialQuantity <= 0)
         {
             throw new ValidationDomainException("Số lượng nhập ban đầu của lô phải lớn hơn 0.");
         }
 
-        if (soLuongTon < 0 || soLuongTon > soLuongNhapBanDau)
+        if (quantityOnHand < 0 || quantityOnHand > initialQuantity)
         {
             throw new ValidationDomainException(
-                $"Số lượng tồn ({soLuongTon}) phải nằm trong khoảng [0, {soLuongNhapBanDau}].");
+                $"Số lượng tồn ({quantityOnHand}) phải nằm trong khoảng [0, {initialQuantity}].");
         }
 
-        if (giaNhapLichSu <= 0m)
+        if (historicalCostPrice <= 0m)
         {
             throw new ValidationDomainException("Giá nhập lịch sử của lô phải lớn hơn 0.");
         }
 
-        if (!Enum.IsDefined(typeof(BatchStatus), trangThai))
+        if (!Enum.IsDefined(typeof(BatchStatus), status))
         {
-            throw new ValidationDomainException($"Trạng thái lô '{trangThai}' không hợp lệ.");
+            throw new ValidationDomainException($"Trạng thái lô '{status}' không hợp lệ.");
         }
 
-        ThuocId = thuocId;
-        PhieuNhapId = phieuNhapId;
-        SoLo = soLo.Trim();
-        NgaySanXuat = ngaySanXuat.Date;
-        HanSuDung = hanSuDung.Date;
-        SoLuongNhapBanDau = soLuongNhapBanDau;
-        SoLuongTon = soLuongTon;
-        GiaNhapLichSu = giaNhapLichSu;
-        TrangThai = trangThai;
+        DrugId = drugId;
+        ImportReceiptId = importReceiptId;
+        BatchNumber = batchNumber.Trim();
+        ManufactureDate = manufactureDate.Date;
+        ExpiryDate = expiryDate.Date;
+        InitialQuantity = initialQuantity;
+        QuantityOnHand = quantityOnHand;
+        HistoricalCostPrice = historicalCostPrice;
+        Status = status;
     }
 
-    public bool IsExpiredAt(DateTime referenceDate) => HanSuDung.Date <= referenceDate.Date;
+    public bool IsExpiredAt(DateTime referenceDate) => ExpiryDate.Date <= referenceDate.Date;
 
     public bool IsNearExpiryAt(DateTime referenceDate, int warningDays = 30)
     {
@@ -94,22 +94,22 @@ public sealed class LoThuoc : BaseEntity
             throw new ValidationDomainException("Số ngày cảnh báo cận date phải lớn hơn 0.");
         }
 
-        return TrangThai == BatchStatus.Active
-            && SoLuongTon > 0
-            && HanSuDung.Date > referenceDate.Date
-            && HanSuDung.Date <= referenceDate.Date.AddDays(warningDays);
+        return Status == BatchStatus.Active
+            && QuantityOnHand > 0
+            && ExpiryDate.Date > referenceDate.Date
+            && ExpiryDate.Date <= referenceDate.Date.AddDays(warningDays);
     }
 
     public bool IsSellableAt(DateTime saleDate)
     {
-        return TrangThai == BatchStatus.Active
-            && SoLuongTon > 0
+        return Status == BatchStatus.Active
+            && QuantityOnHand > 0
             && !IsExpiredAt(saleDate);
     }
 
-    public bool CanCancelImport() => TrangThai == BatchStatus.Active && SoLuongTon == SoLuongNhapBanDau;
+    public bool CanCancelImport() => Status == BatchStatus.Active && QuantityOnHand == InitialQuantity;
 
-    public decimal CalculateRemainingStockValue() => SoLuongTon * GiaNhapLichSu;
+    public decimal CalculateRemainingStockValue() => QuantityOnHand * HistoricalCostPrice;
 
     /// <summary>
     /// Xuất trừ tồn kho lô theo quy tắc FEFO (BR03).
@@ -121,39 +121,39 @@ public sealed class LoThuoc : BaseEntity
             throw new ValidationDomainException("Số lượng xuất kho phải lớn hơn 0.");
         }
 
-        if (TrangThai == BatchStatus.Disposed || TrangThai == BatchStatus.Expired)
+        if (Status == BatchStatus.Disposed || Status == BatchStatus.Expired)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 "Deduct",
-                $"Lô thuốc {SoLo} đang ở trạng thái {TrangThai}, không thể xuất bán.");
+                $"Lô thuốc {BatchNumber} đang ở trạng thái {Status}, không thể xuất bán.");
         }
 
         if (IsExpiredAt(saleDate))
         {
-            TrangThai = BatchStatus.Expired;
+            Status = BatchStatus.Expired;
             MarkUpdated(now);
             throw new BusinessRuleException(
-                $"Lô thuốc {SoLo} đã hết hạn sử dụng ({HanSuDung:dd/MM/yyyy}), bị chặn xuất bán theo BR03.");
+                $"Lô thuốc {BatchNumber} đã hết hạn sử dụng ({ExpiryDate:dd/MM/yyyy}), bị chặn xuất bán theo BR03.");
         }
 
-        if (TrangThai != BatchStatus.Active)
+        if (Status != BatchStatus.Active)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 "Deduct",
-                $"Lô thuốc {SoLo} đang ở trạng thái {TrangThai}, không đủ điều kiện xuất.");
+                $"Lô thuốc {BatchNumber} đang ở trạng thái {Status}, không đủ điều kiện xuất.");
         }
 
-        if (SoLuongTon < quantity)
+        if (QuantityOnHand < quantity)
         {
-            throw new InsufficientStockException(ThuocId, quantity, SoLuongTon);
+            throw new InsufficientStockException(DrugId, quantity, QuantityOnHand);
         }
 
-        SoLuongTon -= quantity;
-        if (SoLuongTon == 0)
+        QuantityOnHand -= quantity;
+        if (QuantityOnHand == 0)
         {
-            TrangThai = BatchStatus.Depleted;
+            Status = BatchStatus.Depleted;
         }
 
         MarkUpdated(now);
@@ -169,24 +169,24 @@ public sealed class LoThuoc : BaseEntity
             throw new ValidationDomainException("Số lượng hoàn kho phải lớn hơn 0.");
         }
 
-        if (TrangThai == BatchStatus.Disposed)
+        if (Status == BatchStatus.Disposed)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 BatchStatus.Active.ToString(),
-                $"Lô thuốc {SoLo} đã xuất hủy (Disposed), không thể hoàn tồn kho (BR05).");
+                $"Lô thuốc {BatchNumber} đã xuất hủy (Disposed), không thể hoàn tồn kho (BR05).");
         }
 
-        if (SoLuongTon + quantity > SoLuongNhapBanDau)
+        if (QuantityOnHand + quantity > InitialQuantity)
         {
             throw new BusinessRuleException(
-                $"Không thể hoàn {quantity} đơn vị vào lô {SoLo}: vượt quá số lượng nhập ban đầu ({SoLuongNhapBanDau}) (BR05).");
+                $"Không thể hoàn {quantity} đơn vị vào lô {BatchNumber}: vượt quá số lượng nhập ban đầu ({InitialQuantity}) (BR05).");
         }
 
-        SoLuongTon += quantity;
-        if (TrangThai == BatchStatus.Depleted && SoLuongTon > 0)
+        QuantityOnHand += quantity;
+        if (Status == BatchStatus.Depleted && QuantityOnHand > 0)
         {
-            TrangThai = BatchStatus.Active;
+            Status = BatchStatus.Active;
         }
 
         MarkUpdated(now);
@@ -194,21 +194,21 @@ public sealed class LoThuoc : BaseEntity
 
     public void MarkExpired(DateTime referenceDate, DateTime? now = null)
     {
-        if (TrangThai == BatchStatus.Disposed)
+        if (Status == BatchStatus.Disposed)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 BatchStatus.Expired.ToString(),
-                $"Lô thuốc {SoLo} đã xuất hủy, không thể đánh dấu hết hạn.");
+                $"Lô thuốc {BatchNumber} đã xuất hủy, không thể đánh dấu hết hạn.");
         }
 
         if (!IsExpiredAt(referenceDate))
         {
             throw new BusinessRuleException(
-                $"Lô thuốc {SoLo} có hạn sử dụng {HanSuDung:dd/MM/yyyy}, chưa quá hạn tại ngày {referenceDate:dd/MM/yyyy}.");
+                $"Lô thuốc {BatchNumber} có hạn sử dụng {ExpiryDate:dd/MM/yyyy}, chưa quá hạn tại ngày {referenceDate:dd/MM/yyyy}.");
         }
 
-        TrangThai = BatchStatus.Expired;
+        Status = BatchStatus.Expired;
         MarkUpdated(now);
     }
 
@@ -222,27 +222,27 @@ public sealed class LoThuoc : BaseEntity
             throw new ValidationDomainException("Số lượng xuất hủy phải lớn hơn 0.");
         }
 
-        if (TrangThai == BatchStatus.Disposed)
+        if (Status == BatchStatus.Disposed)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 BatchStatus.Disposed.ToString(),
-                $"Lô thuốc {SoLo} đã xuất hủy trước đó.");
+                $"Lô thuốc {BatchNumber} đã xuất hủy trước đó.");
         }
 
-        if (disposeQuantity > SoLuongTon)
+        if (disposeQuantity > QuantityOnHand)
         {
             throw new InsufficientStockException(
-                ThuocId,
+                DrugId,
                 disposeQuantity,
-                SoLuongTon,
-                $"Số lượng hủy ({disposeQuantity}) vượt quá tồn hiện tại ({SoLuongTon}) của lô {SoLo}.");
+                QuantityOnHand,
+                $"Số lượng hủy ({disposeQuantity}) vượt quá tồn hiện tại ({QuantityOnHand}) của lô {BatchNumber}.");
         }
 
-        SoLuongTon -= disposeQuantity;
-        if (SoLuongTon == 0)
+        QuantityOnHand -= disposeQuantity;
+        if (QuantityOnHand == 0)
         {
-            TrangThai = BatchStatus.Disposed;
+            Status = BatchStatus.Disposed;
         }
 
         MarkUpdated(now);
@@ -253,11 +253,11 @@ public sealed class LoThuoc : BaseEntity
         if (!CanCancelImport())
         {
             throw new BusinessRuleException(
-                $"Lô thuốc {SoLo} đã phát sinh giao dịch xuất/hủy nên không thể hủy phiếu nhập (BR02).");
+                $"Lô thuốc {BatchNumber} đã phát sinh giao dịch xuất/hủy nên không thể hủy phiếu nhập (BR02).");
         }
 
-        SoLuongTon = 0;
-        TrangThai = BatchStatus.Disposed;
+        QuantityOnHand = 0;
+        Status = BatchStatus.Disposed;
         MarkUpdated(now);
     }
 }

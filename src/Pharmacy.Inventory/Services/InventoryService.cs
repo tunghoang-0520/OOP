@@ -13,30 +13,30 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class InventoryService : IInventoryService, IInventoryQueryService
 {
-    private readonly IThuocRepo _thuocRepo;
-    private readonly ILoThuocRepo _loThuocRepo;
+    private readonly IThuocRepo _drugRepo;
+    private readonly ILoThuocRepo _batchRepo;
     private readonly FefoAllocator _fefoAllocator;
     private readonly IPharmacyEventBus _eventBus;
 
     public InventoryService(
-        IThuocRepo thuocRepo,
-        ILoThuocRepo loThuocRepo,
+        IThuocRepo drugRepo,
+        ILoThuocRepo batchRepo,
         FefoAllocator fefoAllocator,
         IPharmacyEventBus eventBus)
     {
-        ArgumentNullException.ThrowIfNull(thuocRepo);
-        ArgumentNullException.ThrowIfNull(loThuocRepo);
+        ArgumentNullException.ThrowIfNull(drugRepo);
+        ArgumentNullException.ThrowIfNull(batchRepo);
         ArgumentNullException.ThrowIfNull(fefoAllocator);
         ArgumentNullException.ThrowIfNull(eventBus);
 
-        _thuocRepo = thuocRepo;
-        _loThuocRepo = loThuocRepo;
+        _drugRepo = drugRepo;
+        _batchRepo = batchRepo;
         _fefoAllocator = fefoAllocator;
         _eventBus = eventBus;
     }
 
     public IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(
-        int thuocId,
+        int drugId,
         int quantity,
         DateTime saleDate,
         IUnitOfWork uow)
@@ -48,7 +48,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             throw new BusinessRuleException("Phân bổ trừ kho FEFO phải chạy bên trong một giao dịch IUnitOfWork đang mở.");
         }
 
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc cần xuất kho phải lớn hơn 0.");
         }
@@ -58,26 +58,26 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             throw new ValidationDomainException("Số lượng xuất kho phải lớn hơn 0.");
         }
 
-        Thuoc drug = _thuocRepo.GetById(thuocId, uow)
-            ?? throw new BusinessRuleException($"Không tìm thấy thuốc #{thuocId}.");
+        Thuoc drug = _drugRepo.GetById(drugId, uow)
+            ?? throw new BusinessRuleException($"Không tìm thấy thuốc #{drugId}.");
 
         if (!drug.IsActive)
         {
-            throw new BusinessRuleException($"Thuốc '{drug.TenThuoc}' đã ngừng kinh doanh, không thể xuất bán.");
+            throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh, không thể xuất bán.");
         }
 
-        IReadOnlyList<LoThuoc> sellableBatches = _loThuocRepo.GetSellableBatchesByDrugId(thuocId, saleDate, uow);
+        IReadOnlyList<LoThuoc> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, saleDate, uow);
         IReadOnlyList<BatchAllocationResult> allocations = _fefoAllocator.Allocate(
-            thuocId,
+            drugId,
             quantity,
             saleDate,
             sellableBatches,
             saleDate);
 
-        var allocatedIds = allocations.Select(a => a.LoThuocId).ToHashSet();
+        var allocatedIds = allocations.Select(a => a.BatchId).ToHashSet();
         foreach (var batch in sellableBatches.Where(b => allocatedIds.Contains(b.Id)))
         {
-            _loThuocRepo.Update(batch, uow);
+            _batchRepo.Update(batch, uow);
         }
 
         PublishStockSnapshot(drug, sellableBatches, "Xuất bán theo FEFO", saleDate);
@@ -104,50 +104,50 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
 
         foreach (var item in items)
         {
-            if (item.LoThuocId <= 0)
+            if (item.BatchId <= 0)
             {
                 throw new ValidationDomainException("Mã lô hoàn kho phải lớn hơn 0.");
             }
 
-            LoThuoc batch = _loThuocRepo.GetById(item.LoThuocId, uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.LoThuocId} để hoàn kho.");
+            LoThuoc batch = _batchRepo.GetById(item.BatchId, uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.BatchId} để hoàn kho.");
 
-            batch.RestoreStock(item.SoLuongHoan, now);
-            _loThuocRepo.Update(batch, uow);
-            touchedDrugIds.Add(batch.ThuocId);
+            batch.RestoreStock(item.Quantity, now);
+            _batchRepo.Update(batch, uow);
+            touchedDrugIds.Add(batch.DrugId);
         }
 
-        foreach (int thuocId in touchedDrugIds)
+        foreach (int drugId in touchedDrugIds)
         {
-            Thuoc? drug = _thuocRepo.GetById(thuocId, uow);
+            Thuoc? drug = _drugRepo.GetById(drugId, uow);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> sellableBatches = _loThuocRepo.GetSellableBatchesByDrugId(thuocId, now, uow);
+            IReadOnlyList<LoThuoc> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, now, uow);
             PublishStockSnapshot(drug, sellableBatches, "Hoàn tồn kho do hủy hóa đơn", now);
         }
     }
 
-    public ThuocSummaryDto? GetDrugInfo(int thuocId)
+    public ThuocSummaryDto? GetDrugInfo(int drugId)
     {
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc tra cứu phải lớn hơn 0.");
         }
 
-        return _thuocRepo.GetSummaryById(thuocId);
+        return _drugRepo.GetSummaryById(drugId);
     }
 
     public IReadOnlyList<ThuocSummaryDto> SearchAvailableDrugs(
         string? keyword = null,
-        int? nhomThuocId = null,
+        int? drugGroupId = null,
         bool? isPrescriptionOnly = null)
     {
-        return _thuocRepo.Search(
+        return _drugRepo.Search(
             keyword: keyword,
-            nhomThuocId: nhomThuocId,
+            drugGroupId: drugGroupId,
             isPrescriptionOnly: isPrescriptionOnly,
             onlyBelowMinimum: false,
             includeInactive: false);
@@ -169,18 +169,18 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
                 continue;
             }
 
-            remainingStock += batch.SoLuongTon;
-            if (nearestExpiry is null || batch.HanSuDung < nearestExpiry.Value)
+            remainingStock += batch.QuantityOnHand;
+            if (nearestExpiry is null || batch.ExpiryDate < nearestExpiry.Value)
             {
-                nearestExpiry = batch.HanSuDung;
+                nearestExpiry = batch.ExpiryDate;
             }
         }
 
         _eventBus.Publish(new StockChangedEvent(
-            ThuocId: drug.Id,
-            TenThuoc: drug.TenThuoc,
-            SoLuongTonHienTai: remainingStock,
-            DinhMucTonToiThieu: drug.DinhMucTonToiThieu,
+            DrugId: drug.Id,
+            DrugName: drug.DrugName,
+            CurrentStockQuantity: remainingStock,
+            MinimumStockLevel: drug.MinimumStockLevel,
             Reason: reason,
             OccurredAt: occurredAt,
             NearestExpiryDate: nearestExpiry));

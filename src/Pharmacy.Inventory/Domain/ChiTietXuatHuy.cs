@@ -8,66 +8,66 @@ namespace Pharmacy.Inventory.Domain;
 /// </summary>
 public sealed class ChiTietXuatHuy : BaseEntity
 {
-    public int PhieuXuatHuyId { get; private set; }
-    public int LoThuocId { get; private set; }
-    public int SoLuongHuy { get; private set; }
-    public decimal DonGiaVonLichSu { get; private set; }
-    public decimal GiaTriThietHai => SoLuongHuy * DonGiaVonLichSu;
+    public int DisposalReceiptId { get; private set; }
+    public int BatchId { get; private set; }
+    public int DisposedQuantity { get; private set; }
+    public decimal HistoricalCostPrice { get; private set; }
+    public decimal LossAmount => DisposedQuantity * HistoricalCostPrice;
 
     public ChiTietXuatHuy(
-        int loThuocId,
-        int soLuongHuy,
-        decimal donGiaVonLichSu,
-        int phieuXuatHuyId = 0,
+        int batchId,
+        int disposedQuantity,
+        decimal historicalCostPrice,
+        int disposalReceiptId = 0,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        if (loThuocId <= 0)
+        if (batchId <= 0)
         {
             throw new ValidationDomainException("Mã lô thuốc xuất hủy phải lớn hơn 0.");
         }
 
-        if (phieuXuatHuyId < 0)
+        if (disposalReceiptId < 0)
         {
             throw new ValidationDomainException("Mã phiếu xuất hủy không hợp lệ.");
         }
 
-        if (soLuongHuy <= 0)
+        if (disposedQuantity <= 0)
         {
             throw new ValidationDomainException("Số lượng xuất hủy phải lớn hơn 0.");
         }
 
-        if (donGiaVonLichSu <= 0m)
+        if (historicalCostPrice <= 0m)
         {
             throw new ValidationDomainException("Đơn giá vốn lịch sử của lô hủy phải lớn hơn 0.");
         }
 
-        PhieuXuatHuyId = phieuXuatHuyId;
-        LoThuocId = loThuocId;
-        SoLuongHuy = soLuongHuy;
-        DonGiaVonLichSu = donGiaVonLichSu;
+        DisposalReceiptId = disposalReceiptId;
+        BatchId = batchId;
+        DisposedQuantity = disposedQuantity;
+        HistoricalCostPrice = historicalCostPrice;
     }
 
-    public void UpdateQuantity(int soLuongHuy, DateTime? now = null)
+    public void UpdateQuantity(int disposedQuantity, DateTime? now = null)
     {
-        if (soLuongHuy <= 0)
+        if (disposedQuantity <= 0)
         {
             throw new ValidationDomainException("Số lượng xuất hủy phải lớn hơn 0.");
         }
 
-        SoLuongHuy = soLuongHuy;
+        DisposedQuantity = disposedQuantity;
         MarkUpdated(now);
     }
 
-    internal void AssignPhieuXuatHuyId(int phieuXuatHuyId)
+    internal void AssignDisposalReceiptId(int disposalReceiptId)
     {
-        if (phieuXuatHuyId <= 0)
+        if (disposalReceiptId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu xuất hủy gán cho chi tiết phải lớn hơn 0.");
         }
 
-        PhieuXuatHuyId = phieuXuatHuyId;
+        DisposalReceiptId = disposalReceiptId;
     }
 }

@@ -25,27 +25,27 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var thuocRepo = new SqlThuocRepo(factory);
-        var loThuocRepo = new SqlLoThuocRepo(factory);
-        var phieuNhapRepo = new SqlPhieuNhapRepo(factory);
-        var nccRepo = new SqlNhaCungCapRepo(factory);
+        var drugRepo = new SqlThuocRepo(factory);
+        var batchRepo = new SqlLoThuocRepo(factory);
+        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
+        var supplierRepo = new SqlNhaCungCapRepo(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
 
         using var uow = new SqlUnitOfWork(factory);
-        var procurementService = new ProcurementService(phieuNhapRepo, loThuocRepo, nccRepo, thuocRepo, uow, userContext, eventBus);
-        var inventoryService = new InventoryService(thuocRepo, loThuocRepo, new FefoAllocator(), eventBus);
+        var procurementService = new ProcurementService(importReceiptRepo, batchRepo, supplierRepo, drugRepo, uow, userContext, eventBus);
+        var inventoryService = new InventoryService(drugRepo, batchRepo, new FefoAllocator(), eventBus);
 
-        decimal initialDebt = nccRepo.GetById(1)!.CongNoHienTai;
-        var draftImport = new PhieuNhap("PN-IT01-FEFO", FixedRefDate, nhaCungCapId: 1, nguoiLapId: 2);
+        decimal initialDebt = supplierRepo.GetById(1)!.CurrentDebt;
+        var draftImport = new PhieuNhap("PN-IT01-FEFO", FixedRefDate, supplierId: 1, createdByUserId: 2);
         draftImport.AddLineItem(
-            thuocId: 12,
-            soLo: "LOT-IT01-FEFO",
-            ngaySanXuat: new DateTime(2026, 6, 1),
-            hanSuDung: new DateTime(2027, 1, 10), // Sớm hơn lô #13 (2027-02-10) và > +30 ngày (BR01)
-            soLuong: 20,
-            donGiaNhap: 58_000m,
+            drugId: 12,
+            batchNumber: "LOT-IT01-FEFO",
+            manufactureDate: new DateTime(2026, 6, 1),
+            expiryDate: new DateTime(2027, 1, 10), // Sớm hơn lô #13 (2027-02-10) và > +30 ngày (BR01)
+            quantity: 20,
+            unitImportPrice: 58_000m,
             now: FixedRefDate);
 
         int newImportId = procurementService.CreateDraft(draftImport);
@@ -70,16 +70,16 @@ public sealed class InventoryIntegrationTests
 
         // Assert
         BatchAllocationResult allocated = Assert.Single(allocations);
-        Assert.Equal("LOT-IT01-FEFO", allocated.SoLo);
-        Assert.Equal(5, allocated.SoLuongXuat);
+        Assert.Equal("LOT-IT01-FEFO", allocated.BatchNumber);
+        Assert.Equal(5, allocated.AllocatedQuantity);
 
-        LoThuoc? reloadedBatch = loThuocRepo.GetById(createdBatch.Id);
+        LoThuoc? reloadedBatch = batchRepo.GetById(createdBatch.Id);
         Assert.NotNull(reloadedBatch);
-        Assert.Equal(15, reloadedBatch.SoLuongTon);
+        Assert.Equal(15, reloadedBatch.QuantityOnHand);
 
-        NhaCungCap? reloadedSupplier = nccRepo.GetById(1);
+        NhaCungCap? reloadedSupplier = supplierRepo.GetById(1);
         Assert.NotNull(reloadedSupplier);
-        Assert.Equal(initialDebt + 1_160_000m, reloadedSupplier.CongNoHienTai);
+        Assert.Equal(initialDebt + 1_160_000m, reloadedSupplier.CurrentDebt);
 
         Assert.True(eventBus.StockChangedEvents.Count >= 2);
     }
@@ -90,38 +90,38 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var thuocRepo = new SqlThuocRepo(factory);
-        var loThuocRepo = new SqlLoThuocRepo(factory);
+        var drugRepo = new SqlThuocRepo(factory);
+        var batchRepo = new SqlLoThuocRepo(factory);
         var disposalRepo = new SqlPhieuXuatHuyRepo(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(1, "admin", "Nguyễn Quản Trị", UserRole.Admin);
 
         using var uow = new SqlUnitOfWork(factory);
-        var disposalService = new StockDisposalService(disposalRepo, loThuocRepo, thuocRepo, uow, userContext, eventBus);
-        var inventoryService = new InventoryService(thuocRepo, loThuocRepo, new FefoAllocator(), eventBus);
+        var disposalService = new StockDisposalService(disposalRepo, batchRepo, drugRepo, uow, userContext, eventBus);
+        var inventoryService = new InventoryService(drugRepo, batchRepo, new FefoAllocator(), eventBus);
 
         // Act 1: Admin duyệt phiếu xuất hủy #2 (lô hết hạn #3 và #7)
-        disposalService.ApproveDisposal(phieuXuatHuyId: 2, now: FixedRefDate);
+        disposalService.ApproveDisposal(disposalReceiptId: 2, now: FixedRefDate);
 
         // Assert DB sau duyệt xuất hủy
         PhieuXuatHuy? approvedDoc = disposalRepo.GetById(2);
         Assert.NotNull(approvedDoc);
-        Assert.Equal(DocumentStatus.Completed, approvedDoc.TrangThai);
+        Assert.Equal(DocumentStatus.Completed, approvedDoc.Status);
 
-        LoThuoc? disposedBatch3 = loThuocRepo.GetById(3);
-        LoThuoc? disposedBatch7 = loThuocRepo.GetById(7);
+        LoThuoc? disposedBatch3 = batchRepo.GetById(3);
+        LoThuoc? disposedBatch7 = batchRepo.GetById(7);
         Assert.NotNull(disposedBatch3);
         Assert.NotNull(disposedBatch7);
-        Assert.Equal(BatchStatus.Disposed, disposedBatch3.TrangThai);
-        Assert.Equal(0, disposedBatch3.SoLuongTon);
-        Assert.Equal(BatchStatus.Disposed, disposedBatch7.TrangThai);
-        Assert.Equal(0, disposedBatch7.SoLuongTon);
+        Assert.Equal(BatchStatus.Disposed, disposedBatch3.Status);
+        Assert.Equal(0, disposedBatch3.QuantityOnHand);
+        Assert.Equal(BatchStatus.Disposed, disposedBatch7.Status);
+        Assert.Equal(0, disposedBatch7.QuantityOnHand);
 
         // Act 2 & Assert: Thuoc #3 chỉ còn 15 ĐVT ở lô #20; gọi trừ 16 bị chặn (lô #3 Disposed không được tính)
         uow.BeginTransaction();
         InsufficientStockException ex = Assert.Throws<InsufficientStockException>(() =>
-            inventoryService.AllocateAndDeductFefo(thuocId: 3, quantity: 16, saleDate: FixedRefDate, uow: uow));
+            inventoryService.AllocateAndDeductFefo(drugId: 3, quantity: 16, saleDate: FixedRefDate, uow: uow));
         uow.Rollback();
 
         Assert.Equal(15, ex.AvailableQuantity);
@@ -133,36 +133,36 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var thuocRepo = new SqlThuocRepo(factory);
-        var loThuocRepo = new SqlLoThuocRepo(factory);
-        var phieuNhapRepo = new SqlPhieuNhapRepo(factory);
-        var realNccRepo = new SqlNhaCungCapRepo(factory);
-        var faultyNccRepo = new FaultInjectingNhaCungCapRepo(realNccRepo);
+        var drugRepo = new SqlThuocRepo(factory);
+        var batchRepo = new SqlLoThuocRepo(factory);
+        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
+        var realSupplierRepo = new SqlNhaCungCapRepo(factory);
+        var faultySupplierRepo = new FaultInjectingNhaCungCapRepo(realSupplierRepo);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
 
         using var uow = new SqlUnitOfWork(factory);
-        var procurementService = new ProcurementService(phieuNhapRepo, loThuocRepo, faultyNccRepo, thuocRepo, uow, userContext, eventBus);
+        var procurementService = new ProcurementService(importReceiptRepo, batchRepo, faultySupplierRepo, drugRepo, uow, userContext, eventBus);
 
         // Act: Duyệt phiếu nháp #8 (PN-202611-003) -> lỗi xảy ra sau bước INSERT LoThuoc khi Update công nợ NCC
-        decimal initialDebt = realNccRepo.GetById(1)!.CongNoHienTai;
+        decimal initialDebt = realSupplierRepo.GetById(1)!.CurrentDebt;
         Assert.Throws<DataAccessException>(() =>
-            procurementService.ApproveImport(phieuNhapId: 8, now: FixedRefDate));
+            procurementService.ApproveImport(importReceiptId: 8, now: FixedRefDate));
 
         // Assert Rollback sạch (kiểm tra ngay HasActiveTransaction trước khi Dispose UoW)
         Assert.False(uow.HasActiveTransaction);
 
-        PhieuNhap? doc8 = phieuNhapRepo.GetById(8);
-        Assert.NotNull(doc8);
-        Assert.Equal(DocumentStatus.Draft, doc8.TrangThai);
+        PhieuNhap? receipt8 = importReceiptRepo.GetById(8);
+        Assert.NotNull(receipt8);
+        Assert.Equal(DocumentStatus.Draft, receipt8.Status);
 
-        IReadOnlyList<LoThuoc> orphanBatches = loThuocRepo.GetByPhieuNhapId(8);
+        IReadOnlyList<LoThuoc> orphanBatches = batchRepo.GetByImportReceiptId(8);
         Assert.Empty(orphanBatches);
 
-        NhaCungCap? supplier1 = realNccRepo.GetById(1);
+        NhaCungCap? supplier1 = realSupplierRepo.GetById(1);
         Assert.NotNull(supplier1);
-        Assert.Equal(initialDebt, supplier1.CongNoHienTai);
+        Assert.Equal(initialDebt, supplier1.CurrentDebt);
         Assert.Empty(eventBus.StockChangedEvents);
     }
 
@@ -172,14 +172,14 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var loThuocRepo = new SqlLoThuocRepo(factory);
-        var phieuNhapRepo = new SqlPhieuNhapRepo(factory);
-        var nccRepo = new SqlNhaCungCapRepo(factory);
+        var batchRepo = new SqlLoThuocRepo(factory);
+        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
+        var supplierRepo = new SqlNhaCungCapRepo(factory);
         var debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(factory);
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
 
-        var reportService = new InventoryReportService(loThuocRepo, phieuNhapRepo, nccRepo, userContext, debtPaymentRepo);
+        var reportService = new InventoryReportService(batchRepo, importReceiptRepo, supplierRepo, userContext, debtPaymentRepo);
 
         // Act
         StockExpiryReportResult bc01_30 = reportService.GetStockAndNearExpiryReport(FixedRefDate, warningDays: 30);
@@ -220,12 +220,12 @@ public sealed class InventoryIntegrationTests
                 Headers: ["Mã thuốc", "Tên thuốc", "Số lô", "HSD", "Tồn", "Giá vốn"],
                 Rows: bc01_30.Items.Select(i => (IReadOnlyList<string>)
                 [
-                    i.Row.MaThuoc,
-                    i.Row.TenThuoc,
-                    i.Row.SoLo,
-                    i.Row.HanSuDung.ToString("dd/MM/yyyy"),
-                    i.Row.SoLuongTon.ToString(),
-                    i.Row.GiaNhapLichSu.ToString("#,##0")
+                    i.Row.DrugCode,
+                    i.Row.DrugName,
+                    i.Row.BatchNumber,
+                    i.Row.ExpiryDate.ToString("dd/MM/yyyy"),
+                    i.Row.QuantityOnHand.ToString(),
+                    i.Row.HistoricalCostPrice.ToString("#,##0")
                 ]).ToList(),
                 SummaryTotals: new Dictionary<string, string>
                 {
@@ -254,17 +254,17 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var thuocRepo = new SqlThuocRepo(factory);
-        var loThuocRepo = new SqlLoThuocRepo(factory);
-        var phieuNhapRepo = new SqlPhieuNhapRepo(factory);
-        var nccRepo = new SqlNhaCungCapRepo(factory);
+        var drugRepo = new SqlThuocRepo(factory);
+        var batchRepo = new SqlLoThuocRepo(factory);
+        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
+        var supplierRepo = new SqlNhaCungCapRepo(factory);
         var disposalRepo = new SqlPhieuXuatHuyRepo(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
 
         using var uow = new SqlUnitOfWork(factory);
-        var procurementService = new ProcurementService(phieuNhapRepo, loThuocRepo, nccRepo, thuocRepo, uow, userContext, eventBus);
-        var disposalService = new StockDisposalService(disposalRepo, loThuocRepo, thuocRepo, uow, userContext, eventBus);
+        var procurementService = new ProcurementService(importReceiptRepo, batchRepo, supplierRepo, drugRepo, uow, userContext, eventBus);
+        var disposalService = new StockDisposalService(disposalRepo, batchRepo, drugRepo, uow, userContext, eventBus);
 
         // Act 1: Pharmacist (banhang01) gọi thẳng Service nhập kho & xuất hủy
         userContext.SetCurrentUser(3, "banhang01", "Lê Dược Sĩ", UserRole.Pharmacist);
@@ -276,12 +276,12 @@ public sealed class InventoryIntegrationTests
         Assert.Throws<UnauthorizedAccessDomainException>(() => disposalService.ApproveDisposal(2, FixedRefDate));
 
         // Assert: Cả hai chứng từ nháp trong SQL hoàn toàn không bị thay đổi
-        PhieuNhap? doc8 = phieuNhapRepo.GetById(8);
+        PhieuNhap? receipt8 = importReceiptRepo.GetById(8);
         PhieuXuatHuy? disposal2 = disposalRepo.GetById(2);
-        Assert.NotNull(doc8);
+        Assert.NotNull(receipt8);
         Assert.NotNull(disposal2);
-        Assert.Equal(DocumentStatus.Draft, doc8.TrangThai);
-        Assert.Equal(DocumentStatus.Draft, disposal2.TrangThai);
+        Assert.Equal(DocumentStatus.Draft, receipt8.Status);
+        Assert.Equal(DocumentStatus.Draft, disposal2.Status);
     }
 
     [Fact]
@@ -290,12 +290,12 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var nccRepo = new SqlNhaCungCapRepo(factory);
+        var supplierRepo = new SqlNhaCungCapRepo(factory);
         var paymentRepo = new SqlPhieuThanhToanCongNoRepo(factory);
         var userContext = new TestUserContext();
 
         using var uow = new SqlUnitOfWork(factory);
-        var service = new SupplierDebtPaymentService(paymentRepo, nccRepo, uow, userContext);
+        var service = new SupplierDebtPaymentService(paymentRepo, supplierRepo, uow, userContext);
 
         // Act 1: Pharmacist gọi thẳng Service -> bị chặn RBAC
         userContext.SetCurrentUser(3, "banhang01", "Lê Dược Sĩ", UserRole.Pharmacist);
@@ -305,31 +305,31 @@ public sealed class InventoryIntegrationTests
         // Act 2: WarehouseManager thanh toán 3,160,000đ cho NCC01 (nợ 15,160,000 -> còn 12,000,000)
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
         PhieuThanhToanCongNo created = service.PaySupplierDebt(
-            maPhieuChi: "PCN-IT11-01",
-            nhaCungCapId: 1,
-            soTienThanhToan: 3_160_000m,
-            phuongThucThanhToan: PaymentMethod.BankTransfer,
-            soThamChieu: "UNC-IT11-01",
-            ghiChu: "Thanh toán kiểm thử IT11",
+            paymentCode: "PCN-IT11-01",
+            supplierId: 1,
+            paymentAmount: 3_160_000m,
+            paymentMethod: PaymentMethod.BankTransfer,
+            referenceNumber: "UNC-IT11-01",
+            notes: "Thanh toán kiểm thử IT11",
             paymentDate: FixedRefDate);
 
-        Assert.Equal(DocumentStatus.Completed, created.TrangThai);
-        Assert.Equal(12_000_000m, nccRepo.GetById(1)!.CongNoHienTai);
+        Assert.Equal(DocumentStatus.Completed, created.Status);
+        Assert.Equal(12_000_000m, supplierRepo.GetById(1)!.CurrentDebt);
 
         // Act 3: Admin hủy phiếu chi trong vòng 24h -> hoàn lại đúng 15,160,000đ
         userContext.SetCurrentUser(1, "admin", "Nguyễn Quản Trị", UserRole.Admin);
         PhieuThanhToanCongNo cancelled = service.CancelPayment(created.Id, "Hủy kiểm thử IT11", FixedRefDate.AddHours(2));
-        Assert.Equal(DocumentStatus.Cancelled, cancelled.TrangThai);
-        Assert.Equal(15_160_000m, nccRepo.GetById(1)!.CongNoHienTai);
+        Assert.Equal(DocumentStatus.Cancelled, cancelled.Status);
+        Assert.Equal(15_160_000m, supplierRepo.GetById(1)!.CurrentDebt);
 
         // Act 4: Tiêm lỗi sau khi INSERT PhieuThanhToanCongNo -> Rollback sạch 100% (0 phiếu rác, giữ nguyên nợ)
-        var faultyService = new SupplierDebtPaymentService(paymentRepo, new FaultInjectingNhaCungCapRepo(nccRepo), uow, userContext);
+        var faultyService = new SupplierDebtPaymentService(paymentRepo, new FaultInjectingNhaCungCapRepo(supplierRepo), uow, userContext);
         Assert.Throws<DataAccessException>(() =>
             faultyService.PaySupplierDebt("PCN-IT11-FAULT", 1, 1_000_000m, paymentDate: FixedRefDate));
 
         Assert.False(uow.HasActiveTransaction);
         Assert.Null(paymentRepo.GetByCode("PCN-IT11-FAULT"));
-        Assert.Equal(15_160_000m, nccRepo.GetById(1)!.CongNoHienTai);
+        Assert.Equal(15_160_000m, supplierRepo.GetById(1)!.CurrentDebt);
     }
 
     [Fact]
@@ -338,44 +338,44 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var thuocRepo = new SqlThuocRepo(factory);
-        var loThuocRepo = new SqlLoThuocRepo(factory);
-        var phieuNhapRepo = new SqlPhieuNhapRepo(factory);
-        var nccRepo = new SqlNhaCungCapRepo(factory);
+        var drugRepo = new SqlThuocRepo(factory);
+        var batchRepo = new SqlLoThuocRepo(factory);
+        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
+        var supplierRepo = new SqlNhaCungCapRepo(factory);
         var debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
 
         using var uow = new SqlUnitOfWork(factory);
-        var reportService = new InventoryReportService(loThuocRepo, phieuNhapRepo, nccRepo, userContext, debtPaymentRepo);
-        var batchService = new InventoryBatchService(loThuocRepo, thuocRepo, uow, userContext, eventBus);
+        var reportService = new InventoryReportService(batchRepo, importReceiptRepo, supplierRepo, userContext, debtPaymentRepo);
+        var batchService = new InventoryBatchService(batchRepo, drugRepo, uow, userContext, eventBus);
 
         // Act 1: Kiểm chứng BC02 từng NCC khớp Seed Data (19M đã trả, 32.593M nợ hiện tại)
         ProcurementDebtReportResult bc02 = reportService.GetProcurementAndDebtReport(
             fromDate: new DateTime(2026, 9, 1),
             toDate: new DateTime(2026, 12, 1, 23, 59, 59));
 
-        SupplierDebtSummary ncc1 = Assert.Single(bc02.SupplierSummaries, s => s.MaNCC == "NCC01");
-        Assert.Equal(25_160_000m, ncc1.TotalImportAmountInPeriod);
-        Assert.Equal(10_000_000m, ncc1.TotalPaidInPeriod);
-        Assert.Equal(15_160_000m, ncc1.CurrentDebt);
+        SupplierDebtSummary supplier1 = Assert.Single(bc02.SupplierSummaries, s => s.SupplierCode == "NCC01");
+        Assert.Equal(25_160_000m, supplier1.TotalImportAmountInPeriod);
+        Assert.Equal(10_000_000m, supplier1.TotalPaidInPeriod);
+        Assert.Equal(15_160_000m, supplier1.CurrentDebt);
 
-        SupplierDebtSummary ncc4 = Assert.Single(bc02.SupplierSummaries, s => s.MaNCC == "NCC04");
-        Assert.Equal(5_660_000m, ncc4.TotalImportAmountInPeriod);
-        Assert.Equal(0m, ncc4.TotalPaidInPeriod); // PCN-202611-002 đã Cancelled không được tính
-        Assert.Equal(5_660_000m, ncc4.CurrentDebt);
+        SupplierDebtSummary supplier4 = Assert.Single(bc02.SupplierSummaries, s => s.SupplierCode == "NCC04");
+        Assert.Equal(5_660_000m, supplier4.TotalImportAmountInPeriod);
+        Assert.Equal(0m, supplier4.TotalPaidInPeriod); // PCN-202611-002 đã Cancelled không được tính
+        Assert.Equal(5_660_000m, supplier4.CurrentDebt);
 
         // Act 2: Kiểm chứng quản lý lô & quét lô hết hạn tại ngày 2026-12-20 (lô #2 HSD 2026-12-18 phải chuyển Expired)
         DateTime scanDate = new(2026, 12, 20);
         BatchManagementResult beforeScan = batchService.SearchBatches(scanDate, warningDays: 30, keyword: "LOT-EF-2609A");
-        BatchManagementItem lot2Before = Assert.Single(beforeScan.Items);
-        Assert.Equal(BatchStatus.Active, lot2Before.Row.TrangThai);
-        Assert.Equal("PN-202609-001", lot2Before.Row.MaPhieuNhap);
+        BatchManagementItem batch2Before = Assert.Single(beforeScan.Items);
+        Assert.Equal(BatchStatus.Active, batch2Before.Row.Status);
+        Assert.Equal("PN-202609-001", batch2Before.Row.ImportReceiptCode);
 
         int markedExpired = batchService.MarkExpiredBatches(scanDate, scanDate);
         Assert.Equal(1, markedExpired);
-        Assert.Equal(BatchStatus.Expired, loThuocRepo.GetById(2)!.TrangThai);
+        Assert.Equal(BatchStatus.Expired, batchRepo.GetById(2)!.Status);
         Assert.Single(eventBus.StockChangedEvents);
     }
 }

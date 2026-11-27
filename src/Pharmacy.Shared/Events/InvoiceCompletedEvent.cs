@@ -4,8 +4,8 @@ namespace Pharmacy.Shared.Events;
 /// Sự kiện hoàn tất thanh toán hóa đơn bán thuốc.
 /// </summary>
 public sealed record InvoiceCompletedEvent(
-    int HoaDonId,
-    string MaHoaDon,
-    int? KhachHangId,
-    decimal TongThanhToan,
+    int InvoiceId,
+    string InvoiceCode,
+    int? CustomerId,
+    decimal TotalAmount,
     DateTime CompletedAt);

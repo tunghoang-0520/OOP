@@ -86,4 +86,12 @@ internal static class SqlRepositoryHelper
         param.Scale = 2;
         param.Value = value;
     }
+
+    public static void AddDecimalParam(SqlCommand command, string name, decimal? value)
+    {
+        var param = command.Parameters.Add(name, SqlDbType.Decimal);
+        param.Precision = 18;
+        param.Scale = 2;
+        param.Value = value.HasValue ? value.Value : DBNull.Value;
+    }
 }

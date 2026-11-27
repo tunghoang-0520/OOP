@@ -559,3 +559,118 @@ GO
 CREATE NONCLUSTERED INDEX IX_CTHD_LoThuocId
     ON dbo.ChiTietHoaDon (LoThuocId);
 GO
+
+-- ==============================================================================
+-- [PHẦN TV2 BỔ SUNG — BẢNG THỨ 16] DANH MỤC KHUYẾN MÃI (BFD 2.4, BR14)
+-- ==============================================================================
+CREATE TABLE dbo.KhuyenMai
+(
+    KhuyenMaiId     INT IDENTITY(1,1) NOT NULL,
+    MaKhuyenMai     NVARCHAR(30)      NOT NULL,
+    TenChuongTrinh  NVARCHAR(150)     NOT NULL,
+    LoaiGiamGia     TINYINT           NOT NULL, -- 1 = Percentage (%), 2 = FixedAmount (VNĐ)
+    GiaTriGiam      DECIMAL(18,2)     NOT NULL,
+    GiamToiDa       DECIMAL(18,2)     NULL,
+    DonToiThieu     DECIMAL(18,2)     NOT NULL CONSTRAINT DF_KhuyenMai_DonToiThieu DEFAULT (0),
+    NgayBatDau      DATE              NOT NULL,
+    NgayKetThuc     DATE              NOT NULL,
+    IsActive        BIT               NOT NULL CONSTRAINT DF_KhuyenMai_IsActive DEFAULT (1),
+    MoTa            NVARCHAR(400)     NULL,
+    CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_KhuyenMai_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt       DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_KhuyenMai PRIMARY KEY CLUSTERED (KhuyenMaiId),
+    CONSTRAINT UQ_KhuyenMai_MaKhuyenMai UNIQUE (MaKhuyenMai),
+    CONSTRAINT CK_KhuyenMai_LoaiGiamGia CHECK (LoaiGiamGia IN (1, 2)),
+    CONSTRAINT CK_KhuyenMai_GiaTriGiam CHECK (GiaTriGiam > 0),
+    CONSTRAINT CK_KhuyenMai_PhanTram CHECK (LoaiGiamGia <> 1 OR (GiaTriGiam > 0 AND GiaTriGiam <= 100)),
+    CONSTRAINT CK_KhuyenMai_GiamToiDa CHECK (GiamToiDa IS NULL OR GiamToiDa > 0),
+    CONSTRAINT CK_KhuyenMai_DonToiThieu CHECK (DonToiThieu >= 0),
+    CONSTRAINT CK_KhuyenMai_NgayHieuLuc CHECK (NgayKetThuc >= NgayBatDau)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_KhuyenMai_Active_Dates
+    ON dbo.KhuyenMai (IsActive, NgayBatDau, NgayKetThuc)
+    INCLUDE (MaKhuyenMai, TenChuongTrinh, LoaiGiamGia, GiaTriGiam, GiamToiDa, DonToiThieu);
+GO
+
+-- ==============================================================================
+-- [PHẦN TV2 BỔ SUNG — BẢNG THỨ 17 & 18] QUẢN LÝ ĐỔI TRẢ THUỐC (BFD 4.3, BR15)
+-- ChiTietDoiTra là bảng n-n #5, tạo FK nối #4 (-> Thuoc) & #5 (-> LoThuoc) TV2 -> TV1
+-- ==============================================================================
+CREATE TABLE dbo.PhieuDoiTra
+(
+    PhieuDoiTraId   INT IDENTITY(1,1) NOT NULL,
+    MaPhieuDoiTra   NVARCHAR(30)      NOT NULL,
+    HoaDonGocId     INT               NOT NULL,
+    KhachHangId     INT               NULL,
+    NguoiLapId      INT               NOT NULL,
+    NgayLap         DATETIME2(0)      NOT NULL CONSTRAINT DF_PhieuDoiTra_NgayLap DEFAULT (SYSDATETIME()),
+    LoaiGiaoDich    TINYINT           NOT NULL, -- 1 = TraHang, 2 = DoiHang
+    LyDo            NVARCHAR(300)     NOT NULL,
+    TongTienHoan    DECIMAL(18,2)     NOT NULL CONSTRAINT DF_PhieuDoiTra_TongTienHoan DEFAULT (0),
+    TrangThai       TINYINT           NOT NULL CONSTRAINT DF_PhieuDoiTra_TrangThai DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
+    GhiChu          NVARCHAR(400)     NULL,
+    CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_PhieuDoiTra_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt       DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_PhieuDoiTra PRIMARY KEY CLUSTERED (PhieuDoiTraId),
+    CONSTRAINT UQ_PhieuDoiTra_MaPhieuDoiTra UNIQUE (MaPhieuDoiTra),
+    CONSTRAINT FK_PhieuDoiTra_HoaDon FOREIGN KEY (HoaDonGocId)
+        REFERENCES dbo.HoaDon(HoaDonId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PhieuDoiTra_KhachHang FOREIGN KEY (KhachHangId)
+        REFERENCES dbo.KhachHang(KhachHangId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PhieuDoiTra_NguoiDung FOREIGN KEY (NguoiLapId)
+        REFERENCES dbo.NguoiDung(NguoiDungId) ON DELETE NO ACTION,
+    CONSTRAINT CK_PhieuDoiTra_LoaiGiaoDich CHECK (LoaiGiaoDich IN (1, 2)),
+    CONSTRAINT CK_PhieuDoiTra_TongTienHoan CHECK (TongTienHoan >= 0),
+    CONSTRAINT CK_PhieuDoiTra_TrangThai CHECK (TrangThai IN (1, 2, 3))
+);
+GO
+
+CREATE TABLE dbo.ChiTietDoiTra
+(
+    ChiTietDoiTraId   INT IDENTITY(1,1) NOT NULL,
+    PhieuDoiTraId     INT               NOT NULL,
+    ThuocId           INT               NOT NULL,
+    LoThuocId         INT               NOT NULL,
+    SoLuongTra        INT               NOT NULL,
+    DonGiaHoanLichSu  DECIMAL(18,2)     NOT NULL,
+    CoHoanKho         BIT               NOT NULL CONSTRAINT DF_ChiTietDoiTra_CoHoanKho DEFAULT (1),
+
+    CONSTRAINT PK_ChiTietDoiTra PRIMARY KEY CLUSTERED (ChiTietDoiTraId),
+    CONSTRAINT FK_CTDTRA_PhieuDoiTra FOREIGN KEY (PhieuDoiTraId)
+        REFERENCES dbo.PhieuDoiTra(PhieuDoiTraId) ON DELETE NO ACTION,
+    CONSTRAINT FK_CTDTRA_Thuoc FOREIGN KEY (ThuocId)
+        REFERENCES dbo.Thuoc(ThuocId) ON DELETE NO ACTION,
+    CONSTRAINT FK_CTDTRA_LoThuoc FOREIGN KEY (LoThuocId)
+        REFERENCES dbo.LoThuoc(LoThuocId) ON DELETE NO ACTION,
+    CONSTRAINT CK_CTDTRA_SoLuongTra CHECK (SoLuongTra > 0),
+    CONSTRAINT CK_CTDTRA_DonGiaHoan CHECK (DonGiaHoanLichSu > 0),
+    CONSTRAINT UQ_CTDTRA_PhieuDoiTra_LoThuoc UNIQUE (PhieuDoiTraId, LoThuocId)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PhieuDoiTra_HoaDonGocId_TrangThai
+    ON dbo.PhieuDoiTra (HoaDonGocId, TrangThai)
+    INCLUDE (MaPhieuDoiTra, NgayLap, LoaiGiaoDich, TongTienHoan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PhieuDoiTra_NgayLap_TrangThai
+    ON dbo.PhieuDoiTra (NgayLap, TrangThai)
+    INCLUDE (HoaDonGocId, KhachHangId, LoaiGiaoDich, TongTienHoan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTDTRA_PhieuDoiTraId
+    ON dbo.ChiTietDoiTra (PhieuDoiTraId)
+    INCLUDE (ThuocId, LoThuocId, SoLuongTra, DonGiaHoanLichSu, CoHoanKho);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTDTRA_ThuocId
+    ON dbo.ChiTietDoiTra (ThuocId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CTDTRA_LoThuocId
+    ON dbo.ChiTietDoiTra (LoThuocId);
+GO

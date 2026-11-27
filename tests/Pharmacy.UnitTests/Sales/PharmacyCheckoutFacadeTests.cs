@@ -30,37 +30,37 @@ public sealed class PharmacyCheckoutFacadeTests
         // Lợi nhuận gộp = 485,000 - 315,000 = 170,000; Điểm cộng = 48 => Điểm mới = 198 (Silver)
         var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();
-        var hoaDonRepoMock = new Mock<IHoaDonRepository>();
-        var donThuocRepoMock = new Mock<IDonThuocRepository>();
-        var khachHangRepoMock = new Mock<IKhachHangRepository>();
+        var invoiceRepoMock = new Mock<IHoaDonRepository>();
+        var prescriptionRepoMock = new Mock<IDonThuocRepository>();
+        var customerRepoMock = new Mock<IKhachHangRepository>();
         var uowMock = new Mock<IUnitOfWork>();
         var eventBusMock = new Mock<IPharmacyEventBus>();
 
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(3, "banhang01", "Lê Dược Sĩ Hoa", UserRole.Pharmacist);
 
-        var customer = new KhachHang("KH002", "Trần Quốc Bảo", diemTichLuy: 150, id: 2);
-        khachHangRepoMock.Setup(r => r.GetById(2, null)).Returns(customer);
+        var customer = new KhachHang("KH002", "Trần Quốc Bảo", loyaltyPoints: 150, id: 2);
+        customerRepoMock.Setup(r => r.GetById(2, null)).Returns(customer);
 
         inventoryQueryMock
             .Setup(q => q.GetDrugInfo(1))
             .Returns(new ThuocSummaryDto(
-                ThuocId: 1,
-                MaThuoc: "TH001",
-                TenThuoc: "Hapacol 500mg",
-                NhomThuocId: 2,
-                HoatChat: "Paracetamol 500mg",
-                DonViTinh: "Hộp",
-                GiaBanNiemYet: 25_000m,
-                DinhMucTonToiThieu: 20,
+                DrugId: 1,
+                DrugCode: "TH001",
+                DrugName: "Hapacol 500mg",
+                DrugGroupId: 2,
+                ActiveIngredient: "Paracetamol 500mg",
+                Unit: "Hộp",
+                ListPrice: 25_000m,
+                MinimumStockLevel: 20,
                 IsPrescriptionOnly: false,
-                TongTonKhaDung: 80,
+                TotalAvailableStock: 80,
                 IsActive: true));
 
         IReadOnlyList<BatchAllocationResult> mockedFefoResult =
         [
-            new BatchAllocationResult(LoThuocId: 1, ThuocId: 1, SoLo: "LO2609-TH01A", HanSuDung: new DateTime(2026, 12, 5), SoLuongXuat: 10, GiaNhapLichSu: 15_000m),
-            new BatchAllocationResult(LoThuocId: 17, ThuocId: 1, SoLo: "LO2610-TH01B", HanSuDung: new DateTime(2028, 6, 1), SoLuongXuat: 10, GiaNhapLichSu: 16_500m)
+            new BatchAllocationResult(BatchId: 1, DrugId: 1, BatchNumber: "LO2609-TH01A", ExpiryDate: new DateTime(2026, 12, 5), AllocatedQuantity: 10, HistoricalCostPrice: 15_000m),
+            new BatchAllocationResult(BatchId: 17, DrugId: 1, BatchNumber: "LO2610-TH01B", ExpiryDate: new DateTime(2028, 6, 1), AllocatedQuantity: 10, HistoricalCostPrice: 16_500m)
         ];
 
         inventoryServiceMock
@@ -68,12 +68,12 @@ public sealed class PharmacyCheckoutFacadeTests
             .Returns(mockedFefoResult);
 
         HoaDon? capturedInvoice = null;
-        hoaDonRepoMock
+        invoiceRepoMock
             .Setup(r => r.Insert(It.IsAny<HoaDon>(), uowMock.Object))
-            .Callback<HoaDon, IUnitOfWork?>((hd, _) =>
+            .Callback<HoaDon, IUnitOfWork?>((invoice, _) =>
             {
-                hd.SetId(101);
-                capturedInvoice = hd;
+                invoice.SetId(101);
+                capturedInvoice = invoice;
             })
             .Returns(101);
 
@@ -87,9 +87,9 @@ public sealed class PharmacyCheckoutFacadeTests
         var facade = new PharmacyCheckoutFacade(
             inventoryServiceMock.Object,
             inventoryQueryMock.Object,
-            hoaDonRepoMock.Object,
-            donThuocRepoMock.Object,
-            khachHangRepoMock.Object,
+            invoiceRepoMock.Object,
+            prescriptionRepoMock.Object,
+            customerRepoMock.Object,
             resolver,
             uowMock.Object,
             eventBusMock.Object,
@@ -97,9 +97,9 @@ public sealed class PharmacyCheckoutFacadeTests
 
         // Act
         CompleteSaleResult result = facade.CompleteSale(new CompleteSaleRequest(
-            MaHoaDon: "HD-UT19-FEFO2",
-            Items: [new SaleItemRequest(ThuocId: 1, Quantity: 20)],
-            KhachHangId: 2,
+            InvoiceCode: "HD-UT19-FEFO2",
+            Items: [new SaleItemRequest(DrugId: 1, Quantity: 20)],
+            CustomerId: 2,
             DiscountStrategyCode: MemberTierDiscountStrategy.StrategyCode,
             PaymentMethod: PaymentMethod.Cash,
             SaleDate: SaleTime));
@@ -107,32 +107,32 @@ public sealed class PharmacyCheckoutFacadeTests
         // Assert — đối chiếu chính xác từng dòng FEFO & từng đồng tính tay
         Assert.Same(capturedInvoice, result.Invoice);
         Assert.Equal(101, result.Invoice.Id);
-        Assert.Equal(2, result.Invoice.ChiTiet.Count);
-        Assert.Equal(1, result.Invoice.ChiTiet[0].LoThuocId);
-        Assert.Equal(15_000m, result.Invoice.ChiTiet[0].DonGiaVonLichSu);
-        Assert.Equal(17, result.Invoice.ChiTiet[1].LoThuocId);
-        Assert.Equal(16_500m, result.Invoice.ChiTiet[1].DonGiaVonLichSu);
+        Assert.Equal(2, result.Invoice.Items.Count);
+        Assert.Equal(1, result.Invoice.Items[0].BatchId);
+        Assert.Equal(15_000m, result.Invoice.Items[0].HistoricalCostPrice);
+        Assert.Equal(17, result.Invoice.Items[1].BatchId);
+        Assert.Equal(16_500m, result.Invoice.Items[1].HistoricalCostPrice);
 
-        Assert.Equal(500_000m, result.Invoice.TamTinh);
-        Assert.Equal(15_000m, result.Invoice.TienGiamGia);
-        Assert.Equal(485_000m, result.Invoice.TongThanhToan);
+        Assert.Equal(500_000m, result.Invoice.Subtotal);
+        Assert.Equal(15_000m, result.Invoice.DiscountAmount);
+        Assert.Equal(485_000m, result.Invoice.TotalAmount);
         Assert.Equal(315_000m, result.Invoice.CalculateTotalCostOfGoods());
         Assert.Equal(170_000m, result.Invoice.CalculateGrossProfit());
-        Assert.Equal(DocumentStatus.Completed, result.Invoice.TrangThai);
+        Assert.Equal(DocumentStatus.Completed, result.Invoice.Status);
 
         Assert.Equal(48, result.PointsEarned);
-        Assert.Equal(198, customer.DiemTichLuy);
+        Assert.Equal(198, customer.LoyaltyPoints);
         Assert.Equal(CustomerTier.Silver, result.CurrentTier);
 
         // Verify ACID & Observer interaction
         uowMock.Verify(u => u.BeginTransaction(), Times.Once);
         uowMock.Verify(u => u.Commit(), Times.Once);
         uowMock.Verify(u => u.Rollback(), Times.Never);
-        hoaDonRepoMock.Verify(r => r.Insert(It.IsAny<HoaDon>(), uowMock.Object), Times.Once);
-        khachHangRepoMock.Verify(r => r.UpdateLoyalty(2, 198, CustomerTier.Silver, SaleTime, uowMock.Object), Times.Once);
+        invoiceRepoMock.Verify(r => r.Insert(It.IsAny<HoaDon>(), uowMock.Object), Times.Once);
+        customerRepoMock.Verify(r => r.UpdateLoyalty(2, 198, CustomerTier.Silver, SaleTime, uowMock.Object), Times.Once);
         eventBusMock.Verify(
             b => b.Publish(It.Is<InvoiceCompletedEvent>(e =>
-                e.HoaDonId == 101 && e.MaHoaDon == "HD-UT19-FEFO2" && e.TongThanhToan == 485_000m)),
+                e.InvoiceId == 101 && e.InvoiceCode == "HD-UT19-FEFO2" && e.TotalAmount == 485_000m)),
             Times.Once);
     }
 
@@ -142,43 +142,43 @@ public sealed class PharmacyCheckoutFacadeTests
         // Arrange — Mock IInventoryService (TV1) ném InsufficientStockException khi thiếu hàng
         var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();
-        var hoaDonRepoMock = new Mock<IHoaDonRepository>();
-        var donThuocRepoMock = new Mock<IDonThuocRepository>();
-        var khachHangRepoMock = new Mock<IKhachHangRepository>();
+        var invoiceRepoMock = new Mock<IHoaDonRepository>();
+        var prescriptionRepoMock = new Mock<IDonThuocRepository>();
+        var customerRepoMock = new Mock<IKhachHangRepository>();
         var uowMock = new Mock<IUnitOfWork>();
         var eventBusMock = new Mock<IPharmacyEventBus>();
 
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(3, "banhang01", "Lê Dược Sĩ Hoa", UserRole.Pharmacist);
 
-        var customer = new KhachHang("KH001", "Nguyễn Minh Anh", diemTichLuy: 45, id: 1);
-        khachHangRepoMock.Setup(r => r.GetById(1, null)).Returns(customer);
+        var customer = new KhachHang("KH001", "Nguyễn Minh Anh", loyaltyPoints: 45, id: 1);
+        customerRepoMock.Setup(r => r.GetById(1, null)).Returns(customer);
 
         inventoryQueryMock
             .Setup(q => q.GetDrugInfo(1))
             .Returns(new ThuocSummaryDto(
-                ThuocId: 1,
-                MaThuoc: "TH001",
-                TenThuoc: "Hapacol 500mg",
-                NhomThuocId: 2,
-                HoatChat: "Paracetamol 500mg",
-                DonViTinh: "Hộp",
-                GiaBanNiemYet: 25_000m,
-                DinhMucTonToiThieu: 20,
+                DrugId: 1,
+                DrugCode: "TH001",
+                DrugName: "Hapacol 500mg",
+                DrugGroupId: 2,
+                ActiveIngredient: "Paracetamol 500mg",
+                Unit: "Hộp",
+                ListPrice: 25_000m,
+                MinimumStockLevel: 20,
                 IsPrescriptionOnly: false,
-                TongTonKhaDung: 12,
+                TotalAvailableStock: 12,
                 IsActive: true));
 
         inventoryServiceMock
             .Setup(s => s.AllocateAndDeductFefo(1, 50, SaleTime, uowMock.Object))
-            .Throws(new InsufficientStockException(thuocId: 1, requestedQuantity: 50, availableQuantity: 12));
+            .Throws(new InsufficientStockException(drugId: 1, requestedQuantity: 50, availableQuantity: 12));
 
         var facade = new PharmacyCheckoutFacade(
             inventoryServiceMock.Object,
             inventoryQueryMock.Object,
-            hoaDonRepoMock.Object,
-            donThuocRepoMock.Object,
-            khachHangRepoMock.Object,
+            invoiceRepoMock.Object,
+            prescriptionRepoMock.Object,
+            customerRepoMock.Object,
             new DiscountStrategyResolver([new NoDiscountStrategy()]),
             uowMock.Object,
             eventBusMock.Object,
@@ -187,22 +187,22 @@ public sealed class PharmacyCheckoutFacadeTests
         // Act & Assert
         InsufficientStockException ex = Assert.Throws<InsufficientStockException>(() =>
             facade.CompleteSale(new CompleteSaleRequest(
-                MaHoaDon: "HD-UT20-OUTOFSTOCK",
-                Items: [new SaleItemRequest(ThuocId: 1, Quantity: 50)],
-                KhachHangId: 1,
+                InvoiceCode: "HD-UT20-OUTOFSTOCK",
+                Items: [new SaleItemRequest(DrugId: 1, Quantity: 50)],
+                CustomerId: 1,
                 SaleDate: SaleTime)));
 
-        Assert.Equal(1, ex.ThuocId);
+        Assert.Equal(1, ex.DrugId);
         Assert.Equal(50, ex.RequestedQuantity);
         Assert.Equal(12, ex.AvailableQuantity);
-        Assert.Equal(45, customer.DiemTichLuy); // Điểm khách hàng không bị thay đổi
+        Assert.Equal(45, customer.LoyaltyPoints); // Điểm khách hàng không bị thay đổi
 
         // Verify: KHÔNG BAO GIỜ lưu HoaDon, KHÔNG cập nhật điểm KH, KHÔNG Commit, KHÔNG Publish Event, VÀ BẮT BUỘC Rollback!
         uowMock.Verify(u => u.BeginTransaction(), Times.Once);
         uowMock.Verify(u => u.Rollback(), Times.Once);
         uowMock.Verify(u => u.Commit(), Times.Never);
-        hoaDonRepoMock.Verify(r => r.Insert(It.IsAny<HoaDon>(), It.IsAny<IUnitOfWork?>()), Times.Never);
-        khachHangRepoMock.Verify(r => r.UpdateLoyalty(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CustomerTier>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork?>()), Times.Never);
+        invoiceRepoMock.Verify(r => r.Insert(It.IsAny<HoaDon>(), It.IsAny<IUnitOfWork?>()), Times.Never);
+        customerRepoMock.Verify(r => r.UpdateLoyalty(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CustomerTier>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork?>()), Times.Never);
         eventBusMock.Verify(b => b.Publish(It.IsAny<InvoiceCompletedEvent>()), Times.Never);
     }
 }

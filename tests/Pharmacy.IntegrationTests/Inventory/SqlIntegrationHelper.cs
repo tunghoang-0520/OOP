@@ -134,16 +134,16 @@ internal sealed class FaultInjectingNhaCungCapRepo : INhaCungCapRepo
         _inner = inner;
     }
 
-    public NhaCungCap? GetById(int nhaCungCapId, IUnitOfWork? uow = null) => _inner.GetById(nhaCungCapId, uow);
+    public NhaCungCap? GetById(int supplierId, IUnitOfWork? uow = null) => _inner.GetById(supplierId, uow);
 
-    public NhaCungCap? GetByCode(string maNCC, IUnitOfWork? uow = null) => _inner.GetByCode(maNCC, uow);
+    public NhaCungCap? GetByCode(string supplierCode, IUnitOfWork? uow = null) => _inner.GetByCode(supplierCode, uow);
 
     public IReadOnlyList<NhaCungCap> GetAll(string? keyword = null, bool includeInactive = false, IUnitOfWork? uow = null)
         => _inner.GetAll(keyword, includeInactive, uow);
 
-    public int Add(NhaCungCap nhaCungCap, IUnitOfWork? uow = null) => _inner.Add(nhaCungCap, uow);
+    public int Add(NhaCungCap supplier, IUnitOfWork? uow = null) => _inner.Add(supplier, uow);
 
-    public void Update(NhaCungCap nhaCungCap, IUnitOfWork? uow = null)
+    public void Update(NhaCungCap supplier, IUnitOfWork? uow = null)
     {
         throw new DataAccessException("Injected fault during supplier debt update");
     }

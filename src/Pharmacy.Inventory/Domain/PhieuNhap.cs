@@ -8,66 +8,66 @@ namespace Pharmacy.Inventory.Domain;
 /// </summary>
 public sealed class PhieuNhap : BaseDocument
 {
-    private readonly List<ChiTietPhieuNhap> _chiTiet = new();
+    private readonly List<ChiTietPhieuNhap> _items = new();
 
-    public int NhaCungCapId { get; private set; }
-    public string MaPhieuNhap => MaChungTu;
-    public IReadOnlyList<ChiTietPhieuNhap> ChiTiet => _chiTiet.AsReadOnly();
+    public int SupplierId { get; private set; }
+    public string ImportReceiptCode => DocumentCode;
+    public IReadOnlyList<ChiTietPhieuNhap> Items => _items.AsReadOnly();
     public override string DocumentTypeCode => "PN";
 
     public PhieuNhap(
-        string maPhieuNhap,
-        DateTime ngayLap,
-        int nhaCungCapId,
-        int nguoiLapId,
-        DocumentStatus trangThai = DocumentStatus.Draft,
-        string? ghiChu = null,
+        string importReceiptCode,
+        DateTime documentDate,
+        int supplierId,
+        int createdByUserId,
+        DocumentStatus status = DocumentStatus.Draft,
+        string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(maPhieuNhap, ngayLap, nguoiLapId, trangThai, ghiChu, id, createdAt, updatedAt)
+        : base(importReceiptCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
-        if (nhaCungCapId <= 0)
+        if (supplierId <= 0)
         {
             throw new ValidationDomainException("Nhà cung cấp của phiếu nhập phải lớn hơn 0.");
         }
 
-        NhaCungCapId = nhaCungCapId;
+        SupplierId = supplierId;
     }
 
-    public void ChangeSupplier(int nhaCungCapId, DateTime? now = null)
+    public void ChangeSupplier(int supplierId, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "đổi nhà cung cấp");
 
-        if (nhaCungCapId <= 0)
+        if (supplierId <= 0)
         {
             throw new ValidationDomainException("Nhà cung cấp của phiếu nhập phải lớn hơn 0.");
         }
 
-        NhaCungCapId = nhaCungCapId;
+        SupplierId = supplierId;
         MarkUpdated(now);
     }
 
     public ChiTietPhieuNhap AddLineItem(
-        int thuocId,
-        string soLo,
-        DateTime ngaySanXuat,
-        DateTime hanSuDung,
-        int soLuong,
-        decimal donGiaNhap,
+        int drugId,
+        string batchNumber,
+        DateTime manufactureDate,
+        DateTime expiryDate,
+        int quantity,
+        decimal unitImportPrice,
         DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "thêm chi tiết phiếu nhập");
 
-        var item = new ChiTietPhieuNhap(thuocId, soLo, ngaySanXuat, hanSuDung, soLuong, donGiaNhap, Id);
-        item.ValidateShelfLifeForImport(NgayLap);
+        var item = new ChiTietPhieuNhap(drugId, batchNumber, manufactureDate, expiryDate, quantity, unitImportPrice, Id);
+        item.ValidateShelfLifeForImport(DocumentDate);
 
-        if (_chiTiet.Any(x => x.ThuocId == item.ThuocId && string.Equals(x.SoLo, item.SoLo, StringComparison.OrdinalIgnoreCase)))
+        if (_items.Any(x => x.DrugId == item.DrugId && string.Equals(x.BatchNumber, item.BatchNumber, StringComparison.OrdinalIgnoreCase)))
         {
-            throw new BusinessRuleException($"Thuốc #{item.ThuocId} với số lô '{item.SoLo}' đã tồn tại trong phiếu nhập {MaPhieuNhap}.");
+            throw new BusinessRuleException($"Thuốc #{item.DrugId} với số lô '{item.BatchNumber}' đã tồn tại trong phiếu nhập {ImportReceiptCode}.");
         }
 
-        _chiTiet.Add(item);
+        _items.Add(item);
         MarkUpdated(now);
         return item;
     }
@@ -76,54 +76,54 @@ public sealed class PhieuNhap : BaseDocument
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        if (Id > 0 && line.PhieuNhapId != Id)
+        if (Id > 0 && line.ImportReceiptId != Id)
         {
-            line.AssignPhieuNhapId(Id);
+            line.AssignImportReceiptId(Id);
         }
 
-        _chiTiet.Add(line);
+        _items.Add(line);
     }
 
     public void UpdateLineItem(
-        int thuocId,
-        string currentSoLo,
-        string newSoLo,
-        DateTime ngaySanXuat,
-        DateTime hanSuDung,
-        int soLuong,
-        decimal donGiaNhap,
+        int drugId,
+        string currentBatchNumber,
+        string newBatchNumber,
+        DateTime manufactureDate,
+        DateTime expiryDate,
+        int quantity,
+        decimal unitImportPrice,
         DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "cập nhật chi tiết phiếu nhập");
 
-        var target = _chiTiet.FirstOrDefault(x =>
-            x.ThuocId == thuocId && string.Equals(x.SoLo, currentSoLo?.Trim(), StringComparison.OrdinalIgnoreCase))
-            ?? throw new ValidationDomainException($"Không tìm thấy dòng thuốc #{thuocId} lô '{currentSoLo}' trong phiếu {MaPhieuNhap}.");
+        var target = _items.FirstOrDefault(x =>
+            x.DrugId == drugId && string.Equals(x.BatchNumber, currentBatchNumber?.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? throw new ValidationDomainException($"Không tìm thấy dòng thuốc #{drugId} lô '{currentBatchNumber}' trong phiếu {ImportReceiptCode}.");
 
-        var normalizedNewSoLo = string.IsNullOrWhiteSpace(newSoLo) ? string.Empty : newSoLo.Trim();
-        bool duplicate = _chiTiet.Any(x =>
+        var normalizedNewBatchNumber = string.IsNullOrWhiteSpace(newBatchNumber) ? string.Empty : newBatchNumber.Trim();
+        bool duplicate = _items.Any(x =>
             !ReferenceEquals(x, target)
-            && x.ThuocId == thuocId
-            && string.Equals(x.SoLo, normalizedNewSoLo, StringComparison.OrdinalIgnoreCase));
+            && x.DrugId == drugId
+            && string.Equals(x.BatchNumber, normalizedNewBatchNumber, StringComparison.OrdinalIgnoreCase));
         if (duplicate)
         {
-            throw new BusinessRuleException($"Số lô '{normalizedNewSoLo}' của thuốc #{thuocId} bị trùng trong phiếu nhập.");
+            throw new BusinessRuleException($"Số lô '{normalizedNewBatchNumber}' của thuốc #{drugId} bị trùng trong phiếu nhập.");
         }
 
-        target.UpdateLine(newSoLo, ngaySanXuat, hanSuDung, soLuong, donGiaNhap, now);
-        target.ValidateShelfLifeForImport(NgayLap);
+        target.UpdateLine(newBatchNumber, manufactureDate, expiryDate, quantity, unitImportPrice, now);
+        target.ValidateShelfLifeForImport(DocumentDate);
         MarkUpdated(now);
     }
 
-    public void RemoveLineItem(int thuocId, string soLo, DateTime? now = null)
+    public void RemoveLineItem(int drugId, string batchNumber, DateTime? now = null)
     {
         EnsureStatus(DocumentStatus.Draft, "xóa chi tiết phiếu nhập");
 
-        var target = _chiTiet.FirstOrDefault(x =>
-            x.ThuocId == thuocId && string.Equals(x.SoLo, soLo?.Trim(), StringComparison.OrdinalIgnoreCase))
-            ?? throw new ValidationDomainException($"Không tìm thấy dòng thuốc #{thuocId} lô '{soLo}' để xóa.");
+        var target = _items.FirstOrDefault(x =>
+            x.DrugId == drugId && string.Equals(x.BatchNumber, batchNumber?.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? throw new ValidationDomainException($"Không tìm thấy dòng thuốc #{drugId} lô '{batchNumber}' để xóa.");
 
-        _chiTiet.Remove(target);
+        _items.Remove(target);
         MarkUpdated(now);
     }
 
@@ -135,22 +135,22 @@ public sealed class PhieuNhap : BaseDocument
         EnsureStatus(DocumentStatus.Draft, "duyệt nhập kho");
         ValidateBusinessInvariants();
 
-        TrangThai = DocumentStatus.Completed;
+        Status = DocumentStatus.Completed;
         MarkUpdated(now);
 
-        var batches = new List<LoThuoc>(_chiTiet.Count);
-        foreach (var line in _chiTiet)
+        var batches = new List<LoThuoc>(_items.Count);
+        foreach (var line in _items)
         {
             batches.Add(new LoThuoc(
-                thuocId: line.ThuocId,
-                phieuNhapId: Id,
-                soLo: line.SoLo,
-                ngaySanXuat: line.NgaySanXuat,
-                hanSuDung: line.HanSuDung,
-                soLuongNhapBanDau: line.SoLuong,
-                soLuongTon: line.SoLuong,
-                giaNhapLichSu: line.DonGiaNhap,
-                trangThai: BatchStatus.Active,
+                drugId: line.DrugId,
+                importReceiptId: Id,
+                batchNumber: line.BatchNumber,
+                manufactureDate: line.ManufactureDate,
+                expiryDate: line.ExpiryDate,
+                initialQuantity: line.Quantity,
+                quantityOnHand: line.Quantity,
+                historicalCostPrice: line.UnitImportPrice,
+                status: BatchStatus.Active,
                 createdAt: now));
         }
 
@@ -162,36 +162,36 @@ public sealed class PhieuNhap : BaseDocument
     /// </summary>
     public void Cancel(bool hasUsedBatches, string? reason = null, DateTime? now = null)
     {
-        if (TrangThai == DocumentStatus.Cancelled)
+        if (Status == DocumentStatus.Cancelled)
         {
             throw new InvalidStateTransitionException(
-                TrangThai.ToString(),
+                Status.ToString(),
                 DocumentStatus.Cancelled.ToString(),
-                $"Phiếu nhập {MaPhieuNhap} đã bị hủy trước đó.");
+                $"Phiếu nhập {ImportReceiptCode} đã bị hủy trước đó.");
         }
 
-        if (TrangThai == DocumentStatus.Completed && hasUsedBatches)
+        if (Status == DocumentStatus.Completed && hasUsedBatches)
         {
             throw new BusinessRuleException(
-                $"Không thể hủy phiếu nhập {MaPhieuNhap} vì đã có lô thuốc phát sinh xuất bán hoặc xuất hủy (BR02).");
+                $"Không thể hủy phiếu nhập {ImportReceiptCode} vì đã có lô thuốc phát sinh xuất bán hoặc xuất hủy (BR02).");
         }
 
         if (!string.IsNullOrWhiteSpace(reason))
         {
             var note = $"Hủy phiếu: {reason.Trim()}";
-            UpdateNote(string.IsNullOrWhiteSpace(GhiChu) ? note : $"{GhiChu} | {note}", now);
+            UpdateNote(string.IsNullOrWhiteSpace(Notes) ? note : $"{Notes} | {note}", now);
         }
 
-        TrangThai = DocumentStatus.Cancelled;
+        Status = DocumentStatus.Cancelled;
         MarkUpdated(now);
     }
 
     public override decimal CalculateTotalAmount()
     {
         decimal total = 0m;
-        foreach (var item in _chiTiet)
+        foreach (var item in _items)
         {
-            total += item.ThanhTien;
+            total += item.LineTotal;
         }
 
         return total;
@@ -199,19 +199,19 @@ public sealed class PhieuNhap : BaseDocument
 
     public override void ValidateBusinessInvariants()
     {
-        if (NhaCungCapId <= 0)
+        if (SupplierId <= 0)
         {
             throw new ValidationDomainException("Phiếu nhập chưa chọn nhà cung cấp hợp lệ.");
         }
 
-        if (_chiTiet.Count == 0)
+        if (_items.Count == 0)
         {
-            throw new BusinessRuleException($"Phiếu nhập {MaPhieuNhap} phải có ít nhất một dòng thuốc chi tiết.");
+            throw new BusinessRuleException($"Phiếu nhập {ImportReceiptCode} phải có ít nhất một dòng thuốc chi tiết.");
         }
 
-        foreach (var line in _chiTiet)
+        foreach (var line in _items)
         {
-            line.ValidateShelfLifeForImport(NgayLap);
+            line.ValidateShelfLifeForImport(DocumentDate);
         }
     }
 
@@ -219,11 +219,11 @@ public sealed class PhieuNhap : BaseDocument
     {
         return new DocumentLedgerSummary(
             DocumentTypeCode,
-            MaChungTu,
-            NgayLap,
-            TrangThai,
+            DocumentCode,
+            DocumentDate,
+            Status,
             CalculateTotalAmount(),
-            _chiTiet.Count,
-            $"Phiếu nhập NCC #{NhaCungCapId}");
+            _items.Count,
+            $"Phiếu nhập NCC #{SupplierId}");
     }
 }

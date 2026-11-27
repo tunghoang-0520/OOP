@@ -1,17 +1,17 @@
 namespace Pharmacy.Shared.Contracts.Dtos;
 
 /// <summary>
-/// Thông tin tóm tắt thuốc & tồn khả dụng truyền sang phân hệ Bán thuốc.
+/// Thông tin tóm tắt thuốc và tồn khả dụng truyền sang phân hệ Bán thuốc.
 /// </summary>
 public sealed record ThuocSummaryDto(
-    int ThuocId,
-    string MaThuoc,
-    string TenThuoc,
-    int NhomThuocId,
-    string HoatChat,
-    string DonViTinh,
-    decimal GiaBanNiemYet,
-    int DinhMucTonToiThieu,
+    int DrugId,
+    string DrugCode,
+    string DrugName,
+    int DrugGroupId,
+    string ActiveIngredient,
+    string Unit,
+    decimal ListPrice,
+    int MinimumStockLevel,
     bool IsPrescriptionOnly,
-    int TongTonKhaDung,
+    int TotalAvailableStock,
     bool IsActive);

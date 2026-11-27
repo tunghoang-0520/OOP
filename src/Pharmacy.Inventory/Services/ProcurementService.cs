@@ -13,35 +13,35 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class ProcurementService
 {
-    private readonly IPhieuNhapRepo _phieuNhapRepo;
-    private readonly ILoThuocRepo _loThuocRepo;
-    private readonly INhaCungCapRepo _nhaCungCapRepo;
-    private readonly IThuocRepo _thuocRepo;
+    private readonly IPhieuNhapRepo _importReceiptRepo;
+    private readonly ILoThuocRepo _batchRepo;
+    private readonly INhaCungCapRepo _supplierRepo;
+    private readonly IThuocRepo _drugRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
 
     public ProcurementService(
-        IPhieuNhapRepo phieuNhapRepo,
-        ILoThuocRepo loThuocRepo,
-        INhaCungCapRepo nhaCungCapRepo,
-        IThuocRepo thuocRepo,
+        IPhieuNhapRepo importReceiptRepo,
+        ILoThuocRepo batchRepo,
+        INhaCungCapRepo supplierRepo,
+        IThuocRepo drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
         IPharmacyEventBus eventBus)
     {
-        ArgumentNullException.ThrowIfNull(phieuNhapRepo);
-        ArgumentNullException.ThrowIfNull(loThuocRepo);
-        ArgumentNullException.ThrowIfNull(nhaCungCapRepo);
-        ArgumentNullException.ThrowIfNull(thuocRepo);
+        ArgumentNullException.ThrowIfNull(importReceiptRepo);
+        ArgumentNullException.ThrowIfNull(batchRepo);
+        ArgumentNullException.ThrowIfNull(supplierRepo);
+        ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(uow);
         ArgumentNullException.ThrowIfNull(userContext);
         ArgumentNullException.ThrowIfNull(eventBus);
 
-        _phieuNhapRepo = phieuNhapRepo;
-        _loThuocRepo = loThuocRepo;
-        _nhaCungCapRepo = nhaCungCapRepo;
-        _thuocRepo = thuocRepo;
+        _importReceiptRepo = importReceiptRepo;
+        _batchRepo = batchRepo;
+        _supplierRepo = supplierRepo;
+        _drugRepo = drugRepo;
         _uow = uow;
         _userContext = userContext;
         _eventBus = eventBus;
@@ -50,65 +50,65 @@ public sealed class ProcurementService
     public IReadOnlyList<PhieuNhap> GetImports(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? nhaCungCapId = null,
-        DocumentStatus? trangThai = null)
+        int? supplierId = null,
+        DocumentStatus? status = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        return _phieuNhapRepo.GetAll(fromDate, toDate, nhaCungCapId, trangThai);
+        return _importReceiptRepo.GetAll(fromDate, toDate, supplierId, status);
     }
 
-    public PhieuNhap? GetImportById(int phieuNhapId)
+    public PhieuNhap? GetImportById(int importReceiptId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        return _phieuNhapRepo.GetById(phieuNhapId);
+        return _importReceiptRepo.GetById(importReceiptId);
     }
 
-    public int CreateDraft(PhieuNhap phieuNhap)
+    public int CreateDraft(PhieuNhap importReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(phieuNhap);
+        ArgumentNullException.ThrowIfNull(importReceipt);
 
-        if (phieuNhap.TrangThai != DocumentStatus.Draft)
+        if (importReceipt.Status != DocumentStatus.Draft)
         {
             throw new InvalidStateTransitionException(
-                phieuNhap.TrangThai.ToString(),
+                importReceipt.Status.ToString(),
                 DocumentStatus.Draft.ToString(),
                 "Chỉ được tạo mới phiếu nhập ở trạng thái Draft.");
         }
 
-        phieuNhap.ValidateBusinessInvariants();
-        ValidateActiveSupplierAndDrugs(phieuNhap);
-        return _phieuNhapRepo.Add(phieuNhap);
+        importReceipt.ValidateBusinessInvariants();
+        ValidateActiveSupplierAndDrugs(importReceipt);
+        return _importReceiptRepo.Add(importReceipt);
     }
 
-    public void UpdateDraft(PhieuNhap phieuNhap)
+    public void UpdateDraft(PhieuNhap importReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(phieuNhap);
+        ArgumentNullException.ThrowIfNull(importReceipt);
 
-        if (phieuNhap.Id <= 0)
+        if (importReceipt.Id <= 0)
         {
             throw new ValidationDomainException("Mã phiếu nhập cần cập nhật phải lớn hơn 0.");
         }
 
-        if (phieuNhap.TrangThai != DocumentStatus.Draft)
+        if (importReceipt.Status != DocumentStatus.Draft)
         {
             throw new InvalidStateTransitionException(
-                phieuNhap.TrangThai.ToString(),
+                importReceipt.Status.ToString(),
                 DocumentStatus.Draft.ToString(),
                 "Chỉ được chỉnh sửa phiếu nhập ở trạng thái Draft.");
         }
 
-        phieuNhap.ValidateBusinessInvariants();
-        ValidateActiveSupplierAndDrugs(phieuNhap);
-        _phieuNhapRepo.Update(phieuNhap);
+        importReceipt.ValidateBusinessInvariants();
+        ValidateActiveSupplierAndDrugs(importReceipt);
+        _importReceiptRepo.Update(importReceipt);
     }
 
-    public IReadOnlyList<LoThuoc> ApproveImport(int phieuNhapId, DateTime? now = null)
+    public IReadOnlyList<LoThuoc> ApproveImport(int importReceiptId, DateTime? now = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        if (phieuNhapId <= 0)
+        if (importReceiptId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu nhập cần duyệt phải lớn hơn 0.");
         }
@@ -120,27 +120,27 @@ public sealed class ProcurementService
         _uow.BeginTransaction();
         try
         {
-            importDoc = _phieuNhapRepo.GetById(phieuNhapId, _uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{phieuNhapId}.");
+            importDoc = _importReceiptRepo.GetById(importReceiptId, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceiptId}.");
 
-            NhaCungCap supplier = _nhaCungCapRepo.GetById(importDoc.NhaCungCapId, _uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.NhaCungCapId}.");
+            NhaCungCap supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.SupplierId}.");
 
             if (!supplier.IsActive)
             {
-                throw new BusinessRuleException($"Nhà cung cấp '{supplier.TenNCC}' đã ngừng hợp tác.");
+                throw new BusinessRuleException($"Nhà cung cấp '{supplier.SupplierName}' đã ngừng hợp tác.");
             }
 
             createdBatches = importDoc.Approve(effectiveNow);
-            _phieuNhapRepo.Update(importDoc, _uow);
+            _importReceiptRepo.Update(importDoc, _uow);
 
             foreach (var batch in createdBatches)
             {
-                _loThuocRepo.Add(batch, _uow);
+                _batchRepo.Add(batch, _uow);
             }
 
             supplier.IncreaseDebt(importDoc.CalculateTotalAmount(), effectiveNow);
-            _nhaCungCapRepo.Update(supplier, _uow);
+            _supplierRepo.Update(supplier, _uow);
 
             _uow.Commit();
         }
@@ -150,58 +150,58 @@ public sealed class ProcurementService
             throw;
         }
 
-        PublishStockEvents(createdBatches.Select(b => b.ThuocId), $"Duyệt phiếu nhập {importDoc.MaPhieuNhap}", effectiveNow);
+        PublishStockEvents(createdBatches.Select(b => b.DrugId), $"Duyệt phiếu nhập {importDoc.ImportReceiptCode}", effectiveNow);
         return createdBatches;
     }
 
-    public void CancelImport(int phieuNhapId, string? reason = null, DateTime? now = null)
+    public void CancelImport(int importReceiptId, string? reason = null, DateTime? now = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        if (phieuNhapId <= 0)
+        if (importReceiptId <= 0)
         {
             throw new ValidationDomainException("Mã phiếu nhập cần hủy phải lớn hơn 0.");
         }
 
         DateTime effectiveNow = now ?? DateTime.Now;
         var touchedDrugIds = new HashSet<int>();
-        string maPhieu;
+        string receiptCode;
         bool wasCompleted;
 
         _uow.BeginTransaction();
         try
         {
-            PhieuNhap importDoc = _phieuNhapRepo.GetById(phieuNhapId, _uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{phieuNhapId}.");
+            PhieuNhap importDoc = _importReceiptRepo.GetById(importReceiptId, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceiptId}.");
 
-            maPhieu = importDoc.MaPhieuNhap;
-            wasCompleted = importDoc.TrangThai == DocumentStatus.Completed;
+            receiptCode = importDoc.ImportReceiptCode;
+            wasCompleted = importDoc.Status == DocumentStatus.Completed;
 
             if (wasCompleted)
             {
-                IReadOnlyList<LoThuoc> batches = _loThuocRepo.GetByPhieuNhapId(phieuNhapId, _uow);
+                IReadOnlyList<LoThuoc> batches = _batchRepo.GetByImportReceiptId(importReceiptId, _uow);
                 bool hasUsedBatches = batches.Any(b => !b.CanCancelImport());
                 importDoc.Cancel(hasUsedBatches, reason, effectiveNow);
 
                 foreach (var batch in batches)
                 {
                     batch.MarkCancelledByImport(effectiveNow);
-                    _loThuocRepo.Update(batch, _uow);
-                    touchedDrugIds.Add(batch.ThuocId);
+                    _batchRepo.Update(batch, _uow);
+                    touchedDrugIds.Add(batch.DrugId);
                 }
 
-                NhaCungCap supplier = _nhaCungCapRepo.GetById(importDoc.NhaCungCapId, _uow)
-                    ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.NhaCungCapId}.");
+                NhaCungCap supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
+                    ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.SupplierId}.");
 
                 supplier.DecreaseDebt(importDoc.CalculateTotalAmount(), effectiveNow);
-                _nhaCungCapRepo.Update(supplier, _uow);
+                _supplierRepo.Update(supplier, _uow);
             }
             else
             {
                 importDoc.Cancel(false, reason, effectiveNow);
             }
 
-            _phieuNhapRepo.Update(importDoc, _uow);
+            _importReceiptRepo.Update(importDoc, _uow);
             _uow.Commit();
         }
         catch
@@ -212,51 +212,51 @@ public sealed class ProcurementService
 
         if (wasCompleted && touchedDrugIds.Count > 0)
         {
-            PublishStockEvents(touchedDrugIds, $"Hủy phiếu nhập {maPhieu}", effectiveNow);
+            PublishStockEvents(touchedDrugIds, $"Hủy phiếu nhập {receiptCode}", effectiveNow);
         }
     }
 
-    private void ValidateActiveSupplierAndDrugs(PhieuNhap phieuNhap)
+    private void ValidateActiveSupplierAndDrugs(PhieuNhap importReceipt)
     {
-        NhaCungCap supplier = _nhaCungCapRepo.GetById(phieuNhap.NhaCungCapId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{phieuNhap.NhaCungCapId}.");
+        NhaCungCap supplier = _supplierRepo.GetById(importReceipt.SupplierId)
+            ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importReceipt.SupplierId}.");
 
         if (!supplier.IsActive)
         {
-            throw new BusinessRuleException($"Nhà cung cấp '{supplier.TenNCC}' đã ngừng hợp tác.");
+            throw new BusinessRuleException($"Nhà cung cấp '{supplier.SupplierName}' đã ngừng hợp tác.");
         }
 
-        foreach (var line in phieuNhap.ChiTiet)
+        foreach (var line in importReceipt.Items)
         {
-            Thuoc drug = _thuocRepo.GetById(line.ThuocId)
-                ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{line.ThuocId}.");
+            Thuoc drug = _drugRepo.GetById(line.DrugId)
+                ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{line.DrugId}.");
 
             if (!drug.IsActive)
             {
-                throw new BusinessRuleException($"Thuốc '{drug.TenThuoc}' đã ngừng kinh doanh, không thể nhập kho.");
+                throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh, không thể nhập kho.");
             }
         }
     }
 
-    private void PublishStockEvents(IEnumerable<int> thuocIds, string reason, DateTime occurredAt)
+    private void PublishStockEvents(IEnumerable<int> drugIds, string reason, DateTime occurredAt)
     {
-        foreach (int thuocId in thuocIds.Distinct())
+        foreach (int drugId in drugIds.Distinct())
         {
-            Thuoc? drug = _thuocRepo.GetById(thuocId);
+            Thuoc? drug = _drugRepo.GetById(drugId);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> batches = _loThuocRepo.GetSellableBatchesByDrugId(thuocId, occurredAt);
-            int totalStock = batches.Sum(b => b.SoLuongTon);
-            DateTime? nearestExpiry = batches.Select(b => (DateTime?)b.HanSuDung).Min();
+            IReadOnlyList<LoThuoc> batches = _batchRepo.GetSellableBatchesByDrugId(drugId, occurredAt);
+            int totalStock = batches.Sum(b => b.QuantityOnHand);
+            DateTime? nearestExpiry = batches.Select(b => (DateTime?)b.ExpiryDate).Min();
 
             _eventBus.Publish(new StockChangedEvent(
-                ThuocId: drug.Id,
-                TenThuoc: drug.TenThuoc,
-                SoLuongTonHienTai: totalStock,
-                DinhMucTonToiThieu: drug.DinhMucTonToiThieu,
+                DrugId: drug.Id,
+                DrugName: drug.DrugName,
+                CurrentStockQuantity: totalStock,
+                MinimumStockLevel: drug.MinimumStockLevel,
                 Reason: reason,
                 OccurredAt: occurredAt,
                 NearestExpiryDate: nearestExpiry));

@@ -75,29 +75,29 @@ public sealed class LowStockAlertObserver : IPharmacyEventObserver<StockChangedE
 
         lock (_syncRoot)
         {
-            if (domainEvent.SoLuongTonHienTai <= domainEvent.DinhMucTonToiThieu)
+            if (domainEvent.CurrentStockQuantity <= domainEvent.MinimumStockLevel)
             {
-                InventoryAlertSeverity severity = domainEvent.SoLuongTonHienTai == 0
+                InventoryAlertSeverity severity = domainEvent.CurrentStockQuantity == 0
                     ? InventoryAlertSeverity.Critical
                     : InventoryAlertSeverity.Warning;
 
-                string title = domainEvent.SoLuongTonHienTai == 0
-                    ? $"Hết hàng: {domainEvent.TenThuoc}"
-                    : $"Tồn thấp: {domainEvent.TenThuoc}";
+                string title = domainEvent.CurrentStockQuantity == 0
+                    ? $"Hết hàng: {domainEvent.DrugName}"
+                    : $"Tồn thấp: {domainEvent.DrugName}";
 
                 string message =
-                    $"Tồn khả dụng: {domainEvent.SoLuongTonHienTai:#,##0} (định mức: {domainEvent.DinhMucTonToiThieu:#,##0}) — {domainEvent.Reason}.";
+                    $"Tồn khả dụng: {domainEvent.CurrentStockQuantity:#,##0} (định mức: {domainEvent.MinimumStockLevel:#,##0}) — {domainEvent.Reason}.";
 
-                _activeAlerts[domainEvent.ThuocId] = new InventoryAlertItem(
+                _activeAlerts[domainEvent.DrugId] = new InventoryAlertItem(
                     Category: "Tồn kho tối thiểu",
                     Severity: severity,
-                    ThuocId: domainEvent.ThuocId,
+                    DrugId: domainEvent.DrugId,
                     Title: title,
                     Message: message,
                     OccurredAt: domainEvent.OccurredAt);
                 changed = true;
             }
-            else if (_activeAlerts.Remove(domainEvent.ThuocId))
+            else if (_activeAlerts.Remove(domainEvent.DrugId))
             {
                 changed = true;
             }

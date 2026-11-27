@@ -348,5 +348,42 @@ VALUES
     (36, 18,  2,  2,  4,  48000.00,  32000.00);
 SET IDENTITY_INSERT dbo.ChiTietHoaDon OFF;
 
+-- ==============================================================================
+-- [PHẦN TV2 BỔ SUNG] 16. DANH MỤC KHUYẾN MÃI (4 DÒNG — BFD 2.4, BR14)
+-- Đủ trạng thái: Đang chạy (% có trần & giảm tiền cố định), Hết hạn, Đang khóa
+-- ==============================================================================
+SET IDENTITY_INSERT dbo.KhuyenMai ON;
+INSERT INTO dbo.KhuyenMai
+    (KhuyenMaiId, MaKhuyenMai, TenChuongTrinh, LoaiGiamGia, GiaTriGiam, GiamToiDa, DonToiThieu,
+     NgayBatDau, NgayKetThuc, IsActive, MoTa, CreatedAt)
+VALUES
+    (1, N'KM-THANG11-10',  N'Ưu đãi sức khỏe cuối năm (-10%, tối đa 120.000đ)', 1,    10.00, 120000.00, 200000.00, '2026-11-01', '2026-12-31', 1, N'Áp dụng hóa đơn từ 200.000đ trong tháng 11–12/2026.',       '2026-11-01 08:00:00'),
+    (2, N'KM-GIAM50K',     N'Giảm trực tiếp 50.000đ cho đơn từ 500.000đ',       2, 50000.00,      NULL, 500000.00, '2026-10-15', '2026-12-31', 1, N'Khuyến mãi giảm tiền cố định cho hóa đơn mua lẻ lớn.',     '2026-10-15 08:00:00'),
+    (3, N'KM-TRUNGTHU-15', N'Khuyến mãi Trung Thu 2026 (-15%, tối đa 150.000đ)',1,    15.00, 150000.00, 300000.00, '2026-09-01', '2026-09-30', 1, N'Chương trình đã hết hiệu lực cuối tháng 09/2026.',         '2026-09-01 08:00:00'),
+    (4, N'KM-NOIBO-20',    N'Ưu đãi nội bộ tạm ngừng (-20%, tối đa 200.000đ)',  1,    20.00, 200000.00, 100000.00, '2026-11-01', '2026-12-31', 0, N'Chương trình đang khóa mềm để kiểm thử BR14.',             '2026-11-01 08:00:00');
+SET IDENTITY_INSERT dbo.KhuyenMai OFF;
+
+-- ==============================================================================
+-- [PHẦN TV2 BỔ SUNG] 17 & 18. PHIẾU ĐỔI TRẢ & CHI TIẾT ĐỔI TRẢ (4 DÒNG — BFD 4.3, BR15)
+-- PDT-202611-001 (Completed, CoHoanKho=0) & PDT-202611-002 (Draft, CoHoanKho=1):
+-- Bảo toàn 100% cân bằng tồn kho dbo.LoThuoc TV1 & đủ cả 2 loại TraHang/DoiHang
+-- ==============================================================================
+SET IDENTITY_INSERT dbo.PhieuDoiTra ON;
+INSERT INTO dbo.PhieuDoiTra
+    (PhieuDoiTraId, MaPhieuDoiTra, HoaDonGocId, KhachHangId, NguoiLapId, NgayLap,
+     LoaiGiaoDich, LyDo, TongTienHoan, TrangThai, GhiChu, CreatedAt, UpdatedAt)
+VALUES
+    (1, N'PDT-202611-001', 15, NULL, 3, '2026-11-29 10:00:00', 1, N'Vỏ hộp móp nhẹ, khách trả 1 hộp trong vòng 2 ngày (không nhập lại kho bán)', 45000.00, 2, N'Hoàn tiền mặt trực tiếp cho khách vãng lai (CoHoanKho = 0)', '2026-11-29 10:00:00', '2026-11-29 10:00:00'),
+    (2, N'PDT-202611-002', 14,   12, 5, '2026-11-26 09:30:00', 2, N'Khách đề nghị đổi 2 hộp nguyên tem sang quy cách mới',                       136000.00, 1, N'Phiếu nháp chờ xác nhận (loại khỏi BC03/BC05)',              '2026-11-26 09:30:00', NULL);
+SET IDENTITY_INSERT dbo.PhieuDoiTra OFF;
+
+SET IDENTITY_INSERT dbo.ChiTietDoiTra ON;
+INSERT INTO dbo.ChiTietDoiTra
+    (ChiTietDoiTraId, PhieuDoiTraId, ThuocId, LoThuocId, SoLuongTra, DonGiaHoanLichSu, CoHoanKho)
+VALUES
+    (1, 1,  9, 18, 1, 45000.00, 0),
+    (2, 2, 13, 22, 2, 68000.00, 1);
+SET IDENTITY_INSERT dbo.ChiTietDoiTra OFF;
+
 COMMIT TRANSACTION;
 GO

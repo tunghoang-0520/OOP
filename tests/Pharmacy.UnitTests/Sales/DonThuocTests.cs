@@ -22,14 +22,14 @@ public sealed class DonThuocTests
         // Arrange — Ngày kê đơn: 01/11/2026 -> Hạn hợp lệ tối đa 5 ngày: 06/11/2026; từ 07/11/2026 (ngày thứ 6) bị chặn
         var issueDate = new DateTime(2026, 11, 1);
         var prescription = new DonThuoc(
-            maDonThuoc: "DT-UT15-001",
-            khachHangId: 2,
-            nguoiLapId: 3,
-            bacSiKeDon: "BS. Nguyễn Hùng Cường",
-            coSoYTe: "Bệnh viện Bạch Mai",
-            chanDoan: "Viêm phế quản cấp",
-            ngayKeDon: issueDate);
-        prescription.AddPrescribedDrug(thuocId: 8, soLuongKe: 2, lieuDung: "Uống 1 viên x 2 lần/ngày");
+            prescriptionCode: "DT-UT15-001",
+            customerId: 2,
+            createdByUserId: 3,
+            prescribingDoctor: "BS. Nguyễn Hùng Cường",
+            medicalFacility: "Bệnh viện Bạch Mai",
+            diagnosis: "Viêm phế quản cấp",
+            prescriptionDate: issueDate);
+        prescription.AddPrescribedDrug(drugId: 8, prescribedQuantity: 2, dosage: "Uống 1 viên x 2 lần/ngày");
 
         var dayBeforeIssue = new DateTime(2026, 10, 31);
         var dayZero = new DateTime(2026, 11, 1);
@@ -37,7 +37,7 @@ public sealed class DonThuocTests
         var daySixExpired = new DateTime(2026, 11, 7);    // Quá hạn (elapsedDays == 6 > 5)
 
         // Act & Assert
-        Assert.Equal(new DateTime(2026, 11, 6), prescription.NgayHetHanDon);
+        Assert.Equal(new DateTime(2026, 11, 6), prescription.ExpiryDate);
         Assert.False(prescription.IsValidForDispensing(dayBeforeIssue));
         Assert.True(prescription.IsValidForDispensing(dayZero));
 
@@ -59,15 +59,15 @@ public sealed class DonThuocTests
         var issueDate = new DateTime(2026, 11, 20);
         var dispenseDate = new DateTime(2026, 11, 22);
         var prescription = new DonThuoc(
-            maDonThuoc: "DT-UT16-001",
-            khachHangId: 6,
-            nguoiLapId: 3,
-            bacSiKeDon: "BS. Phạm Văn Khoa",
-            coSoYTe: "PK Đa khoa Medlatec",
-            chanDoan: "Viêm xoang cấp",
-            ngayKeDon: issueDate);
-        prescription.AddPrescribedDrug(thuocId: 8, soLuongKe: 2, lieuDung: "Uống 2 lần/ngày");
-        prescription.AddPrescribedDrug(thuocId: 14, soLuongKe: 3, lieuDung: "Uống buổi sáng");
+            prescriptionCode: "DT-UT16-001",
+            customerId: 6,
+            createdByUserId: 3,
+            prescribingDoctor: "BS. Phạm Văn Khoa",
+            medicalFacility: "PK Đa khoa Medlatec",
+            diagnosis: "Viêm xoang cấp",
+            prescriptionDate: issueDate);
+        prescription.AddPrescribedDrug(drugId: 8, prescribedQuantity: 2, dosage: "Uống 2 lần/ngày");
+        prescription.AddPrescribedDrug(drugId: 14, prescribedQuantity: 3, dosage: "Uống buổi sáng");
 
         // Act & Assert 1 — BVA mua đúng bằng số lượng kê (2 và 3) -> HỢP LỆ
         prescription.ValidateMatchesSaleItems(new Dictionary<int, int> { [8] = 2, [14] = 3 }, dispenseDate);
@@ -82,16 +82,16 @@ public sealed class DonThuocTests
 
         // Act & Assert 4 — Sau khi MarkFulfilled, cấm dùng lại đơn đã cấp phát -> InvalidStateTransitionException
         prescription.MarkFulfilled(dispenseDate);
-        Assert.Equal(PrescriptionStatus.Fulfilled, prescription.TrangThaiDon);
+        Assert.Equal(PrescriptionStatus.Fulfilled, prescription.PrescriptionStatus);
         Assert.Throws<InvalidStateTransitionException>(() =>
             prescription.ValidateMatchesSaleItems(new Dictionary<int, int> { [8] = 1 }, dispenseDate));
 
-        // Arrange & Act & Assert 5 — Bán thuốc IsPrescriptionOnly=true nhưng thiếu DonThuocId qua Facade -> chặn ngay trước khi mở Transaction!
+        // Arrange & Act & Assert 5 — Bán thuốc IsPrescriptionOnly=true nhưng thiếu PrescriptionId qua Facade -> chặn ngay trước khi mở Transaction!
         var inventoryServiceMock = new Mock<IInventoryService>(MockBehavior.Strict);
         var queryServiceMock = new Mock<IInventoryQueryService>();
         queryServiceMock
             .Setup(q => q.GetDrugInfo(8))
-            .Returns(new ThuocSummaryDto(8, "TH008", "Augmentin 1g (Rx)", 1, "Amoxicillin", "Hộp", 240_000m, 15, IsPrescriptionOnly: true, TongTonKhaDung: 20, IsActive: true));
+            .Returns(new ThuocSummaryDto(8, "TH008", "Augmentin 1g (Rx)", 1, "Amoxicillin", "Hộp", 240_000m, 15, IsPrescriptionOnly: true, TotalAvailableStock: 20, IsActive: true));
 
         var uowMock = new Mock<IUnitOfWork>(MockBehavior.Strict);
         var userContext = new CurrentUserContext();
@@ -100,18 +100,18 @@ public sealed class DonThuocTests
         var facade = new PharmacyCheckoutFacade(
             inventoryService: inventoryServiceMock.Object,
             inventoryQueryService: queryServiceMock.Object,
-            hoaDonRepo: Mock.Of<IHoaDonRepository>(),
-            donThuocRepo: Mock.Of<IDonThuocRepository>(),
-            khachHangRepo: Mock.Of<IKhachHangRepository>(),
+            invoiceRepo: Mock.Of<IHoaDonRepository>(),
+            prescriptionRepo: Mock.Of<IDonThuocRepository>(),
+            customerRepo: Mock.Of<IKhachHangRepository>(),
             discountStrategyResolver: new DiscountStrategyResolver([new NoDiscountStrategy()]),
             uow: uowMock.Object,
             eventBus: Mock.Of<IPharmacyEventBus>(),
             userContext: userContext);
 
         Assert.Throws<BusinessRuleException>(() => facade.CompleteSale(new CompleteSaleRequest(
-            MaHoaDon: "HD-UT16-MISSING-RX",
-            Items: [new SaleItemRequest(ThuocId: 8, Quantity: 1)],
-            DonThuocId: null,
+            InvoiceCode: "HD-UT16-MISSING-RX",
+            Items: [new SaleItemRequest(DrugId: 8, Quantity: 1)],
+            PrescriptionId: null,
             SaleDate: dispenseDate)));
 
         // Chắc chắn chưa hề mở transaction hay trừ kho TV1 khi thiếu đơn Rx

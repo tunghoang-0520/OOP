@@ -32,13 +32,13 @@ public sealed class ConsolidatedReportService
     public IReadOnlyList<RevenueReportRow> GetRevenueReport(
         DateTime fromDate,
         DateTime toDate,
-        int? nguoiLapId = null,
+        int? createdByUserId = null,
         bool? isPrescriptionOnly = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
         ValidateDateRange(fromDate, toDate);
 
-        return _reportRepo.GetRevenueReport(fromDate, toDate, nguoiLapId, isPrescriptionOnly);
+        return _reportRepo.GetRevenueReport(fromDate, toDate, createdByUserId, isPrescriptionOnly);
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public sealed class ConsolidatedReportService
     public IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        CustomerTier? hangThanhVien = null,
+        CustomerTier? memberTier = null,
         string? keyword = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
@@ -57,7 +57,7 @@ public sealed class ConsolidatedReportService
             ValidateDateRange(fromDate.Value, toDate.Value);
         }
 
-        return _reportRepo.GetCustomerPrescriptionReport(fromDate, toDate, hangThanhVien, keyword);
+        return _reportRepo.GetCustomerPrescriptionReport(fromDate, toDate, memberTier, keyword);
     }
 
     /// <summary>
@@ -82,29 +82,32 @@ public sealed class ConsolidatedReportService
         var headers = new[]
         {
             "Ngày", "Mã NV", "Nhân viên", "Phân loại", "Số HĐ",
-            "Tạm tính (VNĐ)", "Giảm giá (VNĐ)", "Doanh thu thực (VNĐ)", "Giá vốn COGS (VNĐ)", "Lợi nhuận gộp (VNĐ)"
+            "Tạm tính (VNĐ)", "Giảm giá (VNĐ)", "Tiền hoàn đổi trả (VNĐ)",
+            "Doanh thu thuần sau đổi trả (VNĐ)", "Giá vốn COGS (VNĐ)", "Lợi nhuận gộp (VNĐ)"
         };
 
         var tableRows = rows.Select(r => (IReadOnlyList<string>)new[]
         {
-            r.Ngay.ToString("dd/MM/yyyy"),
-            r.MaNguoiDung,
-            r.TenNhanVien,
+            r.Date.ToString("dd/MM/yyyy"),
+            r.UserCode,
+            r.StaffName,
             r.IsPrescriptionSale ? "Rx (Kê đơn)" : "OTC (Không kê đơn)",
-            r.SoHoaDon.ToString("#,##0"),
-            r.TongTamTinh.ToString("#,##0"),
-            r.TongGiamGia.ToString("#,##0"),
-            r.DoanhThuThuc.ToString("#,##0"),
-            r.TongGiaVon.ToString("#,##0"),
-            r.LoiNhuanGop.ToString("#,##0")
+            r.InvoiceCount.ToString("#,##0"),
+            r.TotalSubtotal.ToString("#,##0"),
+            r.TotalDiscount.ToString("#,##0"),
+            r.TotalReturnRefund.ToString("#,##0"),
+            r.NetRevenue.ToString("#,##0"),
+            r.TotalCogs.ToString("#,##0"),
+            r.GrossProfit.ToString("#,##0")
         }).ToList();
 
         var totals = new Dictionary<string, string>
         {
-            ["Tổng số hóa đơn hoàn tất"] = rows.Sum(r => r.SoHoaDon).ToString("#,##0"),
-            ["Tổng doanh thu thực"] = $"{rows.Sum(r => r.DoanhThuThuc):#,##0} VNĐ",
-            ["Tổng giá vốn COGS"] = $"{rows.Sum(r => r.TongGiaVon):#,##0} VNĐ",
-            ["Tổng lợi nhuận gộp"] = $"{rows.Sum(r => r.LoiNhuanGop):#,##0} VNĐ"
+            ["Tổng số hóa đơn hoàn tất"] = rows.Sum(r => r.InvoiceCount).ToString("#,##0"),
+            ["Tổng tiền hoàn đổi trả (BR15)"] = $"{rows.Sum(r => r.TotalReturnRefund):#,##0} VNĐ",
+            ["Tổng doanh thu thuần sau đổi trả"] = $"{rows.Sum(r => r.NetRevenue):#,##0} VNĐ",
+            ["Tổng giá vốn COGS"] = $"{rows.Sum(r => r.TotalCogs):#,##0} VNĐ",
+            ["Tổng lợi nhuận gộp"] = $"{rows.Sum(r => r.GrossProfit):#,##0} VNĐ"
         };
 
         return new ReportExportRequest(
@@ -133,18 +136,18 @@ public sealed class ConsolidatedReportService
 
         var tableRows = rows.Select(r => (IReadOnlyList<string>)new[]
         {
-            r.MaKhachHang,
-            r.HoTen,
-            r.SoDienThoai ?? string.Empty,
-            r.HangThanhVien.ToString(),
-            r.DiemTichLuy.ToString("#,##0"),
-            r.TienSuDiUng ?? "Không",
-            r.SoDonRxTong.ToString("#,##0"),
-            r.SoDonRxDaCapPhat.ToString("#,##0"),
-            r.SoDonRxChoCapPhat.ToString("#,##0"),
-            r.SoDonRxHetHan.ToString("#,##0"),
-            r.SoHoaDonHoanTat.ToString("#,##0"),
-            r.TongChiTieu.ToString("#,##0")
+            r.CustomerCode,
+            r.FullName,
+            r.PhoneNumber ?? string.Empty,
+            r.MemberTier.ToString(),
+            r.LoyaltyPoints.ToString("#,##0"),
+            r.AllergyHistory ?? "Không",
+            r.TotalPrescriptions.ToString("#,##0"),
+            r.FulfilledPrescriptions.ToString("#,##0"),
+            r.PendingPrescriptions.ToString("#,##0"),
+            r.ExpiredPrescriptions.ToString("#,##0"),
+            r.CompletedInvoices.ToString("#,##0"),
+            r.TotalSpent.ToString("#,##0")
         }).ToList();
 
         string periodText = fromDate.HasValue && toDate.HasValue
@@ -154,8 +157,8 @@ public sealed class ConsolidatedReportService
         var totals = new Dictionary<string, string>
         {
             ["Tổng số khách hàng"] = rows.Count.ToString("#,##0"),
-            ["Tổng đơn thuốc Rx"] = rows.Sum(r => r.SoDonRxTong).ToString("#,##0"),
-            ["Tổng chi tiêu hoàn tất"] = $"{rows.Sum(r => r.TongChiTieu):#,##0} VNĐ"
+            ["Tổng đơn thuốc Rx"] = rows.Sum(r => r.TotalPrescriptions).ToString("#,##0"),
+            ["Tổng chi tiêu hoàn tất"] = $"{rows.Sum(r => r.TotalSpent):#,##0} VNĐ"
         };
 
         return new ReportExportRequest(
@@ -180,30 +183,31 @@ public sealed class ConsolidatedReportService
             "Giá vốn COGS (VNĐ)", "SL Xuất hủy", "Thiệt hại hủy (VNĐ)", "Tồn hiện tại"
         };
 
-        var tableRows = summary.ChiTietTheoThuoc.Select(r => (IReadOnlyList<string>)new[]
+        var tableRows = summary.DrugDetails.Select(r => (IReadOnlyList<string>)new[]
         {
-            r.MaThuoc,
-            r.TenThuoc,
-            r.DonViTinh,
+            r.DrugCode,
+            r.DrugName,
+            r.Unit,
             r.IsPrescriptionOnly ? "Rx" : "OTC",
-            r.TongSoLuongNhap.ToString("#,##0"),
-            r.TongGiaTriNhap.ToString("#,##0"),
-            r.TongSoLuongBan.ToString("#,##0"),
-            r.TongTienBanTruocGiam.ToString("#,##0"),
-            r.TongGiaVonBan.ToString("#,##0"),
-            r.TongSoLuongXuatHuy.ToString("#,##0"),
-            r.TongThietHaiXuatHuy.ToString("#,##0"),
-            r.TonKhoHienTai.ToString("#,##0")
+            r.TotalImportedQuantity.ToString("#,##0"),
+            r.TotalImportValue.ToString("#,##0"),
+            r.TotalSoldQuantity.ToString("#,##0"),
+            r.TotalGrossSales.ToString("#,##0"),
+            r.TotalSalesCogs.ToString("#,##0"),
+            r.TotalDisposedQuantity.ToString("#,##0"),
+            r.TotalDisposalLoss.ToString("#,##0"),
+            r.CurrentStockQuantity.ToString("#,##0")
         }).ToList();
 
         var totals = new Dictionary<string, string>
         {
-            ["Số hóa đơn hoàn tất / Đã hủy"] = $"{summary.SoHoaDonHoanTat:#,##0} / {summary.SoHoaDonBiHuy:#,##0}",
-            ["Tổng giá trị nhập kho (TV1)"] = $"{summary.TongGiaTriNhapKho:#,##0} VNĐ",
-            ["Doanh thu thực (Completed)"] = $"{summary.DoanhThuThuc:#,##0} VNĐ",
-            ["Tổng giá vốn COGS"] = $"{summary.TongGiaVonCogs:#,##0} VNĐ",
-            ["Thiệt hại xuất hủy (Approved TV1)"] = $"{summary.TongThietHaiXuatHuy:#,##0} VNĐ",
-            ["Lợi nhuận gộp liên phân hệ"] = $"{summary.LoiNhuanGop:#,##0} VNĐ ({summary.TySuatLoiNhuanPhanTram:0.##}%)"
+            ["Số hóa đơn hoàn tất / Đã hủy"] = $"{summary.CompletedInvoiceCount:#,##0} / {summary.CancelledInvoiceCount:#,##0}",
+            ["Tổng giá trị nhập kho (TV1)"] = $"{summary.TotalImportValue:#,##0} VNĐ",
+            ["Tiền hoàn đổi trả (Completed — BR15)"] = $"{summary.TotalReturnRefund:#,##0} VNĐ",
+            ["Doanh thu thuần sau đổi trả"] = $"{summary.NetRevenue:#,##0} VNĐ",
+            ["Tổng giá vốn COGS thuần"] = $"{summary.TotalCogs:#,##0} VNĐ",
+            ["Thiệt hại xuất hủy (Approved TV1)"] = $"{summary.TotalDisposalLoss:#,##0} VNĐ",
+            ["Lợi nhuận gộp liên phân hệ"] = $"{summary.GrossProfit:#,##0} VNĐ ({summary.GrossProfitMarginPercent:0.##}%)"
         };
 
         return new ReportExportRequest(

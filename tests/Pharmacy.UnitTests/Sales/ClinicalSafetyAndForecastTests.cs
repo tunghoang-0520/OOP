@@ -25,17 +25,17 @@ public sealed class ClinicalSafetyAndForecastTests
     {
         // Arrange
         var penicillinCustomer = new KhachHang(
-            maKhachHang: "KH003",
-            hoTen: "Lê Minh Cường",
-            tienSuDiUng: "Penicillin",
-            diemTichLuy: 60,
+            customerCode: "KH003",
+            fullName: "Lê Minh Cường",
+            allergyHistory: "Penicillin",
+            loyaltyPoints: 60,
             id: 3);
 
         var aspirinCustomer = new KhachHang(
-            maKhachHang: "KH-NSAID",
-            hoTen: "Nguyễn Thị Lan",
-            tienSuDiUng: "Aspirin",
-            diemTichLuy: 120,
+            customerCode: "KH-NSAID",
+            fullName: "Nguyễn Thị Lan",
+            allergyHistory: "Aspirin",
+            loyaltyPoints: 120,
             id: 9);
 
         // Act & Assert 1 — Dị ứng chéo họ Beta-lactam: Penicillin chặn Amoxicillin & Augmentin
@@ -46,8 +46,8 @@ public sealed class ClinicalSafetyAndForecastTests
 
         AllergyConflictException ex = Assert.Throws<AllergyConflictException>(() =>
             penicillinCustomer.EnsureNoAllergyConflict("Amoxicillin 500mg"));
-        Assert.Equal(3, ex.KhachHangId);
-        Assert.Equal("Amoxicillin 500mg", ex.HoatChat);
+        Assert.Equal(3, ex.CustomerId);
+        Assert.Equal("Amoxicillin 500mg", ex.ActiveIngredient);
 
         // Act & Assert 2 — Dị ứng chéo họ NSAID: Aspirin chặn Ibuprofen & Diclofenac, cho phép Diosmectite
         Assert.True(aspirinCustomer.HasAllergyConflict("Ibuprofen 400mg"));
@@ -60,9 +60,9 @@ public sealed class ClinicalSafetyAndForecastTests
     {
         // Arrange
         var customer = new KhachHang(
-            maKhachHang: "KH003",
-            hoTen: "Lê Minh Cường",
-            tienSuDiUng: "Penicillin",
+            customerCode: "KH003",
+            fullName: "Lê Minh Cường",
+            allergyHistory: "Penicillin",
             id: 3);
 
         var panadol = CreateDrug(1, "TH001", "Panadol Extra", "Paracetamol 500mg, Caffeine 65mg", false);
@@ -76,16 +76,16 @@ public sealed class ClinicalSafetyAndForecastTests
         inventoryQueryMock.Setup(s => s.GetDrugInfo(4)).Returns(amoxicillin);
         inventoryQueryMock.Setup(s => s.GetDrugInfo(10)).Returns(smecta);
 
-        var khachHangRepoMock = new Mock<IKhachHangRepository>(MockBehavior.Strict);
-        khachHangRepoMock.Setup(r => r.GetById(3, null)).Returns(customer);
+        var customerRepoMock = new Mock<IKhachHangRepository>(MockBehavior.Strict);
+        customerRepoMock.Setup(r => r.GetById(3, null)).Returns(customer);
 
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(3, "duocsi01", "Dược sĩ An", UserRole.Pharmacist);
 
-        var advisor = new ClinicalSafetyAdvisor(inventoryQueryMock.Object, khachHangRepoMock.Object, userContext);
+        var advisor = new ClinicalSafetyAdvisor(inventoryQueryMock.Object, customerRepoMock.Object, userContext);
 
         // Act 1 — Giỏ hàng kích hoạt đồng thời cả 3 nhóm cảnh báo: Dị ứng chéo + Trùng Paracetamol + Tương tác Smecta↔Amoxicillin
-        ClinicalSafetyReport riskyReport = advisor.EvaluateCart([1, 2, 4, 10], khachHangId: 3);
+        ClinicalSafetyReport riskyReport = advisor.EvaluateCart([1, 2, 4, 10], customerId: 3);
 
         // Assert 1 — Thứ tự giảm dần theo Severity: Critical trước Warning
         Assert.True(riskyReport.HasCritical);
@@ -101,7 +101,7 @@ public sealed class ClinicalSafetyAndForecastTests
             && w.Detail.Contains("Amoxicillin", StringComparison.OrdinalIgnoreCase));
 
         // Act & Assert 2 — Giỏ an toàn (Panadol + Smecta, khách lẻ) trả về 0 cảnh báo
-        ClinicalSafetyReport safeReport = advisor.EvaluateCart([1, 10], khachHangId: null);
+        ClinicalSafetyReport safeReport = advisor.EvaluateCart([1, 10], customerId: null);
         Assert.False(safeReport.HasWarnings);
         Assert.False(safeReport.HasCritical);
         Assert.Empty(safeReport.Warnings);
@@ -151,7 +151,7 @@ public sealed class ClinicalSafetyAndForecastTests
             CreateDrug(3, "TH003", "Berocca", "Vitamin B, C", false, minStock: 10, availableStock: 100)
         };
 
-        var bc05Rows = new List<ConsolidatedInventoryProfitRow>
+        var consolidatedRows = new List<ConsolidatedInventoryProfitRow>
         {
             // TH001: Tồn 15 <= Min 20, bán 60/30n = 2.00/ngày, DoS = 7.5 ngày, đề xuất = max(40, 60) - 15 = 45 -> Urgent
             new(1, "TH001", "Panadol Extra", "Hộp", false, 100, 1_500_000m, 60, 1_500_000m, 900_000m, 0, 0m, 15),
@@ -161,23 +161,23 @@ public sealed class ClinicalSafetyAndForecastTests
             new(3, "TH003", "Berocca", "Tuýp", false, 160, 3_200_000m, 60, 3_600_000m, 1_200_000m, 0, 0m, 100)
         };
 
-        var bc05Summary = new ConsolidatedProfitSummaryDto(
+        var consolidatedSummary = new ConsolidatedProfitSummaryDto(
             FromDate: fromDate,
             ToDate: toDate,
-            SoHoaDonHoanTat: 12,
-            SoHoaDonBiHuy: 0,
-            TongTamTinh: 6_900_000m,
-            TongGiamGia: 0m,
-            DoanhThuThuc: 6_900_000m,
-            TongGiaVonCogs: 3_060_000m,
-            TongThietHaiXuatHuy: 0m,
-            TongGiaTriNhapKho: 6_300_000m,
-            LoiNhuanGop: 3_840_000m,
-            TySuatLoiNhuanPhanTram: 55.65m,
-            ChiTietTheoThuoc: bc05Rows);
+            CompletedInvoiceCount: 12,
+            CancelledInvoiceCount: 0,
+            TotalSubtotal: 6_900_000m,
+            TotalDiscount: 0m,
+            NetRevenue: 6_900_000m,
+            TotalCogs: 3_060_000m,
+            TotalDisposalLoss: 0m,
+            TotalImportValue: 6_300_000m,
+            GrossProfit: 3_840_000m,
+            GrossProfitMarginPercent: 55.65m,
+            DrugDetails: consolidatedRows);
 
         var reportRepoMock = new Mock<IConsolidatedReportRepository>(MockBehavior.Strict);
-        reportRepoMock.Setup(r => r.GetConsolidatedProfitReport(fromDate, toDate, null)).Returns(bc05Summary);
+        reportRepoMock.Setup(r => r.GetConsolidatedProfitReport(fromDate, toDate, null)).Returns(consolidatedSummary);
 
         var inventoryQueryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
         inventoryQueryMock.Setup(s => s.SearchAvailableDrugs(null, null, null)).Returns(activeDrugs);
@@ -202,20 +202,20 @@ public sealed class ClinicalSafetyAndForecastTests
         Assert.Equal(3, result.Suggestions.Count);
 
         DrugReorderSuggestion urgent = result.Suggestions[0];
-        Assert.Equal("TH001", urgent.MaThuoc);
+        Assert.Equal("TH001", urgent.DrugCode);
         Assert.Equal(ReorderPriority.Urgent, urgent.Priority);
         Assert.Equal(2.00m, urgent.AvgDailySales);
         Assert.Equal(7.5m, urgent.DaysOfSupply);
         Assert.Equal(45, urgent.SuggestedReorderQty);
 
         DrugReorderSuggestion soon = result.Suggestions[1];
-        Assert.Equal("TH002", soon.MaThuoc);
+        Assert.Equal("TH002", soon.DrugCode);
         Assert.Equal(ReorderPriority.ReorderSoon, soon.Priority);
         Assert.Equal(20.0m, soon.DaysOfSupply);
         Assert.Equal(20, soon.SuggestedReorderQty);
 
         DrugReorderSuggestion stable = result.Suggestions[2];
-        Assert.Equal("TH003", stable.MaThuoc);
+        Assert.Equal("TH003", stable.DrugCode);
         Assert.Equal(ReorderPriority.Stable, stable.Priority);
         Assert.Equal(50.0m, stable.DaysOfSupply);
         Assert.Equal(0, stable.SuggestedReorderQty);
@@ -247,24 +247,24 @@ public sealed class ClinicalSafetyAndForecastTests
         int availableStock = 50)
     {
         return new ThuocSummaryDto(
-            ThuocId: id,
-            MaThuoc: code,
-            TenThuoc: name,
-            NhomThuocId: 1,
-            HoatChat: activeIngredient,
-            DonViTinh: "Hộp",
-            GiaBanNiemYet: 25_000m,
-            DinhMucTonToiThieu: minStock,
+            DrugId: id,
+            DrugCode: code,
+            DrugName: name,
+            DrugGroupId: 1,
+            ActiveIngredient: activeIngredient,
+            Unit: "Hộp",
+            ListPrice: 25_000m,
+            MinimumStockLevel: minStock,
             IsPrescriptionOnly: isRx,
-            TongTonKhaDung: availableStock,
+            TotalAvailableStock: availableStock,
             IsActive: true);
     }
 
     private static HoaDon CreateDraftInvoice(string code, decimal subtotal)
     {
         var saleDate = new DateTime(2026, 11, 25, 10, 0, 0);
-        var invoice = new HoaDon(code, saleDate, nguoiLapId: 3);
-        invoice.AddLineItem(thuocId: 1, loThuocId: 1, soLuong: 1, donGiaBanLichSu: subtotal, donGiaVonLichSu: 0m, now: saleDate);
+        var invoice = new HoaDon(code, saleDate, createdByUserId: 3);
+        invoice.AddLineItem(drugId: 1, batchId: 1, quantity: 1, historicalUnitPrice: subtotal, historicalCostPrice: 0m, now: saleDate);
         return invoice;
     }
 }

@@ -20,7 +20,7 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
         _connectionFactory = connectionFactory;
     }
 
-    public NguoiDung? GetById(int nguoiDungId, IUnitOfWork? uow = null)
+    public NguoiDung? GetById(int userId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -32,14 +32,14 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiDungId", SqlDbType.Int, nguoiDungId);
+            SqlRepositoryHelper.AddParam(cmd, "@NguoiDungId", SqlDbType.Int, userId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
         });
     }
 
-    public NguoiDung? GetByUsername(string tenDangNhap, IUnitOfWork? uow = null)
+    public NguoiDung? GetByUsername(string username, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -51,14 +51,14 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@TenDangNhap", SqlDbType.NVarChar, tenDangNhap.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@TenDangNhap", SqlDbType.NVarChar, username.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
         });
     }
 
-    public NguoiDung? GetByCode(string maNguoiDung, IUnitOfWork? uow = null)
+    public NguoiDung? GetByCode(string userCode, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -70,7 +70,7 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNguoiDung", SqlDbType.NVarChar, maNguoiDung.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@MaNguoiDung", SqlDbType.NVarChar, userCode.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -79,7 +79,7 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
 
     public IReadOnlyList<NguoiDung> Search(
         string? keyword = null,
-        UserRole? vaiTro = null,
+        UserRole? role = null,
         bool? isActive = null,
         IUnitOfWork? uow = null)
     {
@@ -103,7 +103,7 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
             string? pattern = normalizedKeyword is null ? null : $"%{normalizedKeyword}%";
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, vaiTro.HasValue ? (byte)vaiTro.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, role.HasValue ? (byte)role.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, isActive);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
@@ -134,14 +134,14 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNguoiDung", SqlDbType.NVarChar, user.MaNguoiDung);
-            SqlRepositoryHelper.AddParam(cmd, "@TenDangNhap", SqlDbType.NVarChar, user.TenDangNhap);
-            SqlRepositoryHelper.AddParam(cmd, "@MatKhauHash", SqlDbType.NVarChar, user.MatKhauHash);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, user.HoTen);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, user.SoDienThoai);
+            SqlRepositoryHelper.AddParam(cmd, "@MaNguoiDung", SqlDbType.NVarChar, user.UserCode);
+            SqlRepositoryHelper.AddParam(cmd, "@TenDangNhap", SqlDbType.NVarChar, user.Username);
+            SqlRepositoryHelper.AddParam(cmd, "@MatKhauHash", SqlDbType.NVarChar, user.PasswordHash);
+            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, user.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, user.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, user.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, user.DiaChi);
-            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, (byte)user.VaiTro);
+            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, user.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, (byte)user.Role);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, user.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, user.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, user.UpdatedAt);
@@ -173,12 +173,12 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@NguoiDungId", SqlDbType.Int, user.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@MatKhauHash", SqlDbType.NVarChar, user.MatKhauHash);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, user.HoTen);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, user.SoDienThoai);
+            SqlRepositoryHelper.AddParam(cmd, "@MatKhauHash", SqlDbType.NVarChar, user.PasswordHash);
+            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, user.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, user.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, user.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, user.DiaChi);
-            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, (byte)user.VaiTro);
+            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, user.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, (byte)user.Role);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, user.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, user.UpdatedAt ?? DateTime.Now);
 
@@ -189,14 +189,14 @@ public sealed class SqlNguoiDungRepository : INguoiDungRepository
     private static NguoiDung Map(SqlDataReader reader)
     {
         return new NguoiDung(
-            maNguoiDung: reader.GetString(1),
-            tenDangNhap: reader.GetString(2),
-            matKhauHash: reader.GetString(3),
-            hoTen: reader.GetString(4),
-            vaiTro: (UserRole)reader.GetByte(8),
-            soDienThoai: reader.IsDBNull(5) ? null : reader.GetString(5),
+            userCode: reader.GetString(1),
+            username: reader.GetString(2),
+            passwordHash: reader.GetString(3),
+            fullName: reader.GetString(4),
+            role: (UserRole)reader.GetByte(8),
+            phoneNumber: reader.IsDBNull(5) ? null : reader.GetString(5),
             email: reader.IsDBNull(6) ? null : reader.GetString(6),
-            diaChi: reader.IsDBNull(7) ? null : reader.GetString(7),
+            address: reader.IsDBNull(7) ? null : reader.GetString(7),
             isActive: reader.GetBoolean(9),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(10),

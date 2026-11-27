@@ -22,6 +22,7 @@ public class frm000_MainShell : Form
         new("frm_dm_Thuoc", "Danh mục Thuốc", "CAT", UserRole.Admin, UserRole.WarehouseManager, UserRole.Pharmacist),
         new("frm_dm_NhaCungCap", "Danh mục Nhà cung cấp", "CAT", UserRole.Admin, UserRole.WarehouseManager),
         new("frm_dm_KhachHang", "Danh mục Khách hàng", "CAT", UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager),
+        new("frm_dm_KhuyenMai", "Danh mục Khuyến mãi", "CAT", UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager),
 
         // 3. Quản lý kho thuốc (BFD.pdf)
         new("frm_nv_PhieuNhapKho", "Quản lý Nhập kho", "INV", UserRole.Admin, UserRole.WarehouseManager),
@@ -32,6 +33,7 @@ public class frm000_MainShell : Form
         // 4. Quản lý bán thuốc (BFD.pdf)
         new("frm_nv_DonThuocRx", "Quản lý Đơn thuốc Rx", "SAL", UserRole.Admin, UserRole.Pharmacist),
         new("frm_nv_BanThuocHoaDon", "Lập Hóa đơn & Thanh toán", "SAL", UserRole.Admin, UserRole.Pharmacist),
+        new("frm_nv_DoiTraThuoc", "Quản lý Đổi trả", "SAL", UserRole.Admin, UserRole.Pharmacist),
 
         // 5. Báo cáo thống kê (BFD.pdf)
         new("frm_bc_DoanhThuLoiNhuan", "BC Doanh thu & Lợi nhuận", "RPT", UserRole.Admin, UserRole.Pharmacist),
@@ -464,7 +466,7 @@ public class frm000_MainShell : Form
 
     private void OnAlertsChanged(IReadOnlyList<InventoryAlertItem> _)
     {
-        if (IsDisposed)
+        if (IsDisposed || !IsHandleCreated)
         {
             return;
         }
@@ -534,11 +536,8 @@ public class frm000_MainShell : Form
         _lblTimeStatus.Text = UIFormatHelper.FormatDateTime(DateTime.Now);
     }
 
-    protected override void OnFormClosing(FormClosingEventArgs e)
+    private void DetachObserversAndChild()
     {
-        _clockTimer.Stop();
-        _clockTimer.Dispose();
-
         if (_lowStockObserver is not null)
         {
             _lowStockObserver.AlertsChanged -= OnAlertsChanged;
@@ -553,12 +552,33 @@ public class frm000_MainShell : Form
 
         if (_activeChildForm is not null)
         {
-            _activeChildForm.Close();
-            _activeChildForm.Dispose();
+            if (!_activeChildForm.IsDisposed)
+            {
+                _activeChildForm.Close();
+                _activeChildForm.Dispose();
+            }
+
             _activeChildForm = null;
         }
+    }
 
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        _clockTimer.Stop();
+        DetachObserversAndChild();
         base.OnFormClosing(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _clockTimer.Stop();
+            _clockTimer.Dispose();
+            DetachObserversAndChild();
+        }
+
+        base.Dispose(disposing);
     }
 
     private sealed class GuestUserContext : ICurrentUserContext

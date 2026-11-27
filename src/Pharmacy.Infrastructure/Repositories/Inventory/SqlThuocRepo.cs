@@ -40,14 +40,14 @@ public sealed class SqlThuocRepo : IThuocRepo
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                results.Add(MapNhomThuoc(reader));
+                results.Add(MapDrugGroup(reader));
             }
 
             return (IReadOnlyList<NhomThuoc>)results;
         });
     }
 
-    public NhomThuoc? GetGroupById(int nhomThuocId, IUnitOfWork? uow = null)
+    public NhomThuoc? GetGroupById(int drugGroupId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -58,16 +58,16 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, nhomThuocId);
+            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroupId);
 
             using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapNhomThuoc(reader) : null;
+            return reader.Read() ? MapDrugGroup(reader) : null;
         });
     }
 
-    public int AddGroup(NhomThuoc nhomThuoc, IUnitOfWork? uow = null)
+    public int AddGroup(NhomThuoc drugGroup, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(nhomThuoc);
+        ArgumentNullException.ThrowIfNull(drugGroup);
 
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -78,22 +78,22 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNhom", SqlDbType.NVarChar, nhomThuoc.MaNhom);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNhom", SqlDbType.NVarChar, nhomThuoc.TenNhom);
-            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, nhomThuoc.MoTa);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, nhomThuoc.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, nhomThuoc.CreatedAt);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, nhomThuoc.UpdatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@MaNhom", SqlDbType.NVarChar, drugGroup.GroupCode);
+            SqlRepositoryHelper.AddParam(cmd, "@TenNhom", SqlDbType.NVarChar, drugGroup.GroupName);
+            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, drugGroup.Description);
+            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drugGroup.IsActive);
+            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, drugGroup.CreatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drugGroup.UpdatedAt);
 
             int newId = (int)cmd.ExecuteScalar()!;
-            nhomThuoc.SetId(newId);
+            drugGroup.SetId(newId);
             return newId;
         });
     }
 
-    public void UpdateGroup(NhomThuoc nhomThuoc, IUnitOfWork? uow = null)
+    public void UpdateGroup(NhomThuoc drugGroup, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(nhomThuoc);
+        ArgumentNullException.ThrowIfNull(drugGroup);
 
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -107,16 +107,16 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, nhomThuoc.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNhom", SqlDbType.NVarChar, nhomThuoc.TenNhom);
-            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, nhomThuoc.MoTa);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, nhomThuoc.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, nhomThuoc.UpdatedAt ?? DateTime.Now);
+            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroup.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@TenNhom", SqlDbType.NVarChar, drugGroup.GroupName);
+            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, drugGroup.Description);
+            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drugGroup.IsActive);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drugGroup.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
         });
     }
 
-    public Thuoc? GetById(int thuocId, IUnitOfWork? uow = null)
+    public Thuoc? GetById(int drugId, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -128,14 +128,14 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, thuocId);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
 
             using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapThuoc(reader) : null;
+            return reader.Read() ? MapDrug(reader) : null;
         });
     }
 
-    public Thuoc? GetByCode(string maThuoc, IUnitOfWork? uow = null)
+    public Thuoc? GetByCode(string drugCode, IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -147,14 +147,14 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaThuoc", SqlDbType.NVarChar, maThuoc.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@MaThuoc", SqlDbType.NVarChar, drugCode.Trim());
 
             using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapThuoc(reader) : null;
+            return reader.Read() ? MapDrug(reader) : null;
         });
     }
 
-    public ThuocSummaryDto? GetSummaryById(int thuocId, DateTime? asOfDate = null, IUnitOfWork? uow = null)
+    public ThuocSummaryDto? GetSummaryById(int drugId, DateTime? asOfDate = null, IUnitOfWork? uow = null)
     {
         DateTime effectiveDate = (asOfDate ?? DateTime.Today).Date;
 
@@ -174,17 +174,17 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, thuocId);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
             SqlRepositoryHelper.AddParam(cmd, "@AsOfDate", SqlDbType.Date, effectiveDate);
 
             using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapThuocSummary(reader) : null;
+            return reader.Read() ? MapDrugSummary(reader) : null;
         });
     }
 
     public IReadOnlyList<ThuocSummaryDto> Search(
         string? keyword = null,
-        int? nhomThuocId = null,
+        int? drugGroupId = null,
         bool? isPrescriptionOnly = null,
         bool onlyBelowMinimum = false,
         bool includeInactive = false,
@@ -219,7 +219,7 @@ public sealed class SqlThuocRepo : IThuocRepo
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@AsOfDate", SqlDbType.Date, effectiveDate);
             SqlRepositoryHelper.AddParam(cmd, "@IncludeInactive", SqlDbType.Bit, includeInactive);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, nhomThuocId);
+            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroupId);
             SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, isPrescriptionOnly);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@OnlyBelowMinimum", SqlDbType.Bit, onlyBelowMinimum);
@@ -228,16 +228,16 @@ public sealed class SqlThuocRepo : IThuocRepo
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                results.Add(MapThuocSummary(reader));
+                results.Add(MapDrugSummary(reader));
             }
 
             return (IReadOnlyList<ThuocSummaryDto>)results;
         });
     }
 
-    public int Add(Thuoc thuoc, IUnitOfWork? uow = null)
+    public int Add(Thuoc drug, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(thuoc);
+        ArgumentNullException.ThrowIfNull(drug);
 
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -252,27 +252,27 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaThuoc", SqlDbType.NVarChar, thuoc.MaThuoc);
-            SqlRepositoryHelper.AddParam(cmd, "@TenThuoc", SqlDbType.NVarChar, thuoc.TenThuoc);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, thuoc.NhomThuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@HoatChat", SqlDbType.NVarChar, thuoc.HoatChat);
-            SqlRepositoryHelper.AddParam(cmd, "@DonViTinh", SqlDbType.NVarChar, thuoc.DonViTinh);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaBanNiemYet", thuoc.GiaBanNiemYet);
-            SqlRepositoryHelper.AddParam(cmd, "@DinhMucTonToiThieu", SqlDbType.Int, thuoc.DinhMucTonToiThieu);
-            SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, thuoc.IsPrescriptionOnly);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, thuoc.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, thuoc.CreatedAt);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, thuoc.UpdatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@MaThuoc", SqlDbType.NVarChar, drug.DrugCode);
+            SqlRepositoryHelper.AddParam(cmd, "@TenThuoc", SqlDbType.NVarChar, drug.DrugName);
+            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drug.DrugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@HoatChat", SqlDbType.NVarChar, drug.ActiveIngredient);
+            SqlRepositoryHelper.AddParam(cmd, "@DonViTinh", SqlDbType.NVarChar, drug.Unit);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaBanNiemYet", drug.ListPrice);
+            SqlRepositoryHelper.AddParam(cmd, "@DinhMucTonToiThieu", SqlDbType.Int, drug.MinimumStockLevel);
+            SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, drug.IsPrescriptionOnly);
+            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
+            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, drug.CreatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drug.UpdatedAt);
 
             int newId = (int)cmd.ExecuteScalar()!;
-            thuoc.SetId(newId);
+            drug.SetId(newId);
             return newId;
         });
     }
 
-    public void Update(Thuoc thuoc, IUnitOfWork? uow = null)
+    public void Update(Thuoc drug, IUnitOfWork? uow = null)
     {
-        ArgumentNullException.ThrowIfNull(thuoc);
+        ArgumentNullException.ThrowIfNull(drug);
 
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -291,42 +291,42 @@ public sealed class SqlThuocRepo : IThuocRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, thuoc.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TenThuoc", SqlDbType.NVarChar, thuoc.TenThuoc);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, thuoc.NhomThuocId);
-            SqlRepositoryHelper.AddParam(cmd, "@HoatChat", SqlDbType.NVarChar, thuoc.HoatChat);
-            SqlRepositoryHelper.AddParam(cmd, "@DonViTinh", SqlDbType.NVarChar, thuoc.DonViTinh);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaBanNiemYet", thuoc.GiaBanNiemYet);
-            SqlRepositoryHelper.AddParam(cmd, "@DinhMucTonToiThieu", SqlDbType.Int, thuoc.DinhMucTonToiThieu);
-            SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, thuoc.IsPrescriptionOnly);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, thuoc.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, thuoc.UpdatedAt ?? DateTime.Now);
+            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drug.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@TenThuoc", SqlDbType.NVarChar, drug.DrugName);
+            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drug.DrugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@HoatChat", SqlDbType.NVarChar, drug.ActiveIngredient);
+            SqlRepositoryHelper.AddParam(cmd, "@DonViTinh", SqlDbType.NVarChar, drug.Unit);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaBanNiemYet", drug.ListPrice);
+            SqlRepositoryHelper.AddParam(cmd, "@DinhMucTonToiThieu", SqlDbType.Int, drug.MinimumStockLevel);
+            SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, drug.IsPrescriptionOnly);
+            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drug.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
         });
     }
 
-    private static NhomThuoc MapNhomThuoc(SqlDataReader reader)
+    private static NhomThuoc MapDrugGroup(SqlDataReader reader)
     {
         return new NhomThuoc(
-            maNhom: reader.GetString(reader.GetOrdinal("MaNhom")),
-            tenNhom: reader.GetString(reader.GetOrdinal("TenNhom")),
-            moTa: reader.IsDBNull(reader.GetOrdinal("MoTa")) ? null : reader.GetString(reader.GetOrdinal("MoTa")),
+            groupCode: reader.GetString(reader.GetOrdinal("MaNhom")),
+            groupName: reader.GetString(reader.GetOrdinal("TenNhom")),
+            description: reader.IsDBNull(reader.GetOrdinal("MoTa")) ? null : reader.GetString(reader.GetOrdinal("MoTa")),
             isActive: reader.GetBoolean(reader.GetOrdinal("IsActive")),
             id: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
     }
 
-    private static Thuoc MapThuoc(SqlDataReader reader)
+    private static Thuoc MapDrug(SqlDataReader reader)
     {
         return new Thuoc(
-            maThuoc: reader.GetString(reader.GetOrdinal("MaThuoc")),
-            tenThuoc: reader.GetString(reader.GetOrdinal("TenThuoc")),
-            nhomThuocId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
-            hoatChat: reader.GetString(reader.GetOrdinal("HoatChat")),
-            donViTinh: reader.GetString(reader.GetOrdinal("DonViTinh")),
-            giaBanNiemYet: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
-            dinhMucTonToiThieu: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu")),
+            drugCode: reader.GetString(reader.GetOrdinal("MaThuoc")),
+            drugName: reader.GetString(reader.GetOrdinal("TenThuoc")),
+            drugGroupId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
+            activeIngredient: reader.GetString(reader.GetOrdinal("HoatChat")),
+            unit: reader.GetString(reader.GetOrdinal("DonViTinh")),
+            listPrice: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
+            minimumStockLevel: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu")),
             isPrescriptionOnly: reader.GetBoolean(reader.GetOrdinal("IsPrescriptionOnly")),
             isActive: reader.GetBoolean(reader.GetOrdinal("IsActive")),
             id: reader.GetInt32(reader.GetOrdinal("ThuocId")),
@@ -334,19 +334,19 @@ public sealed class SqlThuocRepo : IThuocRepo
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
     }
 
-    private static ThuocSummaryDto MapThuocSummary(SqlDataReader reader)
+    private static ThuocSummaryDto MapDrugSummary(SqlDataReader reader)
     {
         return new ThuocSummaryDto(
-            ThuocId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
-            MaThuoc: reader.GetString(reader.GetOrdinal("MaThuoc")),
-            TenThuoc: reader.GetString(reader.GetOrdinal("TenThuoc")),
-            NhomThuocId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
-            HoatChat: reader.GetString(reader.GetOrdinal("HoatChat")),
-            DonViTinh: reader.GetString(reader.GetOrdinal("DonViTinh")),
-            GiaBanNiemYet: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
-            DinhMucTonToiThieu: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu")),
+            DrugId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
+            DrugCode: reader.GetString(reader.GetOrdinal("MaThuoc")),
+            DrugName: reader.GetString(reader.GetOrdinal("TenThuoc")),
+            DrugGroupId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
+            ActiveIngredient: reader.GetString(reader.GetOrdinal("HoatChat")),
+            Unit: reader.GetString(reader.GetOrdinal("DonViTinh")),
+            ListPrice: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
+            MinimumStockLevel: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu")),
             IsPrescriptionOnly: reader.GetBoolean(reader.GetOrdinal("IsPrescriptionOnly")),
-            TongTonKhaDung: reader.GetInt32(reader.GetOrdinal("TongTonKhaDung")),
+            TotalAvailableStock: reader.GetInt32(reader.GetOrdinal("TongTonKhaDung")),
             IsActive: reader.GetBoolean(reader.GetOrdinal("IsActive")));
     }
 }

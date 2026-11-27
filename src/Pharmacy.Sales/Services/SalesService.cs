@@ -13,72 +13,72 @@ namespace Pharmacy.Sales.Services;
 public sealed record DiscountPreviewResult(
     string StrategyCode,
     string StrategyDisplayName,
-    decimal TamTinh,
-    decimal TienGiamGia,
-    decimal TongThanhToan,
-    int DuKienDiemCong);
+    decimal Subtotal,
+    decimal DiscountAmount,
+    decimal TotalAmount,
+    int EstimatedPoints);
 
 /// <summary>
 /// Dịch vụ tra cứu, xem trước giảm giá và điều phối hủy hóa đơn (RBAC chặt tại tầng Service).
 /// </summary>
 public sealed class SalesService
 {
-    private readonly IHoaDonRepository _hoaDonRepo;
-    private readonly IKhachHangRepository _khachHangRepo;
+    private readonly IHoaDonRepository _invoiceRepo;
+    private readonly IKhachHangRepository _customerRepo;
     private readonly DiscountStrategyResolver _discountStrategyResolver;
     private readonly PharmacyCheckoutFacade _checkoutFacade;
     private readonly ICurrentUserContext _userContext;
 
     public SalesService(
-        IHoaDonRepository hoaDonRepo,
-        IKhachHangRepository khachHangRepo,
+        IHoaDonRepository invoiceRepo,
+        IKhachHangRepository customerRepo,
         DiscountStrategyResolver discountStrategyResolver,
         PharmacyCheckoutFacade checkoutFacade,
         ICurrentUserContext userContext)
     {
-        ArgumentNullException.ThrowIfNull(hoaDonRepo);
-        ArgumentNullException.ThrowIfNull(khachHangRepo);
+        ArgumentNullException.ThrowIfNull(invoiceRepo);
+        ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(discountStrategyResolver);
         ArgumentNullException.ThrowIfNull(checkoutFacade);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _hoaDonRepo = hoaDonRepo;
-        _khachHangRepo = khachHangRepo;
+        _invoiceRepo = invoiceRepo;
+        _customerRepo = customerRepo;
         _discountStrategyResolver = discountStrategyResolver;
         _checkoutFacade = checkoutFacade;
         _userContext = userContext;
     }
 
-    public HoaDon? GetById(int hoaDonId)
+    public HoaDon? GetById(int invoiceId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        if (hoaDonId <= 0)
+        if (invoiceId <= 0)
         {
             throw new ValidationDomainException("Mã hóa đơn phải lớn hơn 0.");
         }
 
-        return _hoaDonRepo.GetById(hoaDonId);
+        return _invoiceRepo.GetById(invoiceId);
     }
 
-    public HoaDon? GetByCode(string maHoaDon)
+    public HoaDon? GetByCode(string invoiceCode)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        if (string.IsNullOrWhiteSpace(maHoaDon))
+        if (string.IsNullOrWhiteSpace(invoiceCode))
         {
             throw new ValidationDomainException("Mã hóa đơn cần tìm không được để trống.");
         }
 
-        return _hoaDonRepo.GetByCode(maHoaDon.Trim());
+        return _invoiceRepo.GetByCode(invoiceCode.Trim());
     }
 
     public IReadOnlyList<HoaDon> SearchInvoices(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? khachHangId = null,
-        int? nguoiLapId = null,
-        DocumentStatus? trangThai = null,
+        int? customerId = null,
+        int? createdByUserId = null,
+        DocumentStatus? status = null,
         bool? isPrescriptionSale = null,
         string? keyword = null)
     {
@@ -89,22 +89,23 @@ public sealed class SalesService
             throw new ValidationDomainException("Từ ngày không được lớn hơn đến ngày.");
         }
 
-        return _hoaDonRepo.Search(fromDate, toDate, khachHangId, nguoiLapId, trangThai, isPrescriptionSale, keyword);
+        return _invoiceRepo.Search(fromDate, toDate, customerId, createdByUserId, status, isPrescriptionSale, keyword);
     }
 
-    public IReadOnlyList<IDiscountStrategy> GetAvailableDiscountStrategies()
+    public IReadOnlyList<IDiscountStrategy> GetAvailableDiscountStrategies(DateTime? asOfDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        return _discountStrategyResolver.GetAllStrategies();
+        return _discountStrategyResolver.GetAllStrategiesWithCatalogPromotions(asOfDate);
     }
 
     /// <summary>
-    /// Xem trước số tiền giảm giá và điểm dự kiến ngay khi người dùng thay đổi giỏ hàng hoặc chọn Strategy trên POS.
+    /// Xem trước số tiền giảm giá và điểm dự kiến ngay khi người dùng thay đổi giỏ hàng hoặc chọn Strategy/CTKM trên POS.
     /// </summary>
     public DiscountPreviewResult PreviewDiscount(
         decimal subtotal,
         string? strategyCode,
-        int? khachHangId = null)
+        int? customerId = null,
+        DateTime? saleDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
         int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
@@ -115,15 +116,16 @@ public sealed class SalesService
         }
 
         IDiscountStrategy strategy = _discountStrategyResolver.Resolve(strategyCode);
-        KhachHang? customer = khachHangId.HasValue ? _khachHangRepo.GetById(khachHangId.Value) : null;
+        KhachHang? customer = customerId.HasValue ? _customerRepo.GetById(customerId.Value) : null;
+        DateTime effectiveTime = saleDate ?? DateTime.Now;
 
         var previewInvoice = new HoaDon(
-            maHoaDon: "PREVIEW",
-            ngayLap: DateTime.Now,
-            nguoiLapId: actorUserId,
-            khachHangId: customer?.Id,
-            tamTinh: subtotal,
-            tienGiamGia: 0m);
+            invoiceCode: "PREVIEW",
+            documentDate: effectiveTime,
+            createdByUserId: actorUserId,
+            customerId: customer?.Id,
+            subtotal: subtotal,
+            discountAmount: 0m);
 
         decimal discount = strategy.CalculateDiscount(previewInvoice, customer);
         if (discount < 0m)
@@ -141,18 +143,18 @@ public sealed class SalesService
         return new DiscountPreviewResult(
             StrategyCode: strategy.Code,
             StrategyDisplayName: strategy.DisplayName,
-            TamTinh: subtotal,
-            TienGiamGia: discount,
-            TongThanhToan: payable,
-            DuKienDiemCong: estimatedPoints);
+            Subtotal: subtotal,
+            DiscountAmount: discount,
+            TotalAmount: payable,
+            EstimatedPoints: estimatedPoints);
     }
 
     /// <summary>
     /// Hủy hóa đơn (UC08, BR09): chặn RBAC chỉ Admin ở dòng đầu tiên, ủy quyền Facade chạy ACID hoàn kho TV1 &amp; trừ điểm KH.
     /// </summary>
-    public HoaDon CancelInvoice(int hoaDonId, string reason, DateTime? cancelTime = null)
+    public HoaDon CancelInvoice(int invoiceId, string reason, DateTime? cancelTime = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-        return _checkoutFacade.CancelInvoice(hoaDonId, reason, cancelTime);
+        return _checkoutFacade.CancelInvoice(invoiceId, reason, cancelTime);
     }
 }

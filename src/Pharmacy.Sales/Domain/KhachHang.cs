@@ -27,54 +27,54 @@ public sealed class KhachHang : PersonBase
         ["Aspirin", "Ibuprofen", "Naproxen", "Diclofenac", "NSAID"]
     ];
 
-    public string MaKhachHang => MaDoiTuong;
-    public DateTime? NgaySinh { get; private set; }
-    public string? TienSuDiUng { get; private set; }
-    public int DiemTichLuy { get; private set; }
-    public CustomerTier HangThanhVien { get; private set; }
+    public string CustomerCode => Code;
+    public DateTime? DateOfBirth { get; private set; }
+    public string? AllergyHistory { get; private set; }
+    public int LoyaltyPoints { get; private set; }
+    public CustomerTier MemberTier { get; private set; }
 
     public KhachHang(
-        string maKhachHang,
-        string hoTen,
-        string? soDienThoai = null,
+        string customerCode,
+        string fullName,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null,
-        DateTime? ngaySinh = null,
-        string? tienSuDiUng = null,
-        int diemTichLuy = 0,
-        CustomerTier? hangThanhVien = null,
+        string? address = null,
+        DateTime? dateOfBirth = null,
+        string? allergyHistory = null,
+        int loyaltyPoints = 0,
+        CustomerTier? memberTier = null,
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(maKhachHang, hoTen, soDienThoai, email, diaChi, isActive, id, createdAt, updatedAt)
+        : base(customerCode, fullName, phoneNumber, email, address, isActive, id, createdAt, updatedAt)
     {
-        if (diemTichLuy < 0)
+        if (loyaltyPoints < 0)
         {
             throw new ValidationDomainException("Điểm tích lũy của khách hàng không được âm.");
         }
 
         DateTime referenceDate = (createdAt ?? DateTime.Now).Date;
-        NgaySinh = ValidateBirthDate(ngaySinh, referenceDate);
-        TienSuDiUng = NormalizeAllergyHistory(tienSuDiUng);
-        DiemTichLuy = diemTichLuy;
+        DateOfBirth = ValidateBirthDate(dateOfBirth, referenceDate);
+        AllergyHistory = NormalizeAllergyHistory(allergyHistory);
+        LoyaltyPoints = loyaltyPoints;
 
-        CustomerTier expectedTier = CalculateTier(diemTichLuy);
-        if (hangThanhVien.HasValue)
+        CustomerTier expectedTier = CalculateTier(loyaltyPoints);
+        if (memberTier.HasValue)
         {
-            if (!Enum.IsDefined(typeof(CustomerTier), hangThanhVien.Value))
+            if (!Enum.IsDefined(typeof(CustomerTier), memberTier.Value))
             {
-                throw new ValidationDomainException($"Hạng thành viên '{hangThanhVien.Value}' không hợp lệ.");
+                throw new ValidationDomainException($"Hạng thành viên '{memberTier.Value}' không hợp lệ.");
             }
 
-            if (hangThanhVien.Value != expectedTier)
+            if (memberTier.Value != expectedTier)
             {
                 throw new ValidationDomainException(
-                    $"Hạng thành viên ({hangThanhVien.Value}) không khớp điểm tích lũy ({diemTichLuy} điểm -> {expectedTier}) (BR10).");
+                    $"Hạng thành viên ({memberTier.Value}) không khớp điểm tích lũy ({loyaltyPoints} điểm -> {expectedTier}) (BR10).");
             }
         }
 
-        HangThanhVien = expectedTier;
+        MemberTier = expectedTier;
     }
 
     /// <summary>
@@ -131,8 +131,8 @@ public sealed class KhachHang : PersonBase
             return 0;
         }
 
-        DiemTichLuy = checked(DiemTichLuy + earnedPoints);
-        HangThanhVien = CalculateTier(DiemTichLuy);
+        LoyaltyPoints = checked(LoyaltyPoints + earnedPoints);
+        MemberTier = CalculateTier(LoyaltyPoints);
         MarkUpdated(now);
         return earnedPoints;
     }
@@ -148,14 +148,14 @@ public sealed class KhachHang : PersonBase
             throw new ValidationDomainException("Số điểm trừ không được âm.");
         }
 
-        if (points == 0 || DiemTichLuy == 0)
+        if (points == 0 || LoyaltyPoints == 0)
         {
             return 0;
         }
 
-        int actualDeducted = Math.Min(DiemTichLuy, points);
-        DiemTichLuy -= actualDeducted;
-        HangThanhVien = CalculateTier(DiemTichLuy);
+        int actualDeducted = Math.Min(LoyaltyPoints, points);
+        LoyaltyPoints -= actualDeducted;
+        MemberTier = CalculateTier(LoyaltyPoints);
         MarkUpdated(now);
         return actualDeducted;
     }
@@ -165,12 +165,12 @@ public sealed class KhachHang : PersonBase
     /// </summary>
     public IReadOnlyList<string> GetAllergens()
     {
-        if (string.IsNullOrWhiteSpace(TienSuDiUng))
+        if (string.IsNullOrWhiteSpace(AllergyHistory))
         {
             return Array.Empty<string>();
         }
 
-        var allergens = TienSuDiUng
+        var allergens = AllergyHistory
             .Split(AllergenSeparators, StringSplitOptions.RemoveEmptyEntries)
             .Select(token => token.Trim())
             .Where(token => token.Length > 0)
@@ -185,7 +185,7 @@ public sealed class KhachHang : PersonBase
     /// </summary>
     public bool HasAllergyConflict(string? activeIngredient)
     {
-        if (string.IsNullOrWhiteSpace(TienSuDiUng) || string.IsNullOrWhiteSpace(activeIngredient))
+        if (string.IsNullOrWhiteSpace(AllergyHistory) || string.IsNullOrWhiteSpace(activeIngredient))
         {
             return false;
         }
@@ -253,38 +253,38 @@ public sealed class KhachHang : PersonBase
             throw new AllergyConflictException(
                 Id,
                 activeIngredient!.Trim(),
-                $"Khách hàng {HoTen} ({MaKhachHang}) có tiền sử dị ứng '{TienSuDiUng}', xung đột với hoạt chất '{activeIngredient.Trim()}' (BR07).");
+                $"Khách hàng {FullName} ({CustomerCode}) có tiền sử dị ứng '{AllergyHistory}', xung đột với hoạt chất '{activeIngredient.Trim()}' (BR07).");
         }
     }
 
-    public void UpdateMedicalProfile(DateTime? ngaySinh, string? tienSuDiUng, DateTime? now = null)
+    public void UpdateMedicalProfile(DateTime? dateOfBirth, string? allergyHistory, DateTime? now = null)
     {
         DateTime referenceDate = (now ?? DateTime.Now).Date;
-        NgaySinh = ValidateBirthDate(ngaySinh, referenceDate);
-        TienSuDiUng = NormalizeAllergyHistory(tienSuDiUng);
+        DateOfBirth = ValidateBirthDate(dateOfBirth, referenceDate);
+        AllergyHistory = NormalizeAllergyHistory(allergyHistory);
         MarkUpdated(now);
     }
 
     public override string GetDisplayProfile()
     {
         string status = IsActive ? "Hoạt động" : "Ngừng theo dõi";
-        return $"[Khách hàng] {MaKhachHang} - {HoTen} | Hạng: {HangThanhVien} ({DiemTichLuy} điểm) | {status}";
+        return $"[Khách hàng] {CustomerCode} - {FullName} | Hạng: {MemberTier} ({LoyaltyPoints} điểm) | {status}";
     }
 
     public override string GetContactSummary()
     {
-        string allergy = string.IsNullOrWhiteSpace(TienSuDiUng) ? "Không" : TienSuDiUng;
-        return $"{base.GetContactSummary()} | Hạng: {HangThanhVien} ({DiemTichLuy} điểm) | Dị ứng: {allergy}";
+        string allergy = string.IsNullOrWhiteSpace(AllergyHistory) ? "Không" : AllergyHistory;
+        return $"{base.GetContactSummary()} | Hạng: {MemberTier} ({LoyaltyPoints} điểm) | Dị ứng: {allergy}";
     }
 
-    private static DateTime? ValidateBirthDate(DateTime? ngaySinh, DateTime referenceDate)
+    private static DateTime? ValidateBirthDate(DateTime? dateOfBirth, DateTime referenceDate)
     {
-        if (!ngaySinh.HasValue)
+        if (!dateOfBirth.HasValue)
         {
             return null;
         }
 
-        DateTime birthDate = ngaySinh.Value.Date;
+        DateTime birthDate = dateOfBirth.Value.Date;
         if (birthDate.Year < 1900 || birthDate > referenceDate)
         {
             throw new ValidationDomainException($"Ngày sinh ({birthDate:dd/MM/yyyy}) không hợp lệ.");
@@ -293,14 +293,14 @@ public sealed class KhachHang : PersonBase
         return birthDate;
     }
 
-    private static string? NormalizeAllergyHistory(string? tienSuDiUng)
+    private static string? NormalizeAllergyHistory(string? allergyHistory)
     {
-        if (string.IsNullOrWhiteSpace(tienSuDiUng))
+        if (string.IsNullOrWhiteSpace(allergyHistory))
         {
             return null;
         }
 
-        string trimmed = tienSuDiUng.Trim();
+        string trimmed = allergyHistory.Trim();
         if (trimmed.Length > 400)
         {
             throw new ValidationDomainException("Tiền sử dị ứng không được vượt quá 400 ký tự.");

@@ -43,6 +43,10 @@ static class Program
                 {
                     break;
                 }
+
+                // Đảm bảo dọn sạch phiên người dùng & số liệu phiên cũ trước khi đăng nhập vai trò tiếp theo
+                compositionRoot.UserContext.Clear();
+                compositionRoot.DashboardMetricsObserver.ResetSessionMetrics();
             }
         }
         catch (Exception ex)

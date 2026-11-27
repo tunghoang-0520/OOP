@@ -9,7 +9,7 @@ namespace Pharmacy.IntegrationTests.Sales;
 /// <summary>
 /// GoF Decorator bọc IKhachHangRepository thật (SqlKhachHangRepository) để tiêm lỗi DataAccessException
 /// có chủ đích tại bước cuối UpdateLoyalty (sau khi TV1 đã trừ/hoàn LoThuoc và TV2 đã ghi HoaDon trong cùng SqlTransaction).
-/// Dùng kiểm chứng ACID Rollback xuyên phân hệ TV1 ↔ TV2 cho IT04 và IT06.
+/// Dùng kiểm chứng ACID Rollback xuyên phân hệ TV1 ↔ TV2 cho IT04, IT06 và IT13.
 /// </summary>
 public sealed class FaultInjectingKhachHangRepository : IKhachHangRepository
 {
@@ -29,21 +29,21 @@ public sealed class FaultInjectingKhachHangRepository : IKhachHangRepository
         FailOnUpdateLoyalty = failOnUpdateLoyalty;
     }
 
-    public KhachHang? GetById(int khachHangId, IUnitOfWork? uow = null)
-        => _inner.GetById(khachHangId, uow);
+    public KhachHang? GetById(int customerId, IUnitOfWork? uow = null)
+        => _inner.GetById(customerId, uow);
 
-    public KhachHang? GetByCode(string maKhachHang, IUnitOfWork? uow = null)
-        => _inner.GetByCode(maKhachHang, uow);
+    public KhachHang? GetByCode(string customerCode, IUnitOfWork? uow = null)
+        => _inner.GetByCode(customerCode, uow);
 
-    public KhachHang? GetByPhone(string soDienThoai, IUnitOfWork? uow = null)
-        => _inner.GetByPhone(soDienThoai, uow);
+    public KhachHang? GetByPhone(string phoneNumber, IUnitOfWork? uow = null)
+        => _inner.GetByPhone(phoneNumber, uow);
 
     public IReadOnlyList<KhachHang> Search(
         string? keyword = null,
-        CustomerTier? hangThanhVien = null,
+        CustomerTier? memberTier = null,
         bool? isActive = null,
         IUnitOfWork? uow = null)
-        => _inner.Search(keyword, hangThanhVien, isActive, uow);
+        => _inner.Search(keyword, memberTier, isActive, uow);
 
     public int Insert(KhachHang customer, IUnitOfWork? uow = null)
         => _inner.Insert(customer, uow);
@@ -52,9 +52,9 @@ public sealed class FaultInjectingKhachHangRepository : IKhachHangRepository
         => _inner.Update(customer, uow);
 
     public void UpdateLoyalty(
-        int khachHangId,
-        int diemTichLuy,
-        CustomerTier hangThanhVien,
+        int customerId,
+        int loyaltyPoints,
+        CustomerTier memberTier,
         DateTime updatedAt,
         IUnitOfWork? uow = null)
     {
@@ -66,6 +66,6 @@ public sealed class FaultInjectingKhachHangRepository : IKhachHangRepository
             throw new DataAccessException(FailureMessage);
         }
 
-        _inner.UpdateLoyalty(khachHangId, diemTichLuy, hangThanhVien, updatedAt, uow);
+        _inner.UpdateLoyalty(customerId, loyaltyPoints, memberTier, updatedAt, uow);
     }
 }

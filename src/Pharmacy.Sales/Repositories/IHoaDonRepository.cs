@@ -9,15 +9,15 @@ namespace Pharmacy.Sales.Repositories;
 /// </summary>
 public interface IHoaDonRepository
 {
-    HoaDon? GetById(int hoaDonId, IUnitOfWork? uow = null);
-    HoaDon? GetByCode(string maHoaDon, IUnitOfWork? uow = null);
+    HoaDon? GetById(int invoiceId, IUnitOfWork? uow = null);
+    HoaDon? GetByCode(string invoiceCode, IUnitOfWork? uow = null);
 
     IReadOnlyList<HoaDon> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? khachHangId = null,
-        int? nguoiLapId = null,
-        DocumentStatus? trangThai = null,
+        int? customerId = null,
+        int? createdByUserId = null,
+        DocumentStatus? status = null,
         bool? isPrescriptionSale = null,
         string? keyword = null,
         IUnitOfWork? uow = null);

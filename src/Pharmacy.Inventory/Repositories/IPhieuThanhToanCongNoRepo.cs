@@ -10,18 +10,18 @@ namespace Pharmacy.Inventory.Repositories;
 public interface IPhieuThanhToanCongNoRepo
 {
     PhieuThanhToanCongNo? GetById(int paymentId, IUnitOfWork? uow = null);
-    PhieuThanhToanCongNo? GetByCode(string maPhieuChi, IUnitOfWork? uow = null);
+    PhieuThanhToanCongNo? GetByCode(string paymentCode, IUnitOfWork? uow = null);
     IReadOnlyList<PhieuThanhToanCongNo> GetAll(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? nhaCungCapId = null,
-        DocumentStatus? trangThai = null,
+        int? supplierId = null,
+        DocumentStatus? status = null,
         IUnitOfWork? uow = null);
 
     IReadOnlyDictionary<int, decimal> GetCompletedPaidTotalsBySupplier(
         DateTime fromDate,
         DateTime toDate,
-        int? nhaCungCapId = null,
+        int? supplierId = null,
         IUnitOfWork? uow = null);
 
     int Add(PhieuThanhToanCongNo payment, IUnitOfWork? uow = null);

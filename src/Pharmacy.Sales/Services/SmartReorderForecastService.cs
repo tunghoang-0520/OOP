@@ -15,14 +15,14 @@ public enum ReorderPriority
 }
 
 public sealed record DrugReorderSuggestion(
-    int ThuocId,
-    string MaThuoc,
-    string TenThuoc,
-    string DonViTinh,
+    int DrugId,
+    string DrugCode,
+    string DrugName,
+    string Unit,
     bool IsPrescriptionOnly,
-    int TonKhoHienTai,
-    int DinhMucTonToiThieu,
-    int TongSoLuongBanTrongKy,
+    int CurrentStockQuantity,
+    int MinimumStockLevel,
+    int PeriodSoldQuantity,
     decimal AvgDailySales,
     decimal DaysOfSupply,
     int SuggestedReorderQty,
@@ -39,6 +39,20 @@ public sealed record SmartForecastSummary(
     int StableCount,
     int TotalSuggestedUnits,
     IReadOnlyList<DrugReorderSuggestion> Suggestions);
+
+public sealed record NearExpiryClearanceExportItem(
+    string DrugCode,
+    string DrugName,
+    string BatchNumber,
+    DateTime ExpiryDate,
+    int DaysRemaining,
+    int QuantityOnHand,
+    decimal HistoricalCostPrice,
+    decimal ListPrice,
+    decimal ClearancePrice,
+    decimal AtRiskCapital,
+    decimal ProjectedRevenue,
+    string Recommendation);
 
 /// <summary>
 /// Dịch vụ Dự báo Nhập hàng Thông minh theo tốc độ tiêu thụ thực tế (F2.4.2 — Khác biệt so với POS phổ thông):
@@ -88,15 +102,15 @@ public sealed class SmartReorderForecastService
         ConsolidatedProfitSummaryDto consolidated = _reportRepo.GetConsolidatedProfitReport(fromDate, toDate);
         IReadOnlyList<ThuocSummaryDto> activeDrugs = _inventoryQueryService.SearchAvailableDrugs();
 
-        var minStockByDrugId = activeDrugs.ToDictionary(d => d.ThuocId, d => d.DinhMucTonToiThieu);
-        var activeDrugIds = activeDrugs.Select(d => d.ThuocId).ToHashSet();
+        var minStockByDrugId = activeDrugs.ToDictionary(d => d.DrugId, d => d.MinimumStockLevel);
+        var activeDrugIds = activeDrugs.Select(d => d.DrugId).ToHashSet();
 
         return CalculateForecast(
             fromDate,
             toDate,
             periodDays,
             targetCoverDays,
-            consolidated.ChiTietTheoThuoc.Where(r => activeDrugIds.Contains(r.ThuocId)).ToList(),
+            consolidated.DrugDetails.Where(r => activeDrugIds.Contains(r.DrugId)).ToList(),
             minStockByDrugId);
     }
 
@@ -129,13 +143,13 @@ public sealed class SmartReorderForecastService
 
         foreach (ConsolidatedInventoryProfitRow row in drugRows)
         {
-            int minStock = minStockByDrugId.GetValueOrDefault(row.ThuocId, 0);
-            decimal avgDailySales = row.TongSoLuongBan > 0
-                ? Math.Round(row.TongSoLuongBan / periodDaysDec, 2, MidpointRounding.AwayFromZero)
+            int minStock = minStockByDrugId.GetValueOrDefault(row.DrugId, 0);
+            decimal avgDailySales = row.TotalSoldQuantity > 0
+                ? Math.Round(row.TotalSoldQuantity / periodDaysDec, 2, MidpointRounding.AwayFromZero)
                 : 0m;
 
             decimal daysOfSupply = avgDailySales > 0m
-                ? Math.Min(MaxDisplayDaysOfSupply, Math.Round(row.TonKhoHienTai / avgDailySales, 1, MidpointRounding.AwayFromZero))
+                ? Math.Min(MaxDisplayDaysOfSupply, Math.Round(row.CurrentStockQuantity / avgDailySales, 1, MidpointRounding.AwayFromZero))
                 : MaxDisplayDaysOfSupply;
 
             int demandForTargetPeriod = avgDailySales > 0m
@@ -144,15 +158,15 @@ public sealed class SmartReorderForecastService
 
             // Tồn mục tiêu tối thiểu đảm bảo đủ bán targetCoverDays VÀ vượt định mức an toàn
             int desiredStock = Math.Max(minStock * 2, demandForTargetPeriod);
-            int suggestedQty = Math.Max(0, desiredStock - row.TonKhoHienTai);
+            int suggestedQty = Math.Max(0, desiredStock - row.CurrentStockQuantity);
 
             ReorderPriority priority;
             string reason;
 
-            if (row.TonKhoHienTai <= minStock)
+            if (row.CurrentStockQuantity <= minStock)
             {
                 priority = ReorderPriority.Urgent;
-                reason = $"Tồn khả dụng ({row.TonKhoHienTai}) ≤ định mức tối thiểu ({minStock}); cần bổ sung ngay.";
+                reason = $"Tồn khả dụng ({row.CurrentStockQuantity}) ≤ định mức tối thiểu ({minStock}); cần bổ sung ngay.";
             }
             else if (avgDailySales > 0m && daysOfSupply < 14m)
             {
@@ -174,14 +188,14 @@ public sealed class SmartReorderForecastService
             }
 
             suggestions.Add(new DrugReorderSuggestion(
-                ThuocId: row.ThuocId,
-                MaThuoc: row.MaThuoc,
-                TenThuoc: row.TenThuoc,
-                DonViTinh: row.DonViTinh,
+                DrugId: row.DrugId,
+                DrugCode: row.DrugCode,
+                DrugName: row.DrugName,
+                Unit: row.Unit,
                 IsPrescriptionOnly: row.IsPrescriptionOnly,
-                TonKhoHienTai: row.TonKhoHienTai,
-                DinhMucTonToiThieu: minStock,
-                TongSoLuongBanTrongKy: row.TongSoLuongBan,
+                CurrentStockQuantity: row.CurrentStockQuantity,
+                MinimumStockLevel: minStock,
+                PeriodSoldQuantity: row.TotalSoldQuantity,
                 AvgDailySales: avgDailySales,
                 DaysOfSupply: daysOfSupply,
                 SuggestedReorderQty: suggestedQty,
@@ -193,7 +207,7 @@ public sealed class SmartReorderForecastService
             .OrderByDescending(s => s.Priority)
             .ThenBy(s => s.DaysOfSupply)
             .ThenByDescending(s => s.SuggestedReorderQty)
-            .ThenBy(s => s.MaThuoc, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(s => s.DrugCode, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         return new SmartForecastSummary(
@@ -206,5 +220,114 @@ public sealed class SmartReorderForecastService
             StableCount: ordered.Count(s => s.Priority == ReorderPriority.Stable),
             TotalSuggestedUnits: ordered.Sum(s => s.SuggestedReorderQty),
             Suggestions: ordered.AsReadOnly());
+    }
+
+    /// <summary>
+    /// Đóng gói yêu cầu xuất Excel/PDF cho Bảng Dự báo Nhập hàng Thông minh (BFD 5.4).
+    /// </summary>
+    public ReportExportRequest BuildForecastExportRequest(SmartForecastSummary summary)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        ArgumentNullException.ThrowIfNull(summary);
+
+        var headers = new[]
+        {
+            "Mã thuốc", "Tên thuốc", "Loại", "Tồn hiện tại", "Định mức Min",
+            "Đã bán trong kỳ", "Bán/ngày", "Đủ bán (ngày)", "Đề xuất nhập", "Ưu tiên", "Lý do phân tích"
+        };
+
+        var rows = summary.Suggestions.Select(s => (IReadOnlyList<string>)new[]
+        {
+            s.DrugCode,
+            s.DrugName,
+            s.IsPrescriptionOnly ? "Rx" : "OTC",
+            s.CurrentStockQuantity.ToString("#,##0"),
+            s.MinimumStockLevel.ToString("#,##0"),
+            s.PeriodSoldQuantity.ToString("#,##0"),
+            s.AvgDailySales.ToString("0.00"),
+            s.DaysOfSupply.ToString("0.0"),
+            s.SuggestedReorderQty.ToString("#,##0"),
+            s.Priority switch
+            {
+                ReorderPriority.Urgent => "KHẨN CẤP",
+                ReorderPriority.ReorderSoon => "Nhập sớm",
+                _ => "Ổn định"
+            },
+            s.Reason
+        }).ToList();
+
+        var totals = new Dictionary<string, string>
+        {
+            ["Kỳ phân tích / Mục tiêu phủ kho"] = $"{summary.PeriodDays} ngày / {summary.TargetCoverDays} ngày",
+            ["Số thuốc Khẩn cấp (Urgent)"] = $"{summary.UrgentCount:#,##0} thuốc",
+            ["Số thuốc Cần nhập sớm"] = $"{summary.ReorderSoonCount:#,##0} thuốc",
+            ["Số thuốc Tồn kho ổn định"] = $"{summary.StableCount:#,##0} thuốc",
+            ["Tổng số lượng đề xuất nhập"] = $"{summary.TotalSuggestedUnits:#,##0} ĐV"
+        };
+
+        return new ReportExportRequest(
+            ReportTitle: "BÁO CÁO DỰ BÁO NHẬP HÀNG THÔNG MINH (DAYS OF SUPPLY)",
+            Subtitle: $"Kỳ bán tham chiếu: {summary.FromDate:dd/MM/yyyy} – {summary.ToDate:dd/MM/yyyy} | Mục tiêu phủ tồn: {summary.TargetCoverDays} ngày",
+            GeneratedAt: DateTime.Now,
+            GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
+            Headers: headers,
+            Rows: rows,
+            SummaryTotals: totals);
+    }
+
+    /// <summary>
+    /// Đóng gói yêu cầu xuất Excel/PDF cho Kịch bản Xả kho Cứu vốn Lô cận date (BFD 5.4, BR12).
+    /// </summary>
+    public ReportExportRequest BuildNearExpiryClearanceExportRequest(
+        DateTime referenceDate,
+        int warningDays,
+        IReadOnlyList<NearExpiryClearanceExportItem> items)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        ArgumentNullException.ThrowIfNull(items);
+
+        var headers = new[]
+        {
+            "Mã thuốc", "Tên thuốc", "Số lô FEFO", "Hạn SD", "Còn (ngày)",
+            "SL tồn", "Giá vốn (VNĐ)", "Giá niêm yết (VNĐ)", "Giá xả -10% (VNĐ)",
+            "Vốn nguy cơ (VNĐ)", "Thu hồi dự kiến (VNĐ)", "Đề xuất hành động"
+        };
+
+        var rows = items.Select(r => (IReadOnlyList<string>)new[]
+        {
+            r.DrugCode,
+            r.DrugName,
+            r.BatchNumber,
+            r.ExpiryDate.ToString("dd/MM/yyyy"),
+            r.DaysRemaining.ToString("#,##0"),
+            r.QuantityOnHand.ToString("#,##0"),
+            r.HistoricalCostPrice.ToString("#,##0"),
+            r.ListPrice.ToString("#,##0"),
+            r.ClearancePrice.ToString("#,##0"),
+            r.AtRiskCapital.ToString("#,##0"),
+            r.ProjectedRevenue.ToString("#,##0"),
+            r.Recommendation
+        }).ToList();
+
+        decimal totalRisk = items.Sum(x => x.AtRiskCapital);
+        decimal totalRev = items.Sum(x => x.ProjectedRevenue);
+        decimal totalMargin = totalRev - totalRisk;
+
+        var totals = new Dictionary<string, string>
+        {
+            ["Số lô cận date cần xử lý"] = $"{items.Count:#,##0} lô",
+            ["Tổng vốn nguy cơ mất trắng"] = $"{totalRisk:#,##0} VNĐ",
+            ["Doanh thu dự kiến sau xả (-10% BR12)"] = $"{totalRev:#,##0} VNĐ",
+            ["Lãi / Vốn giữ lại dự kiến"] = $"{totalMargin:#,##0} VNĐ"
+        };
+
+        return new ReportExportRequest(
+            ReportTitle: "KỊCH BẢN XẢ KHO CỨU VỐN LÔ CẬN DATE (BR12 — NEAR_EXPIRY_10)",
+            Subtitle: $"Ngày tham chiếu: {referenceDate:dd/MM/yyyy} | Ngưỡng cảnh báo: ≤ {warningDays} ngày",
+            GeneratedAt: DateTime.Now,
+            GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
+            Headers: headers,
+            Rows: rows,
+            SummaryTotals: totals);
     }
 }

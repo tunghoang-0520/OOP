@@ -20,15 +20,15 @@ public sealed class HoaDonTests
         // Dòng 2: 5 * 25,000  = 125,000 (vốn: 5 * 15,000  = 75,000)
         // Tạm tính = 845,000; Giảm giá = 45,000 -> Tổng thanh toán = 800,000; COGS = 585,000 -> Lợi nhuận gộp = 215,000
         var invoice = new HoaDon(
-            maHoaDon: "HD-UT11-001",
-            ngayLap: BaseSaleTime,
-            nguoiLapId: 3,
-            khachHangId: 2,
-            phuongThucThanhToan: PaymentMethod.BankTransfer);
+            invoiceCode: "HD-UT11-001",
+            documentDate: BaseSaleTime,
+            createdByUserId: 3,
+            customerId: 2,
+            paymentMethod: PaymentMethod.BankTransfer);
 
         // Act
-        invoice.AddLineItem(thuocId: 8, loThuocId: 4, soLuong: 3, donGiaBanLichSu: 240_000m, donGiaVonLichSu: 170_000m, now: BaseSaleTime);
-        invoice.AddLineItem(thuocId: 1, loThuocId: 1, soLuong: 5, donGiaBanLichSu: 25_000m, donGiaVonLichSu: 15_000m, now: BaseSaleTime);
+        invoice.AddLineItem(drugId: 8, batchId: 4, quantity: 3, historicalUnitPrice: 240_000m, historicalCostPrice: 170_000m, now: BaseSaleTime);
+        invoice.AddLineItem(drugId: 1, batchId: 1, quantity: 5, historicalUnitPrice: 25_000m, historicalCostPrice: 15_000m, now: BaseSaleTime);
         invoice.ApplyDiscountAmount(45_000m, "MEMBER_TIER", BaseSaleTime);
         invoice.Complete(awardedPoints: 80, now: BaseSaleTime);
 
@@ -36,53 +36,53 @@ public sealed class HoaDonTests
         DocumentLedgerSummary ledger = polymorphicDoc.GetLedgerSummary();
 
         // Assert — đối chiếu hằng số tính tay tuyệt đối (không chép công thức sản phẩm)
-        Assert.Equal(2, invoice.ChiTiet.Count);
-        Assert.Equal(845_000m, invoice.TamTinh);
-        Assert.Equal(45_000m, invoice.TienGiamGia);
-        Assert.Equal(800_000m, invoice.TongThanhToan);
+        Assert.Equal(2, invoice.Items.Count);
+        Assert.Equal(845_000m, invoice.Subtotal);
+        Assert.Equal(45_000m, invoice.DiscountAmount);
+        Assert.Equal(800_000m, invoice.TotalAmount);
         Assert.Equal(585_000m, invoice.CalculateTotalCostOfGoods());
         Assert.Equal(215_000m, invoice.CalculateGrossProfit());
-        Assert.Equal(80, invoice.DiemTichLuyCong);
-        Assert.Equal(DocumentStatus.Completed, invoice.TrangThai);
+        Assert.Equal(80, invoice.EarnedPoints);
+        Assert.Equal(DocumentStatus.Completed, invoice.Status);
 
         // Kiểm chứng hợp đồng LSP qua lớp cha BaseDocument (0 cast)
         Assert.Equal("HD", polymorphicDoc.DocumentTypeCode);
         Assert.Equal(800_000m, polymorphicDoc.CalculateTotalAmount());
         Assert.Equal(2, ledger.LineCount);
         Assert.Equal(800_000m, ledger.TotalAmount);
-        Assert.Equal(DocumentStatus.Completed, ledger.TrangThai);
+        Assert.Equal(DocumentStatus.Completed, ledger.Status);
     }
 
     [Fact]
     public void UT12_HoaDon_ApplyDiscountAmount_RejectsNegativeAndExceedingSubtotalBoundaries()
     {
         // Arrange — Tạm tính = 4 * 50,000 = 200,000 VNĐ
-        var invoice = new HoaDon("HD-UT12-001", BaseSaleTime, nguoiLapId: 3);
-        invoice.AddLineItem(thuocId: 1, loThuocId: 1, soLuong: 4, donGiaBanLichSu: 50_000m, donGiaVonLichSu: 30_000m, now: BaseSaleTime);
+        var invoice = new HoaDon("HD-UT12-001", BaseSaleTime, createdByUserId: 3);
+        invoice.AddLineItem(drugId: 1, batchId: 1, quantity: 4, historicalUnitPrice: 50_000m, historicalCostPrice: 30_000m, now: BaseSaleTime);
 
         // Act & Assert — BVA dưới 0 (-1) bị chặn bằng ValidationDomainException
         Assert.Throws<ValidationDomainException>(() => invoice.ApplyDiscountAmount(-1m, "NONE", BaseSaleTime));
 
-        // Act & Assert — BVA vượt tạm tính (200,001 = TamTinh + 1) bị chặn bằng BusinessRuleException (BR08)
+        // Act & Assert — BVA vượt tạm tính (200,001 = Subtotal + 1) bị chặn bằng BusinessRuleException (BR08)
         Assert.Throws<BusinessRuleException>(() => invoice.ApplyDiscountAmount(200_001m, "BULK_ORDER", BaseSaleTime));
 
-        // Act & Assert — Biên trên hợp lệ (giảm tối đa bằng đúng tạm tính = 200,000) -> TongThanhToan = 0
+        // Act & Assert — Biên trên hợp lệ (giảm tối đa bằng đúng tạm tính = 200,000) -> TotalAmount = 0
         invoice.ApplyDiscountAmount(200_000m, "PROMO_FULL", BaseSaleTime);
-        Assert.Equal(200_000m, invoice.TienGiamGia);
-        Assert.Equal(0m, invoice.TongThanhToan);
+        Assert.Equal(200_000m, invoice.DiscountAmount);
+        Assert.Equal(0m, invoice.TotalAmount);
 
-        // Act & Assert — Biên dưới hợp lệ (giảm 0) -> TongThanhToan = 200,000
+        // Act & Assert — Biên dưới hợp lệ (giảm 0) -> TotalAmount = 200,000
         invoice.ApplyDiscountAmount(0m, "NONE", BaseSaleTime);
-        Assert.Equal(0m, invoice.TienGiamGia);
-        Assert.Equal(200_000m, invoice.TongThanhToan);
+        Assert.Equal(0m, invoice.DiscountAmount);
+        Assert.Equal(200_000m, invoice.TotalAmount);
     }
 
     [Fact]
     public void UT13_HoaDon_Cancel_WhenAlreadyCancelled_ThrowsInvalidStateTransitionException()
     {
         // Arrange
-        var invoice = new HoaDon("HD-UT13-001", BaseSaleTime, nguoiLapId: 3);
-        invoice.AddLineItem(thuocId: 2, loThuocId: 2, soLuong: 2, donGiaBanLichSu: 32_000m, donGiaVonLichSu: 21_000m, now: BaseSaleTime);
+        var invoice = new HoaDon("HD-UT13-001", BaseSaleTime, createdByUserId: 3);
+        invoice.AddLineItem(drugId: 2, batchId: 2, quantity: 2, historicalUnitPrice: 32_000m, historicalCostPrice: 21_000m, now: BaseSaleTime);
         invoice.Complete(awardedPoints: 0, now: BaseSaleTime);
 
         DateTime firstCancelTime = BaseSaleTime.AddHours(2);
@@ -93,14 +93,14 @@ public sealed class HoaDonTests
             invoice.Cancel(UserRole.Admin, actorUserId: 1, cancelTime: firstCancelTime.AddMinutes(5), reason: "Hủy lặp lần 2"));
 
         Assert.Equal("Cancelled", ex.CurrentState);
-        Assert.Equal(DocumentStatus.Cancelled, invoice.TrangThai);
-        Assert.Equal("Khách yêu cầu hủy trong ngày", invoice.LyDoHuy);
+        Assert.Equal(DocumentStatus.Cancelled, invoice.Status);
+        Assert.Equal("Khách yêu cầu hủy trong ngày", invoice.CancelReason);
     }
 
     [Fact]
     public void UT14_HoaDon_Cancel_Enforces24HourWindowBoundaryAndAdminRole()
     {
-        // Arrange — 2 hóa đơn Completed giống hệt nhau để test độc lập các giá trị biên 24h01p vs 24h00p & 23h59p
+        // Arrange — 3 hóa đơn Completed giống hệt nhau để test độc lập các giá trị biên 24h01p vs 24h00p & 23h59p
         var invoiceOverdue = CreateCompletedInvoice("HD-UT14-OVERDUE", BaseSaleTime);
         var invoiceAtExactBoundary = CreateCompletedInvoice("HD-UT14-EXACT24H", BaseSaleTime);
         var invoiceWithinWindow = CreateCompletedInvoice("HD-UT14-23H59", BaseSaleTime);
@@ -108,31 +108,31 @@ public sealed class HoaDonTests
         // Act & Assert 1 — Pharmacist không được hủy hóa đơn Completed (dù chỉ sau 1 giờ)
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             invoiceOverdue.Cancel(UserRole.Pharmacist, actorUserId: 3, cancelTime: BaseSaleTime.AddHours(1), reason: "DS tự hủy"));
-        Assert.Equal(DocumentStatus.Completed, invoiceOverdue.TrangThai);
+        Assert.Equal(DocumentStatus.Completed, invoiceOverdue.Status);
 
         // Act & Assert 2 — BVA quá hạn 1 phút (24 giờ 01 phút) -> chặn bằng BusinessRuleException (BR09)
         DateTime overdueTime = BaseSaleTime.AddHours(24).AddMinutes(1);
         Assert.Throws<BusinessRuleException>(() =>
             invoiceOverdue.Cancel(UserRole.Admin, actorUserId: 1, cancelTime: overdueTime, reason: "Quá hạn 24h01p"));
-        Assert.Equal(DocumentStatus.Completed, invoiceOverdue.TrangThai);
+        Assert.Equal(DocumentStatus.Completed, invoiceOverdue.Status);
 
         // Act & Assert 3 — BVA sát biên trong hạn (23 giờ 59 phút) -> cho phép Admin hủy
         DateTime withinTime = BaseSaleTime.AddHours(23).AddMinutes(59);
         invoiceWithinWindow.Cancel(UserRole.Admin, actorUserId: 1, cancelTime: withinTime, reason: "Hủy ở 23h59p");
-        Assert.Equal(DocumentStatus.Cancelled, invoiceWithinWindow.TrangThai);
-        Assert.Equal(1, invoiceWithinWindow.NguoiHuyId);
-        Assert.Equal(withinTime, invoiceWithinWindow.NgayHuy);
+        Assert.Equal(DocumentStatus.Cancelled, invoiceWithinWindow.Status);
+        Assert.Equal(1, invoiceWithinWindow.CancelledByUserId);
+        Assert.Equal(withinTime, invoiceWithinWindow.CancelledAt);
 
         // Act & Assert 4 — BVA đúng mốc 24 giờ 00 phút -> vẫn hợp lệ
         DateTime exactBoundaryTime = BaseSaleTime.AddHours(24);
         invoiceAtExactBoundary.Cancel(UserRole.Admin, actorUserId: 1, cancelTime: exactBoundaryTime, reason: "Hủy đúng mốc 24h00p");
-        Assert.Equal(DocumentStatus.Cancelled, invoiceAtExactBoundary.TrangThai);
+        Assert.Equal(DocumentStatus.Cancelled, invoiceAtExactBoundary.Status);
     }
 
     private static HoaDon CreateCompletedInvoice(string code, DateTime saleTime)
     {
-        var invoice = new HoaDon(code, saleTime, nguoiLapId: 3, khachHangId: 2);
-        invoice.AddLineItem(thuocId: 1, loThuocId: 1, soLuong: 4, donGiaBanLichSu: 25_000m, donGiaVonLichSu: 15_000m, now: saleTime);
+        var invoice = new HoaDon(code, saleTime, createdByUserId: 3, customerId: 2);
+        invoice.AddLineItem(drugId: 1, batchId: 1, quantity: 4, historicalUnitPrice: 25_000m, historicalCostPrice: 15_000m, now: saleTime);
         invoice.Complete(awardedPoints: 10, now: saleTime);
         return invoice;
     }

@@ -22,19 +22,19 @@ public sealed class MemberTierDiscountStrategy : IDiscountStrategy
     {
         ArgumentNullException.ThrowIfNull(invoice);
 
-        if (customer is null || invoice.TamTinh <= 0m)
+        if (customer is null || invoice.Subtotal <= 0m)
         {
             return 0m;
         }
 
-        decimal rate = GetRateForTier(customer.HangThanhVien);
+        decimal rate = GetRateForTier(customer.MemberTier);
         if (rate <= 0m)
         {
             return 0m;
         }
 
-        decimal discount = Math.Round(invoice.TamTinh * rate, 0, MidpointRounding.AwayFromZero);
-        return Math.Min(discount, invoice.TamTinh);
+        decimal discount = Math.Round(invoice.Subtotal * rate, 0, MidpointRounding.AwayFromZero);
+        return Math.Min(discount, invoice.Subtotal);
     }
 
     private static decimal GetRateForTier(CustomerTier tier)

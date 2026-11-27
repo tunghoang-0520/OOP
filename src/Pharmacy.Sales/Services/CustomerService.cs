@@ -12,111 +12,111 @@ namespace Pharmacy.Sales.Services;
 /// </summary>
 public sealed class CustomerService
 {
-    private readonly IKhachHangRepository _khachHangRepo;
+    private readonly IKhachHangRepository _customerRepo;
     private readonly ICurrentUserContext _userContext;
 
-    public CustomerService(IKhachHangRepository khachHangRepo, ICurrentUserContext userContext)
+    public CustomerService(IKhachHangRepository customerRepo, ICurrentUserContext userContext)
     {
-        ArgumentNullException.ThrowIfNull(khachHangRepo);
+        ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _khachHangRepo = khachHangRepo;
+        _customerRepo = customerRepo;
         _userContext = userContext;
     }
 
-    public KhachHang? GetById(int khachHangId)
+    public KhachHang? GetById(int customerId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
-        if (khachHangId <= 0)
+        if (customerId <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng phải lớn hơn 0.");
         }
 
-        return _khachHangRepo.GetById(khachHangId);
+        return _customerRepo.GetById(customerId);
     }
 
-    public KhachHang? GetByPhone(string phone)
+    public KhachHang? GetByPhone(string phoneNumber)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
-        if (string.IsNullOrWhiteSpace(phone))
+        if (string.IsNullOrWhiteSpace(phoneNumber))
         {
             throw new ValidationDomainException("Số điện thoại cần tra cứu không được để trống.");
         }
 
-        return _khachHangRepo.GetByPhone(phone.Trim());
+        return _customerRepo.GetByPhone(phoneNumber.Trim());
     }
 
     public IReadOnlyList<KhachHang> Search(
         string? keyword = null,
-        CustomerTier? hangThanhVien = null,
+        CustomerTier? memberTier = null,
         bool? isActive = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _khachHangRepo.Search(keyword, hangThanhVien, isActive);
+        return _customerRepo.Search(keyword, memberTier, isActive);
     }
 
     public KhachHang CreateCustomer(
-        string maKhachHang,
-        string hoTen,
-        string? soDienThoai = null,
+        string customerCode,
+        string fullName,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null,
-        DateTime? ngaySinh = null,
-        string? tienSuDiUng = null)
+        string? address = null,
+        DateTime? dateOfBirth = null,
+        string? allergyHistory = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        if (!string.IsNullOrWhiteSpace(maKhachHang) && _khachHangRepo.GetByCode(maKhachHang.Trim()) is not null)
+        if (!string.IsNullOrWhiteSpace(customerCode) && _customerRepo.GetByCode(customerCode.Trim()) is not null)
         {
-            throw new BusinessRuleException($"Mã khách hàng '{maKhachHang.Trim()}' đã tồn tại.");
+            throw new BusinessRuleException($"Mã khách hàng '{customerCode.Trim()}' đã tồn tại.");
         }
 
         var customer = new KhachHang(
-            maKhachHang: maKhachHang,
-            hoTen: hoTen,
-            soDienThoai: soDienThoai,
+            customerCode: customerCode,
+            fullName: fullName,
+            phoneNumber: phoneNumber,
             email: email,
-            diaChi: diaChi,
-            ngaySinh: ngaySinh,
-            tienSuDiUng: tienSuDiUng,
-            diemTichLuy: 0,
+            address: address,
+            dateOfBirth: dateOfBirth,
+            allergyHistory: allergyHistory,
+            loyaltyPoints: 0,
             isActive: true,
             createdAt: DateTime.Now);
 
-        _khachHangRepo.Insert(customer);
+        _customerRepo.Insert(customer);
         return customer;
     }
 
     public KhachHang UpdateCustomer(
-        int khachHangId,
-        string hoTen,
-        string? soDienThoai = null,
+        int customerId,
+        string fullName,
+        string? phoneNumber = null,
         string? email = null,
-        string? diaChi = null,
-        DateTime? ngaySinh = null,
-        string? tienSuDiUng = null)
+        string? address = null,
+        DateTime? dateOfBirth = null,
+        string? allergyHistory = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        KhachHang customer = _khachHangRepo.GetById(khachHangId)
-            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{khachHangId}.");
+        KhachHang customer = _customerRepo.GetById(customerId)
+            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         DateTime now = DateTime.Now;
-        customer.UpdateContactInfo(hoTen, soDienThoai, email, diaChi, now);
-        customer.UpdateMedicalProfile(ngaySinh, tienSuDiUng, now);
+        customer.UpdateContactInfo(fullName, phoneNumber, email, address, now);
+        customer.UpdateMedicalProfile(dateOfBirth, allergyHistory, now);
 
-        _khachHangRepo.Update(customer);
+        _customerRepo.Update(customer);
         return customer;
     }
 
-    public KhachHang SetCustomerActive(int khachHangId, bool isActive)
+    public KhachHang SetCustomerActive(int customerId, bool isActive)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        KhachHang customer = _khachHangRepo.GetById(khachHangId)
-            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{khachHangId}.");
+        KhachHang customer = _customerRepo.GetById(customerId)
+            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         DateTime now = DateTime.Now;
         if (isActive)
@@ -128,16 +128,16 @@ public sealed class CustomerService
             customer.Deactivate(now);
         }
 
-        _khachHangRepo.Update(customer);
+        _customerRepo.Update(customer);
         return customer;
     }
 
-    public void EnsureNoAllergyConflict(int khachHangId, string activeIngredient)
+    public void EnsureNoAllergyConflict(int customerId, string activeIngredient)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
-        KhachHang customer = _khachHangRepo.GetById(khachHangId)
-            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{khachHangId}.");
+        KhachHang customer = _customerRepo.GetById(customerId)
+            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         customer.EnsureNoAllergyConflict(activeIngredient);
     }

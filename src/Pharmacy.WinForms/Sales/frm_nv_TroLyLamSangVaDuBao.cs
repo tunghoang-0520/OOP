@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Patterns;
@@ -20,13 +22,13 @@ namespace Pharmacy.WinForms.Sales;
 /// </summary>
 public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 {
-    private sealed record CustomerChoice(int? Id, string DisplayName, string? TienSuDiUng);
+    private sealed record CustomerChoice(int? Id, string DisplayName, string? AllergyHistory);
 
     private sealed record DrugCheckItem(
-        int ThuocId,
-        string MaThuoc,
-        string TenThuoc,
-        string HoatChat,
+        int DrugId,
+        string DrugCode,
+        string DrugName,
+        string ActiveIngredient,
         bool IsPrescriptionOnly,
         string DisplayLabel)
     {
@@ -35,47 +37,51 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 
     private sealed record ClinicalWarningRow(
         ClinicalWarningSeverity SeverityValue,
-        string MucDo,
-        string PhanLoai,
-        string TieuDe,
-        string ChiTiet,
-        string KhuyenNghi);
+        string SeverityLabel,
+        string Category,
+        string Title,
+        string Detail,
+        string Recommendation);
 
     private sealed record ForecastGridRow(
         ReorderPriority PriorityValue,
-        string MaThuoc,
-        string TenThuoc,
-        string Loai,
-        int TonKhoHienTai,
-        int DinhMucTonToiThieu,
-        int TongSoLuongBanTrongKy,
+        string DrugCode,
+        string DrugName,
+        string Category,
+        int CurrentStockQuantity,
+        int MinimumStockLevel,
+        int PeriodSoldQuantity,
         decimal AvgDailySales,
         decimal DaysOfSupply,
         int SuggestedReorderQty,
-        string MucDoUuTien,
-        string LyDoDeXuat);
+        string PriorityLabel,
+        string Reason);
 
     private sealed record NearExpiryClearanceRow(
-        string MaThuoc,
-        string TenThuoc,
-        string SoLo,
-        DateTime HanSuDung,
-        int SoNgayConLai,
-        int SoLuongTon,
-        decimal GiaNhapLichSu,
-        decimal GiaBanNiemYet,
-        decimal GiaBanXaKho,
-        decimal VonNguyCo,
-        decimal DoanhThuDuKien,
-        string KhuyenNghi);
+        string DrugCode,
+        string DrugName,
+        string BatchNumber,
+        DateTime ExpiryDate,
+        int DaysRemaining,
+        int QuantityOnHand,
+        decimal HistoricalCostPrice,
+        decimal ListPrice,
+        decimal ClearancePrice,
+        decimal AtRiskCapital,
+        decimal ProjectedRevenue,
+        string Recommendation);
 
     private readonly ClinicalSafetyAdvisor _clinicalAdvisor;
     private readonly SmartReorderForecastService _forecastService;
     private readonly InventoryReportService _inventoryReportService;
     private readonly CustomerService _customerService;
     private readonly IInventoryQueryService _inventoryQueryService;
+    private readonly ReportExporterFactory _exporterFactory;
     private readonly ICurrentUserContext _userContext;
     private readonly bool _canAccessAdminTabs;
+
+    private SmartForecastSummary? _lastForecastSummary;
+    private List<NearExpiryClearanceExportItem> _lastClearanceItems = [];
 
     private TabControl _tabControl = null!;
 
@@ -93,6 +99,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
     private DateTimePicker _dtpForecastTo = null!;
     private NumericUpDown _nudCoverDays = null!;
     private Button _btnRunForecast = null!;
+    private Button _btnExportForecastExcel = null!;
+    private Button _btnExportForecastPdf = null!;
     private Label _lblKpiUrgent = null!;
     private Label _lblKpiSoon = null!;
     private Label _lblKpiStable = null!;
@@ -103,6 +111,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
     private DateTimePicker _dtpClearanceRefDate = null!;
     private NumericUpDown _nudClearanceWarningDays = null!;
     private Button _btnRunClearance = null!;
+    private Button _btnExportClearanceExcel = null!;
+    private Button _btnExportClearancePdf = null!;
     private Label _lblKpiBatchCount = null!;
     private Label _lblKpiAtRiskCapital = null!;
     private Label _lblKpiProjectedRevenue = null!;
@@ -115,6 +125,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         InventoryReportService inventoryReportService,
         CustomerService customerService,
         IInventoryQueryService inventoryQueryService,
+        ReportExporterFactory exporterFactory,
         ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(clinicalAdvisor);
@@ -122,6 +133,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         ArgumentNullException.ThrowIfNull(inventoryReportService);
         ArgumentNullException.ThrowIfNull(customerService);
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
+        ArgumentNullException.ThrowIfNull(exporterFactory);
         ArgumentNullException.ThrowIfNull(userContext);
 
         _clinicalAdvisor = clinicalAdvisor;
@@ -129,6 +141,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         _inventoryReportService = inventoryReportService;
         _customerService = customerService;
         _inventoryQueryService = inventoryQueryService;
+        _exporterFactory = exporterFactory;
         _userContext = userContext;
         _canAccessAdminTabs = RoleGuard.HasAnyRole(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
@@ -335,11 +348,11 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         _dgvClinicalWarnings.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
         _dgvClinicalWarnings.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
 
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.MucDo), HeaderText = "Mức độ", FillWeight = 75 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.PhanLoai), HeaderText = "Phân loại", FillWeight = 115 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.TieuDe), HeaderText = "Cảnh báo lâm sàng", FillWeight = 155 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.ChiTiet), HeaderText = "Phân tích chi tiết", FillWeight = 210 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.KhuyenNghi), HeaderText = "Khuyến nghị Dược sĩ", FillWeight = 195 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.SeverityLabel), HeaderText = "Mức độ", FillWeight = 75 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Category), HeaderText = "Phân loại", FillWeight = 115 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Title), HeaderText = "Cảnh báo lâm sàng", FillWeight = 155 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Detail), HeaderText = "Phân tích chi tiết", FillWeight = 210 });
+        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Recommendation), HeaderText = "Khuyến nghị Dược sĩ", FillWeight = 195 });
         _dgvClinicalWarnings.RowPrePaint += OnClinicalWarningRowPrePaint;
 
         rightCard.Controls.Add(_dgvClinicalWarnings);
@@ -376,8 +389,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             Format = DateTimePickerFormat.Custom,
             CustomFormat = UIFormatHelper.DateFormat,
             Value = new DateTime(2026, 9, 1),
-            Width = 115,
-            Margin = new Padding(4, 4, 12, 0)
+            Width = 108,
+            Margin = new Padding(4, 4, 8, 0)
         };
 
         _dtpForecastTo = new DateTimePicker
@@ -385,8 +398,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             Format = DateTimePickerFormat.Custom,
             CustomFormat = UIFormatHelper.DateFormat,
             Value = new DateTime(2026, 12, 1),
-            Width = 115,
-            Margin = new Padding(4, 4, 12, 0)
+            Width = 108,
+            Margin = new Padding(4, 4, 8, 0)
         };
 
         _nudCoverDays = new NumericUpDown
@@ -394,17 +407,35 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             Minimum = 7,
             Maximum = 180,
             Value = 30,
-            Width = 70,
-            Margin = new Padding(4, 4, 14, 0)
+            Width = 60,
+            Margin = new Padding(4, 4, 10, 0)
         };
 
         _btnRunForecast = new Button
         {
-            Text = "Chạy Dự báo Thông minh",
-            Width = 195
+            Text = "Chạy Dự báo",
+            Width = 126,
+            Margin = new Padding(0, 0, 6, 0)
         };
         UITheme.StylePrimaryButton(_btnRunForecast);
         _btnRunForecast.Click += (_, _) => RunReorderForecast();
+
+        _btnExportForecastExcel = new Button
+        {
+            Text = "Xuất Excel",
+            Width = 100,
+            Margin = new Padding(0, 0, 6, 0)
+        };
+        UITheme.StyleSecondaryButton(_btnExportForecastExcel);
+        _btnExportForecastExcel.Click += (_, _) => ExportForecast("EXCEL");
+
+        _btnExportForecastPdf = new Button
+        {
+            Text = "Xuất PDF",
+            Width = 92
+        };
+        UITheme.StyleSecondaryButton(_btnExportForecastPdf);
+        _btnExportForecastPdf.Click += (_, _) => ExportForecast("PDF");
 
         flow.Controls.AddRange(new Control[]
         {
@@ -412,9 +443,11 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             _dtpForecastFrom,
             CreateInlineLabel("đến:"),
             _dtpForecastTo,
-            CreateInlineLabel("Phủ tồn mục tiêu (ngày):"),
+            CreateInlineLabel("Phủ tồn (ngày):"),
             _nudCoverDays,
-            _btnRunForecast
+            _btnRunForecast,
+            _btnExportForecastExcel,
+            _btnExportForecastPdf
         });
 
         filterCard.Controls.Add(flow);
@@ -441,19 +474,19 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         };
         UITheme.StyleDataGridView(_dgvForecast);
 
-        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.MaThuoc), HeaderText = "Mã", FillWeight = 62 });
-        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 145 });
-        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.Loai), HeaderText = "Loại", FillWeight = 48 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.DrugCode), HeaderText = "Mã", FillWeight = 62 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 145 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.Category), HeaderText = "Loại", FillWeight = 48 });
 
-        var colTon = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.TonKhoHienTai), HeaderText = "Tồn hiện tại", FillWeight = 78 };
-        UIFormatHelper.ConfigureIntegerColumn(colTon);
-        _dgvForecast.Columns.Add(colTon);
+        var colStock = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.CurrentStockQuantity), HeaderText = "Tồn hiện tại", FillWeight = 78 };
+        UIFormatHelper.ConfigureIntegerColumn(colStock);
+        _dgvForecast.Columns.Add(colStock);
 
-        var colMin = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.DinhMucTonToiThieu), HeaderText = "Định mức Min", FillWeight = 82 };
+        var colMin = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.MinimumStockLevel), HeaderText = "Định mức Min", FillWeight = 82 };
         UIFormatHelper.ConfigureIntegerColumn(colMin);
         _dgvForecast.Columns.Add(colMin);
 
-        var colSold = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.TongSoLuongBanTrongKy), HeaderText = "Đã bán kỳ", FillWeight = 72 };
+        var colSold = new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.PeriodSoldQuantity), HeaderText = "Đã bán kỳ", FillWeight = 72 };
         UIFormatHelper.ConfigureIntegerColumn(colSold);
         _dgvForecast.Columns.Add(colSold);
 
@@ -471,8 +504,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         UIFormatHelper.ConfigureIntegerColumn(colSuggest);
         _dgvForecast.Columns.Add(colSuggest);
 
-        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.MucDoUuTien), HeaderText = "Ưu tiên", FillWeight = 85 });
-        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.LyDoDeXuat), HeaderText = "Lý do phân tích", FillWeight = 200 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.PriorityLabel), HeaderText = "Ưu tiên", FillWeight = 85 });
+        _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.Reason), HeaderText = "Lý do phân tích", FillWeight = 200 });
         _dgvForecast.RowPrePaint += OnForecastRowPrePaint;
 
         gridCard.Controls.Add(_dgvForecast);
@@ -507,8 +540,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             Format = DateTimePickerFormat.Custom,
             CustomFormat = UIFormatHelper.DateFormat,
             Value = new DateTime(2026, 12, 1),
-            Width = 115,
-            Margin = new Padding(4, 4, 12, 0)
+            Width = 108,
+            Margin = new Padding(4, 4, 8, 0)
         };
 
         _nudClearanceWarningDays = new NumericUpDown
@@ -516,17 +549,35 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             Minimum = 7,
             Maximum = 90,
             Value = 30,
-            Width = 70,
-            Margin = new Padding(4, 4, 14, 0)
+            Width = 60,
+            Margin = new Padding(4, 4, 10, 0)
         };
 
         _btnRunClearance = new Button
         {
-            Text = "Mô phỏng Xả kho (-10% BR12)",
-            Width = 225
+            Text = "Mô phỏng Xả kho (-10%)",
+            Width = 180,
+            Margin = new Padding(0, 0, 6, 0)
         };
         UITheme.StylePrimaryButton(_btnRunClearance);
         _btnRunClearance.Click += (_, _) => RunNearExpiryClearanceSimulation();
+
+        _btnExportClearanceExcel = new Button
+        {
+            Text = "Xuất Excel",
+            Width = 100,
+            Margin = new Padding(0, 0, 6, 0)
+        };
+        UITheme.StyleSecondaryButton(_btnExportClearanceExcel);
+        _btnExportClearanceExcel.Click += (_, _) => ExportClearance("EXCEL");
+
+        _btnExportClearancePdf = new Button
+        {
+            Text = "Xuất PDF",
+            Width = 92
+        };
+        UITheme.StyleSecondaryButton(_btnExportClearancePdf);
+        _btnExportClearancePdf.Click += (_, _) => ExportClearance("PDF");
 
         flow.Controls.AddRange(new Control[]
         {
@@ -534,7 +585,9 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             _dtpClearanceRefDate,
             CreateInlineLabel("Ngưỡng cận date (ngày):"),
             _nudClearanceWarningDays,
-            _btnRunClearance
+            _btnRunClearance,
+            _btnExportClearanceExcel,
+            _btnExportClearancePdf
         });
 
         filterCard.Controls.Add(flow);
@@ -559,43 +612,43 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         };
         UITheme.StyleDataGridView(_dgvNearExpiry);
 
-        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.MaThuoc), HeaderText = "Mã", FillWeight = 62 });
-        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.TenThuoc), HeaderText = "Tên thuốc", FillWeight = 145 });
-        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.SoLo), HeaderText = "Số lô FEFO", FillWeight = 100 });
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.DrugCode), HeaderText = "Mã", FillWeight = 62 });
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 145 });
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.BatchNumber), HeaderText = "Số lô FEFO", FillWeight = 100 });
 
-        var colHsd = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.HanSuDung), HeaderText = "Hạn SD", FillWeight = 85 };
-        UIFormatHelper.ConfigureDateColumn(colHsd);
-        _dgvNearExpiry.Columns.Add(colHsd);
+        var colExpiryDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.ExpiryDate), HeaderText = "Hạn SD", FillWeight = 85 };
+        UIFormatHelper.ConfigureDateColumn(colExpiryDate);
+        _dgvNearExpiry.Columns.Add(colExpiryDate);
 
-        var colDays = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.SoNgayConLai), HeaderText = "Còn (ngày)", FillWeight = 72 };
+        var colDays = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.DaysRemaining), HeaderText = "Còn (ngày)", FillWeight = 72 };
         UIFormatHelper.ConfigureIntegerColumn(colDays);
         _dgvNearExpiry.Columns.Add(colDays);
 
-        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.SoLuongTon), HeaderText = "SL tồn", FillWeight = 65 };
+        var colQty = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.QuantityOnHand), HeaderText = "SL tồn", FillWeight = 65 };
         UIFormatHelper.ConfigureIntegerColumn(colQty);
         _dgvNearExpiry.Columns.Add(colQty);
 
-        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.GiaNhapLichSu), HeaderText = "Giá vốn", FillWeight = 82 };
+        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.HistoricalCostPrice), HeaderText = "Giá vốn", FillWeight = 82 };
         UIFormatHelper.ConfigureCurrencyColumn(colCost);
         _dgvNearExpiry.Columns.Add(colCost);
 
-        var colListPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.GiaBanNiemYet), HeaderText = "Giá niêm yết", FillWeight = 88 };
+        var colListPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.ListPrice), HeaderText = "Giá niêm yết", FillWeight = 88 };
         UIFormatHelper.ConfigureCurrencyColumn(colListPrice);
         _dgvNearExpiry.Columns.Add(colListPrice);
 
-        var colClearPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.GiaBanXaKho), HeaderText = "Giá xả (-10%)", FillWeight = 88 };
+        var colClearPrice = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.ClearancePrice), HeaderText = "Giá xả (-10%)", FillWeight = 88 };
         UIFormatHelper.ConfigureCurrencyColumn(colClearPrice);
         _dgvNearExpiry.Columns.Add(colClearPrice);
 
-        var colRisk = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.VonNguyCo), HeaderText = "Vốn nguy cơ", FillWeight = 95 };
+        var colRisk = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.AtRiskCapital), HeaderText = "Vốn nguy cơ", FillWeight = 95 };
         UIFormatHelper.ConfigureCurrencyColumn(colRisk);
         _dgvNearExpiry.Columns.Add(colRisk);
 
-        var colRev = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.DoanhThuDuKien), HeaderText = "Thu hồi dự kiến", FillWeight = 100 };
+        var colRev = new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.ProjectedRevenue), HeaderText = "Thu hồi dự kiến", FillWeight = 100 };
         UIFormatHelper.ConfigureCurrencyColumn(colRev);
         _dgvNearExpiry.Columns.Add(colRev);
 
-        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.KhuyenNghi), HeaderText = "Đề xuất hành động", FillWeight = 140 });
+        _dgvNearExpiry.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(NearExpiryClearanceRow.Recommendation), HeaderText = "Đề xuất hành động", FillWeight = 140 });
 
         gridCard.Controls.Add(_dgvNearExpiry);
 
@@ -615,12 +668,12 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
                 new(null, "-- Khách lẻ (Không tra cứu tiền sử dị ứng) --", null)
             };
 
-            foreach (KhachHang kh in customers)
+            foreach (KhachHang customer in customers)
             {
-                string allergyTag = string.IsNullOrWhiteSpace(kh.TienSuDiUng)
+                string allergyTag = string.IsNullOrWhiteSpace(customer.AllergyHistory)
                     ? string.Empty
-                    : $" [Dị ứng: {kh.TienSuDiUng}]";
-                customerChoices.Add(new CustomerChoice(kh.Id, $"{kh.MaKhachHang} — {kh.HoTen}{allergyTag}", kh.TienSuDiUng));
+                    : $" [Dị ứng: {customer.AllergyHistory}]";
+                customerChoices.Add(new CustomerChoice(customer.Id, $"{customer.CustomerCode} — {customer.FullName}{allergyTag}", customer.AllergyHistory));
             }
 
             _cboClinicalCustomer.DisplayMember = nameof(CustomerChoice.DisplayName);
@@ -629,16 +682,16 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 
             IReadOnlyList<ThuocSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
             _clbDrugs.Items.Clear();
-            foreach (ThuocSummaryDto d in drugs.OrderBy(x => x.MaThuoc, StringComparer.OrdinalIgnoreCase))
+            foreach (ThuocSummaryDto d in drugs.OrderBy(x => x.DrugCode, StringComparer.OrdinalIgnoreCase))
             {
                 string rxBadge = d.IsPrescriptionOnly ? "[Rx]" : "[OTC]";
                 _clbDrugs.Items.Add(new DrugCheckItem(
-                    ThuocId: d.ThuocId,
-                    MaThuoc: d.MaThuoc,
-                    TenThuoc: d.TenThuoc,
-                    HoatChat: d.HoatChat,
+                    DrugId: d.DrugId,
+                    DrugCode: d.DrugCode,
+                    DrugName: d.DrugName,
+                    ActiveIngredient: d.ActiveIngredient,
                     IsPrescriptionOnly: d.IsPrescriptionOnly,
-                    DisplayLabel: $"{d.MaThuoc} {rxBadge} {d.TenThuoc} ({d.HoatChat})"));
+                    DisplayLabel: $"{d.DrugCode} {rxBadge} {d.DrugName} ({d.ActiveIngredient})"));
             }
         }
         catch (PharmacyDomainException ex)
@@ -653,8 +706,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         for (int i = 0; i < _cboClinicalCustomer.Items.Count; i++)
         {
             if (_cboClinicalCustomer.Items[i] is CustomerChoice c
-                && !string.IsNullOrWhiteSpace(c.TienSuDiUng)
-                && c.TienSuDiUng.Contains("Penicillin", StringComparison.OrdinalIgnoreCase))
+                && !string.IsNullOrWhiteSpace(c.AllergyHistory)
+                && c.AllergyHistory.Contains("Penicillin", StringComparison.OrdinalIgnoreCase))
             {
                 _cboClinicalCustomer.SelectedIndex = i;
                 break;
@@ -665,7 +718,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         HashSet<string> demoCodes = new(StringComparer.OrdinalIgnoreCase) { "TH001", "TH002", "TH004", "TH010" };
         for (int i = 0; i < _clbDrugs.Items.Count; i++)
         {
-            bool shouldCheck = _clbDrugs.Items[i] is DrugCheckItem item && demoCodes.Contains(item.MaThuoc);
+            bool shouldCheck = _clbDrugs.Items[i] is DrugCheckItem item && demoCodes.Contains(item.DrugCode);
             _clbDrugs.SetItemChecked(i, shouldCheck);
         }
 
@@ -697,7 +750,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         {
             if (item is DrugCheckItem drug)
             {
-                selectedIds.Add(drug.ThuocId);
+                selectedIds.Add(drug.DrugId);
             }
         }
 
@@ -714,11 +767,11 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             ClinicalSafetyReport report = _clinicalAdvisor.EvaluateCart(selectedIds, customerId);
             var rows = report.Warnings.Select(w => new ClinicalWarningRow(
                 SeverityValue: w.Severity,
-                MucDo: FormatSeverity(w.Severity),
-                PhanLoai: w.Category,
-                TieuDe: w.Title,
-                ChiTiet: w.Detail,
-                KhuyenNghi: w.Recommendation)).ToList();
+                SeverityLabel: FormatSeverity(w.Severity),
+                Category: w.Category,
+                Title: w.Title,
+                Detail: w.Detail,
+                Recommendation: w.Recommendation)).ToList();
 
             _dgvClinicalWarnings.DataSource = new BindingList<ClinicalWarningRow>(rows);
             _dgvClinicalWarnings.ClearSelection();
@@ -758,6 +811,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
                 toDate: _dtpForecastTo.Value.Date,
                 targetCoverDays: (int)_nudCoverDays.Value);
 
+            _lastForecastSummary = summary;
+
             _lblKpiUrgent.Text = $"{UIFormatHelper.FormatNumber(summary.UrgentCount)} thuốc";
             _lblKpiSoon.Text = $"{UIFormatHelper.FormatNumber(summary.ReorderSoonCount)} thuốc";
             _lblKpiStable.Text = $"{UIFormatHelper.FormatNumber(summary.StableCount)} thuốc";
@@ -765,17 +820,17 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 
             var rows = summary.Suggestions.Select(s => new ForecastGridRow(
                 PriorityValue: s.Priority,
-                MaThuoc: s.MaThuoc,
-                TenThuoc: s.TenThuoc,
-                Loai: s.IsPrescriptionOnly ? "Rx" : "OTC",
-                TonKhoHienTai: s.TonKhoHienTai,
-                DinhMucTonToiThieu: s.DinhMucTonToiThieu,
-                TongSoLuongBanTrongKy: s.TongSoLuongBanTrongKy,
+                DrugCode: s.DrugCode,
+                DrugName: s.DrugName,
+                Category: s.IsPrescriptionOnly ? "Rx" : "OTC",
+                CurrentStockQuantity: s.CurrentStockQuantity,
+                MinimumStockLevel: s.MinimumStockLevel,
+                PeriodSoldQuantity: s.PeriodSoldQuantity,
                 AvgDailySales: s.AvgDailySales,
                 DaysOfSupply: s.DaysOfSupply,
                 SuggestedReorderQty: s.SuggestedReorderQty,
-                MucDoUuTien: FormatPriority(s.Priority),
-                LyDoDeXuat: s.Reason)).ToList();
+                PriorityLabel: FormatPriority(s.Priority),
+                Reason: s.Reason)).ToList();
 
             _dgvForecast.DataSource = new BindingList<ForecastGridRow>(rows);
             _dgvForecast.ClearSelection();
@@ -805,28 +860,42 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             foreach (StockBatchReportItem item in nearExpiryItems)
             {
                 decimal clearanceUnitPrice = Math.Round(
-                    item.Row.GiaBanNiemYet * discountFactor,
+                    item.Row.ListPrice * discountFactor,
                     0,
                     MidpointRounding.AwayFromZero);
-                decimal projectedRevenue = item.Row.SoLuongTon * clearanceUnitPrice;
+                decimal projectedRevenue = item.Row.QuantityOnHand * clearanceUnitPrice;
 
                 totalAtRiskCapital += item.StockValue;
                 totalProjectedRevenue += projectedRevenue;
 
                 rows.Add(new NearExpiryClearanceRow(
-                    MaThuoc: item.Row.MaThuoc,
-                    TenThuoc: item.Row.TenThuoc,
-                    SoLo: item.Row.SoLo,
-                    HanSuDung: item.Row.HanSuDung,
-                    SoNgayConLai: item.DaysRemaining,
-                    SoLuongTon: item.Row.SoLuongTon,
-                    GiaNhapLichSu: item.Row.GiaNhapLichSu,
-                    GiaBanNiemYet: item.Row.GiaBanNiemYet,
-                    GiaBanXaKho: clearanceUnitPrice,
-                    VonNguyCo: item.StockValue,
-                    DoanhThuDuKien: projectedRevenue,
-                    KhuyenNghi: $"Bật mã {NearExpiryClearanceStrategy.StrategyCode} (-10%) tại POS"));
+                    DrugCode: item.Row.DrugCode,
+                    DrugName: item.Row.DrugName,
+                    BatchNumber: item.Row.BatchNumber,
+                    ExpiryDate: item.Row.ExpiryDate,
+                    DaysRemaining: item.DaysRemaining,
+                    QuantityOnHand: item.Row.QuantityOnHand,
+                    HistoricalCostPrice: item.Row.HistoricalCostPrice,
+                    ListPrice: item.Row.ListPrice,
+                    ClearancePrice: clearanceUnitPrice,
+                    AtRiskCapital: item.StockValue,
+                    ProjectedRevenue: projectedRevenue,
+                    Recommendation: $"Bật mã {NearExpiryClearanceStrategy.StrategyCode} (-10%) tại POS"));
             }
+
+            _lastClearanceItems = rows.Select(r => new NearExpiryClearanceExportItem(
+                DrugCode: r.DrugCode,
+                DrugName: r.DrugName,
+                BatchNumber: r.BatchNumber,
+                ExpiryDate: r.ExpiryDate,
+                DaysRemaining: r.DaysRemaining,
+                QuantityOnHand: r.QuantityOnHand,
+                HistoricalCostPrice: r.HistoricalCostPrice,
+                ListPrice: r.ListPrice,
+                ClearancePrice: r.ClearancePrice,
+                AtRiskCapital: r.AtRiskCapital,
+                ProjectedRevenue: r.ProjectedRevenue,
+                Recommendation: r.Recommendation)).ToList();
 
             decimal projectedMargin = totalProjectedRevenue - totalAtRiskCapital;
 
@@ -842,6 +911,88 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         catch (PharmacyDomainException ex)
         {
             MessageBox.Show(ex.Message, "Cảnh báo mô phỏng xả kho", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ExportForecast(string formatCode)
+    {
+        if (_lastForecastSummary is null)
+        {
+            RunReorderForecast();
+            if (_lastForecastSummary is null)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            ReportExportRequest request = _forecastService.BuildForecastExportRequest(_lastForecastSummary);
+            ExportWithFactory(request, formatCode, $"DuBao_NhapHang_DaysOfSupply_{DateTime.Now:yyyyMMdd_HHmm}");
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Không thể xuất báo cáo dự báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ExportClearance(string formatCode)
+    {
+        try
+        {
+            ReportExportRequest request = _forecastService.BuildNearExpiryClearanceExportRequest(
+                referenceDate: _dtpClearanceRefDate.Value.Date,
+                warningDays: (int)_nudClearanceWarningDays.Value,
+                items: _lastClearanceItems);
+            ExportWithFactory(request, formatCode, $"KichBan_XaKho_CanDate_BR12_{DateTime.Now:yyyyMMdd_HHmm}");
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Không thể xuất kịch bản xả kho", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ExportWithFactory(ReportExportRequest request, string formatCode, string defaultFileName)
+    {
+        ReportFormatOption? formatOption = _exporterFactory
+            .GetSupportedFormats()
+            .FirstOrDefault(f => string.Equals(f.FormatCode, formatCode, StringComparison.OrdinalIgnoreCase));
+
+        if (formatOption is null)
+        {
+            MessageBox.Show(
+                $"Định dạng xuất '{formatCode}' chưa được đăng ký trong ReportExporterFactory.",
+                "Không tìm thấy định dạng",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return;
+        }
+
+        using var saveDialog = new SaveFileDialog
+        {
+            Title = $"Xuất báo cáo định dạng {formatOption.DisplayName}",
+            FileName = $"{defaultFileName}{formatOption.FileExtension}",
+            Filter = $"{formatOption.DisplayName} (*{formatOption.FileExtension})|*{formatOption.FileExtension}",
+            AddExtension = true
+        };
+
+        if (saveDialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        IReportExporter exporter = _exporterFactory.Create(formatOption.FormatCode);
+        exporter.Export(request, saveDialog.FileName);
+
+        DialogResult openPrompt = MessageBox.Show(
+            $"Xuất báo cáo thành công tại:\n{saveDialog.FileName}\n\nBạn có muốn mở tệp ngay bây giờ?",
+            "Xuất báo cáo thành công",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Information);
+
+        if (openPrompt == DialogResult.Yes)
+        {
+            Process.Start(new ProcessStartInfo(saveDialog.FileName) { UseShellExecute = true });
         }
     }
 

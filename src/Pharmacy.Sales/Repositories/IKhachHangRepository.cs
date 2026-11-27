@@ -9,13 +9,13 @@ namespace Pharmacy.Sales.Repositories;
 /// </summary>
 public interface IKhachHangRepository
 {
-    KhachHang? GetById(int khachHangId, IUnitOfWork? uow = null);
-    KhachHang? GetByCode(string maKhachHang, IUnitOfWork? uow = null);
-    KhachHang? GetByPhone(string soDienThoai, IUnitOfWork? uow = null);
+    KhachHang? GetById(int customerId, IUnitOfWork? uow = null);
+    KhachHang? GetByCode(string customerCode, IUnitOfWork? uow = null);
+    KhachHang? GetByPhone(string phoneNumber, IUnitOfWork? uow = null);
 
     IReadOnlyList<KhachHang> Search(
         string? keyword = null,
-        CustomerTier? hangThanhVien = null,
+        CustomerTier? memberTier = null,
         bool? isActive = null,
         IUnitOfWork? uow = null);
 
@@ -26,9 +26,9 @@ public interface IKhachHangRepository
     /// Cập nhật nguyên tử điểm tích lũy và hạng thành viên trong cùng IUnitOfWork Transaction với hóa đơn &amp; tồn kho TV1.
     /// </summary>
     void UpdateLoyalty(
-        int khachHangId,
-        int diemTichLuy,
-        CustomerTier hangThanhVien,
+        int customerId,
+        int loyaltyPoints,
+        CustomerTier memberTier,
         DateTime updatedAt,
         IUnitOfWork? uow = null);
 }

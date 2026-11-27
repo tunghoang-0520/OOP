@@ -4,37 +4,35 @@
 > **Căn cứ đối chiếu**:
 > - Sơ đồ phân cấp chức năng chuẩn: [`BFD.pdf`](../Diagrams/BFD.pdf) · Nguồn sơ đồ: [`diagram.drawio`](../Diagrams/diagram.drawio)
 > - Bộ tiêu chí chấm điểm & Rubric mức A: [`huongdanchamdiem.pdf`](../huongdanchamdiem.pdf) · [`phieudanhgia.pdf`](../phieudanhgia.pdf)
-> - **Hiện trạng mã nguồn**: `15` bảng 3NF ([`01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql)), `182` dòng dữ liệu mẫu ([`02_SeedData_120Plus.sql`](../../Database/02_SeedData_120Plus.sql)), `15` Form WinForms (`2` Shell/Login + `13` Form nghiệp vụ — **đã hoàn thành 100% phần TV1**), **53/53 tests PASS** (`41` Unit `UT01–UT28` + `12` Integration `IT01–IT12`).
+> - **Hiện trạng mã nguồn**: **`18`** bảng 3NF ([`01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql)), **`190`** dòng dữ liệu mẫu ([`02_SeedData_120Plus.sql`](../../Database/02_SeedData_120Plus.sql)), **`17`** Form WinForms (`2` Shell/Login + `15` Form nghiệp vụ gồm `5` Master-Detail — **đã hoàn thành 100% cả TV1 và TV2: 18/18 chức năng `BFD.pdf`**), **59/59 tests PASS** (`45` Unit `UT01–UT32` + `14` Integration `IT01–IT14`).
 
 ---
 
 ## 1. ĐỐI CHIẾU 18 CHỨC NĂNG TRONG `BFD.pdf` VS HỆ THỐNG HIỆN TẠI
 
-[`BFD.pdf`](../Diagrams/BFD.pdf) có **5 nhánh cấp 1** và **18 chức năng lá cấp 2**. Sau khi hoàn thành toàn bộ gói công việc **TV1 (`1.3`, `3.2`, `3.4`, `5.3`)**:
-- **✅ 15/18 chức năng** đã hoàn thiện đầy đủ đầu–cuối (toàn bộ phần TV1 đã đạt 100%).
-- **⚠️ 1/18 chức năng** cần TV2 bổ sung Export Dự báo & Xả kho (`5.4`).
-- **❌ 2/18 chức năng** thuộc phạm vi TV2 cần cài đặt (`2.4`, `4.3`).
+[`BFD.pdf`](../Diagrams/BFD.pdf) có **5 nhánh cấp 1** và **18 chức năng lá cấp 2**. Sau khi hoàn thành toàn bộ gói công việc **TV1 (`1.3`, `3.2`, `3.4`, `5.3`)** và **TV2 (`2.4`, `4.2`, `4.3`, `5.1`, `5.4`)**:
+- **✅ 18/18 chức năng (100% DONE)** đã hoàn thiện đầy đủ đầu–cuối từ CSDL 3NF → Domain → Service (RBAC/ACID) → ADO.NET Repository → WinForms → Unit & Integration Tests.
 
 | STT | Nhánh BFD (Cấp 1) | Chức năng lá (`BFD.pdf` — Cấp 2) | Trạng thái | Thành phần hiện có trong hệ thống | Khoảng trống (Gap) cần xử lý | Phụ trách |
 | :-: | :--- | :--- | :---: | :--- | :--- | :---: |
-| 1 | **1. Quản trị hệ thống** | **1.1 Quản lý tài khoản** | ✅ Đủ | `NguoiDung`, `AuthUserService`, `SqlNguoiDungRepository`, `frm_nv_QuanLyNguoiDung` (CRUD, PBKDF2, khóa/mở, reset MK) | Không | **TV2** |
-| 2 | | **1.2 Phân quyền** | ✅ Đủ | `UserRole` (`Admin`, `WarehouseManager`, `Pharmacist`), `RoleGuard` tại Service (`IT09`, `IT10`), RBAC menu tại `frm000_MainShell` | Bổ sung phân quyền RBAC cho các Form/Service mới | **TV2 + TV1** |
-| 3 | | **1.3 Đăng nhập / Đăng xuất** | ✅ Đủ | `frm000_Login`, `AuthUserService`, nút **Đăng xuất** trên `frm000_MainShell` & vòng lặp `Login ↔ MainShell` trong `Program.cs` | Đã hoàn thành | **TV1 + TV2** |
-| 4 | **2. Quản lý thông tin danh mục** | **2.1 Quản lý danh mục thuốc** | ✅ Đủ | `NhomThuoc`, `Thuoc`, `CatalogService`, `SqlThuocRepo`, `frm_dm_Thuoc` (lọc đa tiêu chí, khóa mềm) | Không | **TV1** |
-| 5 | | **2.2 Quản lý danh mục nhà cung cấp** | ✅ Đủ | `NhaCungCap`, `CatalogService`, `SqlNhaCungCapRepo`, `frm_dm_NhaCungCap` | Không | **TV1** |
-| 6 | | **2.3 Quản lý danh mục khách hàng** | ✅ Đủ | `KhachHang`, `CustomerService`, `SqlKhachHangRepository`, `frm_dm_KhachHang` (dị ứng `BR07`, 4 hạng `BR10`) | Không | **TV2** |
-| 7 | | **2.4 Quản lý danh mục khuyến mãi** | ❌ Chưa có | Mới có 4 lớp GoF `IDiscountStrategy` cố định trong code (`NoDiscount`, `MemberTier`, `BulkOrder`, `NearExpiryClearance`) | Chưa có bảng `dbo.KhuyenMai`, Entity `KhuyenMai`, `PromotionService`, `frm_dm_KhuyenMai` (CRUD, hiệu lực ngày, ngưỡng đơn, mức giảm) & cầu nối chọn CTKM trên POS | **TV2** |
-| 8 | **3. Quản lý kho thuốc** | **3.1 Quản lý nhập kho** | ✅ Đủ | `PhieuNhap`, `ChiTietPhieuNhap`, `ProcurementService`, `SqlPhieuNhapRepo`, `frm_nv_PhieuNhapKho` (M-D #1, `BR01`/`BR02`) | Không | **TV1** |
-| 9 | | **3.2 Quản lý lô thuốc** | ✅ Đủ | `LoThuoc`, `SqlLoThuocRepo`, `InventoryBatchService` (`SearchBatches`, `MarkExpiredBatches`), `frm_nv_QuanLyLoThuoc` (`UT27`, `IT12`) | Đã hoàn thành | **TV1** |
-| 10 | | **3.3 Kiểm kê và xuất hủy thuốc** | ✅ Đủ | `PhieuXuatHuy`, `ChiTietXuatHuy`, `StockDisposalService`, `SqlPhieuXuatHuyRepo`, `frm_nv_KiemKeXuatHuy` (M-D #2, `BR04`) | Không | **TV1** |
-| 11 | | **3.4 Thanh toán công nợ** | ✅ Đủ | `dbo.PhieuThanhToanCongNo`, `PhieuThanhToanCongNo : BaseDocument` (`BR13`), `SqlPhieuThanhToanCongNoRepo`, `SupplierDebtPaymentService` (ACID + RBAC), `frm_nv_ThanhToanCongNo` (`UT25–UT26`, `UT28`, `IT11`) | Đã hoàn thành | **TV1** |
-| 12 | **4. Quản lý bán thuốc** | **4.1 Quản lý đơn thuốc** | ✅ Đủ | `DonThuoc`, `ChiTietDonThuoc`, `PrescriptionService`, `SqlDonThuocRepository`, `frm_nv_DonThuocRx` (M-D #3, `BR06`) | Không | **TV2** |
-| 13 | | **4.2 Lập hóa đơn và thanh toán** | ✅ Đủ | `HoaDon`, `ChiTietHoaDon`, `PharmacyCheckoutFacade`, `SalesService`, `ClinicalSafetyAdvisor`, `frm_nv_BanThuocHoaDon` (M-D #4) | Tích hợp chọn thêm CTKM từ danh mục `KhuyenMai` (`2.4`) song song 4 Strategy OCP hiện có | **TV2** |
-| 14 | | **4.3 Quản lý đổi trả** | ❌ Chưa có | Mới chỉ có `CancelInvoice` (Admin hủy toàn bộ hóa đơn trong 24h) | Chưa có luồng Đổi/Trả từng phần hoặc toàn phần: `dbo.PhieuDoiTra` + `dbo.ChiTietDoiTra`, `PhieuDoiTra : BaseDocument`, `ReturnExchangeService` (ACID hoàn kho TV1 qua `IInventoryService.RestoreBatchStock` + hoàn tiền + trừ điểm KH), `frm_nv_DoiTraThuoc` (M-D #5) | **TV2** |
-| 15 | **5. Báo cáo thống kê** | **5.1 Báo cáo doanh thu và lợi nhuận** | ✅ Đủ | `ConsolidatedReportService` (`BC03`, `BC04`, `BC05`), `frm_bc_DoanhThuLoiNhuan`, xuất Excel/PDF | Đồng bộ trừ tiền hoàn đổi trả (`4.3`) vào doanh thu thuần & lợi nhuận gộp trong `BC03`/`BC05` | **TV2** |
-| 16 | | **5.2 Báo cáo tồn kho và cận date** | ✅ Đủ | `InventoryReportService` (`BC01`), Tab 1 `frm_bc_TonKhoCanDate`, xuất Excel/PDF | Không | **TV1** |
-| 17 | | **5.3 Báo cáo nhập hàng và công nợ** | ✅ Đủ | `InventoryReportService` (`BC02` + `TotalPaidInPeriod`), `frm_bc_TonKhoCanDate` (mở trực tiếp Tab 2 từ Sidebar + xuất Excel/PDF cột Đã thanh toán kỳ), `IT08`, `IT12` | Đã hoàn thành | **TV1** |
-| 18 | | **5.4 Dự báo nhập hàng, xả kho** | ⚠️ Thiếu Export & menu | `SmartReorderForecastService`, `NearExpiryClearanceStrategy` (`BR12`), Tab 2–3 `frm_nv_TroLyLamSangVaDuBao` | Bổ sung xuất Excel/PDF qua `ReportExporterFactory`; tổ chức menu Sidebar vào nhóm Báo cáo thống kê khớp `BFD.pdf` | **TV2** |
+| 1 | **1. Quản trị hệ thống** | **1.1 Quản lý tài khoản** | ✅ DONE | `NguoiDung`, `AuthUserService`, `SqlNguoiDungRepository`, `frm_nv_QuanLyNguoiDung` (CRUD, PBKDF2, khóa/mở, reset MK) | Đã hoàn thành | **TV2** |
+| 2 | | **1.2 Phân quyền** | ✅ DONE | `UserRole` (`Admin`, `WarehouseManager`, `Pharmacist`), `RoleGuard` tại mọi Service (`IT09`, `IT10`, `IT11`, `IT13`, `IT14`), RBAC menu tại `frm000_MainShell` | Đã hoàn thành | **TV2 + TV1** |
+| 3 | | **1.3 Đăng nhập / Đăng xuất** | ✅ DONE | `frm000_Login`, `AuthUserService`, nút **Đăng xuất** trên `frm000_MainShell` & vòng lặp `Login ↔ MainShell` kèm reset session/Observer trong `Program.cs` | Đã hoàn thành | **TV1 + TV2** |
+| 4 | **2. Quản lý thông tin danh mục** | **2.1 Quản lý danh mục thuốc** | ✅ DONE | `NhomThuoc`, `Thuoc`, `CatalogService`, `SqlThuocRepo`, `frm_dm_Thuoc` (lọc đa tiêu chí, khóa mềm) | Đã hoàn thành | **TV1** |
+| 5 | | **2.2 Quản lý danh mục nhà cung cấp** | ✅ DONE | `NhaCungCap`, `CatalogService`, `SqlNhaCungCapRepo`, `frm_dm_NhaCungCap` | Đã hoàn thành | **TV1** |
+| 6 | | **2.3 Quản lý danh mục khách hàng** | ✅ DONE | `KhachHang`, `CustomerService`, `SqlKhachHangRepository`, `frm_dm_KhachHang` (dị ứng `BR07+`, 4 hạng `BR10`) | Đã hoàn thành | **TV2** |
+| 7 | | **2.4 Quản lý danh mục khuyến mãi** | ✅ DONE | `dbo.KhuyenMai`, `KhuyenMai : BaseEntity` (`BR14`), `PromotionService`, `SqlKhuyenMaiRepository`, `CatalogPromotionDiscountStrategy`, `frm_dm_KhuyenMai` (`UT29–UT30`, `IT14`) | Đã hoàn thành | **TV2** |
+| 8 | **3. Quản lý kho thuốc** | **3.1 Quản lý nhập kho** | ✅ DONE | `PhieuNhap`, `ChiTietPhieuNhap`, `ProcurementService`, `SqlPhieuNhapRepo`, `frm_nv_PhieuNhapKho` (M-D #1, `BR01`/`BR02`) | Đã hoàn thành | **TV1** |
+| 9 | | **3.2 Quản lý lô thuốc** | ✅ DONE | `LoThuoc`, `SqlLoThuocRepo`, `InventoryBatchService` (`SearchBatches`, `MarkExpiredBatches`), `frm_nv_QuanLyLoThuoc` (`UT27`, `IT12`) | Đã hoàn thành | **TV1** |
+| 10 | | **3.3 Kiểm kê và xuất hủy thuốc** | ✅ DONE | `PhieuXuatHuy`, `ChiTietXuatHuy`, `StockDisposalService`, `SqlPhieuXuatHuyRepo`, `frm_nv_KiemKeXuatHuy` (M-D #2, `BR04`) | Đã hoàn thành | **TV1** |
+| 11 | | **3.4 Thanh toán công nợ** | ✅ DONE | `dbo.PhieuThanhToanCongNo`, `PhieuThanhToanCongNo : BaseDocument` (`BR13`), `SqlPhieuThanhToanCongNoRepo`, `SupplierDebtPaymentService` (ACID + RBAC), `frm_nv_ThanhToanCongNo` (`UT25–UT26`, `UT28`, `IT11`) | Đã hoàn thành | **TV1** |
+| 12 | **4. Quản lý bán thuốc** | **4.1 Quản lý đơn thuốc** | ✅ DONE | `DonThuoc`, `ChiTietDonThuoc`, `PrescriptionService`, `SqlDonThuocRepository`, `frm_nv_DonThuocRx` (M-D #3, `BR06`) | Đã hoàn thành | **TV2** |
+| 13 | | **4.2 Lập hóa đơn và thanh toán** | ✅ DONE | `HoaDon`, `ChiTietHoaDon`, `PharmacyCheckoutFacade`, `SalesService`, `ClinicalSafetyAdvisor`, tích hợp chọn CTKM từ `dbo.KhuyenMai` song song 4 Strategy OCP trên `frm_nv_BanThuocHoaDon` (M-D #4) | Đã hoàn thành | **TV2** |
+| 14 | | **4.3 Quản lý đổi trả** | ✅ DONE | `dbo.PhieuDoiTra`, `dbo.ChiTietDoiTra` (`n-n` #5, FK #4–#5 TV2→TV1), `PhieuDoiTra : BaseDocument` (`BR15`), `ReturnExchangeService` (ACID gọi `IInventoryService.RestoreBatchStock` + trừ điểm KH), `frm_nv_DoiTraThuoc` (M-D #5, `UT31–UT32`, `IT13`) | Đã hoàn thành | **TV2** |
+| 15 | **5. Báo cáo thống kê** | **5.1 Báo cáo doanh thu và lợi nhuận** | ✅ DONE | `ConsolidatedReportService` (`BC03`, `BC04`, `BC05` đồng bộ trừ hoàn đổi trả & giá vốn hoàn kho `CoHoanKho = 1`), `frm_bc_DoanhThuLoiNhuan`, xuất Excel/PDF (`IT07`, `IT14`) | Đã hoàn thành | **TV2** |
+| 16 | | **5.2 Báo cáo tồn kho và cận date** | ✅ DONE | `InventoryReportService` (`BC01`), Tab 1 `frm_bc_TonKhoCanDate`, xuất Excel/PDF | Đã hoàn thành | **TV1** |
+| 17 | | **5.3 Báo cáo nhập hàng và công nợ** | ✅ DONE | `InventoryReportService` (`BC02` + `TotalPaidInPeriod`), `frm_bc_TonKhoCanDate` (mở trực tiếp Tab 2 từ Sidebar + xuất Excel/PDF cột Đã thanh toán kỳ), `IT08`, `IT12` | Đã hoàn thành | **TV1** |
+| 18 | | **5.4 Dự báo nhập hàng, xả kho** | ✅ DONE | `SmartReorderForecastService`, `NearExpiryClearanceStrategy` (`BR12`), `frm_nv_TroLyLamSangVaDuBao` (nhóm `RPT` trên Sidebar, xuất Excel/PDF trực tiếp qua `ReportExporterFactory`, `IT14`) | Đã hoàn thành | **TV2** |
 
 ---
 
@@ -50,7 +48,7 @@
 | **Form Master-Detail** | `4` (`2` TV1 + `2` TV2) | **`5`** (`2` TV1 + `3` TV2) | ≥ 4 Form M-D |
 | **Tỷ lệ Form danh mục đơn** | `3 / 11 = 27.3%` | **`4 / 15 = 26.7%`** | ≤ 40% (Khóa 2) |
 | **Lớp Domain / GoF / LSP** | `17` Domain, `4` GoF, `2` cây LSP | **`21`** Domain, `4` GoF, `2` cây LSP | ≥ 13 Entity, ≥ 3 GoF, 0 Anemic |
-| **Kiểm thử tự động** | `45` (`35` Unit + `10` Int) | **`57`** (`43` Unit + `14` Int) | ≥ 26 (`≥ 18` Unit + `≥ 8` Int) |
+| **Kiểm thử tự động** | `45` (`35` Unit + `10` Int) | **`59`** (`45` Unit + `14` Int — **100% PASS**) | ≥ 26 (`≥ 18` Unit + `≥ 8` Int) |
 
 ### 2.2. Thiết kế 4 Bảng CSDL 3NF & 3 Quy tắc Nghiệp vụ Mới (`BR13–BR15`)
 
@@ -92,14 +90,14 @@
 | **TV1-3: Đồng bộ `BC02` & Sidebar Shell** | `5.3`, `1.3` | `feat/tv1-batch-management` | Nâng cấp `BC02` thêm `TotalPaidInPeriod` + Export Excel/PDF; tổ chức Sidebar `frm000_MainShell` 5 nhánh `BFD.pdf` + nút Đăng xuất + vòng lặp `Program.cs` | **DONE** |
 | **TV1-4: Kiểm thử & Tài liệu TV1** | `5.1–5.3` | `feat/tv1-tests` | `UT25–UT28` (PASS), `IT11–IT12` (PASS trên SQL Server), cập nhật `SeedData_ExpectedReports.md` (`15` bảng, `182` dòng) & `TestMatrix_Chung.md` (`53/53 PASS`) | **DONE** *(Còn vẽ bổ sung phần Kho trong `diagram.drawio`)* |
 
-### 3.2. Nhiệm vụ Thành viên 2 (TV2 — Quản trị, Khuyến mãi, POS, Đổi trả & Báo cáo/Dự báo)
+### 3.2. Nhiệm vụ Thành viên 2 (TV2 — Quản trị, Khuyến mãi, POS, Đổi trả & Báo cáo/Dự báo — **ĐÃ HOÀN THÀNH**)
 
-| Gói việc | Mục BFD | Nhánh Git đề xuất | Hạng mục triển khai chi tiết | Sản phẩm bàn giao |
-| :--- | :---: | :--- | :--- | :--- |
-| **TV2-1: Quản lý danh mục khuyến mãi** | `2.4`, `4.2` | `feat/tv2-promotions` | - Bổ sung `dbo.KhuyenMai` + Seed Data (`3–4` CTKM đang chạy/hết hạn).<br>- Viết `KhuyenMai : BaseEntity` (`BR14`), `IKhuyenMaiRepository`, `SqlKhuyenMaiRepository`, `PromotionService` (`Admin` CRUD, `Pharmacist` xem).<br>- Tạo `CatalogPromotionDiscountStrategy : IDiscountStrategy` tích hợp vào `frm_nv_BanThuocHoaDon` (song song 4 Strategy OCP).<br>- Tạo Form `frm_dm_KhuyenMai`. | `01_CreateSchema_3NF.sql`, `02_SeedData_120Plus.sql`, `KhuyenMai.cs`, `PromotionService.cs`, `SqlKhuyenMaiRepository.cs`, `CatalogPromotionDiscountStrategy.cs`, `frm_dm_KhuyenMai.cs`, `frm_nv_BanThuocHoaDon.cs` |
-| **TV2-2: Quản lý đổi trả thuốc (Liên PH)** | `4.3` | `feat/tv2-returns` | - Bổ sung `dbo.PhieuDoiTra` & `dbo.ChiTietDoiTra` (bảng `n-n` #5, FK → `HoaDon`, `Thuoc`, `LoThuoc`) + Seed Data.<br>- Viết `PhieuDoiTra : BaseDocument`, `ChiTietDoiTra` (`BR15`), `IPhieuDoiTraRepository`, `SqlPhieuDoiTraRepository`.<br>- Viết `ReturnExchangeService` (ACID `IUnitOfWork`: gọi `IInventoryService.RestoreBatchStock` của TV1 nếu `CoHoanKho = true`, trừ điểm KH tương ứng).<br>- Tạo Form Master-Detail #5 `frm_nv_DoiTraThuoc`. | `01_CreateSchema_3NF.sql`, `02_SeedData_120Plus.sql`, `PhieuDoiTra.cs`, `ChiTietDoiTra.cs`, `ReturnExchangeService.cs`, `SqlPhieuDoiTraRepository.cs`, `frm_nv_DoiTraThuoc.cs` |
-| **TV2-3: Vòng lặp Logout/Login & Báo cáo/Dự báo** | `1.3`, `5.1`, `5.4` | `feat/tv2-reports-logout` | - Cập nhật `Program.cs` & `CompositionRoot.cs` hỗ trợ vòng lặp `Login ↔ MainShell (Logout)` và đăng ký DI toàn bộ Service/Form mới.<br>- Đồng bộ `SqlConsolidatedReportRepository` & `ConsolidatedReportService` (`BC03`, `BC05`) trừ phần tiền hoàn đổi trả.<br>- Bổ sung nút xuất Excel/PDF (`ReportExporterFactory`) cho Tab Dự báo nhập & Tab Xả kho trên `frm_nv_TroLyLamSangVaDuBao`. | `Program.cs`, `CompositionRoot.cs`, `SqlConsolidatedReportRepository.cs`, `ConsolidatedReportService.cs`, `frm_nv_TroLyLamSangVaDuBao.cs` |
-| **TV2-4: Kiểm thử & Sơ đồ phần TV2** | `5.1–5.3` | `feat/tv2-tests` | - Viết **4 Unit Tests (`UT29–UT32`)**: `KhuyenMai` (`BR14` biên ngày, trần giảm), `PhieuDoiTra` (`BR15` vượt SL mua / quá 7 ngày), và Mock `IInventoryService` cho `ReturnExchangeService`.<br>- Viết **2 Integration Tests (`IT13–IT14`)**: ACID đổi trả hoàn kho TV1 + Fault-Injection Rollback + đối chứng `BC05` có đổi trả.<br>- Cập nhật `SeedData_ExpectedReports.md` (`BC03–BC05`) & phần Sales trong `diagram.drawio`. | `tests/Pharmacy.UnitTests/Sales/*`, `tests/Pharmacy.IntegrationTests/Sales/*`, `SeedData_ExpectedReports.md`, `diagram.drawio` |
+| Gói việc | Mục BFD | Nhánh Git | Hạng mục triển khai chi tiết | Trạng thái |
+| :--- | :---: | :--- | :--- | :---: |
+| **TV2-1: Quản lý danh mục khuyến mãi** | `2.4`, `4.2` | `feat/tv2-promotions` | `dbo.KhuyenMai` + 4 dòng Seed Data; `KhuyenMai : BaseEntity` (`BR14`), `IKhuyenMaiRepository`, `SqlKhuyenMaiRepository`, `PromotionService` (`Admin` CRUD, `Pharmacist`/`WarehouseManager` xem), `CatalogPromotionDiscountStrategy`, `frm_dm_KhuyenMai` & tích hợp POS `frm_nv_BanThuocHoaDon` (`UT29–UT30`) | **DONE** |
+| **TV2-2: Quản lý đổi trả thuốc (Liên PH)** | `4.3` | `feat/tv2-promotions` | `dbo.PhieuDoiTra` & `dbo.ChiTietDoiTra` (`n-n` #5, FK #4–#5 → `Thuoc`, `LoThuoc`) + Seed Data; `PhieuDoiTra : BaseDocument`, `ChiTietDoiTra` (`BR15`), `IPhieuDoiTraRepository`, `SqlPhieuDoiTraRepository`, `ReturnExchangeService` (ACID gọi `IInventoryService.RestoreBatchStock` + trừ điểm KH), `frm_nv_DoiTraThuoc` (M-D #5, `UT31–UT32`) | **DONE** |
+| **TV2-3: Vòng lặp Logout/Login & Báo cáo/Dự báo** | `1.3`, `5.1`, `5.4` | `feat/tv2-promotions` | Đồng bộ `SqlConsolidatedReportRepository`, `ConsolidatedReportService` & `frm_bc_DoanhThuLoiNhuan` (`BC03`/`BC05`) trừ tiền hoàn đổi trả & giá vốn hoàn kho (`CoHoanKho = 1`); bổ sung xuất Excel/PDF (`ReportExporterFactory`) trên Tab 2–3 `frm_nv_TroLyLamSangVaDuBao`; chuẩn hóa Logout/Login & `Dispose(bool)` Unsubscribe Observer trên 17 Form | **DONE** |
+| **TV2-4: Kiểm thử & Tài liệu/Sơ đồ phần TV2** | `5.1–5.3` | `feat/tv2-promotions` | `UT29–UT32` (PASS), `IT13–IT14` (PASS trên SQL Server thật: ACID đổi trả + Fault-Injection Rollback + CRUD KM + `BC03`/`BC05` + xuất `.xlsx`/`.pdf`); cập nhật 0% drift `SeedData_ExpectedReports.md` (`18` bảng, `190` dòng), `TestMatrix_Chung.md` (`59/59 PASS`), `Phieu_TuKeKhai`, `README.md` & `diagram.drawio` | **DONE** |
 
 ---
 

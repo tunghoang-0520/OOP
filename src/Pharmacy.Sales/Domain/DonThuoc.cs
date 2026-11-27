@@ -11,135 +11,135 @@ public sealed class DonThuoc : BaseDocument
 {
     public const int DefaultValidityDays = 5;
 
-    private readonly List<ChiTietDonThuoc> _chiTiet = new();
+    private readonly List<ChiTietDonThuoc> _items = new();
 
-    public string MaDonThuoc => MaChungTu;
-    public int KhachHangId { get; private set; }
-    public string BacSiKeDon { get; private set; }
-    public string CoSoYTe { get; private set; }
-    public string ChanDoan { get; private set; }
-    public DateTime NgayKeDon { get; private set; }
-    public DateTime NgayHetHanDon { get; private set; }
-    public PrescriptionStatus TrangThaiDon { get; private set; }
-    public IReadOnlyList<ChiTietDonThuoc> ChiTiet => _chiTiet.AsReadOnly();
+    public string PrescriptionCode => DocumentCode;
+    public int CustomerId { get; private set; }
+    public string PrescribingDoctor { get; private set; }
+    public string MedicalFacility { get; private set; }
+    public string Diagnosis { get; private set; }
+    public DateTime PrescriptionDate { get; private set; }
+    public DateTime ExpiryDate { get; private set; }
+    public PrescriptionStatus PrescriptionStatus { get; private set; }
+    public IReadOnlyList<ChiTietDonThuoc> Items => _items.AsReadOnly();
     public override string DocumentTypeCode => "DT";
 
     public DonThuoc(
-        string maDonThuoc,
-        int khachHangId,
-        int nguoiLapId,
-        string bacSiKeDon,
-        string coSoYTe,
-        string chanDoan,
-        DateTime ngayKeDon,
-        DateTime? ngayHetHanDon = null,
-        DateTime? ngayLap = null,
-        PrescriptionStatus trangThaiDon = PrescriptionStatus.Pending,
-        string? ghiChu = null,
+        string prescriptionCode,
+        int customerId,
+        int createdByUserId,
+        string prescribingDoctor,
+        string medicalFacility,
+        string diagnosis,
+        DateTime prescriptionDate,
+        DateTime? expiryDate = null,
+        DateTime? documentDate = null,
+        PrescriptionStatus prescriptionStatus = PrescriptionStatus.Pending,
+        string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(
-            maChungTu: maDonThuoc,
-            ngayLap: ngayLap ?? ngayKeDon,
-            nguoiLapId: nguoiLapId,
-            trangThai: MapToDocumentStatus(trangThaiDon),
-            ghiChu: ghiChu,
+            documentCode: prescriptionCode,
+            documentDate: documentDate ?? prescriptionDate,
+            createdByUserId: createdByUserId,
+            status: MapToDocumentStatus(prescriptionStatus),
+            notes: notes,
             id: id,
             createdAt: createdAt,
             updatedAt: updatedAt)
     {
-        if (khachHangId <= 0)
+        if (customerId <= 0)
         {
             throw new ValidationDomainException("Khách hàng của đơn thuốc phải có mã lớn hơn 0.");
         }
 
-        if (ngayKeDon == default)
+        if (prescriptionDate == default)
         {
             throw new ValidationDomainException("Ngày kê đơn không hợp lệ.");
         }
 
-        if (!Enum.IsDefined(typeof(PrescriptionStatus), trangThaiDon))
+        if (!Enum.IsDefined(typeof(PrescriptionStatus), prescriptionStatus))
         {
-            throw new ValidationDomainException($"Trạng thái đơn thuốc '{trangThaiDon}' không hợp lệ.");
+            throw new ValidationDomainException($"Trạng thái đơn thuốc '{prescriptionStatus}' không hợp lệ.");
         }
 
-        DateTime issueDate = ngayKeDon.Date;
-        DateTime expiryDate = (ngayHetHanDon ?? issueDate.AddDays(DefaultValidityDays)).Date;
-        if (expiryDate < issueDate)
+        DateTime issueDate = prescriptionDate.Date;
+        DateTime resolvedExpiryDate = (expiryDate ?? issueDate.AddDays(DefaultValidityDays)).Date;
+        if (resolvedExpiryDate < issueDate)
         {
             throw new ValidationDomainException(
-                $"Ngày hết hạn đơn ({expiryDate:dd/MM/yyyy}) không được nhỏ hơn ngày kê đơn ({issueDate:dd/MM/yyyy}).");
+                $"Ngày hết hạn đơn ({resolvedExpiryDate:dd/MM/yyyy}) không được nhỏ hơn ngày kê đơn ({issueDate:dd/MM/yyyy}).");
         }
 
-        KhachHangId = khachHangId;
-        BacSiKeDon = RequireText(bacSiKeDon, "Tên bác sĩ kê đơn", 120);
-        CoSoYTe = RequireText(coSoYTe, "Cơ sở y tế", 200);
-        ChanDoan = RequireText(chanDoan, "Chẩn đoán", 300);
-        NgayKeDon = issueDate;
-        NgayHetHanDon = expiryDate;
-        TrangThaiDon = trangThaiDon;
+        CustomerId = customerId;
+        PrescribingDoctor = RequireText(prescribingDoctor, "Tên bác sĩ kê đơn", 120);
+        MedicalFacility = RequireText(medicalFacility, "Cơ sở y tế", 200);
+        Diagnosis = RequireText(diagnosis, "Chẩn đoán", 300);
+        PrescriptionDate = issueDate;
+        ExpiryDate = resolvedExpiryDate;
+        PrescriptionStatus = prescriptionStatus;
     }
 
     public ChiTietDonThuoc AddPrescribedDrug(
-        int thuocId,
-        int soLuongKe,
-        string lieuDung,
-        string? ghiChuCachDung = null,
+        int drugId,
+        int prescribedQuantity,
+        string dosage,
+        string? usageInstructions = null,
         DateTime? now = null)
     {
         EnsurePending("thêm thuốc vào đơn Rx");
 
-        if (_chiTiet.Any(x => x.ThuocId == thuocId))
+        if (_items.Any(x => x.DrugId == drugId))
         {
-            throw new BusinessRuleException($"Thuốc #{thuocId} đã tồn tại trong đơn thuốc {MaDonThuoc}.");
+            throw new BusinessRuleException($"Thuốc #{drugId} đã tồn tại trong đơn thuốc {PrescriptionCode}.");
         }
 
-        var item = new ChiTietDonThuoc(Id, thuocId, soLuongKe, lieuDung, ghiChuCachDung, createdAt: now);
-        _chiTiet.Add(item);
+        var item = new ChiTietDonThuoc(Id, drugId, prescribedQuantity, dosage, usageInstructions, createdAt: now);
+        _items.Add(item);
         MarkUpdated(now);
         return item;
     }
 
-    public void RemovePrescribedDrug(int thuocId, DateTime? now = null)
+    public void RemovePrescribedDrug(int drugId, DateTime? now = null)
     {
         EnsurePending("xóa thuốc khỏi đơn Rx");
 
-        var target = _chiTiet.FirstOrDefault(x => x.ThuocId == thuocId)
-            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{thuocId} trong đơn thuốc {MaDonThuoc}.");
+        var target = _items.FirstOrDefault(x => x.DrugId == drugId)
+            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId} trong đơn thuốc {PrescriptionCode}.");
 
-        _chiTiet.Remove(target);
+        _items.Remove(target);
         MarkUpdated(now);
     }
 
     public void UpdatePrescriptionInfo(
-        string bacSiKeDon,
-        string coSoYTe,
-        string chanDoan,
-        DateTime ngayKeDon,
-        DateTime? ngayHetHanDon = null,
+        string prescribingDoctor,
+        string medicalFacility,
+        string diagnosis,
+        DateTime prescriptionDate,
+        DateTime? expiryDate = null,
         DateTime? now = null)
     {
         EnsurePending("cập nhật thông tin đơn thuốc");
 
-        if (ngayKeDon == default)
+        if (prescriptionDate == default)
         {
             throw new ValidationDomainException("Ngày kê đơn không hợp lệ.");
         }
 
-        DateTime issueDate = ngayKeDon.Date;
-        DateTime expiryDate = (ngayHetHanDon ?? issueDate.AddDays(DefaultValidityDays)).Date;
-        if (expiryDate < issueDate)
+        DateTime issueDate = prescriptionDate.Date;
+        DateTime resolvedExpiryDate = (expiryDate ?? issueDate.AddDays(DefaultValidityDays)).Date;
+        if (resolvedExpiryDate < issueDate)
         {
             throw new ValidationDomainException(
-                $"Ngày hết hạn đơn ({expiryDate:dd/MM/yyyy}) không được nhỏ hơn ngày kê đơn ({issueDate:dd/MM/yyyy}).");
+                $"Ngày hết hạn đơn ({resolvedExpiryDate:dd/MM/yyyy}) không được nhỏ hơn ngày kê đơn ({issueDate:dd/MM/yyyy}).");
         }
 
-        BacSiKeDon = RequireText(bacSiKeDon, "Tên bác sĩ kê đơn", 120);
-        CoSoYTe = RequireText(coSoYTe, "Cơ sở y tế", 200);
-        ChanDoan = RequireText(chanDoan, "Chẩn đoán", 300);
-        NgayKeDon = issueDate;
-        NgayHetHanDon = expiryDate;
+        PrescribingDoctor = RequireText(prescribingDoctor, "Tên bác sĩ kê đơn", 120);
+        MedicalFacility = RequireText(medicalFacility, "Cơ sở y tế", 200);
+        Diagnosis = RequireText(diagnosis, "Chẩn đoán", 300);
+        PrescriptionDate = issueDate;
+        ExpiryDate = resolvedExpiryDate;
         MarkUpdated(now);
     }
 
@@ -150,23 +150,23 @@ public sealed class DonThuoc : BaseDocument
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        if (_chiTiet.Any(x => x.ThuocId == item.ThuocId))
+        if (_items.Any(x => x.DrugId == item.DrugId))
         {
-            throw new BusinessRuleException($"Thuốc #{item.ThuocId} bị trùng lặp khi nạp đơn thuốc {MaDonThuoc}.");
+            throw new BusinessRuleException($"Thuốc #{item.DrugId} bị trùng lặp khi nạp đơn thuốc {PrescriptionCode}.");
         }
 
-        _chiTiet.Add(item);
+        _items.Add(item);
     }
 
     /// <summary>
-    /// Kiểm tra đơn thuốc đã quá hạn 5 ngày kể từ NgayKeDon (hoặc vượt NgayHetHanDon) hay chưa (BR06).
-    /// Biên hợp lệ: ngày thứ 5 sau NgayKeDon vẫn hợp lệ; từ ngày thứ 6 trở đi bị chặn.
+    /// Kiểm tra đơn thuốc đã quá hạn 5 ngày kể từ PrescriptionDate (hoặc vượt ExpiryDate) hay chưa (BR06).
+    /// Biên hợp lệ: ngày thứ 5 sau PrescriptionDate vẫn hợp lệ; từ ngày thứ 6 trở đi bị chặn.
     /// </summary>
     public bool IsExpired(DateTime asOfDate)
     {
         DateTime checkDate = asOfDate.Date;
-        int elapsedDays = (checkDate - NgayKeDon.Date).Days;
-        return elapsedDays > DefaultValidityDays || checkDate > NgayHetHanDon.Date;
+        int elapsedDays = (checkDate - PrescriptionDate.Date).Days;
+        return elapsedDays > DefaultValidityDays || checkDate > ExpiryDate.Date;
     }
 
     /// <summary>
@@ -174,13 +174,13 @@ public sealed class DonThuoc : BaseDocument
     /// </summary>
     public bool IsValidForDispensing(DateTime asOfDate)
     {
-        if (TrangThaiDon != PrescriptionStatus.Pending || _chiTiet.Count == 0)
+        if (PrescriptionStatus != PrescriptionStatus.Pending || _items.Count == 0)
         {
             return false;
         }
 
         DateTime checkDate = asOfDate.Date;
-        if (checkDate < NgayKeDon.Date)
+        if (checkDate < PrescriptionDate.Date)
         {
             return false;
         }
@@ -195,28 +195,28 @@ public sealed class DonThuoc : BaseDocument
     {
         EnsurePending("cấp phát theo đơn Rx");
 
-        if (_chiTiet.Count == 0)
+        if (_items.Count == 0)
         {
-            throw new BusinessRuleException($"Đơn thuốc {MaDonThuoc} chưa có danh mục thuốc kê đơn nào.");
+            throw new BusinessRuleException($"Đơn thuốc {PrescriptionCode} chưa có danh mục thuốc kê đơn nào.");
         }
 
         DateTime checkDate = asOfDate.Date;
-        if (checkDate < NgayKeDon.Date)
+        if (checkDate < PrescriptionDate.Date)
         {
             throw new BusinessRuleException(
-                $"Ngày bán ({checkDate:dd/MM/yyyy}) không được trước ngày bác sĩ kê đơn ({NgayKeDon:dd/MM/yyyy}) (BR06).");
+                $"Ngày bán ({checkDate:dd/MM/yyyy}) không được trước ngày bác sĩ kê đơn ({PrescriptionDate:dd/MM/yyyy}) (BR06).");
         }
 
         if (IsExpired(checkDate))
         {
             throw new BusinessRuleException(
-                $"Đơn thuốc {MaDonThuoc} đã quá hạn hiệu lực {DefaultValidityDays} ngày kể từ ngày kê {NgayKeDon:dd/MM/yyyy} (BR06).");
+                $"Đơn thuốc {PrescriptionCode} đã quá hạn hiệu lực {DefaultValidityDays} ngày kể từ ngày kê {PrescriptionDate:dd/MM/yyyy} (BR06).");
         }
     }
 
     /// <summary>
     /// Đối chiếu danh sách thuốc Rx bán ra với đơn thuốc bác sĩ:
-    /// chặn mọi thuốc Rx không nằm trong đơn hoặc vượt quá SoLuongKe (BR06).
+    /// chặn mọi thuốc Rx không nằm trong đơn hoặc vượt quá PrescribedQuantity (BR06).
     /// </summary>
     public void ValidateMatchesSaleItems(IReadOnlyDictionary<int, int> rxSaleQuantitiesByDrug, DateTime asOfDate)
     {
@@ -230,25 +230,25 @@ public sealed class DonThuoc : BaseDocument
 
         foreach (KeyValuePair<int, int> saleItem in rxSaleQuantitiesByDrug)
         {
-            int thuocId = saleItem.Key;
+            int drugId = saleItem.Key;
             int requestedQty = saleItem.Value;
 
-            if (thuocId <= 0 || requestedQty <= 0)
+            if (drugId <= 0 || requestedQty <= 0)
             {
                 throw new ValidationDomainException("Mã thuốc và số lượng bán cần đối chiếu đơn Rx phải lớn hơn 0.");
             }
 
-            ChiTietDonThuoc? prescribedLine = _chiTiet.FirstOrDefault(x => x.ThuocId == thuocId);
+            ChiTietDonThuoc? prescribedLine = _items.FirstOrDefault(x => x.DrugId == drugId);
             if (prescribedLine is null)
             {
                 throw new BusinessRuleException(
-                    $"Thuốc kê đơn #{thuocId} không có trong đơn thuốc {MaDonThuoc} (BR06).");
+                    $"Thuốc kê đơn #{drugId} không có trong đơn thuốc {PrescriptionCode} (BR06).");
             }
 
             if (!prescribedLine.CanDispenseQuantity(requestedQty))
             {
                 throw new BusinessRuleException(
-                    $"Số lượng bán ({requestedQty}) của thuốc #{thuocId} vượt quá số lượng bác sĩ kê ({prescribedLine.SoLuongKe}) trong đơn {MaDonThuoc} (BR06).");
+                    $"Số lượng bán ({requestedQty}) của thuốc #{drugId} vượt quá số lượng bác sĩ kê ({prescribedLine.PrescribedQuantity}) trong đơn {PrescriptionCode} (BR06).");
             }
         }
     }
@@ -260,8 +260,8 @@ public sealed class DonThuoc : BaseDocument
     {
         EnsureValidForDispensing(asOfDate);
 
-        TrangThaiDon = PrescriptionStatus.Fulfilled;
-        TrangThai = DocumentStatus.Completed;
+        PrescriptionStatus = PrescriptionStatus.Fulfilled;
+        Status = DocumentStatus.Completed;
         MarkUpdated(now ?? asOfDate);
     }
 
@@ -272,8 +272,8 @@ public sealed class DonThuoc : BaseDocument
     {
         EnsurePending("đánh dấu đơn thuốc hết hạn");
 
-        TrangThaiDon = PrescriptionStatus.Expired;
-        TrangThai = DocumentStatus.Cancelled;
+        PrescriptionStatus = PrescriptionStatus.Expired;
+        Status = DocumentStatus.Cancelled;
         MarkUpdated(now);
     }
 
@@ -287,11 +287,11 @@ public sealed class DonThuoc : BaseDocument
         if (!string.IsNullOrWhiteSpace(reason))
         {
             string note = $"Hủy đơn: {reason.Trim()}";
-            UpdateNote(string.IsNullOrWhiteSpace(GhiChu) ? note : $"{GhiChu} | {note}", now);
+            UpdateNote(string.IsNullOrWhiteSpace(Notes) ? note : $"{Notes} | {note}", now);
         }
 
-        TrangThaiDon = PrescriptionStatus.Cancelled;
-        TrangThai = DocumentStatus.Cancelled;
+        PrescriptionStatus = PrescriptionStatus.Cancelled;
+        Status = DocumentStatus.Cancelled;
         MarkUpdated(now);
     }
 
@@ -303,19 +303,19 @@ public sealed class DonThuoc : BaseDocument
 
     public override void ValidateBusinessInvariants()
     {
-        if (KhachHangId <= 0)
+        if (CustomerId <= 0)
         {
             throw new ValidationDomainException("Đơn thuốc chưa gắn khách hàng hợp lệ.");
         }
 
-        if (NgayHetHanDon < NgayKeDon)
+        if (ExpiryDate < PrescriptionDate)
         {
-            throw new BusinessRuleException($"Ngày hết hạn đơn {MaDonThuoc} nhỏ hơn ngày kê đơn.");
+            throw new BusinessRuleException($"Ngày hết hạn đơn {PrescriptionCode} nhỏ hơn ngày kê đơn.");
         }
 
-        if (_chiTiet.Count == 0)
+        if (_items.Count == 0)
         {
-            throw new BusinessRuleException($"Đơn thuốc {MaDonThuoc} phải có ít nhất một dòng thuốc kê đơn.");
+            throw new BusinessRuleException($"Đơn thuốc {PrescriptionCode} phải có ít nhất một dòng thuốc kê đơn.");
         }
     }
 
@@ -323,22 +323,22 @@ public sealed class DonThuoc : BaseDocument
     {
         return new DocumentLedgerSummary(
             DocumentTypeCode,
-            MaChungTu,
-            NgayLap,
-            TrangThai,
+            DocumentCode,
+            DocumentDate,
+            Status,
             CalculateTotalAmount(),
-            _chiTiet.Count,
-            $"Đơn Rx KH #{KhachHangId} | BS: {BacSiKeDon} | TT: {TrangThaiDon}");
+            _items.Count,
+            $"Đơn Rx KH #{CustomerId} | BS: {PrescribingDoctor} | TT: {PrescriptionStatus}");
     }
 
     private void EnsurePending(string actionName)
     {
-        if (TrangThaiDon != PrescriptionStatus.Pending)
+        if (PrescriptionStatus != PrescriptionStatus.Pending)
         {
             throw new InvalidStateTransitionException(
-                TrangThaiDon.ToString(),
+                PrescriptionStatus.ToString(),
                 actionName,
-                $"Không thể thực hiện '{actionName}' khi đơn thuốc {MaDonThuoc} đang ở trạng thái {TrangThaiDon} (yêu cầu Pending).");
+                $"Không thể thực hiện '{actionName}' khi đơn thuốc {PrescriptionCode} đang ở trạng thái {PrescriptionStatus} (yêu cầu Pending).");
         }
     }
 

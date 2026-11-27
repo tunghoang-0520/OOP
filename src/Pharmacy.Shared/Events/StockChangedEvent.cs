@@ -4,10 +4,10 @@ namespace Pharmacy.Shared.Events;
 /// Sự kiện thay đổi tồn kho để kích hoạt cảnh báo thiếu hàng / cận date.
 /// </summary>
 public sealed record StockChangedEvent(
-    int ThuocId,
-    string TenThuoc,
-    int SoLuongTonHienTai,
-    int DinhMucTonToiThieu,
+    int DrugId,
+    string DrugName,
+    int CurrentStockQuantity,
+    int MinimumStockLevel,
     string Reason,
     DateTime OccurredAt,
     DateTime? NearestExpiryDate = null);

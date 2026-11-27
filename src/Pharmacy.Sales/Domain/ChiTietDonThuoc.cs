@@ -9,90 +9,90 @@ namespace Pharmacy.Sales.Domain;
 /// </summary>
 public sealed class ChiTietDonThuoc : BaseEntity
 {
-    public int DonThuocId { get; private set; }
-    public int ThuocId { get; private set; }
-    public int SoLuongKe { get; private set; }
-    public string LieuDung { get; private set; }
-    public string? GhiChuCachDung { get; private set; }
+    public int PrescriptionId { get; private set; }
+    public int DrugId { get; private set; }
+    public int PrescribedQuantity { get; private set; }
+    public string Dosage { get; private set; }
+    public string? UsageInstructions { get; private set; }
 
     public ChiTietDonThuoc(
-        int donThuocId,
-        int thuocId,
-        int soLuongKe,
-        string lieuDung,
-        string? ghiChuCachDung = null,
+        int prescriptionId,
+        int drugId,
+        int prescribedQuantity,
+        string dosage,
+        string? usageInstructions = null,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
         : base(id, createdAt, updatedAt)
     {
-        if (donThuocId < 0)
+        if (prescriptionId < 0)
         {
             throw new ValidationDomainException("Mã đơn thuốc không được âm.");
         }
 
-        if (thuocId <= 0)
+        if (drugId <= 0)
         {
             throw new ValidationDomainException("Mã thuốc kê đơn phải lớn hơn 0.");
         }
 
-        DonThuocId = donThuocId;
-        ThuocId = thuocId;
-        SoLuongKe = ValidateQuantity(soLuongKe);
-        LieuDung = ValidateDosage(lieuDung);
-        GhiChuCachDung = NormalizeUsageNote(ghiChuCachDung);
+        PrescriptionId = prescriptionId;
+        DrugId = drugId;
+        PrescribedQuantity = ValidateQuantity(prescribedQuantity);
+        Dosage = ValidateDosage(dosage);
+        UsageInstructions = NormalizeUsageNote(usageInstructions);
     }
 
     public void UpdatePrescriptionLine(
-        int soLuongKe,
-        string lieuDung,
-        string? ghiChuCachDung = null,
+        int prescribedQuantity,
+        string dosage,
+        string? usageInstructions = null,
         DateTime? now = null)
     {
-        SoLuongKe = ValidateQuantity(soLuongKe);
-        LieuDung = ValidateDosage(lieuDung);
-        GhiChuCachDung = NormalizeUsageNote(ghiChuCachDung);
+        PrescribedQuantity = ValidateQuantity(prescribedQuantity);
+        Dosage = ValidateDosage(dosage);
+        UsageInstructions = NormalizeUsageNote(usageInstructions);
         MarkUpdated(now);
     }
 
-    public void AttachToPrescription(int donThuocId)
+    public void AttachToPrescription(int prescriptionId)
     {
-        if (donThuocId <= 0)
+        if (prescriptionId <= 0)
         {
             throw new ValidationDomainException("Mã đơn thuốc gắn cho dòng chi tiết phải lớn hơn 0.");
         }
 
-        if (DonThuocId > 0 && DonThuocId != donThuocId)
+        if (PrescriptionId > 0 && PrescriptionId != prescriptionId)
         {
-            throw new BusinessRuleException($"Dòng chi tiết đã thuộc đơn thuốc #{DonThuocId}, không thể chuyển sang #{donThuocId}.");
+            throw new BusinessRuleException($"Dòng chi tiết đã thuộc đơn thuốc #{PrescriptionId}, không thể chuyển sang #{prescriptionId}.");
         }
 
-        DonThuocId = donThuocId;
+        PrescriptionId = prescriptionId;
     }
 
     public bool CanDispenseQuantity(int requestedQuantity)
     {
-        return requestedQuantity > 0 && requestedQuantity <= SoLuongKe;
+        return requestedQuantity > 0 && requestedQuantity <= PrescribedQuantity;
     }
 
-    private static int ValidateQuantity(int soLuongKe)
+    private static int ValidateQuantity(int prescribedQuantity)
     {
-        if (soLuongKe <= 0)
+        if (prescribedQuantity <= 0)
         {
             throw new ValidationDomainException("Số lượng thuốc kê trên đơn phải lớn hơn 0.");
         }
 
-        return soLuongKe;
+        return prescribedQuantity;
     }
 
-    private static string ValidateDosage(string lieuDung)
+    private static string ValidateDosage(string dosage)
     {
-        if (string.IsNullOrWhiteSpace(lieuDung))
+        if (string.IsNullOrWhiteSpace(dosage))
         {
             throw new ValidationDomainException("Liều dùng thuốc kê đơn không được để trống.");
         }
 
-        string trimmed = lieuDung.Trim();
+        string trimmed = dosage.Trim();
         if (trimmed.Length > 200)
         {
             throw new ValidationDomainException("Liều dùng không được vượt quá 200 ký tự.");
@@ -101,14 +101,14 @@ public sealed class ChiTietDonThuoc : BaseEntity
         return trimmed;
     }
 
-    private static string? NormalizeUsageNote(string? ghiChuCachDung)
+    private static string? NormalizeUsageNote(string? usageInstructions)
     {
-        if (string.IsNullOrWhiteSpace(ghiChuCachDung))
+        if (string.IsNullOrWhiteSpace(usageInstructions))
         {
             return null;
         }
 
-        string trimmed = ghiChuCachDung.Trim();
+        string trimmed = usageInstructions.Trim();
         if (trimmed.Length > 300)
         {
             throw new ValidationDomainException("Ghi chú cách dùng không được vượt quá 300 ký tự.");

@@ -1,0 +1,154 @@
+using Pharmacy.Sales.Domain;
+using Pharmacy.Sales.Repositories;
+using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
+using Pharmacy.Shared.Security;
+
+namespace Pharmacy.Sales.Services;
+
+/// <summary>
+/// Dịch vụ Quản lý Danh mục Khuyến mãi (BFD 2.4, BR14).
+/// Kiểm soát RBAC tại tầng Service: chỉ Admin được thêm/sửa/khóa mềm CTKM;
+/// Pharmacist và WarehouseManager chỉ được xem và tra cứu CTKM hiệu lực.
+/// </summary>
+public sealed class PromotionService
+{
+    private readonly IKhuyenMaiRepository _promotionRepo;
+    private readonly ICurrentUserContext _userContext;
+
+    public PromotionService(IKhuyenMaiRepository promotionRepo, ICurrentUserContext userContext)
+    {
+        ArgumentNullException.ThrowIfNull(promotionRepo);
+        ArgumentNullException.ThrowIfNull(userContext);
+
+        _promotionRepo = promotionRepo;
+        _userContext = userContext;
+    }
+
+    public KhuyenMai? GetById(int promotionId)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+
+        if (promotionId <= 0)
+        {
+            throw new ValidationDomainException("Mã định danh khuyến mãi phải lớn hơn 0.");
+        }
+
+        return _promotionRepo.GetById(promotionId);
+    }
+
+    public KhuyenMai? GetByCode(string promotionCode)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+
+        if (string.IsNullOrWhiteSpace(promotionCode))
+        {
+            throw new ValidationDomainException("Mã khuyến mãi cần tìm không được để trống.");
+        }
+
+        return _promotionRepo.GetByCode(promotionCode.Trim());
+    }
+
+    public IReadOnlyList<KhuyenMai> Search(
+        string? keyword = null,
+        PromotionDiscountType? discountType = null,
+        bool? isActive = null,
+        DateTime? effectiveDate = null)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+        return _promotionRepo.Search(keyword, discountType, isActive, effectiveDate);
+    }
+
+    public IReadOnlyList<KhuyenMai> GetEffectivePromotions(DateTime? asOfDate = null)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+        return _promotionRepo.Search(isActive: true, effectiveDate: (asOfDate ?? DateTime.Now).Date);
+    }
+
+    public KhuyenMai CreatePromotion(
+        string promotionCode,
+        string programName,
+        PromotionDiscountType discountType,
+        decimal discountValue,
+        decimal? maxDiscountAmount,
+        decimal minOrderAmount,
+        DateTime startDate,
+        DateTime endDate,
+        string? description = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
+
+        if (!string.IsNullOrWhiteSpace(promotionCode)
+            && _promotionRepo.GetByCode(promotionCode.Trim().ToUpperInvariant()) is not null)
+        {
+            throw new BusinessRuleException($"Mã khuyến mãi '{promotionCode.Trim().ToUpperInvariant()}' đã tồn tại.");
+        }
+
+        var promotion = new KhuyenMai(
+            promotionCode: promotionCode,
+            programName: programName,
+            discountType: discountType,
+            discountValue: discountValue,
+            maxDiscountAmount: maxDiscountAmount,
+            minOrderAmount: minOrderAmount,
+            startDate: startDate,
+            endDate: endDate,
+            isActive: true,
+            description: description,
+            createdAt: DateTime.Now);
+
+        _promotionRepo.Insert(promotion);
+        return promotion;
+    }
+
+    public KhuyenMai UpdatePromotion(
+        int promotionId,
+        string programName,
+        PromotionDiscountType discountType,
+        decimal discountValue,
+        decimal? maxDiscountAmount,
+        decimal minOrderAmount,
+        DateTime startDate,
+        DateTime endDate,
+        string? description = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
+
+        KhuyenMai promotion = _promotionRepo.GetById(promotionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{promotionId}.");
+
+        promotion.UpdateInfo(
+            programName: programName,
+            discountType: discountType,
+            discountValue: discountValue,
+            maxDiscountAmount: maxDiscountAmount,
+            minOrderAmount: minOrderAmount,
+            startDate: startDate,
+            endDate: endDate,
+            description: description,
+            now: DateTime.Now);
+
+        _promotionRepo.Update(promotion);
+        return promotion;
+    }
+
+    public KhuyenMai SetPromotionActive(int promotionId, bool isActive)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
+
+        KhuyenMai promotion = _promotionRepo.GetById(promotionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{promotionId}.");
+
+        if (isActive)
+        {
+            promotion.Activate(DateTime.Now);
+        }
+        else
+        {
+            promotion.Deactivate(DateTime.Now);
+        }
+
+        _promotionRepo.Update(promotion);
+        return promotion;
+    }
+}

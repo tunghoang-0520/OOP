@@ -44,7 +44,7 @@ public sealed class DocumentAuditEngine
 
             summaries.Add(summary);
 
-            switch (summary.TrangThai)
+            switch (summary.Status)
             {
                 case DocumentStatus.Completed:
                     completedCount++;

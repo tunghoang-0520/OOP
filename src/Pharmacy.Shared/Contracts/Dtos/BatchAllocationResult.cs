@@ -4,9 +4,9 @@ namespace Pharmacy.Shared.Contracts.Dtos;
 /// Kết quả phân bổ một lô thuốc theo FEFO kèm giá nhập lịch sử để snapshot vào ChiTietHoaDon.
 /// </summary>
 public sealed record BatchAllocationResult(
-    int LoThuocId,
-    int ThuocId,
-    string SoLo,
-    DateTime HanSuDung,
-    int SoLuongXuat,
-    decimal GiaNhapLichSu);
+    int BatchId,
+    int DrugId,
+    string BatchNumber,
+    DateTime ExpiryDate,
+    int AllocatedQuantity,
+    decimal HistoricalCostPrice);

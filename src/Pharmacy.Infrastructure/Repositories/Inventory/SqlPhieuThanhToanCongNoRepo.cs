@@ -41,9 +41,9 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
         });
     }
 
-    public PhieuThanhToanCongNo? GetByCode(string maPhieuChi, IUnitOfWork? uow = null)
+    public PhieuThanhToanCongNo? GetByCode(string paymentCode, IUnitOfWork? uow = null)
     {
-        if (string.IsNullOrWhiteSpace(maPhieuChi))
+        if (string.IsNullOrWhiteSpace(paymentCode))
         {
             return null;
         }
@@ -59,7 +59,7 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaPhieuChi", SqlDbType.NVarChar, maPhieuChi.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@MaPhieuChi", SqlDbType.NVarChar, paymentCode.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? MapPayment(reader) : null;
@@ -69,8 +69,8 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
     public IReadOnlyList<PhieuThanhToanCongNo> GetAll(
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        int? nhaCungCapId = null,
-        DocumentStatus? trangThai = null,
+        int? supplierId = null,
+        DocumentStatus? status = null,
         IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
@@ -90,8 +90,8 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
             SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, nhaCungCapId);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, trangThai.HasValue ? (byte)trangThai.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplierId);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
 
             var results = new List<PhieuThanhToanCongNo>();
             using var reader = cmd.ExecuteReader();
@@ -107,7 +107,7 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
     public IReadOnlyDictionary<int, decimal> GetCompletedPaidTotalsBySupplier(
         DateTime fromDate,
         DateTime toDate,
-        int? nhaCungCapId = null,
+        int? supplierId = null,
         IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
@@ -125,7 +125,7 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
             SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, nhaCungCapId);
+            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplierId);
 
             var totals = new Dictionary<int, decimal>();
             using var reader = cmd.ExecuteReader();
@@ -157,18 +157,18 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaPhieuChi", SqlDbType.NVarChar, payment.MaPhieuChi);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, payment.NhaCungCapId);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, payment.NguoiLapId);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayThanhToan", SqlDbType.DateTime2, payment.NgayThanhToan);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@SoTienThanhToan", payment.SoTienThanhToan);
-            SqlRepositoryHelper.AddParam(cmd, "@PhuongThucThanhToan", SqlDbType.TinyInt, (byte)payment.PhuongThucThanhToan);
-            SqlRepositoryHelper.AddParam(cmd, "@SoThamChieu", SqlDbType.NVarChar, payment.SoThamChieu);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)payment.TrangThai);
-            SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, payment.LyDoHuy);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiHuyId", SqlDbType.Int, payment.NguoiHuyId);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayHuy", SqlDbType.DateTime2, payment.NgayHuy);
-            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, payment.GhiChu);
+            SqlRepositoryHelper.AddParam(cmd, "@MaPhieuChi", SqlDbType.NVarChar, payment.PaymentCode);
+            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, payment.SupplierId);
+            SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, payment.CreatedByUserId);
+            SqlRepositoryHelper.AddParam(cmd, "@NgayThanhToan", SqlDbType.DateTime2, payment.PaymentDate);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@SoTienThanhToan", payment.PaymentAmount);
+            SqlRepositoryHelper.AddParam(cmd, "@PhuongThucThanhToan", SqlDbType.TinyInt, (byte)payment.PaymentMethod);
+            SqlRepositoryHelper.AddParam(cmd, "@SoThamChieu", SqlDbType.NVarChar, payment.ReferenceNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)payment.Status);
+            SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, payment.CancelReason);
+            SqlRepositoryHelper.AddParam(cmd, "@NguoiHuyId", SqlDbType.Int, payment.CancelledByUserId);
+            SqlRepositoryHelper.AddParam(cmd, "@NgayHuy", SqlDbType.DateTime2, payment.CancelledAt);
+            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, payment.Notes);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, payment.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, payment.UpdatedAt);
 
@@ -197,11 +197,11 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@PhieuThanhToanId", SqlDbType.Int, payment.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)payment.TrangThai);
-            SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, payment.LyDoHuy);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiHuyId", SqlDbType.Int, payment.NguoiHuyId);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayHuy", SqlDbType.DateTime2, payment.NgayHuy);
-            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, payment.GhiChu);
+            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)payment.Status);
+            SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, payment.CancelReason);
+            SqlRepositoryHelper.AddParam(cmd, "@NguoiHuyId", SqlDbType.Int, payment.CancelledByUserId);
+            SqlRepositoryHelper.AddParam(cmd, "@NgayHuy", SqlDbType.DateTime2, payment.CancelledAt);
+            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, payment.Notes);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, payment.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
         });
@@ -209,28 +209,28 @@ public sealed class SqlPhieuThanhToanCongNoRepo : IPhieuThanhToanCongNoRepo
 
     private static PhieuThanhToanCongNo MapPayment(SqlDataReader reader)
     {
-        int idxSoThamChieu = reader.GetOrdinal("SoThamChieu");
-        int idxLyDoHuy = reader.GetOrdinal("LyDoHuy");
-        int idxNguoiHuy = reader.GetOrdinal("NguoiHuyId");
-        int idxNgayHuy = reader.GetOrdinal("NgayHuy");
-        int idxGhiChu = reader.GetOrdinal("GhiChu");
-        int idxUpdatedAt = reader.GetOrdinal("UpdatedAt");
+        int referenceNumberOrdinal = reader.GetOrdinal("SoThamChieu");
+        int cancelReasonOrdinal = reader.GetOrdinal("LyDoHuy");
+        int cancelledByUserIdOrdinal = reader.GetOrdinal("NguoiHuyId");
+        int cancelledAtOrdinal = reader.GetOrdinal("NgayHuy");
+        int notesOrdinal = reader.GetOrdinal("GhiChu");
+        int updatedAtOrdinal = reader.GetOrdinal("UpdatedAt");
 
         return new PhieuThanhToanCongNo(
-            maPhieuChi: reader.GetString(reader.GetOrdinal("MaPhieuChi")),
-            ngayThanhToan: reader.GetDateTime(reader.GetOrdinal("NgayThanhToan")),
-            nhaCungCapId: reader.GetInt32(reader.GetOrdinal("NhaCungCapId")),
-            nguoiLapId: reader.GetInt32(reader.GetOrdinal("NguoiLapId")),
-            soTienThanhToan: reader.GetDecimal(reader.GetOrdinal("SoTienThanhToan")),
-            phuongThucThanhToan: (PaymentMethod)reader.GetByte(reader.GetOrdinal("PhuongThucThanhToan")),
-            soThamChieu: reader.IsDBNull(idxSoThamChieu) ? null : reader.GetString(idxSoThamChieu),
-            trangThai: (DocumentStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
-            lyDoHuy: reader.IsDBNull(idxLyDoHuy) ? null : reader.GetString(idxLyDoHuy),
-            nguoiHuyId: reader.IsDBNull(idxNguoiHuy) ? null : reader.GetInt32(idxNguoiHuy),
-            ngayHuy: reader.IsDBNull(idxNgayHuy) ? null : reader.GetDateTime(idxNgayHuy),
-            ghiChu: reader.IsDBNull(idxGhiChu) ? null : reader.GetString(idxGhiChu),
+            paymentCode: reader.GetString(reader.GetOrdinal("MaPhieuChi")),
+            paymentDate: reader.GetDateTime(reader.GetOrdinal("NgayThanhToan")),
+            supplierId: reader.GetInt32(reader.GetOrdinal("NhaCungCapId")),
+            createdByUserId: reader.GetInt32(reader.GetOrdinal("NguoiLapId")),
+            paymentAmount: reader.GetDecimal(reader.GetOrdinal("SoTienThanhToan")),
+            paymentMethod: (PaymentMethod)reader.GetByte(reader.GetOrdinal("PhuongThucThanhToan")),
+            referenceNumber: reader.IsDBNull(referenceNumberOrdinal) ? null : reader.GetString(referenceNumberOrdinal),
+            status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
+            cancelReason: reader.IsDBNull(cancelReasonOrdinal) ? null : reader.GetString(cancelReasonOrdinal),
+            cancelledByUserId: reader.IsDBNull(cancelledByUserIdOrdinal) ? null : reader.GetInt32(cancelledByUserIdOrdinal),
+            cancelledAt: reader.IsDBNull(cancelledAtOrdinal) ? null : reader.GetDateTime(cancelledAtOrdinal),
+            notes: reader.IsDBNull(notesOrdinal) ? null : reader.GetString(notesOrdinal),
             id: reader.GetInt32(reader.GetOrdinal("PhieuThanhToanId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
-            updatedAt: reader.IsDBNull(idxUpdatedAt) ? null : reader.GetDateTime(idxUpdatedAt));
+            updatedAt: reader.IsDBNull(updatedAtOrdinal) ? null : reader.GetDateTime(updatedAtOrdinal));
     }
 }

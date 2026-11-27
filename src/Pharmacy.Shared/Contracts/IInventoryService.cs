@@ -10,10 +10,10 @@ public interface IInventoryService
     /// <summary>
     /// Phân bổ và trừ tồn kho các lô Active theo thứ tự HSD gần nhất (FEFO) trong cùng transaction.
     /// </summary>
-    IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(int thuocId, int quantity, DateTime saleDate, IUnitOfWork uow);
+    IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(int drugId, int quantity, DateTime saleDate, IUnitOfWork uow);
 
     /// <summary>
-    /// Hoàn tồn kho về đúng từng LoThuocId khi hủy hóa đơn trong cùng transaction.
+    /// Hoàn tồn kho về đúng từng lô thuốc khi hủy hóa đơn hoặc đổi trả trong cùng transaction.
     /// </summary>
     void RestoreBatchStock(IReadOnlyList<BatchRestoreRequest> items, IUnitOfWork uow);
 }

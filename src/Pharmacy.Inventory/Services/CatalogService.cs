@@ -12,126 +12,126 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class CatalogService
 {
-    private readonly IThuocRepo _thuocRepo;
-    private readonly INhaCungCapRepo _nhaCungCapRepo;
+    private readonly IThuocRepo _drugRepo;
+    private readonly INhaCungCapRepo _supplierRepo;
     private readonly ICurrentUserContext _userContext;
 
     public CatalogService(
-        IThuocRepo thuocRepo,
-        INhaCungCapRepo nhaCungCapRepo,
+        IThuocRepo drugRepo,
+        INhaCungCapRepo supplierRepo,
         ICurrentUserContext userContext)
     {
-        ArgumentNullException.ThrowIfNull(thuocRepo);
-        ArgumentNullException.ThrowIfNull(nhaCungCapRepo);
+        ArgumentNullException.ThrowIfNull(drugRepo);
+        ArgumentNullException.ThrowIfNull(supplierRepo);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _thuocRepo = thuocRepo;
-        _nhaCungCapRepo = nhaCungCapRepo;
+        _drugRepo = drugRepo;
+        _supplierRepo = supplierRepo;
         _userContext = userContext;
     }
 
     public IReadOnlyList<NhomThuoc> GetAllGroups(bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _thuocRepo.GetAllGroups(includeInactive);
+        return _drugRepo.GetAllGroups(includeInactive);
     }
 
     public IReadOnlyList<ThuocSummaryDto> SearchDrugs(
         string? keyword = null,
-        int? nhomThuocId = null,
+        int? drugGroupId = null,
         bool? isPrescriptionOnly = null,
         bool onlyBelowMinimum = false,
         bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _thuocRepo.Search(keyword, nhomThuocId, isPrescriptionOnly, onlyBelowMinimum, includeInactive);
+        return _drugRepo.Search(keyword, drugGroupId, isPrescriptionOnly, onlyBelowMinimum, includeInactive);
     }
 
-    public Thuoc? GetDrugById(int thuocId)
+    public Thuoc? GetDrugById(int drugId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _thuocRepo.GetById(thuocId);
+        return _drugRepo.GetById(drugId);
     }
 
     public IReadOnlyList<NhaCungCap> GetSuppliers(string? keyword = null, bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _nhaCungCapRepo.GetAll(keyword, includeInactive);
+        return _supplierRepo.GetAll(keyword, includeInactive);
     }
 
-    public NhaCungCap? GetSupplierById(int nhaCungCapId)
+    public NhaCungCap? GetSupplierById(int supplierId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _nhaCungCapRepo.GetById(nhaCungCapId);
+        return _supplierRepo.GetById(supplierId);
     }
 
-    public int CreateGroup(NhomThuoc nhomThuoc)
+    public int CreateGroup(NhomThuoc drugGroup)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(nhomThuoc);
-        return _thuocRepo.AddGroup(nhomThuoc);
+        ArgumentNullException.ThrowIfNull(drugGroup);
+        return _drugRepo.AddGroup(drugGroup);
     }
 
-    public void UpdateGroup(int nhomThuocId, string tenNhom, string? moTa)
+    public void UpdateGroup(int drugGroupId, string groupName, string? description)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        NhomThuoc group = _thuocRepo.GetGroupById(nhomThuocId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhóm thuốc #{nhomThuocId}.");
+        NhomThuoc group = _drugRepo.GetGroupById(drugGroupId)
+            ?? throw new ValidationDomainException($"Không tìm thấy nhóm thuốc #{drugGroupId}.");
 
-        group.UpdateInfo(tenNhom, moTa);
-        _thuocRepo.UpdateGroup(group);
+        group.UpdateInfo(groupName, description);
+        _drugRepo.UpdateGroup(group);
     }
 
-    public int CreateDrug(Thuoc thuoc)
+    public int CreateDrug(Thuoc drug)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(thuoc);
+        ArgumentNullException.ThrowIfNull(drug);
 
-        if (_thuocRepo.GetGroupById(thuoc.NhomThuocId) is null)
+        if (_drugRepo.GetGroupById(drug.DrugGroupId) is null)
         {
-            throw new ValidationDomainException($"Nhóm thuốc #{thuoc.NhomThuocId} không tồn tại.");
+            throw new ValidationDomainException($"Nhóm thuốc #{drug.DrugGroupId} không tồn tại.");
         }
 
-        if (_thuocRepo.GetByCode(thuoc.MaThuoc) is not null)
+        if (_drugRepo.GetByCode(drug.DrugCode) is not null)
         {
-            throw new BusinessRuleException($"Mã thuốc '{thuoc.MaThuoc}' đã tồn tại trong hệ thống.");
+            throw new BusinessRuleException($"Mã thuốc '{drug.DrugCode}' đã tồn tại trong hệ thống.");
         }
 
-        return _thuocRepo.Add(thuoc);
+        return _drugRepo.Add(drug);
     }
 
     public void UpdateDrug(
-        int thuocId,
-        string tenThuoc,
-        int nhomThuocId,
-        string hoatChat,
-        string donViTinh,
-        decimal giaBanNiemYet,
-        int dinhMucTonToiThieu,
+        int drugId,
+        string drugName,
+        int drugGroupId,
+        string activeIngredient,
+        string unit,
+        decimal listPrice,
+        int minimumStockLevel,
         bool isPrescriptionOnly)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        Thuoc drug = _thuocRepo.GetById(thuocId)
-            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{thuocId}.");
+        Thuoc drug = _drugRepo.GetById(drugId)
+            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
 
-        if (_thuocRepo.GetGroupById(nhomThuocId) is null)
+        if (_drugRepo.GetGroupById(drugGroupId) is null)
         {
-            throw new ValidationDomainException($"Nhóm thuốc #{nhomThuocId} không tồn tại.");
+            throw new ValidationDomainException($"Nhóm thuốc #{drugGroupId} không tồn tại.");
         }
 
-        drug.UpdateDetails(tenThuoc, nhomThuocId, hoatChat, donViTinh, isPrescriptionOnly);
-        drug.ChangeListedPrice(giaBanNiemYet);
-        drug.UpdateMinimumStockThreshold(dinhMucTonToiThieu);
-        _thuocRepo.Update(drug);
+        drug.UpdateDetails(drugName, drugGroupId, activeIngredient, unit, isPrescriptionOnly);
+        drug.ChangeListedPrice(listPrice);
+        drug.UpdateMinimumStockThreshold(minimumStockLevel);
+        _drugRepo.Update(drug);
     }
 
-    public void SetDrugActiveState(int thuocId, bool isActive)
+    public void SetDrugActiveState(int drugId, bool isActive)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        Thuoc drug = _thuocRepo.GetById(thuocId)
-            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{thuocId}.");
+        Thuoc drug = _drugRepo.GetById(drugId)
+            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
 
         if (isActive)
         {
@@ -142,7 +142,7 @@ public sealed class CatalogService
             drug.Deactivate();
         }
 
-        _thuocRepo.Update(drug);
+        _drugRepo.Update(drug);
     }
 
     public int CreateSupplier(NhaCungCap supplier)
@@ -150,38 +150,38 @@ public sealed class CatalogService
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(supplier);
 
-        if (_nhaCungCapRepo.GetByCode(supplier.MaNCC) is not null)
+        if (_supplierRepo.GetByCode(supplier.SupplierCode) is not null)
         {
-            throw new BusinessRuleException($"Mã nhà cung cấp '{supplier.MaNCC}' đã tồn tại.");
+            throw new BusinessRuleException($"Mã nhà cung cấp '{supplier.SupplierCode}' đã tồn tại.");
         }
 
-        return _nhaCungCapRepo.Add(supplier);
+        return _supplierRepo.Add(supplier);
     }
 
     public void UpdateSupplier(
-        int nhaCungCapId,
-        string tenNCC,
-        string? maSoThue,
-        string? soDienThoai,
+        int supplierId,
+        string supplierName,
+        string? taxCode,
+        string? phoneNumber,
         string? email,
-        string? diaChi)
+        string? address)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        NhaCungCap supplier = _nhaCungCapRepo.GetById(nhaCungCapId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{nhaCungCapId}.");
+        NhaCungCap supplier = _supplierRepo.GetById(supplierId)
+            ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{supplierId}.");
 
-        supplier.UpdateContactInfo(tenNCC, soDienThoai, email, diaChi);
-        supplier.UpdateTaxCode(maSoThue);
-        _nhaCungCapRepo.Update(supplier);
+        supplier.UpdateContactInfo(supplierName, phoneNumber, email, address);
+        supplier.UpdateTaxCode(taxCode);
+        _supplierRepo.Update(supplier);
     }
 
-    public void SetSupplierActiveState(int nhaCungCapId, bool isActive)
+    public void SetSupplierActiveState(int supplierId, bool isActive)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        NhaCungCap supplier = _nhaCungCapRepo.GetById(nhaCungCapId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{nhaCungCapId}.");
+        NhaCungCap supplier = _supplierRepo.GetById(supplierId)
+            ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{supplierId}.");
 
         if (isActive)
         {
@@ -192,6 +192,6 @@ public sealed class CatalogService
             supplier.Deactivate();
         }
 
-        _nhaCungCapRepo.Update(supplier);
+        _supplierRepo.Update(supplier);
     }
 }

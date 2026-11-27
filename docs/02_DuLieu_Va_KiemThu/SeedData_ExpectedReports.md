@@ -39,7 +39,10 @@ Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.
 | `dbo.ChiTietDonThuoc` | TV2 (`n-n #3`) | `12` | 100% thuốc kê đơn (`IsPrescriptionOnly = 1`), 2 thuốc/đơn |
 | `dbo.HoaDon` | TV2 | `18` | **14 `Completed`** (09–11/2026), **2 `Draft`**, **2 `Cancelled`** |
 | `dbo.ChiTietHoaDon` | TV2 (`n-n #4`) | `36` | Khớp 100% `ThuocId`, `LoThuocId` & `GiaNhapLichSu` TV1; bảo toàn 100% tồn kho `Nhap - Ban = Ton` |
-| **TỔNG HỢP NHÓM (TV1 + TV2)** | **15 bảng 3NF** | **`182`** | **97 dòng TV1 + 85 dòng TV2 (`banhang02` + 5 bảng Bán hàng) — vượt chuẩn ≥ 120 bản ghi** |
+| `dbo.KhuyenMai` | TV2 (`2.4`, `BR14`) | `4` | Đủ 4 trạng thái: đang chạy `%` có trần (`KM-THANG11-10`), giảm tiền cố định (`KM-GIAM50K`), hết hạn (`KM-TRUNGTHU-15`), đang khóa mềm (`KM-NOIBO-20`) |
+| `dbo.PhieuDoiTra` | TV2 (`4.3`, `BR15`) | `2` | `PDT-202611-001` (`Completed`, `TraHang`, `CoHoanKho = 0`, `45,000 VNĐ`, HĐ #15 OTC/`banhang01`) & `PDT-202611-002` (`Draft`, `DoiHang`, `CoHoanKho = 1`, `136,000 VNĐ` — loại khỏi BC03/BC05) |
+| `dbo.ChiTietDoiTra` | TV2 (`n-n #5`, FK #4–#5 TV2→TV1) | `2` | 1 dòng trả `TH009`/Lô `#18` (`CoHoanKho = 0`, bảo toàn cân bằng `dbo.LoThuoc` TV1) + 1 dòng nháp đổi `TH013`/Lô `#22` |
+| **TỔNG HỢP NHÓM (TV1 + TV2)** | **18 bảng 3NF** | **`190`** | **97 dòng TV1 + 93 dòng TV2 (`banhang02` + 8 bảng Bán hàng/KM/Đổi trả) — vượt chuẩn ≥ 120 bản ghi** |
 
 ---
 
@@ -139,42 +142,42 @@ Khi TV2 viết Seed Data cho `ChiTietHoaDon`, cần gắn đúng cặp `(ThuocId
 
 ---
 
-## 6. BẢNG TÍNH TAY BÁO CÁO `BC03` (TV2) — DOANH THU THEO KỲ / NHÂN VIÊN / OTC–Rx
+## 6. BẢNG TÍNH TAY BÁO CÁO `BC03` (TV2) — DOANH THU THEO KỲ / NHÂN VIÊN / OTC–Rx (ĐỒNG BỘ TRỪ ĐỔI TRẢ)
 
-Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`** (chỉ tính **14 hóa đơn `Completed` (`TrangThai = 2`)**; loại bỏ hoàn toàn **2 `Draft`** `HD-202610-006`, `HD-202611-006` và **2 `Cancelled`** `HD-202609-005`, `HD-202611-005`).
+Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`** (tính **14 hóa đơn `Completed` (`TrangThai = 2`)** và trừ khoản hoàn trả từ **1 phiếu đổi trả `Completed`** `PDT-202611-001` ngày `2026-11-29` trị giá **`45,000 VNĐ`** trên `HD-202611-004`, `CoHoanKho = 0` nên không giảm COGS; loại bỏ hoàn toàn **2 HĐ `Draft`**, **2 HĐ `Cancelled`** và **1 phiếu đổi trả `Draft`** `PDT-202611-002`).
 
-### 6.1. Bảng kê chi tiết 14 Hóa đơn `Completed`
+### 6.1. Bảng kê chi tiết 14 Hóa đơn `Completed` (kèm Tiền hoàn đổi trả)
 
-| Mã HĐ | Ngày lập | NV | Kênh | Chiến lược GG | Tạm tính (VNĐ) | Giảm giá (VNĐ) | Doanh thu thực (VNĐ) | Giá vốn COGS (VNĐ) | Lãi gộp HĐ (VNĐ) |
-| :--- | :---: | :---: | :---: | :--- | ---: | ---: | ---: | ---: | ---: |
-| `HD-202609-001` | `2026-09-12` | `banhang01` | OTC | `NONE` | 1,034,000 | 0 | **1,034,000** | 706,000 | 328,000 |
-| `HD-202609-002` | `2026-09-24` | `banhang01` | Rx | `MEMBER_TIER` | 3,060,000 | 91,800 | **2,968,200** | 2,236,000 | 732,200 |
-| `HD-202609-003` | `2026-09-26` | `banhang02` | OTC | `MEMBER_TIER` | 1,034,000 | 31,020 | **1,002,980** | 706,000 | 296,980 |
-| `HD-202609-004` | `2026-09-29` | `banhang01` | OTC | `NONE` | 969,000 | 0 | **969,000** | 661,000 | 308,000 |
-| `HD-202610-001` | `2026-10-10` | `banhang01` | OTC | `NONE` | 1,231,000 | 0 | **1,231,000** | 874,000 | 357,000 |
-| `HD-202610-002` | `2026-10-27` | `banhang01` | Rx | `MEMBER_TIER` | 2,356,000 | 117,800 | **2,238,200** | 1,494,000 | 744,200 |
-| `HD-202610-003` | `2026-10-28` | `banhang02` | OTC | `MEMBER_TIER` | 1,510,000 | 75,500 | **1,434,500** | 1,072,000 | 362,500 |
-| `HD-202610-004` | `2026-10-29` | `admin` | OTC | `BULK_ORDER` | 1,302,000 | 65,100 | **1,236,900** | 924,000 | 312,900 |
-| `HD-202610-005` | `2026-10-31` | `banhang02` | OTC | `MEMBER_TIER` | 1,540,000 | 123,200 | **1,416,800** | 1,096,000 | 320,800 |
-| `HD-202611-001` | `2026-11-11` | `banhang01` | OTC | `MEMBER_TIER` | 1,540,000 | 46,200 | **1,493,800** | 1,024,000 | 469,800 |
-| `HD-202611-002` | `2026-11-12` | `banhang01` | Rx | `MEMBER_TIER` | 2,540,000 | 203,200 | **2,336,800** | 1,800,000 | 536,800 |
-| `HD-202611-003` | `2026-11-24` | `banhang02` | OTC | `BULK_ORDER` | 1,700,000 | 85,000 | **1,615,000** | 1,130,000 | 485,000 |
-| `HD-202611-004` | `2026-11-27` | `banhang01` | OTC | `NONE` | 508,000 | 0 | **508,000** | 356,000 | 152,000 |
-| `HD-202611-007` | `2026-11-30` | `banhang02` | OTC | `MEMBER_TIER` | 582,000 | 17,460 | **564,540** | 398,000 | 166,540 |
-| **TỔNG 14 HĐ `Completed`** | **09–11/2026** | **3 NV** | **11 OTC / 3 Rx** | — | **20,906,000** | **856,280** | **20,049,720** | **14,477,000** | **5,572,720** |
+| Mã HĐ | Ngày lập | NV | Kênh | Chiến lược GG | Tạm tính (VNĐ) | Giảm giá (VNĐ) | Hoàn đổi trả (VNĐ) | Doanh thu thuần (VNĐ) | Giá vốn COGS (VNĐ) | Lãi gộp HĐ (VNĐ) |
+| :--- | :---: | :---: | :---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `HD-202609-001` | `2026-09-12` | `banhang01` | OTC | `NONE` | 1,034,000 | 0 | 0 | **1,034,000** | 706,000 | 328,000 |
+| `HD-202609-002` | `2026-09-24` | `banhang01` | Rx | `MEMBER_TIER` | 3,060,000 | 91,800 | 0 | **2,968,200** | 2,236,000 | 732,200 |
+| `HD-202609-003` | `2026-09-26` | `banhang02` | OTC | `MEMBER_TIER` | 1,034,000 | 31,020 | 0 | **1,002,980** | 706,000 | 296,980 |
+| `HD-202609-004` | `2026-09-29` | `banhang01` | OTC | `NONE` | 969,000 | 0 | 0 | **969,000** | 661,000 | 308,000 |
+| `HD-202610-001` | `2026-10-10` | `banhang01` | OTC | `NONE` | 1,231,000 | 0 | 0 | **1,231,000** | 874,000 | 357,000 |
+| `HD-202610-002` | `2026-10-27` | `banhang01` | Rx | `MEMBER_TIER` | 2,356,000 | 117,800 | 0 | **2,238,200** | 1,494,000 | 744,200 |
+| `HD-202610-003` | `2026-10-28` | `banhang02` | OTC | `MEMBER_TIER` | 1,510,000 | 75,500 | 0 | **1,434,500** | 1,072,000 | 362,500 |
+| `HD-202610-004` | `2026-10-29` | `admin` | OTC | `BULK_ORDER` | 1,302,000 | 65,100 | 0 | **1,236,900** | 924,000 | 312,900 |
+| `HD-202610-005` | `2026-10-31` | `banhang02` | OTC | `MEMBER_TIER` | 1,540,000 | 123,200 | 0 | **1,416,800** | 1,096,000 | 320,800 |
+| `HD-202611-001` | `2026-11-11` | `banhang01` | OTC | `MEMBER_TIER` | 1,540,000 | 46,200 | 0 | **1,493,800** | 1,024,000 | 469,800 |
+| `HD-202611-002` | `2026-11-12` | `banhang01` | Rx | `MEMBER_TIER` | 2,540,000 | 203,200 | 0 | **2,336,800** | 1,800,000 | 536,800 |
+| `HD-202611-003` | `2026-11-24` | `banhang02` | OTC | `BULK_ORDER` | 1,700,000 | 85,000 | 0 | **1,615,000** | 1,130,000 | 485,000 |
+| `HD-202611-004` | `2026-11-27` | `banhang01` | OTC | `NONE` | 508,000 | 0 | **45,000** | **463,000** | 356,000 | 107,000 |
+| `HD-202611-007` | `2026-11-30` | `banhang02` | OTC | `MEMBER_TIER` | 582,000 | 17,460 | 0 | **564,540** | 398,000 | 166,540 |
+| **TỔNG 14 HĐ `Completed`** | **09–11/2026** | **3 NV** | **11 OTC / 3 Rx** | — | **20,906,000** | **856,280** | **45,000** | **20,004,720** | **14,477,000** | **5,527,720** |
 
 ### 6.2. Tổng hợp `BC03` theo Tháng, Nhân viên & Kênh OTC/Rx
 
-| Nhóm phân tách | Số HĐ | Tạm tính (VNĐ) | Giảm giá (VNĐ) | Doanh thu thực (VNĐ) | Giá vốn COGS (VNĐ) | Lãi gộp HĐ (VNĐ) |
-| :--- | :---: | ---: | ---: | ---: | ---: | ---: |
-| Tháng `2026-09` | `4` | 6,097,000 | 122,820 | **5,974,180** | 4,309,000 | 1,665,180 |
-| Tháng `2026-10` | `5` | 7,939,000 | 381,600 | **7,557,400** | 5,460,000 | 2,097,400 |
-| Tháng `2026-11` | `5` | 6,870,000 | 351,860 | **6,518,140** | 4,708,000 | 1,810,140 |
-| Nhân viên `admin` | `1` | 1,302,000 | 65,100 | **1,236,900** | 924,000 | 312,900 |
-| Nhân viên `banhang01` | `8` | 13,238,000 | 459,000 | **12,779,000** | 9,151,000 | 3,628,000 |
-| Nhân viên `banhang02` | `5` | 6,366,000 | 332,180 | **6,033,820** | 4,402,000 | 1,631,820 |
-| Phân loại **OTC** | `11` | 12,950,000 | 443,480 | **12,506,520** | 8,947,000 | 3,559,520 |
-| Phân loại **Rx** | `3` | 7,956,000 | 412,800 | **7,543,200** | 5,530,000 | 2,013,200 |
+| Nhóm phân tách | Số HĐ | Tạm tính (VNĐ) | Giảm giá (VNĐ) | Hoàn đổi trả (VNĐ) | Doanh thu thuần (VNĐ) | Giá vốn COGS (VNĐ) | Lãi gộp HĐ (VNĐ) |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tháng `2026-09` | `4` | 6,097,000 | 122,820 | 0 | **5,974,180** | 4,309,000 | 1,665,180 |
+| Tháng `2026-10` | `5` | 7,939,000 | 381,600 | 0 | **7,557,400** | 5,460,000 | 2,097,400 |
+| Tháng `2026-11` | `5` | 6,870,000 | 351,860 | **45,000** | **6,473,140** | 4,708,000 | 1,765,140 |
+| Nhân viên `admin` | `1` | 1,302,000 | 65,100 | 0 | **1,236,900** | 924,000 | 312,900 |
+| Nhân viên `banhang01` | `8` | 13,238,000 | 459,000 | **45,000** | **12,734,000** | 9,151,000 | 3,583,000 |
+| Nhân viên `banhang02` | `5` | 6,366,000 | 332,180 | 0 | **6,033,820** | 4,402,000 | 1,631,820 |
+| Phân loại **OTC** | `11` | 12,950,000 | 443,480 | **45,000** | **12,461,520** | 8,947,000 | 3,514,520 |
+| Phân loại **Rx** | `3` | 7,956,000 | 412,800 | 0 | **7,543,200** | 5,530,000 | 2,013,200 |
 
 ---
 
@@ -202,19 +205,21 @@ Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`** (chỉ tính **14 hóa đơ
 
 ## 8. BẢNG TÍNH TAY BÁO CÁO `BC05` (LIÊN PHÂN HỆ TV1 ↔ TV2) — NHẬP–XUẤT–TỒN & LỢI NHUẬN GỘP
 
-Kỳ kiểm chứng Integration Test `IT07`: **`01/09/2026 – 01/12/2026`**.
+Kỳ kiểm chứng Integration Test `IT07` & `IT14`: **`01/09/2026 – 01/12/2026`**.
 
 | Chỉ tiêu `ConsolidatedProfitSummaryDto` | Nguồn phân hệ | Công thức đối chiếu | Giá trị chuẩn (Expected) |
 | :--- | :---: | :--- | ---: |
-| `SoHoaDonHoanTat` | TV2 | `COUNT(HoaDon WHERE TrangThai = 2)` | **`14`** |
-| `SoHoaDonBiHuy` | TV2 | `COUNT(HoaDon WHERE TrangThai = 3)` | **`2`** |
-| `TongTamTinh` | TV2 | `SUM(HoaDon.TamTinh)` (14 HĐ `Completed`) | **`20,906,000 VNĐ`** |
-| `TongGiamGia` | TV2 | `SUM(HoaDon.TienGiamGia)` (14 HĐ `Completed`) | **`856,280 VNĐ`** |
-| **`DoanhThuThuc`** | **TV2** | `TongTamTinh - TongGiamGia` | **`20,049,720 VNĐ`** |
-| **`TongGiaVonCogs`** | **TV2 ↔ TV1** | `SUM(ChiTietHoaDon.SoLuong * DonGiaVonLichSu)` | **`14,477,000 VNĐ`** |
-| **`TongThietHaiXuatHuy`** | **TV1** | `SUM(PhieuXuatHuy.TongGiaTriThietHai WHERE TrangThai = 2)` (`PXH-202611-001`) | **`1,380,000 VNĐ`** |
-| `TongGiaTriNhapKho` | TV1 | `SUM(PhieuNhap.TongTienNhap WHERE TrangThai = 2)` (6 PN `Completed`) | **`51,593,000 VNĐ`** |
-| **`LoiNhuanGop`** | **TV1 ↔ TV2** | `DoanhThuThuc - TongGiaVonCogs - TongThietHaiXuatHuy` | **`4,192,720 VNĐ`** |
-| **`TySuatLoiNhuanPhanTram`** | **TV1 ↔ TV2** | `ROUND(LoiNhuanGop / DoanhThuThuc * 100, 2)` | **`20.91%`** |
+| `CompletedInvoiceCount` | TV2 | `COUNT(HoaDon WHERE TrangThai = 2)` | **`14`** |
+| `CancelledInvoiceCount` | TV2 | `COUNT(HoaDon WHERE TrangThai = 3)` | **`2`** |
+| `TotalSubtotal` | TV2 | `SUM(HoaDon.TamTinh)` (14 HĐ `Completed`) | **`20,906,000 VNĐ`** |
+| `TotalDiscount` | TV2 | `SUM(HoaDon.TienGiamGia)` (14 HĐ `Completed`) | **`856,280 VNĐ`** |
+| **`TotalReturnRefund`** | **TV2 (`4.3`)** | `SUM(PhieuDoiTra.TongTienHoan WHERE TrangThai = 2)` (`PDT-202611-001`) | **`45,000 VNĐ`** |
+| **`NetRevenue`** *(sau đổi trả)* | **TV2** | `TotalSubtotal - TotalDiscount - TotalReturnRefund` | **`20,004,720 VNĐ`** |
+| **`TotalCogs`** *(thuần)* | **TV2 ↔ TV1** | `SUM(CTHD.SoLuong * DonGiaVon) - SUM(CTDT[CoHoanKho=1].SoLuongTra * DonGiaVon)` | **`14,477,000 VNĐ`** |
+| **`TotalDisposalLoss`** | **TV1** | `SUM(PhieuXuatHuy.TongGiaTriThietHai WHERE TrangThai = 2)` (`PXH-202611-001`) | **`1,380,000 VNĐ`** |
+| `TotalImportValue` | TV1 | `SUM(PhieuNhap.TongTienNhap WHERE TrangThai = 2)` (6 PN `Completed`) | **`51,593,000 VNĐ`** |
+| **`GrossProfit`** | **TV1 ↔ TV2** | `NetRevenue - TotalCogs - TotalDisposalLoss` | **`4,147,720 VNĐ`** |
+| **`GrossProfitMarginPercent`** | **TV1 ↔ TV2** | `ROUND(GrossProfit / NetRevenue * 100, 2)` | **`20.73%`** |
 
-> **Kiểm tra công thức `BC05`**: `20,049,720` − `14,477,000` − `1,380,000` = **`4,192,720 VNĐ`** (`20.91`%).
+> **Kiểm tra công thức `BC05`**: `(20,906,000 − 856,280 − 45,000)` − `14,477,000` − `1,380,000` = **`4,147,720 VNĐ`** (`20.73`%).  
+> *(Lưu ý: `PDT-202611-001` có `CoHoanKho = 0` nên không trừ COGS; khi phát sinh phiếu đổi trả có `CoHoanKho = 1` như trong `IT14`, `SqlConsolidatedReportRepository` tự động trừ thêm phần giá vốn hoàn kho ở cả tổng `TotalCogs` lẫn chi tiết `DrugDetails`.)*
