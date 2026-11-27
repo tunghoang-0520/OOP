@@ -91,9 +91,9 @@ public sealed class frm_dm_KhuyenMai : Form
             Dock = DockStyle.Top,
             Height = 64,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterPanel);
+        UITheme.StyleSoftPanel(filterPanel);
 
         var flow = new FlowLayoutPanel
         {
@@ -327,6 +327,7 @@ public sealed class frm_dm_KhuyenMai : Form
         _dgvPromotions.Columns.Add(colEnd);
 
         _dgvPromotions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PromotionGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 92 });
+        UITheme.EnableStatusBadgeColumn(_dgvPromotions, nameof(PromotionGridRow.StatusText));
         _dgvPromotions.SelectionChanged += (_, _) => OnGridSelectionChanged();
         _dgvPromotions.RowPrePaint += OnGridRowPrePaint;
 
@@ -652,13 +653,13 @@ public sealed class frm_dm_KhuyenMai : Form
         DataGridViewCellStyle style = _dgvPromotions.Rows[e.RowIndex].DefaultCellStyle;
         if (!row.IsActive)
         {
-            style.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            style.BackColor = UITheme.DangerRowBackground;
             style.ForeColor = UITheme.TextMuted;
         }
         else if (!row.IsCurrentlyEffective)
         {
             style.BackColor = UITheme.LowStockRowBackground;
-            style.ForeColor = ColorTranslator.FromHtml("#92400E");
+            style.ForeColor = UITheme.WarningText;
         }
     }
 

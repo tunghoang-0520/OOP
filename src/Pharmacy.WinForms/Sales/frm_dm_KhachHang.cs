@@ -86,9 +86,9 @@ public sealed class frm_dm_KhachHang : Form
             Dock = DockStyle.Top,
             Height = 64,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterPanel);
+        UITheme.StyleSoftPanel(filterPanel);
 
         var flow = new FlowLayoutPanel
         {
@@ -245,9 +245,11 @@ public sealed class frm_dm_KhachHang : Form
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
+            Font = UITheme.MonoBoldFont,
+            ForeColor = UITheme.PrimaryDark,
             TextAlign = HorizontalAlignment.Right,
             Text = "0",
-            BackColor = UITheme.Background
+            BackColor = UITheme.SurfaceLow
         };
 
         _txtMemberTier = new TextBox
@@ -340,6 +342,7 @@ public sealed class frm_dm_KhachHang : Form
 
         _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.AllergyHistory), HeaderText = "Tiền sử dị ứng (BR07)", FillWeight = 135 });
         _dgvCustomers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(CustomerGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 78 });
+        UITheme.EnableStatusBadgeColumn(_dgvCustomers, nameof(CustomerGridRow.MemberTier), nameof(CustomerGridRow.StatusText));
     }
 
     private void ApplyRolePermissions()
@@ -415,7 +418,7 @@ public sealed class frm_dm_KhachHang : Form
 
         if (!row.IsActive)
         {
-            _dgvCustomers.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#F1F5F9");
+            _dgvCustomers.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.SurfaceLow;
             _dgvCustomers.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
         }
         else if (!string.IsNullOrWhiteSpace(row.AllergyHistory))

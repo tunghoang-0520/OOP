@@ -4,13 +4,17 @@ using Pharmacy.Infrastructure.Exporters;
 using Pharmacy.Infrastructure.Repositories.Inventory;
 using Pharmacy.Infrastructure.Repositories.Sales;
 using Pharmacy.Infrastructure.Security;
+using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
+using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Patterns;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Contracts;
+using Pharmacy.Shared.Contracts.Dtos;
+using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Security;
 using Pharmacy.WinForms.Inventory;
 using Pharmacy.WinForms.Sales;
@@ -228,7 +232,256 @@ public sealed class CompositionRoot : IDisposable
             userContext: UserContext,
             lowStockObserver: LowStockObserver,
             nearExpiryObserver: NearExpiryObserver,
-            formFactories: formFactories);
+            formFactories: formFactories,
+            dashboardDataProvider: BuildDashboardData);
+    }
+
+    private ShellDashboardData BuildDashboardData()
+    {
+        DateTime today = DateTime.Today;
+        UserRole? role = UserContext.Role;
+        bool canReadInventoryReports = role is UserRole.Admin or UserRole.WarehouseManager;
+        bool canReadSales = role is UserRole.Admin or UserRole.Pharmacist;
+
+        BatchManagementResult batchResult = InventoryBatchService.SearchBatches(
+            referenceDate: today,
+            warningDays: Config.NearExpiryWarningDays,
+            onlyInStock: false);
+
+        IReadOnlyList<ThuocSummaryDto> drugs = InventoryQueryService.SearchAvailableDrugs();
+        int lowStockCount = drugs.Count(d => d.IsActive && d.TotalAvailableStock < d.MinimumStockLevel);
+
+        var batchRows = batchResult.Items
+            .OrderByDescending(b => b.Row.Status == BatchStatus.Active && b.Row.QuantityOnHand > 0)
+            .ThenBy(b => b.Row.ExpiryDate)
+            .Take(8)
+            .Select(item =>
+            {
+                string statusBadge = item.Row.Status == BatchStatus.Disposed
+                    ? "Đã xuất hủy"
+                    : item.IsExpired
+                        ? "Hết hạn"
+                        : item.IsNearExpiry
+                            ? $"Cận date ({Math.Max(0, item.DaysRemaining)}n)"
+                            : item.Row.QuantityOnHand == 0
+                                ? "Hết tồn"
+                                : "An toàn";
+
+                return new DashboardBatchPreviewRow(
+                    item.Row.BatchNumber,
+                    item.Row.DrugName,
+                    $"{item.Row.ActiveIngredient} • {item.Row.GroupName}",
+                    item.Row.SupplierName,
+                    item.Row.QuantityOnHand,
+                    item.Row.Unit,
+                    item.Row.ManufactureDate,
+                    item.Row.ExpiryDate,
+                    item.DaysRemaining,
+                    item.Row.HistoricalCostPrice,
+                    item.Row.ListPrice,
+                    statusBadge);
+            })
+            .ToList();
+
+        var kpis = new List<DashboardKpiItem>
+        {
+            new(
+                "Tổng giá trị tồn kho",
+                $"{batchResult.TotalStockCostValue:#,##0}",
+                "đ",
+                $"{batchResult.TotalUnitsInStock:#,##0} ĐVT",
+                "Giá vốn tồn kho khả dụng",
+                "Primary",
+                0.78f,
+                canReadInventoryReports ? "frm_bc_TonKhoCanDate" : "frm_nv_QuanLyLoThuoc"),
+            new(
+                "Mặt hàng tồn kho",
+                $"{drugs.Count(d => d.IsActive):#,##0}",
+                "loại thuốc",
+                $"{lowStockCount} dưới ĐM",
+                lowStockCount > 0 ? "cần nhập bổ sung" : "đạt định mức an toàn",
+                lowStockCount > 0 ? "Warning" : "Success",
+                0.90f,
+                "frm_dm_Thuoc"),
+            new(
+                "Lô thuốc sắp hết hạn",
+                $"{batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount:#,##0}",
+                "lô thuốc",
+                $"≤ {Config.NearExpiryWarningDays} ngày",
+                "ưu tiên xuất FEFO / hủy",
+                batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount > 0 ? "Danger" : "Success",
+                Math.Clamp((batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount) / 10f, 0.15f, 0.9f),
+                "frm_nv_QuanLyLoThuoc")
+        };
+
+        var recentDocs = new List<DashboardRecentDocItem>();
+        var scheduleItems = new List<DashboardScheduleItem>();
+        string leftTitle;
+        string leftActionLabel;
+        string leftModuleKey;
+        string rightTitle;
+        string rightBadge;
+        string rightFooterLabel;
+        string rightFooterValue;
+
+        if (canReadInventoryReports)
+        {
+            ProcurementDebtReportResult debtReport = InventoryReportService.GetProcurementAndDebtReport(
+                today.AddMonths(-6),
+                today);
+
+            int debtPartnerCount = debtReport.SupplierSummaries.Count(s => s.CurrentDebt > 0m);
+            kpis.Add(new(
+                "Công nợ NCC hiện tại",
+                $"{debtReport.TotalOutstandingDebt:#,##0}",
+                "đ",
+                $"{debtPartnerCount} đối tác",
+                $"Đã trả {debtReport.TotalDebtPaidInPeriod:#,##0} đ",
+                "PrimaryDark",
+                0.65f,
+                "frm_nv_ThanhToanCongNo"));
+
+            var supplierMap = CatalogService.GetSuppliers(includeInactive: true)
+                .ToDictionary(s => s.Id, s => s.SupplierName);
+
+            IReadOnlyList<PhieuNhap> recentImports = ProcurementService.GetImports(today.AddMonths(-6), today);
+            foreach (PhieuNhap pn in recentImports.OrderByDescending(p => p.DocumentDate).Take(2))
+            {
+                string supName = supplierMap.TryGetValue(pn.SupplierId, out string? name) ? name : $"NCC #{pn.SupplierId}";
+                string statusText = pn.Status == DocumentStatus.Completed
+                    ? "Đã nhập kho"
+                    : pn.Status == DocumentStatus.Draft
+                        ? "Đang kiểm nhận"
+                        : "Đã hủy";
+
+                recentDocs.Add(new(
+                    pn.ImportReceiptCode,
+                    statusText,
+                    $"Nhà cung cấp: {supName} ({pn.Items.Count} mặt hàng)",
+                    $"Ngày lập: {pn.DocumentDate:dd/MM/yyyy HH:mm}",
+                    $"{pn.CalculateTotalAmount():#,##0} đ",
+                    pn.Status == DocumentStatus.Completed ? "Chi tiết phiếu" : "Đối soát lô",
+                    "frm_nv_PhieuNhapKho"));
+            }
+
+            foreach (SupplierDebtSummary sup in debtReport.SupplierSummaries
+                         .Where(s => s.CurrentDebt > 0m)
+                         .OrderByDescending(s => s.CurrentDebt)
+                         .Take(3))
+            {
+                bool urgent = sup.CurrentDebt >= 10_000_000m;
+                scheduleItems.Add(new(
+                    sup.SupplierName,
+                    $"{sup.SupplierCode} • Nhập kỳ: {sup.TotalImportAmountInPeriod:#,##0} đ",
+                    $"{sup.CurrentDebt:#,##0} đ",
+                    urgent ? "Chi trả" : "Xem nợ",
+                    urgent,
+                    "frm_nv_ThanhToanCongNo"));
+            }
+
+            leftTitle = "Phiếu Nhập Kho Gần Nhất";
+            leftActionLabel = "Xem tất cả phiếu nhập →";
+            leftModuleKey = "frm_nv_PhieuNhapKho";
+            rightTitle = "Lịch Trả Công Nợ NCC";
+            rightBadge = debtPartnerCount > 0 ? $"{debtPartnerCount} NCC còn nợ" : "Không có nợ";
+            rightFooterLabel = "Tổng dư nợ cần thanh toán:";
+            rightFooterValue = $"{debtReport.TotalOutstandingDebt:#,##0} đ";
+        }
+        else if (canReadSales)
+        {
+            IReadOnlyList<HoaDon> recentInvoices = SalesService.SearchInvoices(today.AddMonths(-6), today);
+            decimal completedRevenue = recentInvoices
+                .Where(i => i.Status == DocumentStatus.Completed)
+                .Sum(i => i.TotalAmount);
+            int completedCount = recentInvoices.Count(i => i.Status == DocumentStatus.Completed);
+
+            kpis.Add(new(
+                "Doanh thu POS kỳ gần nhất",
+                $"{completedRevenue:#,##0}",
+                "đ",
+                $"{completedCount} hóa đơn",
+                "bán hàng OTC & đơn Rx",
+                "PrimaryDark",
+                0.72f,
+                "frm_bc_DoanhThuLoiNhuan"));
+
+            foreach (HoaDon hd in recentInvoices.OrderByDescending(i => i.DocumentDate).Take(2))
+            {
+                string statusText = hd.Status == DocumentStatus.Completed
+                    ? "Hoàn tất"
+                    : hd.Status == DocumentStatus.Draft
+                        ? "Nháp"
+                        : "Đã hủy";
+
+                recentDocs.Add(new(
+                    hd.InvoiceCode,
+                    statusText,
+                    $"{(hd.PrescriptionId.HasValue ? "Bán theo đơn Rx" : "Bán lẻ OTC")} • {hd.Items.Count} mặt hàng",
+                    $"Ngày lập: {hd.DocumentDate:dd/MM/yyyy HH:mm}",
+                    $"{hd.TotalAmount:#,##0} đ",
+                    "Mở POS",
+                    "frm_nv_BanThuocHoaDon"));
+            }
+
+            IReadOnlyList<DonThuoc> pendingRx = PrescriptionService.Search(status: PrescriptionStatus.Pending);
+            foreach (DonThuoc rx in pendingRx.OrderBy(r => r.PrescriptionDate).Take(3))
+            {
+                bool urgent = (today - rx.PrescriptionDate.Date).TotalDays >= Config.PrescriptionValidityDays - 1;
+                scheduleItems.Add(new(
+                    $"{rx.PrescriptionCode} — BS. {rx.PrescribingDoctor}",
+                    $"Ngày kê: {rx.PrescriptionDate:dd/MM/yyyy} • {rx.Items.Count} thuốc",
+                    $"{rx.Items.Sum(i => i.PrescribedQuantity)} ĐVT",
+                    "Cấp đơn",
+                    urgent,
+                    "frm_nv_DonThuocRx"));
+            }
+
+            leftTitle = "Hóa Đơn POS Gần Nhất";
+            leftActionLabel = "Mở màn hình POS →";
+            leftModuleKey = "frm_nv_BanThuocHoaDon";
+            rightTitle = "Đơn Thuốc Rx Chờ Cấp";
+            rightBadge = pendingRx.Count > 0 ? $"{pendingRx.Count} đơn chờ" : "Đã cấp hết";
+            rightFooterLabel = "Doanh thu phiên hiện tại:";
+            rightFooterValue = $"{DashboardMetricsObserver.GetSnapshot().NetSessionRevenue:#,##0} đ";
+        }
+        else
+        {
+            kpis.Add(new(
+                "Tổng lô đang lưu trữ",
+                $"{batchResult.TotalBatches:#,##0}",
+                "lô thuốc",
+                $"{batchResult.ActiveBatches} Active",
+                "sẵn sàng kiểm tra",
+                "PrimaryDark",
+                0.70f,
+                "frm_nv_QuanLyLoThuoc"));
+
+            leftTitle = "Hoạt Động Gần Nhất";
+            leftActionLabel = "Xem danh mục →";
+            leftModuleKey = "frm_dm_Thuoc";
+            rightTitle = "Lịch Theo Dõi";
+            rightBadge = "Sẵn sàng";
+            rightFooterLabel = "Trạng thái phiên:";
+            rightFooterValue = "Đang hoạt động";
+        }
+
+        return new ShellDashboardData(
+            BannerTitle: "Kho Dược Trung Tâm - Đạt Chuẩn Thực Hành Tốt Bảo Quản Thuốc (GSP)",
+            BannerSubtitle: "Đồng bộ dữ liệu thời gian thực cùng cảnh báo Lô FEFO, Dị ứng hoạt chất & Công nợ nhà cung cấp",
+            UpdatedAtText: $"Cập nhật: {DateTime.Now:HH:mm} Hôm nay",
+            Kpis: kpis,
+            GridTitle: "Danh Mục Lô Thuốc Hiện Hành (FEFO)",
+            GridCountBadge: $"{batchResult.TotalBatches:#,##0} Lô thực tế",
+            Batches: batchRows,
+            LeftFeedTitle: leftTitle,
+            LeftFeedActionLabel: leftActionLabel,
+            LeftFeedModuleKey: leftModuleKey,
+            RecentDocs: recentDocs,
+            RightFeedTitle: rightTitle,
+            RightFeedBadge: rightBadge,
+            ScheduleItems: scheduleItems,
+            RightFooterLabel: rightFooterLabel,
+            RightFooterValue: rightFooterValue);
     }
 
     public void Dispose()

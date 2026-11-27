@@ -4,6 +4,7 @@ using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 using Pharmacy.WinForms.Common;
+using Pharmacy.WinForms.Shell;
 
 namespace Pharmacy.WinForms.Inventory;
 
@@ -11,7 +12,7 @@ namespace Pharmacy.WinForms.Inventory;
 /// Form Quản lý Lô thuốc chuyên biệt (Mục 3.2 BFD.pdf):
 /// lọc lô đa tiêu chí, xem nguồn nhập/NCC, cảnh báo cận date &amp; quét đánh dấu lô hết hạn.
 /// </summary>
-public sealed class frm_nv_QuanLyLoThuoc : Form
+public sealed class frm_nv_QuanLyLoThuoc : Form, ISearchableModule
 {
     private sealed record IdNameOption(int Id, string Name);
     private sealed record StatusOption(int Value, string Label);
@@ -55,7 +56,11 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
     private Button _btnSearch = null!;
     private Button _btnReset = null!;
     private Button _btnMarkExpired = null!;
-    private Label _lblSummary = null!;
+    private StitchKpiCard _kpiTotalBatches = null!;
+    private StitchKpiCard _kpiActiveBatches = null!;
+    private StitchKpiCard _kpiExpiryRisk = null!;
+    private StitchKpiCard _kpiStockValue = null!;
+    private Label _lblGridCountPill = null!;
     private DataGridView _dgvBatches = null!;
     private Label _lblDetailInfo = null!;
 
@@ -88,10 +93,10 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         {
             Dock = DockStyle.Top,
             Height = 98,
-            Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            Padding = new Padding(12, 10, 12, 10),
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -100,11 +105,11 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
             WrapContents = true
         };
 
-        _txtKeyword = new TextBox { Width = 200, PlaceholderText = "Số lô, tên thuốc, hoạt chất, PN..." };
-        _cboGroup = new ComboBox { Width = 155, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboDrug = new ComboBox { Width = 195, DropDownStyle = ComboBoxStyle.DropDownList };
+        _txtKeyword = new TextBox { Width = 148, PlaceholderText = "Số lô, tên thuốc..." };
+        _cboGroup = new ComboBox { Width = 122, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboDrug = new ComboBox { Width = 144, DropDownStyle = ComboBoxStyle.DropDownList };
 
-        _cboStatus = new ComboBox { Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboStatus = new ComboBox { Width = 116, DropDownStyle = ComboBoxStyle.DropDownList };
         _cboStatus.DisplayMember = nameof(StatusOption.Label);
         _cboStatus.ValueMember = nameof(StatusOption.Value);
         _cboStatus.DataSource = new List<StatusOption>
@@ -131,15 +136,15 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         _chkOnlyInStock = new CheckBox { Text = "Chỉ lô còn tồn", AutoSize = true, Margin = new Padding(6, 6, 6, 0) };
         _chkOnlyNearOrExpired = new CheckBox { Text = "Chỉ cận date / hết hạn", AutoSize = true, Margin = new Padding(4, 6, 8, 0) };
 
-        _btnSearch = new Button { Text = "Tra cứu", Width = 86 };
+        _btnSearch = new Button { Text = "Tra cứu", Width = 92 };
         UITheme.StylePrimaryButton(_btnSearch);
         _btnSearch.Click += (_, _) => LoadBatches();
 
-        _btnReset = new Button { Text = "Đặt lại", Width = 78 };
+        _btnReset = new Button { Text = "Đặt lại", Width = 82 };
         UITheme.StyleSecondaryButton(_btnReset);
         _btnReset.Click += (_, _) => ResetFilters();
 
-        _btnMarkExpired = new Button { Text = "Quét lô hết hạn", Width = 135 };
+        _btnMarkExpired = new Button { Text = "Quét lô hết hạn", Width = 156 };
         UITheme.StyleDangerButton(_btnMarkExpired);
         _btnMarkExpired.Click += (_, _) => ExecuteMarkExpired();
 
@@ -151,7 +156,8 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         flow.Controls.Add(_cboDrug);
         flow.Controls.Add(new Label { Text = "Trạng thái:", AutoSize = true, Margin = new Padding(6, 6, 4, 0) });
         flow.Controls.Add(_cboStatus);
-        flow.Controls.Add(new Label { Text = "Mốc:", AutoSize = true, Margin = new Padding(6, 6, 4, 0) });
+        flow.SetFlowBreak(_cboStatus, true);
+        flow.Controls.Add(new Label { Text = "Mốc:", AutoSize = true, Margin = new Padding(0, 8, 4, 0) });
         flow.Controls.Add(_dtpRefDate);
         flow.Controls.Add(new Label { Text = "Cận (n):", AutoSize = true, Margin = new Padding(6, 6, 4, 0) });
         flow.Controls.Add(_cboWarningDays);
@@ -162,21 +168,36 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         flow.Controls.Add(_btnMarkExpired);
         filterCard.Controls.Add(flow);
 
-        var summaryPanel = new Panel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(4, 6, 4, 4) };
-        _lblSummary = new Label
+        var kpiStrip = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
-            Font = UITheme.BoldFont,
-            ForeColor = UITheme.PrimaryDark,
-            TextAlign = ContentAlignment.MiddleLeft
+            Dock = DockStyle.Top,
+            Height = 138,
+            ColumnCount = 4,
+            RowCount = 1,
+            BackColor = UITheme.Background,
+            Padding = new Padding(0, 8, 0, 8)
         };
-        summaryPanel.Controls.Add(_lblSummary);
+        for (int i = 0; i < 4; i++)
+        {
+            kpiStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+        }
+        kpiStrip.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        _kpiTotalBatches = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 6, 0) };
+        _kpiActiveBatches = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(6, 0, 6, 0) };
+        _kpiExpiryRisk = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(6, 0, 6, 0) };
+        _kpiStockValue = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(6, 0, 0, 0) };
+
+        kpiStrip.Controls.Add(_kpiTotalBatches, 0, 0);
+        kpiStrip.Controls.Add(_kpiActiveBatches, 1, 0);
+        kpiStrip.Controls.Add(_kpiExpiryRisk, 2, 0);
+        kpiStrip.Controls.Add(_kpiStockValue, 3, 0);
 
         var detailCard = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = 82,
-            Padding = new Padding(12),
+            Height = 86,
+            Padding = new Padding(14, 10, 14, 10),
             BackColor = UITheme.Surface
         };
         UITheme.StyleCardPanel(detailCard);
@@ -190,20 +211,62 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         };
         detailCard.Controls.Add(_lblDetailInfo);
 
-        var gridCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+        var gridCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 10) };
         UITheme.StyleCardPanel(gridCard);
+
+        var gridHeader = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = UITheme.Surface };
+        var lblGridTitle = new Label
+        {
+            Text = "Danh Mục Lô Thuốc Hiện Hành",
+            Font = UITheme.SectionFont,
+            ForeColor = UITheme.TextPrimary,
+            Dock = DockStyle.Left,
+            Width = 235,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        _lblGridCountPill = new Label
+        {
+            Text = "0 lô thực tế",
+            Font = UITheme.MicroBoldFont,
+            ForeColor = UITheme.Primary,
+            BackColor = UITheme.SurfaceLow,
+            Dock = DockStyle.Left,
+            Width = 112,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Margin = new Padding(0, 6, 0, 6)
+        };
+        var lblLegend = new Label
+        {
+            Text = "● An toàn    ● Cận date    ● Hết hạn / Hủy",
+            Font = UITheme.SmallFont,
+            ForeColor = UITheme.TextMuted,
+            Dock = DockStyle.Right,
+            Width = 310,
+            TextAlign = ContentAlignment.MiddleRight
+        };
+        gridHeader.Controls.Add(lblLegend);
+        gridHeader.Controls.Add(_lblGridCountPill);
+        gridHeader.Controls.Add(lblGridTitle);
 
         _dgvBatches = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
         UITheme.StyleDataGridView(_dgvBatches);
         ConfigureColumns();
+        UITheme.EnableStatusBadgeColumn(_dgvBatches, nameof(BatchGridRow.StatusText), nameof(BatchGridRow.WarningText));
         _dgvBatches.CellFormatting += OnCellFormatting;
         _dgvBatches.SelectionChanged += (_, _) => UpdateSelectedDetail();
         gridCard.Controls.Add(_dgvBatches);
+        gridCard.Controls.Add(gridHeader);
 
         Controls.Add(gridCard);
         Controls.Add(detailCard);
-        Controls.Add(summaryPanel);
+        Controls.Add(kpiStrip);
         Controls.Add(filterCard);
+    }
+
+    public void ApplySearchKeyword(string keyword)
+    {
+        _txtKeyword.Text = keyword ?? string.Empty;
+        LoadBatches();
     }
 
     private void ConfigureColumns()
@@ -241,8 +304,8 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
         UIFormatHelper.ConfigureCurrencyColumn(colCost);
         _dgvBatches.Columns.Add(colCost);
 
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 68 });
-        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.WarningText), HeaderText = "Cảnh báo", FillWeight = 90 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 90, MinimumWidth = 76 });
+        _dgvBatches.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BatchGridRow.WarningText), HeaderText = "Cảnh báo", FillWeight = 110, MinimumWidth = 88 });
     }
 
     private void ApplyRolePermissions()
@@ -330,13 +393,60 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
             }).ToList();
 
             _dgvBatches.DataSource = new BindingList<BatchGridRow>(rows);
-            _lblSummary.Text =
-                $"Tổng số lô: {UIFormatHelper.FormatNumber(result.TotalBatches)} | " +
-                $"Đang Active: {UIFormatHelper.FormatNumber(result.ActiveBatches)} | " +
-                $"Cận date: {UIFormatHelper.FormatNumber(result.NearExpiryBatchCount)} | " +
-                $"Hết hạn còn tồn: {UIFormatHelper.FormatNumber(result.ExpiredBatchCount)} | " +
-                $"Tổng tồn: {UIFormatHelper.FormatNumber(result.TotalUnitsInStock)} ĐVT | " +
-                $"Giá trị vốn: {UIFormatHelper.FormatCurrency(result.TotalStockCostValue)}";
+            _lblGridCountPill.Text = $"{UIFormatHelper.FormatNumber(result.TotalBatches)} Lô thực tế";
+
+            _kpiTotalBatches.Configure(
+                "Tổng số lô đang quản lý",
+                UIFormatHelper.FormatNumber(result.TotalBatches),
+                "lô thuốc",
+                $"{UIFormatHelper.FormatNumber(result.TotalUnitsInStock)} ĐVT",
+                "tồn kho khả dụng",
+                StitchIconKind.Batch,
+                UITheme.Primary,
+                UITheme.MintContainer,
+                UITheme.SurfaceLow,
+                UITheme.Primary,
+                0.85f);
+
+            _kpiActiveBatches.Configure(
+                "Lô đang bán (Active)",
+                UIFormatHelper.FormatNumber(result.ActiveBatches),
+                "lô Active",
+                "FEFO Ready",
+                "ưu tiên xuất HSD gần nhất",
+                StitchIconKind.Medicine,
+                UITheme.Success,
+                UITheme.SuccessSoft,
+                UITheme.SuccessSoft,
+                ColorTranslator.FromHtml("#047857"),
+                result.TotalBatches > 0 ? (float)result.ActiveBatches / result.TotalBatches : 0.5f);
+
+            int expiryRisk = result.NearExpiryBatchCount + result.ExpiredBatchCount;
+            _kpiExpiryRisk.Configure(
+                "Cảnh báo cận date & hết hạn",
+                UIFormatHelper.FormatNumber(expiryRisk),
+                "lô cần xử lý",
+                $"Cận {result.NearExpiryBatchCount} • Quá hạn {result.ExpiredBatchCount}",
+                $"ngưỡng ≤ {result.WarningDays} ngày",
+                StitchIconKind.Alert,
+                expiryRisk > 0 ? UITheme.Danger : UITheme.Success,
+                expiryRisk > 0 ? UITheme.DangerSoft : UITheme.SuccessSoft,
+                expiryRisk > 0 ? UITheme.DangerSoft : UITheme.SuccessSoft,
+                expiryRisk > 0 ? UITheme.DangerText : ColorTranslator.FromHtml("#047857"),
+                result.TotalBatches > 0 ? Math.Clamp((float)expiryRisk / result.TotalBatches, 0.1f, 1f) : 0.1f);
+
+            _kpiStockValue.Configure(
+                "Tổng giá trị vốn tồn kho",
+                UIFormatHelper.FormatCurrencyPlain(result.TotalStockCostValue),
+                "VNĐ",
+                "Giá vốn lịch sử",
+                $"Mốc {UIFormatHelper.FormatDate(result.ReferenceDate)}",
+                StitchIconKind.Wallet,
+                UITheme.PrimaryDark,
+                UITheme.SurfaceHigh,
+                UITheme.SurfaceLow,
+                UITheme.PrimaryDark,
+                0.76f);
 
             UpdateSelectedDetail();
         }
@@ -429,15 +539,15 @@ public sealed class frm_nv_QuanLyLoThuoc : Form
 
         if (row.Status == BatchStatus.Disposed || (row.IsExpired && row.QuantityOnHand > 0))
         {
-            e.CellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            e.CellStyle.BackColor = UITheme.DangerRowBackground;
         }
         else if (row.IsNearExpiry)
         {
             e.CellStyle.BackColor = UITheme.LowStockRowBackground;
         }
-        else if (row.Status == BatchStatus.Active && row.QuantityOnHand > 0)
+        else if (row.Status == BatchStatus.Depleted)
         {
-            e.CellStyle.BackColor = ColorTranslator.FromHtml("#F0FDF4");
+            e.CellStyle.ForeColor = UITheme.TextMuted;
         }
     }
 }
