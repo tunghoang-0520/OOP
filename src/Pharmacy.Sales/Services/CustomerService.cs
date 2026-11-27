@@ -12,10 +12,10 @@ namespace Pharmacy.Sales.Services;
 /// </summary>
 public sealed class CustomerService
 {
-    private readonly IKhachHangRepository _customerRepo;
+    private readonly ICustomerRepository _customerRepo;
     private readonly ICurrentUserContext _userContext;
 
-    public CustomerService(IKhachHangRepository customerRepo, ICurrentUserContext userContext)
+    public CustomerService(ICustomerRepository customerRepo, ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(userContext);
@@ -24,7 +24,7 @@ public sealed class CustomerService
         _userContext = userContext;
     }
 
-    public KhachHang? GetById(int customerId)
+    public Customer? GetById(int customerId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
@@ -36,7 +36,7 @@ public sealed class CustomerService
         return _customerRepo.GetById(customerId);
     }
 
-    public KhachHang? GetByPhone(string phoneNumber)
+    public Customer? GetByPhone(string phoneNumber)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
@@ -48,7 +48,7 @@ public sealed class CustomerService
         return _customerRepo.GetByPhone(phoneNumber.Trim());
     }
 
-    public IReadOnlyList<KhachHang> Search(
+    public IReadOnlyList<Customer> Search(
         string? keyword = null,
         CustomerTier? memberTier = null,
         bool? isActive = null)
@@ -57,7 +57,7 @@ public sealed class CustomerService
         return _customerRepo.Search(keyword, memberTier, isActive);
     }
 
-    public KhachHang CreateCustomer(
+    public Customer CreateCustomer(
         string customerCode,
         string fullName,
         string? phoneNumber = null,
@@ -73,7 +73,7 @@ public sealed class CustomerService
             throw new BusinessRuleException($"Mã khách hàng '{customerCode.Trim()}' đã tồn tại.");
         }
 
-        var customer = new KhachHang(
+        var customer = new Customer(
             customerCode: customerCode,
             fullName: fullName,
             phoneNumber: phoneNumber,
@@ -89,7 +89,7 @@ public sealed class CustomerService
         return customer;
     }
 
-    public KhachHang UpdateCustomer(
+    public Customer UpdateCustomer(
         int customerId,
         string fullName,
         string? phoneNumber = null,
@@ -100,7 +100,7 @@ public sealed class CustomerService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        KhachHang customer = _customerRepo.GetById(customerId)
+        Customer customer = _customerRepo.GetById(customerId)
             ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         DateTime now = DateTime.Now;
@@ -111,11 +111,11 @@ public sealed class CustomerService
         return customer;
     }
 
-    public KhachHang SetCustomerActive(int customerId, bool isActive)
+    public Customer SetCustomerActive(int customerId, bool isActive)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        KhachHang customer = _customerRepo.GetById(customerId)
+        Customer customer = _customerRepo.GetById(customerId)
             ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         DateTime now = DateTime.Now;
@@ -136,7 +136,7 @@ public sealed class CustomerService
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
-        KhachHang customer = _customerRepo.GetById(customerId)
+        Customer customer = _customerRepo.GetById(customerId)
             ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         customer.EnsureNoAllergyConflict(activeIngredient);

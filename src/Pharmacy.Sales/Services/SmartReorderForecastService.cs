@@ -100,7 +100,7 @@ public sealed class SmartReorderForecastService
 
         int periodDays = Math.Max(1, (toDate.Date - fromDate.Date).Days + 1);
         ConsolidatedProfitSummaryDto consolidated = _reportRepo.GetConsolidatedProfitReport(fromDate, toDate);
-        IReadOnlyList<ThuocSummaryDto> activeDrugs = _inventoryQueryService.SearchAvailableDrugs();
+        IReadOnlyList<DrugSummaryDto> activeDrugs = _inventoryQueryService.SearchAvailableDrugs();
 
         var minStockByDrugId = activeDrugs.ToDictionary(d => d.DrugId, d => d.MinimumStockLevel);
         var activeDrugIds = activeDrugs.Select(d => d.DrugId).ToHashSet();

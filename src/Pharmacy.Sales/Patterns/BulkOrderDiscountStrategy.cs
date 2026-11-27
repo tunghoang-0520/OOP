@@ -16,7 +16,7 @@ public sealed class BulkOrderDiscountStrategy : IDiscountStrategy
     public string Code => StrategyCode;
     public string DisplayName => "Giảm 5% đơn hàng lớn (≥ 1.000.000đ, tối đa 200.000đ)";
 
-    public decimal CalculateDiscount(HoaDon invoice, KhachHang? customer)
+    public decimal CalculateDiscount(Invoice invoice, Customer? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);
 

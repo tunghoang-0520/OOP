@@ -13,17 +13,17 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class StockDisposalService
 {
-    private readonly IPhieuXuatHuyRepo _disposalReceiptRepo;
-    private readonly ILoThuocRepo _batchRepo;
-    private readonly IThuocRepo _drugRepo;
+    private readonly IDisposalReceiptRepository _disposalReceiptRepo;
+    private readonly IDrugBatchRepository _batchRepo;
+    private readonly IDrugRepository _drugRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
 
     public StockDisposalService(
-        IPhieuXuatHuyRepo disposalReceiptRepo,
-        ILoThuocRepo batchRepo,
-        IThuocRepo drugRepo,
+        IDisposalReceiptRepository disposalReceiptRepo,
+        IDrugBatchRepository batchRepo,
+        IDrugRepository drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
         IPharmacyEventBus eventBus)
@@ -43,7 +43,7 @@ public sealed class StockDisposalService
         _eventBus = eventBus;
     }
 
-    public IReadOnlyList<PhieuXuatHuy> GetDisposals(
+    public IReadOnlyList<DisposalReceipt> GetDisposals(
         DateTime? fromDate = null,
         DateTime? toDate = null,
         DocumentStatus? status = null)
@@ -52,13 +52,13 @@ public sealed class StockDisposalService
         return _disposalReceiptRepo.GetAll(fromDate, toDate, status);
     }
 
-    public PhieuXuatHuy? GetDisposalById(int disposalReceiptId)
+    public DisposalReceipt? GetDisposalById(int disposalReceiptId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         return _disposalReceiptRepo.GetById(disposalReceiptId);
     }
 
-    public int CreateDraft(PhieuXuatHuy disposalReceipt)
+    public int CreateDraft(DisposalReceipt disposalReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(disposalReceipt);
@@ -77,7 +77,7 @@ public sealed class StockDisposalService
         return _disposalReceiptRepo.Add(disposalReceipt);
     }
 
-    public void UpdateDraft(PhieuXuatHuy disposalReceipt)
+    public void UpdateDraft(DisposalReceipt disposalReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(disposalReceipt);
@@ -111,11 +111,11 @@ public sealed class StockDisposalService
             .AsReadOnly();
     }
 
-    private void ValidateDraftLines(PhieuXuatHuy disposalReceipt)
+    private void ValidateDraftLines(DisposalReceipt disposalReceipt)
     {
         foreach (var line in disposalReceipt.Items)
         {
-            LoThuoc batch = _batchRepo.GetById(line.BatchId)
+            DrugBatch batch = _batchRepo.GetById(line.BatchId)
                 ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.BatchId}.");
 
             if (batch.Status == BatchStatus.Disposed || batch.QuantityOnHand < line.DisposedQuantity)
@@ -130,7 +130,7 @@ public sealed class StockDisposalService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        PhieuXuatHuy doc = _disposalReceiptRepo.GetById(disposalReceiptId)
+        DisposalReceipt doc = _disposalReceiptRepo.GetById(disposalReceiptId)
             ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{disposalReceiptId}.");
 
         doc.Cancel(reason, now);
@@ -157,7 +157,7 @@ public sealed class StockDisposalService
         _uow.BeginTransaction();
         try
         {
-            PhieuXuatHuy doc = _disposalReceiptRepo.GetById(disposalReceiptId, _uow)
+            DisposalReceipt doc = _disposalReceiptRepo.GetById(disposalReceiptId, _uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{disposalReceiptId}.");
 
             receiptCode = doc.DisposalReceiptCode;
@@ -165,7 +165,7 @@ public sealed class StockDisposalService
 
             foreach (var line in doc.Items)
             {
-                LoThuoc batch = _batchRepo.GetById(line.BatchId, _uow)
+                DrugBatch batch = _batchRepo.GetById(line.BatchId, _uow)
                     ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.BatchId}.");
 
                 batch.DisposeStock(line.DisposedQuantity, effectiveNow);
@@ -184,13 +184,13 @@ public sealed class StockDisposalService
 
         foreach (int drugId in touchedDrugIds)
         {
-            Thuoc? drug = _drugRepo.GetById(drugId);
+            Drug? drug = _drugRepo.GetById(drugId);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> sellable = _batchRepo.GetSellableBatchesByDrugId(drugId, effectiveNow);
+            IReadOnlyList<DrugBatch> sellable = _batchRepo.GetSellableBatchesByDrugId(drugId, effectiveNow);
             int remainingStock = sellable.Sum(b => b.QuantityOnHand);
             DateTime? nearestExpiry = sellable.Select(b => (DateTime?)b.ExpiryDate).Min();
 

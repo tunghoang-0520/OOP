@@ -24,14 +24,14 @@ public sealed class ClinicalSafetyAndForecastTests
     public void UT21_KhachHang_CrossReactivityAllergy_BlocksSamePharmacologicalFamily()
     {
         // Arrange
-        var penicillinCustomer = new KhachHang(
+        var penicillinCustomer = new Customer(
             customerCode: "KH003",
             fullName: "Lê Minh Cường",
             allergyHistory: "Penicillin",
             loyaltyPoints: 60,
             id: 3);
 
-        var aspirinCustomer = new KhachHang(
+        var aspirinCustomer = new Customer(
             customerCode: "KH-NSAID",
             fullName: "Nguyễn Thị Lan",
             allergyHistory: "Aspirin",
@@ -59,7 +59,7 @@ public sealed class ClinicalSafetyAndForecastTests
     public void UT22_ClinicalSafetyAdvisor_DetectsCrossAllergyDuplicateIngredientAndInteraction()
     {
         // Arrange
-        var customer = new KhachHang(
+        var customer = new Customer(
             customerCode: "KH003",
             fullName: "Lê Minh Cường",
             allergyHistory: "Penicillin",
@@ -76,7 +76,7 @@ public sealed class ClinicalSafetyAndForecastTests
         inventoryQueryMock.Setup(s => s.GetDrugInfo(4)).Returns(amoxicillin);
         inventoryQueryMock.Setup(s => s.GetDrugInfo(10)).Returns(smecta);
 
-        var customerRepoMock = new Mock<IKhachHangRepository>(MockBehavior.Strict);
+        var customerRepoMock = new Mock<ICustomerRepository>(MockBehavior.Strict);
         customerRepoMock.Setup(r => r.GetById(3, null)).Returns(customer);
 
         var userContext = new CurrentUserContext();
@@ -117,11 +117,11 @@ public sealed class ClinicalSafetyAndForecastTests
         var nearExpiry = new NearExpiryClearanceStrategy();
         var resolver = new DiscountStrategyResolver([noDiscount, memberTier, bulkOrder, nearExpiry]);
 
-        HoaDon belowMin = CreateDraftInvoice("HD-UT23-99999", 99_999m);
-        HoaDon atMin = CreateDraftInvoice("HD-UT23-100K", 100_000m);
-        HoaDon midpoint = CreateDraftInvoice("HD-UT23-MID", 123_455m);     // 12,345.5 -> 12,346m
-        HoaDon atCap = CreateDraftInvoice("HD-UT23-1M5", 1_500_000m);      // 150,000m
-        HoaDon aboveCap = CreateDraftInvoice("HD-UT23-2M", 2_000_000m);    // 200,000m -> trần 150,000m
+        Invoice belowMin = CreateDraftInvoice("HD-UT23-99999", 99_999m);
+        Invoice atMin = CreateDraftInvoice("HD-UT23-100K", 100_000m);
+        Invoice midpoint = CreateDraftInvoice("HD-UT23-MID", 123_455m);     // 12,345.5 -> 12,346m
+        Invoice atCap = CreateDraftInvoice("HD-UT23-1M5", 1_500_000m);      // 150,000m
+        Invoice aboveCap = CreateDraftInvoice("HD-UT23-2M", 2_000_000m);    // 200,000m -> trần 150,000m
 
         // Act & Assert 1 — BVA & làm tròn decimal MidpointRounding.AwayFromZero
         Assert.Equal("NEAR_EXPIRY_10", nearExpiry.Code);
@@ -144,7 +144,7 @@ public sealed class ClinicalSafetyAndForecastTests
         var fromDate = new DateTime(2026, 11, 1);
         var toDate = new DateTime(2026, 11, 30);
 
-        var activeDrugs = new List<ThuocSummaryDto>
+        var activeDrugs = new List<DrugSummaryDto>
         {
             CreateDrug(1, "TH001", "Panadol Extra", "Paracetamol", false, minStock: 20, availableStock: 15),
             CreateDrug(2, "TH002", "Efferalgan 500mg", "Paracetamol", false, minStock: 10, availableStock: 40),
@@ -237,7 +237,7 @@ public sealed class ClinicalSafetyAndForecastTests
             Times.Never);
     }
 
-    private static ThuocSummaryDto CreateDrug(
+    private static DrugSummaryDto CreateDrug(
         int id,
         string code,
         string name,
@@ -246,7 +246,7 @@ public sealed class ClinicalSafetyAndForecastTests
         int minStock = 10,
         int availableStock = 50)
     {
-        return new ThuocSummaryDto(
+        return new DrugSummaryDto(
             DrugId: id,
             DrugCode: code,
             DrugName: name,
@@ -260,10 +260,10 @@ public sealed class ClinicalSafetyAndForecastTests
             IsActive: true);
     }
 
-    private static HoaDon CreateDraftInvoice(string code, decimal subtotal)
+    private static Invoice CreateDraftInvoice(string code, decimal subtotal)
     {
         var saleDate = new DateTime(2026, 11, 25, 10, 0, 0);
-        var invoice = new HoaDon(code, saleDate, createdByUserId: 3);
+        var invoice = new Invoice(code, saleDate, createdByUserId: 3);
         invoice.AddLineItem(drugId: 1, batchId: 1, quantity: 1, historicalUnitPrice: subtotal, historicalCostPrice: 0m, now: saleDate);
         return invoice;
     }

@@ -17,7 +17,7 @@ public sealed class NearExpiryClearanceStrategy : IDiscountStrategy
     public string Code => StrategyCode;
     public string DisplayName => "Ưu đãi xả hàng lô cận date (-10%, đơn ≥ 100.000đ, tối đa 150.000đ)";
 
-    public decimal CalculateDiscount(HoaDon invoice, KhachHang? customer)
+    public decimal CalculateDiscount(Invoice invoice, Customer? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);
 

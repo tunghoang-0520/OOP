@@ -12,13 +12,13 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class CatalogService
 {
-    private readonly IThuocRepo _drugRepo;
-    private readonly INhaCungCapRepo _supplierRepo;
+    private readonly IDrugRepository _drugRepo;
+    private readonly ISupplierRepository _supplierRepo;
     private readonly ICurrentUserContext _userContext;
 
     public CatalogService(
-        IThuocRepo drugRepo,
-        INhaCungCapRepo supplierRepo,
+        IDrugRepository drugRepo,
+        ISupplierRepository supplierRepo,
         ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
@@ -30,13 +30,13 @@ public sealed class CatalogService
         _userContext = userContext;
     }
 
-    public IReadOnlyList<NhomThuoc> GetAllGroups(bool includeInactive = false)
+    public IReadOnlyList<DrugCategory> GetAllGroups(bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _drugRepo.GetAllGroups(includeInactive);
     }
 
-    public IReadOnlyList<ThuocSummaryDto> SearchDrugs(
+    public IReadOnlyList<DrugSummaryDto> SearchDrugs(
         string? keyword = null,
         int? drugGroupId = null,
         bool? isPrescriptionOnly = null,
@@ -47,25 +47,25 @@ public sealed class CatalogService
         return _drugRepo.Search(keyword, drugGroupId, isPrescriptionOnly, onlyBelowMinimum, includeInactive);
     }
 
-    public Thuoc? GetDrugById(int drugId)
+    public Drug? GetDrugById(int drugId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _drugRepo.GetById(drugId);
     }
 
-    public IReadOnlyList<NhaCungCap> GetSuppliers(string? keyword = null, bool includeInactive = false)
+    public IReadOnlyList<Supplier> GetSuppliers(string? keyword = null, bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _supplierRepo.GetAll(keyword, includeInactive);
     }
 
-    public NhaCungCap? GetSupplierById(int supplierId)
+    public Supplier? GetSupplierById(int supplierId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _supplierRepo.GetById(supplierId);
     }
 
-    public int CreateGroup(NhomThuoc drugGroup)
+    public int CreateGroup(DrugCategory drugGroup)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(drugGroup);
@@ -75,14 +75,14 @@ public sealed class CatalogService
     public void UpdateGroup(int drugGroupId, string groupName, string? description)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        NhomThuoc group = _drugRepo.GetGroupById(drugGroupId)
+        DrugCategory group = _drugRepo.GetGroupById(drugGroupId)
             ?? throw new ValidationDomainException($"Không tìm thấy nhóm thuốc #{drugGroupId}.");
 
         group.UpdateInfo(groupName, description);
         _drugRepo.UpdateGroup(group);
     }
 
-    public int CreateDrug(Thuoc drug)
+    public int CreateDrug(Drug drug)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(drug);
@@ -112,7 +112,7 @@ public sealed class CatalogService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        Thuoc drug = _drugRepo.GetById(drugId)
+        Drug drug = _drugRepo.GetById(drugId)
             ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
 
         if (_drugRepo.GetGroupById(drugGroupId) is null)
@@ -130,7 +130,7 @@ public sealed class CatalogService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        Thuoc drug = _drugRepo.GetById(drugId)
+        Drug drug = _drugRepo.GetById(drugId)
             ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
 
         if (isActive)
@@ -145,7 +145,7 @@ public sealed class CatalogService
         _drugRepo.Update(drug);
     }
 
-    public int CreateSupplier(NhaCungCap supplier)
+    public int CreateSupplier(Supplier supplier)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(supplier);
@@ -168,7 +168,7 @@ public sealed class CatalogService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        NhaCungCap supplier = _supplierRepo.GetById(supplierId)
+        Supplier supplier = _supplierRepo.GetById(supplierId)
             ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{supplierId}.");
 
         supplier.UpdateContactInfo(supplierName, phoneNumber, email, address);
@@ -180,7 +180,7 @@ public sealed class CatalogService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
-        NhaCungCap supplier = _supplierRepo.GetById(supplierId)
+        Supplier supplier = _supplierRepo.GetById(supplierId)
             ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{supplierId}.");
 
         if (isActive)

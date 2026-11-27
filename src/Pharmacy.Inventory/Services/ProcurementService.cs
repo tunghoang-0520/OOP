@@ -13,19 +13,19 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class ProcurementService
 {
-    private readonly IPhieuNhapRepo _importReceiptRepo;
-    private readonly ILoThuocRepo _batchRepo;
-    private readonly INhaCungCapRepo _supplierRepo;
-    private readonly IThuocRepo _drugRepo;
+    private readonly IImportReceiptRepository _importReceiptRepo;
+    private readonly IDrugBatchRepository _batchRepo;
+    private readonly ISupplierRepository _supplierRepo;
+    private readonly IDrugRepository _drugRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
 
     public ProcurementService(
-        IPhieuNhapRepo importReceiptRepo,
-        ILoThuocRepo batchRepo,
-        INhaCungCapRepo supplierRepo,
-        IThuocRepo drugRepo,
+        IImportReceiptRepository importReceiptRepo,
+        IDrugBatchRepository batchRepo,
+        ISupplierRepository supplierRepo,
+        IDrugRepository drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
         IPharmacyEventBus eventBus)
@@ -47,7 +47,7 @@ public sealed class ProcurementService
         _eventBus = eventBus;
     }
 
-    public IReadOnlyList<PhieuNhap> GetImports(
+    public IReadOnlyList<ImportReceipt> GetImports(
         DateTime? fromDate = null,
         DateTime? toDate = null,
         int? supplierId = null,
@@ -57,13 +57,13 @@ public sealed class ProcurementService
         return _importReceiptRepo.GetAll(fromDate, toDate, supplierId, status);
     }
 
-    public PhieuNhap? GetImportById(int importReceiptId)
+    public ImportReceipt? GetImportById(int importReceiptId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         return _importReceiptRepo.GetById(importReceiptId);
     }
 
-    public int CreateDraft(PhieuNhap importReceipt)
+    public int CreateDraft(ImportReceipt importReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(importReceipt);
@@ -81,7 +81,7 @@ public sealed class ProcurementService
         return _importReceiptRepo.Add(importReceipt);
     }
 
-    public void UpdateDraft(PhieuNhap importReceipt)
+    public void UpdateDraft(ImportReceipt importReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(importReceipt);
@@ -104,7 +104,7 @@ public sealed class ProcurementService
         _importReceiptRepo.Update(importReceipt);
     }
 
-    public IReadOnlyList<LoThuoc> ApproveImport(int importReceiptId, DateTime? now = null)
+    public IReadOnlyList<DrugBatch> ApproveImport(int importReceiptId, DateTime? now = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
@@ -114,8 +114,8 @@ public sealed class ProcurementService
         }
 
         DateTime effectiveNow = now ?? DateTime.Now;
-        IReadOnlyList<LoThuoc> createdBatches;
-        PhieuNhap importDoc;
+        IReadOnlyList<DrugBatch> createdBatches;
+        ImportReceipt importDoc;
 
         _uow.BeginTransaction();
         try
@@ -123,7 +123,7 @@ public sealed class ProcurementService
             importDoc = _importReceiptRepo.GetById(importReceiptId, _uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceiptId}.");
 
-            NhaCungCap supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
+            Supplier supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.SupplierId}.");
 
             if (!supplier.IsActive)
@@ -171,7 +171,7 @@ public sealed class ProcurementService
         _uow.BeginTransaction();
         try
         {
-            PhieuNhap importDoc = _importReceiptRepo.GetById(importReceiptId, _uow)
+            ImportReceipt importDoc = _importReceiptRepo.GetById(importReceiptId, _uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceiptId}.");
 
             receiptCode = importDoc.ImportReceiptCode;
@@ -179,7 +179,7 @@ public sealed class ProcurementService
 
             if (wasCompleted)
             {
-                IReadOnlyList<LoThuoc> batches = _batchRepo.GetByImportReceiptId(importReceiptId, _uow);
+                IReadOnlyList<DrugBatch> batches = _batchRepo.GetByImportReceiptId(importReceiptId, _uow);
                 bool hasUsedBatches = batches.Any(b => !b.CanCancelImport());
                 importDoc.Cancel(hasUsedBatches, reason, effectiveNow);
 
@@ -190,7 +190,7 @@ public sealed class ProcurementService
                     touchedDrugIds.Add(batch.DrugId);
                 }
 
-                NhaCungCap supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
+                Supplier supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
                     ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.SupplierId}.");
 
                 supplier.DecreaseDebt(importDoc.CalculateTotalAmount(), effectiveNow);
@@ -216,9 +216,9 @@ public sealed class ProcurementService
         }
     }
 
-    private void ValidateActiveSupplierAndDrugs(PhieuNhap importReceipt)
+    private void ValidateActiveSupplierAndDrugs(ImportReceipt importReceipt)
     {
-        NhaCungCap supplier = _supplierRepo.GetById(importReceipt.SupplierId)
+        Supplier supplier = _supplierRepo.GetById(importReceipt.SupplierId)
             ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importReceipt.SupplierId}.");
 
         if (!supplier.IsActive)
@@ -228,7 +228,7 @@ public sealed class ProcurementService
 
         foreach (var line in importReceipt.Items)
         {
-            Thuoc drug = _drugRepo.GetById(line.DrugId)
+            Drug drug = _drugRepo.GetById(line.DrugId)
                 ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{line.DrugId}.");
 
             if (!drug.IsActive)
@@ -242,13 +242,13 @@ public sealed class ProcurementService
     {
         foreach (int drugId in drugIds.Distinct())
         {
-            Thuoc? drug = _drugRepo.GetById(drugId);
+            Drug? drug = _drugRepo.GetById(drugId);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> batches = _batchRepo.GetSellableBatchesByDrugId(drugId, occurredAt);
+            IReadOnlyList<DrugBatch> batches = _batchRepo.GetSellableBatchesByDrugId(drugId, occurredAt);
             int totalStock = batches.Sum(b => b.QuantityOnHand);
             DateTime? nearestExpiry = batches.Select(b => (DateTime?)b.ExpiryDate).Min();
 

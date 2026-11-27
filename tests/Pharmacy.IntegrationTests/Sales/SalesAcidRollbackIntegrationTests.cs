@@ -112,10 +112,10 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.Equal(PrescriptionStatus.Pending, _db.GetPrescriptionStatus(4));
         Assert.Equal(740, _db.GetCustomerSnapshot(8).LoyaltyPoints);
 
-        FaultInjectingKhachHangRepository? faultDecorator = null;
+        FaultInjectingCustomerRepository? faultDecorator = null;
         using SalesIntegrationScope scope = _db.CreateScope(inner =>
         {
-            faultDecorator = new FaultInjectingKhachHangRepository(inner, failOnUpdateLoyalty: true);
+            faultDecorator = new FaultInjectingCustomerRepository(inner, failOnUpdateLoyalty: true);
             return faultDecorator;
         });
         scope.SignInAsPharmacist();
@@ -183,10 +183,10 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.Equal(22, _db.GetBatchSnapshot(2).QuantityOnHand);
         Assert.Equal(240, _db.GetCustomerSnapshot(2).LoyaltyPoints);
 
-        FaultInjectingKhachHangRepository? faultDecorator = null;
+        FaultInjectingCustomerRepository? faultDecorator = null;
         using SalesIntegrationScope scope = _db.CreateScope(inner =>
         {
-            faultDecorator = new FaultInjectingKhachHangRepository(inner, failOnUpdateLoyalty: true);
+            faultDecorator = new FaultInjectingCustomerRepository(inner, failOnUpdateLoyalty: true);
             return faultDecorator;
         });
         scope.SignInAsAdmin();

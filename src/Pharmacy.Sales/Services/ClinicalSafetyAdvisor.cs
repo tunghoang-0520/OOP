@@ -113,12 +113,12 @@ public sealed class ClinicalSafetyAdvisor
     ];
 
     private readonly IInventoryQueryService _inventoryQueryService;
-    private readonly IKhachHangRepository _customerRepo;
+    private readonly ICustomerRepository _customerRepo;
     private readonly ICurrentUserContext _userContext;
 
     public ClinicalSafetyAdvisor(
         IInventoryQueryService inventoryQueryService,
-        IKhachHangRepository customerRepo,
+        ICustomerRepository customerRepo,
         ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
@@ -144,14 +144,14 @@ public sealed class ClinicalSafetyAdvisor
             return new ClinicalSafetyReport(Array.Empty<ClinicalSafetyWarning>());
         }
 
-        KhachHang? customer = customerId.HasValue
+        Customer? customer = customerId.HasValue
             ? _customerRepo.GetById(customerId.Value)
             : null;
 
-        var drugs = new List<ThuocSummaryDto>();
+        var drugs = new List<DrugSummaryDto>();
         foreach (int id in distinctIds)
         {
-            ThuocSummaryDto? dto = _inventoryQueryService.GetDrugInfo(id);
+            DrugSummaryDto? dto = _inventoryQueryService.GetDrugInfo(id);
             if (dto is not null)
             {
                 drugs.Add(dto);
@@ -165,8 +165,8 @@ public sealed class ClinicalSafetyAdvisor
     /// Hàm lõi thuần miền (không phụ thuộc DB) đánh giá dị ứng chéo, trùng hoạt chất và tương tác thuốc–thuốc.
     /// </summary>
     public static ClinicalSafetyReport EvaluateDrugs(
-        IReadOnlyList<ThuocSummaryDto> drugs,
-        KhachHang? customer = null)
+        IReadOnlyList<DrugSummaryDto> drugs,
+        Customer? customer = null)
     {
         ArgumentNullException.ThrowIfNull(drugs);
 
@@ -179,7 +179,7 @@ public sealed class ClinicalSafetyAdvisor
         // 1. BR07+: Kiểm tra dị ứng trực tiếp & dị ứng chéo nhóm dược lý cho khách hàng
         if (customer is not null && !string.IsNullOrWhiteSpace(customer.AllergyHistory))
         {
-            foreach (ThuocSummaryDto drug in drugs)
+            foreach (DrugSummaryDto drug in drugs)
             {
                 if (customer.HasAllergyConflict(drug.ActiveIngredient))
                 {
@@ -194,12 +194,12 @@ public sealed class ClinicalSafetyAdvisor
         }
 
         // 2. BR11a: Phát hiện trùng lặp hoạt chất giữa >= 2 thuốc khác nhau (nguy cơ quá liều)
-        var drugsByIngredient = new Dictionary<string, List<ThuocSummaryDto>>(StringComparer.OrdinalIgnoreCase);
-        foreach (ThuocSummaryDto drug in drugs)
+        var drugsByIngredient = new Dictionary<string, List<DrugSummaryDto>>(StringComparer.OrdinalIgnoreCase);
+        foreach (DrugSummaryDto drug in drugs)
         {
             foreach (string token in ExtractNormalizedIngredients(drug.ActiveIngredient))
             {
-                if (!drugsByIngredient.TryGetValue(token, out List<ThuocSummaryDto>? list))
+                if (!drugsByIngredient.TryGetValue(token, out List<DrugSummaryDto>? list))
                 {
                     list = [];
                     drugsByIngredient[token] = list;
@@ -212,7 +212,7 @@ public sealed class ClinicalSafetyAdvisor
             }
         }
 
-        foreach (KeyValuePair<string, List<ThuocSummaryDto>> pair in drugsByIngredient)
+        foreach (KeyValuePair<string, List<DrugSummaryDto>> pair in drugsByIngredient)
         {
             if (pair.Value.Count < 2)
             {
@@ -238,8 +238,8 @@ public sealed class ClinicalSafetyAdvisor
         {
             for (int j = i + 1; j < drugs.Count; j++)
             {
-                ThuocSummaryDto first = drugs[i];
-                ThuocSummaryDto second = drugs[j];
+                DrugSummaryDto first = drugs[i];
+                DrugSummaryDto second = drugs[j];
 
                 foreach (InteractionRule rule in InteractionRules)
                 {

@@ -14,5 +14,5 @@ public interface IDiscountStrategy
     /// <summary>
     /// Tính số tiền giảm giá (VNĐ, kiểu decimal chính xác) cho hóa đơn và khách hàng tương ứng.
     /// </summary>
-    decimal CalculateDiscount(HoaDon invoice, KhachHang? customer);
+    decimal CalculateDiscount(Invoice invoice, Customer? customer);
 }

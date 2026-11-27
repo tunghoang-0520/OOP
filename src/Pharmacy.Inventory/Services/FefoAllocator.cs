@@ -13,7 +13,7 @@ public sealed class FefoAllocator
         int drugId,
         int requestedQuantity,
         DateTime saleDate,
-        IEnumerable<LoThuoc> candidateBatches,
+        IEnumerable<DrugBatch> candidateBatches,
         DateTime? now = null)
     {
         if (drugId <= 0)

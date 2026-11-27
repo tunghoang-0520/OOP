@@ -11,11 +11,11 @@ Hệ thống được tổ chức theo mô hình **3 tầng (UI / BLL / DAL)** k
 
 | Phân hệ / Thành viên | Project chính | Phạm vi nghiệp vụ & Mẫu thiết kế |
 | :--- | :--- | :--- |
-| **Lõi dùng chung (Core Contracts)** | [`Pharmacy.Shared`](src/Pharmacy.Shared) | `BaseEntity`, `BaseDocument`, `PersonBase`, `NguoiDung`, `Thuoc`, `RoleGuard`, `DomainException`, `IUnitOfWork`, `IInventoryService`, `IInventoryQueryService`, `IPharmacyEventBus` (Observer) |
+| **Lõi dùng chung (Core Contracts)** | [`Pharmacy.Shared`](src/Pharmacy.Shared) | `BaseEntity`, `BaseDocument`, `PersonBase`, `User`, `Drug`, `RoleGuard`, `DomainException`, `IUnitOfWork`, `IInventoryService`, `IInventoryQueryService`, `IPharmacyEventBus` (Observer) |
 | **Hạ tầng & CSDL (DAL / Export)** | [`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure) | `SqlConnectionFactory`, `SqlUnitOfWork`, `Pbkdf2PasswordHasher`, **13 SQL Repositories** (6 TV1 + 7 TV2, 100% ADO.NET `SqlParameter`), `ExcelReportExporter`, `PdfReportExporter` |
 | **TV1 — Kho thuốc, Lô FEFO, Nhập/Hủy & Công nợ** | [`Pharmacy.Inventory`](src/Pharmacy.Inventory) | Danh mục Thuốc / Nhóm thuốc / NCC · Nhập kho & Sinh lô tự động (`BR01–BR02`) · **FEFO Allocator** ưu tiên HSD gần nhất (`BR03`) · Quản lý lô chuyên biệt & Đánh dấu hết hạn · Kiểm kê & Xuất hủy có Admin duyệt (`BR04`) · Hoàn kho đúng lô (`BR05`) · Thanh toán công nợ NCC (`BR13`) · Báo cáo `BC01–BC02` · `DocumentAuditEngine` (LSP) · **GoF**: *Factory Method* (`ReportExporterFactory`), *Observer* (`LowStockAlertObserver`, `NearExpiryAlertObserver`) |
 | **TV2 — Bán thuốc POS, KM, Đổi trả & Tổng hợp** | [`Pharmacy.Sales`](src/Pharmacy.Sales) | Đăng nhập PBKDF2 & RBAC 3 vai trò · Khách hàng, dị ứng chéo nhóm dược lý (`BR07+`) & 4 hạng thành viên (`BR10`) · Danh mục Khuyến mãi (`BR14`) · Đơn thuốc Rx còn hạn 5 ngày (`BR06`) · Bán hàng POS xuyên phân hệ (`PharmacyCheckoutFacade`, `BR08`) · Hủy hóa đơn trong 24h (`BR09`) · Quản lý Đổi trả hoàn kho liên phân hệ (`BR15`) · Trợ lý Lâm sàng (`BR11`), Dự báo `DaysOfSupply` & Xả kho cận date (`BR12`) · Báo cáo `BC03–BC05` (trừ hoàn đổi trả) · **GoF**: *Facade*, *Strategy* (4 Concrete + `CatalogPromotionDiscountStrategy` & `DiscountStrategyResolver`), *Observer* (`DashboardMetricsObserver`) |
-| **Giao diện Desktop (UI)** | [`Pharmacy.WinForms`](src/Pharmacy.WinForms) | Shell phân quyền + Đăng xuất/Đăng nhập luân phiên (`frm000_MainShell`, `frm000_Login`), **15 Form nghiệp vụ** (gồm **5 Master-Detail**), tổng **17 Forms**, `AppConfigLoader`, `CompositionRoot` |
+| **Giao diện Desktop (UI)** | [`Pharmacy.WinForms`](src/Pharmacy.WinForms) | Shell phân quyền + Đăng xuất/Đăng nhập luân phiên (`MainShellForm`, `LoginForm`), **15 Form nghiệp vụ** (gồm **5 Master-Detail**), tổng **17 Forms**, `AppConfigLoader`, `CompositionRoot` |
 
 > **4 Mẫu thiết kế GoF thuộc đủ 3 nhóm**: *Factory Method* (Creational), *Facade* (Structural), *Strategy* & *Observer* (Behavioral).
 
@@ -64,7 +64,7 @@ Tất cả tài khoản trong [`02_SeedData_120Plus.sql`](Database/02_SeedData_1
 
 ## 4. Kiểm thử Tự động (59/59 Tests PASS)
 
-Toàn bộ danh sách ca kiểm thử được đối chiếu tại [`docs/02_DuLieu_Va_KiemThu/TestMatrix_Chung.md`](docs/02_DuLieu_Va_KiemThu/TestMatrix_Chung.md):
+Toàn bộ danh sách ca kiểm thử được đối chiếu tại [`docs/02_Data_And_Testing/Test_Matrix.md`](docs/02_Data_And_Testing/Test_Matrix.md):
 
 | Bộ kiểm thử | Số lượng | Lệnh chạy | Đặc tả |
 | :--- | :---: | :--- | :--- |
@@ -97,11 +97,11 @@ PharmacyManagement/
 │   └── ResetDatabase.ps1               # Script tạo mới / reset DB tự động
 ├── docs/                               # Hồ sơ Phân tích, Thiết kế, Kiểm thử & Bảo vệ
 │   ├── README.md                       # Mục lục trung tâm (Docs Hub — đọc bắt đầu tại đây)
-│   ├── huongdanchamdiem.pdf            # Rubric & hướng dẫn chấm điểm MI4090
-│   ├── phieudanhgia.pdf                # Phiếu đánh giá cuối kỳ nhóm 02 người
-│   ├── 01_PhanTich_Va_PhanCong/        # Đối chiếu BFD.pdf (18/18 DONE), Phân công 50/50 TV1/TV2, Khảo sát, Nghiệp vụ & TK CSDL/GD
-│   ├── 02_DuLieu_Va_KiemThu/           # Đối chiếu Seed BC01–BC05, Test Matrix (59/59 PASS), Mutation Log
-│   ├── 03_BaoCao_Va_BaoVe/             # Phiếu tự kê khai nhóm & Hướng dẫn Demo/Vấn đáp 6/6 Live Probes
+│   ├── Grading_Guide.pdf            # Rubric & hướng dẫn chấm điểm MI4090
+│   ├── Evaluation_Form.pdf                # Phiếu đánh giá cuối kỳ nhóm 02 người
+│   ├── 01_Analysis_And_Allocation/        # Đối chiếu BFD.pdf (18/18 DONE), Phân công 50/50 TV1/TV2, Khảo sát, Nghiệp vụ & TK CSDL/GD
+│   ├── 02_Data_And_Testing/           # Đối chiếu Seed BC01–BC05, Test Matrix (59/59 PASS), Mutation Log
+│   ├── 03_Reports_And_Defense/             # Phiếu tự kê khai nhóm & Hướng dẫn Demo/Vấn đáp 6/6 Live Probes
 │   └── Diagrams/                       # Sơ đồ BFD.pdf & tệp nguồn diagram.drawio (BFD + Sales UML/ERD + Sequence Đổi trả)
 ├── src/                                # Mã nguồn 3-Layer + Modular Monolith
 │   ├── Pharmacy.Shared/

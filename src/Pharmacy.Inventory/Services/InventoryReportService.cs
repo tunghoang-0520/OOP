@@ -46,18 +46,18 @@ public sealed record ProcurementDebtReportResult(
 /// </summary>
 public sealed class InventoryReportService
 {
-    private readonly ILoThuocRepo _batchRepo;
-    private readonly IPhieuNhapRepo _importReceiptRepo;
-    private readonly INhaCungCapRepo _supplierRepo;
-    private readonly IPhieuThanhToanCongNoRepo? _debtPaymentRepo;
+    private readonly IDrugBatchRepository _batchRepo;
+    private readonly IImportReceiptRepository _importReceiptRepo;
+    private readonly ISupplierRepository _supplierRepo;
+    private readonly ISupplierDebtPaymentRepository? _debtPaymentRepo;
     private readonly ICurrentUserContext _userContext;
 
     public InventoryReportService(
-        ILoThuocRepo batchRepo,
-        IPhieuNhapRepo importReceiptRepo,
-        INhaCungCapRepo supplierRepo,
+        IDrugBatchRepository batchRepo,
+        IImportReceiptRepository importReceiptRepo,
+        ISupplierRepository supplierRepo,
         ICurrentUserContext userContext,
-        IPhieuThanhToanCongNoRepo? debtPaymentRepo = null)
+        ISupplierDebtPaymentRepository? debtPaymentRepo = null)
     {
         ArgumentNullException.ThrowIfNull(batchRepo);
         ArgumentNullException.ThrowIfNull(importReceiptRepo);

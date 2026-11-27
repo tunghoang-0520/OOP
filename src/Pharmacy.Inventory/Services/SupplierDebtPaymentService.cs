@@ -13,14 +13,14 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class SupplierDebtPaymentService
 {
-    private readonly IPhieuThanhToanCongNoRepo _debtPaymentRepo;
-    private readonly INhaCungCapRepo _supplierRepo;
+    private readonly ISupplierDebtPaymentRepository _debtPaymentRepo;
+    private readonly ISupplierRepository _supplierRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
 
     public SupplierDebtPaymentService(
-        IPhieuThanhToanCongNoRepo debtPaymentRepo,
-        INhaCungCapRepo supplierRepo,
+        ISupplierDebtPaymentRepository debtPaymentRepo,
+        ISupplierRepository supplierRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext)
     {
@@ -35,7 +35,7 @@ public sealed class SupplierDebtPaymentService
         _userContext = userContext;
     }
 
-    public IReadOnlyList<PhieuThanhToanCongNo> GetPayments(
+    public IReadOnlyList<SupplierDebtPayment> GetPayments(
         DateTime? fromDate = null,
         DateTime? toDate = null,
         int? supplierId = null,
@@ -51,7 +51,7 @@ public sealed class SupplierDebtPaymentService
         return _debtPaymentRepo.GetAll(fromDate, toDate, supplierId, status);
     }
 
-    public PhieuThanhToanCongNo? GetById(int paymentId)
+    public SupplierDebtPayment? GetById(int paymentId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         if (paymentId <= 0)
@@ -65,7 +65,7 @@ public sealed class SupplierDebtPaymentService
     /// <summary>
     /// Lập và hoàn tất phiếu thanh toán công nợ NCC trong 1 giao dịch ACID (BR13).
     /// </summary>
-    public PhieuThanhToanCongNo PaySupplierDebt(
+    public SupplierDebtPayment PaySupplierDebt(
         string paymentCode,
         int supplierId,
         decimal paymentAmount,
@@ -94,7 +94,7 @@ public sealed class SupplierDebtPaymentService
         }
 
         DateTime effectiveDate = paymentDate ?? DateTime.Now;
-        var payment = new PhieuThanhToanCongNo(
+        var payment = new SupplierDebtPayment(
             paymentCode: normalizedCode,
             paymentDate: effectiveDate,
             supplierId: supplierId,
@@ -109,7 +109,7 @@ public sealed class SupplierDebtPaymentService
         _uow.BeginTransaction();
         try
         {
-            NhaCungCap supplier = _supplierRepo.GetById(supplierId, _uow)
+            Supplier supplier = _supplierRepo.GetById(supplierId, _uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{supplierId}.");
 
             if (!supplier.IsActive)
@@ -136,7 +136,7 @@ public sealed class SupplierDebtPaymentService
     /// <summary>
     /// Hủy phiếu thanh toán công nợ trong vòng 24 giờ và hoàn lại dư nợ cho NCC (chỉ Admin — BR13).
     /// </summary>
-    public PhieuThanhToanCongNo CancelPayment(int paymentId, string reason, DateTime? cancelTime = null)
+    public SupplierDebtPayment CancelPayment(int paymentId, string reason, DateTime? cancelTime = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
         int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
@@ -151,7 +151,7 @@ public sealed class SupplierDebtPaymentService
         _uow.BeginTransaction();
         try
         {
-            PhieuThanhToanCongNo payment = _debtPaymentRepo.GetById(paymentId, _uow)
+            SupplierDebtPayment payment = _debtPaymentRepo.GetById(paymentId, _uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy phiếu thanh toán công nợ #{paymentId}.");
 
             bool wasCompleted = payment.Status == DocumentStatus.Completed;
@@ -160,7 +160,7 @@ public sealed class SupplierDebtPaymentService
 
             if (wasCompleted)
             {
-                NhaCungCap supplier = _supplierRepo.GetById(payment.SupplierId, _uow)
+                Supplier supplier = _supplierRepo.GetById(payment.SupplierId, _uow)
                     ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{payment.SupplierId}.");
 
                 supplier.IncreaseDebt(payment.PaymentAmount, effectiveCancelTime);

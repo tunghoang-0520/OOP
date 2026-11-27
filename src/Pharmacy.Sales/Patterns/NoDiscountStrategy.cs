@@ -12,7 +12,7 @@ public sealed class NoDiscountStrategy : IDiscountStrategy
     public string Code => StrategyCode;
     public string DisplayName => "Không giảm giá";
 
-    public decimal CalculateDiscount(HoaDon invoice, KhachHang? customer)
+    public decimal CalculateDiscount(Invoice invoice, Customer? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         return 0m;

@@ -34,15 +34,15 @@ public sealed record BatchManagementResult(
 /// </summary>
 public sealed class InventoryBatchService
 {
-    private readonly ILoThuocRepo _batchRepo;
-    private readonly IThuocRepo _drugRepo;
+    private readonly IDrugBatchRepository _batchRepo;
+    private readonly IDrugRepository _drugRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
 
     public InventoryBatchService(
-        ILoThuocRepo batchRepo,
-        IThuocRepo drugRepo,
+        IDrugBatchRepository batchRepo,
+        IDrugRepository drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
         IPharmacyEventBus eventBus)
@@ -164,8 +164,8 @@ public sealed class InventoryBatchService
         _uow.BeginTransaction();
         try
         {
-            IReadOnlyList<LoThuoc> overdueBatches = _batchRepo.GetActiveExpiredBatches(referenceDate, _uow);
-            foreach (LoThuoc batch in overdueBatches)
+            IReadOnlyList<DrugBatch> overdueBatches = _batchRepo.GetActiveExpiredBatches(referenceDate, _uow);
+            foreach (DrugBatch batch in overdueBatches)
             {
                 batch.MarkExpired(referenceDate, effectiveNow);
                 _batchRepo.Update(batch, _uow);
@@ -183,13 +183,13 @@ public sealed class InventoryBatchService
 
         foreach (int drugId in touchedDrugIds)
         {
-            Thuoc? drug = _drugRepo.GetById(drugId);
+            Drug? drug = _drugRepo.GetById(drugId);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, referenceDate, null);
+            IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, referenceDate, null);
             int remainingStock = sellableBatches.Sum(b => b.QuantityOnHand);
             DateTime? nearestExpiry = sellableBatches.Select(b => (DateTime?)b.ExpiryDate).Min();
 

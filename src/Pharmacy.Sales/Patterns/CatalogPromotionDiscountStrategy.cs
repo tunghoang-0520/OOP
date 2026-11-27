@@ -11,9 +11,9 @@ public sealed class CatalogPromotionDiscountStrategy : IDiscountStrategy
 {
     public const string CodePrefix = "KM:";
 
-    public KhuyenMai Promotion { get; }
+    public Promotion Promotion { get; }
 
-    public CatalogPromotionDiscountStrategy(KhuyenMai promotion)
+    public CatalogPromotionDiscountStrategy(Promotion promotion)
     {
         ArgumentNullException.ThrowIfNull(promotion);
         Promotion = promotion;
@@ -24,7 +24,7 @@ public sealed class CatalogPromotionDiscountStrategy : IDiscountStrategy
     public string DisplayName =>
         $"[CTKM] {Promotion.PromotionCode} — {Promotion.ProgramName} ({Promotion.GetDiscountSummary()})";
 
-    public decimal CalculateDiscount(HoaDon invoice, KhachHang? customer)
+    public decimal CalculateDiscount(Invoice invoice, Customer? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         return Promotion.CalculateDiscountAmount(invoice.DocumentDate, invoice.Subtotal);

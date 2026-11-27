@@ -13,10 +13,10 @@ namespace Pharmacy.Sales.Services;
 /// </summary>
 public sealed class PromotionService
 {
-    private readonly IKhuyenMaiRepository _promotionRepo;
+    private readonly IPromotionRepository _promotionRepo;
     private readonly ICurrentUserContext _userContext;
 
-    public PromotionService(IKhuyenMaiRepository promotionRepo, ICurrentUserContext userContext)
+    public PromotionService(IPromotionRepository promotionRepo, ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(promotionRepo);
         ArgumentNullException.ThrowIfNull(userContext);
@@ -25,7 +25,7 @@ public sealed class PromotionService
         _userContext = userContext;
     }
 
-    public KhuyenMai? GetById(int promotionId)
+    public Promotion? GetById(int promotionId)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
@@ -37,7 +37,7 @@ public sealed class PromotionService
         return _promotionRepo.GetById(promotionId);
     }
 
-    public KhuyenMai? GetByCode(string promotionCode)
+    public Promotion? GetByCode(string promotionCode)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
@@ -49,7 +49,7 @@ public sealed class PromotionService
         return _promotionRepo.GetByCode(promotionCode.Trim());
     }
 
-    public IReadOnlyList<KhuyenMai> Search(
+    public IReadOnlyList<Promotion> Search(
         string? keyword = null,
         PromotionDiscountType? discountType = null,
         bool? isActive = null,
@@ -59,13 +59,13 @@ public sealed class PromotionService
         return _promotionRepo.Search(keyword, discountType, isActive, effectiveDate);
     }
 
-    public IReadOnlyList<KhuyenMai> GetEffectivePromotions(DateTime? asOfDate = null)
+    public IReadOnlyList<Promotion> GetEffectivePromotions(DateTime? asOfDate = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _promotionRepo.Search(isActive: true, effectiveDate: (asOfDate ?? DateTime.Now).Date);
     }
 
-    public KhuyenMai CreatePromotion(
+    public Promotion CreatePromotion(
         string promotionCode,
         string programName,
         PromotionDiscountType discountType,
@@ -84,7 +84,7 @@ public sealed class PromotionService
             throw new BusinessRuleException($"Mã khuyến mãi '{promotionCode.Trim().ToUpperInvariant()}' đã tồn tại.");
         }
 
-        var promotion = new KhuyenMai(
+        var promotion = new Promotion(
             promotionCode: promotionCode,
             programName: programName,
             discountType: discountType,
@@ -101,7 +101,7 @@ public sealed class PromotionService
         return promotion;
     }
 
-    public KhuyenMai UpdatePromotion(
+    public Promotion UpdatePromotion(
         int promotionId,
         string programName,
         PromotionDiscountType discountType,
@@ -114,7 +114,7 @@ public sealed class PromotionService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        KhuyenMai promotion = _promotionRepo.GetById(promotionId)
+        Promotion promotion = _promotionRepo.GetById(promotionId)
             ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{promotionId}.");
 
         promotion.UpdateInfo(
@@ -132,11 +132,11 @@ public sealed class PromotionService
         return promotion;
     }
 
-    public KhuyenMai SetPromotionActive(int promotionId, bool isActive)
+    public Promotion SetPromotionActive(int promotionId, bool isActive)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        KhuyenMai promotion = _promotionRepo.GetById(promotionId)
+        Promotion promotion = _promotionRepo.GetById(promotionId)
             ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{promotionId}.");
 
         if (isActive)

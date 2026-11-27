@@ -170,7 +170,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
     /// Khởi tạo cụm dịch vụ thật TV1 + TV2 + Infrastructure cho mỗi ca kiểm thử tích hợp.
     /// Cho phép bọc IKhachHangRepository bằng FaultInjectingKhachHangRepository (Decorator) để kiểm chứng ACID Rollback.
     /// </summary>
-    public SalesIntegrationScope CreateScope(Func<IKhachHangRepository, IKhachHangRepository>? wrapCustomerRepo = null)
+    public SalesIntegrationScope CreateScope(Func<ICustomerRepository, ICustomerRepository>? wrapCustomerRepo = null)
     {
         return new SalesIntegrationScope(ConnectionFactory, wrapCustomerRepo);
     }
@@ -449,11 +449,11 @@ public sealed class SalesIntegrationScope : IDisposable
     public IInventoryService InventoryService { get; }
     public IInventoryQueryService InventoryQueryService { get; }
     public InventoryReportService InventoryReportService { get; }
-    public IHoaDonRepository InvoiceRepository { get; }
-    public IDonThuocRepository PrescriptionRepository { get; }
-    public IKhachHangRepository CustomerRepository { get; }
-    public IKhuyenMaiRepository PromotionRepository { get; }
-    public IPhieuDoiTraRepository ReturnReceiptRepository { get; }
+    public IInvoiceRepository InvoiceRepository { get; }
+    public IPrescriptionRepository PrescriptionRepository { get; }
+    public ICustomerRepository CustomerRepository { get; }
+    public IPromotionRepository PromotionRepository { get; }
+    public IReturnReceiptRepository ReturnReceiptRepository { get; }
     public IConsolidatedReportRepository ConsolidatedReportRepository { get; }
     public PharmacyCheckoutFacade CheckoutFacade { get; }
     public PromotionService PromotionService { get; }
@@ -464,7 +464,7 @@ public sealed class SalesIntegrationScope : IDisposable
 
     public SalesIntegrationScope(
         SqlConnectionFactory connectionFactory,
-        Func<IKhachHangRepository, IKhachHangRepository>? wrapCustomerRepo = null)
+        Func<ICustomerRepository, ICustomerRepository>? wrapCustomerRepo = null)
     {
         UnitOfWork = new SqlUnitOfWork(connectionFactory);
         UserContext = new CurrentUserContext();
@@ -476,11 +476,11 @@ public sealed class SalesIntegrationScope : IDisposable
             new PdfReportExporter()
         ]);
 
-        IThuocRepo drugRepo = new SqlThuocRepo(connectionFactory);
-        ILoThuocRepo batchRepo = new SqlLoThuocRepo(connectionFactory);
-        INhaCungCapRepo supplierRepo = new SqlNhaCungCapRepo(connectionFactory);
-        IPhieuNhapRepo importReceiptRepo = new SqlPhieuNhapRepo(connectionFactory);
-        IPhieuThanhToanCongNoRepo debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(connectionFactory);
+        IDrugRepository drugRepo = new SqlDrugRepository(connectionFactory);
+        IDrugBatchRepository batchRepo = new SqlDrugBatchRepository(connectionFactory);
+        ISupplierRepository supplierRepo = new SqlSupplierRepository(connectionFactory);
+        IImportReceiptRepository importReceiptRepo = new SqlImportReceiptRepository(connectionFactory);
+        ISupplierDebtPaymentRepository debtPaymentRepo = new SqlSupplierDebtPaymentRepository(connectionFactory);
         var inventoryImpl = new InventoryService(drugRepo, batchRepo, new FefoAllocator(), EventBus);
         InventoryService = inventoryImpl;
         InventoryQueryService = inventoryImpl;
@@ -491,14 +491,14 @@ public sealed class SalesIntegrationScope : IDisposable
             UserContext,
             debtPaymentRepo);
 
-        InvoiceRepository = new SqlHoaDonRepository(connectionFactory);
-        PrescriptionRepository = new SqlDonThuocRepository(connectionFactory);
+        InvoiceRepository = new SqlInvoiceRepository(connectionFactory);
+        PrescriptionRepository = new SqlPrescriptionRepository(connectionFactory);
 
-        IKhachHangRepository baseCustomerRepo = new SqlKhachHangRepository(connectionFactory);
+        ICustomerRepository baseCustomerRepo = new SqlCustomerRepository(connectionFactory);
         CustomerRepository = wrapCustomerRepo is null ? baseCustomerRepo : wrapCustomerRepo(baseCustomerRepo);
 
-        PromotionRepository = new SqlKhuyenMaiRepository(connectionFactory);
-        ReturnReceiptRepository = new SqlPhieuDoiTraRepository(connectionFactory);
+        PromotionRepository = new SqlPromotionRepository(connectionFactory);
+        ReturnReceiptRepository = new SqlReturnReceiptRepository(connectionFactory);
         ConsolidatedReportRepository = new SqlConsolidatedReportRepository(connectionFactory);
 
         DiscountStrategyResolver = new DiscountStrategyResolver(

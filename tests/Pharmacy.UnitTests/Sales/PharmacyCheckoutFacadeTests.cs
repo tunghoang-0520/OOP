@@ -30,21 +30,21 @@ public sealed class PharmacyCheckoutFacadeTests
         // Lợi nhuận gộp = 485,000 - 315,000 = 170,000; Điểm cộng = 48 => Điểm mới = 198 (Silver)
         var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();
-        var invoiceRepoMock = new Mock<IHoaDonRepository>();
-        var prescriptionRepoMock = new Mock<IDonThuocRepository>();
-        var customerRepoMock = new Mock<IKhachHangRepository>();
+        var invoiceRepoMock = new Mock<IInvoiceRepository>();
+        var prescriptionRepoMock = new Mock<IPrescriptionRepository>();
+        var customerRepoMock = new Mock<ICustomerRepository>();
         var uowMock = new Mock<IUnitOfWork>();
         var eventBusMock = new Mock<IPharmacyEventBus>();
 
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(3, "banhang01", "Lê Dược Sĩ Hoa", UserRole.Pharmacist);
 
-        var customer = new KhachHang("KH002", "Trần Quốc Bảo", loyaltyPoints: 150, id: 2);
+        var customer = new Customer("KH002", "Trần Quốc Bảo", loyaltyPoints: 150, id: 2);
         customerRepoMock.Setup(r => r.GetById(2, null)).Returns(customer);
 
         inventoryQueryMock
             .Setup(q => q.GetDrugInfo(1))
-            .Returns(new ThuocSummaryDto(
+            .Returns(new DrugSummaryDto(
                 DrugId: 1,
                 DrugCode: "TH001",
                 DrugName: "Hapacol 500mg",
@@ -67,10 +67,10 @@ public sealed class PharmacyCheckoutFacadeTests
             .Setup(s => s.AllocateAndDeductFefo(1, 20, SaleTime, uowMock.Object))
             .Returns(mockedFefoResult);
 
-        HoaDon? capturedInvoice = null;
+        Invoice? capturedInvoice = null;
         invoiceRepoMock
-            .Setup(r => r.Insert(It.IsAny<HoaDon>(), uowMock.Object))
-            .Callback<HoaDon, IUnitOfWork?>((invoice, _) =>
+            .Setup(r => r.Insert(It.IsAny<Invoice>(), uowMock.Object))
+            .Callback<Invoice, IUnitOfWork?>((invoice, _) =>
             {
                 invoice.SetId(101);
                 capturedInvoice = invoice;
@@ -128,7 +128,7 @@ public sealed class PharmacyCheckoutFacadeTests
         uowMock.Verify(u => u.BeginTransaction(), Times.Once);
         uowMock.Verify(u => u.Commit(), Times.Once);
         uowMock.Verify(u => u.Rollback(), Times.Never);
-        invoiceRepoMock.Verify(r => r.Insert(It.IsAny<HoaDon>(), uowMock.Object), Times.Once);
+        invoiceRepoMock.Verify(r => r.Insert(It.IsAny<Invoice>(), uowMock.Object), Times.Once);
         customerRepoMock.Verify(r => r.UpdateLoyalty(2, 198, CustomerTier.Silver, SaleTime, uowMock.Object), Times.Once);
         eventBusMock.Verify(
             b => b.Publish(It.Is<InvoiceCompletedEvent>(e =>
@@ -142,21 +142,21 @@ public sealed class PharmacyCheckoutFacadeTests
         // Arrange — Mock IInventoryService (TV1) ném InsufficientStockException khi thiếu hàng
         var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();
-        var invoiceRepoMock = new Mock<IHoaDonRepository>();
-        var prescriptionRepoMock = new Mock<IDonThuocRepository>();
-        var customerRepoMock = new Mock<IKhachHangRepository>();
+        var invoiceRepoMock = new Mock<IInvoiceRepository>();
+        var prescriptionRepoMock = new Mock<IPrescriptionRepository>();
+        var customerRepoMock = new Mock<ICustomerRepository>();
         var uowMock = new Mock<IUnitOfWork>();
         var eventBusMock = new Mock<IPharmacyEventBus>();
 
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(3, "banhang01", "Lê Dược Sĩ Hoa", UserRole.Pharmacist);
 
-        var customer = new KhachHang("KH001", "Nguyễn Minh Anh", loyaltyPoints: 45, id: 1);
+        var customer = new Customer("KH001", "Nguyễn Minh Anh", loyaltyPoints: 45, id: 1);
         customerRepoMock.Setup(r => r.GetById(1, null)).Returns(customer);
 
         inventoryQueryMock
             .Setup(q => q.GetDrugInfo(1))
-            .Returns(new ThuocSummaryDto(
+            .Returns(new DrugSummaryDto(
                 DrugId: 1,
                 DrugCode: "TH001",
                 DrugName: "Hapacol 500mg",
@@ -201,7 +201,7 @@ public sealed class PharmacyCheckoutFacadeTests
         uowMock.Verify(u => u.BeginTransaction(), Times.Once);
         uowMock.Verify(u => u.Rollback(), Times.Once);
         uowMock.Verify(u => u.Commit(), Times.Never);
-        invoiceRepoMock.Verify(r => r.Insert(It.IsAny<HoaDon>(), It.IsAny<IUnitOfWork?>()), Times.Never);
+        invoiceRepoMock.Verify(r => r.Insert(It.IsAny<Invoice>(), It.IsAny<IUnitOfWork?>()), Times.Never);
         customerRepoMock.Verify(r => r.UpdateLoyalty(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CustomerTier>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork?>()), Times.Never);
         eventBusMock.Verify(b => b.Publish(It.IsAny<InvoiceCompletedEvent>()), Times.Never);
     }

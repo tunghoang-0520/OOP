@@ -23,14 +23,14 @@ public sealed record PrescriptionItemInput(
 /// </summary>
 public sealed class PrescriptionService
 {
-    private readonly IDonThuocRepository _prescriptionRepo;
-    private readonly IKhachHangRepository _customerRepo;
+    private readonly IPrescriptionRepository _prescriptionRepo;
+    private readonly ICustomerRepository _customerRepo;
     private readonly IInventoryQueryService _inventoryQueryService;
     private readonly ICurrentUserContext _userContext;
 
     public PrescriptionService(
-        IDonThuocRepository prescriptionRepo,
-        IKhachHangRepository customerRepo,
+        IPrescriptionRepository prescriptionRepo,
+        ICustomerRepository customerRepo,
         IInventoryQueryService inventoryQueryService,
         ICurrentUserContext userContext)
     {
@@ -45,7 +45,7 @@ public sealed class PrescriptionService
         _userContext = userContext;
     }
 
-    public DonThuoc? GetById(int prescriptionId)
+    public Prescription? GetById(int prescriptionId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -57,7 +57,7 @@ public sealed class PrescriptionService
         return _prescriptionRepo.GetById(prescriptionId);
     }
 
-    public IReadOnlyList<DonThuoc> Search(
+    public IReadOnlyList<Prescription> Search(
         DateTime? fromDate = null,
         DateTime? toDate = null,
         int? customerId = null,
@@ -68,7 +68,7 @@ public sealed class PrescriptionService
         return _prescriptionRepo.Search(fromDate, toDate, customerId, status, keyword);
     }
 
-    public IReadOnlyList<DonThuoc> GetValidPendingForCustomer(int customerId, DateTime? asOfDate = null)
+    public IReadOnlyList<Prescription> GetValidPendingForCustomer(int customerId, DateTime? asOfDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -78,7 +78,7 @@ public sealed class PrescriptionService
         }
 
         DateTime checkDate = asOfDate ?? DateTime.Now;
-        IReadOnlyList<DonThuoc> pending = _prescriptionRepo.Search(
+        IReadOnlyList<Prescription> pending = _prescriptionRepo.Search(
             customerId: customerId,
             status: PrescriptionStatus.Pending);
 
@@ -88,7 +88,7 @@ public sealed class PrescriptionService
             .AsReadOnly();
     }
 
-    public DonThuoc CreatePrescription(
+    public Prescription CreatePrescription(
         string prescriptionCode,
         int customerId,
         string prescribingDoctor,
@@ -112,7 +112,7 @@ public sealed class PrescriptionService
             throw new BusinessRuleException($"Mã đơn thuốc '{prescriptionCode.Trim()}' đã tồn tại.");
         }
 
-        KhachHang customer = _customerRepo.GetById(customerId)
+        Customer customer = _customerRepo.GetById(customerId)
             ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         if (!customer.IsActive)
@@ -121,7 +121,7 @@ public sealed class PrescriptionService
         }
 
         DateTime createdAt = documentDate ?? DateTime.Now;
-        var prescription = new DonThuoc(
+        var prescription = new Prescription(
             prescriptionCode: prescriptionCode,
             customerId: customerId,
             createdByUserId: actorUserId,
@@ -129,7 +129,7 @@ public sealed class PrescriptionService
             medicalFacility: medicalFacility,
             diagnosis: diagnosis,
             prescriptionDate: prescriptionDate,
-            expiryDate: prescriptionDate.Date.AddDays(DonThuoc.DefaultValidityDays),
+            expiryDate: prescriptionDate.Date.AddDays(Prescription.DefaultValidityDays),
             documentDate: createdAt,
             prescriptionStatus: PrescriptionStatus.Pending,
             notes: notes,
@@ -137,7 +137,7 @@ public sealed class PrescriptionService
 
         foreach (PrescriptionItemInput item in items)
         {
-            ThuocSummaryDto drug = _inventoryQueryService.GetDrugInfo(item.DrugId)
+            DrugSummaryDto drug = _inventoryQueryService.GetDrugInfo(item.DrugId)
                 ?? throw new BusinessRuleException($"Không tìm thấy thuốc #{item.DrugId} trong danh mục kho.");
 
             if (!drug.IsActive)
@@ -161,11 +161,11 @@ public sealed class PrescriptionService
         return prescription;
     }
 
-    public DonThuoc CancelPrescription(int prescriptionId, string reason)
+    public Prescription CancelPrescription(int prescriptionId, string reason)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        DonThuoc prescription = _prescriptionRepo.GetById(prescriptionId)
+        Prescription prescription = _prescriptionRepo.GetById(prescriptionId)
             ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{prescriptionId}.");
 
         DateTime now = DateTime.Now;
@@ -174,11 +174,11 @@ public sealed class PrescriptionService
         return prescription;
     }
 
-    public DonThuoc MarkExpiredIfOverdue(int prescriptionId, DateTime? asOfDate = null)
+    public Prescription MarkExpiredIfOverdue(int prescriptionId, DateTime? asOfDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        DonThuoc prescription = _prescriptionRepo.GetById(prescriptionId)
+        Prescription prescription = _prescriptionRepo.GetById(prescriptionId)
             ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{prescriptionId}.");
 
         DateTime checkDate = asOfDate ?? DateTime.Now;

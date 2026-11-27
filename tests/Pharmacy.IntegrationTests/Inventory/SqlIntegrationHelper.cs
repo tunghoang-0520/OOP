@@ -125,25 +125,25 @@ internal sealed class CapturingEventBus : IPharmacyEventBus
     }
 }
 
-internal sealed class FaultInjectingNhaCungCapRepo : INhaCungCapRepo
+internal sealed class FaultInjectingNhaCungCapRepo : ISupplierRepository
 {
-    private readonly SqlNhaCungCapRepo _inner;
+    private readonly SqlSupplierRepository _inner;
 
-    public FaultInjectingNhaCungCapRepo(SqlNhaCungCapRepo inner)
+    public FaultInjectingNhaCungCapRepo(SqlSupplierRepository inner)
     {
         _inner = inner;
     }
 
-    public NhaCungCap? GetById(int supplierId, IUnitOfWork? uow = null) => _inner.GetById(supplierId, uow);
+    public Supplier? GetById(int supplierId, IUnitOfWork? uow = null) => _inner.GetById(supplierId, uow);
 
-    public NhaCungCap? GetByCode(string supplierCode, IUnitOfWork? uow = null) => _inner.GetByCode(supplierCode, uow);
+    public Supplier? GetByCode(string supplierCode, IUnitOfWork? uow = null) => _inner.GetByCode(supplierCode, uow);
 
-    public IReadOnlyList<NhaCungCap> GetAll(string? keyword = null, bool includeInactive = false, IUnitOfWork? uow = null)
+    public IReadOnlyList<Supplier> GetAll(string? keyword = null, bool includeInactive = false, IUnitOfWork? uow = null)
         => _inner.GetAll(keyword, includeInactive, uow);
 
-    public int Add(NhaCungCap supplier, IUnitOfWork? uow = null) => _inner.Add(supplier, uow);
+    public int Add(Supplier supplier, IUnitOfWork? uow = null) => _inner.Add(supplier, uow);
 
-    public void Update(NhaCungCap supplier, IUnitOfWork? uow = null)
+    public void Update(Supplier supplier, IUnitOfWork? uow = null)
     {
         throw new DataAccessException("Injected fault during supplier debt update");
     }

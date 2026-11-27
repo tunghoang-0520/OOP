@@ -7,9 +7,9 @@ namespace Pharmacy.Shared.Contracts;
 /// </summary>
 public interface IInventoryQueryService
 {
-    ThuocSummaryDto? GetDrugInfo(int drugId);
+    DrugSummaryDto? GetDrugInfo(int drugId);
 
-    IReadOnlyList<ThuocSummaryDto> SearchAvailableDrugs(
+    IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(
         string? keyword = null,
         int? drugGroupId = null,
         bool? isPrescriptionOnly = null);

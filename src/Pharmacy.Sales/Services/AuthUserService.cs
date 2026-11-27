@@ -11,12 +11,12 @@ namespace Pharmacy.Sales.Services;
 /// </summary>
 public sealed class AuthUserService
 {
-    private readonly INguoiDungRepository _userRepo;
+    private readonly IUserRepository _userRepo;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ICurrentUserContext _userContext;
 
     public AuthUserService(
-        INguoiDungRepository userRepo,
+        IUserRepository userRepo,
         IPasswordHasher passwordHasher,
         ICurrentUserContext userContext)
     {
@@ -29,7 +29,7 @@ public sealed class AuthUserService
         _userContext = userContext;
     }
 
-    public NguoiDung Login(string username, string plainPassword)
+    public User Login(string username, string plainPassword)
     {
         if (string.IsNullOrWhiteSpace(username))
         {
@@ -41,7 +41,7 @@ public sealed class AuthUserService
             throw new ValidationDomainException("Vui lòng nhập mật khẩu.");
         }
 
-        NguoiDung? user = _userRepo.GetByUsername(username.Trim());
+        User? user = _userRepo.GetByUsername(username.Trim());
         if (user is null)
         {
             throw new BusinessRuleException("Tên đăng nhập hoặc mật khẩu không chính xác.");
@@ -67,14 +67,14 @@ public sealed class AuthUserService
     {
         int currentUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
 
-        NguoiDung user = _userRepo.GetById(currentUserId)
+        User user = _userRepo.GetById(currentUserId)
             ?? throw new BusinessRuleException("Không tìm thấy tài khoản hiện đang đăng nhập.");
 
         user.ChangePassword(currentPlainPassword, newPlainPassword, _passwordHasher, DateTime.Now);
         _userRepo.Update(user);
     }
 
-    public IReadOnlyList<NguoiDung> SearchUsers(
+    public IReadOnlyList<User> SearchUsers(
         string? keyword = null,
         UserRole? role = null,
         bool? isActive = null)
@@ -83,7 +83,7 @@ public sealed class AuthUserService
         return _userRepo.Search(keyword, role, isActive);
     }
 
-    public NguoiDung GetUserById(int userId)
+    public User GetUserById(int userId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
@@ -96,7 +96,7 @@ public sealed class AuthUserService
             ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
     }
 
-    public NguoiDung CreateUser(
+    public User CreateUser(
         string userCode,
         string username,
         string plainPassword,
@@ -118,7 +118,7 @@ public sealed class AuthUserService
             throw new BusinessRuleException($"Tên đăng nhập '{username.Trim()}' đã tồn tại.");
         }
 
-        NguoiDung user = NguoiDung.CreateWithPlainPassword(
+        User user = User.CreateWithPlainPassword(
             userCode: userCode,
             username: username,
             plainPassword: plainPassword,
@@ -134,7 +134,7 @@ public sealed class AuthUserService
         return user;
     }
 
-    public NguoiDung UpdateUser(
+    public User UpdateUser(
         int userId,
         string fullName,
         UserRole role,
@@ -144,7 +144,7 @@ public sealed class AuthUserService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        NguoiDung user = _userRepo.GetById(userId)
+        User user = _userRepo.GetById(userId)
             ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
 
         if (_userContext.UserId == user.Id && role != UserRole.Admin)
@@ -163,14 +163,14 @@ public sealed class AuthUserService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        NguoiDung user = _userRepo.GetById(userId)
+        User user = _userRepo.GetById(userId)
             ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
 
         user.ResetPassword(newPlainPassword, _passwordHasher, DateTime.Now);
         _userRepo.Update(user);
     }
 
-    public NguoiDung LockUser(int userId)
+    public User LockUser(int userId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
@@ -179,7 +179,7 @@ public sealed class AuthUserService
             throw new BusinessRuleException("Không thể tự khóa tài khoản đang đăng nhập.");
         }
 
-        NguoiDung user = _userRepo.GetById(userId)
+        User user = _userRepo.GetById(userId)
             ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
 
         user.LockAccount(DateTime.Now);
@@ -187,11 +187,11 @@ public sealed class AuthUserService
         return user;
     }
 
-    public NguoiDung UnlockUser(int userId)
+    public User UnlockUser(int userId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
-        NguoiDung user = _userRepo.GetById(userId)
+        User user = _userRepo.GetById(userId)
             ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
 
         user.UnlockAccount(DateTime.Now);

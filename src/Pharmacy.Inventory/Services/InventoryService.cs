@@ -13,14 +13,14 @@ namespace Pharmacy.Inventory.Services;
 /// </summary>
 public sealed class InventoryService : IInventoryService, IInventoryQueryService
 {
-    private readonly IThuocRepo _drugRepo;
-    private readonly ILoThuocRepo _batchRepo;
+    private readonly IDrugRepository _drugRepo;
+    private readonly IDrugBatchRepository _batchRepo;
     private readonly FefoAllocator _fefoAllocator;
     private readonly IPharmacyEventBus _eventBus;
 
     public InventoryService(
-        IThuocRepo drugRepo,
-        ILoThuocRepo batchRepo,
+        IDrugRepository drugRepo,
+        IDrugBatchRepository batchRepo,
         FefoAllocator fefoAllocator,
         IPharmacyEventBus eventBus)
     {
@@ -58,7 +58,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             throw new ValidationDomainException("Số lượng xuất kho phải lớn hơn 0.");
         }
 
-        Thuoc drug = _drugRepo.GetById(drugId, uow)
+        Drug drug = _drugRepo.GetById(drugId, uow)
             ?? throw new BusinessRuleException($"Không tìm thấy thuốc #{drugId}.");
 
         if (!drug.IsActive)
@@ -66,7 +66,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh, không thể xuất bán.");
         }
 
-        IReadOnlyList<LoThuoc> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, saleDate, uow);
+        IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, saleDate, uow);
         IReadOnlyList<BatchAllocationResult> allocations = _fefoAllocator.Allocate(
             drugId,
             quantity,
@@ -109,7 +109,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
                 throw new ValidationDomainException("Mã lô hoàn kho phải lớn hơn 0.");
             }
 
-            LoThuoc batch = _batchRepo.GetById(item.BatchId, uow)
+            DrugBatch batch = _batchRepo.GetById(item.BatchId, uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.BatchId} để hoàn kho.");
 
             batch.RestoreStock(item.Quantity, now);
@@ -119,18 +119,18 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
 
         foreach (int drugId in touchedDrugIds)
         {
-            Thuoc? drug = _drugRepo.GetById(drugId, uow);
+            Drug? drug = _drugRepo.GetById(drugId, uow);
             if (drug is null)
             {
                 continue;
             }
 
-            IReadOnlyList<LoThuoc> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, now, uow);
+            IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, now, uow);
             PublishStockSnapshot(drug, sellableBatches, "Hoàn tồn kho do hủy hóa đơn", now);
         }
     }
 
-    public ThuocSummaryDto? GetDrugInfo(int drugId)
+    public DrugSummaryDto? GetDrugInfo(int drugId)
     {
         if (drugId <= 0)
         {
@@ -140,7 +140,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         return _drugRepo.GetSummaryById(drugId);
     }
 
-    public IReadOnlyList<ThuocSummaryDto> SearchAvailableDrugs(
+    public IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(
         string? keyword = null,
         int? drugGroupId = null,
         bool? isPrescriptionOnly = null)
@@ -154,8 +154,8 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
     }
 
     private void PublishStockSnapshot(
-        Thuoc drug,
-        IReadOnlyList<LoThuoc> batches,
+        Drug drug,
+        IReadOnlyList<DrugBatch> batches,
         string reason,
         DateTime occurredAt)
     {

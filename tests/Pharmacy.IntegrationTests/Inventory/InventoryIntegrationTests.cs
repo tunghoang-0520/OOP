@@ -25,10 +25,10 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var drugRepo = new SqlThuocRepo(factory);
-        var batchRepo = new SqlLoThuocRepo(factory);
-        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
-        var supplierRepo = new SqlNhaCungCapRepo(factory);
+        var drugRepo = new SqlDrugRepository(factory);
+        var batchRepo = new SqlDrugBatchRepository(factory);
+        var importReceiptRepo = new SqlImportReceiptRepository(factory);
+        var supplierRepo = new SqlSupplierRepository(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
@@ -38,7 +38,7 @@ public sealed class InventoryIntegrationTests
         var inventoryService = new InventoryService(drugRepo, batchRepo, new FefoAllocator(), eventBus);
 
         decimal initialDebt = supplierRepo.GetById(1)!.CurrentDebt;
-        var draftImport = new PhieuNhap("PN-IT01-FEFO", FixedRefDate, supplierId: 1, createdByUserId: 2);
+        var draftImport = new ImportReceipt("PN-IT01-FEFO", FixedRefDate, supplierId: 1, createdByUserId: 2);
         draftImport.AddLineItem(
             drugId: 12,
             batchNumber: "LOT-IT01-FEFO",
@@ -51,8 +51,8 @@ public sealed class InventoryIntegrationTests
         int newImportId = procurementService.CreateDraft(draftImport);
 
         // Act 1: Duyệt phiếu nhập kho sinh lô mới + tăng công nợ NCC
-        IReadOnlyList<LoThuoc> createdBatches = procurementService.ApproveImport(newImportId, FixedRefDate);
-        LoThuoc createdBatch = Assert.Single(createdBatches);
+        IReadOnlyList<DrugBatch> createdBatches = procurementService.ApproveImport(newImportId, FixedRefDate);
+        DrugBatch createdBatch = Assert.Single(createdBatches);
 
         // Act 2: Phân bổ FEFO sang phân hệ Bán hàng (InventoryService) trong SqlUnitOfWork
         IReadOnlyList<BatchAllocationResult> allocations;
@@ -73,11 +73,11 @@ public sealed class InventoryIntegrationTests
         Assert.Equal("LOT-IT01-FEFO", allocated.BatchNumber);
         Assert.Equal(5, allocated.AllocatedQuantity);
 
-        LoThuoc? reloadedBatch = batchRepo.GetById(createdBatch.Id);
+        DrugBatch? reloadedBatch = batchRepo.GetById(createdBatch.Id);
         Assert.NotNull(reloadedBatch);
         Assert.Equal(15, reloadedBatch.QuantityOnHand);
 
-        NhaCungCap? reloadedSupplier = supplierRepo.GetById(1);
+        Supplier? reloadedSupplier = supplierRepo.GetById(1);
         Assert.NotNull(reloadedSupplier);
         Assert.Equal(initialDebt + 1_160_000m, reloadedSupplier.CurrentDebt);
 
@@ -90,9 +90,9 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var drugRepo = new SqlThuocRepo(factory);
-        var batchRepo = new SqlLoThuocRepo(factory);
-        var disposalRepo = new SqlPhieuXuatHuyRepo(factory);
+        var drugRepo = new SqlDrugRepository(factory);
+        var batchRepo = new SqlDrugBatchRepository(factory);
+        var disposalRepo = new SqlDisposalReceiptRepository(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(1, "admin", "Nguyễn Quản Trị", UserRole.Admin);
@@ -105,12 +105,12 @@ public sealed class InventoryIntegrationTests
         disposalService.ApproveDisposal(disposalReceiptId: 2, now: FixedRefDate);
 
         // Assert DB sau duyệt xuất hủy
-        PhieuXuatHuy? approvedDoc = disposalRepo.GetById(2);
+        DisposalReceipt? approvedDoc = disposalRepo.GetById(2);
         Assert.NotNull(approvedDoc);
         Assert.Equal(DocumentStatus.Completed, approvedDoc.Status);
 
-        LoThuoc? disposedBatch3 = batchRepo.GetById(3);
-        LoThuoc? disposedBatch7 = batchRepo.GetById(7);
+        DrugBatch? disposedBatch3 = batchRepo.GetById(3);
+        DrugBatch? disposedBatch7 = batchRepo.GetById(7);
         Assert.NotNull(disposedBatch3);
         Assert.NotNull(disposedBatch7);
         Assert.Equal(BatchStatus.Disposed, disposedBatch3.Status);
@@ -133,10 +133,10 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var drugRepo = new SqlThuocRepo(factory);
-        var batchRepo = new SqlLoThuocRepo(factory);
-        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
-        var realSupplierRepo = new SqlNhaCungCapRepo(factory);
+        var drugRepo = new SqlDrugRepository(factory);
+        var batchRepo = new SqlDrugBatchRepository(factory);
+        var importReceiptRepo = new SqlImportReceiptRepository(factory);
+        var realSupplierRepo = new SqlSupplierRepository(factory);
         var faultySupplierRepo = new FaultInjectingNhaCungCapRepo(realSupplierRepo);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
@@ -153,14 +153,14 @@ public sealed class InventoryIntegrationTests
         // Assert Rollback sạch (kiểm tra ngay HasActiveTransaction trước khi Dispose UoW)
         Assert.False(uow.HasActiveTransaction);
 
-        PhieuNhap? receipt8 = importReceiptRepo.GetById(8);
+        ImportReceipt? receipt8 = importReceiptRepo.GetById(8);
         Assert.NotNull(receipt8);
         Assert.Equal(DocumentStatus.Draft, receipt8.Status);
 
-        IReadOnlyList<LoThuoc> orphanBatches = batchRepo.GetByImportReceiptId(8);
+        IReadOnlyList<DrugBatch> orphanBatches = batchRepo.GetByImportReceiptId(8);
         Assert.Empty(orphanBatches);
 
-        NhaCungCap? supplier1 = realSupplierRepo.GetById(1);
+        Supplier? supplier1 = realSupplierRepo.GetById(1);
         Assert.NotNull(supplier1);
         Assert.Equal(initialDebt, supplier1.CurrentDebt);
         Assert.Empty(eventBus.StockChangedEvents);
@@ -172,10 +172,10 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var batchRepo = new SqlLoThuocRepo(factory);
-        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
-        var supplierRepo = new SqlNhaCungCapRepo(factory);
-        var debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(factory);
+        var batchRepo = new SqlDrugBatchRepository(factory);
+        var importReceiptRepo = new SqlImportReceiptRepository(factory);
+        var supplierRepo = new SqlSupplierRepository(factory);
+        var debtPaymentRepo = new SqlSupplierDebtPaymentRepository(factory);
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
 
@@ -254,11 +254,11 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var drugRepo = new SqlThuocRepo(factory);
-        var batchRepo = new SqlLoThuocRepo(factory);
-        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
-        var supplierRepo = new SqlNhaCungCapRepo(factory);
-        var disposalRepo = new SqlPhieuXuatHuyRepo(factory);
+        var drugRepo = new SqlDrugRepository(factory);
+        var batchRepo = new SqlDrugBatchRepository(factory);
+        var importReceiptRepo = new SqlImportReceiptRepository(factory);
+        var supplierRepo = new SqlSupplierRepository(factory);
+        var disposalRepo = new SqlDisposalReceiptRepository(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
 
@@ -276,8 +276,8 @@ public sealed class InventoryIntegrationTests
         Assert.Throws<UnauthorizedAccessDomainException>(() => disposalService.ApproveDisposal(2, FixedRefDate));
 
         // Assert: Cả hai chứng từ nháp trong SQL hoàn toàn không bị thay đổi
-        PhieuNhap? receipt8 = importReceiptRepo.GetById(8);
-        PhieuXuatHuy? disposal2 = disposalRepo.GetById(2);
+        ImportReceipt? receipt8 = importReceiptRepo.GetById(8);
+        DisposalReceipt? disposal2 = disposalRepo.GetById(2);
         Assert.NotNull(receipt8);
         Assert.NotNull(disposal2);
         Assert.Equal(DocumentStatus.Draft, receipt8.Status);
@@ -290,8 +290,8 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var supplierRepo = new SqlNhaCungCapRepo(factory);
-        var paymentRepo = new SqlPhieuThanhToanCongNoRepo(factory);
+        var supplierRepo = new SqlSupplierRepository(factory);
+        var paymentRepo = new SqlSupplierDebtPaymentRepository(factory);
         var userContext = new TestUserContext();
 
         using var uow = new SqlUnitOfWork(factory);
@@ -304,7 +304,7 @@ public sealed class InventoryIntegrationTests
 
         // Act 2: WarehouseManager thanh toán 3,160,000đ cho NCC01 (nợ 15,160,000 -> còn 12,000,000)
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
-        PhieuThanhToanCongNo created = service.PaySupplierDebt(
+        SupplierDebtPayment created = service.PaySupplierDebt(
             paymentCode: "PCN-IT11-01",
             supplierId: 1,
             paymentAmount: 3_160_000m,
@@ -318,7 +318,7 @@ public sealed class InventoryIntegrationTests
 
         // Act 3: Admin hủy phiếu chi trong vòng 24h -> hoàn lại đúng 15,160,000đ
         userContext.SetCurrentUser(1, "admin", "Nguyễn Quản Trị", UserRole.Admin);
-        PhieuThanhToanCongNo cancelled = service.CancelPayment(created.Id, "Hủy kiểm thử IT11", FixedRefDate.AddHours(2));
+        SupplierDebtPayment cancelled = service.CancelPayment(created.Id, "Hủy kiểm thử IT11", FixedRefDate.AddHours(2));
         Assert.Equal(DocumentStatus.Cancelled, cancelled.Status);
         Assert.Equal(15_160_000m, supplierRepo.GetById(1)!.CurrentDebt);
 
@@ -338,11 +338,11 @@ public sealed class InventoryIntegrationTests
         // Arrange
         SqlIntegrationHelper.ResetSeedDatabase();
         SqlConnectionFactory factory = SqlIntegrationHelper.CreateConnectionFactory();
-        var drugRepo = new SqlThuocRepo(factory);
-        var batchRepo = new SqlLoThuocRepo(factory);
-        var importReceiptRepo = new SqlPhieuNhapRepo(factory);
-        var supplierRepo = new SqlNhaCungCapRepo(factory);
-        var debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(factory);
+        var drugRepo = new SqlDrugRepository(factory);
+        var batchRepo = new SqlDrugBatchRepository(factory);
+        var importReceiptRepo = new SqlImportReceiptRepository(factory);
+        var supplierRepo = new SqlSupplierRepository(factory);
+        var debtPaymentRepo = new SqlSupplierDebtPaymentRepository(factory);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);

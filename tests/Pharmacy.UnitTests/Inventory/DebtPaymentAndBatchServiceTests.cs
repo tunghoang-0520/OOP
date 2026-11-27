@@ -28,12 +28,12 @@ public sealed class DebtPaymentAndBatchServiceTests
     public void UT25_PaySupplierDebt_WhenAmountNonPositive_ShouldThrowValidationDomainException(decimal invalidAmount)
     {
         // Arrange (BR13: số tiền thanh toán phải > 0)
-        var paymentRepo = new Mock<IPhieuThanhToanCongNoRepo>(MockBehavior.Strict);
-        var supplierRepo = new Mock<INhaCungCapRepo>(MockBehavior.Strict);
+        var paymentRepo = new Mock<ISupplierDebtPaymentRepository>(MockBehavior.Strict);
+        var supplierRepo = new Mock<ISupplierRepository>(MockBehavior.Strict);
         var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
         ICurrentUserContext userContext = CreateUserContext(2, "kho01", UserRole.WarehouseManager);
 
-        paymentRepo.Setup(x => x.GetByCode("PCN-BAD-01", null)).Returns((PhieuThanhToanCongNo?)null);
+        paymentRepo.Setup(x => x.GetByCode("PCN-BAD-01", null)).Returns((SupplierDebtPayment?)null);
 
         var service = new SupplierDebtPaymentService(paymentRepo.Object, supplierRepo.Object, uow.Object, userContext);
 
@@ -47,19 +47,19 @@ public sealed class DebtPaymentAndBatchServiceTests
     public void UT25_PaySupplierDebt_BoundaryAtExactDebtAndExceedingDebt_ShouldEnforceBr13()
     {
         // Arrange (BVA: CurrentDebt + 1 bị chặn + Rollback; == CurrentDebt thành công)
-        var supplier = new NhaCungCap("NCC01", "DHG Pharma", currentDebt: 1_500_000m, id: 1);
-        var paymentRepo = new Mock<IPhieuThanhToanCongNoRepo>(MockBehavior.Strict);
-        var supplierRepo = new Mock<INhaCungCapRepo>(MockBehavior.Strict);
+        var supplier = new Supplier("NCC01", "DHG Pharma", currentDebt: 1_500_000m, id: 1);
+        var paymentRepo = new Mock<ISupplierDebtPaymentRepository>(MockBehavior.Strict);
+        var supplierRepo = new Mock<ISupplierRepository>(MockBehavior.Strict);
         var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
         ICurrentUserContext userContext = CreateUserContext(2, "kho01", UserRole.WarehouseManager);
 
         uow.Setup(x => x.BeginTransaction());
         uow.Setup(x => x.Commit());
         uow.Setup(x => x.Rollback());
-        paymentRepo.Setup(x => x.GetByCode(It.IsAny<string>(), null)).Returns((PhieuThanhToanCongNo?)null);
+        paymentRepo.Setup(x => x.GetByCode(It.IsAny<string>(), null)).Returns((SupplierDebtPayment?)null);
         supplierRepo.Setup(x => x.GetById(1, uow.Object)).Returns(supplier);
-        paymentRepo.Setup(x => x.Add(It.IsAny<PhieuThanhToanCongNo>(), uow.Object))
-            .Callback<PhieuThanhToanCongNo, IUnitOfWork?>((payment, _) => payment.SetId(10))
+        paymentRepo.Setup(x => x.Add(It.IsAny<SupplierDebtPayment>(), uow.Object))
+            .Callback<SupplierDebtPayment, IUnitOfWork?>((payment, _) => payment.SetId(10))
             .Returns(10);
         supplierRepo.Setup(x => x.Update(supplier, uow.Object));
 
@@ -73,7 +73,7 @@ public sealed class DebtPaymentAndBatchServiceTests
         uow.Verify(x => x.Rollback(), Times.Once);
 
         // Act 2 & Assert: trả đúng bằng công nợ (1_500_000m) -> Completed & công nợ về 0
-        PhieuThanhToanCongNo result = service.PaySupplierDebt(
+        SupplierDebtPayment result = service.PaySupplierDebt(
             "PCN-EXACT",
             supplierId: 1,
             paymentAmount: 1_500_000m,
@@ -91,8 +91,8 @@ public sealed class DebtPaymentAndBatchServiceTests
     public void UT26_CancelPayment_ShouldEnforceAdminRbac24HourWindowAndRestoreDebt()
     {
         // Arrange
-        var supplier = new NhaCungCap("NCC01", "DHG Pharma", currentDebt: 5_000_000m, id: 1);
-        var payment = new PhieuThanhToanCongNo(
+        var supplier = new Supplier("NCC01", "DHG Pharma", currentDebt: 5_000_000m, id: 1);
+        var payment = new SupplierDebtPayment(
             paymentCode: "PCN-UT26",
             paymentDate: FixedDate,
             supplierId: 1,
@@ -102,8 +102,8 @@ public sealed class DebtPaymentAndBatchServiceTests
             status: DocumentStatus.Completed,
             id: 50);
 
-        var paymentRepo = new Mock<IPhieuThanhToanCongNoRepo>(MockBehavior.Strict);
-        var supplierRepo = new Mock<INhaCungCapRepo>(MockBehavior.Strict);
+        var paymentRepo = new Mock<ISupplierDebtPaymentRepository>(MockBehavior.Strict);
+        var supplierRepo = new Mock<ISupplierRepository>(MockBehavior.Strict);
         var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
         var userContext = new CurrentUserContext();
 
@@ -130,7 +130,7 @@ public sealed class DebtPaymentAndBatchServiceTests
         Assert.Equal(DocumentStatus.Completed, payment.Status);
 
         // Act 3: Admin hủy đúng biên 24h00m -> Cancelled & công nợ hoàn lại 7_000_000m
-        PhieuThanhToanCongNo cancelled = service.CancelPayment(50, "Sai số tài khoản", FixedDate.AddHours(24));
+        SupplierDebtPayment cancelled = service.CancelPayment(50, "Sai số tài khoản", FixedDate.AddHours(24));
         Assert.Equal(DocumentStatus.Cancelled, cancelled.Status);
         Assert.Equal(7_000_000m, supplier.CurrentDebt);
 
@@ -144,8 +144,8 @@ public sealed class DebtPaymentAndBatchServiceTests
     {
         // Arrange
         DateTime refDate = new(2026, 12, 1);
-        var drug = new Thuoc("TH003", "Aspirin 81mg", 1, "Aspirin", "Hộp", 35_000m, minimumStockLevel: 25, isPrescriptionOnly: false, id: 3);
-        var overdueBatch = new LoThuoc(
+        var drug = new Drug("TH003", "Aspirin 81mg", 1, "Aspirin", "Hộp", 35_000m, minimumStockLevel: 25, isPrescriptionOnly: false, id: 3);
+        var overdueBatch = new DrugBatch(
             drugId: 3,
             importReceiptId: 1,
             batchNumber: "LOT-AS-EXP",
@@ -156,7 +156,7 @@ public sealed class DebtPaymentAndBatchServiceTests
             historicalCostPrice: 22_000m,
             status: BatchStatus.Active,
             id: 3);
-        var validBatch = new LoThuoc(
+        var validBatch = new DrugBatch(
             drugId: 3,
             importReceiptId: 7,
             batchNumber: "LOT-AS-OK",
@@ -168,8 +168,8 @@ public sealed class DebtPaymentAndBatchServiceTests
             status: BatchStatus.Active,
             id: 20);
 
-        var batchRepo = new Mock<ILoThuocRepo>(MockBehavior.Strict);
-        var drugRepo = new Mock<IThuocRepo>(MockBehavior.Strict);
+        var batchRepo = new Mock<IDrugBatchRepository>(MockBehavior.Strict);
+        var drugRepo = new Mock<IDrugRepository>(MockBehavior.Strict);
         var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
         var eventBus = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
         var userContext = new CurrentUserContext();
@@ -204,7 +204,7 @@ public sealed class DebtPaymentAndBatchServiceTests
     public void UT28_DocumentAuditEngine_WithDebtPaymentImportAndSalesInvoice_ShouldSupportCrossModuleLsp()
     {
         // Arrange (Cross-Module LSP: PhieuThanhToanCongNo TV1 + PhieuNhap TV1 + HoaDon TV2 qua BaseDocument)
-        var paymentDoc = new PhieuThanhToanCongNo(
+        var paymentDoc = new SupplierDebtPayment(
             paymentCode: "PCN-LSP-01",
             paymentDate: FixedDate,
             supplierId: 1,
@@ -214,11 +214,11 @@ public sealed class DebtPaymentAndBatchServiceTests
             id: 1);
         paymentDoc.Complete(currentSupplierDebt: 5_000_000m, now: FixedDate);
 
-        var importDoc = new PhieuNhap("PN-LSP-01", FixedDate, supplierId: 1, createdByUserId: 2, id: 2);
+        var importDoc = new ImportReceipt("PN-LSP-01", FixedDate, supplierId: 1, createdByUserId: 2, id: 2);
         importDoc.AddLineItem(1, "LOT-LSP", FixedDate.AddMonths(-2), FixedDate.AddYears(1), 10, 50_000m, FixedDate);
         importDoc.Approve(FixedDate); // 500,000 VNĐ
 
-        var salesInvoice = new HoaDon("HD-LSP-01", FixedDate, createdByUserId: 3, id: 3);
+        var salesInvoice = new Invoice("HD-LSP-01", FixedDate, createdByUserId: 3, id: 3);
         salesInvoice.AddLineItem(1, 1, 2, 65_000m, 45_000m, FixedDate);
         salesInvoice.Complete(now: FixedDate); // 130,000 VNĐ
 

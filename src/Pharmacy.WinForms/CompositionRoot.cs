@@ -79,20 +79,20 @@ public sealed class CompositionRoot : IDisposable
         EventBus = new PharmacyEventBus();
 
         // Repositories TV1 (ADO.NET Parameterized)
-        IThuocRepo drugRepo = new SqlThuocRepo(ConnectionFactory);
-        ILoThuocRepo batchRepo = new SqlLoThuocRepo(ConnectionFactory);
-        INhaCungCapRepo supplierRepo = new SqlNhaCungCapRepo(ConnectionFactory);
-        IPhieuNhapRepo importReceiptRepo = new SqlPhieuNhapRepo(ConnectionFactory);
-        IPhieuXuatHuyRepo disposalReceiptRepo = new SqlPhieuXuatHuyRepo(ConnectionFactory);
-        IPhieuThanhToanCongNoRepo debtPaymentRepo = new SqlPhieuThanhToanCongNoRepo(ConnectionFactory);
+        IDrugRepository drugRepo = new SqlDrugRepository(ConnectionFactory);
+        IDrugBatchRepository batchRepo = new SqlDrugBatchRepository(ConnectionFactory);
+        ISupplierRepository supplierRepo = new SqlSupplierRepository(ConnectionFactory);
+        IImportReceiptRepository importReceiptRepo = new SqlImportReceiptRepository(ConnectionFactory);
+        IDisposalReceiptRepository disposalReceiptRepo = new SqlDisposalReceiptRepository(ConnectionFactory);
+        ISupplierDebtPaymentRepository debtPaymentRepo = new SqlSupplierDebtPaymentRepository(ConnectionFactory);
 
         // Repositories TV2 (ADO.NET Parameterized)
-        INguoiDungRepository userRepo = new SqlNguoiDungRepository(ConnectionFactory);
-        IKhachHangRepository customerRepo = new SqlKhachHangRepository(ConnectionFactory);
-        IKhuyenMaiRepository promotionRepo = new SqlKhuyenMaiRepository(ConnectionFactory);
-        IDonThuocRepository prescriptionRepo = new SqlDonThuocRepository(ConnectionFactory);
-        IHoaDonRepository invoiceRepo = new SqlHoaDonRepository(ConnectionFactory);
-        IPhieuDoiTraRepository returnReceiptRepo = new SqlPhieuDoiTraRepository(ConnectionFactory);
+        IUserRepository userRepo = new SqlUserRepository(ConnectionFactory);
+        ICustomerRepository customerRepo = new SqlCustomerRepository(ConnectionFactory);
+        IPromotionRepository promotionRepo = new SqlPromotionRepository(ConnectionFactory);
+        IPrescriptionRepository prescriptionRepo = new SqlPrescriptionRepository(ConnectionFactory);
+        IInvoiceRepository invoiceRepo = new SqlInvoiceRepository(ConnectionFactory);
+        IReturnReceiptRepository returnReceiptRepo = new SqlReturnReceiptRepository(ConnectionFactory);
         IConsolidatedReportRepository consolidatedReportRepo = new SqlConsolidatedReportRepository(ConnectionFactory);
 
         // GoF Factory Method (Điểm Live OCP TV1: thêm CsvReportExporter chỉ cần 1 dòng tại đây)
@@ -170,33 +170,33 @@ public sealed class CompositionRoot : IDisposable
     /// <summary>
     /// Khởi tạo màn hình đăng nhập frm000_Login xác thực hash PBKDF2-SHA256.
     /// </summary>
-    public frm000_Login CreateLoginForm()
+    public LoginForm CreateLoginForm()
     {
-        return new frm000_Login(AuthUserService);
+        return new LoginForm(AuthUserService);
     }
 
     /// <summary>
     /// Khởi tạo màn hình chính frm000_MainShell kèm bảng ánh xạ factory cho các Form nghiệp vụ TV1 &amp; TV2.
     /// </summary>
-    public frm000_MainShell CreateMainShell()
+    public MainShellForm CreateMainShell()
     {
         var formFactories = new Dictionary<string, Func<Form>>(StringComparer.OrdinalIgnoreCase)
         {
             // Form phân hệ Kho thuốc (TV1)
-            ["frm_dm_Thuoc"] = () => new frm_dm_Thuoc(CatalogService, UserContext),
-            ["frm_dm_NhaCungCap"] = () => new frm_dm_NhaCungCap(CatalogService, UserContext),
-            ["frm_nv_PhieuNhapKho"] = () => new frm_nv_PhieuNhapKho(ProcurementService, CatalogService, UserContext),
-            ["frm_nv_QuanLyLoThuoc"] = () => new frm_nv_QuanLyLoThuoc(InventoryBatchService, CatalogService, UserContext),
-            ["frm_nv_KiemKeXuatHuy"] = () => new frm_nv_KiemKeXuatHuy(StockDisposalService, UserContext),
-            ["frm_nv_ThanhToanCongNo"] = () => new frm_nv_ThanhToanCongNo(SupplierDebtPaymentService, CatalogService, UserContext),
-            ["frm_bc_TonKhoCanDate"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 0),
-            ["frm_bc_NhapHangCongNo"] = () => new frm_bc_TonKhoCanDate(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 1),
+            ["DrugCatalogForm"] = () => new DrugCatalogForm(CatalogService, UserContext),
+            ["SupplierCatalogForm"] = () => new SupplierCatalogForm(CatalogService, UserContext),
+            ["ImportReceiptForm"] = () => new ImportReceiptForm(ProcurementService, CatalogService, UserContext),
+            ["DrugBatchManagementForm"] = () => new DrugBatchManagementForm(InventoryBatchService, CatalogService, UserContext),
+            ["StockDisposalForm"] = () => new StockDisposalForm(StockDisposalService, UserContext),
+            ["SupplierDebtPaymentForm"] = () => new SupplierDebtPaymentForm(SupplierDebtPaymentService, CatalogService, UserContext),
+            ["InventoryExpiryReportForm"] = () => new InventoryExpiryReportForm(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 0),
+            ["ProcurementDebtReportForm"] = () => new InventoryExpiryReportForm(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 1),
 
             // 8 Form phân hệ Bán thuốc, Khuyến mãi, Đổi trả, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
-            ["frm_dm_KhachHang"] = () => new frm_dm_KhachHang(CustomerService, UserContext),
-            ["frm_dm_KhuyenMai"] = () => new frm_dm_KhuyenMai(PromotionService, UserContext),
-            ["frm_nv_DonThuocRx"] = () => new frm_nv_DonThuocRx(PrescriptionService, CustomerService, InventoryQueryService, UserContext),
-            ["frm_nv_BanThuocHoaDon"] = () => new frm_nv_BanThuocHoaDon(
+            ["CustomerCatalogForm"] = () => new CustomerCatalogForm(CustomerService, UserContext),
+            ["PromotionCatalogForm"] = () => new PromotionCatalogForm(PromotionService, UserContext),
+            ["PrescriptionForm"] = () => new PrescriptionForm(PrescriptionService, CustomerService, InventoryQueryService, UserContext),
+            ["PosCheckoutForm"] = () => new PosCheckoutForm(
                 CheckoutFacade,
                 SalesService,
                 CustomerService,
@@ -206,19 +206,19 @@ public sealed class CompositionRoot : IDisposable
                 EventBus,
                 UserContext,
                 ClinicalSafetyAdvisor),
-            ["frm_nv_DoiTraThuoc"] = () => new frm_nv_DoiTraThuoc(
+            ["ReturnExchangeForm"] = () => new ReturnExchangeForm(
                 ReturnExchangeService,
                 SalesService,
                 InventoryQueryService,
                 UserContext),
-            ["frm_nv_QuanLyNguoiDung"] = () => new frm_nv_QuanLyNguoiDung(AuthUserService, UserContext),
-            ["frm_bc_DoanhThuLoiNhuan"] = () => new frm_bc_DoanhThuLoiNhuan(
+            ["UserManagementForm"] = () => new UserManagementForm(AuthUserService, UserContext),
+            ["RevenueProfitReportForm"] = () => new RevenueProfitReportForm(
                 ConsolidatedReportService,
                 AuthUserService,
                 ReportExporterFactory,
                 DashboardMetricsObserver,
                 UserContext),
-            ["frm_nv_TroLyLamSangVaDuBao"] = () => new frm_nv_TroLyLamSangVaDuBao(
+            ["ClinicalAdvisorAndForecastForm"] = () => new ClinicalAdvisorAndForecastForm(
                 ClinicalSafetyAdvisor,
                 SmartReorderForecastService,
                 InventoryReportService,
@@ -228,7 +228,7 @@ public sealed class CompositionRoot : IDisposable
                 UserContext)
         };
 
-        return new frm000_MainShell(
+        return new MainShellForm(
             userContext: UserContext,
             lowStockObserver: LowStockObserver,
             nearExpiryObserver: NearExpiryObserver,
@@ -248,7 +248,7 @@ public sealed class CompositionRoot : IDisposable
             warningDays: Config.NearExpiryWarningDays,
             onlyInStock: false);
 
-        IReadOnlyList<ThuocSummaryDto> drugs = InventoryQueryService.SearchAvailableDrugs();
+        IReadOnlyList<DrugSummaryDto> drugs = InventoryQueryService.SearchAvailableDrugs();
         int lowStockCount = drugs.Count(d => d.IsActive && d.TotalAvailableStock < d.MinimumStockLevel);
 
         var batchRows = batchResult.Items
@@ -293,7 +293,7 @@ public sealed class CompositionRoot : IDisposable
                 "Giá vốn tồn kho khả dụng",
                 "Primary",
                 0.78f,
-                canReadInventoryReports ? "frm_bc_TonKhoCanDate" : "frm_nv_QuanLyLoThuoc"),
+                canReadInventoryReports ? "InventoryExpiryReportForm" : "DrugBatchManagementForm"),
             new(
                 "Mặt hàng tồn kho",
                 $"{drugs.Count(d => d.IsActive):#,##0}",
@@ -302,7 +302,7 @@ public sealed class CompositionRoot : IDisposable
                 lowStockCount > 0 ? "cần nhập bổ sung" : "đạt định mức an toàn",
                 lowStockCount > 0 ? "Warning" : "Success",
                 0.90f,
-                "frm_dm_Thuoc"),
+                "DrugCatalogForm"),
             new(
                 "Lô thuốc sắp hết hạn",
                 $"{batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount:#,##0}",
@@ -311,7 +311,7 @@ public sealed class CompositionRoot : IDisposable
                 "ưu tiên xuất FEFO / hủy",
                 batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount > 0 ? "Danger" : "Success",
                 Math.Clamp((batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount) / 10f, 0.15f, 0.9f),
-                "frm_nv_QuanLyLoThuoc")
+                "DrugBatchManagementForm")
         };
 
         var recentDocs = new List<DashboardRecentDocItem>();
@@ -339,13 +339,13 @@ public sealed class CompositionRoot : IDisposable
                 $"Đã trả {debtReport.TotalDebtPaidInPeriod:#,##0} đ",
                 "PrimaryDark",
                 0.65f,
-                "frm_nv_ThanhToanCongNo"));
+                "SupplierDebtPaymentForm"));
 
             var supplierMap = CatalogService.GetSuppliers(includeInactive: true)
                 .ToDictionary(s => s.Id, s => s.SupplierName);
 
-            IReadOnlyList<PhieuNhap> recentImports = ProcurementService.GetImports(today.AddMonths(-6), today);
-            foreach (PhieuNhap pn in recentImports.OrderByDescending(p => p.DocumentDate).Take(2))
+            IReadOnlyList<ImportReceipt> recentImports = ProcurementService.GetImports(today.AddMonths(-6), today);
+            foreach (ImportReceipt pn in recentImports.OrderByDescending(p => p.DocumentDate).Take(2))
             {
                 string supName = supplierMap.TryGetValue(pn.SupplierId, out string? name) ? name : $"NCC #{pn.SupplierId}";
                 string statusText = pn.Status == DocumentStatus.Completed
@@ -361,7 +361,7 @@ public sealed class CompositionRoot : IDisposable
                     $"Ngày lập: {pn.DocumentDate:dd/MM/yyyy HH:mm}",
                     $"{pn.CalculateTotalAmount():#,##0} đ",
                     pn.Status == DocumentStatus.Completed ? "Chi tiết phiếu" : "Đối soát lô",
-                    "frm_nv_PhieuNhapKho"));
+                    "ImportReceiptForm"));
             }
 
             foreach (SupplierDebtSummary sup in debtReport.SupplierSummaries
@@ -376,12 +376,12 @@ public sealed class CompositionRoot : IDisposable
                     $"{sup.CurrentDebt:#,##0} đ",
                     urgent ? "Chi trả" : "Xem nợ",
                     urgent,
-                    "frm_nv_ThanhToanCongNo"));
+                    "SupplierDebtPaymentForm"));
             }
 
             leftTitle = "Phiếu Nhập Kho Gần Nhất";
             leftActionLabel = "Xem tất cả phiếu nhập →";
-            leftModuleKey = "frm_nv_PhieuNhapKho";
+            leftModuleKey = "ImportReceiptForm";
             rightTitle = "Lịch Trả Công Nợ NCC";
             rightBadge = debtPartnerCount > 0 ? $"{debtPartnerCount} NCC còn nợ" : "Không có nợ";
             rightFooterLabel = "Tổng dư nợ cần thanh toán:";
@@ -389,7 +389,7 @@ public sealed class CompositionRoot : IDisposable
         }
         else if (canReadSales)
         {
-            IReadOnlyList<HoaDon> recentInvoices = SalesService.SearchInvoices(today.AddMonths(-6), today);
+            IReadOnlyList<Invoice> recentInvoices = SalesService.SearchInvoices(today.AddMonths(-6), today);
             decimal completedRevenue = recentInvoices
                 .Where(i => i.Status == DocumentStatus.Completed)
                 .Sum(i => i.TotalAmount);
@@ -403,9 +403,9 @@ public sealed class CompositionRoot : IDisposable
                 "bán hàng OTC & đơn Rx",
                 "PrimaryDark",
                 0.72f,
-                "frm_bc_DoanhThuLoiNhuan"));
+                "RevenueProfitReportForm"));
 
-            foreach (HoaDon hd in recentInvoices.OrderByDescending(i => i.DocumentDate).Take(2))
+            foreach (Invoice hd in recentInvoices.OrderByDescending(i => i.DocumentDate).Take(2))
             {
                 string statusText = hd.Status == DocumentStatus.Completed
                     ? "Hoàn tất"
@@ -420,11 +420,11 @@ public sealed class CompositionRoot : IDisposable
                     $"Ngày lập: {hd.DocumentDate:dd/MM/yyyy HH:mm}",
                     $"{hd.TotalAmount:#,##0} đ",
                     "Mở POS",
-                    "frm_nv_BanThuocHoaDon"));
+                    "PosCheckoutForm"));
             }
 
-            IReadOnlyList<DonThuoc> pendingRx = PrescriptionService.Search(status: PrescriptionStatus.Pending);
-            foreach (DonThuoc rx in pendingRx.OrderBy(r => r.PrescriptionDate).Take(3))
+            IReadOnlyList<Prescription> pendingRx = PrescriptionService.Search(status: PrescriptionStatus.Pending);
+            foreach (Prescription rx in pendingRx.OrderBy(r => r.PrescriptionDate).Take(3))
             {
                 bool urgent = (today - rx.PrescriptionDate.Date).TotalDays >= Config.PrescriptionValidityDays - 1;
                 scheduleItems.Add(new(
@@ -433,12 +433,12 @@ public sealed class CompositionRoot : IDisposable
                     $"{rx.Items.Sum(i => i.PrescribedQuantity)} ĐVT",
                     "Cấp đơn",
                     urgent,
-                    "frm_nv_DonThuocRx"));
+                    "PrescriptionForm"));
             }
 
             leftTitle = "Hóa Đơn POS Gần Nhất";
             leftActionLabel = "Mở màn hình POS →";
-            leftModuleKey = "frm_nv_BanThuocHoaDon";
+            leftModuleKey = "PosCheckoutForm";
             rightTitle = "Đơn Thuốc Rx Chờ Cấp";
             rightBadge = pendingRx.Count > 0 ? $"{pendingRx.Count} đơn chờ" : "Đã cấp hết";
             rightFooterLabel = "Doanh thu phiên hiện tại:";
@@ -454,11 +454,11 @@ public sealed class CompositionRoot : IDisposable
                 "sẵn sàng kiểm tra",
                 "PrimaryDark",
                 0.70f,
-                "frm_nv_QuanLyLoThuoc"));
+                "DrugBatchManagementForm"));
 
             leftTitle = "Hoạt Động Gần Nhất";
             leftActionLabel = "Xem danh mục →";
-            leftModuleKey = "frm_dm_Thuoc";
+            leftModuleKey = "DrugCatalogForm";
             rightTitle = "Lịch Theo Dõi";
             rightBadge = "Sẵn sàng";
             rightFooterLabel = "Trạng thái phiên:";

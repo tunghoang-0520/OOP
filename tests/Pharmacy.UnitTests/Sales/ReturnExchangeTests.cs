@@ -27,20 +27,20 @@ public sealed class ReturnExchangeTests
     {
         // Arrange — Hóa đơn gốc lập ngày 20/11/2026 mua 5 hộp lô #10 giá 65,000đ (đã trả trước đó 3 hộp -> còn 2 hộp)
         var invoiceDate = new DateTime(2026, 11, 20, 10, 0, 0);
-        HoaDon originalInvoice = CreateCompletedInvoice(id: 100, invoiceCode: "HD-UT31", saleDate: invoiceDate, customerId: null, lines: [(1, 10, 5, 65_000m, 45_000m)]);
+        Invoice originalInvoice = CreateCompletedInvoice(id: 100, invoiceCode: "HD-UT31", saleDate: invoiceDate, customerId: null, lines: [(1, 10, 5, 65_000m, 45_000m)]);
 
-        var returnRepoMock = new Mock<IPhieuDoiTraRepository>(MockBehavior.Strict);
-        returnRepoMock.Setup(r => r.GetByCode(It.IsAny<string>(), null)).Returns((PhieuDoiTra?)null);
+        var returnRepoMock = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        returnRepoMock.Setup(r => r.GetByCode(It.IsAny<string>(), null)).Returns((ReturnReceipt?)null);
         returnRepoMock.Setup(r => r.GetReturnedQuantitiesByInvoiceId(100, null))
             .Returns(new Dictionary<int, int> { [10] = 3 });
-        returnRepoMock.Setup(r => r.Insert(It.IsAny<PhieuDoiTra>(), It.IsAny<IUnitOfWork?>()))
-            .Callback<PhieuDoiTra, IUnitOfWork?>((returnDoc, _) => returnDoc.SetId(501))
+        returnRepoMock.Setup(r => r.Insert(It.IsAny<ReturnReceipt>(), It.IsAny<IUnitOfWork?>()))
+            .Callback<ReturnReceipt, IUnitOfWork?>((returnDoc, _) => returnDoc.SetId(501))
             .Returns(501);
 
-        var invoiceRepoMock = new Mock<IHoaDonRepository>(MockBehavior.Strict);
+        var invoiceRepoMock = new Mock<IInvoiceRepository>(MockBehavior.Strict);
         invoiceRepoMock.Setup(r => r.GetById(100, null)).Returns(originalInvoice);
 
-        var customerRepoMock = new Mock<IKhachHangRepository>(MockBehavior.Strict);
+        var customerRepoMock = new Mock<ICustomerRepository>(MockBehavior.Strict);
         var inventoryServiceMock = new Mock<IInventoryService>(MockBehavior.Strict);
         var uowMock = new Mock<IUnitOfWork>(MockBehavior.Strict);
         uowMock.Setup(u => u.BeginTransaction());
@@ -106,7 +106,7 @@ public sealed class ReturnExchangeTests
 
         // Act & Assert 4 — Cross-Module LSP: truyền PhieuDoiTra (TV2) & PhieuNhap (TV1) vào DocumentAuditEngine (0 cast)
         var importDate = new DateTime(2026, 11, 1, 8, 0, 0);
-        var importReceipt = new PhieuNhap("PN-LSP", importDate, supplierId: 1, createdByUserId: 2, createdAt: importDate);
+        var importReceipt = new ImportReceipt("PN-LSP", importDate, supplierId: 1, createdByUserId: 2, createdAt: importDate);
         importReceipt.AddLineItem(
             drugId: 1,
             batchNumber: "LOT-LSP",
@@ -131,14 +131,14 @@ public sealed class ReturnExchangeTests
         // Arrange 1 — Happy path RestockToInventory = true cho khách hàng thành viên KH002 (150 điểm Silver)
         var invoiceDate = new DateTime(2026, 11, 22, 10, 0, 0);
         var returnDate = new DateTime(2026, 11, 25, 11, 0, 0);
-        HoaDon originalInvoice = CreateCompletedInvoice(
+        Invoice originalInvoice = CreateCompletedInvoice(
             id: 101,
             invoiceCode: "HD-UT32",
             saleDate: invoiceDate,
             customerId: 2,
             lines: [(1, 10, 4, 65_000m, 45_000m), (2, 11, 2, 100_000m, 70_000m)]);
 
-        var customer = new KhachHang("KH002", "Trần Thị Bình", loyaltyPoints: 150, id: 2);
+        var customer = new Customer("KH002", "Trần Thị Bình", loyaltyPoints: 150, id: 2);
 
         IReadOnlyList<BatchRestoreRequest>? capturedRestores = null;
         var inventoryServiceMock = new Mock<IInventoryService>(MockBehavior.Strict);
@@ -146,17 +146,17 @@ public sealed class ReturnExchangeTests
             .Setup(s => s.RestoreBatchStock(It.IsAny<IReadOnlyList<BatchRestoreRequest>>(), It.IsAny<IUnitOfWork>()))
             .Callback<IReadOnlyList<BatchRestoreRequest>, IUnitOfWork>((items, _) => capturedRestores = items);
 
-        var returnRepoMock = new Mock<IPhieuDoiTraRepository>(MockBehavior.Strict);
-        returnRepoMock.Setup(r => r.GetByCode("PDT-UT32-OK", null)).Returns((PhieuDoiTra?)null);
+        var returnRepoMock = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        returnRepoMock.Setup(r => r.GetByCode("PDT-UT32-OK", null)).Returns((ReturnReceipt?)null);
         returnRepoMock.Setup(r => r.GetReturnedQuantitiesByInvoiceId(101, null)).Returns(new Dictionary<int, int>());
-        returnRepoMock.Setup(r => r.Insert(It.IsAny<PhieuDoiTra>(), It.IsAny<IUnitOfWork?>()))
-            .Callback<PhieuDoiTra, IUnitOfWork?>((returnDoc, _) => returnDoc.SetId(601))
+        returnRepoMock.Setup(r => r.Insert(It.IsAny<ReturnReceipt>(), It.IsAny<IUnitOfWork?>()))
+            .Callback<ReturnReceipt, IUnitOfWork?>((returnDoc, _) => returnDoc.SetId(601))
             .Returns(601);
 
-        var invoiceRepoMock = new Mock<IHoaDonRepository>(MockBehavior.Strict);
+        var invoiceRepoMock = new Mock<IInvoiceRepository>(MockBehavior.Strict);
         invoiceRepoMock.Setup(r => r.GetById(101, null)).Returns(originalInvoice);
 
-        var customerRepoMock = new Mock<IKhachHangRepository>(MockBehavior.Strict);
+        var customerRepoMock = new Mock<ICustomerRepository>(MockBehavior.Strict);
         customerRepoMock.Setup(r => r.GetById(2, It.IsAny<IUnitOfWork?>())).Returns(customer);
         customerRepoMock.Setup(r => r.UpdateLoyalty(2, 127, CustomerTier.Silver, returnDate, It.IsAny<IUnitOfWork?>()));
 
@@ -211,15 +211,15 @@ public sealed class ReturnExchangeTests
         rollbackUow.Setup(u => u.BeginTransaction());
         rollbackUow.Setup(u => u.Rollback());
 
-        var faultCustomerRepo = new Mock<IKhachHangRepository>(MockBehavior.Strict);
-        faultCustomerRepo.Setup(r => r.GetById(2, rollbackUow.Object)).Returns(new KhachHang("KH002", "Trần Thị Bình", loyaltyPoints: 150, id: 2));
+        var faultCustomerRepo = new Mock<ICustomerRepository>(MockBehavior.Strict);
+        faultCustomerRepo.Setup(r => r.GetById(2, rollbackUow.Object)).Returns(new Customer("KH002", "Trần Thị Bình", loyaltyPoints: 150, id: 2));
         faultCustomerRepo.Setup(r => r.UpdateLoyalty(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CustomerTier>(), It.IsAny<DateTime>(), rollbackUow.Object))
             .Throws(new DataAccessException("Tiêm lỗi SQL lúc trừ điểm đổi trả"));
 
-        var faultReturnRepo = new Mock<IPhieuDoiTraRepository>(MockBehavior.Strict);
-        faultReturnRepo.Setup(r => r.GetByCode("PDT-FAULT", null)).Returns((PhieuDoiTra?)null);
+        var faultReturnRepo = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        faultReturnRepo.Setup(r => r.GetByCode("PDT-FAULT", null)).Returns((ReturnReceipt?)null);
         faultReturnRepo.Setup(r => r.GetReturnedQuantitiesByInvoiceId(101, null)).Returns(new Dictionary<int, int>());
-        faultReturnRepo.Setup(r => r.Insert(It.IsAny<PhieuDoiTra>(), rollbackUow.Object)).Returns(602);
+        faultReturnRepo.Setup(r => r.Insert(It.IsAny<ReturnReceipt>(), rollbackUow.Object)).Returns(602);
 
         var faultEventBus = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
         var faultService = new ReturnExchangeService(
@@ -246,14 +246,14 @@ public sealed class ReturnExchangeTests
             result.ReturnDocument.Cancel(UserRole.Admin, returnDate.AddHours(24).AddMinutes(1), "Quá 24 giờ"));
     }
 
-    private static HoaDon CreateCompletedInvoice(
+    private static Invoice CreateCompletedInvoice(
         int id,
         string invoiceCode,
         DateTime saleDate,
         int? customerId,
         IReadOnlyList<(int DrugId, int BatchId, int Quantity, decimal SellPrice, decimal CostPrice)> lines)
     {
-        var invoice = new HoaDon(invoiceCode, saleDate, createdByUserId: 3, customerId: customerId, id: id, createdAt: saleDate);
+        var invoice = new Invoice(invoiceCode, saleDate, createdByUserId: 3, customerId: customerId, id: id, createdAt: saleDate);
         foreach (var line in lines)
         {
             invoice.AddLineItem(line.DrugId, line.BatchId, line.Quantity, line.SellPrice, line.CostPrice, saleDate);

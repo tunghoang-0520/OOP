@@ -62,10 +62,10 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(2, _db.GetReturnDocCount());
 
         // 2. Fault-Injection ACID Rollback: tiêm lỗi ở bước trừ điểm KH sau khi TV1 đã hoàn tồn Lô #1
-        FaultInjectingKhachHangRepository? faultDecorator = null;
+        FaultInjectingCustomerRepository? faultDecorator = null;
         using (SalesIntegrationScope faultScope = _db.CreateScope(inner =>
         {
-            faultDecorator = new FaultInjectingKhachHangRepository(inner, failOnUpdateLoyalty: true);
+            faultDecorator = new FaultInjectingCustomerRepository(inner, failOnUpdateLoyalty: true);
             return faultDecorator;
         }))
         {
@@ -176,7 +176,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(DocumentStatus.Completed, _db.GetReturnDocSnapshot(result.ReturnDocument.Id)!.Status);
 
         scope.SignInAsAdmin();
-        PhieuDoiTra cancelledDoc = scope.ReturnExchangeService.CancelReturn(
+        ReturnReceipt cancelledDoc = scope.ReturnExchangeService.CancelReturn(
             result.ReturnDocument.Id,
             "Admin hủy phiếu đổi trả nhầm trong hạn 24h (IT13)",
             returnTime.AddHours(2));
@@ -215,7 +215,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
                 endDate: new DateTime(2026, 12, 10)));
 
         scope.SignInAsAdmin();
-        KhuyenMai createdPromo = scope.PromotionService.CreatePromotion(
+        Promotion createdPromo = scope.PromotionService.CreatePromotion(
             promotionCode: "KM-IT14-DEC15",
             programName: "Ưu đãi tháng 12 (-15%, trần 80k)",
             discountType: PromotionDiscountType.Percentage,
@@ -242,7 +242,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.False(scope.PromotionService.GetById(createdPromo.Id)!.IsActive);
         scope.PromotionService.SetPromotionActive(createdPromo.Id, isActive: true);
 
-        KhuyenMai? reloadedPromo = scope.PromotionService.GetByCode("KM-IT14-DEC15");
+        Promotion? reloadedPromo = scope.PromotionService.GetByCode("KM-IT14-DEC15");
         Assert.NotNull(reloadedPromo);
         Assert.Equal(20m, reloadedPromo.DiscountValue);
         Assert.Equal(50_000m, reloadedPromo.MaxDiscountAmount);

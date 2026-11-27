@@ -18,7 +18,7 @@ public sealed class MemberTierDiscountStrategy : IDiscountStrategy
     public string Code => StrategyCode;
     public string DisplayName => "Giảm giá theo hạng thành viên (Silver 3% / Gold 5% / VIP 8%)";
 
-    public decimal CalculateDiscount(HoaDon invoice, KhachHang? customer)
+    public decimal CalculateDiscount(Invoice invoice, Customer? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);
 

@@ -31,7 +31,7 @@ public sealed record CompleteSaleRequest(
 /// Kết quả sau khi hoàn tất giao dịch bán thuốc nguyên tử xuyên phân hệ TV2 ↔ TV1.
 /// </summary>
 public sealed record CompleteSaleResult(
-    HoaDon Invoice,
+    Invoice Invoice,
     int PointsEarned,
     CustomerTier? PreviousTier,
     CustomerTier? CurrentTier);
@@ -45,9 +45,9 @@ public sealed class PharmacyCheckoutFacade
 {
     private readonly IInventoryService _inventoryService;
     private readonly IInventoryQueryService _inventoryQueryService;
-    private readonly IHoaDonRepository _invoiceRepo;
-    private readonly IDonThuocRepository _prescriptionRepo;
-    private readonly IKhachHangRepository _customerRepo;
+    private readonly IInvoiceRepository _invoiceRepo;
+    private readonly IPrescriptionRepository _prescriptionRepo;
+    private readonly ICustomerRepository _customerRepo;
     private readonly DiscountStrategyResolver _discountStrategyResolver;
     private readonly IUnitOfWork _uow;
     private readonly IPharmacyEventBus _eventBus;
@@ -56,9 +56,9 @@ public sealed class PharmacyCheckoutFacade
     public PharmacyCheckoutFacade(
         IInventoryService inventoryService,
         IInventoryQueryService inventoryQueryService,
-        IHoaDonRepository invoiceRepo,
-        IDonThuocRepository prescriptionRepo,
-        IKhachHangRepository customerRepo,
+        IInvoiceRepository invoiceRepo,
+        IPrescriptionRepository prescriptionRepo,
+        ICustomerRepository customerRepo,
         DiscountStrategyResolver discountStrategyResolver,
         IUnitOfWork uow,
         IPharmacyEventBus eventBus,
@@ -145,7 +145,7 @@ public sealed class PharmacyCheckoutFacade
                 $"Chương trình khuyến mãi '{catalogPromotion.Promotion.PromotionCode}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
         }
 
-        KhachHang? customer = null;
+        Customer? customer = null;
         if (request.CustomerId.HasValue)
         {
             customer = _customerRepo.GetById(request.CustomerId.Value)
@@ -158,11 +158,11 @@ public sealed class PharmacyCheckoutFacade
         }
 
         // Tra cứu thuốc qua IInventoryQueryService (ISP — chỉ đọc TV1), kiểm BR07 dị ứng & lọc thuốc Rx
-        var drugMap = new Dictionary<int, ThuocSummaryDto>();
+        var drugMap = new Dictionary<int, DrugSummaryDto>();
         var rxQuantitiesByDrug = new Dictionary<int, int>();
         foreach (int drugId in orderedDrugIds)
         {
-            ThuocSummaryDto drug = _inventoryQueryService.GetDrugInfo(drugId)
+            DrugSummaryDto drug = _inventoryQueryService.GetDrugInfo(drugId)
                 ?? throw new BusinessRuleException($"Không tìm thấy thông tin thuốc #{drugId} trong danh mục kho.");
 
             if (!drug.IsActive)
@@ -181,7 +181,7 @@ public sealed class PharmacyCheckoutFacade
         }
 
         // BR06: Kiểm tra bắt buộc đơn thuốc Rx hợp lệ (Pending, ≤ 5 ngày, SL bán ≤ SL kê)
-        DonThuoc? prescription = null;
+        Prescription? prescription = null;
         if (rxQuantitiesByDrug.Count > 0)
         {
             if (!request.PrescriptionId.HasValue)
@@ -217,12 +217,12 @@ public sealed class PharmacyCheckoutFacade
 
         CustomerTier? previousTier = customer?.MemberTier;
         int pointsEarned = 0;
-        HoaDon invoice;
+        Invoice invoice;
 
         _uow.BeginTransaction();
         try
         {
-            invoice = new HoaDon(
+            invoice = new Invoice(
                 invoiceCode: request.InvoiceCode,
                 documentDate: saleDate,
                 createdByUserId: actorUserId,
@@ -235,7 +235,7 @@ public sealed class PharmacyCheckoutFacade
             // Gọi TV1 phân bổ và trừ kho theo FEFO trong CÙNG IUnitOfWork Transaction
             foreach (int drugId in orderedDrugIds)
             {
-                ThuocSummaryDto drug = drugMap[drugId];
+                DrugSummaryDto drug = drugMap[drugId];
                 int quantity = mergedItems[drugId];
 
                 IReadOnlyList<BatchAllocationResult> allocations =
@@ -346,7 +346,7 @@ public sealed class PharmacyCheckoutFacade
     /// BeginTransaction → Update HoaDon=Cancelled → RestoreBatchStock (TV1) → DeductPoints KhachHang → Commit → Publish Event.
     /// Lỗi ở bất kỳ bước nào đều Rollback sạch 100% và rethrow.
     /// </summary>
-    public HoaDon CancelInvoice(int invoiceId, string reason, DateTime? cancelTime = null)
+    public Invoice CancelInvoice(int invoiceId, string reason, DateTime? cancelTime = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
         int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
@@ -361,7 +361,7 @@ public sealed class PharmacyCheckoutFacade
             throw new ValidationDomainException("Lý do hủy hóa đơn không được để trống.");
         }
 
-        HoaDon invoice = _invoiceRepo.GetById(invoiceId)
+        Invoice invoice = _invoiceRepo.GetById(invoiceId)
             ?? throw new BusinessRuleException($"Không tìm thấy hóa đơn #{invoiceId}.");
 
         bool wasCompleted = invoice.Status == DocumentStatus.Completed;
@@ -377,7 +377,7 @@ public sealed class PharmacyCheckoutFacade
                 .AsReadOnly()
             : Array.Empty<BatchRestoreRequest>();
 
-        KhachHang? customer = null;
+        Customer? customer = null;
         CustomerTier? previousTier = null;
         if (wasCompleted && invoice.CustomerId.HasValue && invoice.EarnedPoints > 0)
         {

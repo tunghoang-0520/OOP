@@ -23,15 +23,15 @@ public sealed record DiscountPreviewResult(
 /// </summary>
 public sealed class SalesService
 {
-    private readonly IHoaDonRepository _invoiceRepo;
-    private readonly IKhachHangRepository _customerRepo;
+    private readonly IInvoiceRepository _invoiceRepo;
+    private readonly ICustomerRepository _customerRepo;
     private readonly DiscountStrategyResolver _discountStrategyResolver;
     private readonly PharmacyCheckoutFacade _checkoutFacade;
     private readonly ICurrentUserContext _userContext;
 
     public SalesService(
-        IHoaDonRepository invoiceRepo,
-        IKhachHangRepository customerRepo,
+        IInvoiceRepository invoiceRepo,
+        ICustomerRepository customerRepo,
         DiscountStrategyResolver discountStrategyResolver,
         PharmacyCheckoutFacade checkoutFacade,
         ICurrentUserContext userContext)
@@ -49,7 +49,7 @@ public sealed class SalesService
         _userContext = userContext;
     }
 
-    public HoaDon? GetById(int invoiceId)
+    public Invoice? GetById(int invoiceId)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -61,7 +61,7 @@ public sealed class SalesService
         return _invoiceRepo.GetById(invoiceId);
     }
 
-    public HoaDon? GetByCode(string invoiceCode)
+    public Invoice? GetByCode(string invoiceCode)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -73,7 +73,7 @@ public sealed class SalesService
         return _invoiceRepo.GetByCode(invoiceCode.Trim());
     }
 
-    public IReadOnlyList<HoaDon> SearchInvoices(
+    public IReadOnlyList<Invoice> SearchInvoices(
         DateTime? fromDate = null,
         DateTime? toDate = null,
         int? customerId = null,
@@ -116,10 +116,10 @@ public sealed class SalesService
         }
 
         IDiscountStrategy strategy = _discountStrategyResolver.Resolve(strategyCode);
-        KhachHang? customer = customerId.HasValue ? _customerRepo.GetById(customerId.Value) : null;
+        Customer? customer = customerId.HasValue ? _customerRepo.GetById(customerId.Value) : null;
         DateTime effectiveTime = saleDate ?? DateTime.Now;
 
-        var previewInvoice = new HoaDon(
+        var previewInvoice = new Invoice(
             invoiceCode: "PREVIEW",
             documentDate: effectiveTime,
             createdByUserId: actorUserId,
@@ -138,7 +138,7 @@ public sealed class SalesService
         }
 
         decimal payable = subtotal - discount;
-        int estimatedPoints = customer is not null ? KhachHang.CalculatePointsFromAmount(payable) : 0;
+        int estimatedPoints = customer is not null ? Customer.CalculatePointsFromAmount(payable) : 0;
 
         return new DiscountPreviewResult(
             StrategyCode: strategy.Code,
@@ -152,7 +152,7 @@ public sealed class SalesService
     /// <summary>
     /// Hủy hóa đơn (UC08, BR09): chặn RBAC chỉ Admin ở dòng đầu tiên, ủy quyền Facade chạy ACID hoàn kho TV1 &amp; trừ điểm KH.
     /// </summary>
-    public HoaDon CancelInvoice(int invoiceId, string reason, DateTime? cancelTime = null)
+    public Invoice CancelInvoice(int invoiceId, string reason, DateTime? cancelTime = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
         return _checkoutFacade.CancelInvoice(invoiceId, reason, cancelTime);

@@ -10,7 +10,7 @@ public sealed class FefoAllocatorTests
 {
     private static readonly DateTime FixedSaleDate = new(2026, 12, 1);
 
-    private static LoThuoc CreateBatch(
+    private static DrugBatch CreateBatch(
         int id,
         int drugId,
         string batchNumber,
@@ -20,7 +20,7 @@ public sealed class FefoAllocatorTests
         decimal unitCost,
         BatchStatus status = BatchStatus.Active)
     {
-        return new LoThuoc(
+        return new DrugBatch(
             drugId: drugId,
             importReceiptId: 1,
             batchNumber: batchNumber,
@@ -39,10 +39,10 @@ public sealed class FefoAllocatorTests
     {
         // Arrange
         var allocator = new FefoAllocator();
-        LoThuoc expiredBatch = CreateBatch(1, 1, "LOT-EXP", new DateTime(2026, 11, 20), 40, 20, 40_000m, BatchStatus.Active);
-        LoThuoc laterBatch = CreateBatch(2, 1, "LOT-LATER", new DateTime(2027, 8, 15), 100, 80, 46_000m);
-        LoThuoc earliestBatch = CreateBatch(3, 1, "LOT-EARLIEST", new DateTime(2026, 12, 20), 50, 30, 44_000m);
-        LoThuoc otherDrugBatch = CreateBatch(4, 2, "LOT-OTHER", new DateTime(2026, 12, 10), 50, 50, 30_000m);
+        DrugBatch expiredBatch = CreateBatch(1, 1, "LOT-EXP", new DateTime(2026, 11, 20), 40, 20, 40_000m, BatchStatus.Active);
+        DrugBatch laterBatch = CreateBatch(2, 1, "LOT-LATER", new DateTime(2027, 8, 15), 100, 80, 46_000m);
+        DrugBatch earliestBatch = CreateBatch(3, 1, "LOT-EARLIEST", new DateTime(2026, 12, 20), 50, 30, 44_000m);
+        DrugBatch otherDrugBatch = CreateBatch(4, 2, "LOT-OTHER", new DateTime(2026, 12, 10), 50, 50, 30_000m);
 
         // Act
         IReadOnlyList<BatchAllocationResult> result = allocator.Allocate(
@@ -70,8 +70,8 @@ public sealed class FefoAllocatorTests
     {
         // Arrange
         var allocator = new FefoAllocator();
-        LoThuoc firstExpiry = CreateBatch(10, 4, "LOT-FEFO-1", new DateTime(2026, 12, 22), 60, 18, 38_000m);
-        LoThuoc secondExpiry = CreateBatch(11, 4, "LOT-FEFO-2", new DateTime(2027, 8, 15), 80, 22, 39_000m);
+        DrugBatch firstExpiry = CreateBatch(10, 4, "LOT-FEFO-1", new DateTime(2026, 12, 22), 60, 18, 38_000m);
+        DrugBatch secondExpiry = CreateBatch(11, 4, "LOT-FEFO-2", new DateTime(2027, 8, 15), 80, 22, 39_000m);
 
         // Act (requested == 18 + 22 == 40 exact total boundary to kill >= -> > mutation)
         IReadOnlyList<BatchAllocationResult> result = allocator.Allocate(
@@ -102,8 +102,8 @@ public sealed class FefoAllocatorTests
     {
         // Arrange
         var allocator = new FefoAllocator();
-        LoThuoc batchA = CreateBatch(20, 4, "LOT-A", new DateTime(2026, 12, 22), 60, 18, 38_000m);
-        LoThuoc batchB = CreateBatch(21, 4, "LOT-B", new DateTime(2027, 8, 15), 80, 22, 39_000m);
+        DrugBatch batchA = CreateBatch(20, 4, "LOT-A", new DateTime(2026, 12, 22), 60, 18, 38_000m);
+        DrugBatch batchB = CreateBatch(21, 4, "LOT-B", new DateTime(2027, 8, 15), 80, 22, 39_000m);
 
         // Act
         InsufficientStockException ex = Assert.Throws<InsufficientStockException>(() =>
