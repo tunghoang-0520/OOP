@@ -132,9 +132,9 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
             Dock = DockStyle.Top,
             Height = 62,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -182,7 +182,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         var masterCard = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 445,
+            Width = 350,
             Padding = new Padding(10)
         };
         UITheme.StyleCardPanel(masterCard);
@@ -305,7 +305,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
 
     private Panel BuildLineInputPanel()
     {
-        var linePanel = new Panel { Dock = DockStyle.Top, Height = 126, Padding = new Padding(0, 6, 0, 4) };
+        var linePanel = new Panel { Dock = DockStyle.Top, Height = 142, Padding = new Padding(0, 6, 0, 4) };
 
         var lblSection = new Label
         {
@@ -477,6 +477,7 @@ public sealed class frm_nv_KiemKeXuatHuy : Form
         _dgvDisposalReceipts.Columns.Add(colLoss);
 
         _dgvDisposalReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.StatusText), HeaderText = "Trạng thái", FillWeight = 72 });
+        UITheme.EnableStatusBadgeColumn(_dgvDisposalReceipts, nameof(DisposalMasterRow.StatusText));
 
         var colApproved = new DataGridViewTextBoxColumn { DataPropertyName = nameof(DisposalMasterRow.ApprovedAt), HeaderText = "Ngày duyệt", FillWeight = 85 };
         UIFormatHelper.ConfigureDateTimeColumn(colApproved);

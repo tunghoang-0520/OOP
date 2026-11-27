@@ -142,9 +142,9 @@ public sealed class frm_nv_DonThuocRx : Form
             Dock = DockStyle.Top,
             Height = 64,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -208,7 +208,7 @@ public sealed class frm_nv_DonThuocRx : Form
         var masterCard = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 445,
+            Width = 350,
             Padding = new Padding(10)
         };
         UITheme.StyleCardPanel(masterCard);
@@ -239,6 +239,7 @@ public sealed class frm_nv_DonThuocRx : Form
         _dgvPrescriptions.Columns.Add(colExp);
 
         _dgvPrescriptions.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PrescriptionMasterRow.StatusText), HeaderText = "Trạng thái", FillWeight = 78 });
+        UITheme.EnableStatusBadgeColumn(_dgvPrescriptions, nameof(PrescriptionMasterRow.StatusText));
 
         _dgvPrescriptions.SelectionChanged += (_, _) => OnMasterSelectionChanged();
         _dgvPrescriptions.RowPrePaint += OnMasterRowPrePaint;
@@ -334,7 +335,7 @@ public sealed class frm_nv_DonThuocRx : Form
         var linePanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 112,
+            Height = 132,
             Padding = new Padding(0, 6, 0, 6)
         };
 
@@ -696,7 +697,7 @@ public sealed class frm_nv_DonThuocRx : Form
 
         if (row.StatusValue is PrescriptionStatus.Expired or PrescriptionStatus.Cancelled)
         {
-            _dgvPrescriptions.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            _dgvPrescriptions.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.DangerRowBackground;
         }
         else if (row.StatusValue == PrescriptionStatus.Pending && DateTime.Today > row.ExpiryDate.Date)
         {

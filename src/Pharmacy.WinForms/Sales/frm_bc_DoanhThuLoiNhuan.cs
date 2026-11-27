@@ -99,13 +99,11 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
     // BC05 controls
     private Panel _pnlBc05Content = null!;
     private Label _lblBc05AccessNotice = null!;
-    private Label _lblKpiNetRevenue = null!;
-    private Label _lblKpiInvoices = null!;
-    private Label _lblKpiCogs = null!;
-    private Label _lblKpiDisposalLoss = null!;
-    private Label _lblKpiGrossProfit = null!;
-    private Label _lblKpiMargin = null!;
-    private Label _lblKpiImportTotal = null!;
+    private StitchKpiCard _kpiBc05NetRevenue = null!;
+    private StitchKpiCard _kpiBc05Cogs = null!;
+    private StitchKpiCard _kpiBc05DisposalLoss = null!;
+    private StitchKpiCard _kpiBc05GrossProfit = null!;
+    private StitchKpiCard _kpiBc05Margin = null!;
     private DataGridView _dgvBc05 = null!;
 
     private IReadOnlyList<RevenueReportRow> _lastBc03Rows = Array.Empty<RevenueReportRow>();
@@ -217,6 +215,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         Panel observerBar = BuildObserverBanner();
 
         _tabControl = new TabControl { Dock = DockStyle.Fill, Font = UITheme.DefaultFont };
+        UITheme.StyleTabControl(_tabControl);
 
         var tabBc03 = new TabPage("BC03 — Doanh thu Kỳ / NV / OTC-Rx") { Padding = new Padding(8), BackColor = UITheme.Background };
         var tabBc04 = new TabPage("BC04 — Khách hàng & Đơn thuốc Rx") { Padding = new Padding(8), BackColor = UITheme.Background };
@@ -249,18 +248,18 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
 
         var lblTitle = new Label
         {
-            Text = "BÁO CÁO BÁN HÀNG & TỔNG HỢP LỢI NHUẬN GỘP TV1↔TV2 (XUẤT UNICODE)",
+            Text = "BÁO CÁO BÁN HÀNG & LỢI NHUẬN GỘP TV1↔TV2",
             Font = UITheme.SectionFont,
             ForeColor = UITheme.Primary,
-            Dock = DockStyle.Left,
-            Width = 560,
+            Dock = DockStyle.Fill,
+            AutoEllipsis = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
 
         var rightFlow = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 420,
+            AutoSize = true,
             FlowDirection = FlowDirection.RightToLeft,
             WrapContents = false
         };
@@ -269,7 +268,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         UITheme.StylePrimaryButton(_btnExport);
         _btnExport.Click += (_, _) => ExportActiveTab();
 
-        _cboExportFormat = new ComboBox { Width = 195, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboExportFormat = new ComboBox { Width = 175, DropDownStyle = ComboBoxStyle.DropDownList };
 
         rightFlow.Controls.Add(_btnExport);
         rightFlow.Controls.Add(_cboExportFormat);
@@ -287,9 +286,9 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             Dock = DockStyle.Top,
             Height = 58,
             Padding = new Padding(10, 10, 10, 8),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterBar);
+        UITheme.StyleSoftPanel(filterBar);
 
         var flow = new FlowLayoutPanel
         {
@@ -298,18 +297,18 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             WrapContents = false
         };
 
-        _dtpFromDate = CreateDatePicker(DateTime.Today.AddMonths(-3), 108);
-        _dtpToDate = CreateDatePicker(DateTime.Today, 108);
+        _dtpFromDate = CreateDatePicker(DateTime.Today.AddMonths(-3), 98);
+        _dtpToDate = CreateDatePicker(DateTime.Today, 98);
 
         _cboStaff = new ComboBox
         {
-            Width = 195,
+            Width = 148,
             DropDownStyle = ComboBoxStyle.DropDownList
         };
 
         _cboDrugChannel = new ComboBox
         {
-            Width = 148,
+            Width = 118,
             DropDownStyle = ComboBoxStyle.DropDownList,
             DisplayMember = nameof(ChannelOption.Label),
             ValueMember = nameof(ChannelOption.IsPrescriptionOnly),
@@ -321,21 +320,21 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
             }
         };
 
-        _btnLoadAll = new Button { Text = "Xem báo cáo", Width = 114 };
+        _btnLoadAll = new Button { Text = "Xem BC", Width = 88 };
         UITheme.StylePrimaryButton(_btnLoadAll);
         _btnLoadAll.Click += (_, _) => LoadAllReports();
 
-        _btnResetFilter = new Button { Text = "Đặt lại", Width = 84 };
+        _btnResetFilter = new Button { Text = "Đặt lại", Width = 78 };
         UITheme.StyleSecondaryButton(_btnResetFilter);
         _btnResetFilter.Click += (_, _) => ResetFilters();
 
-        flow.Controls.Add(new Label { Text = "Từ ngày:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+        flow.Controls.Add(new Label { Text = "Từ:", AutoSize = true, Margin = new Padding(0, 6, 3, 0) });
         flow.Controls.Add(_dtpFromDate);
-        flow.Controls.Add(new Label { Text = "Đến ngày:", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
+        flow.Controls.Add(new Label { Text = "Đến:", AutoSize = true, Margin = new Padding(6, 6, 3, 0) });
         flow.Controls.Add(_dtpToDate);
-        flow.Controls.Add(new Label { Text = "Nhân viên:", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
+        flow.Controls.Add(new Label { Text = "NV:", AutoSize = true, Margin = new Padding(6, 6, 3, 0) });
         flow.Controls.Add(_cboStaff);
-        flow.Controls.Add(new Label { Text = "Loại thuốc:", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
+        flow.Controls.Add(new Label { Text = "Loại:", AutoSize = true, Margin = new Padding(6, 6, 3, 0) });
         flow.Controls.Add(_cboDrugChannel);
         flow.Controls.Add(_btnLoadAll);
         flow.Controls.Add(_btnResetFilter);
@@ -349,16 +348,18 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         var banner = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 32,
-            BackColor = ColorTranslator.FromHtml("#CCFBF1"),
+            Height = 34,
+            BackColor = UITheme.SurfaceLow,
             Padding = new Padding(12, 0, 12, 0)
         };
+        UITheme.StyleSoftPanel(banner);
 
         _lblObserverBanner = new Label
         {
             Dock = DockStyle.Fill,
             Font = UITheme.BoldFont,
-            ForeColor = UITheme.PrimaryDark,
+            ForeColor = UITheme.Primary,
+            BackColor = Color.Transparent,
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -403,6 +404,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.NetRevenue), "Doanh thu thuần sau ĐT", 104);
         AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.TotalCogs), "Giá vốn COGS", 92);
         AddCurrencyColumn(_dgvBc03, nameof(Bc03GridRow.GrossProfit), "Lợi nhuận gộp", 98);
+        UITheme.EnableStatusBadgeColumn(_dgvBc03, nameof(Bc03GridRow.Category));
 
         gridCard.Controls.Add(_dgvBc03);
         tab.Controls.Add(gridCard);
@@ -487,6 +489,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         AddIntColumn(_dgvBc04, nameof(Bc04GridRow.ExpiredPrescriptions), "Hết hạn", 58);
         AddIntColumn(_dgvBc04, nameof(Bc04GridRow.CompletedInvoices), "Số HĐ", 56);
         AddCurrencyColumn(_dgvBc04, nameof(Bc04GridRow.TotalSpent), "Tổng chi tiêu (VNĐ)", 105);
+        UITheme.EnableStatusBadgeColumn(_dgvBc04, nameof(Bc04GridRow.MemberTier));
 
         gridCard.Controls.Add(_dgvBc04);
         tab.Controls.Add(gridCard);
@@ -508,27 +511,35 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
 
         _pnlBc05Content = new Panel { Dock = DockStyle.Fill };
 
-        // 5 KPI Cards row
+        // 5 Stitch KPI Cards row
         var kpiTable = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 104,
+            Height = 130,
             ColumnCount = 5,
             RowCount = 1,
+            BackColor = UITheme.Background,
             Padding = new Padding(0, 2, 0, 8)
         };
         for (int i = 0; i < 5; i++)
         {
             kpiTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
         }
+        kpiTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-        kpiTable.Controls.Add(CreateKpiCard("DOANH THU THUẦN SAU ĐỔI TRẢ", out _lblKpiNetRevenue, out _lblKpiInvoices, UITheme.Primary), 0, 0);
-        kpiTable.Controls.Add(CreateKpiCard("GIÁ VỐN HÀNG BÁN (COGS)", out _lblKpiCogs, out _, UITheme.TextPrimary), 1, 0);
-        kpiTable.Controls.Add(CreateKpiCard("THIỆT HẠI XUẤT HỦY (TV1)", out _lblKpiDisposalLoss, out _, UITheme.Warning), 2, 0);
-        kpiTable.Controls.Add(CreateKpiCard("LỢI NHUẬN GỘP (TV1↔TV2)", out _lblKpiGrossProfit, out _, UITheme.Success), 3, 0);
-        kpiTable.Controls.Add(CreateKpiCard("TỶ SUẤT LỢI NHUẬN & NHẬP KHO", out _lblKpiMargin, out _lblKpiImportTotal, UITheme.PrimaryDark), 4, 0);
+        _kpiBc05NetRevenue = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 3, 0) };
+        _kpiBc05Cogs = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(3, 0, 3, 0) };
+        _kpiBc05DisposalLoss = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(3, 0, 3, 0) };
+        _kpiBc05GrossProfit = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(3, 0, 3, 0) };
+        _kpiBc05Margin = new StitchKpiCard { Dock = DockStyle.Fill, Margin = new Padding(3, 0, 0, 0) };
 
-        var gridCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+        kpiTable.Controls.Add(_kpiBc05NetRevenue, 0, 0);
+        kpiTable.Controls.Add(_kpiBc05Cogs, 1, 0);
+        kpiTable.Controls.Add(_kpiBc05DisposalLoss, 2, 0);
+        kpiTable.Controls.Add(_kpiBc05GrossProfit, 3, 0);
+        kpiTable.Controls.Add(_kpiBc05Margin, 4, 0);
+
+        var gridCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
         UITheme.StyleCardPanel(gridCard);
 
         _dgvBc05 = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
@@ -546,6 +557,7 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
         AddIntColumn(_dgvBc05, nameof(Bc05GridRow.TotalDisposedQuantity), "SL Hủy", 58);
         AddCurrencyColumn(_dgvBc05, nameof(Bc05GridRow.TotalDisposalLoss), "Thiệt hại hủy", 90);
         AddIntColumn(_dgvBc05, nameof(Bc05GridRow.CurrentStockQuantity), "Tồn kho", 62);
+        UITheme.EnableStatusBadgeColumn(_dgvBc05, nameof(Bc05GridRow.Category));
 
         gridCard.Controls.Add(_dgvBc05);
         _pnlBc05Content.Controls.Add(gridCard);
@@ -553,48 +565,6 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
 
         tab.Controls.Add(_pnlBc05Content);
         tab.Controls.Add(_lblBc05AccessNotice);
-    }
-
-    private static Panel CreateKpiCard(string title, out Label valueLabel, out Label subLabel, Color accentColor)
-    {
-        var card = new Panel
-        {
-            Dock = DockStyle.Fill,
-            Margin = new Padding(4, 2, 4, 2),
-            Padding = new Padding(10, 8, 10, 6)
-        };
-        UITheme.StyleCardPanel(card);
-
-        var lblTitle = new Label
-        {
-            Text = title,
-            Font = UITheme.SmallFont,
-            ForeColor = UITheme.TextMuted,
-            Dock = DockStyle.Top,
-            Height = 20
-        };
-
-        valueLabel = new Label
-        {
-            Text = "0 VNĐ",
-            Font = UITheme.HeaderFont,
-            ForeColor = accentColor,
-            Dock = DockStyle.Top,
-            Height = 32
-        };
-
-        subLabel = new Label
-        {
-            Text = string.Empty,
-            Font = UITheme.SmallFont,
-            ForeColor = UITheme.TextMuted,
-            Dock = DockStyle.Fill
-        };
-
-        card.Controls.Add(subLabel);
-        card.Controls.Add(valueLabel);
-        card.Controls.Add(lblTitle);
-        return card;
     }
 
     private static DateTimePicker CreateDatePicker(DateTime value, int width)
@@ -816,17 +786,71 @@ public sealed class frm_bc_DoanhThuLoiNhuan : Form
                 fromDate: _dtpFromDate.Value.Date,
                 toDate: _dtpToDate.Value.Date);
 
-            _lblKpiNetRevenue.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.NetRevenue);
-            _lblKpiInvoices.Text = $"HĐ hoàn tất: {UIFormatHelper.FormatNumber(_lastBc05Summary.CompletedInvoiceCount)} | Hủy: {UIFormatHelper.FormatNumber(_lastBc05Summary.CancelledInvoiceCount)} | Hoàn ĐT: {UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalReturnRefund)}";
+            _kpiBc05NetRevenue.Configure(
+                "Doanh thu thuần sau ĐT",
+                UIFormatHelper.FormatCurrencyPlain(_lastBc05Summary.NetRevenue),
+                "đ",
+                $"{UIFormatHelper.FormatNumber(_lastBc05Summary.CompletedInvoiceCount)} HĐ",
+                $"Hoàn ĐT {UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalReturnRefund)}",
+                StitchIconKind.Sales,
+                UITheme.Primary,
+                UITheme.MintContainer,
+                UITheme.SurfaceLow,
+                UITheme.Primary,
+                0.85f);
 
-            _lblKpiCogs.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalCogs);
-            _lblKpiDisposalLoss.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalDisposalLoss);
+            _kpiBc05Cogs.Configure(
+                "Giá vốn hàng bán (COGS)",
+                UIFormatHelper.FormatCurrencyPlain(_lastBc05Summary.TotalCogs),
+                "đ",
+                "Kho FEFO TV1",
+                "trừ vốn hoàn đổi trả",
+                StitchIconKind.Batch,
+                UITheme.PrimaryDark,
+                UITheme.SurfaceHigh,
+                UITheme.SurfaceLow,
+                UITheme.PrimaryDark,
+                0.72f);
 
-            _lblKpiGrossProfit.Text = UIFormatHelper.FormatCurrency(_lastBc05Summary.GrossProfit);
-            _lblKpiGrossProfit.ForeColor = _lastBc05Summary.GrossProfit >= 0m ? UITheme.Success : UITheme.Danger;
+            _kpiBc05DisposalLoss.Configure(
+                "Thiệt hại xuất hủy (TV1)",
+                UIFormatHelper.FormatCurrencyPlain(_lastBc05Summary.TotalDisposalLoss),
+                "đ",
+                "BR04 Approved",
+                "giá vốn lô xuất hủy",
+                StitchIconKind.Dispose,
+                UITheme.Warning,
+                UITheme.WarningSoft,
+                UITheme.WarningSoft,
+                UITheme.WarningText,
+                0.30f);
 
-            _lblKpiMargin.Text = $"{_lastBc05Summary.GrossProfitMarginPercent:0.##}%";
-            _lblKpiImportTotal.Text = $"Tổng nhập kho (TV1): {UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalImportValue)}";
+            bool positiveProfit = _lastBc05Summary.GrossProfit >= 0m;
+            _kpiBc05GrossProfit.Configure(
+                "Lợi nhuận gộp (TV1↔TV2)",
+                UIFormatHelper.FormatCurrencyPlain(_lastBc05Summary.GrossProfit),
+                "đ",
+                positiveProfit ? "Có lãi" : "Âm vốn",
+                "Doanh thu − COGS − Hủy",
+                StitchIconKind.Wallet,
+                positiveProfit ? UITheme.Success : UITheme.Danger,
+                positiveProfit ? UITheme.SuccessSoft : UITheme.DangerSoft,
+                positiveProfit ? UITheme.SuccessSoft : UITheme.DangerSoft,
+                positiveProfit ? ColorTranslator.FromHtml("#047857") : UITheme.DangerText,
+                0.80f);
+
+            _kpiBc05Margin.Configure(
+                "Tỷ suất LN & Nhập kho",
+                $"{_lastBc05Summary.GrossProfitMarginPercent:0.##}",
+                "%",
+                "Margin / Net",
+                $"Nhập: {UIFormatHelper.FormatCurrency(_lastBc05Summary.TotalImportValue)}",
+                StitchIconKind.Report,
+                UITheme.Primary,
+                UITheme.SurfaceLow,
+                UITheme.SurfaceLow,
+                UITheme.PrimaryDark,
+                Math.Clamp((float)_lastBc05Summary.GrossProfitMarginPercent / 50f, 0.15f, 0.95f));
 
             bool? isRx = (_cboDrugChannel.SelectedItem as ChannelOption)?.IsPrescriptionOnly;
             IEnumerable<ConsolidatedInventoryProfitRow> filteredRows = _lastBc05Summary.DrugDetails;

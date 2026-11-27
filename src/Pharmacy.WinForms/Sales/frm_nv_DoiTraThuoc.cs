@@ -134,9 +134,10 @@ public sealed class frm_nv_DoiTraThuoc : Form
         {
             Dock = DockStyle.Top,
             Height = 62,
-            Padding = new Padding(10)
+            Padding = new Padding(10),
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterBar);
+        UITheme.StyleSoftPanel(filterBar);
 
         var flow = new FlowLayoutPanel
         {
@@ -215,9 +216,11 @@ public sealed class frm_nv_DoiTraThuoc : Form
         // 2. Main SplitContainer
         var split = new SplitContainer
         {
+            Width = 920,
+            Height = 540,
             Dock = DockStyle.Fill,
             Orientation = Orientation.Vertical,
-            SplitterDistance = 430,
+            SplitterDistance = 350,
             Padding = new Padding(0, 10, 0, 0)
         };
 
@@ -262,6 +265,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
         UIFormatHelper.ConfigureCurrencyColumn(colTotal);
         _dgvReturns.Columns.Add(colTotal);
         _dgvReturns.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReturnMasterRow.StatusText), HeaderText = "TT", FillWeight = 72 });
+        UITheme.EnableStatusBadgeColumn(_dgvReturns, nameof(ReturnMasterRow.TransactionType), nameof(ReturnMasterRow.StatusText));
 
         _dgvReturns.SelectionChanged += (_, _) => OnMasterSelectionChanged();
         _dgvReturns.RowPrePaint += OnMasterRowPrePaint;
@@ -917,7 +921,7 @@ public sealed class frm_nv_DoiTraThuoc : Form
 
         if (row.StatusValue == DocumentStatus.Cancelled)
         {
-            _dgvReturns.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            _dgvReturns.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.DangerRowBackground;
             _dgvReturns.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
         }
         else if (row.StatusValue == DocumentStatus.Draft)

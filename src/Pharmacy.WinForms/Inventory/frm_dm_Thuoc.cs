@@ -6,13 +6,14 @@ using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 using Pharmacy.WinForms.Common;
+using Pharmacy.WinForms.Shell;
 
 namespace Pharmacy.WinForms.Inventory;
 
 /// <summary>
 /// Form Danh mục Thuốc &amp; Nhóm thuốc (UC01) — Lọc đa tiêu chí &amp; Validation 2 lớp.
 /// </summary>
-public sealed class frm_dm_Thuoc : Form
+public sealed class frm_dm_Thuoc : Form, ISearchableModule
 {
     private sealed record GroupOption(int Id, string Name);
 
@@ -88,9 +89,9 @@ public sealed class frm_dm_Thuoc : Form
             Dock = DockStyle.Top,
             Height = 76,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterPanel);
+        UITheme.StyleSoftPanel(filterPanel);
 
         var filterFlow = new FlowLayoutPanel
         {
@@ -281,6 +282,13 @@ public sealed class frm_dm_Thuoc : Form
 
         _dgvDrugs.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DrugGridRow.DrugType), HeaderText = "Loại", FillWeight = 55 });
         _dgvDrugs.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DrugGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 80 });
+        UITheme.EnableStatusBadgeColumn(_dgvDrugs, nameof(DrugGridRow.DrugType), nameof(DrugGridRow.StatusText));
+    }
+
+    public void ApplySearchKeyword(string keyword)
+    {
+        _txtSearch.Text = keyword ?? string.Empty;
+        LoadDrugGrid();
     }
 
     private void ApplyRolePermissions()

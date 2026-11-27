@@ -43,6 +43,7 @@ public static class UIFormatHelper
         ArgumentNullException.ThrowIfNull(column);
         column.DefaultCellStyle.Format = CurrencyFormat;
         column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        column.DefaultCellStyle.Font = UITheme.MonoBoldFont;
     }
 
     public static void ConfigureIntegerColumn(DataGridViewColumn column)
@@ -50,6 +51,7 @@ public static class UIFormatHelper
         ArgumentNullException.ThrowIfNull(column);
         column.DefaultCellStyle.Format = CurrencyFormat;
         column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+        column.DefaultCellStyle.Font = UITheme.MonoFont;
     }
 
     public static void ConfigureDateColumn(DataGridViewColumn column)
@@ -57,6 +59,7 @@ public static class UIFormatHelper
         ArgumentNullException.ThrowIfNull(column);
         column.DefaultCellStyle.Format = DateFormat;
         column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+        column.DefaultCellStyle.Font = UITheme.MonoFont;
     }
 
     public static void ConfigureDateTimeColumn(DataGridViewColumn column)
@@ -64,5 +67,6 @@ public static class UIFormatHelper
         ArgumentNullException.ThrowIfNull(column);
         column.DefaultCellStyle.Format = DateTimeFormat;
         column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+        column.DefaultCellStyle.Font = UITheme.MonoFont;
     }
 }

@@ -75,9 +75,9 @@ public sealed class frm_dm_NhaCungCap : Form
             Dock = DockStyle.Top,
             Height = 62,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterPanel);
+        UITheme.StyleSoftPanel(filterPanel);
 
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight };
         _txtSearch = new TextBox { Width = 260, PlaceholderText = "Tìm mã NCC, tên NCC, SĐT..." };
@@ -158,9 +158,11 @@ public sealed class frm_dm_NhaCungCap : Form
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
+            Font = UITheme.MonoBoldFont,
+            ForeColor = UITheme.PrimaryDark,
             TextAlign = HorizontalAlignment.Right,
             Text = "0 VNĐ",
-            BackColor = UITheme.Background
+            BackColor = UITheme.SurfaceLow
         };
         _lblStatus = new Label { Text = "Trạng thái: Thêm mới", AutoSize = true, ForeColor = UITheme.Primary, Font = UITheme.BoldFont };
 
@@ -218,6 +220,7 @@ public sealed class frm_dm_NhaCungCap : Form
         _dgvSuppliers.Columns.Add(colDebt);
 
         _dgvSuppliers.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 85 });
+        UITheme.EnableStatusBadgeColumn(_dgvSuppliers, nameof(SupplierGridRow.StatusText));
     }
 
     private void ApplyRolePermissions()

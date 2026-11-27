@@ -89,9 +89,9 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
             Dock = DockStyle.Top,
             Height = 64,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterPanel);
+        UITheme.StyleSoftPanel(filterPanel);
 
         var flow = new FlowLayoutPanel
         {
@@ -390,6 +390,7 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
         var colCreated = new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserGridRow.CreatedAt), HeaderText = "Ngày tạo", FillWeight = 80 };
         UIFormatHelper.ConfigureDateColumn(colCreated);
         _dgvUsers.Columns.Add(colCreated);
+        UITheme.EnableStatusBadgeColumn(_dgvUsers, nameof(UserGridRow.RoleLabel), nameof(UserGridRow.StatusText));
     }
 
     private void ApplyRolePermissions()
@@ -460,7 +461,7 @@ public sealed class frm_nv_QuanLyNguoiDung : Form
 
         if (_dgvUsers.Rows[e.RowIndex].DataBoundItem is UserGridRow row && !row.IsActive)
         {
-            _dgvUsers.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            _dgvUsers.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.DangerRowBackground;
             _dgvUsers.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
         }
     }

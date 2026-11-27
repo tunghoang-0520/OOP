@@ -110,6 +110,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
         Panel exportBar = BuildExportBar();
 
         _tabControl = new TabControl { Dock = DockStyle.Fill, Font = UITheme.DefaultFont };
+        UITheme.StyleTabControl(_tabControl);
         var tabStockReport = new TabPage("BC01 — Tồn kho theo Lô & Cận date") { Padding = new Padding(8), BackColor = UITheme.Background };
         var tabProcurementReport = new TabPage("BC02 — Nhập hàng theo kỳ & Công nợ NCC") { Padding = new Padding(8), BackColor = UITheme.Background };
 
@@ -174,9 +175,9 @@ public sealed class frm_bc_TonKhoCanDate : Form
             Dock = DockStyle.Top,
             Height = 76,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -258,9 +259,9 @@ public sealed class frm_bc_TonKhoCanDate : Form
             Dock = DockStyle.Top,
             Height = 62,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -298,6 +299,8 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         var split = new SplitContainer
         {
+            Width = 920,
+            Height = 460,
             Dock = DockStyle.Fill,
             Orientation = Orientation.Horizontal,
             SplitterDistance = 210
@@ -385,6 +388,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
         _dgvProcurementImports.Columns.Add(colAmount);
 
         _dgvProcurementImports.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(SupplierProcurementReportRow.Status), HeaderText = "Trạng thái", FillWeight = 80 });
+        UITheme.EnableStatusBadgeColumn(_dgvProcurementImports, nameof(SupplierProcurementReportRow.Status));
         return _dgvProcurementImports;
     }
 
@@ -422,6 +426,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 70 });
         _dgvStockReport.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockExpiryGridRow.WarningText), HeaderText = "Cảnh báo", FillWeight = 95 });
+        UITheme.EnableStatusBadgeColumn(_dgvStockReport, nameof(StockExpiryGridRow.StatusText), nameof(StockExpiryGridRow.WarningText));
     }
 
     private static DateTimePicker CreateDatePicker(DateTime initialValue, int width)
@@ -778,7 +783,7 @@ public sealed class frm_bc_TonKhoCanDate : Form
 
         if (row.IsExpired && row.QuantityOnHand > 0)
         {
-            e.CellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            e.CellStyle.BackColor = UITheme.DangerRowBackground;
         }
         else if (row.IsNearExpiry)
         {

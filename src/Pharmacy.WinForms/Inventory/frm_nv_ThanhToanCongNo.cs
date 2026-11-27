@@ -95,9 +95,9 @@ public sealed class frm_nv_ThanhToanCongNo : Form
             Dock = DockStyle.Top,
             Height = 64,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -214,14 +214,14 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
-            BackColor = UITheme.Background,
-            Font = UITheme.BoldFont,
+            BackColor = UITheme.SurfaceLow,
+            Font = UITheme.MonoBoldFont,
             ForeColor = UITheme.Danger,
             TextAlign = HorizontalAlignment.Right
         };
 
         var amountPanel = new Panel { Dock = DockStyle.Fill, Height = 30 };
-        _txtPaymentAmount = new TextBox { Dock = DockStyle.Fill, TextAlign = HorizontalAlignment.Right, PlaceholderText = "Nhập số tiền chi (VNĐ)..." };
+        _txtPaymentAmount = new TextBox { Dock = DockStyle.Fill, Font = UITheme.MonoBoldFont, TextAlign = HorizontalAlignment.Right, PlaceholderText = "Nhập số tiền chi (VNĐ)..." };
         _btnPayFull = new Button { Text = "Trả hết", Dock = DockStyle.Right, Width = 72 };
         UITheme.StyleSecondaryButton(_btnPayFull);
         _btnPayFull.Height = 28;
@@ -306,6 +306,7 @@ public sealed class frm_nv_ThanhToanCongNo : Form
         _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.PaymentMethodText), HeaderText = "Phương thức", FillWeight = 90 });
         _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.ReferenceNumber), HeaderText = "Tham chiếu", FillWeight = 90 });
         _dgvPayments.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(PaymentGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 80 });
+        UITheme.EnableStatusBadgeColumn(_dgvPayments, nameof(PaymentGridRow.StatusText));
     }
 
     private void ApplyRolePermissions()

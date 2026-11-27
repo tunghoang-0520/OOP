@@ -134,9 +134,9 @@ public sealed class frm_nv_PhieuNhapKho : Form
             Dock = DockStyle.Top,
             Height = 62,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -145,25 +145,25 @@ public sealed class frm_nv_PhieuNhapKho : Form
             WrapContents = false
         };
 
-        _dtpFilterFrom = CreateDatePicker(DateTime.Today.AddMonths(-1), 110);
-        _dtpFilterTo = CreateDatePicker(DateTime.Today, 110);
-        _cboFilterSupplier = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboFilterStatus = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
+        _dtpFilterFrom = CreateDatePicker(DateTime.Today.AddMonths(-1), 104);
+        _dtpFilterTo = CreateDatePicker(DateTime.Today, 104);
+        _cboFilterSupplier = new ComboBox { Width = 165, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cboFilterStatus = new ComboBox { Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
         _cboFilterStatus.DisplayMember = nameof(StatusOption.Label);
         _cboFilterStatus.ValueMember = nameof(StatusOption.Value);
         _cboFilterStatus.DataSource = new List<StatusOption>
         {
-            new(-1, "(Tất cả trạng thái)"),
+            new(-1, "(Tất cả TT)"),
             new((int)DocumentStatus.Draft, "Nháp (Draft)"),
             new((int)DocumentStatus.Completed, "Đã duyệt"),
             new((int)DocumentStatus.Cancelled, "Đã hủy")
         };
 
-        _btnFilter = new Button { Text = "Lọc phiếu", Width = 96 };
+        _btnFilter = new Button { Text = "Lọc", Width = 78 };
         UITheme.StylePrimaryButton(_btnFilter);
         _btnFilter.Click += (_, _) => LoadImportGrid();
 
-        _btnNewDocument = new Button { Text = "+ Phiếu mới", Width = 112 };
+        _btnNewDocument = new Button { Text = "+ Phiếu mới", Width = 108 };
         UITheme.StyleSecondaryButton(_btnNewDocument);
         _btnNewDocument.Click += (_, _) => StartNewDocument();
 
@@ -187,7 +187,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
         var masterCard = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 435,
+            Width = 344,
             Padding = new Padding(10)
         };
         UITheme.StyleCardPanel(masterCard);
@@ -258,10 +258,10 @@ public sealed class frm_nv_PhieuNhapKho : Form
             ColumnCount = 4,
             RowCount = 3
         };
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 105));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 102));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
 
         _txtImportReceiptCode = new TextBox { Dock = DockStyle.Fill };
         _dtpDocumentDate = CreateDatePicker(DateTime.Today, 140);
@@ -281,8 +281,8 @@ public sealed class frm_nv_PhieuNhapKho : Form
             Text = UIFormatHelper.FormatCurrency(0m),
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
-            Font = UITheme.SectionFont,
-            ForeColor = UITheme.PrimaryDark
+            Font = UITheme.MonoBoldFont,
+            ForeColor = UITheme.Primary
         };
 
         AddHeaderCell(table, 0, 0, "Mã phiếu (*):", _txtImportReceiptCode);
@@ -299,7 +299,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
 
     private Panel BuildLineInputPanel()
     {
-        var linePanel = new Panel { Dock = DockStyle.Top, Height = 128, Padding = new Padding(0, 6, 0, 4) };
+        var linePanel = new Panel { Dock = DockStyle.Top, Height = 158, Padding = new Padding(0, 6, 0, 4) };
 
         var lblSection = new Label
         {
@@ -313,7 +313,8 @@ public sealed class frm_nv_PhieuNhapKho : Form
         var grid = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 62,
+            Height = 64,
+            AutoSize = true,
             ColumnCount = 6,
             RowCount = 2
         };
@@ -343,9 +344,9 @@ public sealed class frm_nv_PhieuNhapKho : Form
         grid.Controls.Add(new Label { Text = "Thuốc (*)", AutoSize = true, Font = UITheme.SmallFont }, 0, 0);
         grid.Controls.Add(new Label { Text = "Số lô (*)", AutoSize = true, Font = UITheme.SmallFont }, 1, 0);
         grid.Controls.Add(new Label { Text = "Ngày SX (*)", AutoSize = true, Font = UITheme.SmallFont }, 2, 0);
-        grid.Controls.Add(new Label { Text = "Hạn sử dụng (*)", AutoSize = true, Font = UITheme.SmallFont }, 3, 0);
+        grid.Controls.Add(new Label { Text = "Hạn SD (*)", AutoSize = true, Font = UITheme.SmallFont }, 3, 0);
         grid.Controls.Add(new Label { Text = "SL nhập (*)", AutoSize = true, Font = UITheme.SmallFont }, 4, 0);
-        grid.Controls.Add(new Label { Text = "Đơn giá nhập (*)", AutoSize = true, Font = UITheme.SmallFont }, 5, 0);
+        grid.Controls.Add(new Label { Text = "Đơn giá (*)", AutoSize = true, Font = UITheme.SmallFont }, 5, 0);
 
         grid.Controls.Add(_cboDrug, 0, 1);
         grid.Controls.Add(_txtBatchNumber, 1, 1);
@@ -361,19 +362,19 @@ public sealed class frm_nv_PhieuNhapKho : Form
             FlowDirection = FlowDirection.LeftToRight
         };
 
-        _btnAddLine = new Button { Text = "+ Thêm dòng", Width = 112 };
+        _btnAddLine = new Button { Text = "+ Thêm dòng", Width = 124 };
         UITheme.StylePrimaryButton(_btnAddLine);
         _btnAddLine.Click += (_, _) => AddDetailLine();
 
-        _btnUpdateLine = new Button { Text = "Cập nhật dòng", Width = 120 };
+        _btnUpdateLine = new Button { Text = "Cập nhật", Width = 96 };
         UITheme.StyleSecondaryButton(_btnUpdateLine);
         _btnUpdateLine.Click += (_, _) => UpdateDetailLine();
 
-        _btnRemoveLine = new Button { Text = "Xóa dòng", Width = 96 };
+        _btnRemoveLine = new Button { Text = "Xóa dòng", Width = 98 };
         UITheme.StyleDangerButton(_btnRemoveLine);
         _btnRemoveLine.Click += (_, _) => RemoveDetailLine();
 
-        _btnClearLine = new Button { Text = "Làm trống dòng", Width = 118 };
+        _btnClearLine = new Button { Text = "Làm trống", Width = 104 };
         UITheme.StyleSecondaryButton(_btnClearLine);
         _btnClearLine.Click += (_, _) => ClearLineInputs();
 
@@ -461,6 +462,7 @@ public sealed class frm_nv_PhieuNhapKho : Form
         _dgvImportReceipts.Columns.Add(colTotal);
 
         _dgvImportReceipts.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ImportMasterRow.StatusText), HeaderText = "Trạng thái", FillWeight = 72 });
+        UITheme.EnableStatusBadgeColumn(_dgvImportReceipts, nameof(ImportMasterRow.StatusText));
     }
 
     private void ConfigureDetailColumns()

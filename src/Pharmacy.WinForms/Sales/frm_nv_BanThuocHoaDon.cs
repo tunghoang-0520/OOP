@@ -256,9 +256,9 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             Dock = DockStyle.Top,
             Height = 64,
             Padding = new Padding(10),
-            BackColor = UITheme.Surface
+            BackColor = UITheme.SurfaceLow
         };
-        UITheme.StyleCardPanel(filterCard);
+        UITheme.StyleSoftPanel(filterCard);
 
         var flow = new FlowLayoutPanel
         {
@@ -299,7 +299,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             }
         };
 
-        _txtFilterKeyword = new TextBox { Width = 165, PlaceholderText = "Mã HĐ, tên KH, SĐT..." };
+        _txtFilterKeyword = new TextBox { Width = 135, PlaceholderText = "Mã HĐ, tên KH, SĐT..." };
         _txtFilterKeyword.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -309,11 +309,11 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             }
         };
 
-        _btnFilter = new Button { Text = "Lọc HĐ", Width = 84 };
+        _btnFilter = new Button { Text = "Lọc HĐ", Width = 80 };
         UITheme.StylePrimaryButton(_btnFilter);
         _btnFilter.Click += (_, _) => LoadInvoiceHistoryGrid();
 
-        _btnNewInvoice = new Button { Text = "+ Hóa đơn mới", Width = 124 };
+        _btnNewInvoice = new Button { Text = "+ HĐ mới", Width = 108 };
         UITheme.StyleSecondaryButton(_btnNewInvoice);
         _btnNewInvoice.Click += (_, _) => StartNewInvoice();
 
@@ -336,7 +336,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         var masterCard = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 425,
+            Width = 344,
             Padding = new Padding(10)
         };
         UITheme.StyleCardPanel(masterCard);
@@ -367,6 +367,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         _dgvInvoices.Columns.Add(colTotal);
 
         _dgvInvoices.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceMasterRow.StatusText), HeaderText = "TT", FillWeight = 66 });
+        UITheme.EnableStatusBadgeColumn(_dgvInvoices, nameof(InvoiceMasterRow.SalesChannel), nameof(InvoiceMasterRow.StatusText));
 
         _dgvInvoices.SelectionChanged += (_, _) => OnMasterSelectionChanged();
         _dgvInvoices.RowPrePaint += OnMasterRowPrePaint;
@@ -402,9 +403,9 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             ColumnCount = 4,
             AutoSize = true
         };
-        headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 114));
+        headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
+        headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
         headerTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
         _txtInvoiceCode = new TextBox { Dock = DockStyle.Fill };
@@ -474,7 +475,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         var linePanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 104,
+            Height = 120,
             Padding = new Padding(0, 6, 0, 6)
         };
 
@@ -544,15 +545,15 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             FlowDirection = FlowDirection.LeftToRight
         };
 
-        _btnAddLine = new Button { Text = "+ Thêm thuốc", Width = 112, Height = 30 };
+        _btnAddLine = new Button { Text = "+ Thêm thuốc", Width = 126, Height = 30 };
         UITheme.StylePrimaryButton(_btnAddLine);
         _btnAddLine.Click += (_, _) => AddCartLine();
 
-        _btnUpdateLine = new Button { Text = "Cập nhật SL", Width = 104, Height = 30 };
+        _btnUpdateLine = new Button { Text = "Cập nhật SL", Width = 114, Height = 30 };
         UITheme.StyleSecondaryButton(_btnUpdateLine);
         _btnUpdateLine.Click += (_, _) => UpdateSelectedCartLine();
 
-        _btnRemoveLine = new Button { Text = "Xóa dòng", Width = 88, Height = 30 };
+        _btnRemoveLine = new Button { Text = "Xóa dòng", Width = 98, Height = 30 };
         UITheme.StyleDangerButton(_btnRemoveLine);
         _btnRemoveLine.Click += (_, _) => RemoveSelectedCartLine();
 
@@ -566,53 +567,58 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         linePanel.Controls.Add(lineTable);
         linePanel.Controls.Add(lblLineTitle);
 
-        // 3. Totals & Checkout Footer
+        // 3. Totals & Checkout Footer (Mint POS Callout per Stitch DESIGN.md)
         var footerPanel = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = 96,
-            Padding = new Padding(8, 8, 8, 4),
-            BackColor = UITheme.Background
+            Height = 112,
+            Padding = new Padding(12, 10, 12, 8),
+            BackColor = UITheme.SuccessSoft
         };
-        UITheme.StyleCardPanel(footerPanel);
+        UITheme.StyleMintCalloutPanel(footerPanel);
 
         var totalsTable = new TableLayoutPanel
         {
-            Dock = DockStyle.Left,
-            Width = 360,
+            Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 4
+            RowCount = 4,
+            BackColor = Color.Transparent
         };
-        totalsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
+        totalsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 106));
         totalsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        totalsTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
+        totalsTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
+        totalsTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        totalsTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
 
-        _lblSubtotal = CreateAmountLabel("0 VNĐ", UITheme.DefaultFont, UITheme.TextPrimary);
-        _lblDiscountAmount = CreateAmountLabel("0 VNĐ", UITheme.DefaultFont, UITheme.Success);
-        _lblTotalAmount = CreateAmountLabel("0 VNĐ", UITheme.SectionFont, UITheme.Primary);
-        _lblEstimatedPoints = CreateAmountLabel("0 điểm", UITheme.SmallFont, UITheme.TextMuted);
+        _lblSubtotal = CreateAmountLabel("0 VNĐ", UITheme.MonoFont, UITheme.TextPrimary);
+        _lblDiscountAmount = CreateAmountLabel("0 VNĐ", UITheme.MonoFont, UITheme.Success);
+        _lblTotalAmount = CreateAmountLabel("0 VNĐ", UITheme.CurrencyPosFont, UITheme.Primary);
+        _lblEstimatedPoints = CreateAmountLabel("0 điểm", UITheme.SmallFont, UITheme.TextSecondary);
 
         totalsTable.Controls.Add(new Label { Text = "Tạm tính:", AutoSize = true }, 0, 0);
         totalsTable.Controls.Add(_lblSubtotal, 1, 0);
-        totalsTable.Controls.Add(new Label { Text = "Giảm giá (Strategy):", AutoSize = true }, 0, 1);
+        totalsTable.Controls.Add(new Label { Text = "Giảm giá:", AutoSize = true }, 0, 1);
         totalsTable.Controls.Add(_lblDiscountAmount, 1, 1);
-        totalsTable.Controls.Add(new Label { Text = "TỔNG THANH TOÁN:", AutoSize = true, Font = UITheme.BoldFont }, 0, 2);
+        totalsTable.Controls.Add(new Label { Text = "Tổng cộng:", AutoSize = true, Font = UITheme.BoldFont, Padding = new Padding(0, 5, 0, 0) }, 0, 2);
         totalsTable.Controls.Add(_lblTotalAmount, 1, 2);
-        totalsTable.Controls.Add(new Label { Text = "Điểm tích lũy (BR10):", AutoSize = true, Font = UITheme.SmallFont, ForeColor = UITheme.TextMuted }, 0, 3);
+        totalsTable.Controls.Add(new Label { Text = "Điểm cộng:", AutoSize = true, Font = UITheme.SmallFont, ForeColor = UITheme.TextMuted }, 0, 3);
         totalsTable.Controls.Add(_lblEstimatedPoints, 1, 3);
 
         var checkoutFlow = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 310,
+            Width = 258,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(0, 18, 0, 0)
+            BackColor = Color.Transparent,
+            Padding = new Padding(6, 24, 0, 0)
         };
 
-        _btnCheckout = new Button { Text = "Thanh toán & Xuất HĐ", Width = 166, Height = 40 };
+        _btnCheckout = new Button { Text = "Thanh toán", Width = 136, Height = 40 };
         UITheme.StylePrimaryButton(_btnCheckout);
         _btnCheckout.Click += (_, _) => ExecuteCheckout();
 
-        _btnCancelInvoice = new Button { Text = "Hủy HĐ (Admin)", Width = 128, Height = 40, Enabled = false };
+        _btnCancelInvoice = new Button { Text = "Hủy HĐ", Width = 104, Height = 40, Enabled = false };
         UITheme.StyleDangerButton(_btnCancelInvoice);
         _btnCancelInvoice.Click += (_, _) => ExecuteCancelInvoice();
 
@@ -644,6 +650,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
         var colLineTotal = new DataGridViewTextBoxColumn { DataPropertyName = nameof(InvoiceDetailRow.LineTotal), HeaderText = "Thành tiền", FillWeight = 96 };
         UIFormatHelper.ConfigureCurrencyColumn(colLineTotal);
         _dgvItems.Columns.Add(colLineTotal);
+        UITheme.EnableStatusBadgeColumn(_dgvItems, nameof(InvoiceDetailRow.DrugCategory));
 
         _dgvItems.SelectionChanged += (_, _) => OnDetailSelectionChanged();
 
@@ -986,7 +993,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
 
         if (_dgvInvoices.Rows[e.RowIndex].DataBoundItem is InvoiceMasterRow row && row.StatusValue == DocumentStatus.Cancelled)
         {
-            _dgvInvoices.Rows[e.RowIndex].DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+            _dgvInvoices.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.DangerRowBackground;
             _dgvInvoices.Rows[e.RowIndex].DefaultCellStyle.ForeColor = UITheme.TextMuted;
         }
     }
@@ -1152,7 +1159,7 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             {
                 ClinicalSafetyWarning top = report.Warnings[0];
                 _lblAllergyBanner.Text = $"LÂM SÀNG NGHIÊM TRỌNG ({report.Warnings.Count}): {top.Title}";
-                _lblAllergyBanner.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+                _lblAllergyBanner.BackColor = UITheme.DangerSoft;
                 _lblAllergyBanner.ForeColor = UITheme.Danger;
                 _lblAllergyBanner.Visible = true;
                 return;
@@ -1162,8 +1169,8 @@ public sealed class frm_nv_BanThuocHoaDon : Form,
             {
                 ClinicalSafetyWarning top = report.Warnings[0];
                 _lblAllergyBanner.Text = $"LƯU Ý LÂM SÀNG ({report.Warnings.Count}): {top.Title} — {top.Recommendation}";
-                _lblAllergyBanner.BackColor = UITheme.LowStockRowBackground;
-                _lblAllergyBanner.ForeColor = ColorTranslator.FromHtml("#92400E");
+                _lblAllergyBanner.BackColor = UITheme.WarningSoft;
+                _lblAllergyBanner.ForeColor = UITheme.WarningText;
                 _lblAllergyBanner.Visible = true;
                 return;
             }

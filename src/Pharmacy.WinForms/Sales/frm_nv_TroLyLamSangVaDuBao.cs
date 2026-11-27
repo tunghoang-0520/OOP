@@ -165,6 +165,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             Dock = DockStyle.Fill,
             Font = UITheme.BoldFont
         };
+        UITheme.StyleTabControl(_tabControl);
 
         var tabClinical = new TabPage("1. [User 40%] Tư vấn An toàn Lâm sàng (BR07+ / BR11)")
         {
@@ -236,16 +237,16 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 
         _cboClinicalCustomer = new ComboBox
         {
-            Width = 300,
+            Width = 225,
             DropDownStyle = ComboBoxStyle.DropDownList,
             Font = UITheme.DefaultFont,
-            Margin = new Padding(0, 4, 12, 0)
+            Margin = new Padding(0, 4, 8, 0)
         };
 
         _btnAnalyzeClinical = new Button
         {
-            Text = "Phân tích An toàn Lâm sàng",
-            Width = 210,
+            Text = "Phân tích An toàn",
+            Width = 178,
             Margin = new Padding(0, 0, 8, 0)
         };
         UITheme.StylePrimaryButton(_btnAnalyzeClinical);
@@ -253,8 +254,8 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 
         _btnDemoClinicalScenario = new Button
         {
-            Text = "Kịch bản Demo (3 cảnh báo)",
-            Width = 205,
+            Text = "Kịch bản Demo",
+            Width = 152,
             Margin = new Padding(0, 0, 8, 0)
         };
         UITheme.StyleSecondaryButton(_btnDemoClinicalScenario);
@@ -263,7 +264,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         _btnClearClinicalSelection = new Button
         {
             Text = "Bỏ chọn hết",
-            Width = 105
+            Width = 112
         };
         UITheme.StyleSecondaryButton(_btnClearClinicalSelection);
         _btnClearClinicalSelection.Click += (_, _) => ClearClinicalSelection();
@@ -283,9 +284,13 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         // Main SplitContainer
         var split = new SplitContainer
         {
+            Width = 920,
+            Height = 520,
             Dock = DockStyle.Fill,
             Orientation = Orientation.Vertical,
-            SplitterDistance = 370,
+            Panel1MinSize = 240,
+            Panel2MinSize = 360,
+            SplitterDistance = 280,
             FixedPanel = FixedPanel.Panel1,
             Padding = new Padding(0, 8, 0, 0)
         };
@@ -332,7 +337,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             Text = "Chọn khách hàng và tích chọn các thuốc bên trái rồi nhấn 'Phân tích An toàn Lâm sàng'.",
             Font = UITheme.BoldFont,
             ForeColor = UITheme.Primary,
-            BackColor = ColorTranslator.FromHtml("#F0FDFA"),
+            BackColor = UITheme.SurfaceLow,
             Dock = DockStyle.Top,
             Height = 36,
             TextAlign = ContentAlignment.MiddleLeft,
@@ -353,6 +358,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Title), HeaderText = "Cảnh báo lâm sàng", FillWeight = 155 });
         _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Detail), HeaderText = "Phân tích chi tiết", FillWeight = 210 });
         _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Recommendation), HeaderText = "Khuyến nghị Dược sĩ", FillWeight = 195 });
+        UITheme.EnableStatusBadgeColumn(_dgvClinicalWarnings, nameof(ClinicalWarningRow.SeverityLabel));
         _dgvClinicalWarnings.RowPrePaint += OnClinicalWarningRowPrePaint;
 
         rightCard.Controls.Add(_dgvClinicalWarnings);
@@ -506,6 +512,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 
         _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.PriorityLabel), HeaderText = "Ưu tiên", FillWeight = 85 });
         _dgvForecast.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ForecastGridRow.Reason), HeaderText = "Lý do phân tích", FillWeight = 200 });
+        UITheme.EnableStatusBadgeColumn(_dgvForecast, nameof(ForecastGridRow.PriorityLabel));
         _dgvForecast.RowPrePaint += OnForecastRowPrePaint;
 
         gridCard.Controls.Add(_dgvForecast);
@@ -739,7 +746,7 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
 
         _dgvClinicalWarnings.DataSource = new BindingList<ClinicalWarningRow>();
         _lblClinicalSummary.Text = "Đã xóa lựa chọn. Chọn thuốc và nhấn 'Phân tích An toàn Lâm sàng'.";
-        _lblClinicalSummary.BackColor = ColorTranslator.FromHtml("#F0FDFA");
+        _lblClinicalSummary.BackColor = UITheme.SurfaceLow;
         _lblClinicalSummary.ForeColor = UITheme.Primary;
     }
 
@@ -780,19 +787,19 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
             {
                 int criticalCount = report.Warnings.Count(w => w.Severity == ClinicalWarningSeverity.Critical);
                 _lblClinicalSummary.Text = $"PHÁT HIỆN {criticalCount} CẢNH BÁO NGHIÊM TRỌNG (Tổng {report.Warnings.Count} lưu ý) — YÊU CẦU DƯỢC SĨ CAN THIỆP NGAY!";
-                _lblClinicalSummary.BackColor = ColorTranslator.FromHtml("#FEE2E2");
+                _lblClinicalSummary.BackColor = UITheme.DangerSoft;
                 _lblClinicalSummary.ForeColor = UITheme.Danger;
             }
             else if (report.HasWarnings)
             {
                 _lblClinicalSummary.Text = $"Phát hiện {report.Warnings.Count} cảnh báo / lưu ý lâm sàng cần tư vấn cho bệnh nhân.";
-                _lblClinicalSummary.BackColor = UITheme.LowStockRowBackground;
-                _lblClinicalSummary.ForeColor = ColorTranslator.FromHtml("#92400E");
+                _lblClinicalSummary.BackColor = UITheme.WarningSoft;
+                _lblClinicalSummary.ForeColor = UITheme.WarningText;
             }
             else
             {
                 _lblClinicalSummary.Text = $"AN TOÀN: Không phát hiện xung đột dị ứng (BR07+), trùng hoạt chất hay tương tác thuốc (BR11) trên {selectedIds.Count} thuốc đã chọn.";
-                _lblClinicalSummary.BackColor = ColorTranslator.FromHtml("#DCFCE7");
+                _lblClinicalSummary.BackColor = UITheme.SuccessSoft;
                 _lblClinicalSummary.ForeColor = UITheme.Success;
             }
         }
@@ -1012,16 +1019,16 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         switch (row.SeverityValue)
         {
             case ClinicalWarningSeverity.Critical:
-                style.BackColor = ColorTranslator.FromHtml("#FEE2E2");
-                style.ForeColor = ColorTranslator.FromHtml("#991B1B");
+                style.BackColor = UITheme.DangerRowBackground;
+                style.ForeColor = UITheme.DangerText;
                 break;
             case ClinicalWarningSeverity.Warning:
                 style.BackColor = UITheme.LowStockRowBackground;
-                style.ForeColor = ColorTranslator.FromHtml("#92400E");
+                style.ForeColor = UITheme.WarningText;
                 break;
             default:
-                style.BackColor = ColorTranslator.FromHtml("#E0F2FE");
-                style.ForeColor = ColorTranslator.FromHtml("#075985");
+                style.BackColor = UITheme.SurfaceLow;
+                style.ForeColor = UITheme.PrimaryDark;
                 break;
         }
     }
@@ -1041,13 +1048,13 @@ public sealed class frm_nv_TroLyLamSangVaDuBao : Form
         DataGridViewCellStyle style = _dgvForecast.Rows[e.RowIndex].DefaultCellStyle;
         if (row.PriorityValue == ReorderPriority.Urgent)
         {
-            style.BackColor = ColorTranslator.FromHtml("#FEE2E2");
-            style.ForeColor = ColorTranslator.FromHtml("#991B1B");
+            style.BackColor = UITheme.DangerRowBackground;
+            style.ForeColor = UITheme.DangerText;
         }
         else if (row.PriorityValue == ReorderPriority.ReorderSoon)
         {
             style.BackColor = UITheme.LowStockRowBackground;
-            style.ForeColor = ColorTranslator.FromHtml("#92400E");
+            style.ForeColor = UITheme.WarningText;
         }
     }
 
