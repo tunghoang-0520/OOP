@@ -420,9 +420,9 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         string[] candidates =
         [
             Path.Combine(AppContext.BaseDirectory, AppConfigLoader.DefaultConfigFileName),
-            Path.Combine(repoRoot, "src", "Pharmacy.WinForms", AppConfigLoader.DefaultConfigFileName),
+            Path.Combine(repoRoot, "src", "Pharmacy.WebApi", AppConfigLoader.DefaultConfigFileName),
             Path.Combine(repoRoot, AppConfigLoader.DefaultConfigFileName),
-            Path.Combine(repoRoot, "src", "Pharmacy.WinForms", "appsettings.example.json")
+            Path.Combine(repoRoot, "src", "Pharmacy.WebApi", "appsettings.example.json")
         ];
 
         foreach (string candidate in candidates)

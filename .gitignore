@@ -71,3 +71,8 @@ AGENTS.md
 .agents/
 .agent/
 scratch/
+
+## React / Vite frontend build artifacts
+src/pharmacy-web/node_modules/
+src/pharmacy-web/dist/
+src/Pharmacy.WebApi/wwwroot/

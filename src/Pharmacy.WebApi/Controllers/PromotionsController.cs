@@ -1,0 +1,101 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Pharmacy.Sales.Domain;
+using Pharmacy.Sales.Services;
+
+namespace Pharmacy.WebApi.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/promotions")]
+public sealed class PromotionsController : ControllerBase
+{
+    public sealed record CreatePromotionRequest(
+        string PromotionCode,
+        string ProgramName,
+        PromotionDiscountType DiscountType,
+        decimal DiscountValue,
+        decimal? MaxDiscountAmount,
+        decimal MinOrderAmount,
+        DateTime StartDate,
+        DateTime EndDate,
+        string? Description);
+
+    public sealed record UpdatePromotionRequest(
+        string ProgramName,
+        PromotionDiscountType DiscountType,
+        decimal DiscountValue,
+        decimal? MaxDiscountAmount,
+        decimal MinOrderAmount,
+        DateTime StartDate,
+        DateTime EndDate,
+        string? Description);
+
+    public sealed record SetActiveRequest(bool IsActive);
+
+    private readonly PromotionService _promotionService;
+
+    public PromotionsController(PromotionService promotionService)
+    {
+        _promotionService = promotionService;
+    }
+
+    [HttpGet]
+    public ActionResult<IReadOnlyList<Promotion>> Search(
+        [FromQuery] string? keyword = null,
+        [FromQuery] bool? isActive = null)
+    {
+        return Ok(_promotionService.Search(keyword: keyword, isActive: isActive));
+    }
+
+    [HttpGet("effective")]
+    public ActionResult<IReadOnlyList<Promotion>> GetEffective([FromQuery] DateTime? asOfDate = null)
+    {
+        return Ok(_promotionService.GetEffectivePromotions(asOfDate));
+    }
+
+    [HttpGet("{id:int}")]
+    public ActionResult<Promotion> GetById(int id)
+    {
+        Promotion? promo = _promotionService.GetById(id);
+        return promo is null ? NotFound() : Ok(promo);
+    }
+
+    [HttpPost]
+    public ActionResult<Promotion> Create([FromBody] CreatePromotionRequest request)
+    {
+        Promotion created = _promotionService.CreatePromotion(
+            request.PromotionCode,
+            request.ProgramName,
+            request.DiscountType,
+            request.DiscountValue,
+            request.MaxDiscountAmount,
+            request.MinOrderAmount,
+            request.StartDate,
+            request.EndDate,
+            request.Description);
+        return Ok(created);
+    }
+
+    [HttpPut("{id:int}")]
+    public ActionResult<Promotion> Update(int id, [FromBody] UpdatePromotionRequest request)
+    {
+        Promotion updated = _promotionService.UpdatePromotion(
+            id,
+            request.ProgramName,
+            request.DiscountType,
+            request.DiscountValue,
+            request.MaxDiscountAmount,
+            request.MinOrderAmount,
+            request.StartDate,
+            request.EndDate,
+            request.Description);
+        return Ok(updated);
+    }
+
+    [HttpPatch("{id:int}/active")]
+    public ActionResult<Promotion> SetActive(int id, [FromBody] SetActiveRequest request)
+    {
+        return Ok(_promotionService.SetPromotionActive(id, request.IsActive));
+    }
+}

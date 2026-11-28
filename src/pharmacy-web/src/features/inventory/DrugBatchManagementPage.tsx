@@ -1,0 +1,289 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+import { AlertTriangle, Boxes, Calendar, CheckCircle2, Search, Wallet } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
+import { formatDate, formatNumber, formatVnd, toIsoDateInput, translateBatchStatus, type BatchStatus } from '../../lib/formatters';
+import { KpiCard } from '../../components/ui/KpiCard';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
+import { useAuth } from '../../context/AuthContext';
+import { cn } from '../../lib/cn';
+
+interface BatchManagementItemDto {
+  row: {
+    batchId: number;
+    drugId: number;
+    drugCode: string;
+    drugName: string;
+    drugGroupId: number;
+    groupName: string;
+    activeIngredient: string;
+    unit: string;
+    importReceiptId: number;
+    importReceiptCode: string;
+    importDate: string;
+    supplierCode: string;
+    supplierName: string;
+    batchNumber: string;
+    manufactureDate: string;
+    expiryDate: string;
+    initialQuantity: number;
+    quantityOnHand: number;
+    historicalCostPrice: number;
+    listPrice: number;
+    status: BatchStatus;
+    minimumStockLevel: number;
+  };
+  daysRemaining: number;
+  isNearExpiry: boolean;
+  isExpired: boolean;
+  stockCostValue: number;
+}
+
+interface BatchManagementResultDto {
+  referenceDate: string;
+  warningDays: number;
+  totalBatches: number;
+  activeBatches: number;
+  nearExpiryBatchCount: number;
+  expiredBatchCount: number;
+  totalUnitsInStock: number;
+  totalStockCostValue: number;
+  items: BatchManagementItemDto[];
+}
+
+export function DrugBatchManagementPage() {
+  const { hasRole } = useAuth();
+  const canMarkExpired = hasRole('Admin', 'WarehouseManager');
+  const qc = useQueryClient();
+  const [searchParams] = useSearchParams();
+
+  const [keyword, setKeyword] = useState(searchParams.get('q') || '');
+  const [referenceDate, setReferenceDate] = useState(toIsoDateInput(new Date()));
+  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [onlyNearOrExpired, setOnlyNearOrExpired] = useState(false);
+
+  useEffect(() => {
+    const q = searchParams.get('q');
+    if (q !== null) setKeyword(q);
+  }, [searchParams]);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['batches', referenceDate, keyword, statusFilter, onlyInStock, onlyNearOrExpired],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      params.set('referenceDate', referenceDate);
+      if (keyword.trim()) params.set('keyword', keyword.trim());
+      if (statusFilter) params.set('status', statusFilter);
+      if (onlyInStock) params.set('onlyInStock', 'true');
+      if (onlyNearOrExpired) params.set('onlyNearExpiryOrExpired', 'true');
+      return apiGet<BatchManagementResultDto>(`/api/batches?${params.toString()}`);
+    },
+  });
+
+  const markExpiredMutation = useMutation({
+    mutationFn: () => apiPost<{ markedCount: number }>('/api/batches/mark-expired', { referenceDate }),
+    onSuccess: (res) => {
+      toast.success(`Đã quét và đánh dấu ${res.markedCount} lô hết hạn.`);
+      qc.invalidateQueries({ queryKey: ['batches'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : 'Không thể đánh dấu lô hết hạn.'),
+  });
+
+  const columns: DataTableColumn<BatchManagementItemDto>[] = [
+    {
+      key: 'batch',
+      header: 'Mã Lô',
+      render: (item) => (
+        <div>
+          <span className="font-mono-data font-bold text-primary">{item.row.batchNumber}</span>
+          <div className="font-mono-data text-[10px] text-outline">{item.row.importReceiptCode}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'drug',
+      header: 'Tên Biệt Dược & Hoạt Chất',
+      render: (item) => (
+        <div>
+          <div className="font-semibold text-on-surface">{item.row.drugName}</div>
+          <div className="text-[11px] text-outline">
+            {item.row.activeIngredient} • {item.row.groupName}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'supplier',
+      header: 'Nhà Cung Cấp',
+      render: (item) => <span className="text-xs text-on-surface-variant">{item.row.supplierName}</span>,
+    },
+    {
+      key: 'qty',
+      header: 'Tồn / Nhập',
+      align: 'right',
+      render: (item) => (
+        <span className="font-mono-data font-bold">
+          {formatNumber(item.row.quantityOnHand)}{' '}
+          <span className="font-normal text-outline">/ {formatNumber(item.row.initialQuantity)} {item.row.unit}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'exp',
+      header: 'Hạn Sử Dụng (EXP)',
+      render: (item) => {
+        let label = translateBatchStatus(item.row.status);
+        let tone: BadgeTone = 'safe';
+        if (item.row.status === 'Disposed' || item.row.status === 'Depleted') {
+          tone = 'neutral';
+        } else if (item.isExpired || item.row.status === 'Expired') {
+          label = 'Hết hạn';
+          tone = 'danger';
+        } else if (item.isNearExpiry) {
+          label = `Cận date (${Math.max(0, item.daysRemaining)}n)`;
+          tone = 'warning';
+        } else {
+          label = `Còn ${item.daysRemaining} ngày`;
+          tone = 'safe';
+        }
+
+        return (
+          <div className="flex flex-col gap-1 items-start">
+            <span className="font-mono-data text-xs font-semibold">{formatDate(item.row.expiryDate)}</span>
+            <StatusBadge label={label} tone={tone} dot pulse={tone === 'danger'} />
+          </div>
+        );
+      },
+    },
+    {
+      key: 'cost',
+      header: 'Giá Vốn / Giá Trị',
+      align: 'right',
+      render: (item) => (
+        <div className="font-mono-data text-xs">
+          <div className="text-outline">{formatVnd(item.row.historicalCostPrice)}</div>
+          <div className="font-bold text-on-surface">{formatVnd(item.stockCostValue)}</div>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Lô thuốc &amp; Hạn sử dụng (FEFO)</h2>
+          <p className="text-xs text-outline">Theo dõi từng lô nhập, cảnh báo cận date và quét đánh dấu lô hết hạn (BFD 3.2)</p>
+        </div>
+        {canMarkExpired && (
+          <button
+            type="button"
+            disabled={markExpiredMutation.isPending}
+            onClick={() => markExpiredMutation.mutate()}
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-error hover:bg-rose-100 cursor-pointer disabled:opacity-60"
+          >
+            <AlertTriangle className="w-4 h-4" />
+            <span>{markExpiredMutation.isPending ? 'Đang quét...' : 'Quét & Đánh dấu lô hết hạn'}</span>
+          </button>
+        )}
+      </div>
+
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          title="Tổng số lô"
+          valueText={formatNumber(data?.totalBatches)}
+          unitText="lô"
+          badgeText={`${formatNumber(data?.activeBatches)} Active`}
+          tone="primary"
+          icon={<Boxes className="w-4 h-4" />}
+        />
+        <KpiCard
+          title="Tổng ĐVT tồn"
+          valueText={formatNumber(data?.totalUnitsInStock)}
+          unitText="ĐVT"
+          badgeText="Theo sổ lô FEFO"
+          tone="success"
+          icon={<CheckCircle2 className="w-4 h-4" />}
+        />
+        <KpiCard
+          title="Cận date / Hết hạn"
+          valueText={formatNumber((data?.nearExpiryBatchCount ?? 0) + (data?.expiredBatchCount ?? 0))}
+          unitText="lô"
+          badgeText={`${data?.expiredBatchCount ?? 0} hết hạn`}
+          tone={(data?.expiredBatchCount ?? 0) > 0 ? 'danger' : 'warning'}
+          icon={<Calendar className="w-4 h-4" />}
+        />
+        <KpiCard
+          title="Tổng giá trị tồn vốn"
+          valueText={formatNumber(data?.totalStockCostValue)}
+          unitText="đ"
+          badgeText="Historical Cost"
+          tone="primaryDark"
+          icon={<Wallet className="w-4 h-4" />}
+        />
+      </div>
+
+      {/* Filter Bar */}
+      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+        <div className="md:col-span-4 relative">
+          <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="Tìm số lô, tên thuốc, hoạt chất, NCC..."
+            className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs outline-none focus:border-primary"
+          />
+        </div>
+        <div className="md:col-span-2">
+          <input
+            type="date"
+            value={referenceDate}
+            onChange={(e) => setReferenceDate(e.target.value)}
+            className="w-full h-9 px-2.5 bg-surface-lowest border border-input-border rounded-md text-xs font-mono-data"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="md:col-span-2 h-9 px-2.5 bg-surface-lowest border border-input-border rounded-md text-xs"
+        >
+          <option value="">Tất cả trạng thái</option>
+          <option value="Active">Đang lưu hành</option>
+          <option value="Expired">Hết hạn</option>
+          <option value="Depleted">Hết tồn</option>
+          <option value="Disposed">Đã xuất hủy</option>
+        </select>
+        <div className="md:col-span-4 flex items-center gap-4 text-xs">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={onlyInStock} onChange={(e) => setOnlyInStock(e.target.checked)} />
+            <span>Chỉ lô còn tồn</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={onlyNearOrExpired} onChange={(e) => setOnlyNearOrExpired(e.target.checked)} />
+            <span>Chỉ cận date / hết hạn</span>
+          </label>
+        </div>
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={data?.items ?? []}
+        rowKey={(i) => i.row.batchId}
+        loading={isLoading}
+        rowClassName={(i) =>
+          cn(
+            i.isExpired && i.row.status !== 'Disposed' && 'bg-rose-50/45',
+            !i.isExpired && i.isNearExpiry && 'bg-amber-50/45'
+          )
+        }
+      />
+    </div>
+  );
+}

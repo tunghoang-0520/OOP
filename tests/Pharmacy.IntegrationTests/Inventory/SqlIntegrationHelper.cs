@@ -70,8 +70,10 @@ internal static class SqlIntegrationHelper
     public static SqlConnectionFactory CreateConnectionFactory()
     {
         string root = FindRepositoryRoot();
-        string exampleConfig = Path.Combine(root, "src", "Pharmacy.WinForms", "appsettings.example.json");
-        PharmacyAppConfig config = AppConfigLoader.Load(exampleConfig);
+        string localConfig = Path.Combine(root, "src", "Pharmacy.WebApi", "appsettings.json");
+        string exampleConfig = Path.Combine(root, "src", "Pharmacy.WebApi", "appsettings.example.json");
+        string configPath = File.Exists(localConfig) ? localConfig : exampleConfig;
+        PharmacyAppConfig config = AppConfigLoader.Load(configPath);
         return new SqlConnectionFactory(config);
     }
 }

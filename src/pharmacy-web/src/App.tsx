@@ -1,0 +1,175 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'sonner';
+import { AuthProvider } from './context/AuthContext';
+import { AlertStreamProvider } from './context/AlertStreamContext';
+import { RoleRouteGuard } from './features/auth/RoleRouteGuard';
+import { LoginPage } from './features/auth/LoginPage';
+import { MainShellLayout } from './features/layout/MainShellLayout';
+import { DashboardPage } from './features/dashboard/DashboardPage';
+import { DrugCatalogPage } from './features/inventory/DrugCatalogPage';
+import { SupplierCatalogPage } from './features/inventory/SupplierCatalogPage';
+import { ImportReceiptPage } from './features/inventory/ImportReceiptPage';
+import { DrugBatchManagementPage } from './features/inventory/DrugBatchManagementPage';
+import { StockDisposalPage } from './features/inventory/StockDisposalPage';
+import { SupplierDebtPaymentPage } from './features/inventory/SupplierDebtPaymentPage';
+import { InventoryReportsPage } from './features/inventory/InventoryReportsPage';
+import { UserManagementPage } from './features/sales/UserManagementPage';
+import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
+import { PromotionCatalogPage } from './features/sales/PromotionCatalogPage';
+import { PrescriptionPage } from './features/sales/PrescriptionPage';
+import { PosCheckoutPage } from './features/sales/PosCheckoutPage';
+import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
+import { RevenueProfitReportPage } from './features/sales/RevenueProfitReportPage';
+import { ForecastAndClearancePage } from './features/sales/ForecastAndClearancePage';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <AlertStreamProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+
+              <Route
+                path="/"
+                element={
+                  <RoleRouteGuard>
+                    <MainShellLayout />
+                  </RoleRouteGuard>
+                }
+              >
+                <Route index element={<DashboardPage />} />
+
+                {/* 1. Quản trị hệ thống */}
+                <Route
+                  path="users"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin']}>
+                      <UserManagementPage />
+                    </RoleRouteGuard>
+                  }
+                />
+
+                {/* 2. Danh mục */}
+                <Route path="drugs" element={<DrugCatalogPage />} />
+                <Route
+                  path="suppliers"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <SupplierCatalogPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route path="customers" element={<CustomerCatalogPage />} />
+                <Route path="promotions" element={<PromotionCatalogPage />} />
+
+                {/* 3. Kho thuốc (TV1) */}
+                <Route
+                  path="imports"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <ImportReceiptPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route path="batches" element={<DrugBatchManagementPage />} />
+                <Route
+                  path="disposals"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <StockDisposalPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="debt-payments"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <SupplierDebtPaymentPage />
+                    </RoleRouteGuard>
+                  }
+                />
+
+                {/* 4. Bán thuốc (TV2) */}
+                <Route
+                  path="prescriptions"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <PrescriptionPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="pos"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <PosCheckoutPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="returns"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <ReturnExchangePage />
+                    </RoleRouteGuard>
+                  }
+                />
+
+                {/* 5. Báo cáo & Dự báo */}
+                <Route
+                  path="reports/revenue"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <RevenueProfitReportPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="reports/inventory"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <InventoryReportsPage initialTab="bc01" />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="reports/procurement"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <InventoryReportsPage initialTab="bc02" />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="reports/forecast"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <ForecastAndClearancePage />
+                    </RoleRouteGuard>
+                  }
+                />
+
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+          <Toaster position="top-right" richColors closeButton />
+        </AlertStreamProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

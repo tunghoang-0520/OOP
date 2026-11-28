@@ -46,8 +46,9 @@ flowchart LR
     SHELL --> QTB["Nhóm Quản trị & Báo cáo (F1.1, F1.5)<br/>• UserManagementForm<br/>• InventoryExpiryReportForm (BC01–02)<br/>• RevenueProfitReportForm (BC03–05 + Đối soát LSP)<br/>• ClinicalAdvisorAndForecastForm (Dự báo & Xả kho — 2 Tab)"]
 ```
 
-### 2.2. Ánh xạ 13 Form WinForms ↔ Nút BFD ↔ Mẫu thiết kế ↔ Loại Control (Slide 18–20)
-Toàn bộ 13 Form sử dụng thống nhất `UITheme` (`#0F766E`, `Segoe UI 9.5pt`), `UIFormatHelper` (`#,##0`, `dd/MM/yyyy`), `FormValidationHelper` (`ErrorProvider` lớp 1) và đủ các nhóm Control chuẩn Slide 19 (`Label`, `TextBox`, `ComboBox`/`ListBox`/`CheckedListBox`, `DataGridView`, `CheckBox`/`NumericUpDown`/`DateTimePicker`, `Button`, `StatusStrip`/Sidebar Menu, `MessageBox` xác nhận).
+### 2.2. Ánh xạ 17 Màn hình React Clinical Clarity + `Pharmacy.WebApi` ↔ Nút BFD ↔ Mẫu thiết kế (Slide 18–20)
+> **Cập nhật kiến trúc Presentation**: Tầng UI đã được chuyển đổi hoàn toàn sang **React 19 + TypeScript + Tailwind CSS** (`src/pharmacy-web`, bộ thiết kế *Stitch Clinical Clarity — PharmCare Pro*, 100% offline `@fontsource` + `lucide-react`) nối qua **ASP.NET Core Web API** (`src/Pharmacy.WebApi`, 15 Controllers + Cookie RBAC + SSE Realtime), giữ nguyên **0 dòng sửa đổi** trong `Shared`, `Inventory`, `Sales`, `Infrastructure`.
+Toàn bộ 17 màn hình sử dụng thống nhất Design System *Clinical Clarity* (`#00685F`, `#F8F9FF`, `Inter` / `Plus Jakarta Sans` / `JetBrains Mono`), format chuẩn (`#,##0 đ`, `dd/MM/yyyy`), và Validation 2 lớp (Client form + `DomainExceptionMiddleware`).
 
 | # | Tên Form WinForms | Mã BFD | Vai trò (60/40) | Mẫu giao diện | Bảng CSDL chính tác động |
 | :-: | :--- | :---: | :---: | :--- | :--- |

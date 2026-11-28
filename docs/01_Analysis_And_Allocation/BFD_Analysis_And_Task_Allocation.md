@@ -4,7 +4,7 @@
 > **Căn cứ đối chiếu**:
 > - Sơ đồ phân cấp chức năng chuẩn: [`BFD.pdf`](../Diagrams/BFD.pdf) · Nguồn sơ đồ: [`diagram.drawio`](../Diagrams/diagram.drawio)
 > - Bộ tiêu chí chấm điểm & Rubric mức A: [`Grading_Guide.pdf`](../Grading_Guide.pdf) · [`Evaluation_Form.pdf`](../Evaluation_Form.pdf)
-> - **Hiện trạng mã nguồn**: **`18`** bảng 3NF ([`01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql)), **`190`** dòng dữ liệu mẫu ([`02_SeedData_120Plus.sql`](../../Database/02_SeedData_120Plus.sql)), **`17`** Form WinForms (`2` Shell/Login + `15` Form nghiệp vụ gồm `5` Master-Detail — **đã hoàn thành 100% cả TV1 và TV2: 18/18 chức năng `BFD.pdf`**), **64/64 tests PASS** (`49` Unit `UT01–UT36` + `15` Integration `IT01–IT15`).
+> - **Hiện trạng mã nguồn**: **`18`** bảng 3NF ([`01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql)), **`190`** dòng dữ liệu mẫu ([`02_SeedData_120Plus.sql`](../../Database/02_SeedData_120Plus.sql)), **`17`** màn hình React Clinical Clarity + **`15`** WebApi Controllers (`2` Login/Shell + `15` Màn hình NV gồm `5` Master-Detail — **đã hoàn thành 100% cả TV1 và TV2: 18/18 chức năng `BFD.pdf`**), **69/69 tests PASS** (`49` Unit `UT01–UT36` + `15` Integration `IT01–IT15` + `5` WebApi Integration Tests).
 
 ---
 

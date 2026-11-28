@@ -1,0 +1,399 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Ban, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
+import {
+  formatDateTime,
+  formatVnd,
+  translateDocumentStatus,
+  type DocumentStatus,
+  type ReturnExchangeType,
+} from '../../lib/formatters';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { useAuth } from '../../context/AuthContext';
+import { useAlertStream } from '../../context/AlertStreamContext';
+
+interface EligibleInvoiceDto {
+  id: number;
+  invoiceCode: string;
+  documentDate: string;
+  customerId: number | null;
+  totalAmount: number;
+}
+
+interface ReturnableLineDto {
+  drugId: number;
+  batchId: number;
+  purchasedQuantity: number;
+  alreadyReturnedQuantity: number;
+  remainingReturnableQuantity: number;
+  historicalUnitPrice: number;
+}
+
+interface ReturnReceiptDto {
+  id: number;
+  returnDocumentCode: string;
+  originalInvoiceId: number;
+  customerId: number | null;
+  documentDate: string;
+  transactionType: ReturnExchangeType;
+  reason: string;
+  totalRefundAmount: number;
+  status: DocumentStatus;
+}
+
+interface DrugDto {
+  drugId: number;
+  drugCode: string;
+  drugName: string;
+  listPrice: number;
+  totalAvailableStock: number;
+}
+
+interface DraftReturnLine {
+  drugId: number;
+  batchId: number;
+  returnedQuantity: number;
+  historicalUnitPrice: number;
+  restockToInventory: boolean;
+}
+
+export function ReturnExchangePage() {
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole('Admin');
+  const { refreshNow } = useAlertStream();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+
+  const [returnCode, setReturnCode] = useState(`PDT-${Date.now().toString().slice(-6)}`);
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<number>(0);
+  const [transactionType, setTransactionType] = useState<ReturnExchangeType>('Return');
+  const [reason, setReason] = useState('Khách đổi/trả trong hạn 7 ngày');
+  const [notes] = useState('');
+  const [draftLines, setDraftLines] = useState<DraftReturnLine[]>([]);
+  const [replacementDrugId, setReplacementDrugId] = useState<number>(0);
+  const [replacementQty, setReplacementQty] = useState<number>(1);
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: eligibleInvoices = [] } = useQuery({
+    queryKey: ['returns-eligible-invoices'],
+    queryFn: () => apiGet<EligibleInvoiceDto[]>('/api/returns/eligible-invoices'),
+  });
+
+  const { data: returnableLines = [] } = useQuery({
+    queryKey: ['returns-lines', selectedInvoiceId],
+    enabled: selectedInvoiceId > 0,
+    queryFn: () => apiGet<ReturnableLineDto[]>(`/api/returns/invoices/${selectedInvoiceId}/returnable-lines`),
+  });
+
+  const { data: history = [], isLoading } = useQuery({
+    queryKey: ['returns-history'],
+    queryFn: () => apiGet<ReturnReceiptDto[]>('/api/returns'),
+  });
+
+  const { data: drugs = [] } = useQuery({
+    queryKey: ['returns-drugs'],
+    queryFn: () => apiGet<DrugDto[]>('/api/catalog/drugs'),
+  });
+
+  const drugMap = useMemo(() => new Map(drugs.map((d) => [d.drugId, d])), [drugs]);
+  const selectedInvoice = eligibleInvoices.find((i) => i.id === selectedInvoiceId);
+
+  const totalRefund = useMemo(
+    () => draftLines.reduce((sum, l) => sum + l.returnedQuantity * l.historicalUnitPrice, 0),
+    [draftLines]
+  );
+
+  const replacementDrug = drugMap.get(replacementDrugId);
+  const exchangeDiff = replacementDrug ? replacementDrug.listPrice * replacementQty - totalRefund : 0;
+
+  const submitMutation = useMutation({
+    mutationFn: async (openPosAfter: boolean) => {
+      if (!returnCode.trim()) throw new Error('Mã phiếu đổi trả không được để trống.');
+      if (!selectedInvoiceId) throw new Error('Vui lòng chọn hóa đơn gốc hợp lệ (≤ 7 ngày).');
+      if (!reason.trim()) throw new Error('Lý do đổi trả không được để trống.');
+      if (draftLines.length === 0) throw new Error('Vui lòng chọn ít nhất 1 dòng thuốc cần trả.');
+
+      const result = await apiPost<{ returnDocument: ReturnReceiptDto }>('/api/returns', {
+        returnDocumentCode: returnCode.trim(),
+        originalInvoiceId: selectedInvoiceId,
+        transactionType,
+        reason: reason.trim(),
+        items: draftLines.map((l) => ({
+          drugId: l.drugId,
+          batchId: l.batchId,
+          returnedQuantity: l.returnedQuantity,
+          restockToInventory: l.restockToInventory,
+        })),
+        notes: notes.trim() || null,
+      });
+
+      return { result, openPosAfter };
+    },
+    onSuccess: ({ result, openPosAfter }) => {
+      toast.success(`Hoàn tất phiếu đổi trả ${result.returnDocument.returnDocumentCode}!`);
+      qc.invalidateQueries({ queryKey: ['returns-history'] });
+      qc.invalidateQueries({ queryKey: ['returns-lines'] });
+      qc.invalidateQueries({ queryKey: ['batches'] });
+      refreshNow();
+
+      if (openPosAfter && transactionType === 'Exchange') {
+        navigate('/pos', {
+          state: {
+            exchangeCustomerId: selectedInvoice?.customerId ?? null,
+            exchangeNote: `Đổi thuốc từ phiếu ${result.returnDocument.returnDocumentCode}`,
+            replacementDrugId: replacementDrugId > 0 ? replacementDrugId : null,
+            replacementQuantity: replacementQty,
+          },
+        });
+      } else {
+        setReturnCode(`PDT-${Date.now().toString().slice(-6)}`);
+        setDraftLines([]);
+      }
+    },
+    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi lập phiếu đổi trả.'),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: number) => {
+      const r = window.prompt('Nhập lý do hủy phiếu đổi trả (Admin ≤ 24h):');
+      if (!r || !r.trim()) return Promise.reject(new Error('CANCELLED_PROMPT'));
+      return apiPost(`/api/returns/${id}/cancel`, { reason: r.trim() });
+    },
+    onSuccess: () => {
+      toast.success('Đã hủy phiếu đổi trả và trừ ngược tồn kho lô.');
+      qc.invalidateQueries({ queryKey: ['returns-history'] });
+      refreshNow();
+    },
+    onError: (e) => {
+      if (e instanceof Error && e.message === 'CANCELLED_PROMPT') return;
+      toast.error(e instanceof ApiError ? e.message : 'Không thể hủy phiếu đổi trả.');
+    },
+  });
+
+  const columns: DataTableColumn<ReturnReceiptDto>[] = [
+    { key: 'code', header: 'Mã Phiếu', render: (r) => <span className="font-mono-data font-bold text-primary">{r.returnDocumentCode}</span> },
+    {
+      key: 'type',
+      header: 'Loại',
+      render: (r) => <StatusBadge label={r.transactionType === 'Exchange' ? 'Đổi thuốc' : 'Trả hàng'} tone={r.transactionType === 'Exchange' ? 'mint' : 'warning'} />,
+    },
+    { key: 'date', header: 'Ngày lập', render: (r) => <span className="font-mono-data text-xs">{formatDateTime(r.documentDate)}</span> },
+    { key: 'refund', header: 'Tiền hoàn', align: 'right', render: (r) => <span className="font-mono-data font-bold text-error">{formatVnd(r.totalRefundAmount)}</span> },
+    {
+      key: 'status',
+      header: 'Trạng thái',
+      render: (r) => <StatusBadge label={translateDocumentStatus(r.status)} tone={r.status === 'Completed' ? 'safe' : 'danger'} />,
+    },
+    {
+      key: 'actions',
+      header: 'Thao tác',
+      align: 'center',
+      render: (r) =>
+        isAdmin && r.status === 'Completed' ? (
+          <button type="button" onClick={() => cancelMutation.mutate(r.id)} className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-50 text-error text-xs font-semibold cursor-pointer">
+            <Ban className="w-3.5 h-3.5" /> Hủy
+          </button>
+        ) : (
+          <span className="text-xs text-outline">—</span>
+        ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Đổi trả Thuốc [Master-Detail #5]</h2>
+        <p className="text-xs text-outline">Đổi trả hóa đơn Completed trong 7 ngày (BR15), hoàn kho lô FEFO sang TV1 &amp; chuyển nhanh POS đổi thuốc (BFD 4.3)</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-6 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-surface-container pb-3">
+            <div className="flex items-center gap-2">
+              <RotateCcw className="w-4 h-4 text-primary" />
+              <h3 className="font-headline text-sm font-bold">Lập phiếu Đổi / Trả hàng</h3>
+            </div>
+            <span className="font-mono-data text-sm font-bold text-error">Hoàn: {formatVnd(totalRefund)}</span>
+          </div>
+
+          <FormErrorBanner message={error} />
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Mã phiếu *</label>
+              <input type="text" value={returnCode} onChange={(e) => setReturnCode(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Hình thức</label>
+              <select value={transactionType} onChange={(e) => setTransactionType(e.target.value as ReturnExchangeType)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest">
+                <option value="Return">Trả hàng hoàn tiền</option>
+                <option value="Exchange">Đổi sang thuốc khác</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Hóa đơn gốc hợp lệ (≤ 7 ngày) *</label>
+            <select
+              value={selectedInvoiceId}
+              onChange={(e) => {
+                setSelectedInvoiceId(Number(e.target.value));
+                setDraftLines([]);
+              }}
+              className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
+            >
+              <option value={0}>-- Chọn hóa đơn gốc --</option>
+              {eligibleInvoices.map((inv) => (
+                <option key={inv.id} value={inv.id}>
+                  {inv.invoiceCode} ({formatDateTime(inv.documentDate)}) — {formatVnd(inv.totalAmount)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {returnableLines.length > 0 && (
+            <div className="border border-border-hairline rounded-lg overflow-hidden">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-surface-low text-outline text-[10px] uppercase">
+                    <th className="py-2 px-2.5">Thuốc / Lô</th>
+                    <th className="py-2 px-2.5 text-right">Còn được trả</th>
+                    <th className="py-2 px-2.5 text-right">SL Trả</th>
+                    <th className="py-2 px-2.5 text-center">Hoàn kho</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-surface-container">
+                  {returnableLines.map((line) => {
+                    const existing = draftLines.find((d) => d.drugId === line.drugId && d.batchId === line.batchId);
+                    return (
+                      <tr key={`${line.drugId}-${line.batchId}`}>
+                        <td className="py-2 px-2.5">
+                          <div className="font-semibold">{drugMap.get(line.drugId)?.drugName || `Thuốc #${line.drugId}`}</div>
+                          <div className="font-mono-data text-[10px] text-outline">Lô #{line.batchId} • {formatVnd(line.historicalUnitPrice)}</div>
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono-data font-bold">{line.remainingReturnableQuantity}</td>
+                        <td className="py-2 px-2.5 text-right">
+                          <input
+                            type="number"
+                            min={0}
+                            max={line.remainingReturnableQuantity}
+                            value={existing?.returnedQuantity ?? 0}
+                            onChange={(e) => {
+                              const qty = Math.min(line.remainingReturnableQuantity, Math.max(0, Number(e.target.value)));
+                              setDraftLines((prev) => {
+                                const rest = prev.filter((x) => !(x.drugId === line.drugId && x.batchId === line.batchId));
+                                if (qty <= 0) return rest;
+                                return [
+                                  ...rest,
+                                  {
+                                    drugId: line.drugId,
+                                    batchId: line.batchId,
+                                    returnedQuantity: qty,
+                                    historicalUnitPrice: line.historicalUnitPrice,
+                                    restockToInventory: existing?.restockToInventory ?? true,
+                                  },
+                                ];
+                              });
+                            }}
+                            className="w-16 h-7 px-1.5 text-right rounded border border-input-border font-mono-data"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5 text-center">
+                          <input
+                            type="checkbox"
+                            checked={existing?.restockToInventory ?? true}
+                            disabled={!existing}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setDraftLines((prev) =>
+                                prev.map((x) =>
+                                  x.drugId === line.drugId && x.batchId === line.batchId
+                                    ? { ...x, restockToInventory: checked }
+                                    : x
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {transactionType === 'Exchange' && (
+            <div className="p-3 rounded-xl bg-surface-low border border-border-hairline space-y-2">
+              <div className="text-[11px] font-bold text-primary uppercase">Xem trước chênh lệch đổi thuốc</div>
+              <div className="grid grid-cols-12 gap-2">
+                <select
+                  value={replacementDrugId}
+                  onChange={(e) => setReplacementDrugId(Number(e.target.value))}
+                  className="col-span-8 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs"
+                >
+                  <option value={0}>-- Chọn thuốc đổi thay thế --</option>
+                  {drugs.map((d) => (
+                    <option key={d.drugId} value={d.drugId}>
+                      {d.drugName} ({formatVnd(d.listPrice)})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  value={replacementQty}
+                  onChange={(e) => setReplacementQty(Math.max(1, Number(e.target.value)))}
+                  className="col-span-4 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
+                />
+              </div>
+              {replacementDrug && (
+                <div className="text-xs font-semibold">
+                  {exchangeDiff >= 0
+                    ? `Khách cần bù thêm tại POS: ${formatVnd(exchangeDiff)}`
+                    : `Hoàn lại thêm cho khách: ${formatVnd(-exchangeDiff)}`}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Lý do đổi trả *</label>
+            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={submitMutation.isPending}
+              onClick={() => submitMutation.mutate(false)}
+              className="flex-1 h-9 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer"
+            >
+              Hoàn tất Đổi trả (ACID)
+            </button>
+            {transactionType === 'Exchange' && (
+              <button
+                type="button"
+                disabled={submitMutation.isPending}
+                onClick={() => submitMutation.mutate(true)}
+                className="inline-flex items-center gap-1 h-9 px-3.5 rounded-md bg-secondary-container text-on-secondary-fixed text-xs font-bold cursor-pointer"
+              >
+                <span>Hoàn tất &amp; Mở POS</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="lg:col-span-6">
+          <DataTable columns={columns} data={history} rowKey={(r) => r.id} loading={isLoading} />
+        </div>
+      </div>
+    </div>
+  );
+}

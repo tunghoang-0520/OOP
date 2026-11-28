@@ -41,20 +41,20 @@
 
 ### Probe 3: OOP, SOLID, DIP & Đóng gói Bất biến (`Δ`)
 - **Phá bất biến**: Nếu đổi `DrugBatch.QuantityOnHand` (`TV1`) hoặc `Invoice.Items` (`TV2`) thành `public set` / `List<T>`, code ngoài có thể gán `QuantityOnHand = -5` hoặc `invoice.Items.Add(...)` vượt qua `BR01`/`BR03`/`BR08`. Nhờ `private set` + `IReadOnlyList<T>` + validate tại Constructor/Method, mọi bất biến luôn được bảo toàn.
-- **Đổi SQL Server → SQLite/InMemory hoặc WinForms → Console**: **0 dòng sửa** trong `Pharmacy.Shared`, `Pharmacy.Inventory` và `Pharmacy.Sales` (kiểm `using`: không có `SqlClient` hay `WinForms`). Chỉ viết implementation mới trong `Pharmacy.Infrastructure` (hoặc Console app mới) và đổi đăng ký tại [`CompositionRoot.cs`](../../src/Pharmacy.WinForms/CompositionRoot.cs).
+- **Đổi SQL Server → SQLite/InMemory hoặc đổi giao diện UI (WinForms → React Web)**: **0 dòng sửa** trong `Pharmacy.Shared`, `Pharmacy.Inventory` và `Pharmacy.Sales` (kiểm `using`: không có `SqlClient`, `WinForms`, hay `AspNetCore`). Chỉ viết implementation mới trong `Pharmacy.Infrastructure` hoặc `Pharmacy.WebApi` + `pharmacy-web` và đổi đăng ký tại [`PharmacyComposition.cs`](../../src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs).
 - **Xóa cha xuyên phân hệ**: Toàn bộ FK dùng `ON DELETE NO ACTION`, nghiệp vụ dùng khóa mềm `IsActive = 0`.
 
 ### Probe 4: Live OCP Extension (Tắt AI / Ngắt mạng — ≤ 3 phút, 0 sửa code cũ)
 
 - **Bài tập TV1 (`Factory Method` — Thêm `CsvReportExporter`)**:
   1. Tạo `src/Pharmacy.Infrastructure/Exporters/CsvReportExporter.cs` cài đặt `IReportExporter` (`FormatCode => "CSV"`, `DisplayName => "CSV UTF-8 (.csv)"`, `FileExtension => ".csv"`).
-  2. Thêm đúng **1 dòng** `new CsvReportExporter()` vào `ReportExporterFactory` trong [`CompositionRoot.cs`](../../src/Pharmacy.WinForms/CompositionRoot.cs#L88-L92).
-  3. Build & mở `InventoryExpiryReportForm` (hoặc `RevenueProfitReportForm`) → ComboBox tự nhận định dạng `CSV` không cần sửa Form/Service.
+  2. Thêm đúng **1 dòng** `new CsvReportExporter()` vào `ReportExporterFactory` trong [`PharmacyComposition.cs`](../../src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs).
+  3. Build & mở trang Báo cáo Kho (`InventoryReportsPage`) hoặc Doanh thu (`RevenueProfitReportPage`) → Dropdown định dạng tự nạp `CSV` qua `GET /api/reports/export-formats` không cần sửa React/Service.
 
 - **Bài tập TV2 (`Strategy` — Thêm `HolidayDiscountStrategy`)**:
   1. Tạo `src/Pharmacy.Sales/Patterns/HolidayDiscountStrategy.cs` cài đặt `IDiscountStrategy` (`Code => "HOLIDAY_15"`, `DisplayName => "Giảm 15% ngày lễ (đơn ≥ 500k)"`, tính giảm `15%` bằng `decimal` với `MidpointRounding.AwayFromZero`).
-  2. Thêm đúng **1 dòng** `new HolidayDiscountStrategy()` vào `DiscountStrategyResolver` trong [`CompositionRoot.cs`](../../src/Pharmacy.WinForms/CompositionRoot.cs#L95-L101).
-  3. Build & mở `PosCheckoutForm` → ComboBox chiến lược tự nạp `HOLIDAY_15` và `SalesService.PreviewDiscount` tính đúng ngay lập tức.
+  2. Thêm đúng **1 dòng** `new HolidayDiscountStrategy()` vào `DiscountStrategyResolver` trong [`PharmacyComposition.cs`](../../src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs).
+  3. Build & mở `PosCheckoutPage` → Dropdown chiến lược tự nạp `HOLIDAY_15` qua `GET /api/sales/discount-strategies` và `SalesService.PreviewDiscount` tính đúng ngay lập tức.
 
 ### Probe 5: Live Fault-Injection & Debugger (`64/64 PASS`)
 - Chạy `dotnet test PharmacyManagement.sln --configuration Release` xác nhận **64/64 PASS** (`49` Unit Headless + `15` Integration).
