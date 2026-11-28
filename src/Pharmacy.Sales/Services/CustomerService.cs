@@ -36,18 +36,6 @@ public sealed class CustomerService
         return _customerRepo.GetById(customerId);
     }
 
-    public Customer? GetByPhone(string phoneNumber)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-
-        if (string.IsNullOrWhiteSpace(phoneNumber))
-        {
-            throw new ValidationDomainException("Số điện thoại cần tra cứu không được để trống.");
-        }
-
-        return _customerRepo.GetByPhone(phoneNumber.Trim());
-    }
-
     public IReadOnlyList<Customer> Search(
         string? keyword = null,
         CustomerTier? memberTier = null,
@@ -130,15 +118,5 @@ public sealed class CustomerService
 
         _customerRepo.Update(customer);
         return customer;
-    }
-
-    public void EnsureNoAllergyConflict(int customerId, string activeIngredient)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-
-        Customer customer = _customerRepo.GetById(customerId)
-            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
-
-        customer.EnsureNoAllergyConflict(activeIngredient);
     }
 }

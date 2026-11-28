@@ -83,19 +83,6 @@ public sealed class AuthUserService
         return _userRepo.Search(keyword, role, isActive);
     }
 
-    public User GetUserById(int userId)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-
-        if (userId <= 0)
-        {
-            throw new ValidationDomainException("Mã người dùng phải lớn hơn 0.");
-        }
-
-        return _userRepo.GetById(userId)
-            ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
-    }
-
     public User CreateUser(
         string userCode,
         string username,

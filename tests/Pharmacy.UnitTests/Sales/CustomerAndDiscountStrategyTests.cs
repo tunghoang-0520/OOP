@@ -6,7 +6,7 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.UnitTests.Sales;
 
 /// <summary>
-/// Bộ Unit Tests AAA cho KhachHang (UT17: BR07 dị ứng &amp; BR10 biên thăng hạng 99→100)
+/// Bộ Unit Tests AAA cho Customer (UT17: BR07 dị ứng &amp; BR10 biên thăng hạng 99→100)
 /// và GoF Strategy IDiscountStrategy + DiscountStrategyResolver (UT18: độ chính xác decimal &amp; biên 999,999 vs 1,000,000).
 /// </summary>
 public sealed class CustomerAndDiscountStrategyTests

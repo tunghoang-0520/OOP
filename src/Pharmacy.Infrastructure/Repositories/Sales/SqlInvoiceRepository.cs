@@ -9,7 +9,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Sales;
 
 /// <summary>
-/// Repository ADO.NET thuần (100% SqlParameter, 0 N+1 query) cho Hóa đơn &amp; Chi tiết hóa đơn.
+/// Repository ADO.NET thuần (100% SqlParameter, 0 N+1 query) cho Invoice &amp; InvoiceItem.
 /// Tham gia chung SqlUnitOfWork ACID Transaction với phân hệ Kho (TV1) khi bán và hủy hóa đơn.
 /// </summary>
 public sealed class SqlInvoiceRepository : IInvoiceRepository
@@ -27,17 +27,17 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT HoaDonId, MaHoaDon, NgayLap, KhachHangId, DonThuocId, NguoiLapId,
-                       PhuongThucThanhToan, MaChienLuocGiamGia, TamTinh, TienGiamGia, TongThanhToan,
-                       DiemTichLuyCong, TrangThai, LyDoHuy, NguoiHuyId, NgayHuy, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.HoaDon
-                WHERE HoaDonId = @HoaDonId;
+                SELECT InvoiceId, InvoiceCode, DocumentDate, CustomerId, PrescriptionId, CreatedByUserId,
+                       PaymentMethod, DiscountStrategyCode, Subtotal, DiscountAmount, TotalAmount,
+                       EarnedPoints, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt
+                FROM dbo.Invoice
+                WHERE InvoiceId = @InvoiceId;
                 """;
 
             Invoice? invoice;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@HoaDonId", SqlDbType.Int, invoiceId);
+                SqlRepositoryHelper.AddParam(cmd, "@InvoiceId", SqlDbType.Int, invoiceId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -57,17 +57,17 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT HoaDonId, MaHoaDon, NgayLap, KhachHangId, DonThuocId, NguoiLapId,
-                       PhuongThucThanhToan, MaChienLuocGiamGia, TamTinh, TienGiamGia, TongThanhToan,
-                       DiemTichLuyCong, TrangThai, LyDoHuy, NguoiHuyId, NgayHuy, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.HoaDon
-                WHERE MaHoaDon = @MaHoaDon;
+                SELECT InvoiceId, InvoiceCode, DocumentDate, CustomerId, PrescriptionId, CreatedByUserId,
+                       PaymentMethod, DiscountStrategyCode, Subtotal, DiscountAmount, TotalAmount,
+                       EarnedPoints, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt
+                FROM dbo.Invoice
+                WHERE InvoiceCode = @InvoiceCode;
                 """;
 
             Invoice? invoice;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaHoaDon", SqlDbType.NVarChar, invoiceCode.Trim());
+                SqlRepositoryHelper.AddParam(cmd, "@InvoiceCode", SqlDbType.NVarChar, invoiceCode.Trim());
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -95,25 +95,25 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT hd.HoaDonId, hd.MaHoaDon, hd.NgayLap, hd.KhachHangId, hd.DonThuocId, hd.NguoiLapId,
-                       hd.PhuongThucThanhToan, hd.MaChienLuocGiamGia, hd.TamTinh, hd.TienGiamGia, hd.TongThanhToan,
-                       hd.DiemTichLuyCong, hd.TrangThai, hd.LyDoHuy, hd.NguoiHuyId, hd.NgayHuy, hd.GhiChu,
-                       hd.CreatedAt, hd.UpdatedAt
-                FROM dbo.HoaDon hd
-                LEFT JOIN dbo.KhachHang kh ON kh.KhachHangId = hd.KhachHangId
-                WHERE (@FromDate IS NULL OR hd.NgayLap >= @FromDate)
-                  AND (@ToDateExclusive IS NULL OR hd.NgayLap < @ToDateExclusive)
-                  AND (@KhachHangId IS NULL OR hd.KhachHangId = @KhachHangId)
-                  AND (@NguoiLapId IS NULL OR hd.NguoiLapId = @NguoiLapId)
-                  AND (@TrangThai IS NULL OR hd.TrangThai = @TrangThai)
+                SELECT inv.InvoiceId, inv.InvoiceCode, inv.DocumentDate, inv.CustomerId, inv.PrescriptionId, inv.CreatedByUserId,
+                       inv.PaymentMethod, inv.DiscountStrategyCode, inv.Subtotal, inv.DiscountAmount, inv.TotalAmount,
+                       inv.EarnedPoints, inv.Status, inv.CancelReason, inv.CancelledByUserId, inv.CancelledAt, inv.Notes,
+                       inv.CreatedAt, inv.UpdatedAt
+                FROM dbo.Invoice inv
+                LEFT JOIN dbo.Customer c ON c.CustomerId = inv.CustomerId
+                WHERE (@FromDate IS NULL OR inv.DocumentDate >= @FromDate)
+                  AND (@ToDateExclusive IS NULL OR inv.DocumentDate < @ToDateExclusive)
+                  AND (@CustomerId IS NULL OR inv.CustomerId = @CustomerId)
+                  AND (@CreatedByUserId IS NULL OR inv.CreatedByUserId = @CreatedByUserId)
+                  AND (@Status IS NULL OR inv.Status = @Status)
                   AND (@IsPrescriptionSale IS NULL
-                       OR (@IsPrescriptionSale = 1 AND hd.DonThuocId IS NOT NULL)
-                       OR (@IsPrescriptionSale = 0 AND hd.DonThuocId IS NULL))
+                       OR (@IsPrescriptionSale = 1 AND inv.PrescriptionId IS NOT NULL)
+                       OR (@IsPrescriptionSale = 0 AND inv.PrescriptionId IS NULL))
                   AND (@Keyword IS NULL
-                       OR hd.MaHoaDon LIKE @KeywordPattern
-                       OR ISNULL(kh.HoTen, N'') LIKE @KeywordPattern
-                       OR ISNULL(kh.SoDienThoai, N'') LIKE @KeywordPattern)
-                ORDER BY hd.NgayLap DESC, hd.HoaDonId DESC;
+                       OR inv.InvoiceCode LIKE @KeywordPattern
+                       OR ISNULL(c.FullName, N'') LIKE @KeywordPattern
+                       OR ISNULL(c.PhoneNumber, N'') LIKE @KeywordPattern)
+                ORDER BY inv.DocumentDate DESC, inv.InvoiceId DESC;
                 """;
 
             var invoicesById = new Dictionary<int, Invoice>();
@@ -137,24 +137,24 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
             }
 
             const string linesSql = """
-                SELECT ct.ChiTietHoaDonId, ct.HoaDonId, ct.ThuocId, ct.LoThuocId,
-                       ct.SoLuong, ct.DonGiaBanLichSu, ct.DonGiaVonLichSu
-                FROM dbo.ChiTietHoaDon ct
-                INNER JOIN dbo.HoaDon hd ON hd.HoaDonId = ct.HoaDonId
-                LEFT JOIN dbo.KhachHang kh ON kh.KhachHangId = hd.KhachHangId
-                WHERE (@FromDate IS NULL OR hd.NgayLap >= @FromDate)
-                  AND (@ToDateExclusive IS NULL OR hd.NgayLap < @ToDateExclusive)
-                  AND (@KhachHangId IS NULL OR hd.KhachHangId = @KhachHangId)
-                  AND (@NguoiLapId IS NULL OR hd.NguoiLapId = @NguoiLapId)
-                  AND (@TrangThai IS NULL OR hd.TrangThai = @TrangThai)
+                SELECT item.InvoiceItemId, item.InvoiceId, item.DrugId, item.DrugBatchId,
+                       item.Quantity, item.HistoricalUnitPrice, item.HistoricalCostPrice
+                FROM dbo.InvoiceItem item
+                INNER JOIN dbo.Invoice inv ON inv.InvoiceId = item.InvoiceId
+                LEFT JOIN dbo.Customer c ON c.CustomerId = inv.CustomerId
+                WHERE (@FromDate IS NULL OR inv.DocumentDate >= @FromDate)
+                  AND (@ToDateExclusive IS NULL OR inv.DocumentDate < @ToDateExclusive)
+                  AND (@CustomerId IS NULL OR inv.CustomerId = @CustomerId)
+                  AND (@CreatedByUserId IS NULL OR inv.CreatedByUserId = @CreatedByUserId)
+                  AND (@Status IS NULL OR inv.Status = @Status)
                   AND (@IsPrescriptionSale IS NULL
-                       OR (@IsPrescriptionSale = 1 AND hd.DonThuocId IS NOT NULL)
-                       OR (@IsPrescriptionSale = 0 AND hd.DonThuocId IS NULL))
+                       OR (@IsPrescriptionSale = 1 AND inv.PrescriptionId IS NOT NULL)
+                       OR (@IsPrescriptionSale = 0 AND inv.PrescriptionId IS NULL))
                   AND (@Keyword IS NULL
-                       OR hd.MaHoaDon LIKE @KeywordPattern
-                       OR ISNULL(kh.HoTen, N'') LIKE @KeywordPattern
-                       OR ISNULL(kh.SoDienThoai, N'') LIKE @KeywordPattern)
-                ORDER BY ct.ChiTietHoaDonId ASC;
+                       OR inv.InvoiceCode LIKE @KeywordPattern
+                       OR ISNULL(c.FullName, N'') LIKE @KeywordPattern
+                       OR ISNULL(c.PhoneNumber, N'') LIKE @KeywordPattern)
+                ORDER BY item.InvoiceItemId ASC;
                 """;
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
@@ -182,36 +182,36 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                INSERT INTO dbo.HoaDon
-                    (MaHoaDon, NgayLap, KhachHangId, DonThuocId, NguoiLapId, PhuongThucThanhToan,
-                     MaChienLuocGiamGia, TamTinh, TienGiamGia, TongThanhToan, DiemTichLuyCong,
-                     TrangThai, LyDoHuy, NguoiHuyId, NgayHuy, GhiChu, CreatedAt, UpdatedAt)
+                INSERT INTO dbo.Invoice
+                    (InvoiceCode, DocumentDate, CustomerId, PrescriptionId, CreatedByUserId, PaymentMethod,
+                     DiscountStrategyCode, Subtotal, DiscountAmount, TotalAmount, EarnedPoints,
+                     Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt)
                 VALUES
-                    (@MaHoaDon, @NgayLap, @KhachHangId, @DonThuocId, @NguoiLapId, @PhuongThucThanhToan,
-                     @MaChienLuocGiamGia, @TamTinh, @TienGiamGia, @TongThanhToan, @DiemTichLuyCong,
-                     @TrangThai, @LyDoHuy, @NguoiHuyId, @NgayHuy, @GhiChu, @CreatedAt, @UpdatedAt);
+                    (@InvoiceCode, @DocumentDate, @CustomerId, @PrescriptionId, @CreatedByUserId, @PaymentMethod,
+                     @DiscountStrategyCode, @Subtotal, @DiscountAmount, @TotalAmount, @EarnedPoints,
+                     @Status, @CancelReason, @CancelledByUserId, @CancelledAt, @Notes, @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaHoaDon", SqlDbType.NVarChar, invoice.InvoiceCode);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, invoice.DocumentDate);
-                SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, invoice.CustomerId);
-                SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, invoice.PrescriptionId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, invoice.CreatedByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@PhuongThucThanhToan", SqlDbType.TinyInt, (byte)invoice.PaymentMethod);
-                SqlRepositoryHelper.AddParam(cmd, "@MaChienLuocGiamGia", SqlDbType.NVarChar, invoice.DiscountStrategyCode);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TamTinh", invoice.Subtotal);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TienGiamGia", invoice.DiscountAmount);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongThanhToan", invoice.TotalAmount);
-                SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuyCong", SqlDbType.Int, invoice.EarnedPoints);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)invoice.Status);
-                SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, invoice.CancelReason);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiHuyId", SqlDbType.Int, invoice.CancelledByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayHuy", SqlDbType.DateTime2, invoice.CancelledAt);
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, invoice.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@InvoiceCode", SqlDbType.NVarChar, invoice.InvoiceCode);
+                SqlRepositoryHelper.AddParam(cmd, "@DocumentDate", SqlDbType.DateTime2, invoice.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, invoice.CustomerId);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescriptionId", SqlDbType.Int, invoice.PrescriptionId);
+                SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, invoice.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@PaymentMethod", SqlDbType.TinyInt, (byte)invoice.PaymentMethod);
+                SqlRepositoryHelper.AddParam(cmd, "@DiscountStrategyCode", SqlDbType.NVarChar, invoice.DiscountStrategyCode);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@Subtotal", invoice.Subtotal);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@DiscountAmount", invoice.DiscountAmount);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalAmount", invoice.TotalAmount);
+                SqlRepositoryHelper.AddParam(cmd, "@EarnedPoints", SqlDbType.Int, invoice.EarnedPoints);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)invoice.Status);
+                SqlRepositoryHelper.AddParam(cmd, "@CancelReason", SqlDbType.NVarChar, invoice.CancelReason);
+                SqlRepositoryHelper.AddParam(cmd, "@CancelledByUserId", SqlDbType.Int, invoice.CancelledByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@CancelledAt", SqlDbType.DateTime2, invoice.CancelledAt);
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, invoice.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, invoice.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, invoice.UpdatedAt);
 
@@ -221,10 +221,10 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
             invoice.SetId(newId);
 
             const string lineSql = """
-                INSERT INTO dbo.ChiTietHoaDon
-                    (HoaDonId, ThuocId, LoThuocId, SoLuong, DonGiaBanLichSu, DonGiaVonLichSu)
+                INSERT INTO dbo.InvoiceItem
+                    (InvoiceId, DrugId, DrugBatchId, Quantity, HistoricalUnitPrice, HistoricalCostPrice)
                 VALUES
-                    (@HoaDonId, @ThuocId, @LoThuocId, @SoLuong, @DonGiaBanLichSu, @DonGiaVonLichSu);
+                    (@InvoiceId, @DrugId, @DrugBatchId, @Quantity, @HistoricalUnitPrice, @HistoricalCostPrice);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
@@ -233,12 +233,12 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
                 line.AttachToInvoice(newId);
 
                 using var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, lineSql, _connectionFactory.CommandTimeoutSeconds);
-                SqlRepositoryHelper.AddParam(lineCmd, "@HoaDonId", SqlDbType.Int, newId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@ThuocId", SqlDbType.Int, line.DrugId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@LoThuocId", SqlDbType.Int, line.BatchId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@SoLuong", SqlDbType.Int, line.Quantity);
-                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@DonGiaBanLichSu", line.HistoricalUnitPrice);
-                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@DonGiaVonLichSu", line.HistoricalCostPrice);
+                SqlRepositoryHelper.AddParam(lineCmd, "@InvoiceId", SqlDbType.Int, newId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@DrugId", SqlDbType.Int, line.DrugId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@DrugBatchId", SqlDbType.Int, line.BatchId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@Quantity", SqlDbType.Int, line.Quantity);
+                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@HistoricalUnitPrice", line.HistoricalUnitPrice);
+                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@HistoricalCostPrice", line.HistoricalCostPrice);
 
                 int lineId = Convert.ToInt32(lineCmd.ExecuteScalar());
                 if (line.Id == 0)
@@ -258,23 +258,23 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.HoaDon
-                SET TrangThai = @TrangThai,
-                    LyDoHuy = @LyDoHuy,
-                    NguoiHuyId = @NguoiHuyId,
-                    NgayHuy = @NgayHuy,
-                    GhiChu = @GhiChu,
+                UPDATE dbo.Invoice
+                SET Status = @Status,
+                    CancelReason = @CancelReason,
+                    CancelledByUserId = @CancelledByUserId,
+                    CancelledAt = @CancelledAt,
+                    Notes = @Notes,
                     UpdatedAt = @UpdatedAt
-                WHERE HoaDonId = @HoaDonId;
+                WHERE InvoiceId = @InvoiceId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@HoaDonId", SqlDbType.Int, invoice.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)invoice.Status);
-            SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, invoice.CancelReason);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiHuyId", SqlDbType.Int, invoice.CancelledByUserId);
-            SqlRepositoryHelper.AddParam(cmd, "@NgayHuy", SqlDbType.DateTime2, invoice.CancelledAt);
-            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, invoice.Notes);
+            SqlRepositoryHelper.AddParam(cmd, "@InvoiceId", SqlDbType.Int, invoice.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)invoice.Status);
+            SqlRepositoryHelper.AddParam(cmd, "@CancelReason", SqlDbType.NVarChar, invoice.CancelReason);
+            SqlRepositoryHelper.AddParam(cmd, "@CancelledByUserId", SqlDbType.Int, invoice.CancelledByUserId);
+            SqlRepositoryHelper.AddParam(cmd, "@CancelledAt", SqlDbType.DateTime2, invoice.CancelledAt);
+            SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, invoice.Notes);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, invoice.UpdatedAt ?? DateTime.Now);
 
             cmd.ExecuteNonQuery();
@@ -284,14 +284,14 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
     private void LoadLinesForSingle(SqlConnection conn, SqlTransaction? tx, Invoice invoice)
     {
         const string linesSql = """
-            SELECT ChiTietHoaDonId, HoaDonId, ThuocId, LoThuocId, SoLuong, DonGiaBanLichSu, DonGiaVonLichSu
-            FROM dbo.ChiTietHoaDon
-            WHERE HoaDonId = @HoaDonId
-            ORDER BY ChiTietHoaDonId ASC;
+            SELECT InvoiceItemId, InvoiceId, DrugId, DrugBatchId, Quantity, HistoricalUnitPrice, HistoricalCostPrice
+            FROM dbo.InvoiceItem
+            WHERE InvoiceId = @InvoiceId
+            ORDER BY InvoiceItemId ASC;
             """;
 
         using var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds);
-        SqlRepositoryHelper.AddParam(lineCmd, "@HoaDonId", SqlDbType.Int, invoice.Id);
+        SqlRepositoryHelper.AddParam(lineCmd, "@InvoiceId", SqlDbType.Int, invoice.Id);
         using var lineReader = lineCmd.ExecuteReader();
         while (lineReader.Read())
         {
@@ -317,9 +317,9 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
 
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
         SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toDateExclusive);
-        SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customerId);
-        SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, createdByUserId);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, customerId);
+        SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, createdByUserId);
+        SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
         SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionSale", SqlDbType.Bit, isPrescriptionSale);
         SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
         SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);

@@ -151,7 +151,7 @@ public sealed class ReturnExchangeService
     /// <summary>
     /// Lập và hoàn tất phiếu đổi trả trong 1 ACID Transaction xuyên phân hệ (BR15):
     /// RBAC (Admin/Pharmacist) → Kiểm tra hóa đơn Completed &amp; hạn &lt;= 7 ngày →
-    /// Kiểm tra tổng SL trả cộng dồn &lt;= SL đã mua → BeginTransaction → Insert PhieuDoiTra + ChiTietDoiTra →
+    /// Kiểm tra tổng SL trả cộng dồn &lt;= SL đã mua → BeginTransaction → Insert ReturnReceipt + ReturnReceiptItem →
     /// Nếu RestockToInventory = true gọi IInventoryService.RestoreBatchStock (TV1) → Trừ điểm KH → Commit → Publish Events.
     /// </summary>
     public ReturnExchangeResult CreateAndCompleteReturn(CreateReturnExchangeRequest request)
@@ -333,10 +333,23 @@ public sealed class ReturnExchangeService
         bool wasCompleted = returnDoc.Status == DocumentStatus.Completed;
         returnDoc.Cancel(UserRole.Admin, effectiveCancelTime, reason);
 
+        List<BatchDeductRequest> deductRequests = wasCompleted
+            ? returnDoc.Items
+                .Where(item => item.RestockToInventory)
+                .Select(item => new BatchDeductRequest(item.BatchId, item.ReturnedQuantity))
+                .ToList()
+            : [];
+
         _uow.BeginTransaction();
         try
         {
             _returnRepo.UpdateStatus(returnDoc, _uow);
+
+            // BR15: Nếu phiếu đổi trả Completed trước đó đã hoàn kho về lô TV1 thì phải trừ ngược đúng từng DrugBatchId
+            if (deductRequests.Count > 0)
+            {
+                _inventoryService.DeductSpecificBatchStock(deductRequests.AsReadOnly(), effectiveCancelTime, _uow);
+            }
 
             // Nếu hủy phiếu đã Completed của khách hàng thành viên, cộng hoàn lại điểm đã bị trừ trước đó
             if (wasCompleted && returnDoc.CustomerId.HasValue && returnDoc.TotalRefundAmount > 0m)

@@ -5,7 +5,7 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Shared.Domain;
 
 /// <summary>
-/// Lớp cha trừu tượng cho các đối tượng con người/đối tác (NhaCungCap, KhachHang, NguoiDung).
+/// Lớp cha trừu tượng cho các đối tượng con người/đối tác (Supplier, Customer, User).
 /// Cây kế thừa LSP thứ hai trong Shared Kernel.
 /// </summary>
 public abstract class PersonBase : BaseEntity

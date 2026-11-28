@@ -83,8 +83,8 @@ else {
 Write-Host "[4/4] Kiểm tra thống kê bảng đã tạo trong '$DatabaseName':" -ForegroundColor Green
 $verifySql = @"
 SET NOCOUNT ON;
-SELECT COUNT(*) AS TongSoBang FROM sys.tables;
-SELECT name AS TenBang FROM sys.tables ORDER BY name;
+SELECT COUNT(*) AS TotalTables FROM sys.tables;
+SELECT name AS TableName FROM sys.tables ORDER BY name;
 "@
 Invoke-SqlCmdChecked -Database $DatabaseName -Query $verifySql
 

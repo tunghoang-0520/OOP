@@ -203,7 +203,7 @@ public sealed class DebtPaymentAndBatchServiceTests
     [Fact]
     public void UT28_DocumentAuditEngine_WithDebtPaymentImportAndSalesInvoice_ShouldSupportCrossModuleLsp()
     {
-        // Arrange (Cross-Module LSP: PhieuThanhToanCongNo TV1 + PhieuNhap TV1 + HoaDon TV2 qua BaseDocument)
+        // Arrange (Cross-Module LSP: SupplierDebtPayment TV1 + ImportReceipt TV1 + Invoice TV2 qua BaseDocument)
         var paymentDoc = new SupplierDebtPayment(
             paymentCode: "PCN-LSP-01",
             paymentDate: FixedDate,
@@ -234,5 +234,91 @@ public sealed class DebtPaymentAndBatchServiceTests
         Assert.Equal(2_500_000m, Assert.Single(report.BreakdownByType, b => b.DocumentTypeCode == "PCN").TotalAmount);
         Assert.Equal(500_000m, Assert.Single(report.BreakdownByType, b => b.DocumentTypeCode == "PN").TotalAmount);
         Assert.Equal(130_000m, Assert.Single(report.BreakdownByType, b => b.DocumentTypeCode == "HD").TotalAmount);
+    }
+
+    [Fact]
+    public void UT36_StockDisposalService_EvaluateStockCount_AndCatalogGroupLifecycle_EnforcesVarianceAndRbac()
+    {
+        // Arrange 1 — Kiểm kê tồn kho 4 lô (BFD 3.3): khớp, thiếu 4 hộp, hết hạn, thừa 2 hộp
+        DateTime refDate = new(2026, 12, 1);
+
+        var stockRows = new List<StockBatchReportRow>
+        {
+            new(11, 1, "TH001", "Panadol Extra", "Giảm đau", "Paracetamol", "Hộp", "LOT-MATCH", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 50, 20, 45_000m, 65_000m, BatchStatus.Active, 20),
+            new(12, 1, "TH001", "Panadol Extra", "Giảm đau", "Paracetamol", "Hộp", "LOT-SHORT", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 50, 15, 50_000m, 65_000m, BatchStatus.Active, 20),
+            new(13, 2, "TH002", "Efferalgan", "Giảm đau", "Paracetamol", "Hộp", "LOT-EXP", new DateTime(2025, 1, 1), new DateTime(2026, 12, 1), 30, 10, 40_000m, 70_000m, BatchStatus.Active, 15),
+            new(14, 2, "TH002", "Efferalgan", "Giảm đau", "Paracetamol", "Hộp", "LOT-SURP", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 30, 5, 42_000m, 70_000m, BatchStatus.Active, 15)
+        };
+
+        var disposalRepo = new Mock<IDisposalReceiptRepository>(MockBehavior.Strict);
+        var batchRepo = new Mock<IDrugBatchRepository>(MockBehavior.Strict);
+        batchRepo.Setup(r => r.GetStockReportRows(null, null, null, null)).Returns(stockRows);
+
+        var drugRepo = new Mock<IDrugRepository>(MockBehavior.Strict);
+        var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        var eventBus = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
+        var userContext = new CurrentUserContext();
+
+        var disposalService = new StockDisposalService(disposalRepo.Object, batchRepo.Object, drugRepo.Object, uow.Object, userContext, eventBus.Object);
+
+        // Act & Assert 1 — RBAC: Pharmacist bị chặn kiểm kê kho
+        userContext.SetCurrentUser(3, "banhang01", "Dược sĩ", UserRole.Pharmacist);
+        Assert.Throws<UnauthorizedAccessDomainException>(() =>
+            disposalService.EvaluateStockCount([new StockCountLineInput(11, 20)], refDate));
+
+        // Act & Assert 2 — Validation biên: SL thực tế âm & trùng BatchId bị chặn
+        userContext.SetCurrentUser(2, "kho01", "Thủ kho", UserRole.WarehouseManager);
+        Assert.Throws<ValidationDomainException>(() =>
+            disposalService.EvaluateStockCount([new StockCountLineInput(11, -1)], refDate));
+        Assert.Throws<ValidationDomainException>(() =>
+            disposalService.EvaluateStockCount([new StockCountLineInput(11, 20), new StockCountLineInput(11, 19)], refDate));
+
+        // Act & Assert 3 — Kết quả kiểm kê chính xác theo từng lô & tổng giá trị thiệt hại (thiếu 200k + hết hạn 400k = 600k)
+        StockCountEvaluationResult eval = disposalService.EvaluateStockCount(
+        [
+            new StockCountLineInput(11, 20, "Khớp sổ sách"),
+            new StockCountLineInput(12, 11, "Vỡ 4 hộp khi vận chuyển"),
+            new StockCountLineInput(13, 10, "Hết hạn 01/12/2026"),
+            new StockCountLineInput(14, 7, "Kiểm dư 2 hộp")
+        ], refDate);
+
+        Assert.Equal(4, eval.TotalCountedBatches);
+        Assert.Equal(1, eval.MatchedBatchCount);
+        Assert.Equal(1, eval.ShortageBatchCount);
+        Assert.Equal(1, eval.SurplusBatchCount);
+        Assert.Equal(1, eval.ExpiredBatchCount);
+        Assert.Equal(4, eval.TotalShortageUnits);
+        Assert.Equal(600_000m, eval.TotalShortageLossValue); // 4 * 50,000 + 10 * 40,000
+
+        StockCountDiscrepancyItem shortItem = Assert.Single(eval.Items, i => i.BatchId == 12);
+        Assert.Equal(-4, shortItem.VarianceQuantity);
+        Assert.Equal(4, shortItem.SuggestedDisposalQuantity);
+        Assert.Equal(200_000m, shortItem.ShortageLossValue);
+
+        StockCountDiscrepancyItem expItem = Assert.Single(eval.Items, i => i.BatchId == 13);
+        Assert.True(expItem.IsExpired);
+        Assert.Equal(10, expItem.SuggestedDisposalQuantity);
+        Assert.Equal(400_000m, expItem.ShortageLossValue);
+
+        // Arrange & Act 4 — CatalogService.UpdateGroup & SetGroupActiveState (BFD 2.1) + RBAC
+        var category = new DrugCategory("Giảm đau - Hạ sốt", "Nhóm OTC", isActive: true, id: 1);
+        var catalogDrugRepo = new Mock<IDrugRepository>(MockBehavior.Strict);
+        catalogDrugRepo.Setup(r => r.GetGroupById(1, null)).Returns(category);
+        catalogDrugRepo.Setup(r => r.UpdateGroup(category, null));
+        var supplierRepo = new Mock<ISupplierRepository>(MockBehavior.Strict);
+
+        var catalogService = new CatalogService(catalogDrugRepo.Object, supplierRepo.Object, userContext);
+        catalogService.UpdateGroup(1, "Hạ sốt & Giảm đau", "Mô tả mới");
+        Assert.Equal("Hạ sốt & Giảm đau", category.GroupName);
+
+        catalogService.SetGroupActiveState(1, isActive: false);
+        Assert.False(category.IsActive);
+
+        catalogService.SetGroupActiveState(1, isActive: true);
+        Assert.True(category.IsActive);
+        catalogDrugRepo.Verify(r => r.UpdateGroup(category, null), Times.Exactly(3));
+
+        userContext.SetCurrentUser(3, "banhang01", "Dược sĩ", UserRole.Pharmacist);
+        Assert.Throws<UnauthorizedAccessDomainException>(() => catalogService.SetGroupActiveState(1, false));
     }
 }

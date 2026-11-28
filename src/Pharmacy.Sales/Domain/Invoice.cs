@@ -82,7 +82,7 @@ public sealed class Invoice : BaseDocument
         if (totalAmount.HasValue && totalAmount.Value != expectedPayable)
         {
             throw new BusinessRuleException(
-                $"Tổng thanh toán ({totalAmount.Value:#,##0} VNĐ) không khớp công thức TamTinh - TienGiamGia ({expectedPayable:#,##0} VNĐ) (BR08).");
+                $"Tổng thanh toán ({totalAmount.Value:#,##0} VNĐ) không khớp công thức Subtotal - DiscountAmount ({expectedPayable:#,##0} VNĐ) (BR08).");
         }
 
         if (earnedPoints < 0)
@@ -390,13 +390,13 @@ public sealed class Invoice : BaseDocument
         if (DiscountAmount < 0m || DiscountAmount > Subtotal)
         {
             throw new BusinessRuleException(
-                $"Tiền giảm giá của hóa đơn {InvoiceCode} ({DiscountAmount:#,##0} VNĐ) vi phạm bất biến 0 <= TienGiamGia <= TamTinh (BR08).");
+                $"Tiền giảm giá của hóa đơn {InvoiceCode} ({DiscountAmount:#,##0} VNĐ) vi phạm bất biến 0 <= DiscountAmount <= Subtotal (BR08).");
         }
 
         if (TotalAmount != Subtotal - DiscountAmount)
         {
             throw new BusinessRuleException(
-                $"Tổng thanh toán của hóa đơn {InvoiceCode} ({TotalAmount:#,##0} VNĐ) không khớp TamTinh - TienGiamGia (BR08).");
+                $"Tổng thanh toán của hóa đơn {InvoiceCode} ({TotalAmount:#,##0} VNĐ) không khớp Subtotal - DiscountAmount (BR08).");
         }
     }
 

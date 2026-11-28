@@ -192,9 +192,9 @@ public sealed class DrugCatalogForm : Form, ISearchableModule
 
         var groupRow = new Panel { Dock = DockStyle.Fill, Height = 28 };
         _cboDrugGroup = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-        _btnAddGroup = new Button { Text = "+ Nhóm", Dock = DockStyle.Right, Width = 68, Height = 26 };
+        _btnAddGroup = new Button { Text = "QL Nhóm", Dock = DockStyle.Right, Width = 78, Height = 26 };
         UITheme.StyleSecondaryButton(_btnAddGroup);
-        _btnAddGroup.Click += (_, _) => OpenQuickAddGroupDialog();
+        _btnAddGroup.Click += (_, _) => OpenManageGroupsDialog();
         groupRow.Controls.Add(_cboDrugGroup);
         groupRow.Controls.Add(_btnAddGroup);
 
@@ -544,12 +544,12 @@ public sealed class DrugCatalogForm : Form, ISearchableModule
         }
     }
 
-    private void OpenQuickAddGroupDialog()
+    private void OpenManageGroupsDialog()
     {
         using var dialog = new Form
         {
-            Text = "Thêm Nhóm thuốc mới",
-            Size = new Size(380, 230),
+            Text = "Quản lý Nhóm thuốc (Thêm / Sửa / Khóa mềm)",
+            Size = new Size(760, 440),
             FormBorderStyle = FormBorderStyle.FixedDialog,
             StartPosition = FormStartPosition.CenterParent,
             MaximizeBox = false,
@@ -558,28 +558,110 @@ public sealed class DrugCatalogForm : Form, ISearchableModule
         UITheme.ApplyFormStyle(dialog);
 
         var err = new ErrorProvider { ContainerControl = dialog };
-        var txtGroupCode = new TextBox { Left = 120, Top = 20, Width = 220 };
-        var txtGroupName = new TextBox { Left = 120, Top = 56, Width = 220 };
-        var txtDescription = new TextBox { Left = 120, Top = 92, Width = 220 };
-        var btnOk = new Button { Text = "Lưu nhóm", Left = 150, Top = 140, Width = 95 };
-        var btnCancel = new Button { Text = "Đóng", Left = 250, Top = 140, Width = 90 };
-        UITheme.StylePrimaryButton(btnOk);
-        UITheme.StyleSecondaryButton(btnCancel);
+        int? selectedGroupId = null;
+        bool selectedIsActive = true;
+        bool changed = false;
 
-        dialog.Controls.Add(new Label { Text = "Mã nhóm (*):", Left = 20, Top = 23, AutoSize = true });
-        dialog.Controls.Add(txtGroupCode);
-        dialog.Controls.Add(new Label { Text = "Tên nhóm (*):", Left = 20, Top = 59, AutoSize = true });
-        dialog.Controls.Add(txtGroupName);
-        dialog.Controls.Add(new Label { Text = "Mô tả:", Left = 20, Top = 95, AutoSize = true });
-        dialog.Controls.Add(txtDescription);
-        dialog.Controls.Add(btnOk);
-        dialog.Controls.Add(btnCancel);
-
-        btnCancel.Click += (_, _) => dialog.DialogResult = DialogResult.Cancel;
-        btnOk.Click += (_, _) =>
+        var dgvGroups = new DataGridView
         {
-            bool valid = FormValidationHelper.RequireNotEmpty(err, txtGroupCode, "Mã nhóm")
-                & FormValidationHelper.RequireNotEmpty(err, txtGroupName, "Tên nhóm");
+            Dock = DockStyle.Fill,
+            AutoGenerateColumns = false
+        };
+        UITheme.StyleDataGridView(dgvGroups);
+        dgvGroups.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DrugCategory.Id), Visible = false });
+        dgvGroups.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DrugCategory.GroupCode), HeaderText = "Mã nhóm", FillWeight = 70 });
+        dgvGroups.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DrugCategory.GroupName), HeaderText = "Tên nhóm thuốc", FillWeight = 140 });
+        dgvGroups.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(DrugCategory.Description), HeaderText = "Mô tả", FillWeight = 160 });
+        dgvGroups.Columns.Add(new DataGridViewCheckBoxColumn { DataPropertyName = nameof(DrugCategory.IsActive), HeaderText = "Hoạt động", FillWeight = 62 });
+
+        var editorPanel = new Panel { Dock = DockStyle.Right, Width = 290, Padding = new Padding(12) };
+        UITheme.StyleCardPanel(editorPanel);
+
+        var txtGroupCode = new TextBox { Left = 14, Top = 36, Width = 258 };
+        var txtGroupName = new TextBox { Left = 14, Top = 90, Width = 258 };
+        var txtDescription = new TextBox { Left = 14, Top = 144, Width = 258, Height = 58, Multiline = true };
+        var lblState = new Label { Left = 14, Top = 212, Width = 258, Font = UITheme.BoldFont, ForeColor = UITheme.Primary, Text = "Chế độ: Thêm nhóm mới" };
+
+        var btnNew = new Button { Text = "Nhập mới", Left = 14, Top = 246, Width = 80 };
+        var btnSave = new Button { Text = "Lưu nhóm", Left = 100, Top = 246, Width = 86 };
+        var btnToggle = new Button { Text = "Khóa", Left = 192, Top = 246, Width = 80, Enabled = false };
+        var btnClose = new Button { Text = "Đóng", Left = 192, Top = 342, Width = 80 };
+
+        UITheme.StyleSecondaryButton(btnNew);
+        UITheme.StylePrimaryButton(btnSave);
+        UITheme.StyleDangerButton(btnToggle);
+        UITheme.StyleSecondaryButton(btnClose);
+
+        editorPanel.Controls.AddRange(new Control[]
+        {
+            new Label { Text = "Mã nhóm (*):", Left = 14, Top = 16, AutoSize = true },
+            txtGroupCode,
+            new Label { Text = "Tên nhóm (*):", Left = 14, Top = 70, AutoSize = true },
+            txtGroupName,
+            new Label { Text = "Mô tả:", Left = 14, Top = 124, AutoSize = true },
+            txtDescription,
+            lblState,
+            btnNew,
+            btnSave,
+            btnToggle,
+            btnClose
+        });
+
+        void ClearGroupEditor()
+        {
+            err.Clear();
+            selectedGroupId = null;
+            selectedIsActive = true;
+            txtGroupCode.Text = string.Empty;
+            txtGroupCode.ReadOnly = false;
+            txtGroupName.Text = string.Empty;
+            txtDescription.Text = string.Empty;
+            lblState.Text = "Chế độ: Thêm nhóm mới";
+            lblState.ForeColor = UITheme.Primary;
+            btnToggle.Text = "Khóa";
+            btnToggle.Enabled = false;
+        }
+
+        void ReloadGroups()
+        {
+            IReadOnlyList<DrugCategory> all = _catalogService.GetAllGroups(includeInactive: true);
+            dgvGroups.DataSource = new BindingList<DrugCategory>(all.ToList());
+            dgvGroups.ClearSelection();
+            ClearGroupEditor();
+        }
+
+        dgvGroups.SelectionChanged += (_, _) =>
+        {
+            if (dgvGroups.CurrentRow?.DataBoundItem is not DrugCategory g)
+            {
+                return;
+            }
+
+            err.Clear();
+            selectedGroupId = g.Id;
+            selectedIsActive = g.IsActive;
+            txtGroupCode.Text = g.GroupCode;
+            txtGroupCode.ReadOnly = true;
+            txtGroupName.Text = g.GroupName;
+            txtDescription.Text = g.Description ?? string.Empty;
+            lblState.Text = g.IsActive ? $"Đang sửa: {g.GroupCode} (Hoạt động)" : $"Đang sửa: {g.GroupCode} (Đã khóa)";
+            lblState.ForeColor = g.IsActive ? UITheme.Success : UITheme.Danger;
+            btnToggle.Text = g.IsActive ? "Khóa" : "Mở khóa";
+            btnToggle.Enabled = true;
+        };
+
+        btnNew.Click += (_, _) => ClearGroupEditor();
+        btnClose.Click += (_, _) => dialog.Close();
+
+        btnSave.Click += (_, _) =>
+        {
+            err.Clear();
+            bool valid = FormValidationHelper.RequireNotEmpty(err, txtGroupName, "Tên nhóm");
+            if (selectedGroupId is null)
+            {
+                valid &= FormValidationHelper.RequireNotEmpty(err, txtGroupCode, "Mã nhóm");
+            }
+
             if (!valid)
             {
                 return;
@@ -587,17 +669,56 @@ public sealed class DrugCatalogForm : Form, ISearchableModule
 
             try
             {
-                var group = new DrugCategory(txtGroupCode.Text, txtGroupName.Text, txtDescription.Text);
-                _catalogService.CreateGroup(group);
-                dialog.DialogResult = DialogResult.OK;
+                if (selectedGroupId is null)
+                {
+                    var group = new DrugCategory(txtGroupCode.Text, txtGroupName.Text, txtDescription.Text);
+                    _catalogService.CreateGroup(group);
+                    MessageBox.Show("Thêm nhóm thuốc mới thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                else
+                {
+                    _catalogService.UpdateGroup(selectedGroupId.Value, txtGroupName.Text, txtDescription.Text);
+                    MessageBox.Show("Cập nhật nhóm thuốc thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+
+                changed = true;
+                ReloadGroups();
             }
             catch (PharmacyDomainException ex)
             {
-                MessageBox.Show(ex.Message, "Lỗi tạo nhóm thuốc", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ex.Message, "Lỗi lưu nhóm thuốc", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         };
 
-        if (dialog.ShowDialog(this) == DialogResult.OK)
+        btnToggle.Click += (_, _) =>
+        {
+            if (selectedGroupId is null)
+            {
+                return;
+            }
+
+            bool nextState = !selectedIsActive;
+            try
+            {
+                _catalogService.SetGroupActiveState(selectedGroupId.Value, nextState);
+                changed = true;
+                ReloadGroups();
+            }
+            catch (PharmacyDomainException ex)
+            {
+                MessageBox.Show(ex.Message, "Lỗi đổi trạng thái nhóm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+
+        var gridHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
+        gridHost.Controls.Add(dgvGroups);
+
+        dialog.Controls.Add(gridHost);
+        dialog.Controls.Add(editorPanel);
+        ReloadGroups();
+        dialog.ShowDialog(this);
+
+        if (changed)
         {
             LoadGroupsAndDrugs();
         }

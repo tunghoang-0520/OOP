@@ -9,7 +9,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Sales;
 
 /// <summary>
-/// Repository ADO.NET thuần (100% SqlParameter, 0 N+1 query) cho Đơn thuốc Rx &amp; Chi tiết đơn thuốc.
+/// Repository ADO.NET thuần (100% SqlParameter, 0 N+1 query) cho Prescription &amp; PrescriptionItem.
 /// </summary>
 public sealed class SqlPrescriptionRepository : IPrescriptionRepository
 {
@@ -26,16 +26,16 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT DonThuocId, MaDonThuoc, KhachHangId, NguoiLapId, BacSiKeDon, CoSoYTe,
-                       ChanDoan, NgayKeDon, NgayHetHanDon, NgayLap, TrangThai, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.DonThuoc
-                WHERE DonThuocId = @DonThuocId;
+                SELECT PrescriptionId, PrescriptionCode, CustomerId, CreatedByUserId, PrescribingDoctor, MedicalFacility,
+                       Diagnosis, PrescriptionDate, ExpiryDate, DocumentDate, Status, Notes, CreatedAt, UpdatedAt
+                FROM dbo.Prescription
+                WHERE PrescriptionId = @PrescriptionId;
                 """;
 
             Prescription? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, prescriptionId);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescriptionId", SqlDbType.Int, prescriptionId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -55,16 +55,16 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT DonThuocId, MaDonThuoc, KhachHangId, NguoiLapId, BacSiKeDon, CoSoYTe,
-                       ChanDoan, NgayKeDon, NgayHetHanDon, NgayLap, TrangThai, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.DonThuoc
-                WHERE MaDonThuoc = @MaDonThuoc;
+                SELECT PrescriptionId, PrescriptionCode, CustomerId, CreatedByUserId, PrescribingDoctor, MedicalFacility,
+                       Diagnosis, PrescriptionDate, ExpiryDate, DocumentDate, Status, Notes, CreatedAt, UpdatedAt
+                FROM dbo.Prescription
+                WHERE PrescriptionCode = @PrescriptionCode;
                 """;
 
             Prescription? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaDonThuoc", SqlDbType.NVarChar, prescriptionCode.Trim());
+                SqlRepositoryHelper.AddParam(cmd, "@PrescriptionCode", SqlDbType.NVarChar, prescriptionCode.Trim());
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -90,20 +90,20 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT dt.DonThuocId, dt.MaDonThuoc, dt.KhachHangId, dt.NguoiLapId, dt.BacSiKeDon, dt.CoSoYTe,
-                       dt.ChanDoan, dt.NgayKeDon, dt.NgayHetHanDon, dt.NgayLap, dt.TrangThai, dt.GhiChu,
-                       dt.CreatedAt, dt.UpdatedAt
-                FROM dbo.DonThuoc dt
-                WHERE (@FromDate IS NULL OR dt.NgayKeDon >= @FromDate)
-                  AND (@ToDate IS NULL OR dt.NgayKeDon <= @ToDate)
-                  AND (@KhachHangId IS NULL OR dt.KhachHangId = @KhachHangId)
-                  AND (@TrangThai IS NULL OR dt.TrangThai = @TrangThai)
+                SELECT p.PrescriptionId, p.PrescriptionCode, p.CustomerId, p.CreatedByUserId, p.PrescribingDoctor, p.MedicalFacility,
+                       p.Diagnosis, p.PrescriptionDate, p.ExpiryDate, p.DocumentDate, p.Status, p.Notes,
+                       p.CreatedAt, p.UpdatedAt
+                FROM dbo.Prescription p
+                WHERE (@FromDate IS NULL OR p.PrescriptionDate >= @FromDate)
+                  AND (@ToDate IS NULL OR p.PrescriptionDate <= @ToDate)
+                  AND (@CustomerId IS NULL OR p.CustomerId = @CustomerId)
+                  AND (@Status IS NULL OR p.Status = @Status)
                   AND (@Keyword IS NULL
-                       OR dt.MaDonThuoc LIKE @KeywordPattern
-                       OR dt.BacSiKeDon LIKE @KeywordPattern
-                       OR dt.CoSoYTe LIKE @KeywordPattern
-                       OR dt.ChanDoan LIKE @KeywordPattern)
-                ORDER BY dt.NgayKeDon DESC, dt.DonThuocId DESC;
+                       OR p.PrescriptionCode LIKE @KeywordPattern
+                       OR p.PrescribingDoctor LIKE @KeywordPattern
+                       OR p.MedicalFacility LIKE @KeywordPattern
+                       OR p.Diagnosis LIKE @KeywordPattern)
+                ORDER BY p.PrescriptionDate DESC, p.PrescriptionId DESC;
                 """;
 
             var docsById = new Dictionary<int, Prescription>();
@@ -127,19 +127,19 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
             }
 
             const string linesSql = """
-                SELECT ct.ChiTietDonThuocId, ct.DonThuocId, ct.ThuocId, ct.SoLuongKe, ct.LieuDung, ct.GhiChuCachDung
-                FROM dbo.ChiTietDonThuoc ct
-                INNER JOIN dbo.DonThuoc dt ON dt.DonThuocId = ct.DonThuocId
-                WHERE (@FromDate IS NULL OR dt.NgayKeDon >= @FromDate)
-                  AND (@ToDate IS NULL OR dt.NgayKeDon <= @ToDate)
-                  AND (@KhachHangId IS NULL OR dt.KhachHangId = @KhachHangId)
-                  AND (@TrangThai IS NULL OR dt.TrangThai = @TrangThai)
+                SELECT item.PrescriptionItemId, item.PrescriptionId, item.DrugId, item.PrescribedQuantity, item.Dosage, item.UsageInstructions
+                FROM dbo.PrescriptionItem item
+                INNER JOIN dbo.Prescription p ON p.PrescriptionId = item.PrescriptionId
+                WHERE (@FromDate IS NULL OR p.PrescriptionDate >= @FromDate)
+                  AND (@ToDate IS NULL OR p.PrescriptionDate <= @ToDate)
+                  AND (@CustomerId IS NULL OR p.CustomerId = @CustomerId)
+                  AND (@Status IS NULL OR p.Status = @Status)
                   AND (@Keyword IS NULL
-                       OR dt.MaDonThuoc LIKE @KeywordPattern
-                       OR dt.BacSiKeDon LIKE @KeywordPattern
-                       OR dt.CoSoYTe LIKE @KeywordPattern
-                       OR dt.ChanDoan LIKE @KeywordPattern)
-                ORDER BY ct.ChiTietDonThuocId ASC;
+                       OR p.PrescriptionCode LIKE @KeywordPattern
+                       OR p.PrescribingDoctor LIKE @KeywordPattern
+                       OR p.MedicalFacility LIKE @KeywordPattern
+                       OR p.Diagnosis LIKE @KeywordPattern)
+                ORDER BY item.PrescriptionItemId ASC;
                 """;
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
@@ -167,29 +167,29 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                INSERT INTO dbo.DonThuoc
-                    (MaDonThuoc, KhachHangId, NguoiLapId, BacSiKeDon, CoSoYTe, ChanDoan,
-                     NgayKeDon, NgayHetHanDon, NgayLap, TrangThai, GhiChu, CreatedAt, UpdatedAt)
+                INSERT INTO dbo.Prescription
+                    (PrescriptionCode, CustomerId, CreatedByUserId, PrescribingDoctor, MedicalFacility, Diagnosis,
+                     PrescriptionDate, ExpiryDate, DocumentDate, Status, Notes, CreatedAt, UpdatedAt)
                 VALUES
-                    (@MaDonThuoc, @KhachHangId, @NguoiLapId, @BacSiKeDon, @CoSoYTe, @ChanDoan,
-                     @NgayKeDon, @NgayHetHanDon, @NgayLap, @TrangThai, @GhiChu, @CreatedAt, @UpdatedAt);
+                    (@PrescriptionCode, @CustomerId, @CreatedByUserId, @PrescribingDoctor, @MedicalFacility, @Diagnosis,
+                     @PrescriptionDate, @ExpiryDate, @DocumentDate, @Status, @Notes, @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaDonThuoc", SqlDbType.NVarChar, prescription.PrescriptionCode);
-                SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, prescription.CustomerId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, prescription.CreatedByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@BacSiKeDon", SqlDbType.NVarChar, prescription.PrescribingDoctor);
-                SqlRepositoryHelper.AddParam(cmd, "@CoSoYTe", SqlDbType.NVarChar, prescription.MedicalFacility);
-                SqlRepositoryHelper.AddParam(cmd, "@ChanDoan", SqlDbType.NVarChar, prescription.Diagnosis);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayKeDon", SqlDbType.Date, prescription.PrescriptionDate);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayHetHanDon", SqlDbType.Date, prescription.ExpiryDate);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, prescription.DocumentDate);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)prescription.PrescriptionStatus);
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, prescription.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescriptionCode", SqlDbType.NVarChar, prescription.PrescriptionCode);
+                SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, prescription.CustomerId);
+                SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, prescription.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescribingDoctor", SqlDbType.NVarChar, prescription.PrescribingDoctor);
+                SqlRepositoryHelper.AddParam(cmd, "@MedicalFacility", SqlDbType.NVarChar, prescription.MedicalFacility);
+                SqlRepositoryHelper.AddParam(cmd, "@Diagnosis", SqlDbType.NVarChar, prescription.Diagnosis);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescriptionDate", SqlDbType.Date, prescription.PrescriptionDate);
+                SqlRepositoryHelper.AddParam(cmd, "@ExpiryDate", SqlDbType.Date, prescription.ExpiryDate);
+                SqlRepositoryHelper.AddParam(cmd, "@DocumentDate", SqlDbType.DateTime2, prescription.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)prescription.PrescriptionStatus);
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, prescription.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, prescription.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, prescription.UpdatedAt);
 
@@ -209,41 +209,41 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string updateHeaderSql = """
-                UPDATE dbo.DonThuoc
-                SET BacSiKeDon = @BacSiKeDon,
-                    CoSoYTe = @CoSoYTe,
-                    ChanDoan = @ChanDoan,
-                    NgayKeDon = @NgayKeDon,
-                    NgayHetHanDon = @NgayHetHanDon,
-                    TrangThai = @TrangThai,
-                    GhiChu = @GhiChu,
+                UPDATE dbo.Prescription
+                SET PrescribingDoctor = @PrescribingDoctor,
+                    MedicalFacility = @MedicalFacility,
+                    Diagnosis = @Diagnosis,
+                    PrescriptionDate = @PrescriptionDate,
+                    ExpiryDate = @ExpiryDate,
+                    Status = @Status,
+                    Notes = @Notes,
                     UpdatedAt = @UpdatedAt
-                WHERE DonThuocId = @DonThuocId;
+                WHERE PrescriptionId = @PrescriptionId;
                 """;
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, updateHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, prescription.Id);
-                SqlRepositoryHelper.AddParam(cmd, "@BacSiKeDon", SqlDbType.NVarChar, prescription.PrescribingDoctor);
-                SqlRepositoryHelper.AddParam(cmd, "@CoSoYTe", SqlDbType.NVarChar, prescription.MedicalFacility);
-                SqlRepositoryHelper.AddParam(cmd, "@ChanDoan", SqlDbType.NVarChar, prescription.Diagnosis);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayKeDon", SqlDbType.Date, prescription.PrescriptionDate);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayHetHanDon", SqlDbType.Date, prescription.ExpiryDate);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)prescription.PrescriptionStatus);
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, prescription.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescriptionId", SqlDbType.Int, prescription.Id);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescribingDoctor", SqlDbType.NVarChar, prescription.PrescribingDoctor);
+                SqlRepositoryHelper.AddParam(cmd, "@MedicalFacility", SqlDbType.NVarChar, prescription.MedicalFacility);
+                SqlRepositoryHelper.AddParam(cmd, "@Diagnosis", SqlDbType.NVarChar, prescription.Diagnosis);
+                SqlRepositoryHelper.AddParam(cmd, "@PrescriptionDate", SqlDbType.Date, prescription.PrescriptionDate);
+                SqlRepositoryHelper.AddParam(cmd, "@ExpiryDate", SqlDbType.Date, prescription.ExpiryDate);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)prescription.PrescriptionStatus);
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, prescription.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, prescription.UpdatedAt ?? DateTime.Now);
 
                 cmd.ExecuteNonQuery();
             }
 
             const string deleteLinesSql = """
-                DELETE FROM dbo.ChiTietDonThuoc
-                WHERE DonThuocId = @DonThuocId;
+                DELETE FROM dbo.PrescriptionItem
+                WHERE PrescriptionId = @PrescriptionId;
                 """;
 
             using (var delCmd = SqlRepositoryHelper.CreateCommand(conn, tx, deleteLinesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(delCmd, "@DonThuocId", SqlDbType.Int, prescription.Id);
+                SqlRepositoryHelper.AddParam(delCmd, "@PrescriptionId", SqlDbType.Int, prescription.Id);
                 delCmd.ExecuteNonQuery();
             }
 
@@ -261,17 +261,17 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.DonThuoc
-                SET TrangThai = @TrangThai,
-                    GhiChu = @GhiChu,
+                UPDATE dbo.Prescription
+                SET Status = @Status,
+                    Notes = @Notes,
                     UpdatedAt = @UpdatedAt
-                WHERE DonThuocId = @DonThuocId;
+                WHERE PrescriptionId = @PrescriptionId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@DonThuocId", SqlDbType.Int, prescriptionId);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)status);
-            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, notes);
+            SqlRepositoryHelper.AddParam(cmd, "@PrescriptionId", SqlDbType.Int, prescriptionId);
+            SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)status);
+            SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, notes);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, updatedAt);
 
             cmd.ExecuteNonQuery();
@@ -281,10 +281,10 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
     private void InsertLines(SqlConnection conn, SqlTransaction? tx, Prescription prescription)
     {
         const string lineSql = """
-            INSERT INTO dbo.ChiTietDonThuoc
-                (DonThuocId, ThuocId, SoLuongKe, LieuDung, GhiChuCachDung)
+            INSERT INTO dbo.PrescriptionItem
+                (PrescriptionId, DrugId, PrescribedQuantity, Dosage, UsageInstructions)
             VALUES
-                (@DonThuocId, @ThuocId, @SoLuongKe, @LieuDung, @GhiChuCachDung);
+                (@PrescriptionId, @DrugId, @PrescribedQuantity, @Dosage, @UsageInstructions);
             SELECT CAST(SCOPE_IDENTITY() AS INT);
             """;
 
@@ -293,11 +293,11 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
             line.AttachToPrescription(prescription.Id);
 
             using var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, lineSql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(lineCmd, "@DonThuocId", SqlDbType.Int, prescription.Id);
-            SqlRepositoryHelper.AddParam(lineCmd, "@ThuocId", SqlDbType.Int, line.DrugId);
-            SqlRepositoryHelper.AddParam(lineCmd, "@SoLuongKe", SqlDbType.Int, line.PrescribedQuantity);
-            SqlRepositoryHelper.AddParam(lineCmd, "@LieuDung", SqlDbType.NVarChar, line.Dosage);
-            SqlRepositoryHelper.AddParam(lineCmd, "@GhiChuCachDung", SqlDbType.NVarChar, line.UsageInstructions);
+            SqlRepositoryHelper.AddParam(lineCmd, "@PrescriptionId", SqlDbType.Int, prescription.Id);
+            SqlRepositoryHelper.AddParam(lineCmd, "@DrugId", SqlDbType.Int, line.DrugId);
+            SqlRepositoryHelper.AddParam(lineCmd, "@PrescribedQuantity", SqlDbType.Int, line.PrescribedQuantity);
+            SqlRepositoryHelper.AddParam(lineCmd, "@Dosage", SqlDbType.NVarChar, line.Dosage);
+            SqlRepositoryHelper.AddParam(lineCmd, "@UsageInstructions", SqlDbType.NVarChar, line.UsageInstructions);
 
             int lineId = Convert.ToInt32(lineCmd.ExecuteScalar());
             if (line.Id == 0)
@@ -310,14 +310,14 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
     private void LoadLinesForSingle(SqlConnection conn, SqlTransaction? tx, Prescription doc)
     {
         const string linesSql = """
-            SELECT ChiTietDonThuocId, DonThuocId, ThuocId, SoLuongKe, LieuDung, GhiChuCachDung
-            FROM dbo.ChiTietDonThuoc
-            WHERE DonThuocId = @DonThuocId
-            ORDER BY ChiTietDonThuocId ASC;
+            SELECT PrescriptionItemId, PrescriptionId, DrugId, PrescribedQuantity, Dosage, UsageInstructions
+            FROM dbo.PrescriptionItem
+            WHERE PrescriptionId = @PrescriptionId
+            ORDER BY PrescriptionItemId ASC;
             """;
 
         using var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds);
-        SqlRepositoryHelper.AddParam(lineCmd, "@DonThuocId", SqlDbType.Int, doc.Id);
+        SqlRepositoryHelper.AddParam(lineCmd, "@PrescriptionId", SqlDbType.Int, doc.Id);
         using var lineReader = lineCmd.ExecuteReader();
         while (lineReader.Read())
         {
@@ -338,8 +338,8 @@ public sealed class SqlPrescriptionRepository : IPrescriptionRepository
 
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.Date, fromDate?.Date);
         SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.Date, toDate?.Date);
-        SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customerId);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, customerId);
+        SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
         SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
         SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
     }

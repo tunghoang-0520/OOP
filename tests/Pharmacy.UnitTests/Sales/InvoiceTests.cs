@@ -5,7 +5,7 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.UnitTests.Sales;
 
 /// <summary>
-/// Bộ Unit Tests AAA cho thực thể Rich Domain HoaDon (UT11–UT14: BR08, BR09, Cross-Module LSP).
+/// Bộ Unit Tests AAA cho thực thể Rich Domain Invoice (UT11–UT14: BR08, BR09, Cross-Module LSP).
 /// 0 phụ thuộc DB, dùng hằng số decimal tính tay (5/5 Test Quality Gates).
 /// </summary>
 public sealed class InvoiceTests

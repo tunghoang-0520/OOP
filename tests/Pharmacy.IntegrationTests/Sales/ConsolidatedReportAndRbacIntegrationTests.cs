@@ -44,11 +44,11 @@ public sealed class ConsolidatedReportAndRbacIntegrationTests
         Assert.Equal(2, bc05.CancelledInvoiceCount);
         Assert.Equal(20_906_000m, bc05.TotalSubtotal);
         Assert.Equal(856_280m, bc05.TotalDiscount);
-        Assert.Equal(45_000m, bc05.TotalReturnRefund);       // PDT-202611-001 (Completed, CoHoanKho = 0)
+        Assert.Equal(45_000m, bc05.TotalReturnRefund);       // PDT-202611-001 (Completed, RestockToInventory = 0)
         Assert.Equal(20_004_720m, bc05.NetRevenue);          // 20,049,720 - 45,000
-        Assert.Equal(14_477_000m, bc05.TotalCogs);           // Không giảm COGS vì CoHoanKho = 0
+        Assert.Equal(14_477_000m, bc05.TotalCogs);           // Không giảm COGS vì RestockToInventory = 0
         Assert.Equal(1_380_000m, bc05.TotalDisposalLoss);    // PXH-202611-001 (Approved TV1)
-        Assert.Equal(51_593_000m, bc05.TotalImportValue);    // 6 PhieuNhap Completed (TV1)
+        Assert.Equal(51_593_000m, bc05.TotalImportValue);    // 6 ImportReceipt Completed (TV1)
         Assert.Equal(4_147_720m, bc05.GrossProfit);          // 20,004,720 - 14,477,000 - 1,380,000
         Assert.Equal(20.73m, bc05.GrossProfitMarginPercent); // ROUND(4,147,720 / 20,004,720 * 100, 2)
         Assert.Equal(14, bc05.DrugDetails.Count);

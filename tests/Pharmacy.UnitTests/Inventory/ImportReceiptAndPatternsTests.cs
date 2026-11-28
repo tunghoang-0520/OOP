@@ -58,7 +58,7 @@ public sealed class ImportReceiptAndPatternsTests
         }
 
         public override DocumentLedgerSummary GetLedgerSummary() =>
-            new(DocumentTypeCode, DocumentCode, DocumentDate, Status, _amount, _lineCount, "Stub HoaDon TV2");
+            new(DocumentTypeCode, DocumentCode, DocumentDate, Status, _amount, _lineCount, "Stub Invoice TV2");
     }
 
     [Theory]

@@ -8,7 +8,7 @@ using Pharmacy.Shared.Contracts;
 namespace Pharmacy.Infrastructure.Repositories.Inventory;
 
 /// <summary>
-/// Repository ADO.NET Parameterized cho Nhà cung cấp (theo dõi công nợ &amp; thông tin liên hệ).
+/// Repository ADO.NET Parameterized cho Supplier (theo dõi công nợ &amp; thông tin liên hệ).
 /// </summary>
 public sealed class SqlSupplierRepository : ISupplierRepository
 {
@@ -25,14 +25,14 @@ public sealed class SqlSupplierRepository : ISupplierRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NhaCungCapId, MaNCC, TenNCC, MaSoThue, SoDienThoai, Email, DiaChi,
-                       CongNoHienTai, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NhaCungCap
-                WHERE NhaCungCapId = @NhaCungCapId;
+                SELECT SupplierId, SupplierCode, SupplierName, TaxCode, PhoneNumber, Email, Address,
+                       CurrentDebt, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Supplier
+                WHERE SupplierId = @SupplierId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplierId);
+            SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, supplierId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? MapSupplier(reader) : null;
@@ -44,14 +44,14 @@ public sealed class SqlSupplierRepository : ISupplierRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NhaCungCapId, MaNCC, TenNCC, MaSoThue, SoDienThoai, Email, DiaChi,
-                       CongNoHienTai, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NhaCungCap
-                WHERE MaNCC = @MaNCC;
+                SELECT SupplierId, SupplierCode, SupplierName, TaxCode, PhoneNumber, Email, Address,
+                       CurrentDebt, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Supplier
+                WHERE SupplierCode = @SupplierCode;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNCC", SqlDbType.NVarChar, supplierCode.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@SupplierCode", SqlDbType.NVarChar, supplierCode.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? MapSupplier(reader) : null;
@@ -65,12 +65,12 @@ public sealed class SqlSupplierRepository : ISupplierRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NhaCungCapId, MaNCC, TenNCC, MaSoThue, SoDienThoai, Email, DiaChi,
-                       CongNoHienTai, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NhaCungCap
+                SELECT SupplierId, SupplierCode, SupplierName, TaxCode, PhoneNumber, Email, Address,
+                       CurrentDebt, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Supplier
                 WHERE (@IncludeInactive = 1 OR IsActive = 1)
-                  AND (@Keyword IS NULL OR MaNCC LIKE @Keyword OR TenNCC LIKE @Keyword OR SoDienThoai LIKE @Keyword)
-                ORDER BY TenNCC ASC;
+                  AND (@Keyword IS NULL OR SupplierCode LIKE @Keyword OR SupplierName LIKE @Keyword OR PhoneNumber LIKE @Keyword)
+                ORDER BY SupplierName ASC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
@@ -95,21 +95,21 @@ public sealed class SqlSupplierRepository : ISupplierRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                INSERT INTO dbo.NhaCungCap
-                    (MaNCC, TenNCC, MaSoThue, SoDienThoai, Email, DiaChi, CongNoHienTai, IsActive, CreatedAt, UpdatedAt)
-                OUTPUT INSERTED.NhaCungCapId
+                INSERT INTO dbo.Supplier
+                    (SupplierCode, SupplierName, TaxCode, PhoneNumber, Email, Address, CurrentDebt, IsActive, CreatedAt, UpdatedAt)
+                OUTPUT INSERTED.SupplierId
                 VALUES
-                    (@MaNCC, @TenNCC, @MaSoThue, @SoDienThoai, @Email, @DiaChi, @CongNoHienTai, @IsActive, @CreatedAt, @UpdatedAt);
+                    (@SupplierCode, @SupplierName, @TaxCode, @PhoneNumber, @Email, @Address, @CurrentDebt, @IsActive, @CreatedAt, @UpdatedAt);
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNCC", SqlDbType.NVarChar, supplier.SupplierCode);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNCC", SqlDbType.NVarChar, supplier.SupplierName);
-            SqlRepositoryHelper.AddParam(cmd, "@MaSoThue", SqlDbType.NVarChar, supplier.TaxCode);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, supplier.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@SupplierCode", SqlDbType.NVarChar, supplier.SupplierCode);
+            SqlRepositoryHelper.AddParam(cmd, "@SupplierName", SqlDbType.NVarChar, supplier.SupplierName);
+            SqlRepositoryHelper.AddParam(cmd, "@TaxCode", SqlDbType.NVarChar, supplier.TaxCode);
+            SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, supplier.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, supplier.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, supplier.Address);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@CongNoHienTai", supplier.CurrentDebt);
+            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, supplier.Address);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@CurrentDebt", supplier.CurrentDebt);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, supplier.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, supplier.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, supplier.UpdatedAt);
@@ -127,26 +127,26 @@ public sealed class SqlSupplierRepository : ISupplierRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.NhaCungCap
-                SET TenNCC = @TenNCC,
-                    MaSoThue = @MaSoThue,
-                    SoDienThoai = @SoDienThoai,
+                UPDATE dbo.Supplier
+                SET SupplierName = @SupplierName,
+                    TaxCode = @TaxCode,
+                    PhoneNumber = @PhoneNumber,
                     Email = @Email,
-                    DiaChi = @DiaChi,
-                    CongNoHienTai = @CongNoHienTai,
+                    Address = @Address,
+                    CurrentDebt = @CurrentDebt,
                     IsActive = @IsActive,
                     UpdatedAt = @UpdatedAt
-                WHERE NhaCungCapId = @NhaCungCapId;
+                WHERE SupplierId = @SupplierId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplier.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNCC", SqlDbType.NVarChar, supplier.SupplierName);
-            SqlRepositoryHelper.AddParam(cmd, "@MaSoThue", SqlDbType.NVarChar, supplier.TaxCode);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, supplier.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, supplier.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@SupplierName", SqlDbType.NVarChar, supplier.SupplierName);
+            SqlRepositoryHelper.AddParam(cmd, "@TaxCode", SqlDbType.NVarChar, supplier.TaxCode);
+            SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, supplier.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, supplier.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, supplier.Address);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@CongNoHienTai", supplier.CurrentDebt);
+            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, supplier.Address);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@CurrentDebt", supplier.CurrentDebt);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, supplier.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, supplier.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
@@ -156,15 +156,15 @@ public sealed class SqlSupplierRepository : ISupplierRepository
     private static Supplier MapSupplier(SqlDataReader reader)
     {
         return new Supplier(
-            supplierCode: reader.GetString(reader.GetOrdinal("MaNCC")),
-            supplierName: reader.GetString(reader.GetOrdinal("TenNCC")),
-            taxCode: reader.IsDBNull(reader.GetOrdinal("MaSoThue")) ? null : reader.GetString(reader.GetOrdinal("MaSoThue")),
-            phoneNumber: reader.IsDBNull(reader.GetOrdinal("SoDienThoai")) ? null : reader.GetString(reader.GetOrdinal("SoDienThoai")),
+            supplierCode: reader.GetString(reader.GetOrdinal("SupplierCode")),
+            supplierName: reader.GetString(reader.GetOrdinal("SupplierName")),
+            taxCode: reader.IsDBNull(reader.GetOrdinal("TaxCode")) ? null : reader.GetString(reader.GetOrdinal("TaxCode")),
+            phoneNumber: reader.IsDBNull(reader.GetOrdinal("PhoneNumber")) ? null : reader.GetString(reader.GetOrdinal("PhoneNumber")),
             email: reader.IsDBNull(reader.GetOrdinal("Email")) ? null : reader.GetString(reader.GetOrdinal("Email")),
-            address: reader.IsDBNull(reader.GetOrdinal("DiaChi")) ? null : reader.GetString(reader.GetOrdinal("DiaChi")),
-            currentDebt: reader.GetDecimal(reader.GetOrdinal("CongNoHienTai")),
+            address: reader.IsDBNull(reader.GetOrdinal("Address")) ? null : reader.GetString(reader.GetOrdinal("Address")),
+            currentDebt: reader.GetDecimal(reader.GetOrdinal("CurrentDebt")),
             isActive: reader.GetBoolean(reader.GetOrdinal("IsActive")),
-            id: reader.GetInt32(reader.GetOrdinal("NhaCungCapId")),
+            id: reader.GetInt32(reader.GetOrdinal("SupplierId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
     }

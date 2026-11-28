@@ -1,7 +1,7 @@
 # Hệ Thống Quản Lý Nhà Thuốc Chuẩn GPP (`PharmacyManagement`)
 
 > **Đồ án Lập trình Hướng đối tượng (OOP) — 3-Layer + Modular Monolith (.NET 8 WinForms & SQL Server)**  
-> **Trạng thái hoàn thiện (`18/18` chức năng `BFD.pdf`)**: Build Debug & Release **0 Warning / 0 Error** · Kiểm thử tự động **59/59 PASS** (`45` Unit `UT01–UT32` + `14` Integration `IT01–IT14`) · CSDL chuẩn **3NF (18 bảng, 5 `n-n`, 5 FK nối TV2→TV1, 31 FK)** & **190 dòng dữ liệu mẫu (`BC01–BC05`)** · **17 Forms** (`2` Shell/Login + `15` Form NV gồm `5` M-D) · **15 Quy tắc (`BR01–BR15`)** · Tài liệu chuẩn hóa tại [`docs/`](docs/README.md).
+> **Trạng thái hoàn thiện (`18/18` chức năng `BFD.pdf`)**: Build Debug & Release **0 Warning / 0 Error** · Kiểm thử tự động **64/64 PASS** (`49` Unit `UT01–UT36` + `15` Integration `IT01–IT15`) · CSDL chuẩn **3NF (18 bảng, 5 `n-n`, 5 FK nối TV2→TV1, 31 FK)** & **190 dòng dữ liệu mẫu (`BC01–BC05`)** · **17 Forms** (`2` Shell/Login + `15` Form NV gồm `5` M-D) · **15 Quy tắc (`BR01–BR15`)** · Tài liệu chuẩn hóa tại [`docs/`](docs/README.md).
 
 ---
 
@@ -13,9 +13,9 @@ Hệ thống được tổ chức theo mô hình **3 tầng (UI / BLL / DAL)** k
 | :--- | :--- | :--- |
 | **Lõi dùng chung (Core Contracts)** | [`Pharmacy.Shared`](src/Pharmacy.Shared) | `BaseEntity`, `BaseDocument`, `PersonBase`, `User`, `Drug`, `RoleGuard`, `DomainException`, `IUnitOfWork`, `IInventoryService`, `IInventoryQueryService`, `IPharmacyEventBus` (Observer) |
 | **Hạ tầng & CSDL (DAL / Export)** | [`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure) | `SqlConnectionFactory`, `SqlUnitOfWork`, `Pbkdf2PasswordHasher`, **13 SQL Repositories** (6 TV1 + 7 TV2, 100% ADO.NET `SqlParameter`), `ExcelReportExporter`, `PdfReportExporter` |
-| **TV1 — Kho thuốc, Lô FEFO, Nhập/Hủy & Công nợ** | [`Pharmacy.Inventory`](src/Pharmacy.Inventory) | Danh mục Thuốc / Nhóm thuốc / NCC · Nhập kho & Sinh lô tự động (`BR01–BR02`) · **FEFO Allocator** ưu tiên HSD gần nhất (`BR03`) · Quản lý lô chuyên biệt & Đánh dấu hết hạn · Kiểm kê & Xuất hủy có Admin duyệt (`BR04`) · Hoàn kho đúng lô (`BR05`) · Thanh toán công nợ NCC (`BR13`) · Báo cáo `BC01–BC02` · `DocumentAuditEngine` (LSP) · **GoF**: *Factory Method* (`ReportExporterFactory`), *Observer* (`LowStockAlertObserver`, `NearExpiryAlertObserver`) |
-| **TV2 — Bán thuốc POS, KM, Đổi trả & Tổng hợp** | [`Pharmacy.Sales`](src/Pharmacy.Sales) | Đăng nhập PBKDF2 & RBAC 3 vai trò · Khách hàng, dị ứng chéo nhóm dược lý (`BR07+`) & 4 hạng thành viên (`BR10`) · Danh mục Khuyến mãi (`BR14`) · Đơn thuốc Rx còn hạn 5 ngày (`BR06`) · Bán hàng POS xuyên phân hệ (`PharmacyCheckoutFacade`, `BR08`) · Hủy hóa đơn trong 24h (`BR09`) · Quản lý Đổi trả hoàn kho liên phân hệ (`BR15`) · Trợ lý Lâm sàng (`BR11`), Dự báo `DaysOfSupply` & Xả kho cận date (`BR12`) · Báo cáo `BC03–BC05` (trừ hoàn đổi trả) · **GoF**: *Facade*, *Strategy* (4 Concrete + `CatalogPromotionDiscountStrategy` & `DiscountStrategyResolver`), *Observer* (`DashboardMetricsObserver`) |
-| **Giao diện Desktop (UI)** | [`Pharmacy.WinForms`](src/Pharmacy.WinForms) | Shell phân quyền + Đăng xuất/Đăng nhập luân phiên (`MainShellForm`, `LoginForm`), **15 Form nghiệp vụ** (gồm **5 Master-Detail**), tổng **17 Forms**, `AppConfigLoader`, `CompositionRoot` |
+| **TV1 — Kho thuốc, Lô FEFO, Nhập/Hủy & Công nợ** | [`Pharmacy.Inventory`](src/Pharmacy.Inventory) | Danh mục Thuốc / Quản lý Nhóm thuốc (Thêm/Sửa/Khóa) / NCC · Nhập kho & Sinh lô tự động (`BR01–BR02`) · **FEFO Allocator** ưu tiên HSD gần nhất (`BR03`) · Quản lý lô chuyên biệt & Đánh dấu hết hạn · **Kiểm kê chênh lệch tồn theo lô** & Xuất hủy có Admin duyệt (`BR04`) · Hoàn kho & Trừ ngược lô khi hủy đổi trả (`BR05`, `DeductSpecificBatchStock`) · Thanh toán công nợ NCC (`BR13`) · Báo cáo `BC01–BC02` · `DocumentAuditEngine` (LSP nối trực tiếp UI `RevenueProfitReportForm`) · **GoF**: *Factory Method* (`ReportExporterFactory`), *Observer* (`LowStockAlertObserver`, `NearExpiryAlertObserver`) |
+| **TV2 — Bán thuốc POS, KM, Đổi trả & Tổng hợp** | [`Pharmacy.Sales`](src/Pharmacy.Sales) | Đăng nhập PBKDF2, Đổi mật khẩu cá nhân, Đăng xuất (`AuthUserService`) & RBAC 3 vai trò · Khách hàng, dị ứng chéo nhóm dược lý (`BR07+`) & 4 hạng thành viên (`BR10`) · Danh mục Khuyến mãi (`BR14`) · Đơn thuốc Rx còn hạn 5 ngày (`BR06`, cho sửa đơn `Pending`) · Bán hàng POS xuyên phân hệ (`PharmacyCheckoutFacade`, `BR08`, tích hợp cảnh báo lâm sàng `ClinicalSafetyAdvisor` `BR11`) · Hủy hóa đơn trong 24h (`BR09`) · Quản lý Đổi trả hoàn kho & hoàn ngược tồn khi hủy + chuyển nhanh POS đổi thuốc (`BR15`) · Dự báo `DaysOfSupply` & Xả kho cận date (`BR12`, đúng 2 tab mục `5.4`) · Báo cáo `BC03–BC05` (trừ hoàn đổi trả, `BC04` phụ trợ `5.1`) · **GoF**: *Facade*, *Strategy* (4 Concrete + `CatalogPromotionDiscountStrategy` & `DiscountStrategyResolver`), *Observer* (`DashboardMetricsObserver`) |
+| **Giao diện Desktop (UI)** | [`Pharmacy.WinForms`](src/Pharmacy.WinForms) | Shell phân quyền + Đổi mật khẩu cá nhân + Đăng xuất/Đăng nhập luân phiên (`MainShellForm`, `LoginForm`), **15 Form nghiệp vụ** (gồm **5 Master-Detail**), tổng **17 Forms**, `AppConfigLoader`, `CompositionRoot` |
 
 > **4 Mẫu thiết kế GoF thuộc đủ 3 nhóm**: *Factory Method* (Creational), *Facade* (Structural), *Strategy* & *Observer* (Behavioral).
 
@@ -56,21 +56,21 @@ Tất cả tài khoản trong [`02_SeedData_120Plus.sql`](Database/02_SeedData_1
 | :--- | :--- | :--- | :---: | :--- |
 | `admin` | `Admin@123` | `Admin` (Quản trị viên) | Hoạt động | Toàn quyền hệ thống, duyệt xuất hủy (`BR04`), quản lý khuyến mãi (`BR14`), hủy HĐ/Đổi trả trong 24h (`BR09`/`BR15`), xem `BC01–BC05`, quản lý user |
 | `kho01` | `Kho@123` | `WarehouseManager` (Thủ kho) | Hoạt động | Quản lý danh mục, nhập hàng, quản lý lô, lập phiếu xuất hủy nháp (bị chặn tự duyệt), trả nợ NCC (`BR13`), xem `BC01–BC02` & Dự báo/Xả kho |
-| `banhang01` | `BanHang@123` | `Pharmacist` (Dược sĩ bán hàng) | Hoạt động | Bán thuốc POS (chọn CTKM `BR14`), kê đơn Rx (`BR06`), lập đổi trả trong 7 ngày (`BR15`), tư vấn lâm sàng (`BR07+`/`BR11`), xem `BC03–BC04` |
+| `banhang01` | `BanHang@123` | `Pharmacist` (Dược sĩ bán hàng) | Hoạt động | Bán thuốc POS (chọn CTKM `BR14` + cảnh báo lâm sàng `BR07+`/`BR11`), kê/sửa đơn Rx `Pending` (`BR06`), lập đổi trả trong 7 ngày (`BR15`), đổi MK cá nhân, xem `BC03–BC04` |
 | `banhang02` | `BanHang@123` | `Pharmacist` (Dược sĩ bán hàng) | Hoạt động | Kiểm thử dữ liệu giao dịch nhiều nhân viên bán hàng |
 | `nv_nghi` | `Locked@123` | `Pharmacist` (Khóa mềm) | `IsActive = 0` | Kiểm thử cơ chế chặn đăng nhập tài khoản bị vô hiệu hóa |
 
 ---
 
-## 4. Kiểm thử Tự động (59/59 Tests PASS)
+## 4. Kiểm thử Tự động (64/64 Tests PASS)
 
 Toàn bộ danh sách ca kiểm thử được đối chiếu tại [`docs/02_Data_And_Testing/Test_Matrix.md`](docs/02_Data_And_Testing/Test_Matrix.md):
 
 | Bộ kiểm thử | Số lượng | Lệnh chạy | Đặc tả |
 | :--- | :---: | :--- | :--- |
-| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **45 / 45** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock), phủ trọn `UT01–UT32`: FEFO `BR03`, Entity invariants, đơn Rx `BR06`, an toàn lâm sàng `BR07+/BR11`, dự báo `DaysOfSupply`, Strategy `BR12`, thanh toán công nợ `BR13`, danh mục khuyến mãi `BR14`, đổi trả `BR15` (Mock `IInventoryService` & Cross-Module LSP), Facade, Factory Method |
-| **Integration Tests** ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) | **14 / 14** | `dotnet test .\tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --configuration Release` | Chạy trên SQL Server thực, phủ trọn `IT01–IT14`: `IUnitOfWork` ACID Rollback (Fault Injection), duyệt nhập/xuất hủy/chi công nợ `BR02`/`BR04`/`BR13`, quét lô hết hạn, CRUD khuyến mãi `BR14`, đổi trả hoàn kho TV1 `BR15`, RBAC 3 vai trò, đối chiếu `BC01–BC05` & xuất `.xlsx`/`.pdf` |
-| **Toàn bộ Solution** | **59 / 59** | `dotnet test PharmacyManagement.sln --configuration Release` | Chạy gộp cả Unit + Integration Tests (**100% PASS**) |
+| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **49 / 49** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock), phủ trọn `UT01–UT36`: FEFO `BR03`, Entity invariants, đơn Rx `BR06` (tạo/sửa `Pending`), an toàn lâm sàng `BR07+/BR11`, dự báo `DaysOfSupply`, Strategy `BR12`, thanh toán công nợ `BR13`, khuyến mãi `BR14`, đổi trả & hoàn ngược kho khi hủy `BR15`, kiểm kê kho & nhóm thuốc, đổi MK cá nhân & Logout, Facade, Factory Method, Cross-Module LSP |
+| **Integration Tests** ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) | **15 / 15** | `dotnet test .\tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --configuration Release` | Chạy trên SQL Server thực, phủ trọn `IT01–IT15`: `IUnitOfWork` ACID Rollback (Fault Injection), duyệt nhập/xuất hủy/chi công nợ `BR02`/`BR04`/`BR13`, quét lô hết hạn, CRUD khuyến mãi `BR14`, đổi trả & hoàn ngược kho khi hủy + chặn thiếu tồn `BR15`, đổi MK cá nhân, sửa đơn Rx `Pending`, đối soát 6 loại `BaseDocument` thực (`DocumentAuditEngine`), RBAC 3 vai trò, đối chiếu `BC01–BC05` & xuất `.xlsx`/`.pdf` |
+| **Toàn bộ Solution** | **64 / 64** | `dotnet test PharmacyManagement.sln --configuration Release` | Chạy gộp cả Unit + Integration Tests (**100% PASS**) |
 
 > Lưu ý: Integration Tests cần SQL Server đang chạy và đã khởi tạo DB bằng `Database\ResetDatabase.ps1` (mặc định đọc cấu hình hoặc biến môi trường kết nối tương ứng).
 
@@ -81,7 +81,7 @@ Toàn bộ danh sách ca kiểm thử được đối chiếu tại [`docs/02_Da
 Hai điểm mở rộng chuẩn bị sẵn trong [`CompositionRoot.cs`](src/Pharmacy.WinForms/CompositionRoot.cs) cho phép thêm hành vi mới trong **≤ 3 phút** mà không phải sửa code cốt lõi đang chạy:
 
 - **TV1 — Thêm định dạng xuất báo cáo mới** *(Factory Method)*: Tạo lớp mới kế thừa `IReportExporter` (ví dụ `CsvReportExporter`) và đăng ký **1 dòng** trong `ReportExporterFactory` (`CompositionRoot.cs`).
-- **TV2 — Thêm chính sách chiết khấu mới** *(Strategy)*: Tạo lớp mới kế thừa `IDiscountStrategy` (ví dụ `HolidayDiscountStrategy`) và đăng ký **1 dòng** trong `DiscountStrategyResolver` (`CompositionRoot.cs`, hoạt động song song với tra cứu động `dbo.KhuyenMai`).
+- **TV2 — Thêm chính sách chiết khấu mới** *(Strategy)*: Tạo lớp mới kế thừa `IDiscountStrategy` (ví dụ `HolidayDiscountStrategy`) và đăng ký **1 dòng** trong `DiscountStrategyResolver` (`CompositionRoot.cs`, hoạt động song song với tra cứu động `dbo.Promotion`).
 
 ---
 
@@ -100,7 +100,7 @@ PharmacyManagement/
 │   ├── Grading_Guide.pdf            # Rubric & hướng dẫn chấm điểm MI4090
 │   ├── Evaluation_Form.pdf                # Phiếu đánh giá cuối kỳ nhóm 02 người
 │   ├── 01_Analysis_And_Allocation/        # Đối chiếu BFD.pdf (18/18 DONE), Phân công 50/50 TV1/TV2, Khảo sát, Nghiệp vụ & TK CSDL/GD
-│   ├── 02_Data_And_Testing/           # Đối chiếu Seed BC01–BC05, Test Matrix (59/59 PASS), Mutation Log
+│   ├── 02_Data_And_Testing/           # Đối chiếu Seed BC01–BC05, Test Matrix (64/64 PASS), Mutation Log
 │   ├── 03_Reports_And_Defense/             # Phiếu tự kê khai nhóm & Hướng dẫn Demo/Vấn đáp 6/6 Live Probes
 │   └── Diagrams/                       # Sơ đồ BFD.pdf & tệp nguồn diagram.drawio (BFD + Sales UML/ERD + Sequence Đổi trả)
 ├── src/                                # Mã nguồn 3-Layer + Modular Monolith
@@ -109,7 +109,7 @@ PharmacyManagement/
 │   ├── Pharmacy.Inventory/
 │   ├── Pharmacy.Sales/
 │   └── Pharmacy.WinForms/
-└── tests/                              # Kiểm thử tự động xUnit (59/59 PASS)
+└── tests/                              # Kiểm thử tự động xUnit (64/64 PASS)
     ├── Pharmacy.UnitTests/
     └── Pharmacy.IntegrationTests/
 ```

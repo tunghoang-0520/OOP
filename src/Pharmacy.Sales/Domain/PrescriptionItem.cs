@@ -4,7 +4,7 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Sales.Domain;
 
 /// <summary>
-/// Chi tiết thuốc kê đơn trong Đơn thuốc bác sĩ (bảng n-n #3: DonThuoc &lt;-&gt; Thuoc).
+/// Chi tiết thuốc kê đơn trong Đơn thuốc bác sĩ (bảng n-n #3: Prescription &lt;-&gt; Drug).
 /// Đóng gói bất biến với private set, không phụ thuộc SQL/UI.
 /// </summary>
 public sealed class PrescriptionItem : BaseEntity

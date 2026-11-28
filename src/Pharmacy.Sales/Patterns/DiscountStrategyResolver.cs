@@ -8,7 +8,7 @@ namespace Pharmacy.Sales.Patterns;
 /// Bộ định tuyến/tra cứu động các chiến lược giảm giá qua Constructor Injection (tuân thủ tuyệt đối OCP &amp; DIP).
 /// Hỗ trợ song song:
 /// - Các Concrete Strategy OCP (NoDiscount, MemberTier, BulkOrder, NearExpiryClearance và điểm Live OCP HolidayDiscountStrategy).
-/// - Các chương trình khuyến mãi động từ danh mục dbo.KhuyenMai (BR14) qua CatalogPromotionDiscountStrategy.
+/// - Các chương trình khuyến mãi động từ danh mục dbo.Promotion (BR14) qua CatalogPromotionDiscountStrategy.
 /// </summary>
 public sealed class DiscountStrategyResolver
 {
@@ -67,7 +67,7 @@ public sealed class DiscountStrategyResolver
     }
 
     /// <summary>
-    /// Trả về danh sách đầy đủ cho quầy POS: gồm các Strategy OCP cốt lõi + các CTKM đang hiệu lực từ danh mục dbo.KhuyenMai (BR14).
+    /// Trả về danh sách đầy đủ cho quầy POS: gồm các Strategy OCP cốt lõi + các CTKM đang hiệu lực từ danh mục dbo.Promotion (BR14).
     /// </summary>
     public IReadOnlyList<IDiscountStrategy> GetAllStrategiesWithCatalogPromotions(DateTime? asOfDate = null)
     {
@@ -94,7 +94,7 @@ public sealed class DiscountStrategyResolver
     }
 
     /// <summary>
-    /// Tra cứu chiến lược theo mã Code (ưu tiên Strategy OCP đã đăng ký, sau đó tra cứu danh mục KhuyenMai nếu có).
+    /// Tra cứu chiến lược theo mã Code (ưu tiên Strategy OCP đã đăng ký, sau đó tra cứu danh mục Promotion nếu có).
     /// </summary>
     public IDiscountStrategy Resolve(string? code)
     {

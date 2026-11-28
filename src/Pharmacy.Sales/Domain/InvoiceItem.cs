@@ -4,7 +4,7 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Sales.Domain;
 
 /// <summary>
-/// Chi tiết dòng thuốc bán trong Hóa đơn (bảng n-n #4: HoaDon &lt;-&gt; Thuoc/LoThuoc).
+/// Chi tiết dòng thuốc bán trong Hóa đơn (bảng n-n #4: Invoice &lt;-&gt; Drug/DrugBatch).
 /// Lưu cứng snapshot HistoricalUnitPrice &amp; HistoricalCostPrice theo từng lô FEFO để bảo toàn lịch sử tài chính (BR08).
 /// </summary>
 public sealed class InvoiceItem : BaseEntity

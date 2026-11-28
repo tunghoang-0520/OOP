@@ -4,7 +4,7 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Sales.Domain;
 
 /// <summary>
-/// Dòng chi tiết thuốc trong Phiếu Đổi Trả (Bảng n–n #5: PhieuDoiTra ↔ Thuoc/LoThuoc, BR15).
+/// Dòng chi tiết thuốc trong Phiếu Đổi Trả (Bảng n–n #5: ReturnReceipt ↔ Drug/DrugBatch, BR15).
 /// Lưu snapshot HistoricalRefundUnitPrice và cờ RestockToInventory (quyết định có gọi hoàn lô FEFO sang TV1 hay không).
 /// </summary>
 public sealed class ReturnReceiptItem : BaseEntity

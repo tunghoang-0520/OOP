@@ -8,7 +8,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Sales;
 
 /// <summary>
-/// Repository ADO.NET thuần (100% SqlParameter) cho bảng dùng chung dbo.NguoiDung.
+/// Repository ADO.NET thuần (100% SqlParameter) cho bảng dùng chung dbo.[User].
 /// </summary>
 public sealed class SqlUserRepository : IUserRepository
 {
@@ -25,14 +25,14 @@ public sealed class SqlUserRepository : IUserRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NguoiDungId, MaNguoiDung, TenDangNhap, MatKhauHash, HoTen,
-                       SoDienThoai, Email, DiaChi, VaiTro, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NguoiDung
-                WHERE NguoiDungId = @NguoiDungId;
+                SELECT UserId, UserCode, Username, PasswordHash, FullName,
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.[User]
+                WHERE UserId = @UserId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiDungId", SqlDbType.Int, userId);
+            SqlRepositoryHelper.AddParam(cmd, "@UserId", SqlDbType.Int, userId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -44,14 +44,14 @@ public sealed class SqlUserRepository : IUserRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NguoiDungId, MaNguoiDung, TenDangNhap, MatKhauHash, HoTen,
-                       SoDienThoai, Email, DiaChi, VaiTro, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NguoiDung
-                WHERE TenDangNhap = @TenDangNhap;
+                SELECT UserId, UserCode, Username, PasswordHash, FullName,
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.[User]
+                WHERE Username = @Username;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@TenDangNhap", SqlDbType.NVarChar, username.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@Username", SqlDbType.NVarChar, username.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -63,14 +63,14 @@ public sealed class SqlUserRepository : IUserRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NguoiDungId, MaNguoiDung, TenDangNhap, MatKhauHash, HoTen,
-                       SoDienThoai, Email, DiaChi, VaiTro, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NguoiDung
-                WHERE MaNguoiDung = @MaNguoiDung;
+                SELECT UserId, UserCode, Username, PasswordHash, FullName,
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.[User]
+                WHERE UserCode = @UserCode;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNguoiDung", SqlDbType.NVarChar, userCode.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@UserCode", SqlDbType.NVarChar, userCode.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -86,24 +86,24 @@ public sealed class SqlUserRepository : IUserRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NguoiDungId, MaNguoiDung, TenDangNhap, MatKhauHash, HoTen,
-                       SoDienThoai, Email, DiaChi, VaiTro, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NguoiDung
-                WHERE (@VaiTro IS NULL OR VaiTro = @VaiTro)
+                SELECT UserId, UserCode, Username, PasswordHash, FullName,
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.[User]
+                WHERE (@Role IS NULL OR Role = @Role)
                   AND (@IsActive IS NULL OR IsActive = @IsActive)
                   AND (@Keyword IS NULL
-                       OR MaNguoiDung LIKE @KeywordPattern
-                       OR TenDangNhap LIKE @KeywordPattern
-                       OR HoTen LIKE @KeywordPattern
-                       OR ISNULL(SoDienThoai, N'') LIKE @KeywordPattern)
-                ORDER BY VaiTro ASC, MaNguoiDung ASC;
+                       OR UserCode LIKE @KeywordPattern
+                       OR Username LIKE @KeywordPattern
+                       OR FullName LIKE @KeywordPattern
+                       OR ISNULL(PhoneNumber, N'') LIKE @KeywordPattern)
+                ORDER BY Role ASC, UserCode ASC;
                 """;
 
             string? normalizedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
             string? pattern = normalizedKeyword is null ? null : $"%{normalizedKeyword}%";
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, role.HasValue ? (byte)role.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@Role", SqlDbType.TinyInt, role.HasValue ? (byte)role.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, isActive);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
@@ -126,22 +126,22 @@ public sealed class SqlUserRepository : IUserRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                INSERT INTO dbo.NguoiDung
-                    (MaNguoiDung, TenDangNhap, MatKhauHash, HoTen, SoDienThoai, Email, DiaChi, VaiTro, IsActive, CreatedAt, UpdatedAt)
+                INSERT INTO dbo.[User]
+                    (UserCode, Username, PasswordHash, FullName, PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt)
                 VALUES
-                    (@MaNguoiDung, @TenDangNhap, @MatKhauHash, @HoTen, @SoDienThoai, @Email, @DiaChi, @VaiTro, @IsActive, @CreatedAt, @UpdatedAt);
+                    (@UserCode, @Username, @PasswordHash, @FullName, @PhoneNumber, @Email, @Address, @Role, @IsActive, @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNguoiDung", SqlDbType.NVarChar, user.UserCode);
-            SqlRepositoryHelper.AddParam(cmd, "@TenDangNhap", SqlDbType.NVarChar, user.Username);
-            SqlRepositoryHelper.AddParam(cmd, "@MatKhauHash", SqlDbType.NVarChar, user.PasswordHash);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, user.FullName);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, user.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@UserCode", SqlDbType.NVarChar, user.UserCode);
+            SqlRepositoryHelper.AddParam(cmd, "@Username", SqlDbType.NVarChar, user.Username);
+            SqlRepositoryHelper.AddParam(cmd, "@PasswordHash", SqlDbType.NVarChar, user.PasswordHash);
+            SqlRepositoryHelper.AddParam(cmd, "@FullName", SqlDbType.NVarChar, user.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, user.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, user.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, user.Address);
-            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, (byte)user.Role);
+            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, user.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@Role", SqlDbType.TinyInt, (byte)user.Role);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, user.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, user.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, user.UpdatedAt);
@@ -159,26 +159,26 @@ public sealed class SqlUserRepository : IUserRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.NguoiDung
-                SET MatKhauHash = @MatKhauHash,
-                    HoTen = @HoTen,
-                    SoDienThoai = @SoDienThoai,
+                UPDATE dbo.[User]
+                SET PasswordHash = @PasswordHash,
+                    FullName = @FullName,
+                    PhoneNumber = @PhoneNumber,
                     Email = @Email,
-                    DiaChi = @DiaChi,
-                    VaiTro = @VaiTro,
+                    Address = @Address,
+                    Role = @Role,
                     IsActive = @IsActive,
                     UpdatedAt = @UpdatedAt
-                WHERE NguoiDungId = @NguoiDungId;
+                WHERE UserId = @UserId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NguoiDungId", SqlDbType.Int, user.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@MatKhauHash", SqlDbType.NVarChar, user.PasswordHash);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, user.FullName);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, user.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@UserId", SqlDbType.Int, user.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@PasswordHash", SqlDbType.NVarChar, user.PasswordHash);
+            SqlRepositoryHelper.AddParam(cmd, "@FullName", SqlDbType.NVarChar, user.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, user.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, user.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, user.Address);
-            SqlRepositoryHelper.AddParam(cmd, "@VaiTro", SqlDbType.TinyInt, (byte)user.Role);
+            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, user.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@Role", SqlDbType.TinyInt, (byte)user.Role);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, user.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, user.UpdatedAt ?? DateTime.Now);
 

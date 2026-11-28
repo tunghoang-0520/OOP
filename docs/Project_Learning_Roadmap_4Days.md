@@ -102,7 +102,7 @@ flowchart LR
 **❓ Tự kiểm tra:**
 1. Khách dị ứng một hoạt chất mua thuốc cùng nhóm dược lý thì bị chặn ở đâu? `BR07` khác `BR07+` thế nào?
 2. Đơn Rx đã quá 5 ngày thì bị chặn ở Form, Service hay Domain?
-3. `DiscountStrategyResolver` chọn giữa strategy viết sẵn trong code và CTKM lấy từ bảng `dbo.KhuyenMai` như thế nào?
+3. `DiscountStrategyResolver` chọn giữa strategy viết sẵn trong code và CTKM lấy từ bảng `dbo.Promotion` như thế nào?
 4. Báo cáo doanh thu trừ phần đổi trả ở câu SQL nào?
 
 ---

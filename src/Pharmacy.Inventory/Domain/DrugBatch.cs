@@ -192,6 +192,43 @@ public sealed class DrugBatch : BaseEntity
         MarkUpdated(now);
     }
 
+    /// <summary>
+    /// Trừ ngược tồn kho trên đúng lô đã hoàn trước đó khi Admin hủy phiếu đổi trả (BR15).
+    /// Chặn bằng InvalidStateTransitionException nếu lô đã Disposed hoặc InsufficientStockException nếu tồn không đủ.
+    /// </summary>
+    public void ReverseRestoredStock(int quantity, DateTime? now = null)
+    {
+        if (quantity <= 0)
+        {
+            throw new ValidationDomainException("Số lượng trừ ngược tồn kho phải lớn hơn 0.");
+        }
+
+        if (Status == BatchStatus.Disposed)
+        {
+            throw new InvalidStateTransitionException(
+                Status.ToString(),
+                "ReverseRestock",
+                $"Lô thuốc {BatchNumber} đã xuất hủy (Disposed), không thể trừ ngược tồn kho khi hủy phiếu đổi trả (BR15).");
+        }
+
+        if (QuantityOnHand < quantity)
+        {
+            throw new InsufficientStockException(
+                DrugId,
+                quantity,
+                QuantityOnHand,
+                $"Không đủ tồn kho tại lô {BatchNumber} (còn {QuantityOnHand}, cần trừ ngược {quantity}) để hủy phiếu đổi trả (BR15).");
+        }
+
+        QuantityOnHand -= quantity;
+        if (QuantityOnHand == 0 && Status == BatchStatus.Active)
+        {
+            Status = BatchStatus.Depleted;
+        }
+
+        MarkUpdated(now);
+    }
+
     public void MarkExpired(DateTime referenceDate, DateTime? now = null)
     {
         if (Status == BatchStatus.Disposed)

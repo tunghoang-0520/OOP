@@ -8,7 +8,7 @@ namespace Pharmacy.IntegrationTests.Sales;
 
 /// <summary>
 /// GoF Decorator bọc IKhachHangRepository thật (SqlKhachHangRepository) để tiêm lỗi DataAccessException
-/// có chủ đích tại bước cuối UpdateLoyalty (sau khi TV1 đã trừ/hoàn LoThuoc và TV2 đã ghi HoaDon trong cùng SqlTransaction).
+/// có chủ đích tại bước cuối UpdateLoyalty (sau khi TV1 đã trừ/hoàn DrugBatch và TV2 đã ghi Invoice trong cùng SqlTransaction).
 /// Dùng kiểm chứng ACID Rollback xuyên phân hệ TV1 ↔ TV2 cho IT04, IT06 và IT13.
 /// </summary>
 public sealed class FaultInjectingCustomerRepository : ICustomerRepository

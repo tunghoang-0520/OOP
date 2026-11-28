@@ -37,7 +37,7 @@ public static class RoleGuard
     }
 
     /// <summary>
-    /// Xác thực phiên đăng nhập hiện tại và trả về UserId hợp lệ để gán NguoiLapId/NguoiHuyId.
+    /// Xác thực phiên đăng nhập hiện tại và trả về UserId hợp lệ để gán CreatedByUserId/CancelledByUserId.
     /// </summary>
     public static int RequireAuthenticatedUserId(ICurrentUserContext context)
     {

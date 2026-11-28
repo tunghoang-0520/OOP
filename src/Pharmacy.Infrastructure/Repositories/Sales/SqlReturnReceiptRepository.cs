@@ -9,7 +9,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Sales;
 
 /// <summary>
-/// Repository ADO.NET thuần (100% SqlParameter, 0 N+1 query) cho bảng dbo.PhieuDoiTra &amp; dbo.ChiTietDoiTra (BFD 4.3, BR15).
+/// Repository ADO.NET thuần (100% SqlParameter, 0 N+1 query) cho bảng dbo.ReturnReceipt &amp; dbo.ReturnReceiptItem (BFD 4.3, BR15).
 /// </summary>
 public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
 {
@@ -26,16 +26,16 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT PhieuDoiTraId, MaPhieuDoiTra, HoaDonGocId, KhachHangId, NguoiLapId, NgayLap,
-                       LoaiGiaoDich, LyDo, TongTienHoan, TrangThai, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.PhieuDoiTra
-                WHERE PhieuDoiTraId = @PhieuDoiTraId;
+                SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
+                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt
+                FROM dbo.ReturnReceipt
+                WHERE ReturnReceiptId = @ReturnReceiptId;
                 """;
 
             ReturnReceipt? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuDoiTraId", SqlDbType.Int, returnDocumentId);
+                SqlRepositoryHelper.AddParam(cmd, "@ReturnReceiptId", SqlDbType.Int, returnDocumentId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -55,16 +55,16 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT PhieuDoiTraId, MaPhieuDoiTra, HoaDonGocId, KhachHangId, NguoiLapId, NgayLap,
-                       LoaiGiaoDich, LyDo, TongTienHoan, TrangThai, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.PhieuDoiTra
-                WHERE MaPhieuDoiTra = @MaPhieuDoiTra;
+                SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
+                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt
+                FROM dbo.ReturnReceipt
+                WHERE ReturnDocumentCode = @ReturnDocumentCode;
                 """;
 
             ReturnReceipt? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuDoiTra", SqlDbType.NVarChar, returnDocumentCode.Trim());
+                SqlRepositoryHelper.AddParam(cmd, "@ReturnDocumentCode", SqlDbType.NVarChar, returnDocumentCode.Trim());
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -89,17 +89,17 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT ct.LoThuocId, SUM(ct.SoLuongTra) AS TongSoLuongTra
-                FROM dbo.ChiTietDoiTra ct
-                INNER JOIN dbo.PhieuDoiTra pdt ON pdt.PhieuDoiTraId = ct.PhieuDoiTraId
-                WHERE pdt.HoaDonGocId = @HoaDonGocId
-                  AND pdt.TrangThai = 2
-                GROUP BY ct.LoThuocId;
+                SELECT item.DrugBatchId, SUM(item.ReturnedQuantity) AS TotalReturnedQuantity
+                FROM dbo.ReturnReceiptItem item
+                INNER JOIN dbo.ReturnReceipt rr ON rr.ReturnReceiptId = item.ReturnReceiptId
+                WHERE rr.OriginalInvoiceId = @OriginalInvoiceId
+                  AND rr.Status = 2
+                GROUP BY item.DrugBatchId;
                 """;
 
             var result = new Dictionary<int, int>();
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, originalInvoiceId);
+            SqlRepositoryHelper.AddParam(cmd, "@OriginalInvoiceId", SqlDbType.Int, originalInvoiceId);
 
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -123,23 +123,23 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT pdt.PhieuDoiTraId, pdt.MaPhieuDoiTra, pdt.HoaDonGocId, pdt.KhachHangId, pdt.NguoiLapId,
-                       pdt.NgayLap, pdt.LoaiGiaoDich, pdt.LyDo, pdt.TongTienHoan, pdt.TrangThai,
-                       pdt.GhiChu, pdt.CreatedAt, pdt.UpdatedAt
-                FROM dbo.PhieuDoiTra pdt
-                INNER JOIN dbo.HoaDon hd ON hd.HoaDonId = pdt.HoaDonGocId
-                LEFT JOIN dbo.KhachHang kh ON kh.KhachHangId = pdt.KhachHangId
-                WHERE (@FromDate IS NULL OR pdt.NgayLap >= @FromDate)
-                  AND (@ToDateExclusive IS NULL OR pdt.NgayLap < @ToDateExclusive)
-                  AND (@HoaDonGocId IS NULL OR pdt.HoaDonGocId = @HoaDonGocId)
-                  AND (@LoaiGiaoDich IS NULL OR pdt.LoaiGiaoDich = @LoaiGiaoDich)
-                  AND (@TrangThai IS NULL OR pdt.TrangThai = @TrangThai)
+                SELECT rr.ReturnReceiptId, rr.ReturnDocumentCode, rr.OriginalInvoiceId, rr.CustomerId, rr.CreatedByUserId,
+                       rr.DocumentDate, rr.TransactionType, rr.Reason, rr.TotalRefundAmount, rr.Status,
+                       rr.Notes, rr.CreatedAt, rr.UpdatedAt
+                FROM dbo.ReturnReceipt rr
+                INNER JOIN dbo.Invoice inv ON inv.InvoiceId = rr.OriginalInvoiceId
+                LEFT JOIN dbo.Customer c ON c.CustomerId = rr.CustomerId
+                WHERE (@FromDate IS NULL OR rr.DocumentDate >= @FromDate)
+                  AND (@ToDateExclusive IS NULL OR rr.DocumentDate < @ToDateExclusive)
+                  AND (@OriginalInvoiceId IS NULL OR rr.OriginalInvoiceId = @OriginalInvoiceId)
+                  AND (@TransactionType IS NULL OR rr.TransactionType = @TransactionType)
+                  AND (@Status IS NULL OR rr.Status = @Status)
                   AND (@Keyword IS NULL
-                       OR pdt.MaPhieuDoiTra LIKE @KeywordPattern
-                       OR hd.MaHoaDon LIKE @KeywordPattern
-                       OR pdt.LyDo LIKE @KeywordPattern
-                       OR ISNULL(kh.HoTen, N'') LIKE @KeywordPattern)
-                ORDER BY pdt.NgayLap DESC, pdt.PhieuDoiTraId DESC;
+                       OR rr.ReturnDocumentCode LIKE @KeywordPattern
+                       OR inv.InvoiceCode LIKE @KeywordPattern
+                       OR rr.Reason LIKE @KeywordPattern
+                       OR ISNULL(c.FullName, N'') LIKE @KeywordPattern)
+                ORDER BY rr.DocumentDate DESC, rr.ReturnReceiptId DESC;
                 """;
 
             var docsById = new Dictionary<int, ReturnReceipt>();
@@ -163,23 +163,23 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             }
 
             const string linesSql = """
-                SELECT ct.ChiTietDoiTraId, ct.PhieuDoiTraId, ct.ThuocId, ct.LoThuocId,
-                       ct.SoLuongTra, ct.DonGiaHoanLichSu, ct.CoHoanKho
-                FROM dbo.ChiTietDoiTra ct
-                INNER JOIN dbo.PhieuDoiTra pdt ON pdt.PhieuDoiTraId = ct.PhieuDoiTraId
-                INNER JOIN dbo.HoaDon hd ON hd.HoaDonId = pdt.HoaDonGocId
-                LEFT JOIN dbo.KhachHang kh ON kh.KhachHangId = pdt.KhachHangId
-                WHERE (@FromDate IS NULL OR pdt.NgayLap >= @FromDate)
-                  AND (@ToDateExclusive IS NULL OR pdt.NgayLap < @ToDateExclusive)
-                  AND (@HoaDonGocId IS NULL OR pdt.HoaDonGocId = @HoaDonGocId)
-                  AND (@LoaiGiaoDich IS NULL OR pdt.LoaiGiaoDich = @LoaiGiaoDich)
-                  AND (@TrangThai IS NULL OR pdt.TrangThai = @TrangThai)
+                SELECT item.ReturnReceiptItemId, item.ReturnReceiptId, item.DrugId, item.DrugBatchId,
+                       item.ReturnedQuantity, item.HistoricalRefundUnitPrice, item.RestockToInventory
+                FROM dbo.ReturnReceiptItem item
+                INNER JOIN dbo.ReturnReceipt rr ON rr.ReturnReceiptId = item.ReturnReceiptId
+                INNER JOIN dbo.Invoice inv ON inv.InvoiceId = rr.OriginalInvoiceId
+                LEFT JOIN dbo.Customer c ON c.CustomerId = rr.CustomerId
+                WHERE (@FromDate IS NULL OR rr.DocumentDate >= @FromDate)
+                  AND (@ToDateExclusive IS NULL OR rr.DocumentDate < @ToDateExclusive)
+                  AND (@OriginalInvoiceId IS NULL OR rr.OriginalInvoiceId = @OriginalInvoiceId)
+                  AND (@TransactionType IS NULL OR rr.TransactionType = @TransactionType)
+                  AND (@Status IS NULL OR rr.Status = @Status)
                   AND (@Keyword IS NULL
-                       OR pdt.MaPhieuDoiTra LIKE @KeywordPattern
-                       OR hd.MaHoaDon LIKE @KeywordPattern
-                       OR pdt.LyDo LIKE @KeywordPattern
-                       OR ISNULL(kh.HoTen, N'') LIKE @KeywordPattern)
-                ORDER BY ct.ChiTietDoiTraId ASC;
+                       OR rr.ReturnDocumentCode LIKE @KeywordPattern
+                       OR inv.InvoiceCode LIKE @KeywordPattern
+                       OR rr.Reason LIKE @KeywordPattern
+                       OR ISNULL(c.FullName, N'') LIKE @KeywordPattern)
+                ORDER BY item.ReturnReceiptItemId ASC;
                 """;
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
@@ -207,28 +207,28 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                INSERT INTO dbo.PhieuDoiTra
-                    (MaPhieuDoiTra, HoaDonGocId, KhachHangId, NguoiLapId, NgayLap,
-                     LoaiGiaoDich, LyDo, TongTienHoan, TrangThai, GhiChu, CreatedAt, UpdatedAt)
+                INSERT INTO dbo.ReturnReceipt
+                    (ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
+                     TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt)
                 VALUES
-                    (@MaPhieuDoiTra, @HoaDonGocId, @KhachHangId, @NguoiLapId, @NgayLap,
-                     @LoaiGiaoDich, @LyDo, @TongTienHoan, @TrangThai, @GhiChu, @CreatedAt, @UpdatedAt);
+                    (@ReturnDocumentCode, @OriginalInvoiceId, @CustomerId, @CreatedByUserId, @DocumentDate,
+                     @TransactionType, @Reason, @TotalRefundAmount, @Status, @Notes, @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuDoiTra", SqlDbType.NVarChar, returnDoc.ReturnDocumentCode);
-                SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, returnDoc.OriginalInvoiceId);
-                SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, returnDoc.CustomerId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, returnDoc.CreatedByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, returnDoc.DocumentDate);
-                SqlRepositoryHelper.AddParam(cmd, "@LoaiGiaoDich", SqlDbType.TinyInt, (byte)returnDoc.TransactionType);
-                SqlRepositoryHelper.AddParam(cmd, "@LyDo", SqlDbType.NVarChar, returnDoc.Reason);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongTienHoan", returnDoc.TotalRefundAmount);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)returnDoc.Status);
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, returnDoc.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@ReturnDocumentCode", SqlDbType.NVarChar, returnDoc.ReturnDocumentCode);
+                SqlRepositoryHelper.AddParam(cmd, "@OriginalInvoiceId", SqlDbType.Int, returnDoc.OriginalInvoiceId);
+                SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, returnDoc.CustomerId);
+                SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, returnDoc.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@DocumentDate", SqlDbType.DateTime2, returnDoc.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@TransactionType", SqlDbType.TinyInt, (byte)returnDoc.TransactionType);
+                SqlRepositoryHelper.AddParam(cmd, "@Reason", SqlDbType.NVarChar, returnDoc.Reason);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalRefundAmount", returnDoc.TotalRefundAmount);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)returnDoc.Status);
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, returnDoc.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, returnDoc.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, returnDoc.UpdatedAt);
 
@@ -238,10 +238,10 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             returnDoc.SetId(newId);
 
             const string lineSql = """
-                INSERT INTO dbo.ChiTietDoiTra
-                    (PhieuDoiTraId, ThuocId, LoThuocId, SoLuongTra, DonGiaHoanLichSu, CoHoanKho)
+                INSERT INTO dbo.ReturnReceiptItem
+                    (ReturnReceiptId, DrugId, DrugBatchId, ReturnedQuantity, HistoricalRefundUnitPrice, RestockToInventory)
                 VALUES
-                    (@PhieuDoiTraId, @ThuocId, @LoThuocId, @SoLuongTra, @DonGiaHoanLichSu, @CoHoanKho);
+                    (@ReturnReceiptId, @DrugId, @DrugBatchId, @ReturnedQuantity, @HistoricalRefundUnitPrice, @RestockToInventory);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
@@ -249,12 +249,12 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             {
                 line.AttachToReturn(newId);
                 using var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, lineSql, _connectionFactory.CommandTimeoutSeconds);
-                SqlRepositoryHelper.AddParam(lineCmd, "@PhieuDoiTraId", SqlDbType.Int, newId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@ThuocId", SqlDbType.Int, line.DrugId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@LoThuocId", SqlDbType.Int, line.BatchId);
-                SqlRepositoryHelper.AddParam(lineCmd, "@SoLuongTra", SqlDbType.Int, line.ReturnedQuantity);
-                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@DonGiaHoanLichSu", line.HistoricalRefundUnitPrice);
-                SqlRepositoryHelper.AddParam(lineCmd, "@CoHoanKho", SqlDbType.Bit, line.RestockToInventory);
+                SqlRepositoryHelper.AddParam(lineCmd, "@ReturnReceiptId", SqlDbType.Int, newId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@DrugId", SqlDbType.Int, line.DrugId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@DrugBatchId", SqlDbType.Int, line.BatchId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@ReturnedQuantity", SqlDbType.Int, line.ReturnedQuantity);
+                SqlRepositoryHelper.AddDecimalParam(lineCmd, "@HistoricalRefundUnitPrice", line.HistoricalRefundUnitPrice);
+                SqlRepositoryHelper.AddParam(lineCmd, "@RestockToInventory", SqlDbType.Bit, line.RestockToInventory);
 
                 int lineId = Convert.ToInt32(lineCmd.ExecuteScalar());
                 line.SetId(lineId);
@@ -271,17 +271,17 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.PhieuDoiTra
-                SET TrangThai = @TrangThai,
-                    GhiChu    = @GhiChu,
+                UPDATE dbo.ReturnReceipt
+                SET Status    = @Status,
+                    Notes     = @Notes,
                     UpdatedAt = @UpdatedAt
-                WHERE PhieuDoiTraId = @PhieuDoiTraId;
+                WHERE ReturnReceiptId = @ReturnReceiptId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@PhieuDoiTraId", SqlDbType.Int, returnDoc.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)returnDoc.Status);
-            SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, returnDoc.Notes);
+            SqlRepositoryHelper.AddParam(cmd, "@ReturnReceiptId", SqlDbType.Int, returnDoc.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)returnDoc.Status);
+            SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, returnDoc.Notes);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, returnDoc.UpdatedAt ?? DateTime.Now);
 
             cmd.ExecuteNonQuery();
@@ -291,14 +291,14 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
     private void LoadLinesForSingle(SqlConnection conn, SqlTransaction? tx, ReturnReceipt doc)
     {
         const string sql = """
-            SELECT ChiTietDoiTraId, PhieuDoiTraId, ThuocId, LoThuocId, SoLuongTra, DonGiaHoanLichSu, CoHoanKho
-            FROM dbo.ChiTietDoiTra
-            WHERE PhieuDoiTraId = @PhieuDoiTraId
-            ORDER BY ChiTietDoiTraId ASC;
+            SELECT ReturnReceiptItemId, ReturnReceiptId, DrugId, DrugBatchId, ReturnedQuantity, HistoricalRefundUnitPrice, RestockToInventory
+            FROM dbo.ReturnReceiptItem
+            WHERE ReturnReceiptId = @ReturnReceiptId
+            ORDER BY ReturnReceiptItemId ASC;
             """;
 
         using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-        SqlRepositoryHelper.AddParam(cmd, "@PhieuDoiTraId", SqlDbType.Int, doc.Id);
+        SqlRepositoryHelper.AddParam(cmd, "@ReturnReceiptId", SqlDbType.Int, doc.Id);
 
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -322,9 +322,9 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
 
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate?.Date);
         SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toExclusive);
-        SqlRepositoryHelper.AddParam(cmd, "@HoaDonGocId", SqlDbType.Int, originalInvoiceId);
-        SqlRepositoryHelper.AddParam(cmd, "@LoaiGiaoDich", SqlDbType.TinyInt, transactionType.HasValue ? (byte)transactionType.Value : null);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@OriginalInvoiceId", SqlDbType.Int, originalInvoiceId);
+        SqlRepositoryHelper.AddParam(cmd, "@TransactionType", SqlDbType.TinyInt, transactionType.HasValue ? (byte)transactionType.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
         SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
         SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
     }

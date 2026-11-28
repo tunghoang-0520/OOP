@@ -118,7 +118,7 @@ public sealed class InventoryIntegrationTests
         Assert.Equal(BatchStatus.Disposed, disposedBatch7.Status);
         Assert.Equal(0, disposedBatch7.QuantityOnHand);
 
-        // Act 2 & Assert: Thuoc #3 chỉ còn 15 ĐVT ở lô #20; gọi trừ 16 bị chặn (lô #3 Disposed không được tính)
+        // Act 2 & Assert: Drug #3 chỉ còn 15 ĐVT ở lô #20; gọi trừ 16 bị chặn (lô #3 Disposed không được tính)
         uow.BeginTransaction();
         InsufficientStockException ex = Assert.Throws<InsufficientStockException>(() =>
             inventoryService.AllocateAndDeductFefo(drugId: 3, quantity: 16, saleDate: FixedRefDate, uow: uow));
@@ -137,7 +137,7 @@ public sealed class InventoryIntegrationTests
         var batchRepo = new SqlDrugBatchRepository(factory);
         var importReceiptRepo = new SqlImportReceiptRepository(factory);
         var realSupplierRepo = new SqlSupplierRepository(factory);
-        var faultySupplierRepo = new FaultInjectingNhaCungCapRepo(realSupplierRepo);
+        var faultySupplierRepo = new FaultInjectingSupplierRepo(realSupplierRepo);
         var eventBus = new CapturingEventBus();
         var userContext = new TestUserContext();
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
@@ -145,7 +145,7 @@ public sealed class InventoryIntegrationTests
         using var uow = new SqlUnitOfWork(factory);
         var procurementService = new ProcurementService(importReceiptRepo, batchRepo, faultySupplierRepo, drugRepo, uow, userContext, eventBus);
 
-        // Act: Duyệt phiếu nháp #8 (PN-202611-003) -> lỗi xảy ra sau bước INSERT LoThuoc khi Update công nợ NCC
+        // Act: Duyệt phiếu nháp #8 (PN-202611-003) -> lỗi xảy ra sau bước INSERT DrugBatch khi Update công nợ NCC
         decimal initialDebt = realSupplierRepo.GetById(1)!.CurrentDebt;
         Assert.Throws<DataAccessException>(() =>
             procurementService.ApproveImport(importReceiptId: 8, now: FixedRefDate));
@@ -322,8 +322,8 @@ public sealed class InventoryIntegrationTests
         Assert.Equal(DocumentStatus.Cancelled, cancelled.Status);
         Assert.Equal(15_160_000m, supplierRepo.GetById(1)!.CurrentDebt);
 
-        // Act 4: Tiêm lỗi sau khi INSERT PhieuThanhToanCongNo -> Rollback sạch 100% (0 phiếu rác, giữ nguyên nợ)
-        var faultyService = new SupplierDebtPaymentService(paymentRepo, new FaultInjectingNhaCungCapRepo(supplierRepo), uow, userContext);
+        // Act 4: Tiêm lỗi sau khi INSERT SupplierDebtPayment -> Rollback sạch 100% (0 phiếu rác, giữ nguyên nợ)
+        var faultyService = new SupplierDebtPaymentService(paymentRepo, new FaultInjectingSupplierRepo(supplierRepo), uow, userContext);
         Assert.Throws<DataAccessException>(() =>
             faultyService.PaySupplierDebt("PCN-IT11-FAULT", 1, 1_000_000m, paymentDate: FixedRefDate));
 

@@ -161,6 +161,97 @@ public sealed class PrescriptionService
         return prescription;
     }
 
+    /// <summary>
+    /// Cập nhật đơn thuốc bác sĩ khi đang ở trạng thái Pending (BFD 4.1, BR06, BR07+).
+    /// Kiểm tra dị ứng hoạt chất, trạng thái thuốc và lưu nguyên tử đầu đơn + chi tiết đơn.
+    /// </summary>
+    public Prescription UpdatePrescription(
+        int prescriptionId,
+        string prescribingDoctor,
+        string medicalFacility,
+        string diagnosis,
+        DateTime prescriptionDate,
+        IReadOnlyList<PrescriptionItemInput> items,
+        string? notes = null,
+        DateTime? updatedAt = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
+
+        if (prescriptionId <= 0)
+        {
+            throw new ValidationDomainException("Mã đơn thuốc phải lớn hơn 0.");
+        }
+
+        if (items is null || items.Count == 0)
+        {
+            throw new ValidationDomainException("Đơn thuốc Rx phải có ít nhất một dòng thuốc kê đơn.");
+        }
+
+        Prescription prescription = _prescriptionRepo.GetById(prescriptionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{prescriptionId}.");
+
+        if (prescription.PrescriptionStatus != PrescriptionStatus.Pending)
+        {
+            throw new InvalidStateTransitionException(
+                prescription.PrescriptionStatus.ToString(),
+                "cập nhật đơn thuốc",
+                $"Chỉ được phép chỉnh sửa đơn thuốc đang ở trạng thái Pending (đơn {prescription.PrescriptionCode} đang ở trạng thái {prescription.PrescriptionStatus}).");
+        }
+
+        Customer customer = _customerRepo.GetById(prescription.CustomerId)
+            ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{prescription.CustomerId}.");
+
+        if (!customer.IsActive)
+        {
+            throw new BusinessRuleException($"Khách hàng '{customer.FullName}' đang ngừng hoạt động.");
+        }
+
+        var seenDrugIds = new HashSet<int>();
+        foreach (PrescriptionItemInput item in items)
+        {
+            if (!seenDrugIds.Add(item.DrugId))
+            {
+                throw new BusinessRuleException($"Thuốc #{item.DrugId} bị trùng lặp trong đơn thuốc {prescription.PrescriptionCode}.");
+            }
+
+            DrugSummaryDto drug = _inventoryQueryService.GetDrugInfo(item.DrugId)
+                ?? throw new BusinessRuleException($"Không tìm thấy thuốc #{item.DrugId} trong danh mục kho.");
+
+            if (!drug.IsActive)
+            {
+                throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh.");
+            }
+
+            // BR07+: Chặn ngay nếu dòng thuốc cập nhật chứa hoạt chất khách hàng dị ứng
+            customer.EnsureNoAllergyConflict(drug.ActiveIngredient);
+        }
+
+        DateTime effectiveTime = updatedAt ?? DateTime.Now;
+        prescription.UpdatePrescriptionInfo(
+            prescribingDoctor: prescribingDoctor,
+            medicalFacility: medicalFacility,
+            diagnosis: diagnosis,
+            prescriptionDate: prescriptionDate,
+            expiryDate: prescriptionDate.Date.AddDays(Prescription.DefaultValidityDays),
+            now: effectiveTime);
+        prescription.UpdateNote(notes, effectiveTime);
+        prescription.ClearPrescribedDrugs(effectiveTime);
+
+        foreach (PrescriptionItemInput item in items)
+        {
+            prescription.AddPrescribedDrug(
+                drugId: item.DrugId,
+                prescribedQuantity: item.PrescribedQuantity,
+                dosage: item.Dosage,
+                usageInstructions: item.UsageInstructions,
+                now: effectiveTime);
+        }
+
+        prescription.ValidateBusinessInvariants();
+        _prescriptionRepo.Update(prescription);
+        return prescription;
+    }
+
     public Prescription CancelPrescription(int prescriptionId, string reason)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);

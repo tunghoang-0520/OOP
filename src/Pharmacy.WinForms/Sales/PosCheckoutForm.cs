@@ -415,7 +415,7 @@ public sealed class PosCheckoutForm : Form,
 
         _cboPrescription = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
 
-        // Nạp ĐỘNG danh sách chiến lược (4 Strategy OCP + CTKM đang hiệu lực từ danh mục dbo.KhuyenMai)
+        // Nạp ĐỘNG danh sách chiến lược (4 Strategy OCP + CTKM đang hiệu lực từ danh mục dbo.Promotion)
         _cboDiscountStrategy = new ComboBox
         {
             Dock = DockStyle.Fill,
@@ -888,6 +888,35 @@ public sealed class PosCheckoutForm : Form,
         BindDetailGrid();
         RecalculateDynamicTotals();
         UpdateEditorMode();
+    }
+
+    /// <summary>
+    /// Nạp sẵn thông tin khách hàng, ghi chú đối chiếu và thuốc đổi mới khi chuyển từ màn hình Đổi trả (4.3) sang POS (4.2).
+    /// </summary>
+    public void PrepareExchangeOrder(int? customerId, string exchangeNote, int? replacementDrugId = null, int replacementQuantity = 1)
+    {
+        StartNewInvoice();
+        SelectCustomerById(customerId);
+        LoadValidPrescriptionsForSelectedCustomer();
+        _txtNotes.Text = exchangeNote ?? string.Empty;
+
+        if (replacementDrugId.HasValue && _drugsById.TryGetValue(replacementDrugId.Value, out DrugSaleOption? drug))
+        {
+            int qty = Math.Max(1, replacementQuantity);
+            _cartLines.Add(new InvoiceDetailRow(
+                DrugId: drug.Id,
+                DrugCode: drug.DrugCode,
+                DrugName: drug.DrugName,
+                ActiveIngredient: drug.ActiveIngredient,
+                DrugCategory: drug.IsPrescriptionOnly ? "Rx" : "OTC",
+                FefoBatchInfo: "Tự động FEFO",
+                Quantity: qty,
+                UnitPrice: drug.ListPrice,
+                LineTotal: qty * drug.ListPrice));
+            BindDetailGrid();
+        }
+
+        RecalculateDynamicTotals();
     }
 
     private void OnCustomerChanged()

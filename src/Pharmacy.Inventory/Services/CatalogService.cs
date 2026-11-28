@@ -47,22 +47,10 @@ public sealed class CatalogService
         return _drugRepo.Search(keyword, drugGroupId, isPrescriptionOnly, onlyBelowMinimum, includeInactive);
     }
 
-    public Drug? GetDrugById(int drugId)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-        return _drugRepo.GetById(drugId);
-    }
-
     public IReadOnlyList<Supplier> GetSuppliers(string? keyword = null, bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _supplierRepo.GetAll(keyword, includeInactive);
-    }
-
-    public Supplier? GetSupplierById(int supplierId)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-        return _supplierRepo.GetById(supplierId);
     }
 
     public int CreateGroup(DrugCategory drugGroup)
@@ -79,6 +67,24 @@ public sealed class CatalogService
             ?? throw new ValidationDomainException($"Không tìm thấy nhóm thuốc #{drugGroupId}.");
 
         group.UpdateInfo(groupName, description);
+        _drugRepo.UpdateGroup(group);
+    }
+
+    public void SetGroupActiveState(int drugGroupId, bool isActive)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        DrugCategory group = _drugRepo.GetGroupById(drugGroupId)
+            ?? throw new ValidationDomainException($"Không tìm thấy nhóm thuốc #{drugGroupId}.");
+
+        if (isActive)
+        {
+            group.Activate();
+        }
+        else
+        {
+            group.Deactivate();
+        }
+
         _drugRepo.UpdateGroup(group);
     }
 

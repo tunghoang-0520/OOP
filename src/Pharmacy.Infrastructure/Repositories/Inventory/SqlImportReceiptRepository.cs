@@ -9,7 +9,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Inventory;
 
 /// <summary>
-/// Repository ADO.NET Parameterized cho Phiếu nhập kho &amp; Chi tiết (0 N+1 query).
+/// Repository ADO.NET Parameterized cho ImportReceipt &amp; ImportReceiptItem (0 N+1 query).
 /// </summary>
 public sealed class SqlImportReceiptRepository : IImportReceiptRepository
 {
@@ -26,16 +26,16 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT PhieuNhapId, MaPhieuNhap, NgayLap, NhaCungCapId, NguoiLapId,
-                       TrangThai, TongTienNhap, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.PhieuNhap
-                WHERE PhieuNhapId = @PhieuNhapId;
+                SELECT ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId,
+                       Status, TotalImportAmount, Notes, CreatedAt, UpdatedAt
+                FROM dbo.ImportReceipt
+                WHERE ImportReceiptId = @ImportReceiptId;
                 """;
 
             ImportReceipt? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, importReceiptId);
+                SqlRepositoryHelper.AddParam(cmd, "@ImportReceiptId", SqlDbType.Int, importReceiptId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -46,15 +46,15 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
             }
 
             const string linesSql = """
-                SELECT ChiTietPhieuNhapId, PhieuNhapId, ThuocId, SoLo, NgaySanXuat, HanSuDung, SoLuong, DonGiaNhap
-                FROM dbo.ChiTietPhieuNhap
-                WHERE PhieuNhapId = @PhieuNhapId
-                ORDER BY ChiTietPhieuNhapId ASC;
+                SELECT ImportReceiptItemId, ImportReceiptId, DrugId, BatchNumber, ManufactureDate, ExpiryDate, Quantity, UnitImportPrice
+                FROM dbo.ImportReceiptItem
+                WHERE ImportReceiptId = @ImportReceiptId
+                ORDER BY ImportReceiptItemId ASC;
                 """;
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(lineCmd, "@PhieuNhapId", SqlDbType.Int, importReceiptId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@ImportReceiptId", SqlDbType.Int, importReceiptId);
                 using var lineReader = lineCmd.ExecuteReader();
                 while (lineReader.Read())
                 {
@@ -76,14 +76,14 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT PhieuNhapId, MaPhieuNhap, NgayLap, NhaCungCapId, NguoiLapId,
-                       TrangThai, TongTienNhap, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.PhieuNhap
-                WHERE (@FromDate IS NULL OR NgayLap >= @FromDate)
-                  AND (@ToDate IS NULL OR NgayLap <= @ToDate)
-                  AND (@NhaCungCapId IS NULL OR NhaCungCapId = @NhaCungCapId)
-                  AND (@TrangThai IS NULL OR TrangThai = @TrangThai)
-                ORDER BY NgayLap DESC, PhieuNhapId DESC;
+                SELECT ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId,
+                       Status, TotalImportAmount, Notes, CreatedAt, UpdatedAt
+                FROM dbo.ImportReceipt
+                WHERE (@FromDate IS NULL OR DocumentDate >= @FromDate)
+                  AND (@ToDate IS NULL OR DocumentDate <= @ToDate)
+                  AND (@SupplierId IS NULL OR SupplierId = @SupplierId)
+                  AND (@Status IS NULL OR Status = @Status)
+                ORDER BY DocumentDate DESC, ImportReceiptId DESC;
                 """;
 
             var docsById = new Dictionary<int, ImportReceipt>();
@@ -107,15 +107,15 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
             }
 
             const string linesSql = """
-                SELECT ct.ChiTietPhieuNhapId, ct.PhieuNhapId, ct.ThuocId, ct.SoLo,
-                       ct.NgaySanXuat, ct.HanSuDung, ct.SoLuong, ct.DonGiaNhap
-                FROM dbo.ChiTietPhieuNhap ct
-                INNER JOIN dbo.PhieuNhap pn ON pn.PhieuNhapId = ct.PhieuNhapId
-                WHERE (@FromDate IS NULL OR pn.NgayLap >= @FromDate)
-                  AND (@ToDate IS NULL OR pn.NgayLap <= @ToDate)
-                  AND (@NhaCungCapId IS NULL OR pn.NhaCungCapId = @NhaCungCapId)
-                  AND (@TrangThai IS NULL OR pn.TrangThai = @TrangThai)
-                ORDER BY ct.ChiTietPhieuNhapId ASC;
+                SELECT item.ImportReceiptItemId, item.ImportReceiptId, item.DrugId, item.BatchNumber,
+                       item.ManufactureDate, item.ExpiryDate, item.Quantity, item.UnitImportPrice
+                FROM dbo.ImportReceiptItem item
+                INNER JOIN dbo.ImportReceipt ir ON ir.ImportReceiptId = item.ImportReceiptId
+                WHERE (@FromDate IS NULL OR ir.DocumentDate >= @FromDate)
+                  AND (@ToDate IS NULL OR ir.DocumentDate <= @ToDate)
+                  AND (@SupplierId IS NULL OR ir.SupplierId = @SupplierId)
+                  AND (@Status IS NULL OR ir.Status = @Status)
+                ORDER BY item.ImportReceiptItemId ASC;
                 """;
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
@@ -143,23 +143,23 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string insertHeaderSql = """
-                INSERT INTO dbo.PhieuNhap
-                    (MaPhieuNhap, NgayLap, NhaCungCapId, NguoiLapId, TrangThai, TongTienNhap, GhiChu, CreatedAt, UpdatedAt)
-                OUTPUT INSERTED.PhieuNhapId
+                INSERT INTO dbo.ImportReceipt
+                    (ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId, Status, TotalImportAmount, Notes, CreatedAt, UpdatedAt)
+                OUTPUT INSERTED.ImportReceiptId
                 VALUES
-                    (@MaPhieuNhap, @NgayLap, @NhaCungCapId, @NguoiLapId, @TrangThai, @TongTienNhap, @GhiChu, @CreatedAt, @UpdatedAt);
+                    (@ImportReceiptCode, @DocumentDate, @SupplierId, @CreatedByUserId, @Status, @TotalImportAmount, @Notes, @CreatedAt, @UpdatedAt);
                 """;
 
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, insertHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuNhap", SqlDbType.NVarChar, importReceipt.ImportReceiptCode);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, importReceipt.DocumentDate);
-                SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, importReceipt.SupplierId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, importReceipt.CreatedByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)importReceipt.Status);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongTienNhap", importReceipt.CalculateTotalAmount());
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, importReceipt.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@ImportReceiptCode", SqlDbType.NVarChar, importReceipt.ImportReceiptCode);
+                SqlRepositoryHelper.AddParam(cmd, "@DocumentDate", SqlDbType.DateTime2, importReceipt.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, importReceipt.SupplierId);
+                SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, importReceipt.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)importReceipt.Status);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalImportAmount", importReceipt.CalculateTotalAmount());
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, importReceipt.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, importReceipt.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, importReceipt.UpdatedAt);
 
@@ -179,31 +179,31 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string updateHeaderSql = """
-                UPDATE dbo.PhieuNhap
-                SET NhaCungCapId = @NhaCungCapId,
-                    TrangThai = @TrangThai,
-                    TongTienNhap = @TongTienNhap,
-                    GhiChu = @GhiChu,
+                UPDATE dbo.ImportReceipt
+                SET SupplierId = @SupplierId,
+                    Status = @Status,
+                    TotalImportAmount = @TotalImportAmount,
+                    Notes = @Notes,
                     UpdatedAt = @UpdatedAt
-                WHERE PhieuNhapId = @PhieuNhapId;
+                WHERE ImportReceiptId = @ImportReceiptId;
                 """;
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, updateHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, importReceipt.Id);
-                SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, importReceipt.SupplierId);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)importReceipt.Status);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongTienNhap", importReceipt.CalculateTotalAmount());
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, importReceipt.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@ImportReceiptId", SqlDbType.Int, importReceipt.Id);
+                SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, importReceipt.SupplierId);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)importReceipt.Status);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalImportAmount", importReceipt.CalculateTotalAmount());
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, importReceipt.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, importReceipt.UpdatedAt ?? DateTime.Now);
                 cmd.ExecuteNonQuery();
             }
 
             if (importReceipt.Status == DocumentStatus.Draft)
             {
-                const string deleteLinesSql = "DELETE FROM dbo.ChiTietPhieuNhap WHERE PhieuNhapId = @PhieuNhapId;";
+                const string deleteLinesSql = "DELETE FROM dbo.ImportReceiptItem WHERE ImportReceiptId = @ImportReceiptId;";
                 using var deleteCmd = SqlRepositoryHelper.CreateCommand(conn, tx, deleteLinesSql, _connectionFactory.CommandTimeoutSeconds);
-                SqlRepositoryHelper.AddParam(deleteCmd, "@PhieuNhapId", SqlDbType.Int, importReceipt.Id);
+                SqlRepositoryHelper.AddParam(deleteCmd, "@ImportReceiptId", SqlDbType.Int, importReceipt.Id);
                 deleteCmd.ExecuteNonQuery();
 
                 InsertLineItems(conn, tx, importReceipt.Id, importReceipt.Items);
@@ -220,42 +220,42 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT pn.PhieuNhapId, pn.MaPhieuNhap, pn.NgayLap,
-                       ncc.NhaCungCapId, ncc.MaNCC, ncc.TenNCC, ncc.CongNoHienTai,
-                       pn.TrangThai, pn.TongTienNhap,
-                       COUNT(ct.ChiTietPhieuNhapId) AS SoDongThuoc
-                FROM dbo.PhieuNhap pn
-                INNER JOIN dbo.NhaCungCap ncc ON ncc.NhaCungCapId = pn.NhaCungCapId
-                LEFT JOIN dbo.ChiTietPhieuNhap ct ON ct.PhieuNhapId = pn.PhieuNhapId
-                WHERE pn.NgayLap >= @FromDate
-                  AND pn.NgayLap <= @ToDate
-                  AND (@NhaCungCapId IS NULL OR pn.NhaCungCapId = @NhaCungCapId)
-                GROUP BY pn.PhieuNhapId, pn.MaPhieuNhap, pn.NgayLap,
-                         ncc.NhaCungCapId, ncc.MaNCC, ncc.TenNCC, ncc.CongNoHienTai,
-                         pn.TrangThai, pn.TongTienNhap
-                ORDER BY pn.NgayLap DESC, pn.PhieuNhapId DESC;
+                SELECT ir.ImportReceiptId, ir.ImportReceiptCode, ir.DocumentDate,
+                       s.SupplierId, s.SupplierCode, s.SupplierName, s.CurrentDebt,
+                       ir.Status, ir.TotalImportAmount,
+                       COUNT(item.ImportReceiptItemId) AS LineCount
+                FROM dbo.ImportReceipt ir
+                INNER JOIN dbo.Supplier s ON s.SupplierId = ir.SupplierId
+                LEFT JOIN dbo.ImportReceiptItem item ON item.ImportReceiptId = ir.ImportReceiptId
+                WHERE ir.DocumentDate >= @FromDate
+                  AND ir.DocumentDate <= @ToDate
+                  AND (@SupplierId IS NULL OR ir.SupplierId = @SupplierId)
+                GROUP BY ir.ImportReceiptId, ir.ImportReceiptCode, ir.DocumentDate,
+                         s.SupplierId, s.SupplierCode, s.SupplierName, s.CurrentDebt,
+                         ir.Status, ir.TotalImportAmount
+                ORDER BY ir.DocumentDate DESC, ir.ImportReceiptId DESC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
             SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
-            SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplierId);
+            SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, supplierId);
 
             var results = new List<SupplierProcurementReportRow>();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
                 results.Add(new SupplierProcurementReportRow(
-                    ImportReceiptId: reader.GetInt32(reader.GetOrdinal("PhieuNhapId")),
-                    ImportReceiptCode: reader.GetString(reader.GetOrdinal("MaPhieuNhap")),
-                    DocumentDate: reader.GetDateTime(reader.GetOrdinal("NgayLap")),
-                    SupplierId: reader.GetInt32(reader.GetOrdinal("NhaCungCapId")),
-                    SupplierCode: reader.GetString(reader.GetOrdinal("MaNCC")),
-                    SupplierName: reader.GetString(reader.GetOrdinal("TenNCC")),
-                    CurrentDebt: reader.GetDecimal(reader.GetOrdinal("CongNoHienTai")),
-                    Status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
-                    TotalImportAmount: reader.GetDecimal(reader.GetOrdinal("TongTienNhap")),
-                    LineCount: reader.GetInt32(reader.GetOrdinal("SoDongThuoc"))));
+                    ImportReceiptId: reader.GetInt32(reader.GetOrdinal("ImportReceiptId")),
+                    ImportReceiptCode: reader.GetString(reader.GetOrdinal("ImportReceiptCode")),
+                    DocumentDate: reader.GetDateTime(reader.GetOrdinal("DocumentDate")),
+                    SupplierId: reader.GetInt32(reader.GetOrdinal("SupplierId")),
+                    SupplierCode: reader.GetString(reader.GetOrdinal("SupplierCode")),
+                    SupplierName: reader.GetString(reader.GetOrdinal("SupplierName")),
+                    CurrentDebt: reader.GetDecimal(reader.GetOrdinal("CurrentDebt")),
+                    Status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("Status")),
+                    TotalImportAmount: reader.GetDecimal(reader.GetOrdinal("TotalImportAmount")),
+                    LineCount: reader.GetInt32(reader.GetOrdinal("LineCount"))));
             }
 
             return (IReadOnlyList<SupplierProcurementReportRow>)results;
@@ -269,23 +269,23 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         IReadOnlyList<ImportReceiptItem> items)
     {
         const string insertLineSql = """
-            INSERT INTO dbo.ChiTietPhieuNhap
-                (PhieuNhapId, ThuocId, SoLo, NgaySanXuat, HanSuDung, SoLuong, DonGiaNhap)
-            OUTPUT INSERTED.ChiTietPhieuNhapId
+            INSERT INTO dbo.ImportReceiptItem
+                (ImportReceiptId, DrugId, BatchNumber, ManufactureDate, ExpiryDate, Quantity, UnitImportPrice)
+            OUTPUT INSERTED.ImportReceiptItemId
             VALUES
-                (@PhieuNhapId, @ThuocId, @SoLo, @NgaySanXuat, @HanSuDung, @SoLuong, @DonGiaNhap);
+                (@ImportReceiptId, @DrugId, @BatchNumber, @ManufactureDate, @ExpiryDate, @Quantity, @UnitImportPrice);
             """;
 
         foreach (var line in items)
         {
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, insertLineSql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@PhieuNhapId", SqlDbType.Int, importReceiptId);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, line.DrugId);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLo", SqlDbType.NVarChar, line.BatchNumber);
-            SqlRepositoryHelper.AddParam(cmd, "@NgaySanXuat", SqlDbType.Date, line.ManufactureDate.Date);
-            SqlRepositoryHelper.AddParam(cmd, "@HanSuDung", SqlDbType.Date, line.ExpiryDate.Date);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLuong", SqlDbType.Int, line.Quantity);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonGiaNhap", line.UnitImportPrice);
+            SqlRepositoryHelper.AddParam(cmd, "@ImportReceiptId", SqlDbType.Int, importReceiptId);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugId", SqlDbType.Int, line.DrugId);
+            SqlRepositoryHelper.AddParam(cmd, "@BatchNumber", SqlDbType.NVarChar, line.BatchNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@ManufactureDate", SqlDbType.Date, line.ManufactureDate.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@ExpiryDate", SqlDbType.Date, line.ExpiryDate.Date);
+            SqlRepositoryHelper.AddParam(cmd, "@Quantity", SqlDbType.Int, line.Quantity);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@UnitImportPrice", line.UnitImportPrice);
 
             int lineId = (int)cmd.ExecuteScalar()!;
             line.AssignImportReceiptId(importReceiptId);
@@ -302,20 +302,20 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
     {
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
         SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
-        SqlRepositoryHelper.AddParam(cmd, "@NhaCungCapId", SqlDbType.Int, supplierId);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, supplierId);
+        SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
     }
 
     private static ImportReceipt MapHeader(SqlDataReader reader)
     {
         return new ImportReceipt(
-            importReceiptCode: reader.GetString(reader.GetOrdinal("MaPhieuNhap")),
-            documentDate: reader.GetDateTime(reader.GetOrdinal("NgayLap")),
-            supplierId: reader.GetInt32(reader.GetOrdinal("NhaCungCapId")),
-            createdByUserId: reader.GetInt32(reader.GetOrdinal("NguoiLapId")),
-            status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
-            notes: reader.IsDBNull(reader.GetOrdinal("GhiChu")) ? null : reader.GetString(reader.GetOrdinal("GhiChu")),
-            id: reader.GetInt32(reader.GetOrdinal("PhieuNhapId")),
+            importReceiptCode: reader.GetString(reader.GetOrdinal("ImportReceiptCode")),
+            documentDate: reader.GetDateTime(reader.GetOrdinal("DocumentDate")),
+            supplierId: reader.GetInt32(reader.GetOrdinal("SupplierId")),
+            createdByUserId: reader.GetInt32(reader.GetOrdinal("CreatedByUserId")),
+            status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("Status")),
+            notes: reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
+            id: reader.GetInt32(reader.GetOrdinal("ImportReceiptId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
     }
@@ -323,13 +323,13 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
     private static ImportReceiptItem MapLine(SqlDataReader reader)
     {
         return new ImportReceiptItem(
-            drugId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
-            batchNumber: reader.GetString(reader.GetOrdinal("SoLo")),
-            manufactureDate: reader.GetDateTime(reader.GetOrdinal("NgaySanXuat")),
-            expiryDate: reader.GetDateTime(reader.GetOrdinal("HanSuDung")),
-            quantity: reader.GetInt32(reader.GetOrdinal("SoLuong")),
-            unitImportPrice: reader.GetDecimal(reader.GetOrdinal("DonGiaNhap")),
-            importReceiptId: reader.GetInt32(reader.GetOrdinal("PhieuNhapId")),
-            id: reader.GetInt32(reader.GetOrdinal("ChiTietPhieuNhapId")));
+            drugId: reader.GetInt32(reader.GetOrdinal("DrugId")),
+            batchNumber: reader.GetString(reader.GetOrdinal("BatchNumber")),
+            manufactureDate: reader.GetDateTime(reader.GetOrdinal("ManufactureDate")),
+            expiryDate: reader.GetDateTime(reader.GetOrdinal("ExpiryDate")),
+            quantity: reader.GetInt32(reader.GetOrdinal("Quantity")),
+            unitImportPrice: reader.GetDecimal(reader.GetOrdinal("UnitImportPrice")),
+            importReceiptId: reader.GetInt32(reader.GetOrdinal("ImportReceiptId")),
+            id: reader.GetInt32(reader.GetOrdinal("ImportReceiptItemId")));
     }
 }

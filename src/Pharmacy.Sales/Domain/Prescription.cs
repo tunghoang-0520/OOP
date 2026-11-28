@@ -112,6 +112,13 @@ public sealed class Prescription : BaseDocument
         MarkUpdated(now);
     }
 
+    public void ClearPrescribedDrugs(DateTime? now = null)
+    {
+        EnsurePending("cập nhật danh sách thuốc kê đơn Rx");
+        _items.Clear();
+        MarkUpdated(now);
+    }
+
     public void UpdatePrescriptionInfo(
         string prescribingDoctor,
         string medicalFacility,

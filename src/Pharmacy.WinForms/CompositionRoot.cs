@@ -103,7 +103,7 @@ public sealed class CompositionRoot : IDisposable
         ]);
 
         // GoF Strategy (Điểm Live OCP TV2: thêm HolidayDiscountStrategy chỉ cần 1 dòng tại đây;
-        // kết hợp tra cứu động CTKM từ danh mục dbo.KhuyenMai qua promotionRepo)
+        // kết hợp tra cứu động CTKM từ danh mục dbo.Promotion qua promotionRepo)
         DiscountStrategyResolver = new DiscountStrategyResolver(
         [
             new NoDiscountStrategy(),
@@ -180,6 +180,8 @@ public sealed class CompositionRoot : IDisposable
     /// </summary>
     public MainShellForm CreateMainShell()
     {
+        MainShellForm? shell = null;
+
         var formFactories = new Dictionary<string, Func<Form>>(StringComparer.OrdinalIgnoreCase)
         {
             // Form phân hệ Kho thuốc (TV1)
@@ -192,7 +194,7 @@ public sealed class CompositionRoot : IDisposable
             ["InventoryExpiryReportForm"] = () => new InventoryExpiryReportForm(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 0),
             ["ProcurementDebtReportForm"] = () => new InventoryExpiryReportForm(InventoryReportService, CatalogService, ReportExporterFactory, UserContext, initialTabIndex: 1),
 
-            // 8 Form phân hệ Bán thuốc, Khuyến mãi, Đổi trả, Báo cáo Tổng hợp & Trợ lý Lâm sàng (TV2)
+            // 8 Form phân hệ Bán thuốc, Khuyến mãi, Đổi trả, Báo cáo Tổng hợp & Dự báo (TV2)
             ["CustomerCatalogForm"] = () => new CustomerCatalogForm(CustomerService, UserContext),
             ["PromotionCatalogForm"] = () => new PromotionCatalogForm(PromotionService, UserContext),
             ["PrescriptionForm"] = () => new PrescriptionForm(PrescriptionService, CustomerService, InventoryQueryService, UserContext),
@@ -210,30 +212,50 @@ public sealed class CompositionRoot : IDisposable
                 ReturnExchangeService,
                 SalesService,
                 InventoryQueryService,
-                UserContext),
+                UserContext,
+                onOpenPosForExchange: (customerId, exchangeNote, replacementDrugId, replacementQty) =>
+                    shell?.OpenPosForExchange(customerId, exchangeNote, replacementDrugId, replacementQty)),
             ["UserManagementForm"] = () => new UserManagementForm(AuthUserService, UserContext),
             ["RevenueProfitReportForm"] = () => new RevenueProfitReportForm(
                 ConsolidatedReportService,
                 AuthUserService,
                 ReportExporterFactory,
                 DashboardMetricsObserver,
-                UserContext),
+                UserContext,
+                auditReportProvider: BuildCrossModuleAuditReport),
             ["ClinicalAdvisorAndForecastForm"] = () => new ClinicalAdvisorAndForecastForm(
-                ClinicalSafetyAdvisor,
                 SmartReorderForecastService,
                 InventoryReportService,
-                CustomerService,
-                InventoryQueryService,
                 ReportExporterFactory,
                 UserContext)
         };
 
-        return new MainShellForm(
+        shell = new MainShellForm(
             userContext: UserContext,
             lowStockObserver: LowStockObserver,
             nearExpiryObserver: NearExpiryObserver,
             formFactories: formFactories,
-            dashboardDataProvider: BuildDashboardData);
+            dashboardDataProvider: BuildDashboardData,
+            authUserService: AuthUserService);
+        return shell;
+    }
+
+    private DocumentAuditReport BuildCrossModuleAuditReport(DateTime fromDate, DateTime toDate)
+    {
+        RoleGuard.RequireRoles(UserContext, UserRole.Admin);
+
+        DateTime rangeStart = fromDate.Date;
+        DateTime rangeEnd = toDate.Date.AddDays(1).AddSeconds(-1);
+
+        var documents = new List<BaseDocument>();
+        documents.AddRange(ProcurementService.GetImports(rangeStart, rangeEnd));
+        documents.AddRange(StockDisposalService.GetDisposals(rangeStart, rangeEnd));
+        documents.AddRange(SupplierDebtPaymentService.GetPayments(rangeStart, rangeEnd));
+        documents.AddRange(PrescriptionService.Search(rangeStart, rangeEnd));
+        documents.AddRange(SalesService.SearchInvoices(rangeStart, rangeEnd));
+        documents.AddRange(ReturnExchangeService.Search(rangeStart, rangeEnd));
+
+        return DocumentAuditEngine.GenerateAuditSummary(documents);
     }
 
     private ShellDashboardData BuildDashboardData()

@@ -3,7 +3,7 @@ using Pharmacy.Sales.Domain;
 namespace Pharmacy.Sales.Patterns;
 
 /// <summary>
-/// Cầu nối GoF Strategy cho các Chương trình Khuyến mãi động từ Danh mục dbo.KhuyenMai (BFD 2.4 &amp; 4.2, BR14).
+/// Cầu nối GoF Strategy cho các Chương trình Khuyến mãi động từ Danh mục dbo.Promotion (BFD 2.4 &amp; 4.2, BR14).
 /// Song song với 4 Concrete Strategy OCP hiện có (NoDiscount, MemberTier, BulkOrder, NearExpiryClearance)
 /// mà không làm ảnh hưởng điểm diễn tập Live OCP (HolidayDiscountStrategy).
 /// </summary>

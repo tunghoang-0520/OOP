@@ -126,7 +126,52 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             }
 
             IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, now, uow);
-            PublishStockSnapshot(drug, sellableBatches, "Hoàn tồn kho do hủy hóa đơn", now);
+            PublishStockSnapshot(drug, sellableBatches, "Hoàn tồn kho do hủy hóa đơn / đổi trả", now);
+        }
+    }
+
+    public void DeductSpecificBatchStock(IReadOnlyList<BatchDeductRequest> items, DateTime referenceDate, IUnitOfWork uow)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(uow);
+
+        if (!uow.HasActiveTransaction)
+        {
+            throw new BusinessRuleException("Trừ ngược tồn kho theo lô phải chạy bên trong một giao dịch IUnitOfWork đang mở.");
+        }
+
+        if (items.Count == 0)
+        {
+            throw new ValidationDomainException("Danh sách lô thuốc cần trừ ngược tồn kho không được để trống.");
+        }
+
+        var touchedDrugIds = new HashSet<int>();
+
+        foreach (BatchDeductRequest item in items)
+        {
+            if (item.BatchId <= 0)
+            {
+                throw new ValidationDomainException("Mã lô cần trừ ngược tồn kho phải lớn hơn 0.");
+            }
+
+            DrugBatch batch = _batchRepo.GetById(item.BatchId, uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.BatchId} để trừ ngược tồn kho.");
+
+            batch.ReverseRestoredStock(item.Quantity, referenceDate);
+            _batchRepo.Update(batch, uow);
+            touchedDrugIds.Add(batch.DrugId);
+        }
+
+        foreach (int drugId in touchedDrugIds)
+        {
+            Drug? drug = _drugRepo.GetById(drugId, uow);
+            if (drug is null)
+            {
+                continue;
+            }
+
+            IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, referenceDate, uow);
+            PublishStockSnapshot(drug, sellableBatches, "Trừ ngược tồn kho do hủy phiếu đổi trả", referenceDate);
         }
     }
 

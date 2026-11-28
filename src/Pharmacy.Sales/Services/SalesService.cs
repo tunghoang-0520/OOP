@@ -61,18 +61,6 @@ public sealed class SalesService
         return _invoiceRepo.GetById(invoiceId);
     }
 
-    public Invoice? GetByCode(string invoiceCode)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-
-        if (string.IsNullOrWhiteSpace(invoiceCode))
-        {
-            throw new ValidationDomainException("Mã hóa đơn cần tìm không được để trống.");
-        }
-
-        return _invoiceRepo.GetByCode(invoiceCode.Trim());
-    }
-
     public IReadOnlyList<Invoice> SearchInvoices(
         DateTime? fromDate = null,
         DateTime? toDate = null,

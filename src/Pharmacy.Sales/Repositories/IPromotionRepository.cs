@@ -4,7 +4,7 @@ using Pharmacy.Shared.Contracts;
 namespace Pharmacy.Sales.Repositories;
 
 /// <summary>
-/// Hợp đồng truy xuất dữ liệu bảng dbo.KhuyenMai (BFD 2.4, BR14).
+/// Hợp đồng truy xuất dữ liệu bảng dbo.Promotion (BFD 2.4, BR14).
 /// </summary>
 public interface IPromotionRepository
 {

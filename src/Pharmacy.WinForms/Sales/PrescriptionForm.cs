@@ -721,7 +721,7 @@ public sealed class PrescriptionForm : Form
 
     private void AddLineItem()
     {
-        if (_selectedPrescriptionId.HasValue)
+        if (_selectedPrescriptionId.HasValue && _selectedStatus != PrescriptionStatus.Pending)
         {
             return;
         }
@@ -754,7 +754,7 @@ public sealed class PrescriptionForm : Form
 
     private void UpdateSelectedLineItem()
     {
-        if (_selectedPrescriptionId.HasValue || !_selectedDetailDrugId.HasValue)
+        if ((_selectedPrescriptionId.HasValue && _selectedStatus != PrescriptionStatus.Pending) || !_selectedDetailDrugId.HasValue)
         {
             return;
         }
@@ -791,7 +791,7 @@ public sealed class PrescriptionForm : Form
 
     private void RemoveSelectedLineItem()
     {
-        if (_selectedPrescriptionId.HasValue || !_selectedDetailDrugId.HasValue)
+        if ((_selectedPrescriptionId.HasValue && _selectedStatus != PrescriptionStatus.Pending) || !_selectedDetailDrugId.HasValue)
         {
             return;
         }
@@ -803,7 +803,7 @@ public sealed class PrescriptionForm : Form
 
     private void SavePrescription()
     {
-        if (_selectedPrescriptionId.HasValue)
+        if (_selectedPrescriptionId.HasValue && _selectedStatus != PrescriptionStatus.Pending)
         {
             return;
         }
@@ -838,21 +838,41 @@ public sealed class PrescriptionForm : Form
 
         try
         {
-            Prescription created = _prescriptionService.CreatePrescription(
-                prescriptionCode: _txtPrescriptionCode.Text.Trim(),
-                customerId: selectedCustomer.Id,
-                prescribingDoctor: _txtPrescribingDoctor.Text.Trim(),
-                medicalFacility: _txtMedicalFacility.Text.Trim(),
-                diagnosis: _txtDiagnosis.Text.Trim(),
-                prescriptionDate: _dtpPrescriptionDate.Value.Date,
-                items: items,
-                notes: _txtNotes.Text.Trim());
+            if (!_selectedPrescriptionId.HasValue)
+            {
+                Prescription created = _prescriptionService.CreatePrescription(
+                    prescriptionCode: _txtPrescriptionCode.Text.Trim(),
+                    customerId: selectedCustomer.Id,
+                    prescribingDoctor: _txtPrescribingDoctor.Text.Trim(),
+                    medicalFacility: _txtMedicalFacility.Text.Trim(),
+                    diagnosis: _txtDiagnosis.Text.Trim(),
+                    prescriptionDate: _dtpPrescriptionDate.Value.Date,
+                    items: items,
+                    notes: _txtNotes.Text.Trim());
 
-            MessageBox.Show(
-                $"Đã tiếp nhận đơn thuốc Rx '{created.PrescriptionCode}' (hạn hiệu lực đến {UIFormatHelper.FormatDate(created.ExpiryDate)}).",
-                "Thành công",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                MessageBox.Show(
+                    $"Đã tiếp nhận đơn thuốc Rx '{created.PrescriptionCode}' (hạn hiệu lực đến {UIFormatHelper.FormatDate(created.ExpiryDate)}).",
+                    "Thành công",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            else
+            {
+                Prescription updated = _prescriptionService.UpdatePrescription(
+                    prescriptionId: _selectedPrescriptionId.Value,
+                    prescribingDoctor: _txtPrescribingDoctor.Text.Trim(),
+                    medicalFacility: _txtMedicalFacility.Text.Trim(),
+                    diagnosis: _txtDiagnosis.Text.Trim(),
+                    prescriptionDate: _dtpPrescriptionDate.Value.Date,
+                    items: items,
+                    notes: _txtNotes.Text.Trim());
+
+                MessageBox.Show(
+                    $"Đã cập nhật đơn thuốc Rx '{updated.PrescriptionCode}' (hạn hiệu lực đến {UIFormatHelper.FormatDate(updated.ExpiryDate)}).",
+                    "Cập nhật thành công",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
 
             LoadPrescriptionGrid();
             StartNewPrescription();
@@ -966,24 +986,26 @@ public sealed class PrescriptionForm : Form
         bool canWrite = RoleGuard.HasAnyRole(_userContext, UserRole.Admin, UserRole.Pharmacist);
         bool isNewMode = !_selectedPrescriptionId.HasValue;
         bool isPendingExisting = _selectedPrescriptionId.HasValue && _selectedStatus == PrescriptionStatus.Pending;
+        bool canEdit = (isNewMode || isPendingExisting) && canWrite;
 
         _txtPrescriptionCode.ReadOnly = !isNewMode;
         _cboCustomer.Enabled = isNewMode;
-        _txtPrescribingDoctor.ReadOnly = !isNewMode;
-        _txtMedicalFacility.ReadOnly = !isNewMode;
-        _txtDiagnosis.ReadOnly = !isNewMode;
-        _dtpPrescriptionDate.Enabled = isNewMode;
-        _txtNotes.ReadOnly = !isNewMode;
+        _txtPrescribingDoctor.ReadOnly = !canEdit;
+        _txtMedicalFacility.ReadOnly = !canEdit;
+        _txtDiagnosis.ReadOnly = !canEdit;
+        _dtpPrescriptionDate.Enabled = canEdit;
+        _txtNotes.ReadOnly = !canEdit;
 
-        _cboRxDrug.Enabled = isNewMode && canWrite;
-        _nudPrescribedQuantity.Enabled = isNewMode && canWrite;
-        _txtDosage.Enabled = isNewMode && canWrite;
-        _txtUsageInstructions.Enabled = isNewMode && canWrite;
-        _btnAddLine.Enabled = isNewMode && canWrite;
-        _btnUpdateLine.Enabled = isNewMode && canWrite;
-        _btnRemoveLine.Enabled = isNewMode && canWrite;
+        _cboRxDrug.Enabled = canEdit;
+        _nudPrescribedQuantity.Enabled = canEdit;
+        _txtDosage.Enabled = canEdit;
+        _txtUsageInstructions.Enabled = canEdit;
+        _btnAddLine.Enabled = canEdit;
+        _btnUpdateLine.Enabled = canEdit;
+        _btnRemoveLine.Enabled = canEdit;
 
-        _btnSavePrescription.Enabled = isNewMode && canWrite;
+        _btnSavePrescription.Text = isPendingExisting ? "Cập nhật đơn Rx" : "Lưu đơn thuốc Rx";
+        _btnSavePrescription.Enabled = canEdit;
         _btnMarkExpired.Enabled = isPendingExisting && canWrite;
         _btnCancelPrescription.Enabled = isPendingExisting && canWrite;
     }

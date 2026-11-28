@@ -10,7 +10,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Inventory;
 
 /// <summary>
-/// Repository ADO.NET Parameterized cho Nhóm thuốc và Thuốc (0 N+1 query).
+/// Repository ADO.NET Parameterized cho DrugCategory và Drug (0 N+1 query).
 /// </summary>
 public sealed class SqlDrugRepository : IDrugRepository
 {
@@ -27,10 +27,10 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NhomThuocId, MaNhom, TenNhom, MoTa, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NhomThuoc
+                SELECT DrugCategoryId, GroupCode, GroupName, Description, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.DrugCategory
                 WHERE (@IncludeInactive = 1 OR IsActive = 1)
-                ORDER BY TenNhom ASC;
+                ORDER BY GroupName ASC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
@@ -52,13 +52,13 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT NhomThuocId, MaNhom, TenNhom, MoTa, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.NhomThuoc
-                WHERE NhomThuocId = @NhomThuocId;
+                SELECT DrugCategoryId, GroupCode, GroupName, Description, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.DrugCategory
+                WHERE DrugCategoryId = @DrugCategoryId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugCategoryId", SqlDbType.Int, drugGroupId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? MapDrugGroup(reader) : null;
@@ -72,15 +72,15 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                INSERT INTO dbo.NhomThuoc (MaNhom, TenNhom, MoTa, IsActive, CreatedAt, UpdatedAt)
-                OUTPUT INSERTED.NhomThuocId
-                VALUES (@MaNhom, @TenNhom, @MoTa, @IsActive, @CreatedAt, @UpdatedAt);
+                INSERT INTO dbo.DrugCategory (GroupCode, GroupName, Description, IsActive, CreatedAt, UpdatedAt)
+                OUTPUT INSERTED.DrugCategoryId
+                VALUES (@GroupCode, @GroupName, @Description, @IsActive, @CreatedAt, @UpdatedAt);
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaNhom", SqlDbType.NVarChar, drugGroup.GroupCode);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNhom", SqlDbType.NVarChar, drugGroup.GroupName);
-            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, drugGroup.Description);
+            SqlRepositoryHelper.AddParam(cmd, "@GroupCode", SqlDbType.NVarChar, drugGroup.GroupCode);
+            SqlRepositoryHelper.AddParam(cmd, "@GroupName", SqlDbType.NVarChar, drugGroup.GroupName);
+            SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, drugGroup.Description);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drugGroup.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, drugGroup.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drugGroup.UpdatedAt);
@@ -98,18 +98,18 @@ public sealed class SqlDrugRepository : IDrugRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.NhomThuoc
-                SET TenNhom = @TenNhom,
-                    MoTa = @MoTa,
+                UPDATE dbo.DrugCategory
+                SET GroupName = @GroupName,
+                    Description = @Description,
                     IsActive = @IsActive,
                     UpdatedAt = @UpdatedAt
-                WHERE NhomThuocId = @NhomThuocId;
+                WHERE DrugCategoryId = @DrugCategoryId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroup.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TenNhom", SqlDbType.NVarChar, drugGroup.GroupName);
-            SqlRepositoryHelper.AddParam(cmd, "@MoTa", SqlDbType.NVarChar, drugGroup.Description);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugCategoryId", SqlDbType.Int, drugGroup.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@GroupName", SqlDbType.NVarChar, drugGroup.GroupName);
+            SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, drugGroup.Description);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drugGroup.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drugGroup.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
@@ -121,14 +121,14 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT ThuocId, MaThuoc, TenThuoc, NhomThuocId, HoatChat, DonViTinh,
-                       GiaBanNiemYet, DinhMucTonToiThieu, IsPrescriptionOnly, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.Thuoc
-                WHERE ThuocId = @ThuocId;
+                SELECT DrugId, DrugCode, DrugName, DrugCategoryId, ActiveIngredient, Unit,
+                       ListPrice, MinimumStockLevel, IsPrescriptionOnly, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Drug
+                WHERE DrugId = @DrugId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugId", SqlDbType.Int, drugId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? MapDrug(reader) : null;
@@ -140,14 +140,14 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT ThuocId, MaThuoc, TenThuoc, NhomThuocId, HoatChat, DonViTinh,
-                       GiaBanNiemYet, DinhMucTonToiThieu, IsPrescriptionOnly, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.Thuoc
-                WHERE MaThuoc = @MaThuoc;
+                SELECT DrugId, DrugCode, DrugName, DrugCategoryId, ActiveIngredient, Unit,
+                       ListPrice, MinimumStockLevel, IsPrescriptionOnly, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Drug
+                WHERE DrugCode = @DrugCode;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaThuoc", SqlDbType.NVarChar, drugCode.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@DrugCode", SqlDbType.NVarChar, drugCode.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? MapDrug(reader) : null;
@@ -161,20 +161,20 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT t.ThuocId, t.MaThuoc, t.TenThuoc, t.NhomThuocId, t.HoatChat, t.DonViTinh,
-                       t.GiaBanNiemYet, t.DinhMucTonToiThieu, t.IsPrescriptionOnly, t.IsActive,
+                SELECT d.DrugId, d.DrugCode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
+                       d.ListPrice, d.MinimumStockLevel, d.IsPrescriptionOnly, d.IsActive,
                        COALESCE(SUM(CASE
-                           WHEN lt.TrangThai = 1 AND lt.HanSuDung > @AsOfDate AND lt.SoLuongTon > 0
-                           THEN lt.SoLuongTon ELSE 0 END), 0) AS TongTonKhaDung
-                FROM dbo.Thuoc t
-                LEFT JOIN dbo.LoThuoc lt ON lt.ThuocId = t.ThuocId
-                WHERE t.ThuocId = @ThuocId
-                GROUP BY t.ThuocId, t.MaThuoc, t.TenThuoc, t.NhomThuocId, t.HoatChat, t.DonViTinh,
-                         t.GiaBanNiemYet, t.DinhMucTonToiThieu, t.IsPrescriptionOnly, t.IsActive;
+                           WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
+                           THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
+                FROM dbo.Drug d
+                LEFT JOIN dbo.DrugBatch db ON db.DrugId = d.DrugId
+                WHERE d.DrugId = @DrugId
+                GROUP BY d.DrugId, d.DrugCode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
+                         d.ListPrice, d.MinimumStockLevel, d.IsPrescriptionOnly, d.IsActive;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drugId);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugId", SqlDbType.Int, drugId);
             SqlRepositoryHelper.AddParam(cmd, "@AsOfDate", SqlDbType.Date, effectiveDate);
 
             using var reader = cmd.ExecuteReader();
@@ -197,29 +197,29 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT t.ThuocId, t.MaThuoc, t.TenThuoc, t.NhomThuocId, t.HoatChat, t.DonViTinh,
-                       t.GiaBanNiemYet, t.DinhMucTonToiThieu, t.IsPrescriptionOnly, t.IsActive,
+                SELECT d.DrugId, d.DrugCode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
+                       d.ListPrice, d.MinimumStockLevel, d.IsPrescriptionOnly, d.IsActive,
                        COALESCE(SUM(CASE
-                           WHEN lt.TrangThai = 1 AND lt.HanSuDung > @AsOfDate AND lt.SoLuongTon > 0
-                           THEN lt.SoLuongTon ELSE 0 END), 0) AS TongTonKhaDung
-                FROM dbo.Thuoc t
-                LEFT JOIN dbo.LoThuoc lt ON lt.ThuocId = t.ThuocId
-                WHERE (@IncludeInactive = 1 OR t.IsActive = 1)
-                  AND (@NhomThuocId IS NULL OR t.NhomThuocId = @NhomThuocId)
-                  AND (@IsPrescriptionOnly IS NULL OR t.IsPrescriptionOnly = @IsPrescriptionOnly)
-                  AND (@Keyword IS NULL OR t.MaThuoc LIKE @Keyword OR t.TenThuoc LIKE @Keyword OR t.HoatChat LIKE @Keyword)
-                GROUP BY t.ThuocId, t.MaThuoc, t.TenThuoc, t.NhomThuocId, t.HoatChat, t.DonViTinh,
-                         t.GiaBanNiemYet, t.DinhMucTonToiThieu, t.IsPrescriptionOnly, t.IsActive
+                           WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
+                           THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
+                FROM dbo.Drug d
+                LEFT JOIN dbo.DrugBatch db ON db.DrugId = d.DrugId
+                WHERE (@IncludeInactive = 1 OR d.IsActive = 1)
+                  AND (@DrugCategoryId IS NULL OR d.DrugCategoryId = @DrugCategoryId)
+                  AND (@IsPrescriptionOnly IS NULL OR d.IsPrescriptionOnly = @IsPrescriptionOnly)
+                  AND (@Keyword IS NULL OR d.DrugCode LIKE @Keyword OR d.DrugName LIKE @Keyword OR d.ActiveIngredient LIKE @Keyword)
+                GROUP BY d.DrugId, d.DrugCode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
+                         d.ListPrice, d.MinimumStockLevel, d.IsPrescriptionOnly, d.IsActive
                 HAVING (@OnlyBelowMinimum = 0 OR COALESCE(SUM(CASE
-                           WHEN lt.TrangThai = 1 AND lt.HanSuDung > @AsOfDate AND lt.SoLuongTon > 0
-                           THEN lt.SoLuongTon ELSE 0 END), 0) <= t.DinhMucTonToiThieu)
-                ORDER BY t.TenThuoc ASC;
+                           WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
+                           THEN db.QuantityOnHand ELSE 0 END), 0) <= d.MinimumStockLevel)
+                ORDER BY d.DrugName ASC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@AsOfDate", SqlDbType.Date, effectiveDate);
             SqlRepositoryHelper.AddParam(cmd, "@IncludeInactive", SqlDbType.Bit, includeInactive);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugCategoryId", SqlDbType.Int, drugGroupId);
             SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, isPrescriptionOnly);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@OnlyBelowMinimum", SqlDbType.Bit, onlyBelowMinimum);
@@ -242,23 +242,23 @@ public sealed class SqlDrugRepository : IDrugRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                INSERT INTO dbo.Thuoc
-                    (MaThuoc, TenThuoc, NhomThuocId, HoatChat, DonViTinh, GiaBanNiemYet,
-                     DinhMucTonToiThieu, IsPrescriptionOnly, IsActive, CreatedAt, UpdatedAt)
-                OUTPUT INSERTED.ThuocId
+                INSERT INTO dbo.Drug
+                    (DrugCode, DrugName, DrugCategoryId, ActiveIngredient, Unit, ListPrice,
+                     MinimumStockLevel, IsPrescriptionOnly, IsActive, CreatedAt, UpdatedAt)
+                OUTPUT INSERTED.DrugId
                 VALUES
-                    (@MaThuoc, @TenThuoc, @NhomThuocId, @HoatChat, @DonViTinh, @GiaBanNiemYet,
-                     @DinhMucTonToiThieu, @IsPrescriptionOnly, @IsActive, @CreatedAt, @UpdatedAt);
+                    (@DrugCode, @DrugName, @DrugCategoryId, @ActiveIngredient, @Unit, @ListPrice,
+                     @MinimumStockLevel, @IsPrescriptionOnly, @IsActive, @CreatedAt, @UpdatedAt);
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaThuoc", SqlDbType.NVarChar, drug.DrugCode);
-            SqlRepositoryHelper.AddParam(cmd, "@TenThuoc", SqlDbType.NVarChar, drug.DrugName);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drug.DrugGroupId);
-            SqlRepositoryHelper.AddParam(cmd, "@HoatChat", SqlDbType.NVarChar, drug.ActiveIngredient);
-            SqlRepositoryHelper.AddParam(cmd, "@DonViTinh", SqlDbType.NVarChar, drug.Unit);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaBanNiemYet", drug.ListPrice);
-            SqlRepositoryHelper.AddParam(cmd, "@DinhMucTonToiThieu", SqlDbType.Int, drug.MinimumStockLevel);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugCode", SqlDbType.NVarChar, drug.DrugCode);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugName", SqlDbType.NVarChar, drug.DrugName);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugCategoryId", SqlDbType.Int, drug.DrugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@ActiveIngredient", SqlDbType.NVarChar, drug.ActiveIngredient);
+            SqlRepositoryHelper.AddParam(cmd, "@Unit", SqlDbType.NVarChar, drug.Unit);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@ListPrice", drug.ListPrice);
+            SqlRepositoryHelper.AddParam(cmd, "@MinimumStockLevel", SqlDbType.Int, drug.MinimumStockLevel);
             SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, drug.IsPrescriptionOnly);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, drug.CreatedAt);
@@ -277,27 +277,27 @@ public sealed class SqlDrugRepository : IDrugRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.Thuoc
-                SET TenThuoc = @TenThuoc,
-                    NhomThuocId = @NhomThuocId,
-                    HoatChat = @HoatChat,
-                    DonViTinh = @DonViTinh,
-                    GiaBanNiemYet = @GiaBanNiemYet,
-                    DinhMucTonToiThieu = @DinhMucTonToiThieu,
+                UPDATE dbo.Drug
+                SET DrugName = @DrugName,
+                    DrugCategoryId = @DrugCategoryId,
+                    ActiveIngredient = @ActiveIngredient,
+                    Unit = @Unit,
+                    ListPrice = @ListPrice,
+                    MinimumStockLevel = @MinimumStockLevel,
                     IsPrescriptionOnly = @IsPrescriptionOnly,
                     IsActive = @IsActive,
                     UpdatedAt = @UpdatedAt
-                WHERE ThuocId = @ThuocId;
+                WHERE DrugId = @DrugId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ThuocId", SqlDbType.Int, drug.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@TenThuoc", SqlDbType.NVarChar, drug.DrugName);
-            SqlRepositoryHelper.AddParam(cmd, "@NhomThuocId", SqlDbType.Int, drug.DrugGroupId);
-            SqlRepositoryHelper.AddParam(cmd, "@HoatChat", SqlDbType.NVarChar, drug.ActiveIngredient);
-            SqlRepositoryHelper.AddParam(cmd, "@DonViTinh", SqlDbType.NVarChar, drug.Unit);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@GiaBanNiemYet", drug.ListPrice);
-            SqlRepositoryHelper.AddParam(cmd, "@DinhMucTonToiThieu", SqlDbType.Int, drug.MinimumStockLevel);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugId", SqlDbType.Int, drug.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugName", SqlDbType.NVarChar, drug.DrugName);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugCategoryId", SqlDbType.Int, drug.DrugGroupId);
+            SqlRepositoryHelper.AddParam(cmd, "@ActiveIngredient", SqlDbType.NVarChar, drug.ActiveIngredient);
+            SqlRepositoryHelper.AddParam(cmd, "@Unit", SqlDbType.NVarChar, drug.Unit);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@ListPrice", drug.ListPrice);
+            SqlRepositoryHelper.AddParam(cmd, "@MinimumStockLevel", SqlDbType.Int, drug.MinimumStockLevel);
             SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, drug.IsPrescriptionOnly);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drug.UpdatedAt ?? DateTime.Now);
@@ -308,11 +308,11 @@ public sealed class SqlDrugRepository : IDrugRepository
     private static DrugCategory MapDrugGroup(SqlDataReader reader)
     {
         return new DrugCategory(
-            groupCode: reader.GetString(reader.GetOrdinal("MaNhom")),
-            groupName: reader.GetString(reader.GetOrdinal("TenNhom")),
-            description: reader.IsDBNull(reader.GetOrdinal("MoTa")) ? null : reader.GetString(reader.GetOrdinal("MoTa")),
+            groupCode: reader.GetString(reader.GetOrdinal("GroupCode")),
+            groupName: reader.GetString(reader.GetOrdinal("GroupName")),
+            description: reader.IsDBNull(reader.GetOrdinal("Description")) ? null : reader.GetString(reader.GetOrdinal("Description")),
             isActive: reader.GetBoolean(reader.GetOrdinal("IsActive")),
-            id: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
+            id: reader.GetInt32(reader.GetOrdinal("DrugCategoryId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
     }
@@ -320,16 +320,16 @@ public sealed class SqlDrugRepository : IDrugRepository
     private static Drug MapDrug(SqlDataReader reader)
     {
         return new Drug(
-            drugCode: reader.GetString(reader.GetOrdinal("MaThuoc")),
-            drugName: reader.GetString(reader.GetOrdinal("TenThuoc")),
-            drugGroupId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
-            activeIngredient: reader.GetString(reader.GetOrdinal("HoatChat")),
-            unit: reader.GetString(reader.GetOrdinal("DonViTinh")),
-            listPrice: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
-            minimumStockLevel: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu")),
+            drugCode: reader.GetString(reader.GetOrdinal("DrugCode")),
+            drugName: reader.GetString(reader.GetOrdinal("DrugName")),
+            drugGroupId: reader.GetInt32(reader.GetOrdinal("DrugCategoryId")),
+            activeIngredient: reader.GetString(reader.GetOrdinal("ActiveIngredient")),
+            unit: reader.GetString(reader.GetOrdinal("Unit")),
+            listPrice: reader.GetDecimal(reader.GetOrdinal("ListPrice")),
+            minimumStockLevel: reader.GetInt32(reader.GetOrdinal("MinimumStockLevel")),
             isPrescriptionOnly: reader.GetBoolean(reader.GetOrdinal("IsPrescriptionOnly")),
             isActive: reader.GetBoolean(reader.GetOrdinal("IsActive")),
-            id: reader.GetInt32(reader.GetOrdinal("ThuocId")),
+            id: reader.GetInt32(reader.GetOrdinal("DrugId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
     }
@@ -337,16 +337,16 @@ public sealed class SqlDrugRepository : IDrugRepository
     private static DrugSummaryDto MapDrugSummary(SqlDataReader reader)
     {
         return new DrugSummaryDto(
-            DrugId: reader.GetInt32(reader.GetOrdinal("ThuocId")),
-            DrugCode: reader.GetString(reader.GetOrdinal("MaThuoc")),
-            DrugName: reader.GetString(reader.GetOrdinal("TenThuoc")),
-            DrugGroupId: reader.GetInt32(reader.GetOrdinal("NhomThuocId")),
-            ActiveIngredient: reader.GetString(reader.GetOrdinal("HoatChat")),
-            Unit: reader.GetString(reader.GetOrdinal("DonViTinh")),
-            ListPrice: reader.GetDecimal(reader.GetOrdinal("GiaBanNiemYet")),
-            MinimumStockLevel: reader.GetInt32(reader.GetOrdinal("DinhMucTonToiThieu")),
+            DrugId: reader.GetInt32(reader.GetOrdinal("DrugId")),
+            DrugCode: reader.GetString(reader.GetOrdinal("DrugCode")),
+            DrugName: reader.GetString(reader.GetOrdinal("DrugName")),
+            DrugGroupId: reader.GetInt32(reader.GetOrdinal("DrugCategoryId")),
+            ActiveIngredient: reader.GetString(reader.GetOrdinal("ActiveIngredient")),
+            Unit: reader.GetString(reader.GetOrdinal("Unit")),
+            ListPrice: reader.GetDecimal(reader.GetOrdinal("ListPrice")),
+            MinimumStockLevel: reader.GetInt32(reader.GetOrdinal("MinimumStockLevel")),
             IsPrescriptionOnly: reader.GetBoolean(reader.GetOrdinal("IsPrescriptionOnly")),
-            TotalAvailableStock: reader.GetInt32(reader.GetOrdinal("TongTonKhaDung")),
+            TotalAvailableStock: reader.GetInt32(reader.GetOrdinal("TotalAvailableStock")),
             IsActive: reader.GetBoolean(reader.GetOrdinal("IsActive")));
     }
 }

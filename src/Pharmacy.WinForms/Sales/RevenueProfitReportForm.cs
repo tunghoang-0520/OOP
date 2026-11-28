@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Pharmacy.Inventory.Patterns;
+using Pharmacy.Inventory.Services;
 using Pharmacy.Sales.Patterns;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
@@ -71,10 +72,12 @@ public sealed class RevenueProfitReportForm : Form
     private readonly ReportExporterFactory _exporterFactory;
     private readonly DashboardMetricsObserver _dashboardObserver;
     private readonly ICurrentUserContext _userContext;
+    private readonly Func<DateTime, DateTime, DocumentAuditReport>? _auditReportProvider;
     private readonly ErrorProvider _errorProvider;
 
     private ComboBox _cboExportFormat = null!;
     private Button _btnExport = null!;
+    private Button _btnAuditDocuments = null!;
 
     private DateTimePicker _dtpFromDate = null!;
     private DateTimePicker _dtpToDate = null!;
@@ -116,7 +119,8 @@ public sealed class RevenueProfitReportForm : Form
         AuthUserService authUserService,
         ReportExporterFactory exporterFactory,
         DashboardMetricsObserver dashboardObserver,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        Func<DateTime, DateTime, DocumentAuditReport>? auditReportProvider = null)
     {
         ArgumentNullException.ThrowIfNull(reportService);
         ArgumentNullException.ThrowIfNull(authUserService);
@@ -129,6 +133,7 @@ public sealed class RevenueProfitReportForm : Form
         _exporterFactory = exporterFactory;
         _dashboardObserver = dashboardObserver;
         _userContext = userContext;
+        _auditReportProvider = auditReportProvider;
         _errorProvider = new ErrorProvider { ContainerControl = this };
 
         InitializeLayout();
@@ -218,7 +223,7 @@ public sealed class RevenueProfitReportForm : Form
         UITheme.StyleTabControl(_tabControl);
 
         var tabBc03 = new TabPage("BC03 — Doanh thu Kỳ / NV / OTC-Rx") { Padding = new Padding(8), BackColor = UITheme.Background };
-        var tabBc04 = new TabPage("BC04 — Khách hàng & Đơn thuốc Rx") { Padding = new Padding(8), BackColor = UITheme.Background };
+        var tabBc04 = new TabPage("BC04 — Khách hàng & Đơn Rx (Phụ trợ 5.1)") { Padding = new Padding(8), BackColor = UITheme.Background };
         var tabBc05 = new TabPage("BC05 — Tổng hợp Nhập–Xuất–Tồn & Lợi nhuận Gộp (TV1↔TV2)") { Padding = new Padding(8), BackColor = UITheme.Background };
 
         BuildBc03Tab(tabBc03);
@@ -270,9 +275,20 @@ public sealed class RevenueProfitReportForm : Form
 
         _cboExportFormat = new ComboBox { Width = 175, DropDownStyle = ComboBoxStyle.DropDownList };
 
+        _btnAuditDocuments = new Button
+        {
+            Text = "Đối soát Sổ chứng từ (LSP)",
+            Width = 204,
+            Margin = new Padding(0, 0, 10, 0),
+            Visible = RoleGuard.HasAnyRole(_userContext, UserRole.Admin) && _auditReportProvider is not null
+        };
+        UITheme.StyleSecondaryButton(_btnAuditDocuments, StitchIconKind.Shield);
+        _btnAuditDocuments.Click += (_, _) => OpenCrossModuleAuditDialog();
+
         rightFlow.Controls.Add(_btnExport);
         rightFlow.Controls.Add(_cboExportFormat);
         rightFlow.Controls.Add(new Label { Text = "Định dạng:", AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
+        rightFlow.Controls.Add(_btnAuditDocuments);
 
         bar.Controls.Add(lblTitle);
         bar.Controls.Add(rightFlow);
@@ -758,7 +774,7 @@ public sealed class RevenueProfitReportForm : Form
             decimal totalSpend = _lastBc04Rows.Sum(x => x.TotalSpent);
 
             _lblBc04Summary.Text =
-                $"BC04: {UIFormatHelper.FormatNumber(_lastBc04Rows.Count)} khách hàng " +
+                $"BC04 (Phụ trợ 5.1): {UIFormatHelper.FormatNumber(_lastBc04Rows.Count)} khách hàng " +
                 $"| Tổng đơn Rx: {UIFormatHelper.FormatNumber(totalRx)} (Đã cấp phát: {UIFormatHelper.FormatNumber(fulfilledRx)}) " +
                 $"| Tổng chi tiêu hoàn tất: {UIFormatHelper.FormatCurrency(totalSpend)}";
         }
@@ -952,5 +968,181 @@ public sealed class RevenueProfitReportForm : Form
         {
             MessageBox.Show(ex.Message, "Không thể xuất báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+    }
+
+    private sealed record AuditBreakdownGridRow(
+        string DocumentTypeCode,
+        string TypeDisplayName,
+        int Count,
+        decimal TotalAmount);
+
+    private sealed record AuditLedgerGridRow(
+        string DocumentTypeCode,
+        string DocumentCode,
+        DateTime DocumentDate,
+        string StatusText,
+        int ItemCount,
+        decimal TotalAmount,
+        string Description);
+
+    private void OpenCrossModuleAuditDialog()
+    {
+        if (_auditReportProvider is null || !RoleGuard.HasAnyRole(_userContext, UserRole.Admin))
+        {
+            return;
+        }
+
+        if (_dtpFromDate.Value.Date > _dtpToDate.Value.Date)
+        {
+            _errorProvider.SetError(_dtpFromDate, "Từ ngày không được lớn hơn đến ngày.");
+            return;
+        }
+
+        try
+        {
+            DateTime from = _dtpFromDate.Value.Date;
+            DateTime to = _dtpToDate.Value.Date;
+            DocumentAuditReport report = _auditReportProvider(from, to);
+
+            using var dialog = new Form
+            {
+                Text = $"Đối soát Sổ chứng từ Đa hình (Cross-Module LSP) — Kỳ {from:dd/MM/yyyy} đến {to:dd/MM/yyyy}",
+                StartPosition = FormStartPosition.CenterParent,
+                ClientSize = new Size(1080, 660),
+                MinimumSize = new Size(920, 560)
+            };
+            UITheme.ApplyFormStyle(dialog);
+
+            var summaryCard = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 64,
+                Padding = new Padding(12, 10, 12, 10)
+            };
+            UITheme.StyleSoftPanel(summaryCard);
+
+            var lblSummary = new Label
+            {
+                Dock = DockStyle.Fill,
+                Font = UITheme.BoldFont,
+                ForeColor = UITheme.PrimaryDark,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Text =
+                    $"Tổng chứng từ (6 phân loại TV1↔TV2): {UIFormatHelper.FormatNumber(report.TotalDocumentCount)}  |  " +
+                    $"Hoàn tất (Completed): {UIFormatHelper.FormatNumber(report.CompletedCount)}  |  " +
+                    $"Nháp (Draft): {UIFormatHelper.FormatNumber(report.DraftCount)}  |  " +
+                    $"Đã hủy (Cancelled): {UIFormatHelper.FormatNumber(report.CancelledCount)}  |  " +
+                    $"Tổng giá trị Completed: {UIFormatHelper.FormatCurrency(report.CompletedTotalAmount)}"
+            };
+            summaryCard.Controls.Add(lblSummary);
+
+            var split = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Orientation = Orientation.Horizontal,
+                SplitterDistance = 175,
+                Panel1MinSize = 130,
+                Panel2MinSize = 220,
+                Padding = new Padding(10, 8, 10, 8)
+            };
+
+            // Top: Breakdown by BaseDocument type
+            var topCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+            UITheme.StyleCardPanel(topCard);
+            var lblTop = new Label
+            {
+                Text = "PHÂN BỔ THEO LOẠI CHỨNG TỪ (DocumentAuditEngine — BaseDocument LSP)",
+                Font = UITheme.BoldFont,
+                ForeColor = UITheme.Primary,
+                Dock = DockStyle.Top,
+                Height = 24
+            };
+            var dgvBreakdown = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+            UITheme.StyleDataGridView(dgvBreakdown);
+            dgvBreakdown.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(AuditBreakdownGridRow.DocumentTypeCode), HeaderText = "Mã loại", FillWeight = 70 });
+            dgvBreakdown.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(AuditBreakdownGridRow.TypeDisplayName), HeaderText = "Phân loại chứng từ (TV1↔TV2)", FillWeight = 180 });
+            AddIntColumn(dgvBreakdown, nameof(AuditBreakdownGridRow.Count), "Số chứng từ", 75);
+            AddCurrencyColumn(dgvBreakdown, nameof(AuditBreakdownGridRow.TotalAmount), "Tổng giá trị (VNĐ)", 110);
+            dgvBreakdown.DataSource = new BindingList<AuditBreakdownGridRow>(
+                report.BreakdownByType.Select(b => new AuditBreakdownGridRow(
+                    b.DocumentTypeCode,
+                    TranslateDocumentTypeCode(b.DocumentTypeCode),
+                    b.Count,
+                    b.TotalAmount)).ToList());
+
+            topCard.Controls.Add(dgvBreakdown);
+            topCard.Controls.Add(lblTop);
+            split.Panel1.Controls.Add(topCard);
+
+            // Bottom: Full DocumentLedgerSummary ledger
+            var bottomCard = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+            UITheme.StyleCardPanel(bottomCard);
+            var lblBottom = new Label
+            {
+                Text = "NHẬT KÝ SỔ CHỨNG TỪ ĐA HÌNH (0 CAST — ValidateBusinessInvariants + GetLedgerSummary)",
+                Font = UITheme.BoldFont,
+                ForeColor = UITheme.Primary,
+                Dock = DockStyle.Top,
+                Height = 24
+            };
+            var dgvLedger = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false };
+            UITheme.StyleDataGridView(dgvLedger);
+            dgvLedger.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(AuditLedgerGridRow.DocumentTypeCode), HeaderText = "Loại", FillWeight = 62 });
+            dgvLedger.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(AuditLedgerGridRow.DocumentCode), HeaderText = "Số chứng từ", FillWeight = 105 });
+            var colDate = new DataGridViewTextBoxColumn { DataPropertyName = nameof(AuditLedgerGridRow.DocumentDate), HeaderText = "Ngày chứng từ", FillWeight = 90 };
+            UIFormatHelper.ConfigureDateColumn(colDate);
+            dgvLedger.Columns.Add(colDate);
+            dgvLedger.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(AuditLedgerGridRow.StatusText), HeaderText = "Trạng thái", FillWeight = 78 });
+            AddIntColumn(dgvLedger, nameof(AuditLedgerGridRow.ItemCount), "Số dòng", 58);
+            AddCurrencyColumn(dgvLedger, nameof(AuditLedgerGridRow.TotalAmount), "Giá trị (VNĐ)", 95);
+            dgvLedger.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(AuditLedgerGridRow.Description), HeaderText = "Diễn giải kiểm toán", FillWeight = 230 });
+            UITheme.EnableStatusBadgeColumn(dgvLedger, nameof(AuditLedgerGridRow.StatusText));
+            dgvLedger.DataSource = new BindingList<AuditLedgerGridRow>(
+                report.Summaries
+                    .OrderByDescending(s => s.DocumentDate)
+                    .Select(s => new AuditLedgerGridRow(
+                        s.DocumentTypeCode,
+                        s.DocumentCode,
+                        s.DocumentDate,
+                        s.Status.ToString(),
+                        s.LineCount,
+                        s.TotalAmount,
+                        s.SummaryNote))
+                    .ToList());
+
+            bottomCard.Controls.Add(dgvLedger);
+            bottomCard.Controls.Add(lblBottom);
+            split.Panel2.Controls.Add(bottomCard);
+
+            var footer = new Panel { Dock = DockStyle.Bottom, Height = 48, Padding = new Padding(10, 8, 10, 8), BackColor = UITheme.SurfaceLow };
+            var btnClose = new Button { Text = "Đóng", Width = 96, Height = 32, Dock = DockStyle.Right, DialogResult = DialogResult.OK };
+            UITheme.StylePrimaryButton(btnClose);
+            footer.Controls.Add(btnClose);
+
+            dialog.Controls.Add(split);
+            dialog.Controls.Add(summaryCard);
+            dialog.Controls.Add(footer);
+            dialog.AcceptButton = btnClose;
+            dialog.ShowDialog(this);
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Lỗi đối soát chứng từ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private static string TranslateDocumentTypeCode(string code)
+    {
+        return code.ToUpperInvariant() switch
+        {
+            "PN" => "Phiếu Nhập kho (TV1 — ImportReceipt)",
+            "PXH" => "Phiếu Xuất hủy (TV1 — DisposalReceipt)",
+            "PCN" => "Phiếu Chi công nợ NCC (TV1 — SupplierDebtPayment)",
+            "DT" => "Đơn thuốc Bác sĩ Rx (TV2 — Prescription)",
+            "HD" => "Hóa đơn Bán hàng POS (TV2 — Invoice)",
+            "RETURN_EXCHANGE" => "Phiếu Đổi trả Thuốc (TV2 — ReturnReceipt)",
+            _ => code
+        };
     }
 }

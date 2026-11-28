@@ -9,7 +9,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Sales;
 
 /// <summary>
-/// Repository ADO.NET thuần (100% SqlParameter) cho bảng dbo.KhachHang.
+/// Repository ADO.NET thuần (100% SqlParameter) cho bảng dbo.Customer.
 /// Hỗ trợ tham gia IUnitOfWork ACID Transaction xuyên phân hệ khi tích/trừ điểm (BR10).
 /// </summary>
 public sealed class SqlCustomerRepository : ICustomerRepository
@@ -27,14 +27,14 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT KhachHangId, MaKhachHang, HoTen, SoDienThoai, Email, DiaChi,
-                       NgaySinh, TienSuDiUng, DiemTichLuy, HangThanhVien, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.KhachHang
-                WHERE KhachHangId = @KhachHangId;
+                SELECT CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
+                       DateOfBirth, AllergyHistory, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Customer
+                WHERE CustomerId = @CustomerId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customerId);
+            SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, customerId);
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -46,14 +46,14 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT KhachHangId, MaKhachHang, HoTen, SoDienThoai, Email, DiaChi,
-                       NgaySinh, TienSuDiUng, DiemTichLuy, HangThanhVien, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.KhachHang
-                WHERE MaKhachHang = @MaKhachHang;
+                SELECT CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
+                       DateOfBirth, AllergyHistory, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Customer
+                WHERE CustomerCode = @CustomerCode;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaKhachHang", SqlDbType.NVarChar, customerCode.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@CustomerCode", SqlDbType.NVarChar, customerCode.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -65,15 +65,15 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT TOP (1) KhachHangId, MaKhachHang, HoTen, SoDienThoai, Email, DiaChi,
-                       NgaySinh, TienSuDiUng, DiemTichLuy, HangThanhVien, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.KhachHang
-                WHERE SoDienThoai = @SoDienThoai
-                ORDER BY KhachHangId ASC;
+                SELECT TOP (1) CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
+                       DateOfBirth, AllergyHistory, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Customer
+                WHERE PhoneNumber = @PhoneNumber
+                ORDER BY CustomerId ASC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, phoneNumber.Trim());
+            SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, phoneNumber.Trim());
 
             using var reader = cmd.ExecuteReader();
             return reader.Read() ? Map(reader) : null;
@@ -89,24 +89,24 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT KhachHangId, MaKhachHang, HoTen, SoDienThoai, Email, DiaChi,
-                       NgaySinh, TienSuDiUng, DiemTichLuy, HangThanhVien, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.KhachHang
-                WHERE (@HangThanhVien IS NULL OR HangThanhVien = @HangThanhVien)
+                SELECT CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
+                       DateOfBirth, AllergyHistory, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                FROM dbo.Customer
+                WHERE (@MemberTier IS NULL OR MemberTier = @MemberTier)
                   AND (@IsActive IS NULL OR IsActive = @IsActive)
                   AND (@Keyword IS NULL
-                       OR MaKhachHang LIKE @KeywordPattern
-                       OR HoTen LIKE @KeywordPattern
-                       OR ISNULL(SoDienThoai, N'') LIKE @KeywordPattern
-                       OR ISNULL(TienSuDiUng, N'') LIKE @KeywordPattern)
-                ORDER BY DiemTichLuy DESC, MaKhachHang ASC;
+                       OR CustomerCode LIKE @KeywordPattern
+                       OR FullName LIKE @KeywordPattern
+                       OR ISNULL(PhoneNumber, N'') LIKE @KeywordPattern
+                       OR ISNULL(AllergyHistory, N'') LIKE @KeywordPattern)
+                ORDER BY LoyaltyPoints DESC, CustomerCode ASC;
                 """;
 
             string? normalizedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
             string? pattern = normalizedKeyword is null ? null : $"%{normalizedKeyword}%";
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, memberTier.HasValue ? (byte)memberTier.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, memberTier.HasValue ? (byte)memberTier.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, isActive);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
@@ -129,25 +129,25 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                INSERT INTO dbo.KhachHang
-                    (MaKhachHang, HoTen, SoDienThoai, Email, DiaChi, NgaySinh, TienSuDiUng,
-                     DiemTichLuy, HangThanhVien, IsActive, CreatedAt, UpdatedAt)
+                INSERT INTO dbo.Customer
+                    (CustomerCode, FullName, PhoneNumber, Email, Address, DateOfBirth, AllergyHistory,
+                     LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt)
                 VALUES
-                    (@MaKhachHang, @HoTen, @SoDienThoai, @Email, @DiaChi, @NgaySinh, @TienSuDiUng,
-                     @DiemTichLuy, @HangThanhVien, @IsActive, @CreatedAt, @UpdatedAt);
+                    (@CustomerCode, @FullName, @PhoneNumber, @Email, @Address, @DateOfBirth, @AllergyHistory,
+                     @LoyaltyPoints, @MemberTier, @IsActive, @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@MaKhachHang", SqlDbType.NVarChar, customer.CustomerCode);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, customer.FullName);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, customer.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@CustomerCode", SqlDbType.NVarChar, customer.CustomerCode);
+            SqlRepositoryHelper.AddParam(cmd, "@FullName", SqlDbType.NVarChar, customer.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, customer.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, customer.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, customer.Address);
-            SqlRepositoryHelper.AddParam(cmd, "@NgaySinh", SqlDbType.Date, customer.DateOfBirth);
-            SqlRepositoryHelper.AddParam(cmd, "@TienSuDiUng", SqlDbType.NVarChar, customer.AllergyHistory);
-            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, customer.LoyaltyPoints);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)customer.MemberTier);
+            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, customer.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@DateOfBirth", SqlDbType.Date, customer.DateOfBirth);
+            SqlRepositoryHelper.AddParam(cmd, "@AllergyHistory", SqlDbType.NVarChar, customer.AllergyHistory);
+            SqlRepositoryHelper.AddParam(cmd, "@LoyaltyPoints", SqlDbType.Int, customer.LoyaltyPoints);
+            SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, (byte)customer.MemberTier);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, customer.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, customer.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, customer.UpdatedAt);
@@ -165,30 +165,30 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.KhachHang
-                SET HoTen = @HoTen,
-                    SoDienThoai = @SoDienThoai,
+                UPDATE dbo.Customer
+                SET FullName = @FullName,
+                    PhoneNumber = @PhoneNumber,
                     Email = @Email,
-                    DiaChi = @DiaChi,
-                    NgaySinh = @NgaySinh,
-                    TienSuDiUng = @TienSuDiUng,
-                    DiemTichLuy = @DiemTichLuy,
-                    HangThanhVien = @HangThanhVien,
+                    Address = @Address,
+                    DateOfBirth = @DateOfBirth,
+                    AllergyHistory = @AllergyHistory,
+                    LoyaltyPoints = @LoyaltyPoints,
+                    MemberTier = @MemberTier,
                     IsActive = @IsActive,
                     UpdatedAt = @UpdatedAt
-                WHERE KhachHangId = @KhachHangId;
+                WHERE CustomerId = @CustomerId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customer.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@HoTen", SqlDbType.NVarChar, customer.FullName);
-            SqlRepositoryHelper.AddParam(cmd, "@SoDienThoai", SqlDbType.NVarChar, customer.PhoneNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, customer.Id);
+            SqlRepositoryHelper.AddParam(cmd, "@FullName", SqlDbType.NVarChar, customer.FullName);
+            SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, customer.PhoneNumber);
             SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, customer.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@DiaChi", SqlDbType.NVarChar, customer.Address);
-            SqlRepositoryHelper.AddParam(cmd, "@NgaySinh", SqlDbType.Date, customer.DateOfBirth);
-            SqlRepositoryHelper.AddParam(cmd, "@TienSuDiUng", SqlDbType.NVarChar, customer.AllergyHistory);
-            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, customer.LoyaltyPoints);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)customer.MemberTier);
+            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, customer.Address);
+            SqlRepositoryHelper.AddParam(cmd, "@DateOfBirth", SqlDbType.Date, customer.DateOfBirth);
+            SqlRepositoryHelper.AddParam(cmd, "@AllergyHistory", SqlDbType.NVarChar, customer.AllergyHistory);
+            SqlRepositoryHelper.AddParam(cmd, "@LoyaltyPoints", SqlDbType.Int, customer.LoyaltyPoints);
+            SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, (byte)customer.MemberTier);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, customer.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, customer.UpdatedAt ?? DateTime.Now);
 
@@ -206,17 +206,17 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                UPDATE dbo.KhachHang
-                SET DiemTichLuy = @DiemTichLuy,
-                    HangThanhVien = @HangThanhVien,
+                UPDATE dbo.Customer
+                SET LoyaltyPoints = @LoyaltyPoints,
+                    MemberTier = @MemberTier,
                     UpdatedAt = @UpdatedAt
-                WHERE KhachHangId = @KhachHangId;
+                WHERE CustomerId = @CustomerId;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@KhachHangId", SqlDbType.Int, customerId);
-            SqlRepositoryHelper.AddParam(cmd, "@DiemTichLuy", SqlDbType.Int, loyaltyPoints);
-            SqlRepositoryHelper.AddParam(cmd, "@HangThanhVien", SqlDbType.TinyInt, (byte)memberTier);
+            SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, customerId);
+            SqlRepositoryHelper.AddParam(cmd, "@LoyaltyPoints", SqlDbType.Int, loyaltyPoints);
+            SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, (byte)memberTier);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, updatedAt);
 
             cmd.ExecuteNonQuery();

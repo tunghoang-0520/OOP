@@ -5,7 +5,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Sales.Repositories;
 
 /// <summary>
-/// Hợp đồng truy xuất dữ liệu bảng dbo.PhieuDoiTra &amp; dbo.ChiTietDoiTra (BFD 4.3, BR15).
+/// Hợp đồng truy xuất dữ liệu bảng dbo.ReturnReceipt &amp; dbo.ReturnReceiptItem (BFD 4.3, BR15).
 /// </summary>
 public interface IReturnReceiptRepository
 {

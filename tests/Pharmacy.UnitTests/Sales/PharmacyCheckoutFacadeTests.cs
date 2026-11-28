@@ -197,7 +197,7 @@ public sealed class PharmacyCheckoutFacadeTests
         Assert.Equal(12, ex.AvailableQuantity);
         Assert.Equal(45, customer.LoyaltyPoints); // Điểm khách hàng không bị thay đổi
 
-        // Verify: KHÔNG BAO GIỜ lưu HoaDon, KHÔNG cập nhật điểm KH, KHÔNG Commit, KHÔNG Publish Event, VÀ BẮT BUỘC Rollback!
+        // Verify: KHÔNG BAO GIỜ lưu Invoice, KHÔNG cập nhật điểm KH, KHÔNG Commit, KHÔNG Publish Event, VÀ BẮT BUỘC Rollback!
         uowMock.Verify(u => u.BeginTransaction(), Times.Once);
         uowMock.Verify(u => u.Rollback(), Times.Once);
         uowMock.Verify(u => u.Commit(), Times.Never);

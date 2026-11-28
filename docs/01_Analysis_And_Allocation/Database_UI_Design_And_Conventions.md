@@ -16,20 +16,20 @@
 
 > **Sơ đồ & Lược đồ đối chiếu**:
 > - Sơ đồ BFD & nguồn Draw.io: [`docs/Diagrams/BFD.pdf`](../Diagrams/BFD.pdf) · [`docs/Diagrams/diagram.drawio`](../Diagrams/diagram.drawio).
-> - Lược đồ quan hệ 14 bảng 3NF, **22 khóa ngoại**: [`Database/01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql).
+> - Lược đồ quan hệ 18 bảng 3NF, **31 khóa ngoại** (100% đặt tên tiếng Anh khớp 1-1 với Domain Entities): [`Database/01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql).
 > - Lộ trình mở rộng từ `14 → 18` bảng (thêm `SupplierDebtPayment`, `Promotion`, `ReturnReceipt`, `ReturnReceiptItem`) để phủ 18/18 chức năng `BFD.pdf`: xem [`BFD_Analysis_And_Task_Allocation.md`](BFD_Analysis_And_Task_Allocation.md).
 
 ### 1.2. Thẩm định Chuẩn hóa 3NF & Giải trình 04 Điểm Đánh đổi Có Kiểm soát (Slide 17)
-Toàn bộ 14 bảng đạt chuẩn **1NF → 2NF → 3NF** (mọi bảng có khóa chính `INT IDENTITY(1,1)`, khóa nghiệp vụ `UNIQUE`, mọi FK dùng `ON DELETE NO ACTION` chống xóa dây chuyền mất lịch sử, 28 Non-Clustered Indexes cho FEFO & Báo cáo). Đồng thời hệ thống chủ đích áp dụng **4 điểm thiết kế tối ưu có ràng buộc bảo toàn** (thường được hỏi trong vấn đáp CSDL):
+Toàn bộ 18 bảng đạt chuẩn **1NF → 2NF → 3NF** (mọi bảng có khóa chính `INT IDENTITY(1,1)`, khóa nghiệp vụ `UNIQUE`, mọi FK dùng `ON DELETE NO ACTION` chống xóa dây chuyền mất lịch sử, 28+ Non-Clustered Indexes cho FEFO & Báo cáo). Đồng thời hệ thống chủ đích áp dụng **4 điểm thiết kế tối ưu có ràng buộc bảo toàn** (thường được hỏi trong vấn đáp CSDL):
 
-1. **`InvoiceItem` lưu đồng thời `ThuocId` và `LoThuocId` (Controlled Denormalization)**:
-   - Dù `LoThuocId → ThuocId` có thể suy ra qua bảng `DrugBatch`, việc giữ `ThuocId` kèm `FK_CTHD_Thuoc` và `IX_CTHD_ThuocId` giúp báo cáo liên phân hệ `BC05` và dự báo `DaysOfSupply` nhóm theo thuốc cực nhanh mà không cần JOIN nhiều lớp; nhất quán dữ liệu được đảm bảo tuyệt đối bởi `PharmacyCheckoutFacade` (vì `LoThuocId` luôn được `FefoAllocator` cấp phát từ chính `ThuocId`).
-2. **`Customer` lưu cả `DiemTichLuy` và `HangThanhVien`**:
-   - Để lọc/thống kê khách hàng theo hạng thành viên bằng Index (`IX_KhachHang_HangThanhVien_IsActive`), hệ thống lưu `HangThanhVien` song song với ràng buộc cứng `CK_KhachHang_Hang_Diem` ngay trong SQL Server và tính lại tự động trong `Customer.EarnPoints`/`DeductPoints` (0 bao giờ lệch điểm – hạng).
-3. **Các cột tổng tiền lưu trữ (`ImportReceipt.TongTienNhap`, `DisposalReceipt.TongGiaTriThietHai`, `Invoice.TamTinh/TienGiamGia/TongThanhToan`)**:
-   - Đóng vai trò số liệu khóa sổ kế toán tại thời điểm duyệt/hoàn tất chứng từ, được bảo vệ bằng `CHECK (TongThanhToan = TamTinh - TienGiamGia)` và bất biến trong Rich Domain Entity.
+1. **`InvoiceItem` lưu đồng thời `DrugId` và `DrugBatchId` (Controlled Denormalization)**:
+   - Dù `DrugBatchId → DrugId` có thể suy ra qua bảng `DrugBatch`, việc giữ `DrugId` kèm `FK_InvoiceItem_Drug` và `IX_InvoiceItem_DrugId` giúp báo cáo liên phân hệ `BC05` và dự báo `DaysOfSupply` nhóm theo thuốc cực nhanh mà không cần JOIN nhiều lớp; nhất quán dữ liệu được đảm bảo tuyệt đối bởi `PharmacyCheckoutFacade` (vì `DrugBatchId` luôn được `FefoAllocator` cấp phát từ chính `DrugId`).
+2. **`Customer` lưu cả `LoyaltyPoints` và `MemberTier`**:
+   - Để lọc/thống kê khách hàng theo hạng thành viên bằng Index (`IX_Customer_MemberTier_IsActive`), hệ thống lưu `MemberTier` song song với ràng buộc cứng `CK_Customer_Tier_Points` ngay trong SQL Server và tính lại tự động trong `Customer.EarnPoints`/`DeductPoints` (0 bao giờ lệch điểm – hạng).
+3. **Các cột tổng tiền lưu trữ (`ImportReceipt.TotalImportAmount`, `DisposalReceipt.TotalLossAmount`, `Invoice.Subtotal/DiscountAmount/TotalAmount`)**:
+   - Đóng vai trò số liệu khóa sổ kế toán tại thời điểm duyệt/hoàn tất chứng từ, được bảo vệ bằng `CHECK (TotalAmount = Subtotal - DiscountAmount)` và bất biến trong Rich Domain Entity.
 4. **Bản số `Prescription (0..1) ──< (0..n) Invoice`**:
-   - Về nghiệp vụ `BR06`, mỗi đơn thuốc Rx chỉ có tối đa **1** hóa đơn `Completed`; tuy nhiên nếu hóa đơn đó bị `Admin` hủy (`Cancelled`) rồi lập lại hóa đơn mới từ cùng đơn Rx (hoặc tra cứu lịch sử), việc giữ quan hệ `0..1 : 0..n` ở mức CSDL (thay vì `UNIQUE` cứng trên `Invoice.DonThuocId`) và kiểm tra trạng thái `Pending → Fulfilled` trong Domain là hợp lý và an toàn hơn.
+   - Về nghiệp vụ `BR06`, mỗi đơn thuốc Rx chỉ có tối đa **1** hóa đơn `Completed`; tuy nhiên nếu hóa đơn đó bị `Admin` hủy (`Cancelled`) rồi lập lại hóa đơn mới từ cùng đơn Rx (hoặc tra cứu lịch sử), việc giữ quan hệ `0..1 : 0..n` ở mức CSDL (thay vì `UNIQUE` cứng trên `Invoice.PrescriptionId`) và kiểm tra trạng thái `Pending → Fulfilled` trong Domain là hợp lý và an toàn hơn.
 
 ---
 
@@ -42,8 +42,8 @@ flowchart LR
 
     SHELL --> DM["Nhóm Danh mục (F1.2)<br/>• DrugCatalogForm<br/>• SupplierCatalogForm<br/>• CustomerCatalogForm"]
     SHELL --> KHO["Nhóm Kho & Hủy (F1.3 — TV1)<br/>• ImportReceiptForm [M-D #1]<br/>• StockDisposalForm [M-D #2]"]
-    SHELL --> BAN["Nhóm Rx & POS (F1.4 — TV2)<br/>• PrescriptionForm [M-D #3]<br/>• PosCheckoutForm [M-D #4]<br/>• ClinicalAdvisorAndForecastForm (Tab 1)"]
-    SHELL --> QTB["Nhóm Quản trị & Báo cáo (F1.1, F1.5)<br/>• UserManagementForm<br/>• InventoryExpiryReportForm (BC01–02)<br/>• RevenueProfitReportForm (BC03–05)<br/>• ClinicalAdvisorAndForecastForm (Tab 2–3)"]
+    SHELL --> BAN["Nhóm Rx & POS (F1.4 — TV2)<br/>• PrescriptionForm [M-D #3]<br/>• PosCheckoutForm [M-D #4] (tích hợp Lâm sàng BR07+/BR11)<br/>• ReturnExchangeForm [M-D #5]"]
+    SHELL --> QTB["Nhóm Quản trị & Báo cáo (F1.1, F1.5)<br/>• UserManagementForm<br/>• InventoryExpiryReportForm (BC01–02)<br/>• RevenueProfitReportForm (BC03–05 + Đối soát LSP)<br/>• ClinicalAdvisorAndForecastForm (Dự báo & Xả kho — 2 Tab)"]
 ```
 
 ### 2.2. Ánh xạ 13 Form WinForms ↔ Nút BFD ↔ Mẫu thiết kế ↔ Loại Control (Slide 18–20)
@@ -61,9 +61,9 @@ Toàn bộ 13 Form sử dụng thống nhất `UITheme` (`#0F766E`, `Segoe UI 9.
 | 8 | `StockDisposalForm` | `F1.3.2` | Admin | **Nghiệp vụ Master–Detail #2** | `DisposalReceipt`, `DisposalReceiptItem`, `DrugBatch` |
 | 9 | `PrescriptionForm` | `F1.4.1` | User | **Nghiệp vụ Master–Detail #3** | `Prescription`, `PrescriptionItem`, `Customer`, `Drug` |
 | 10 | `PosCheckoutForm` | `F1.4.2` | User/Admin | **Nghiệp vụ Master–Detail #4 (POS)** | `Invoice`, `InvoiceItem`, `DrugBatch`, `Prescription`, `Customer` |
-| 11 | `ClinicalAdvisorAndForecastForm` | `F1.4.3`, `F1.5.3` | User (T1) / Admin (T2–3) | 3 Tab thông minh + KPI Cards + Grid màu | Đọc liên bảng (`Drug`, `Customer`, `DrugBatch`, `Invoice`) |
-| 12 | `InventoryExpiryReportForm` | `F1.5.1` | Admin | Báo cáo 2 Tab (`BC01`, `BC02`) + Xuất Excel/PDF | `Drug`, `DrugBatch`, `Supplier`, `ImportReceipt` |
-| 13 | `RevenueProfitReportForm` | `F1.5.2` | User/Admin | Báo cáo 3 Tab (`BC03–BC05`) + KPI + Excel/PDF | Toàn bộ 14 bảng (CTE + JOIN) |
+| 11 | `ClinicalAdvisorAndForecastForm` | `5.4` | Admin / WarehouseManager | 2 Tab (Dự báo `DaysOfSupply` & Xả kho `BR12`) + KPI Cards + Excel/PDF | Đọc liên bảng (`Drug`, `DrugBatch`, `Invoice`, `ReturnReceipt`) |
+| 12 | `InventoryExpiryReportForm` | `5.2`, `5.3` | Admin / WarehouseManager | Báo cáo 2 Tab (`BC01`, `BC02`) + Xuất Excel/PDF | `Drug`, `DrugBatch`, `Supplier`, `ImportReceipt`, `SupplierDebtPayment` |
+| 13 | `RevenueProfitReportForm` | `5.1` | User/Admin | Báo cáo 3 Tab (`BC03`, `BC04` phụ trợ `5.1`, `BC05`) + Đối soát LSP + Excel/PDF | Toàn bộ 18 bảng (CTE + JOIN) |
 
 ### 2.3. Tổng hợp Biểu mẫu & Báo cáo (60% Admin / 40% User — Slide 15)
 - **4 Biểu mẫu chứng từ gốc**: `BM01` Phiếu nhập kho, `BM02` Biên bản xuất hủy, `BM03` Đơn thuốc Rx, `BM04` Hóa đơn bán lẻ (chi tiết tại [`Business_Analysis_And_Forms.md`](Business_Analysis_And_Forms.md)). *(Lộ trình mở rộng theo [`BFD.pdf`](../Diagrams/BFD.pdf) bổ sung `BM05` Phiếu thanh toán công nợ & `BM06` Phiếu đổi trả, cùng 4 Form mới `PromotionCatalogForm`, `DrugBatchManagementForm`, `SupplierDebtPaymentForm`, `ReturnExchangeForm`.)*
@@ -80,7 +80,7 @@ Nhóm kế thừa tinh thần rõ ràng, đồng nhất từ Slide 24–25 (*"Đ
 | **Thư mục Solution** | `Database/`, `Dlllib/`, `Resource/` | `Database/` (DDL, Seed, Reset), `Resource/Fonts/` (Unicode PDF), `src/` (5 projects), `tests/` (2 projects), `docs/`; thư viện bên thứ 3 quản lý tự động qua NuGet (`ClosedXML`, `QuestPDF`, `Microsoft.Data.SqlClient`, `xUnit`, `Moq`) thay cho copy `.dll` thủ công vào `Dlllib/`. |
 | **Tên Form** | `frm000_dang_nhap`, `frm001_dm_...`, `frm002_nv_...` | `LoginForm`, `MainShellForm`, `frm_dm_<TenDanhMuc>`, `frm_nv_<TenNghiepVu>`, `frm_bc_<TenBaoCao>` (nhất quán 100% ở cả TV1 & TV2). |
 | **Tên Control UI** | `m_txt_...`, `m_cbo_...`, `m_lbl_...` | Prefix trường `private`: `_txt...`, `_cbo...`, `_dgv...`, `_lbl...`, `_btn...`, `_dtp...`, `_nud...`, `_clb...` (chuẩn C# modern field naming). |
-| **Tên Lớp / Biến / Bảng** | `US_TABLE`, `DS_TABLE`, `TABLE_NAME` | Lớp Rich Domain `PascalCase` (`ImportReceipt`, `DrugBatch`, `Invoice`), Interface tiền tố `I` (`IInventoryService`), Bảng SQL 3NF `PascalCase` trùng 1-1 với Domain (`dbo.PhieuNhap`, `dbo.LoThuoc`, `dbo.HoaDon`) để đảm bảo **0% Drift** khi đọc code và truy vết SQL. |
+| **Tên Lớp / Biến / Bảng** | `US_TABLE`, `DS_TABLE`, `TABLE_NAME` | Lớp Rich Domain `PascalCase` (`ImportReceipt`, `DrugBatch`, `Invoice`), Interface tiền tố `I` (`IInventoryService`), Bảng SQL 3NF `PascalCase` tiếng Anh trùng 1-1 với Domain (`dbo.ImportReceipt`, `dbo.DrugBatch`, `dbo.Invoice`, `dbo.[User]`) để đảm bảo **0% Drift** khi đọc code và truy vết SQL. |
 
 ---
 
@@ -96,4 +96,4 @@ Nhóm kế thừa tinh thần rõ ràng, đồng nhất từ Slide 24–25 (*"Đ
 | **4. Thiết kế Giao diện & Biểu mẫu (13 Forms)** | O | **X** | O | O | O | TV1 (`UITheme`/Shell/5 Form) + TV2 (Login/6 Form) |
 | **5. Cài đặt GĐ1 (Domain, Services, GoF, SQL)** | O | O | **X** | O | O | TV1 (`Inventory`) + TV2 (`Sales`) |
 | **6. Cài đặt GĐ2 (WinForms, BC01–05, Tính năng ★)** | O | O | O | **X** | O | TV1 + TV2 (Tích hợp `CompositionRoot`) |
-| **7. Kiểm thử (45/45 Tests, Mutation, Clean-Room)** | O | O | O | O | **X** | Chung (`UT01–UT24`, `IT01–IT10`) |
+| **7. Kiểm thử (64/64 Tests, Mutation, Clean-Room)** | O | O | O | O | **X** | Chung (`UT01–UT36`, `IT01–IT15`) |

@@ -9,7 +9,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Infrastructure.Repositories.Inventory;
 
 /// <summary>
-/// Repository ADO.NET Parameterized cho Phiếu xuất hủy &amp; Chi tiết (0 N+1 query).
+/// Repository ADO.NET Parameterized cho DisposalReceipt &amp; DisposalReceiptItem (0 N+1 query).
 /// </summary>
 public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
 {
@@ -26,16 +26,16 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT PhieuXuatHuyId, MaPhieuXuatHuy, NgayLap, NguoiLapId, NguoiDuyetId, NgayDuyet,
-                       LyDoHuy, TrangThai, TongGiaTriThietHai, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.PhieuXuatHuy
-                WHERE PhieuXuatHuyId = @PhieuXuatHuyId;
+                SELECT DisposalReceiptId, DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, ApprovedAt,
+                       DisposalReason, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt
+                FROM dbo.DisposalReceipt
+                WHERE DisposalReceiptId = @DisposalReceiptId;
                 """;
 
             DisposalReceipt? doc;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceiptId);
+                SqlRepositoryHelper.AddParam(cmd, "@DisposalReceiptId", SqlDbType.Int, disposalReceiptId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
@@ -46,15 +46,15 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
             }
 
             const string linesSql = """
-                SELECT ChiTietXuatHuyId, PhieuXuatHuyId, LoThuocId, SoLuongHuy, DonGiaVonLichSu
-                FROM dbo.ChiTietXuatHuy
-                WHERE PhieuXuatHuyId = @PhieuXuatHuyId
-                ORDER BY ChiTietXuatHuyId ASC;
+                SELECT DisposalReceiptItemId, DisposalReceiptId, DrugBatchId, DisposedQuantity, HistoricalCostPrice
+                FROM dbo.DisposalReceiptItem
+                WHERE DisposalReceiptId = @DisposalReceiptId
+                ORDER BY DisposalReceiptItemId ASC;
                 """;
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(lineCmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceiptId);
+                SqlRepositoryHelper.AddParam(lineCmd, "@DisposalReceiptId", SqlDbType.Int, disposalReceiptId);
                 using var lineReader = lineCmd.ExecuteReader();
                 while (lineReader.Read())
                 {
@@ -75,13 +75,13 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT PhieuXuatHuyId, MaPhieuXuatHuy, NgayLap, NguoiLapId, NguoiDuyetId, NgayDuyet,
-                       LyDoHuy, TrangThai, TongGiaTriThietHai, GhiChu, CreatedAt, UpdatedAt
-                FROM dbo.PhieuXuatHuy
-                WHERE (@FromDate IS NULL OR NgayLap >= @FromDate)
-                  AND (@ToDate IS NULL OR NgayLap <= @ToDate)
-                  AND (@TrangThai IS NULL OR TrangThai = @TrangThai)
-                ORDER BY NgayLap DESC, PhieuXuatHuyId DESC;
+                SELECT DisposalReceiptId, DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, ApprovedAt,
+                       DisposalReason, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt
+                FROM dbo.DisposalReceipt
+                WHERE (@FromDate IS NULL OR DocumentDate >= @FromDate)
+                  AND (@ToDate IS NULL OR DocumentDate <= @ToDate)
+                  AND (@Status IS NULL OR Status = @Status)
+                ORDER BY DocumentDate DESC, DisposalReceiptId DESC;
                 """;
 
             var docsById = new Dictionary<int, DisposalReceipt>();
@@ -105,13 +105,13 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
             }
 
             const string linesSql = """
-                SELECT ct.ChiTietXuatHuyId, ct.PhieuXuatHuyId, ct.LoThuocId, ct.SoLuongHuy, ct.DonGiaVonLichSu
-                FROM dbo.ChiTietXuatHuy ct
-                INNER JOIN dbo.PhieuXuatHuy pxh ON pxh.PhieuXuatHuyId = ct.PhieuXuatHuyId
-                WHERE (@FromDate IS NULL OR pxh.NgayLap >= @FromDate)
-                  AND (@ToDate IS NULL OR pxh.NgayLap <= @ToDate)
-                  AND (@TrangThai IS NULL OR pxh.TrangThai = @TrangThai)
-                ORDER BY ct.ChiTietXuatHuyId ASC;
+                SELECT item.DisposalReceiptItemId, item.DisposalReceiptId, item.DrugBatchId, item.DisposedQuantity, item.HistoricalCostPrice
+                FROM dbo.DisposalReceiptItem item
+                INNER JOIN dbo.DisposalReceipt dr ON dr.DisposalReceiptId = item.DisposalReceiptId
+                WHERE (@FromDate IS NULL OR dr.DocumentDate >= @FromDate)
+                  AND (@ToDate IS NULL OR dr.DocumentDate <= @ToDate)
+                  AND (@Status IS NULL OR dr.Status = @Status)
+                ORDER BY item.DisposalReceiptItemId ASC;
                 """;
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
@@ -139,27 +139,27 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string insertHeaderSql = """
-                INSERT INTO dbo.PhieuXuatHuy
-                    (MaPhieuXuatHuy, NgayLap, NguoiLapId, NguoiDuyetId, NgayDuyet, LyDoHuy,
-                     TrangThai, TongGiaTriThietHai, GhiChu, CreatedAt, UpdatedAt)
-                OUTPUT INSERTED.PhieuXuatHuyId
+                INSERT INTO dbo.DisposalReceipt
+                    (DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, ApprovedAt, DisposalReason,
+                     Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt)
+                OUTPUT INSERTED.DisposalReceiptId
                 VALUES
-                    (@MaPhieuXuatHuy, @NgayLap, @NguoiLapId, @NguoiDuyetId, @NgayDuyet, @LyDoHuy,
-                     @TrangThai, @TongGiaTriThietHai, @GhiChu, @CreatedAt, @UpdatedAt);
+                    (@DisposalReceiptCode, @DocumentDate, @CreatedByUserId, @ApprovedByUserId, @ApprovedAt, @DisposalReason,
+                     @Status, @TotalLossAmount, @Notes, @CreatedAt, @UpdatedAt);
                 """;
 
             int newId;
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, insertHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@MaPhieuXuatHuy", SqlDbType.NVarChar, disposalReceipt.DisposalReceiptCode);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayLap", SqlDbType.DateTime2, disposalReceipt.DocumentDate);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiLapId", SqlDbType.Int, disposalReceipt.CreatedByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiDuyetId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayDuyet", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
-                SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongGiaTriThietHai", disposalReceipt.CalculateTotalAmount());
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, disposalReceipt.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@DisposalReceiptCode", SqlDbType.NVarChar, disposalReceipt.DisposalReceiptCode);
+                SqlRepositoryHelper.AddParam(cmd, "@DocumentDate", SqlDbType.DateTime2, disposalReceipt.DocumentDate);
+                SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, disposalReceipt.CreatedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@ApprovedByUserId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@ApprovedAt", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@DisposalReason", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalLossAmount", disposalReceipt.CalculateTotalAmount());
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, disposalReceipt.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, disposalReceipt.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, disposalReceipt.UpdatedAt);
 
@@ -179,35 +179,35 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string updateHeaderSql = """
-                UPDATE dbo.PhieuXuatHuy
-                SET NguoiDuyetId = @NguoiDuyetId,
-                    NgayDuyet = @NgayDuyet,
-                    LyDoHuy = @LyDoHuy,
-                    TrangThai = @TrangThai,
-                    TongGiaTriThietHai = @TongGiaTriThietHai,
-                    GhiChu = @GhiChu,
+                UPDATE dbo.DisposalReceipt
+                SET ApprovedByUserId = @ApprovedByUserId,
+                    ApprovedAt = @ApprovedAt,
+                    DisposalReason = @DisposalReason,
+                    Status = @Status,
+                    TotalLossAmount = @TotalLossAmount,
+                    Notes = @Notes,
                     UpdatedAt = @UpdatedAt
-                WHERE PhieuXuatHuyId = @PhieuXuatHuyId;
+                WHERE DisposalReceiptId = @DisposalReceiptId;
                 """;
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, updateHeaderSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceipt.Id);
-                SqlRepositoryHelper.AddParam(cmd, "@NguoiDuyetId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
-                SqlRepositoryHelper.AddParam(cmd, "@NgayDuyet", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
-                SqlRepositoryHelper.AddParam(cmd, "@LyDoHuy", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
-                SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
-                SqlRepositoryHelper.AddDecimalParam(cmd, "@TongGiaTriThietHai", disposalReceipt.CalculateTotalAmount());
-                SqlRepositoryHelper.AddParam(cmd, "@GhiChu", SqlDbType.NVarChar, disposalReceipt.Notes);
+                SqlRepositoryHelper.AddParam(cmd, "@DisposalReceiptId", SqlDbType.Int, disposalReceipt.Id);
+                SqlRepositoryHelper.AddParam(cmd, "@ApprovedByUserId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
+                SqlRepositoryHelper.AddParam(cmd, "@ApprovedAt", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@DisposalReason", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
+                SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
+                SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalLossAmount", disposalReceipt.CalculateTotalAmount());
+                SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, disposalReceipt.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, disposalReceipt.UpdatedAt ?? DateTime.Now);
                 cmd.ExecuteNonQuery();
             }
 
             if (disposalReceipt.Status == DocumentStatus.Draft)
             {
-                const string deleteLinesSql = "DELETE FROM dbo.ChiTietXuatHuy WHERE PhieuXuatHuyId = @PhieuXuatHuyId;";
+                const string deleteLinesSql = "DELETE FROM dbo.DisposalReceiptItem WHERE DisposalReceiptId = @DisposalReceiptId;";
                 using var deleteCmd = SqlRepositoryHelper.CreateCommand(conn, tx, deleteLinesSql, _connectionFactory.CommandTimeoutSeconds);
-                SqlRepositoryHelper.AddParam(deleteCmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceipt.Id);
+                SqlRepositoryHelper.AddParam(deleteCmd, "@DisposalReceiptId", SqlDbType.Int, disposalReceipt.Id);
                 deleteCmd.ExecuteNonQuery();
 
                 InsertLineItems(conn, tx, disposalReceipt.Id, disposalReceipt.Items);
@@ -222,20 +222,20 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         IReadOnlyList<DisposalReceiptItem> items)
     {
         const string insertLineSql = """
-            INSERT INTO dbo.ChiTietXuatHuy
-                (PhieuXuatHuyId, LoThuocId, SoLuongHuy, DonGiaVonLichSu)
-            OUTPUT INSERTED.ChiTietXuatHuyId
+            INSERT INTO dbo.DisposalReceiptItem
+                (DisposalReceiptId, DrugBatchId, DisposedQuantity, HistoricalCostPrice)
+            OUTPUT INSERTED.DisposalReceiptItemId
             VALUES
-                (@PhieuXuatHuyId, @LoThuocId, @SoLuongHuy, @DonGiaVonLichSu);
+                (@DisposalReceiptId, @DrugBatchId, @DisposedQuantity, @HistoricalCostPrice);
             """;
 
         foreach (var line in items)
         {
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, insertLineSql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@PhieuXuatHuyId", SqlDbType.Int, disposalReceiptId);
-            SqlRepositoryHelper.AddParam(cmd, "@LoThuocId", SqlDbType.Int, line.BatchId);
-            SqlRepositoryHelper.AddParam(cmd, "@SoLuongHuy", SqlDbType.Int, line.DisposedQuantity);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@DonGiaVonLichSu", line.HistoricalCostPrice);
+            SqlRepositoryHelper.AddParam(cmd, "@DisposalReceiptId", SqlDbType.Int, disposalReceiptId);
+            SqlRepositoryHelper.AddParam(cmd, "@DrugBatchId", SqlDbType.Int, line.BatchId);
+            SqlRepositoryHelper.AddParam(cmd, "@DisposedQuantity", SqlDbType.Int, line.DisposedQuantity);
+            SqlRepositoryHelper.AddDecimalParam(cmd, "@HistoricalCostPrice", line.HistoricalCostPrice);
 
             int lineId = (int)cmd.ExecuteScalar()!;
             line.AssignDisposalReceiptId(disposalReceiptId);
@@ -251,21 +251,21 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
     {
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
         SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
-        SqlRepositoryHelper.AddParam(cmd, "@TrangThai", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
+        SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
     }
 
     private static DisposalReceipt MapHeader(SqlDataReader reader)
     {
         return new DisposalReceipt(
-            disposalReceiptCode: reader.GetString(reader.GetOrdinal("MaPhieuXuatHuy")),
-            documentDate: reader.GetDateTime(reader.GetOrdinal("NgayLap")),
-            createdByUserId: reader.GetInt32(reader.GetOrdinal("NguoiLapId")),
-            disposalReason: reader.GetString(reader.GetOrdinal("LyDoHuy")),
-            status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("TrangThai")),
-            approvedByUserId: reader.IsDBNull(reader.GetOrdinal("NguoiDuyetId")) ? null : reader.GetInt32(reader.GetOrdinal("NguoiDuyetId")),
-            approvedAt: reader.IsDBNull(reader.GetOrdinal("NgayDuyet")) ? null : reader.GetDateTime(reader.GetOrdinal("NgayDuyet")),
-            notes: reader.IsDBNull(reader.GetOrdinal("GhiChu")) ? null : reader.GetString(reader.GetOrdinal("GhiChu")),
-            id: reader.GetInt32(reader.GetOrdinal("PhieuXuatHuyId")),
+            disposalReceiptCode: reader.GetString(reader.GetOrdinal("DisposalReceiptCode")),
+            documentDate: reader.GetDateTime(reader.GetOrdinal("DocumentDate")),
+            createdByUserId: reader.GetInt32(reader.GetOrdinal("CreatedByUserId")),
+            disposalReason: reader.GetString(reader.GetOrdinal("DisposalReason")),
+            status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("Status")),
+            approvedByUserId: reader.IsDBNull(reader.GetOrdinal("ApprovedByUserId")) ? null : reader.GetInt32(reader.GetOrdinal("ApprovedByUserId")),
+            approvedAt: reader.IsDBNull(reader.GetOrdinal("ApprovedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("ApprovedAt")),
+            notes: reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
+            id: reader.GetInt32(reader.GetOrdinal("DisposalReceiptId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
     }
@@ -273,10 +273,10 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
     private static DisposalReceiptItem MapLine(SqlDataReader reader)
     {
         return new DisposalReceiptItem(
-            batchId: reader.GetInt32(reader.GetOrdinal("LoThuocId")),
-            disposedQuantity: reader.GetInt32(reader.GetOrdinal("SoLuongHuy")),
-            historicalCostPrice: reader.GetDecimal(reader.GetOrdinal("DonGiaVonLichSu")),
-            disposalReceiptId: reader.GetInt32(reader.GetOrdinal("PhieuXuatHuyId")),
-            id: reader.GetInt32(reader.GetOrdinal("ChiTietXuatHuyId")));
+            batchId: reader.GetInt32(reader.GetOrdinal("DrugBatchId")),
+            disposedQuantity: reader.GetInt32(reader.GetOrdinal("DisposedQuantity")),
+            historicalCostPrice: reader.GetDecimal(reader.GetOrdinal("HistoricalCostPrice")),
+            disposalReceiptId: reader.GetInt32(reader.GetOrdinal("DisposalReceiptId")),
+            id: reader.GetInt32(reader.GetOrdinal("DisposalReceiptItemId")));
     }
 }

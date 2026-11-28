@@ -125,11 +125,11 @@ internal sealed class CapturingEventBus : IPharmacyEventBus
     }
 }
 
-internal sealed class FaultInjectingNhaCungCapRepo : ISupplierRepository
+internal sealed class FaultInjectingSupplierRepo : ISupplierRepository
 {
     private readonly SqlSupplierRepository _inner;
 
-    public FaultInjectingNhaCungCapRepo(SqlSupplierRepository inner)
+    public FaultInjectingSupplierRepo(SqlSupplierRepository inner)
     {
         _inner = inner;
     }

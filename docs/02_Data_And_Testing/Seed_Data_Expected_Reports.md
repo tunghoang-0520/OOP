@@ -6,11 +6,11 @@
 
 ---
 
-## 1. TÀI KHOẢN ĐĂNG NHẬP MẪU (`dbo.NguoiDung`)
+## 1. TÀI KHOẢN ĐĂNG NHẬP MẪU (`dbo.[User]`)
 
 Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.000` vòng lặp, salt ngẫu nhiên 16 bytes):
 
-| ID | Mã ND | Tên đăng nhập | Mật khẩu gốc | Vai trò (`VaiTro`) | Trạng thái (`IsActive`) |
+| ID | Mã ND | Tên đăng nhập | Mật khẩu gốc | Vai trò (`Role`) | Trạng thái (`IsActive`) |
 | :---: | :--- | :--- | :--- | :--- | :---: |
 | `1` | `ND001` | `admin` | `Admin@123` | `Admin (1)` | Hoạt động (`1`) |
 | `2` | `ND002` | `kho01` | `Kho@123` | `WarehouseManager (2)` | Hoạt động (`1`) |
@@ -24,24 +24,24 @@ Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.
 
 | Bảng CSDL | Thuộc phần | Số dòng | Ghi chú trạng thái phủ |
 | :--- | :--- | :---: | :--- |
-| `dbo.NguoiDung` | Dùng chung | `5` | Đủ 3 vai trò RBAC (`admin`, `kho01`, `banhang01`, `banhang02`) + 1 tài khoản khóa mềm (`nv_nghi`) |
-| `dbo.NhomThuoc` | TV1 | `6` | `NT01–NT06` |
-| `dbo.NhaCungCap` | TV1 | `5` | 4 NCC hoạt động có công nợ khớp `ImportReceipt Completed − SupplierDebtPayment Completed` + 1 NCC ngừng hợp tác |
-| `dbo.Thuoc` | TV1 (cha chung) | `14` | Phủ OTC/Rx, hoạt chất dị ứng (`Aspirin`, `Amoxicillin`, `Penicillin`), 3 thuốc dưới định mức, 1 thuốc khóa mềm (`TH014`) |
-| `dbo.PhieuNhap` | TV1 | `8` | 6 `Completed`, 1 `Draft`, 1 `Cancelled` |
-| `dbo.ChiTietPhieuNhap` | TV1 (`n-n #1`) | `26` | 100% thỏa `BR01` tại thời điểm nhập (`HSD > NSX` và `HSD > NgayLap + 30 ngày`) |
-| `dbo.LoThuoc` | TV1 | `22` | 16 `Active` (gồm 3 cận date ≤30n, 2 cận date 31–90n), 2 `Depleted`, 2 `Expired` còn tồn, 2 `Disposed` |
-| `dbo.PhieuXuatHuy` | TV1 | `3` | 1 `Completed` (`Admin` duyệt), 1 `Draft` (chờ `Admin`), 1 `Cancelled` |
-| `dbo.ChiTietXuatHuy` | TV1 (`n-n #2`) | `5` | Khớp đúng `DonGiaVonLichSu` theo từng lô |
-| `dbo.PhieuThanhToanCongNo` | TV1 | `4` | 3 `Completed` (`10M`, `5M`, `4M` = `19,000,000 VNĐ`), 1 `Cancelled` (`2M`) |
-| `dbo.KhachHang` | TV2 | `12` | Đủ 4 hạng (`Standard` gồm `KH004 = 99đ` BVA, `Silver`, `Gold`, `VIP`); `KH003` dị ứng `Penicillin`, `KH007` dị ứng `Aspirin` |
-| `dbo.DonThuoc` | TV2 | `6` | 3 `Fulfilled`, 2 `Pending` còn hạn tại `01/12/2026`, 1 `Expired` |
-| `dbo.ChiTietDonThuoc` | TV2 (`n-n #3`) | `12` | 100% thuốc kê đơn (`IsPrescriptionOnly = 1`), 2 thuốc/đơn |
-| `dbo.HoaDon` | TV2 | `18` | **14 `Completed`** (09–11/2026), **2 `Draft`**, **2 `Cancelled`** |
-| `dbo.ChiTietHoaDon` | TV2 (`n-n #4`) | `36` | Khớp 100% `ThuocId`, `LoThuocId` & `GiaNhapLichSu` TV1; bảo toàn 100% tồn kho `Nhap - Ban = Ton` |
-| `dbo.KhuyenMai` | TV2 (`2.4`, `BR14`) | `4` | Đủ 4 trạng thái: đang chạy `%` có trần (`KM-THANG11-10`), giảm tiền cố định (`KM-GIAM50K`), hết hạn (`KM-TRUNGTHU-15`), đang khóa mềm (`KM-NOIBO-20`) |
-| `dbo.PhieuDoiTra` | TV2 (`4.3`, `BR15`) | `2` | `PDT-202611-001` (`Completed`, `TraHang`, `CoHoanKho = 0`, `45,000 VNĐ`, HĐ #15 OTC/`banhang01`) & `PDT-202611-002` (`Draft`, `DoiHang`, `CoHoanKho = 1`, `136,000 VNĐ` — loại khỏi BC03/BC05) |
-| `dbo.ChiTietDoiTra` | TV2 (`n-n #5`, FK #4–#5 TV2→TV1) | `2` | 1 dòng trả `TH009`/Lô `#18` (`CoHoanKho = 0`, bảo toàn cân bằng `dbo.LoThuoc` TV1) + 1 dòng nháp đổi `TH013`/Lô `#22` |
+| `dbo.[User]` | Dùng chung | `5` | Đủ 3 vai trò RBAC (`admin`, `kho01`, `banhang01`, `banhang02`) + 1 tài khoản khóa mềm (`nv_nghi`) |
+| `dbo.DrugCategory` | TV1 | `6` | `NT01–NT06` |
+| `dbo.Supplier` | TV1 | `5` | 4 NCC hoạt động có công nợ khớp `ImportReceipt Completed − SupplierDebtPayment Completed` + 1 NCC ngừng hợp tác |
+| `dbo.Drug` | TV1 (cha chung) | `14` | Phủ OTC/Rx, hoạt chất dị ứng (`Aspirin`, `Amoxicillin`, `Penicillin`), 3 thuốc dưới định mức, 1 thuốc khóa mềm (`TH014`) |
+| `dbo.ImportReceipt` | TV1 | `8` | 6 `Completed`, 1 `Draft`, 1 `Cancelled` |
+| `dbo.ImportReceiptItem` | TV1 (`n-n #1`) | `26` | 100% thỏa `BR01` tại thời điểm nhập (`ExpiryDate > ManufactureDate` và `ExpiryDate > DocumentDate + 30 ngày`) |
+| `dbo.DrugBatch` | TV1 | `22` | 16 `Active` (gồm 3 cận date ≤30n, 2 cận date 31–90n), 2 `Depleted`, 2 `Expired` còn tồn, 2 `Disposed` |
+| `dbo.DisposalReceipt` | TV1 | `3` | 1 `Completed` (`Admin` duyệt), 1 `Draft` (chờ `Admin`), 1 `Cancelled` |
+| `dbo.DisposalReceiptItem` | TV1 (`n-n #2`) | `5` | Khớp đúng `HistoricalCostPrice` theo từng lô |
+| `dbo.SupplierDebtPayment` | TV1 | `4` | 3 `Completed` (`10M`, `5M`, `4M` = `19,000,000 VNĐ`), 1 `Cancelled` (`2M`) |
+| `dbo.Customer` | TV2 | `12` | Đủ 4 hạng (`Standard` gồm `KH004 = 99đ` BVA, `Silver`, `Gold`, `VIP`); `KH003` dị ứng `Penicillin`, `KH007` dị ứng `Aspirin` |
+| `dbo.Prescription` | TV2 | `6` | 3 `Fulfilled`, 2 `Pending` còn hạn tại `01/12/2026`, 1 `Expired` |
+| `dbo.PrescriptionItem` | TV2 (`n-n #3`) | `12` | 100% thuốc kê đơn (`IsPrescriptionOnly = 1`), 2 thuốc/đơn |
+| `dbo.Invoice` | TV2 | `18` | **14 `Completed`** (09–11/2026), **2 `Draft`**, **2 `Cancelled`** |
+| `dbo.InvoiceItem` | TV2 (`n-n #4`) | `36` | Khớp 100% `DrugId`, `DrugBatchId` & `HistoricalCostPrice` TV1; bảo toàn 100% tồn kho `InitialQuantity - Sold = QuantityOnHand` |
+| `dbo.Promotion` | TV2 (`2.4`, `BR14`) | `4` | Đủ 4 trạng thái: đang chạy `%` có trần (`KM-THANG11-10`), giảm tiền cố định (`KM-GIAM50K`), hết hạn (`KM-TRUNGTHU-15`), đang khóa mềm (`KM-NOIBO-20`) |
+| `dbo.ReturnReceipt` | TV2 (`4.3`, `BR15`) | `2` | `PDT-202611-001` (`Completed`, `Return`, `RestockToInventory = 0`, `45,000 VNĐ`, HĐ #15 OTC/`banhang01`) & `PDT-202611-002` (`Draft`, `Exchange`, `RestockToInventory = 1`, `136,000 VNĐ` — loại khỏi BC03/BC05) |
+| `dbo.ReturnReceiptItem` | TV2 (`n-n #5`, FK #4–#5 TV2→TV1) | `2` | 1 dòng trả `TH009`/Lô `#18` (`RestockToInventory = 0`, bảo toàn cân bằng `dbo.DrugBatch` TV1) + 1 dòng nháp đổi `TH013`/Lô `#22` |
 | **TỔNG HỢP NHÓM (TV1 + TV2)** | **18 bảng 3NF** | **`190`** | **97 dòng TV1 + 93 dòng TV2 (`banhang02` + 8 bảng Bán hàng/KM/Đổi trả) — vượt chuẩn ≥ 120 bản ghi** |
 
 ---
@@ -50,13 +50,13 @@ Mật khẩu được băm bằng `Pbkdf2PasswordHasher` (`PBKDF2-SHA256`, `100.
 
 Mốc đối chiếu: **`ReferenceDate = 01/12/2026`**.  
 Quy tắc khớp `InventoryReportService.GetStockAndNearExpiryReport`:
-- `IsExpired`: `TrangThai != Disposed (4)` **VÀ** `HanSuDung <= 2026-12-01`
-- `IsNearExpiry`: `TrangThai == Active (1)` **VÀ** `SoLuongTon > 0` **VÀ** `NOT IsExpired` **VÀ** `DaysRemaining <= WarningDays`
-- `TotalUnitsInStock` & `TotalStockCostValue`: cộng trên các lô có `TrangThai != Disposed (4)` **VÀ** `SoLuongTon > 0`
+- `IsExpired`: `Status != Disposed (4)` **VÀ** `ExpiryDate <= 2026-12-01`
+- `IsNearExpiry`: `Status == Active (1)` **VÀ** `QuantityOnHand > 0` **VÀ** `NOT IsExpired` **VÀ** `DaysRemaining <= WarningDays`
+- `TotalUnitsInStock` & `TotalStockCostValue`: cộng trên các lô có `Status != Disposed (4)` **VÀ** `QuantityOnHand > 0`
 
-### 3.1. Chi tiết tính giá trị vốn từng lô (`LoThuocId 1..22`)
+### 3.1. Chi tiết tính giá trị vốn từng lô (`DrugBatchId 1..22`)
 
-| ID | Mã thuốc | Số lô | HSD | Còn (ngày tại 01/12) | Trạng thái | Tồn (`SoLuongTon`) | Giá vốn (`GiaNhapLichSu`) | Giá trị tồn (`VNĐ`) | Phân loại tại ngưỡng `30 ngày` |
+| ID | Mã thuốc | Số lô | HSD | Còn (ngày tại 01/12) | Trạng thái | Tồn (`QuantityOnHand`) | Giá vốn (`HistoricalCostPrice`) | Giá trị tồn (`VNĐ`) | Phân loại tại ngưỡng `30 ngày` |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | `1` | `TH001` | `LOT-PA-2609A` | `15/03/2027` | `104` | `Active` | `65` | `45,000` | `2,925,000` | Bình thường |
 | `2` | `TH002` | `LOT-EF-2609A` | `18/12/2026` | `17` | `Active` | `22` | `32,000` | `704,000` | **Cận date ≤ 30n (#1)** |
@@ -93,7 +93,7 @@ Quy tắc khớp `InventoryReportService.GetStockAndNearExpiryReport`:
 
 ### 3.3. Danh sách thuốc dưới định mức tồn tối thiểu tại `01/12/2026` (kích hoạt `LowStockAlertObserver`)
 
-| ThuocId | Mã thuốc | Tên thuốc | Định mức tối thiểu | Tồn khả dụng (`Active`, `HSD > 01/12`) |
+| DrugId | Mã thuốc | Tên thuốc | Định mức tối thiểu | Tồn khả dụng (`Active`, `ExpiryDate > 01/12`) |
 | :---: | :--- | :--- | :---: | :---: |
 | `3` | `TH003` | `Aspirin 81mg bao tan trong ruột` | `25` | `15` *(không tính 15 của lô `#3` đã Expired)* |
 | `6` | `TH006` | `Penicillin V Kali 1.000.000 IU` | `20` | `12` *(không tính 10 của lô `#7` đã Expired)* |
@@ -133,18 +133,18 @@ Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`**.
 
 ## 5. ĐỐI CHIẾU GIÁ BÁN / GIÁ VỐN CHO TV2 (`BC05` LỢI NHUẬN GỘP)
 
-Khi TV2 viết Seed Data cho `InvoiceItem`, cần gắn đúng cặp `(ThuocId, LoThuocId)` và copy chính xác snapshot `DonGiaBanLichSu` (từ `Drug.GiaBanNiemYet`) & `DonGiaVonLichSu` (từ `DrugBatch.GiaNhapLichSu`):
-- VD bán lô `1` (`TH001`, `LOT-PA-2609A`): `DonGiaBanLichSu = 65,000`, `DonGiaVonLichSu = 45,000` → Lãi gộp/đơn vị = `20,000 VNĐ`.
-- VD bán lô `6` (`TH005`, `LOT-AU-2609A`, thuốc **Rx**, hoạt chất **Amoxicillin**): `DonGiaBanLichSu = 185,000`, `DonGiaVonLichSu = 140,000` → Lãi gộp/đơn vị = `45,000 VNĐ`.
+Khi TV2 viết Seed Data cho `InvoiceItem`, cần gắn đúng cặp `(DrugId, DrugBatchId)` và copy chính xác snapshot `HistoricalUnitPrice` (từ `Drug.ListPrice`) & `HistoricalCostPrice` (từ `DrugBatch.HistoricalCostPrice`):
+- VD bán lô `1` (`TH001`, `LOT-PA-2609A`): `HistoricalUnitPrice = 65,000`, `HistoricalCostPrice = 45,000` → Lãi gộp/đơn vị = `20,000 VNĐ`.
+- VD bán lô `6` (`TH005`, `LOT-AU-2609A`, thuốc **Rx**, hoạt chất **Amoxicillin**): `HistoricalUnitPrice = 185,000`, `HistoricalCostPrice = 140,000` → Lãi gộp/đơn vị = `45,000 VNĐ`.
 - Lưu ý **3 lô dùng riêng cho test xuất hủy / cấm bán**:
   - Lô `3`, `7` (`Expired`) → TV2 **không được** đưa vào `InvoiceItem` đã hoàn thành; giữ tồn `15` và `10` để test `PXH #2` hoặc kiểm tra chặn `BR03` / `IT03`.
-  - Lô `5`, `9` (`Disposed`, `SoLuongTon = 0`) → đã xuất hủy ở `PXH #1` (`TongGiaTriThietHai = 1,380,000 VNĐ`).
+  - Lô `5`, `9` (`Disposed`, `QuantityOnHand = 0`) → đã xuất hủy ở `PXH #1` (`TotalLossAmount = 1,380,000 VNĐ`).
 
 ---
 
 ## 6. BẢNG TÍNH TAY BÁO CÁO `BC03` (TV2) — DOANH THU THEO KỲ / NHÂN VIÊN / OTC–Rx (ĐỒNG BỘ TRỪ ĐỔI TRẢ)
 
-Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`** (tính **14 hóa đơn `Completed` (`TrangThai = 2`)** và trừ khoản hoàn trả từ **1 phiếu đổi trả `Completed`** `PDT-202611-001` ngày `2026-11-29` trị giá **`45,000 VNĐ`** trên `HD-202611-004`, `CoHoanKho = 0` nên không giảm COGS; loại bỏ hoàn toàn **2 HĐ `Draft`**, **2 HĐ `Cancelled`** và **1 phiếu đổi trả `Draft`** `PDT-202611-002`).
+Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`** (tính **14 hóa đơn `Completed` (`Status = 2`)** và trừ khoản hoàn trả từ **1 phiếu đổi trả `Completed`** `PDT-202611-001` ngày `2026-11-29` trị giá **`45,000 VNĐ`** trên `HD-202611-004`, `RestockToInventory = 0` nên không giảm COGS; loại bỏ hoàn toàn **2 HĐ `Draft`**, **2 HĐ `Cancelled`** và **1 phiếu đổi trả `Draft`** `PDT-202611-002`).
 
 ### 6.1. Bảng kê chi tiết 14 Hóa đơn `Completed` (kèm Tiền hoàn đổi trả)
 
@@ -183,7 +183,7 @@ Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`** (tính **14 hóa đơn `Com
 
 ## 7. BẢNG TÍNH TAY BÁO CÁO `BC04` (TV2) — KHÁCH HÀNG & TIÊU THỤ ĐƠN THUỐC Rx
 
-*(Khớp thứ tự sắp xếp `SqlConsolidatedReportRepository.GetCustomerPrescriptionReport`: `TongChiTieu DESC, DiemTichLuy DESC, MaKhachHang ASC`; 2 hóa đơn khách vãng lai `KH = NULL` trị giá `969,000 + 508,000 = 1,477,000 VNĐ` không gán vào khách thành viên.)*
+*(Khớp thứ tự sắp xếp `SqlConsolidatedReportRepository.GetCustomerPrescriptionReport`: `TotalSpent DESC, LoyaltyPoints DESC, CustomerCode ASC`; 2 hóa đơn khách vãng lai `CustomerId = NULL` trị giá `969,000 + 508,000 = 1,477,000 VNĐ` không gán vào khách thành viên.)*
 
 | Mã KH | Họ tên | Hạng | Điểm | Dị ứng | Đơn Rx Tổng | Đã cấp | Chờ cấp | Hết hạn | HĐ `Completed` | Tổng chi tiêu (VNĐ) |
 | :--- | :--- | :---: | ---: | :--- | :---: | :---: | :---: | :---: | :---: | ---: |
@@ -209,17 +209,17 @@ Kỳ kiểm chứng Integration Test `IT07` & `IT14`: **`01/09/2026 – 01/12/20
 
 | Chỉ tiêu `ConsolidatedProfitSummaryDto` | Nguồn phân hệ | Công thức đối chiếu | Giá trị chuẩn (Expected) |
 | :--- | :---: | :--- | ---: |
-| `CompletedInvoiceCount` | TV2 | `COUNT(Invoice WHERE TrangThai = 2)` | **`14`** |
-| `CancelledInvoiceCount` | TV2 | `COUNT(Invoice WHERE TrangThai = 3)` | **`2`** |
-| `TotalSubtotal` | TV2 | `SUM(Invoice.TamTinh)` (14 HĐ `Completed`) | **`20,906,000 VNĐ`** |
-| `TotalDiscount` | TV2 | `SUM(Invoice.TienGiamGia)` (14 HĐ `Completed`) | **`856,280 VNĐ`** |
-| **`TotalReturnRefund`** | **TV2 (`4.3`)** | `SUM(ReturnReceipt.TongTienHoan WHERE TrangThai = 2)` (`PDT-202611-001`) | **`45,000 VNĐ`** |
+| `CompletedInvoiceCount` | TV2 | `COUNT(Invoice WHERE Status = 2)` | **`14`** |
+| `CancelledInvoiceCount` | TV2 | `COUNT(Invoice WHERE Status = 3)` | **`2`** |
+| `TotalSubtotal` | TV2 | `SUM(Invoice.Subtotal)` (14 HĐ `Completed`) | **`20,906,000 VNĐ`** |
+| `TotalDiscount` | TV2 | `SUM(Invoice.DiscountAmount)` (14 HĐ `Completed`) | **`856,280 VNĐ`** |
+| **`TotalReturnRefund`** | **TV2 (`4.3`)** | `SUM(ReturnReceipt.TotalRefundAmount WHERE Status = 2)` (`PDT-202611-001`) | **`45,000 VNĐ`** |
 | **`NetRevenue`** *(sau đổi trả)* | **TV2** | `TotalSubtotal - TotalDiscount - TotalReturnRefund` | **`20,004,720 VNĐ`** |
-| **`TotalCogs`** *(thuần)* | **TV2 ↔ TV1** | `SUM(CTHD.SoLuong * DonGiaVon) - SUM(CTDT[CoHoanKho=1].SoLuongTra * DonGiaVon)` | **`14,477,000 VNĐ`** |
-| **`TotalDisposalLoss`** | **TV1** | `SUM(DisposalReceipt.TongGiaTriThietHai WHERE TrangThai = 2)` (`PXH-202611-001`) | **`1,380,000 VNĐ`** |
-| `TotalImportValue` | TV1 | `SUM(ImportReceipt.TongTienNhap WHERE TrangThai = 2)` (6 PN `Completed`) | **`51,593,000 VNĐ`** |
+| **`TotalCogs`** *(thuần)* | **TV2 ↔ TV1** | `SUM(InvoiceItem.Quantity * HistoricalCostPrice) - SUM(ReturnReceiptItem[RestockToInventory=1].ReturnedQuantity * HistoricalCostPrice)` | **`14,477,000 VNĐ`** |
+| **`TotalDisposalLoss`** | **TV1** | `SUM(DisposalReceipt.TotalLossAmount WHERE Status = 2)` (`PXH-202611-001`) | **`1,380,000 VNĐ`** |
+| `TotalImportValue` | TV1 | `SUM(ImportReceipt.TotalImportAmount WHERE Status = 2)` (6 PN `Completed`) | **`51,593,000 VNĐ`** |
 | **`GrossProfit`** | **TV1 ↔ TV2** | `NetRevenue - TotalCogs - TotalDisposalLoss` | **`4,147,720 VNĐ`** |
 | **`GrossProfitMarginPercent`** | **TV1 ↔ TV2** | `ROUND(GrossProfit / NetRevenue * 100, 2)` | **`20.73%`** |
 
 > **Kiểm tra công thức `BC05`**: `(20,906,000 − 856,280 − 45,000)` − `14,477,000` − `1,380,000` = **`4,147,720 VNĐ`** (`20.73`%).  
-> *(Lưu ý: `PDT-202611-001` có `CoHoanKho = 0` nên không trừ COGS; khi phát sinh phiếu đổi trả có `CoHoanKho = 1` như trong `IT14`, `SqlConsolidatedReportRepository` tự động trừ thêm phần giá vốn hoàn kho ở cả tổng `TotalCogs` lẫn chi tiết `DrugDetails`.)*
+> *(Lưu ý: `PDT-202611-001` có `RestockToInventory = 0` nên không trừ COGS; khi phát sinh phiếu đổi trả có `RestockToInventory = 1` như trong `IT14`, `SqlConsolidatedReportRepository` tự động trừ thêm phần giá vốn hoàn kho ở cả tổng `TotalCogs` lẫn chi tiết `DrugDetails`.)*

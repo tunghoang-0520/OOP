@@ -36,10 +36,10 @@ Ghi chú      : Nhập bổ sung nhóm kháng sinh & hạ sốt tháng 11/2026
 
 | Vùng | Trường trên `BM01` | Kiểu & Định dạng | Bảng / Cột CSDL ánh xạ | Quy tắc kiểm tra |
 | :--- | :--- | :--- | :--- | :--- |
-| Header | Số phiếu / Ngày nhập | `string` (`PN-YYYYMM-XXX`), `dd/MM/yyyy` | `ImportReceipt.MaPhieuNhap`, `NgayLap` | Duy nhất (`UQ`), khác rỗng |
-| Header | Nhà cung cấp / Trạng thái | `int` / `DocumentStatus` | `ImportReceipt.NhaCungCapId`, `TrangThai` | NCC `IsActive = 1`; State Guard `BR02` |
-| Grid | Thuốc / Số lô / NSX / HSD | `int` / `string` / `DATE` | `ImportReceiptItem` → `DrugBatch` | Thuốc `IsActive = 1`; `HSD > NSX` & `HSD > NgayNhap + 30 ngày` (`BR01`) |
-| Grid/Footer | SL nhập / Đơn giá nhập / Tổng tiền | `int` / `decimal` (`#,##0`) | `SoLuong`, `DonGiaNhap`, `TongTienNhap` | `SL > 0`, `DonGiaNhap > 0`, cộng `CongNoHienTai` khi duyệt |
+| Header | Số phiếu / Ngày nhập | `string` (`PN-YYYYMM-XXX`), `dd/MM/yyyy` | `ImportReceipt.ImportReceiptCode`, `DocumentDate` | Duy nhất (`UQ`), khác rỗng |
+| Header | Nhà cung cấp / Trạng thái | `int` / `DocumentStatus` | `ImportReceipt.SupplierId`, `Status` | NCC `IsActive = 1`; State Guard `BR02` |
+| Grid | Thuốc / Số lô / NSX / HSD | `int` / `string` / `DATE` | `ImportReceiptItem` → `DrugBatch` | Thuốc `IsActive = 1`; `ExpiryDate > ManufactureDate` & `ExpiryDate > DocumentDate + 30 ngày` (`BR01`) |
+| Grid/Footer | SL nhập / Đơn giá nhập / Tổng tiền | `int` / `decimal` (`#,##0`) | `Quantity`, `UnitImportPrice`, `TotalImportAmount` | `Quantity > 0`, `UnitImportPrice > 0`, cộng `CurrentDebt` khi duyệt |
 
 ### 1.2. `BM02` — Biên Bản Kiểm Kê & Xuất Hủy Thuốc Quá Hạn / Hỏng (`[TV1]`)
 
@@ -63,9 +63,9 @@ Trạng thái        : Draft / Completed / Cancelled
 
 | Vùng | Trường trên `BM02` | Kiểu & Định dạng | Bảng / Cột CSDL ánh xạ | Quy tắc kiểm tra |
 | :--- | :--- | :--- | :--- | :--- |
-| Header | Số biên bản / Ngày lập / Lý do | `string`, `dd/MM/yyyy` | `DisposalReceipt.MaPhieuXuatHuy`, `NgayLap`, `LyDoHuy` | Duy nhất, lý do không rỗng |
-| Header | Người duyệt / Trạng thái | `int?` / `DocumentStatus` | `DisposalReceipt.NguoiDuyetId`, `TrangThai` | **Chỉ `Admin`** được duyệt (`BR04`) |
-| Grid | Lô thuốc / SL hủy / Giá vốn | `int` / `decimal` (`#,##0`) | `DisposalReceiptItem(LoThuocId, SoLuongHuy, DonGiaVonLichSu)` | Lô chưa `Disposed`; `0 < SL hủy <= SL tồn`; giá vốn lấy từ `DrugBatch.GiaNhapLichSu` |
+| Header | Số biên bản / Ngày lập / Lý do | `string`, `dd/MM/yyyy` | `DisposalReceipt.DisposalReceiptCode`, `DocumentDate`, `DisposalReason` | Duy nhất, lý do không rỗng |
+| Header | Người duyệt / Trạng thái | `int?` / `DocumentStatus` | `DisposalReceipt.ApprovedByUserId`, `Status` | **Chỉ `Admin`** được duyệt (`BR04`) |
+| Grid | Lô thuốc / SL hủy / Giá vốn | `int` / `decimal` (`#,##0`) | `DisposalReceiptItem(DrugBatchId, DisposedQuantity, HistoricalCostPrice)` | Lô chưa `Disposed`; `0 < DisposedQuantity <= QuantityOnHand`; giá vốn lấy từ `DrugBatch.HistoricalCostPrice` |
 
 ### 1.3. `BM03` — Đơn Thuốc Bác Sĩ Chuẩn Bộ Y Tế (Rx — `[TV2]`)
 
@@ -90,9 +90,9 @@ Chẩn đoán        : Theo dõi tăng huyết áp định kỳ    Trạng thái
 
 | Vùng | Trường trên `BM03` | Kiểu & Định dạng | Bảng / Cột CSDL ánh xạ | Quy tắc kiểm tra |
 | :--- | :--- | :--- | :--- | :--- |
-| Header | Mã đơn / Bệnh nhân / Bác sĩ / Cơ sở | `string`, `int` | `Prescription(MaDonThuoc, KhachHangId, BacSiKeDon, CoSoYTe, ChanDoan)` | Bệnh nhân `IsActive = 1`; kiểm `BR07+` dị ứng |
-| Header | Ngày kê / Hạn lĩnh thuốc | `DATE` (`dd/MM/yyyy`) | `Prescription.NgayKeDon`, `NgayHetHanDon` | `NgayHetHanDon = NgayKeDon + 5 ngày` (`BR06`) |
-| Grid | Thuốc Rx / SL kê / Liều dùng | `int`, `string` | `PrescriptionItem(ThuocId, SoLuongKe, LieuDung, GhiChuCachDung)` | Bắt buộc `Drug.IsPrescriptionOnly = 1`; `SoLuongKe > 0` |
+| Header | Mã đơn / Bệnh nhân / Bác sĩ / Cơ sở | `string`, `int` | `Prescription(PrescriptionCode, CustomerId, PrescribingDoctor, MedicalFacility, Diagnosis)` | Bệnh nhân `IsActive = 1`; kiểm `BR07+` dị ứng |
+| Header | Ngày kê / Hạn lĩnh thuốc | `DATE` (`dd/MM/yyyy`) | `Prescription.PrescriptionDate`, `ExpiryDate` | `ExpiryDate = PrescriptionDate + 5 ngày` (`BR06`) |
+| Grid | Thuốc Rx / SL kê / Liều dùng | `int`, `string` | `PrescriptionItem(DrugId, PrescribedQuantity, Dosage, UsageInstructions)` | Bắt buộc `Drug.IsPrescriptionOnly = 1`; `PrescribedQuantity > 0` |
 
 ### 1.4. `BM04` — Hóa Đơn Bán Lẻ Thuốc Nhà Thuốc GPP (`[TV2]`)
 
@@ -120,14 +120,14 @@ Chiến lược giảm  : MEMBER_TIER (VIP -8%)             Thanh toán: Chuyể
 
 | Vùng | Trường trên `BM04` | Kiểu & Định dạng | Bảng / Cột CSDL ánh xạ | Quy tắc kiểm tra |
 | :--- | :--- | :--- | :--- | :--- |
-| Header | Số HĐ / Ngày lập / KH / Đơn Rx | `string`, `dd/MM/yyyy HH:mm` | `Invoice(MaHoaDon, NgayLap, KhachHangId, DonThuocId)` | Đơn Rx bắt buộc nếu có thuốc `IsPrescriptionOnly = 1` (`BR06`) |
-| Header | Chiến lược giảm / PT Thanh toán | `string` / `PaymentMethod` | `MaChienLuocGiamGia`, `PhuongThucThanhToan` | Nạp động từ `DiscountStrategyResolver` |
-| Grid | Thuốc / Lô FEFO / SL / Giá bán / Giá vốn | `int` / `decimal` (`#,##0`) | `InvoiceItem(ThuocId, LoThuocId, SoLuong, DonGiaBanLichSu, DonGiaVonLichSu)` | Trừ FEFO (`BR03`), snapshot giá bán & vốn (`BR08`) |
-| Footer | Tạm tính / Giảm giá / Tổng TT / Điểm | `decimal` (`#,##0`) / `int` | `TamTinh`, `TienGiamGia`, `TongThanhToan`, `DiemTichLuyCong` | `TongThanhToan = TamTinh - TienGiamGia`; hủy trong 24h chỉ `Admin` (`BR09`) |
+| Header | Số HĐ / Ngày lập / KH / Đơn Rx | `string`, `dd/MM/yyyy HH:mm` | `Invoice(InvoiceCode, DocumentDate, CustomerId, PrescriptionId)` | Đơn Rx bắt buộc nếu có thuốc `IsPrescriptionOnly = 1` (`BR06`) |
+| Header | Chiến lược giảm / PT Thanh toán | `string` / `PaymentMethod` | `DiscountStrategyCode`, `PaymentMethod` | Nạp động từ `DiscountStrategyResolver` |
+| Grid | Thuốc / Lô FEFO / SL / Giá bán / Giá vốn | `int` / `decimal` (`#,##0`) | `InvoiceItem(DrugId, DrugBatchId, Quantity, HistoricalUnitPrice, HistoricalCostPrice)` | Trừ FEFO (`BR03`), snapshot giá bán & vốn (`BR08`) |
+| Footer | Tạm tính / Giảm giá / Tổng TT / Điểm | `decimal` (`#,##0`) / `int` | `Subtotal`, `DiscountAmount`, `TotalAmount`, `EarnedPoints` | `TotalAmount = Subtotal - DiscountAmount`; hủy trong 24h chỉ `Admin` (`BR09`) |
 
 ### 1.5. Biểu mẫu dự kiến mở rộng theo `BFD.pdf`
-- **`BM05` — Phiếu Thanh Toán Công Nợ NCC (`3.4` — `[TV1]`)**: `MaPhieuChi`, `Supplier`, `CongNoTruocTra`, `SoTienThanhToan`, `CongNoConLai`, `PhuongThucThanhToan`, `SoThamChieu` (`BR13`).
-- **`BM06` — Phiếu Đổi / Trả Thuốc (`4.3` — `[TV2]`)**: `MaPhieuDoiTra`, `HoaDonGoc`, `Customer`, `LoaiGiaoDich (Trả hàng / Đổi hàng)`, danh sách `(Drug, DrugBatch, SLTra, DonGiaHoanLichSu, CoHoanKho)` (`BR15`).
+- **`BM05` — Phiếu Thanh Toán Công Nợ NCC (`3.4` — `[TV1]`)**: `PaymentCode`, `Supplier`, `DebtBeforePayment`, `PaymentAmount`, `RemainingDebt`, `PaymentMethod`, `ReferenceNumber` (`BR13`).
+- **`BM06` — Phiếu Đổi / Trả Thuốc (`4.3` — `[TV2]`)**: `ReturnDocumentCode`, `OriginalInvoice`, `Customer`, `TransactionType (Return / Exchange)`, danh sách `(Drug, DrugBatch, ReturnedQuantity, HistoricalRefundUnitPrice, RestockToInventory)` (`BR15`).
 
 ---
 
@@ -139,24 +139,24 @@ Chiến lược giảm  : MEMBER_TIER (VIP -8%)             Thanh toán: Chuyể
 | :---: | :--- | :---: | :--- | :--- | :--- |
 | **`UC01`** | Quản lý Danh mục Thuốc & NCC | `2.1`, `2.2` | `DrugCatalogForm`, `SupplierCatalogForm` | `Admin`, `WarehouseManager` (Ghi); `Pharmacist` (Đọc) | Khóa mềm `IsActive = 0`; chặn `Pharmacist` gọi hàm ghi bằng `UnauthorizedAccessDomainException`. |
 | **`UC02`** | Lập, Duyệt & Hủy Phiếu nhập *(phức hợp)* | `3.1` | `ImportReceiptForm` **[M-D #1]** | `Admin`, `WarehouseManager` | `BR01` (`HSD > NSX`, `HSD > NgayNhap + 30 ngày`); `BR02` (duyệt ACID sinh `DrugBatch` + cộng công nợ NCC; hủy khi lô chưa xuất bán). |
-| **`UC03`** | Kiểm kê & Xuất hủy thuốc *(phức hợp)* | `3.3` | `StockDisposalForm` **[M-D #2]** | Lập: `Admin`/`WarehouseManager`; **Duyệt: chỉ `Admin`** | `BR04`: `RoleGuard(Admin)` tại `StockDisposalService.ApproveDisposal`; trừ tồn lô, đánh dấu `Disposed`, ghi `DonGiaVonLichSu`. |
-| **`UC04`** | Phân bổ & Hoàn tồn kho FEFO *(liên PH)* | `3.2`, `4.2` | Gọi qua `IInventoryService` | Hệ thống TV2 trong `IUnitOfWork` | `BR03` (FEFO ưu tiên HSD sớm nhất, bỏ qua hết hạn); `BR05` (hoàn kho không vượt `SoLuongNhapBanDau` & lô chưa `Disposed`). |
+| **`UC03`** | Kiểm kê & Xuất hủy thuốc *(phức hợp)* | `3.3` | `StockDisposalForm` **[M-D #2]** | Lập & Kiểm kê: `Admin`/`WarehouseManager`; **Duyệt: chỉ `Admin`** | Tab 1 kiểm kê tồn kho theo lô (`EvaluateStockCount` tự tính chênh lệch & lọc quá hạn/thiếu) chuyển sang Tab 2 Biên bản Xuất hủy; `BR04`: `RoleGuard(Admin)` tại `StockDisposalService.ApproveDisposal`. |
+| **`UC04`** | Phân bổ & Hoàn tồn kho FEFO *(liên PH)* | `3.2`, `4.2` | Gọi qua `IInventoryService` | Hệ thống TV2 trong `IUnitOfWork` | `BR03` (FEFO ưu tiên HSD sớm nhất, bỏ qua hết hạn); `BR05` (hoàn kho không vượt `InitialQuantity` & trừ ngược lô `DeductSpecificBatchStock` khi hủy đổi trả, chặn lô `Disposed`/thiếu tồn). |
 | **`UC05`** | Cảnh báo Kho & Báo cáo `BC01`, `BC02` | `5.2`, `5.3` | `MainShellForm`, `InventoryExpiryReportForm` | `Admin`, `WarehouseManager` | Observer (`LowStockAlertObserver`, `NearExpiryAlertObserver`) + `ReportExporterFactory` xuất Excel/PDF sạch font. |
-| **`UC06`** | Quản lý Khách hàng & Đơn Rx | `2.3`, `4.1` | `CustomerCatalogForm`, `PrescriptionForm` **[M-D #3]** | `Admin`, `Pharmacist` | `BR06` (thuốc `IsPrescriptionOnly = 1`, hiệu lực 5 ngày); `BR07+` (dị ứng/dị ứng chéo); `BR10` (4 hạng thành viên). |
-| **`UC07`** | Bán thuốc POS OTC/Rx *(phức hợp + liên PH)* | `4.2` | `PosCheckoutForm` **[M-D #4]** | `Admin`, `Pharmacist` | Xem luồng chi tiết tại Mục 2.2. |
+| **`UC06`** | Quản lý Khách hàng & Đơn Rx | `2.3`, `4.1` | `CustomerCatalogForm`, `PrescriptionForm` **[M-D #3]** | `Admin`, `Pharmacist` | `BR06` (thuốc `IsPrescriptionOnly = 1`, hiệu lực 5 ngày, cho phép sửa đơn `Pending` qua `UpdatePrescription`); `BR07+` (dị ứng/dị ứng chéo); `BR10` (4 hạng thành viên). |
+| **`UC07`** | Bán thuốc POS OTC/Rx *(phức hợp + liên PH)* | `4.2` | `PosCheckoutForm` **[M-D #4]** | `Admin`, `Pharmacist` | Xem luồng chi tiết tại Mục 2.2 (tích hợp cảnh báo lâm sàng `ClinicalSafetyAdvisor` `BR07+`/`BR11` ngay tại POS). |
 | **`UC08`** | Hủy Hóa đơn & Hoàn kho *(phức hợp + liên PH)* | `4.2` | `PosCheckoutForm` | **Chỉ `Admin`** | Xem luồng chi tiết tại Mục 2.2. |
-| **`UC09`** | Quản trị Tài khoản & Đăng nhập/Đăng xuất | `1.1–1.3` | `LoginForm`, `UserManagementForm` | **Chỉ `Admin`** (trừ Login/Đổi MK cá nhân) | PBKDF2-SHA256 (`100.000 iterations`), chặn tài khoản `IsActive = 0`, cấm tự khóa/hạ quyền Admin đang đăng nhập. |
-| **`UC10`** | Báo cáo Doanh thu, Đơn Rx & Lợi nhuận Gộp *(liên PH)* | `5.1` | `RevenueProfitReportForm` | `Admin` (`BC03–05`), `Pharmacist` (`BC03–04`) | CTE+JOIN tối ưu (0 N+1), loại trừ 100% đơn `Cancelled`/`Draft`, cập nhật realtime qua `DashboardMetricsObserver`. |
-| **`UC11`** | Trợ lý Lâm sàng & Dự báo nhập/Xả kho ★ | `4.2`, `5.4` | `ClinicalAdvisorAndForecastForm` | `Admin` (3 tab), `Pharmacist` (Tab 1), `WarehouseManager` (Tab 2–3) | `ClinicalSafetyAdvisor` (`BR07+`, `BR11` trùng hoạt chất/tương tác thuốc) + `SmartReorderForecastService` (`DaysOfSupply`) + `BR12` (`NEAR_EXPIRY_10`). |
+| **`UC09`** | Quản trị Tài khoản, Đổi MK & Đăng nhập/Đăng xuất | `1.1–1.3` | `LoginForm`, `MainShellForm`, `UserManagementForm` | **Chỉ `Admin`** (riêng Login/Đổi MK cá nhân/Logout cho mọi vai trò) | PBKDF2-SHA256 (`100.000 iterations`), nút Đổi MK cá nhân (`ChangeOwnPassword`) & Đăng xuất (`Logout`) trên `MainShellForm`, chặn tài khoản `IsActive = 0`, cấm tự khóa/hạ quyền Admin. |
+| **`UC10`** | Báo cáo Doanh thu, Đơn Rx & Lợi nhuận Gộp *(liên PH)* | `5.1` | `RevenueProfitReportForm` | `Admin` (`BC03–05` + Đối soát LSP), `Pharmacist` (`BC03–04`) | CTE+JOIN tối ưu (0 N+1), `BC04` là tab phân tích phụ trợ `5.1`, tích hợp nút **Đối soát Sổ chứng từ (LSP)** (`DocumentAuditEngine`) cho Admin, cập nhật realtime qua `DashboardMetricsObserver`. |
+| **`UC11`** | Dự báo Nhập hàng & Kịch bản Xả kho Cận date ★ | `5.4` | `ClinicalAdvisorAndForecastForm` | `Admin`, `WarehouseManager` (2 tab đúng mục `5.4`) | `SmartReorderForecastService` (`DaysOfSupply`) + `BR12` (`NEAR_EXPIRY_10`) xuất Excel/PDF; cảnh báo lâm sàng `ClinicalSafetyAdvisor` (`BR07+`/`BR11`) tích hợp trực tiếp tại `PosCheckoutForm` (`4.2`). |
 | **`UC12`** *(Mới)* | Quản lý Danh mục Khuyến mãi | `2.4` | `PromotionCatalogForm` | `Admin` (CRUD), `Pharmacist` (Đọc) | `BR14`: kiểm hiệu lực ngày, `% ∈ (0, 100]`, ngưỡng đơn tối thiểu & trần giảm; tích hợp chọn trên POS. |
-| **`UC13`** *(Mới)* | Thanh toán Công nợ Nhà cung cấp | `3.4` | `SupplierDebtPaymentForm` | `Admin`, `WarehouseManager` (Hủy: `Admin`) | `BR13`: trả `0 < SoTien <= CongNoHienTai`, ACID cập nhật `Supplier.CongNoHienTai`, phản ánh lên `BC02`. |
-| **`UC14`** *(Mới)* | Quản lý Đổi trả Thuốc *(liên PH)* | `4.3` | `ReturnExchangeForm` **[M-D #5]** | `Admin`, `Pharmacist` | `BR15`: HĐ `Completed` ≤ 7 ngày, `SL trả <= SL mua - SL đã trả`, ACID hoàn kho TV1 (`IInventoryService.RestoreBatchStock`) + trừ điểm KH. |
+| **`UC13`** *(Mới)* | Thanh toán Công nợ Nhà cung cấp | `3.4` | `SupplierDebtPaymentForm` | `Admin`, `WarehouseManager` (Hủy: `Admin`) | `BR13`: trả `0 < PaymentAmount <= CurrentDebt`, ACID cập nhật `Supplier.CurrentDebt`, phản ánh lên `BC02`. |
+| **`UC14`** *(Mới)* | Quản lý Đổi trả Thuốc *(liên PH)* | `4.3` | `ReturnExchangeForm` **[M-D #5]** | `Admin`, `Pharmacist` (Hủy: `Admin`) | `BR15`: HĐ `Completed` ≤ 7 ngày, `SL trả <= SL mua - SL đã trả`, ACID hoàn kho TV1 (`RestoreBatchStock`) + trừ điểm KH; khi Admin hủy hoàn ngược lô (`DeductSpecificBatchStock`) + cộng điểm; loại `Exchange` tính chênh lệch & mở nhanh POS. |
 
 ### 2.2. Luồng đầu–cuối 02 Use Cases Liên phân hệ Trọng tâm (`UC07` & `UC08`)
 - **`UC07` — Bán thuốc OTC/Rx FEFO (`TV2 ↔ TV1`)**:
-  `PosCheckoutForm` (TV2) → `PharmacyCheckoutFacade.CompleteSale` (TV2) mở `IUnitOfWork.BeginTransaction()` → gọi `IInventoryQueryService.GetDrugInfo` kiểm `IsPrescriptionOnly` (`BR06`) & `HoatChat` dị ứng (`BR07+`) → gọi **`IInventoryService.AllocateAndDeductFefo(..., uow)`** (TV1 trừ `DrugBatch` theo FEFO, trả `LoThuocId` + `GiaNhapLichSu`) → TV2 áp `IDiscountStrategy`, lưu `Invoice` + `InvoiceItem` (snapshot `DonGiaBanLichSu` & `DonGiaVonLichSu`), cập nhật `Prescription = Fulfilled`, cộng điểm `Customer` (`BR10`) → `uow.Commit()` → `IPharmacyEventBus.Publish(...)` cập nhật cảnh báo kho TV1 & Dashboard TV2. Bất kỳ lỗi nào ở giữa đều `uow.Rollback()` khôi phục sạch `DrugBatch` TV1.
+  `PosCheckoutForm` (TV2) → `PharmacyCheckoutFacade.CompleteSale` (TV2) mở `IUnitOfWork.BeginTransaction()` → gọi `IInventoryQueryService.GetDrugInfo` kiểm `IsPrescriptionOnly` (`BR06`) & `ActiveIngredient` dị ứng (`BR07+`) → gọi **`IInventoryService.AllocateAndDeductFefo(..., uow)`** (TV1 trừ `DrugBatch` theo FEFO, trả `DrugBatchId` + `HistoricalCostPrice`) → TV2 áp `IDiscountStrategy`, lưu `Invoice` + `InvoiceItem` (snapshot `HistoricalUnitPrice` & `HistoricalCostPrice`), cập nhật `Prescription = Fulfilled`, cộng điểm `Customer` (`BR10`) → `uow.Commit()` → `IPharmacyEventBus.Publish(...)` cập nhật cảnh báo kho TV1 & Dashboard TV2. Bất kỳ lỗi nào ở giữa đều `uow.Rollback()` khôi phục sạch `DrugBatch` TV1.
 - **`UC08` — Hủy Hóa đơn & Hoàn tồn kho (`TV2 ↔ TV1`)**:
-  `SalesService.CancelInvoice` (TV2) kiểm `RoleGuard(Admin)` (`BR09`) + kiểm hạn ≤ 24h & State Guard `Invoice` → mở `IUnitOfWork.BeginTransaction()` → đổi `Invoice` sang `Cancelled` → gọi **`IInventoryService.RestoreBatchStock(items, uow)`** (TV1 kiểm `BR05` và cộng hoàn đúng từng `LoThuocId`) → TV2 trừ điểm `Customer` → `uow.Commit()` → phát `InvoiceCancelledEvent`.
+  `SalesService.CancelInvoice` (TV2) kiểm `RoleGuard(Admin)` (`BR09`) + kiểm hạn ≤ 24h & State Guard `Invoice` → mở `IUnitOfWork.BeginTransaction()` → đổi `Invoice` sang `Cancelled` → gọi **`IInventoryService.RestoreBatchStock(items, uow)`** (TV1 kiểm `BR05` và cộng hoàn đúng từng `DrugBatchId`) → TV2 trừ điểm `Customer` → `uow.Commit()` → phát `InvoiceCancelledEvent`.
 
 ---
 
@@ -166,17 +166,17 @@ Chiến lược giảm  : MEMBER_TIER (VIP -8%)             Thanh toán: Chuyể
 
 | Nguồn / Biểu mẫu | Mục `BFD.pdf` | Form WinForms | Cột hiển thị chính | Bảng & Cột CSDL 3NF | Lớp Domain / Service ánh xạ |
 | :--- | :---: | :--- | :--- | :--- | :--- |
-| Danh mục GPP | `2.1`, `2.2` | `DrugCatalogForm`, `SupplierCatalogForm` | `MaThuoc`, `TenThuoc`, `HoatChat`, `GiaBan`, `CongNo` | `Drug`, `DrugCategory`, `Supplier` | `Drug`, `Supplier : PersonBase`, `CatalogService` |
-| `BM01` Phiếu nhập | `3.1` | `ImportReceiptForm` | `SoLo`, `NSX`, `HSD`, `SoLuong`, `DonGiaNhap`, `ThanhTien` | `ImportReceipt`, `ImportReceiptItem`, `DrugBatch` | `ImportReceipt : BaseDocument`, `ProcurementService`, `DrugBatch` |
-| `BM02` Xuất hủy | `3.3` | `StockDisposalForm` | `SoLo`, `HSD`, `SLTon`, `SLHuy`, `GiaVonLichSu`, `ThietHai` | `DisposalReceipt`, `DisposalReceiptItem`, `DrugBatch` | `DisposalReceipt : BaseDocument`, `StockDisposalService` |
-| Sổ lô & BC Kho | `3.2`, `5.2`, `5.3` | `InventoryExpiryReportForm` | `SoLo`, `HSD`, `DaysRemaining`, `StockValue`, `CurrentDebt` | `DrugBatch`, `ImportReceipt`, `Supplier` | `InventoryReportService`, `ReportExporterFactory` |
-| Danh mục KH | `2.3` | `CustomerCatalogForm` | `MaKH`, `HoTen`, `TienSuDiUng`, `DiemTichLuy`, `Hang` | `Customer` | `Customer : PersonBase`, `CustomerService` |
-| `BM03` Đơn thuốc Rx | `4.1` | `PrescriptionForm` | `MaDon`, `BacSi`, `NgayKe`, `HanDon`, `ThuocRx`, `SoLuongKe`, `LieuDung` | `Prescription`, `PrescriptionItem` | `Prescription : BaseDocument`, `PrescriptionService` |
-| `BM04` Hóa đơn POS | `4.2` | `PosCheckoutForm` | `MaHoaDon`, `LoFEFO`, `SoLuong`, `DonGiaBan`, `GiamGia`, `TongTT` | `Invoice`, `InvoiceItem` | `Invoice : BaseDocument`, `PharmacyCheckoutFacade`, `IDiscountStrategy` |
-| Quản trị & BC Tổng | `1.1–1.3`, `5.1`, `5.4` | `LoginForm`, `UserManagementForm`, `RevenueProfitReportForm`, `ClinicalAdvisorAndForecastForm` | `VaiTro`, `DoanhThuThuc`, `COGS`, `LoiNhuanGop`, `DaysOfSupply` | `User`, CTE+JOIN 14 bảng | `AuthUserService`, `ConsolidatedReportService`, `ClinicalSafetyAdvisor`, `SmartReorderForecastService` |
+| Danh mục GPP | `2.1`, `2.2` | `DrugCatalogForm`, `SupplierCatalogForm` | `DrugCode`, `DrugName`, `ActiveIngredient`, `ListPrice`, `CurrentDebt` | `Drug`, `DrugCategory`, `Supplier` | `Drug`, `Supplier : PersonBase`, `CatalogService` |
+| `BM01` Phiếu nhập | `3.1` | `ImportReceiptForm` | `BatchNumber`, `ManufactureDate`, `ExpiryDate`, `Quantity`, `UnitImportPrice`, `TotalImportAmount` | `ImportReceipt`, `ImportReceiptItem`, `DrugBatch` | `ImportReceipt : BaseDocument`, `ProcurementService`, `DrugBatch` |
+| `BM02` Xuất hủy | `3.3` | `StockDisposalForm` | `BatchNumber`, `ExpiryDate`, `QuantityOnHand`, `DisposedQuantity`, `HistoricalCostPrice`, `TotalLossAmount` | `DisposalReceipt`, `DisposalReceiptItem`, `DrugBatch` | `DisposalReceipt : BaseDocument`, `StockDisposalService` |
+| Sổ lô & BC Kho | `3.2`, `5.2`, `5.3` | `InventoryExpiryReportForm` | `BatchNumber`, `ExpiryDate`, `DaysRemaining`, `StockValue`, `CurrentDebt` | `DrugBatch`, `ImportReceipt`, `Supplier` | `InventoryReportService`, `ReportExporterFactory` |
+| Danh mục KH | `2.3` | `CustomerCatalogForm` | `CustomerCode`, `FullName`, `AllergyHistory`, `LoyaltyPoints`, `MemberTier` | `Customer` | `Customer : PersonBase`, `CustomerService` |
+| `BM03` Đơn thuốc Rx | `4.1` | `PrescriptionForm` | `PrescriptionCode`, `PrescribingDoctor`, `PrescriptionDate`, `ExpiryDate`, `Drug`, `PrescribedQuantity`, `Dosage` | `Prescription`, `PrescriptionItem` | `Prescription : BaseDocument`, `PrescriptionService` |
+| `BM04` Hóa đơn POS | `4.2` | `PosCheckoutForm` | `InvoiceCode`, `DrugBatchId`, `Quantity`, `HistoricalUnitPrice`, `DiscountAmount`, `TotalAmount` | `Invoice`, `InvoiceItem` | `Invoice : BaseDocument`, `PharmacyCheckoutFacade`, `IDiscountStrategy` |
+| Quản trị & BC Tổng | `1.1–1.3`, `5.1`, `5.4` | `LoginForm`, `UserManagementForm`, `RevenueProfitReportForm`, `ClinicalAdvisorAndForecastForm` | `Role`, `NetRevenue`, `COGS`, `GrossProfit`, `DaysOfSupply` | `User`, CTE+JOIN 18 bảng | `AuthUserService`, `ConsolidatedReportService`, `ClinicalSafetyAdvisor`, `SmartReorderForecastService` |
 
 ### 3.2. Các tình huống nhiễu loạn (`Δ1–Δ4`) cần nắm vững khi bảo vệ
-1. **`Δ1` — Thêm bước duyệt 2 cấp cho `ImportReceipt` > 50 triệu (`Draft → PendingApproval → Completed`)**: Thêm `PendingApproval` vào `DocumentStatus`, cột `NguoiDuyetId` trên `ImportReceipt`, tách `SubmitForApproval()` và kiểm `RoleGuard(Admin)` trong `ProcurementService.ApproveImport`.
-2. **`Δ2` — Đổi trả góp công nợ NCC từ `1–n` sang `n–n` (1 phiếu chi trả cho nhiều phiếu nhập)**: Giữ bảng `SupplierDebtPayment` (mục `3.4`) và thêm bảng trung gian `PhanBoThanhToan(PhieuThanhToanId, PhieuNhapId, SoTienPhanBo)`.
-3. **`Δ3` — Xóa cha `Drug`/`DrugBatch` bên TV1 khi TV2 đã có `InvoiceItem` / `PrescriptionItem`**: Toàn bộ 22 FK đặt `ON DELETE NO ACTION` (chống mất lịch sử giá vốn/lợi nhuận `BC05`); nghiệp vụ dùng khóa mềm `IsActive = 0`.
-4. **`Δ4` — Vì sao `InvoiceItem` lưu `DonGiaBanLichSu` & `DonGiaVonLichSu` thay vì JOIN `Drug.GiaBanNiemYet`**: Khi giá niêm yết hoặc giá nhập lô sau thay đổi, hóa đơn lịch sử và báo cáo `BC03`/`BC05` các kỳ trước phải giữ nguyên số liệu khóa sổ kế toán (`BR08`).
+1. **`Δ1` — Thêm bước duyệt 2 cấp cho `ImportReceipt` > 50 triệu (`Draft → PendingApproval → Completed`)**: Thêm `PendingApproval` vào `DocumentStatus`, cột `ApprovedByUserId` trên `ImportReceipt`, tách `SubmitForApproval()` và kiểm `RoleGuard(Admin)` trong `ProcurementService.ApproveImport`.
+2. **`Δ2` — Đổi trả góp công nợ NCC từ `1–n` sang `n–n` (1 phiếu chi trả cho nhiều phiếu nhập)**: Giữ bảng `SupplierDebtPayment` (mục `3.4`) và thêm bảng trung gian `PaymentAllocation(SupplierDebtPaymentId, ImportReceiptId, AllocatedAmount)`.
+3. **`Δ3` — Xóa cha `Drug`/`DrugBatch` bên TV1 khi TV2 đã có `InvoiceItem` / `PrescriptionItem`**: Toàn bộ 31 FK đặt `ON DELETE NO ACTION` (chống mất lịch sử giá vốn/lợi nhuận `BC05`); nghiệp vụ dùng khóa mềm `IsActive = 0`.
+4. **`Δ4` — Vì sao `InvoiceItem` lưu `HistoricalUnitPrice` & `HistoricalCostPrice` thay vì JOIN `Drug.ListPrice`**: Khi giá niêm yết hoặc giá nhập lô sau thay đổi, hóa đơn lịch sử và báo cáo `BC03`/`BC05` các kỳ trước phải giữ nguyên số liệu khóa sổ kế toán (`BR08`).

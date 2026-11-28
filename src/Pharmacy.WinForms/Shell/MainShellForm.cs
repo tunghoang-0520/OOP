@@ -2,9 +2,12 @@ using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using Pharmacy.Inventory.Patterns;
+using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 using Pharmacy.WinForms.Common;
+using Pharmacy.WinForms.Sales;
 
 namespace Pharmacy.WinForms.Shell;
 
@@ -46,7 +49,7 @@ public class MainShellForm : Form
         new("RevenueProfitReportForm", "BC Doanh thu & Lợi nhuận", "RPT", StitchIconKind.Report, UserRole.Admin, UserRole.Pharmacist),
         new("InventoryExpiryReportForm", "BC Tồn kho & Cận date", "RPT", StitchIconKind.Inventory, UserRole.Admin, UserRole.WarehouseManager),
         new("ProcurementDebtReportForm", "BC Nhập hàng & Công nợ", "RPT", StitchIconKind.Wallet, UserRole.Admin, UserRole.WarehouseManager),
-        new("ClinicalAdvisorAndForecastForm", "Dự báo Nhập & Lâm sàng", "RPT", StitchIconKind.Alert, UserRole.Admin, UserRole.Pharmacist, UserRole.WarehouseManager)
+        new("ClinicalAdvisorAndForecastForm", "Dự báo nhập hàng, xả kho", "RPT", StitchIconKind.Alert, UserRole.Admin, UserRole.WarehouseManager)
     ];
 
     private sealed record NavSectionGroup(string GroupCode, Label HeaderLabel, List<Button> Buttons);
@@ -56,6 +59,7 @@ public class MainShellForm : Form
     private readonly NearExpiryAlertObserver? _nearExpiryObserver;
     private readonly IReadOnlyDictionary<string, Func<Form>> _formFactories;
     private readonly Func<ShellDashboardData>? _dashboardDataProvider;
+    private readonly AuthUserService? _authUserService;
     private readonly Dictionary<string, Button> _navButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<NavSectionGroup> _navGroups = [];
 
@@ -70,6 +74,7 @@ public class MainShellForm : Form
     private Button _btnQuickImport = null!;
     private Button _btnDashboardNav = null!;
     private Button _btnAlerts = null!;
+    private Button _btnChangePassword = null!;
     private Button _btnLogout = null!;
     private StatusStrip _statusStrip = null!;
     private ToolStripStatusLabel _lblUserStatus = null!;
@@ -90,7 +95,8 @@ public class MainShellForm : Form
         LowStockAlertObserver? lowStockObserver = null,
         NearExpiryAlertObserver? nearExpiryObserver = null,
         IReadOnlyDictionary<string, Func<Form>>? formFactories = null,
-        Func<ShellDashboardData>? dashboardDataProvider = null)
+        Func<ShellDashboardData>? dashboardDataProvider = null,
+        AuthUserService? authUserService = null)
     {
         ArgumentNullException.ThrowIfNull(userContext);
 
@@ -99,6 +105,7 @@ public class MainShellForm : Form
         _nearExpiryObserver = nearExpiryObserver;
         _formFactories = formFactories ?? new Dictionary<string, Func<Form>>(StringComparer.OrdinalIgnoreCase);
         _dashboardDataProvider = dashboardDataProvider;
+        _authUserService = authUserService;
 
         InitializeLayout();
         ApplyRolePermissions();
@@ -111,6 +118,22 @@ public class MainShellForm : Form
     public void RegisterOrOpenModule(string moduleKey)
     {
         OpenModule(moduleKey);
+    }
+
+    /// <summary>
+    /// Mở nhanh màn hình POS (BFD 4.2) và nạp sẵn ngữ cảnh đổi thuốc từ màn hình Đổi trả (BFD 4.3).
+    /// </summary>
+    public void OpenPosForExchange(
+        int? customerId,
+        string exchangeNote,
+        int? replacementDrugId = null,
+        int replacementQuantity = 1)
+    {
+        OpenModule("PosCheckoutForm");
+        if (_activeChildForm is PosCheckoutForm posForm)
+        {
+            posForm.PrepareExchangeOrder(customerId, exchangeNote, replacementDrugId, replacementQuantity);
+        }
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -556,10 +579,20 @@ public class MainShellForm : Form
             }
         };
 
+        _btnChangePassword = new Button
+        {
+            Text = "Đổi mật khẩu",
+            Width = 128,
+            Height = 36,
+            Margin = new Padding(0, 2, 6, 0)
+        };
+        UITheme.StyleSecondaryButton(_btnChangePassword, StitchIconKind.Shield);
+        _btnChangePassword.Click += (_, _) => OpenChangeOwnPasswordDialog();
+
         _btnLogout = new Button
         {
             Text = "Đăng xuất",
-            Width = 124,
+            Width = 118,
             Height = 36,
             Margin = new Padding(0, 2, 0, 0)
         };
@@ -570,6 +603,7 @@ public class MainShellForm : Form
         rightFlow.Controls.Add(_btnAlerts);
         rightFlow.Controls.Add(divider);
         rightFlow.Controls.Add(userBadge);
+        rightFlow.Controls.Add(_btnChangePassword);
         rightFlow.Controls.Add(_btnLogout);
 
         _pnlHeader.Controls.Add(searchWrap);
@@ -692,6 +726,7 @@ public class MainShellForm : Form
         bool canImport = !_userContext.IsAuthenticated || role is UserRole.Admin or UserRole.WarehouseManager;
         _btnQuickPos.Visible = canSell;
         _btnQuickImport.Visible = canImport;
+        _btnChangePassword.Visible = _userContext.IsAuthenticated && _authUserService is not null;
     }
 
     private void TryOpenShortcutModule(string moduleKey)
@@ -1064,7 +1099,7 @@ public class MainShellForm : Form
         AddQuickPill("Nhập kho mới", "ImportReceiptForm", StitchIconKind.Import);
         AddQuickPill("Kiểm kê & Xuất hủy", "StockDisposalForm", StitchIconKind.Dispose, danger: true);
         AddQuickPill("Công nợ NCC", "SupplierDebtPaymentForm", StitchIconKind.Debt);
-        AddQuickPill("Báo cáo & Dự báo", "ClinicalAdvisorAndForecastForm", StitchIconKind.Report);
+        AddQuickPill("Dự báo & Xả kho", "ClinicalAdvisorAndForecastForm", StitchIconKind.Report);
 
         strip.Controls.Add(flow);
         return strip;
@@ -1578,6 +1613,147 @@ public class MainShellForm : Form
         }
     }
 
+    private void OpenChangeOwnPasswordDialog()
+    {
+        if (!_userContext.IsAuthenticated || _authUserService is null)
+        {
+            return;
+        }
+
+        using var dialog = new Form
+        {
+            Text = $"Đổi mật khẩu cá nhân — {_userContext.Username}",
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(440, 250)
+        };
+        UITheme.ApplyFormStyle(dialog);
+
+        var errProvider = new ErrorProvider { ContainerControl = dialog };
+
+        var table = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            Padding = new Padding(16, 14, 16, 8)
+        };
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+
+        var txtCurrent = new TextBox { UseSystemPasswordChar = true, Dock = DockStyle.Fill };
+        var txtNew = new TextBox { UseSystemPasswordChar = true, Dock = DockStyle.Fill };
+        var txtConfirm = new TextBox { UseSystemPasswordChar = true, Dock = DockStyle.Fill };
+
+        void AddFieldRow(int rowIdx, string caption, Control input)
+        {
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.Controls.Add(new Label
+            {
+                Text = caption,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 8, 12, 8),
+                Font = UITheme.DefaultFont
+            }, 0, rowIdx);
+            input.Margin = new Padding(0, 5, 16, 5);
+            table.Controls.Add(input, 1, rowIdx);
+        }
+
+        AddFieldRow(0, "Mật khẩu hiện tại *:", txtCurrent);
+        AddFieldRow(1, "Mật khẩu mới (≥ 6 ký tự) *:", txtNew);
+        AddFieldRow(2, "Xác nhận mật khẩu mới *:", txtConfirm);
+
+        var lblHint = new Label
+        {
+            Text = "Mật khẩu mới sẽ được băm an toàn bằng PBKDF2-SHA256 và áp dụng ngay cho phiên đăng nhập tiếp theo.",
+            ForeColor = UITheme.TextMuted,
+            Font = UITheme.SmallFont,
+            AutoSize = false,
+            Height = 32,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 6, 0, 0)
+        };
+        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        table.Controls.Add(lblHint, 0, 3);
+        table.SetColumnSpan(lblHint, 2);
+
+        var bottomBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 48,
+            FlowDirection = FlowDirection.RightToLeft,
+            Padding = new Padding(14, 6, 14, 8),
+            BackColor = UITheme.SurfaceLow
+        };
+
+        var btnCancel = new Button { Text = "Đóng", Width = 88, Height = 32, DialogResult = DialogResult.Cancel };
+        var btnSave = new Button { Text = "Cập nhật mật khẩu", Width = 152, Height = 32 };
+        UITheme.StyleSecondaryButton(btnCancel);
+        UITheme.StylePrimaryButton(btnSave);
+
+        btnSave.Click += (_, _) =>
+        {
+            FormValidationHelper.ClearErrors(errProvider, dialog);
+
+            bool ok = true;
+            if (string.IsNullOrEmpty(txtCurrent.Text))
+            {
+                errProvider.SetError(txtCurrent, "Vui lòng nhập mật khẩu hiện tại.");
+                ok = false;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtNew.Text) || txtNew.Text.Length < 6)
+            {
+                errProvider.SetError(txtNew, "Mật khẩu mới phải có ít nhất 6 ký tự.");
+                ok = false;
+            }
+            else if (string.Equals(txtCurrent.Text, txtNew.Text, StringComparison.Ordinal))
+            {
+                errProvider.SetError(txtNew, "Mật khẩu mới phải khác mật khẩu hiện tại.");
+                ok = false;
+            }
+
+            if (!string.Equals(txtNew.Text, txtConfirm.Text, StringComparison.Ordinal))
+            {
+                errProvider.SetError(txtConfirm, "Xác nhận mật khẩu mới không khớp.");
+                ok = false;
+            }
+
+            if (!ok)
+            {
+                return;
+            }
+
+            try
+            {
+                _authUserService.ChangeOwnPassword(txtCurrent.Text, txtNew.Text);
+                MessageBox.Show(
+                    "Đổi mật khẩu cá nhân thành công! Hãy sử dụng mật khẩu mới cho lần đăng nhập tiếp theo.",
+                    "Thành công",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                dialog.DialogResult = DialogResult.OK;
+                dialog.Close();
+            }
+            catch (PharmacyDomainException ex)
+            {
+                MessageBox.Show(ex.Message, "Không thể đổi mật khẩu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+
+        bottomBar.Controls.Add(btnCancel);
+        bottomBar.Controls.Add(btnSave);
+
+        dialog.Controls.Add(table);
+        dialog.Controls.Add(bottomBar);
+        dialog.AcceptButton = btnSave;
+        dialog.CancelButton = btnCancel;
+        dialog.ShowDialog(this);
+        errProvider.Dispose();
+    }
+
     private void RequestLogout()
     {
         if (!_userContext.IsAuthenticated)
@@ -1598,7 +1774,15 @@ public class MainShellForm : Form
             return;
         }
 
-        _userContext.Clear();
+        if (_authUserService is not null)
+        {
+            _authUserService.Logout();
+        }
+        else
+        {
+            _userContext.Clear();
+        }
+
         LogoutRequested = true;
         Close();
     }

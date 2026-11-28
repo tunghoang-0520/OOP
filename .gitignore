@@ -39,6 +39,7 @@ coverage*.json
 *~
 
 ## Local secrets & environment-specific configs (chỉ đẩy *.example.json)
+appsettings.json
 appsettings.local.json
 appsettings.Development.json
 *.local.config

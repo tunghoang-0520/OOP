@@ -89,8 +89,8 @@ public sealed class PharmacyCheckoutFacade
     /// UC07: Bán thuốc OTC/Rx xuyên phân hệ TV2 → TV1:
     /// RBAC (Admin/Pharmacist) → BR07 (dị ứng) → BR06 (đơn Rx ≤ 5 ngày, ≤ SL kê) →
     /// BeginTransaction → AllocateAndDeductFefo (TV1) → Snapshot giá &amp; Strategy (BR08) →
-    /// Insert HoaDon + Fulfill DonThuoc + EarnPoints KhachHang (BR10) → Commit → Publish Events.
-    /// Bất kỳ lỗi nào ở giữa đều Rollback sạch cả tồn kho LoThuoc bên TV1 và rethrow.
+    /// Insert Invoice + Fulfill Prescription + EarnPoints Customer (BR10) → Commit → Publish Events.
+    /// Bất kỳ lỗi nào ở giữa đều Rollback sạch cả tồn kho DrugBatch bên TV1 và rethrow.
     /// </summary>
     public CompleteSaleResult CompleteSale(CompleteSaleRequest request)
     {
@@ -343,7 +343,7 @@ public sealed class PharmacyCheckoutFacade
     /// <summary>
     /// UC08: Hủy Hóa đơn &amp; Hoàn tồn kho xuyên phân hệ TV2 → TV1:
     /// RBAC (chỉ Admin) → State Guard BR09 (cấm hủy 2 lần, ≤ 24 giờ) →
-    /// BeginTransaction → Update HoaDon=Cancelled → RestoreBatchStock (TV1) → DeductPoints KhachHang → Commit → Publish Event.
+    /// BeginTransaction → Update Invoice=Cancelled → RestoreBatchStock (TV1) → DeductPoints Customer → Commit → Publish Event.
     /// Lỗi ở bất kỳ bước nào đều Rollback sạch 100% và rethrow.
     /// </summary>
     public Invoice CancelInvoice(int invoiceId, string reason, DateTime? cancelTime = null)

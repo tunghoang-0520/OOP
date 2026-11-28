@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Services;
-using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Patterns;
 using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Contracts;
@@ -15,34 +14,13 @@ using Pharmacy.WinForms.Common;
 namespace Pharmacy.WinForms.Sales;
 
 /// <summary>
-/// Màn hình mở rộng đặc sắc (F2.4 — Khác biệt so với 5 hệ thống POS nhà thuốc phổ thông):
-/// - Tab 1 [User 40%]: Trợ lý An toàn Lâm sàng (BR07+ Dị ứng chéo nhóm dược lý, BR11 Trùng hoạt chất &amp; Tương tác Thuốc–Thuốc).
-/// - Tab 2 [Admin 60%]: Dự báo Nhập hàng Thông minh theo tốc độ tiêu thụ thực tế (AvgDailySales &amp; DaysOfSupply).
-/// - Tab 3 [Admin 60%]: Kịch bản Xả kho Cứu vốn Lô cận date ≤ 30 ngày áp dụng chiến lược BR12 (NEAR_EXPIRY_10).
+/// Màn hình Báo cáo Dự báo Nhập hàng &amp; Kịch bản Xả kho Cận date (BFD 5.4 — Admin &amp; WarehouseManager):
+/// - Tab 1: Dự báo Nhập hàng Thông minh theo tốc độ tiêu thụ thực tế (AvgDailySales &amp; DaysOfSupply).
+/// - Tab 2: Kịch bản Xả kho Cứu vốn Lô cận date ≤ 30 ngày áp dụng chiến lược BR12 (NEAR_EXPIRY_10).
+/// (Tư vấn An toàn Lâm sàng BR07+/BR11 được tích hợp trực tiếp tại PosCheckoutForm thuộc nhánh 4.2.)
 /// </summary>
 public sealed class ClinicalAdvisorAndForecastForm : Form
 {
-    private sealed record CustomerChoice(int? Id, string DisplayName, string? AllergyHistory);
-
-    private sealed record DrugCheckItem(
-        int DrugId,
-        string DrugCode,
-        string DrugName,
-        string ActiveIngredient,
-        bool IsPrescriptionOnly,
-        string DisplayLabel)
-    {
-        public override string ToString() => DisplayLabel;
-    }
-
-    private sealed record ClinicalWarningRow(
-        ClinicalWarningSeverity SeverityValue,
-        string SeverityLabel,
-        string Category,
-        string Title,
-        string Detail,
-        string Recommendation);
-
     private sealed record ForecastGridRow(
         ReorderPriority PriorityValue,
         string DrugCode,
@@ -71,30 +49,18 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
         decimal ProjectedRevenue,
         string Recommendation);
 
-    private readonly ClinicalSafetyAdvisor _clinicalAdvisor;
     private readonly SmartReorderForecastService _forecastService;
     private readonly InventoryReportService _inventoryReportService;
-    private readonly CustomerService _customerService;
-    private readonly IInventoryQueryService _inventoryQueryService;
     private readonly ReportExporterFactory _exporterFactory;
     private readonly ICurrentUserContext _userContext;
-    private readonly bool _canAccessAdminTabs;
+    private readonly bool _canAccessForecast;
 
     private SmartForecastSummary? _lastForecastSummary;
     private List<NearExpiryClearanceExportItem> _lastClearanceItems = [];
 
     private TabControl _tabControl = null!;
 
-    // Tab 1: Trợ lý An toàn Lâm sàng [User 40%]
-    private ComboBox _cboClinicalCustomer = null!;
-    private CheckedListBox _clbDrugs = null!;
-    private Button _btnAnalyzeClinical = null!;
-    private Button _btnDemoClinicalScenario = null!;
-    private Button _btnClearClinicalSelection = null!;
-    private Label _lblClinicalSummary = null!;
-    private DataGridView _dgvClinicalWarnings = null!;
-
-    // Tab 2: Dự báo Nhập hàng Thông minh [Admin 60%]
+    // Tab 1: Dự báo Nhập hàng Thông minh (DaysOfSupply)
     private DateTimePicker _dtpForecastFrom = null!;
     private DateTimePicker _dtpForecastTo = null!;
     private NumericUpDown _nudCoverDays = null!;
@@ -107,7 +73,7 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
     private Label _lblKpiSuggestedUnits = null!;
     private DataGridView _dgvForecast = null!;
 
-    // Tab 3: Kịch bản Xả kho Cứu vốn Cận date [Admin 60%]
+    // Tab 2: Kịch bản Xả kho Cứu vốn Cận date (BR12 -10%)
     private DateTimePicker _dtpClearanceRefDate = null!;
     private NumericUpDown _nudClearanceWarningDays = null!;
     private Button _btnRunClearance = null!;
@@ -120,35 +86,25 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
     private DataGridView _dgvNearExpiry = null!;
 
     public ClinicalAdvisorAndForecastForm(
-        ClinicalSafetyAdvisor clinicalAdvisor,
         SmartReorderForecastService forecastService,
         InventoryReportService inventoryReportService,
-        CustomerService customerService,
-        IInventoryQueryService inventoryQueryService,
         ReportExporterFactory exporterFactory,
         ICurrentUserContext userContext)
     {
-        ArgumentNullException.ThrowIfNull(clinicalAdvisor);
         ArgumentNullException.ThrowIfNull(forecastService);
         ArgumentNullException.ThrowIfNull(inventoryReportService);
-        ArgumentNullException.ThrowIfNull(customerService);
-        ArgumentNullException.ThrowIfNull(inventoryQueryService);
         ArgumentNullException.ThrowIfNull(exporterFactory);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _clinicalAdvisor = clinicalAdvisor;
         _forecastService = forecastService;
         _inventoryReportService = inventoryReportService;
-        _customerService = customerService;
-        _inventoryQueryService = inventoryQueryService;
         _exporterFactory = exporterFactory;
         _userContext = userContext;
-        _canAccessAdminTabs = RoleGuard.HasAnyRole(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        _canAccessForecast = RoleGuard.HasAnyRole(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
         InitializeLayout();
-        LoadClinicalReferenceData();
 
-        if (_canAccessAdminTabs)
+        if (_canAccessForecast)
         {
             RunReorderForecast();
             RunNearExpiryClearanceSimulation();
@@ -158,7 +114,20 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
     private void InitializeLayout()
     {
         UITheme.ApplyFormStyle(this);
-        Text = "Trợ lý An toàn Lâm sàng & Dự báo Thông minh (F2.4)";
+        Text = "Dự báo Nhập hàng & Kịch bản Xả kho Cận date (BFD 5.4)";
+
+        if (!_canAccessForecast)
+        {
+            Controls.Add(new Label
+            {
+                Text = "Chức năng 'Dự báo nhập hàng, xả kho' (BFD 5.4) chỉ dành cho vai trò Admin và Thủ kho (WarehouseManager).",
+                Font = UITheme.SectionFont,
+                ForeColor = UITheme.Danger,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter
+            });
+            return;
+        }
 
         _tabControl = new TabControl
         {
@@ -167,214 +136,29 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
         };
         UITheme.StyleTabControl(_tabControl);
 
-        var tabClinical = new TabPage("1. [User 40%] Tư vấn An toàn Lâm sàng (BR07+ / BR11)")
+        var tabForecast = new TabPage("1. Dự báo Nhập hàng Thông minh (DaysOfSupply)")
         {
             BackColor = UITheme.Background,
             Padding = new Padding(8)
         };
-        tabClinical.Controls.Add(BuildClinicalTabContent());
-        _tabControl.TabPages.Add(tabClinical);
+        tabForecast.Controls.Add(BuildForecastTabContent());
+        _tabControl.TabPages.Add(tabForecast);
 
-        if (_canAccessAdminTabs)
+        var tabClearance = new TabPage("2. Kịch bản Xả kho Cận date (BR12 -10%)")
         {
-            var tabForecast = new TabPage("2. [Admin 60%] Dự báo Nhập hàng Thông minh (DaysOfSupply)")
-            {
-                BackColor = UITheme.Background,
-                Padding = new Padding(8)
-            };
-            tabForecast.Controls.Add(BuildForecastTabContent());
-            _tabControl.TabPages.Add(tabForecast);
-
-            var tabClearance = new TabPage("3. [Admin 60%] Kịch bản Xả kho Cận date (BR12 -10%)")
-            {
-                BackColor = UITheme.Background,
-                Padding = new Padding(8)
-            };
-            tabClearance.Controls.Add(BuildClearanceTabContent());
-            _tabControl.TabPages.Add(tabClearance);
-        }
+            BackColor = UITheme.Background,
+            Padding = new Padding(8)
+        };
+        tabClearance.Controls.Add(BuildClearanceTabContent());
+        _tabControl.TabPages.Add(tabClearance);
 
         Controls.Add(_tabControl);
-    }
-
-    private Control BuildClinicalTabContent()
-    {
-        var container = new Panel { Dock = DockStyle.Fill };
-
-        // Top toolbar
-        var topCard = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 76,
-            Padding = new Padding(12, 10, 12, 10)
-        };
-        UITheme.StyleCardPanel(topCard);
-
-        var lblTitle = new Label
-        {
-            Text = "QUÉT DỊ ỨNG CHÉO NHÓM DƯỢC LÝ (BR07+), TRÙNG HOẠT CHẤT & TƯƠNG TÁC THUỐC–THUỐC (BR11)",
-            Font = UITheme.BoldFont,
-            ForeColor = UITheme.Primary,
-            Dock = DockStyle.Top,
-            Height = 20
-        };
-
-        var actionFlow = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Bottom,
-            Height = 36,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false
-        };
-
-        var lblCustomer = new Label
-        {
-            Text = "Khách hàng:",
-            AutoSize = true,
-            Margin = new Padding(0, 8, 6, 0),
-            Font = UITheme.DefaultFont
-        };
-
-        _cboClinicalCustomer = new ComboBox
-        {
-            Width = 225,
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = UITheme.DefaultFont,
-            Margin = new Padding(0, 4, 8, 0)
-        };
-
-        _btnAnalyzeClinical = new Button
-        {
-            Text = "Phân tích An toàn",
-            Width = 178,
-            Margin = new Padding(0, 0, 8, 0)
-        };
-        UITheme.StylePrimaryButton(_btnAnalyzeClinical);
-        _btnAnalyzeClinical.Click += (_, _) => RunClinicalAnalysis();
-
-        _btnDemoClinicalScenario = new Button
-        {
-            Text = "Kịch bản Demo",
-            Width = 152,
-            Margin = new Padding(0, 0, 8, 0)
-        };
-        UITheme.StyleSecondaryButton(_btnDemoClinicalScenario);
-        _btnDemoClinicalScenario.Click += (_, _) => LoadDemoClinicalScenario();
-
-        _btnClearClinicalSelection = new Button
-        {
-            Text = "Bỏ chọn hết",
-            Width = 112
-        };
-        UITheme.StyleSecondaryButton(_btnClearClinicalSelection);
-        _btnClearClinicalSelection.Click += (_, _) => ClearClinicalSelection();
-
-        actionFlow.Controls.AddRange(new Control[]
-        {
-            lblCustomer,
-            _cboClinicalCustomer,
-            _btnAnalyzeClinical,
-            _btnDemoClinicalScenario,
-            _btnClearClinicalSelection
-        });
-
-        topCard.Controls.Add(actionFlow);
-        topCard.Controls.Add(lblTitle);
-
-        // Main SplitContainer
-        var split = new SplitContainer
-        {
-            Width = 920,
-            Height = 520,
-            Dock = DockStyle.Fill,
-            Orientation = Orientation.Vertical,
-            Panel1MinSize = 240,
-            Panel2MinSize = 360,
-            SplitterDistance = 280,
-            FixedPanel = FixedPanel.Panel1,
-            Padding = new Padding(0, 8, 0, 0)
-        };
-
-        // Left: Drug Checklist
-        var leftCard = new Panel
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(10)
-        };
-        UITheme.StyleCardPanel(leftCard);
-
-        var lblDrugsHeader = new Label
-        {
-            Text = "CHỌN CÁC THUỐC TRONG ĐƠN / GIỎ HÀNG",
-            Font = UITheme.BoldFont,
-            ForeColor = UITheme.Primary,
-            Dock = DockStyle.Top,
-            Height = 26
-        };
-
-        _clbDrugs = new CheckedListBox
-        {
-            Dock = DockStyle.Fill,
-            CheckOnClick = true,
-            Font = UITheme.DefaultFont,
-            BorderStyle = BorderStyle.FixedSingle
-        };
-
-        leftCard.Controls.Add(_clbDrugs);
-        leftCard.Controls.Add(lblDrugsHeader);
-        split.Panel1.Controls.Add(leftCard);
-
-        // Right: Clinical Warnings Grid
-        var rightCard = new Panel
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(10)
-        };
-        UITheme.StyleCardPanel(rightCard);
-
-        _lblClinicalSummary = new Label
-        {
-            Text = "Chọn khách hàng và tích chọn các thuốc bên trái rồi nhấn 'Phân tích An toàn Lâm sàng'.",
-            Font = UITheme.BoldFont,
-            ForeColor = UITheme.Primary,
-            BackColor = UITheme.SurfaceLow,
-            Dock = DockStyle.Top,
-            Height = 36,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(10, 0, 10, 0)
-        };
-
-        _dgvClinicalWarnings = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            AutoGenerateColumns = false
-        };
-        UITheme.StyleDataGridView(_dgvClinicalWarnings);
-        _dgvClinicalWarnings.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-        _dgvClinicalWarnings.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
-
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.SeverityLabel), HeaderText = "Mức độ", FillWeight = 75 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Category), HeaderText = "Phân loại", FillWeight = 115 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Title), HeaderText = "Cảnh báo lâm sàng", FillWeight = 155 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Detail), HeaderText = "Phân tích chi tiết", FillWeight = 210 });
-        _dgvClinicalWarnings.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ClinicalWarningRow.Recommendation), HeaderText = "Khuyến nghị Dược sĩ", FillWeight = 195 });
-        UITheme.EnableStatusBadgeColumn(_dgvClinicalWarnings, nameof(ClinicalWarningRow.SeverityLabel));
-        _dgvClinicalWarnings.RowPrePaint += OnClinicalWarningRowPrePaint;
-
-        rightCard.Controls.Add(_dgvClinicalWarnings);
-        rightCard.Controls.Add(_lblClinicalSummary);
-        split.Panel2.Controls.Add(rightCard);
-
-        container.Controls.Add(split);
-        container.Controls.Add(topCard);
-        return container;
     }
 
     private Control BuildForecastTabContent()
     {
         var container = new Panel { Dock = DockStyle.Fill };
 
-        // Filter bar
         var filterCard = new Panel
         {
             Dock = DockStyle.Top,
@@ -458,14 +242,12 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
 
         filterCard.Controls.Add(flow);
 
-        // KPI Row
         var kpiRow = CreateKpiTable(4);
         kpiRow.Controls.Add(CreateKpiCard("KHẨN CẤP (URGENT)", UITheme.Danger, out _lblKpiUrgent), 0, 0);
         kpiRow.Controls.Add(CreateKpiCard("CẦN NHẬP SỚM (< MỤC TIÊU)", UITheme.Warning, out _lblKpiSoon), 1, 0);
         kpiRow.Controls.Add(CreateKpiCard("TỒN KHO ỔN ĐỊNH", UITheme.Success, out _lblKpiStable), 2, 0);
         kpiRow.Controls.Add(CreateKpiCard("TỔNG SL ĐỀ XUẤT NHẬP", UITheme.Primary, out _lblKpiSuggestedUnits), 3, 0);
 
-        // Grid
         var gridCard = new Panel
         {
             Dock = DockStyle.Fill,
@@ -665,150 +447,6 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
         return container;
     }
 
-    private void LoadClinicalReferenceData()
-    {
-        try
-        {
-            IReadOnlyList<Customer> customers = _customerService.Search(isActive: true);
-            var customerChoices = new List<CustomerChoice>
-            {
-                new(null, "-- Khách lẻ (Không tra cứu tiền sử dị ứng) --", null)
-            };
-
-            foreach (Customer customer in customers)
-            {
-                string allergyTag = string.IsNullOrWhiteSpace(customer.AllergyHistory)
-                    ? string.Empty
-                    : $" [Dị ứng: {customer.AllergyHistory}]";
-                customerChoices.Add(new CustomerChoice(customer.Id, $"{customer.CustomerCode} — {customer.FullName}{allergyTag}", customer.AllergyHistory));
-            }
-
-            _cboClinicalCustomer.DisplayMember = nameof(CustomerChoice.DisplayName);
-            _cboClinicalCustomer.ValueMember = nameof(CustomerChoice.Id);
-            _cboClinicalCustomer.DataSource = customerChoices;
-
-            IReadOnlyList<DrugSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
-            _clbDrugs.Items.Clear();
-            foreach (DrugSummaryDto d in drugs.OrderBy(x => x.DrugCode, StringComparer.OrdinalIgnoreCase))
-            {
-                string rxBadge = d.IsPrescriptionOnly ? "[Rx]" : "[OTC]";
-                _clbDrugs.Items.Add(new DrugCheckItem(
-                    DrugId: d.DrugId,
-                    DrugCode: d.DrugCode,
-                    DrugName: d.DrugName,
-                    ActiveIngredient: d.ActiveIngredient,
-                    IsPrescriptionOnly: d.IsPrescriptionOnly,
-                    DisplayLabel: $"{d.DrugCode} {rxBadge} {d.DrugName} ({d.ActiveIngredient})"));
-            }
-        }
-        catch (PharmacyDomainException ex)
-        {
-            MessageBox.Show(ex.Message, "Lỗi tải danh mục lâm sàng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-    }
-
-    private void LoadDemoClinicalScenario()
-    {
-        // Chọn khách hàng có tiền sử dị ứng Penicillin (KH003) nếu có
-        for (int i = 0; i < _cboClinicalCustomer.Items.Count; i++)
-        {
-            if (_cboClinicalCustomer.Items[i] is CustomerChoice c
-                && !string.IsNullOrWhiteSpace(c.AllergyHistory)
-                && c.AllergyHistory.Contains("Penicillin", StringComparison.OrdinalIgnoreCase))
-            {
-                _cboClinicalCustomer.SelectedIndex = i;
-                break;
-            }
-        }
-
-        // Tích chọn TH001 (Paracetamol) + TH002 (Paracetamol) + TH004 (Amoxicillin) + TH010 (Diosmectite)
-        HashSet<string> demoCodes = new(StringComparer.OrdinalIgnoreCase) { "TH001", "TH002", "TH004", "TH010" };
-        for (int i = 0; i < _clbDrugs.Items.Count; i++)
-        {
-            bool shouldCheck = _clbDrugs.Items[i] is DrugCheckItem item && demoCodes.Contains(item.DrugCode);
-            _clbDrugs.SetItemChecked(i, shouldCheck);
-        }
-
-        RunClinicalAnalysis();
-    }
-
-    private void ClearClinicalSelection()
-    {
-        for (int i = 0; i < _clbDrugs.Items.Count; i++)
-        {
-            _clbDrugs.SetItemChecked(i, false);
-        }
-
-        if (_cboClinicalCustomer.Items.Count > 0)
-        {
-            _cboClinicalCustomer.SelectedIndex = 0;
-        }
-
-        _dgvClinicalWarnings.DataSource = new BindingList<ClinicalWarningRow>();
-        _lblClinicalSummary.Text = "Đã xóa lựa chọn. Chọn thuốc và nhấn 'Phân tích An toàn Lâm sàng'.";
-        _lblClinicalSummary.BackColor = UITheme.SurfaceLow;
-        _lblClinicalSummary.ForeColor = UITheme.Primary;
-    }
-
-    private void RunClinicalAnalysis()
-    {
-        var selectedIds = new List<int>();
-        foreach (object? item in _clbDrugs.CheckedItems)
-        {
-            if (item is DrugCheckItem drug)
-            {
-                selectedIds.Add(drug.DrugId);
-            }
-        }
-
-        if (selectedIds.Count == 0)
-        {
-            MessageBox.Show("Vui lòng tích chọn ít nhất 01 thuốc bên trái để phân tích.", "Thiếu thuốc cần kiểm tra", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-
-        int? customerId = (_cboClinicalCustomer.SelectedItem as CustomerChoice)?.Id;
-
-        try
-        {
-            ClinicalSafetyReport report = _clinicalAdvisor.EvaluateCart(selectedIds, customerId);
-            var rows = report.Warnings.Select(w => new ClinicalWarningRow(
-                SeverityValue: w.Severity,
-                SeverityLabel: FormatSeverity(w.Severity),
-                Category: w.Category,
-                Title: w.Title,
-                Detail: w.Detail,
-                Recommendation: w.Recommendation)).ToList();
-
-            _dgvClinicalWarnings.DataSource = new BindingList<ClinicalWarningRow>(rows);
-            _dgvClinicalWarnings.ClearSelection();
-
-            if (report.HasCritical)
-            {
-                int criticalCount = report.Warnings.Count(w => w.Severity == ClinicalWarningSeverity.Critical);
-                _lblClinicalSummary.Text = $"PHÁT HIỆN {criticalCount} CẢNH BÁO NGHIÊM TRỌNG (Tổng {report.Warnings.Count} lưu ý) — YÊU CẦU DƯỢC SĨ CAN THIỆP NGAY!";
-                _lblClinicalSummary.BackColor = UITheme.DangerSoft;
-                _lblClinicalSummary.ForeColor = UITheme.Danger;
-            }
-            else if (report.HasWarnings)
-            {
-                _lblClinicalSummary.Text = $"Phát hiện {report.Warnings.Count} cảnh báo / lưu ý lâm sàng cần tư vấn cho bệnh nhân.";
-                _lblClinicalSummary.BackColor = UITheme.WarningSoft;
-                _lblClinicalSummary.ForeColor = UITheme.WarningText;
-            }
-            else
-            {
-                _lblClinicalSummary.Text = $"AN TOÀN: Không phát hiện xung đột dị ứng (BR07+), trùng hoạt chất hay tương tác thuốc (BR11) trên {selectedIds.Count} thuốc đã chọn.";
-                _lblClinicalSummary.BackColor = UITheme.SuccessSoft;
-                _lblClinicalSummary.ForeColor = UITheme.Success;
-            }
-        }
-        catch (PharmacyDomainException ex)
-        {
-            MessageBox.Show(ex.Message, "Cảnh báo nghiệp vụ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-    }
-
     private void RunReorderForecast()
     {
         try
@@ -1003,36 +641,6 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
         }
     }
 
-    private void OnClinicalWarningRowPrePaint(object? sender, DataGridViewRowPrePaintEventArgs e)
-    {
-        if (e.RowIndex < 0 || e.RowIndex >= _dgvClinicalWarnings.Rows.Count)
-        {
-            return;
-        }
-
-        if (_dgvClinicalWarnings.Rows[e.RowIndex].DataBoundItem is not ClinicalWarningRow row)
-        {
-            return;
-        }
-
-        DataGridViewCellStyle style = _dgvClinicalWarnings.Rows[e.RowIndex].DefaultCellStyle;
-        switch (row.SeverityValue)
-        {
-            case ClinicalWarningSeverity.Critical:
-                style.BackColor = UITheme.DangerRowBackground;
-                style.ForeColor = UITheme.DangerText;
-                break;
-            case ClinicalWarningSeverity.Warning:
-                style.BackColor = UITheme.LowStockRowBackground;
-                style.ForeColor = UITheme.WarningText;
-                break;
-            default:
-                style.BackColor = UITheme.SurfaceLow;
-                style.ForeColor = UITheme.PrimaryDark;
-                break;
-        }
-    }
-
     private void OnForecastRowPrePaint(object? sender, DataGridViewRowPrePaintEventArgs e)
     {
         if (e.RowIndex < 0 || e.RowIndex >= _dgvForecast.Rows.Count)
@@ -1120,16 +728,6 @@ public sealed class ClinicalAdvisorAndForecastForm : Form
         card.Controls.Add(valueLabel);
         card.Controls.Add(lblTitle);
         return card;
-    }
-
-    private static string FormatSeverity(ClinicalWarningSeverity severity)
-    {
-        return severity switch
-        {
-            ClinicalWarningSeverity.Critical => "NGHIÊM TRỌNG",
-            ClinicalWarningSeverity.Warning => "CẢNH BÁO",
-            _ => "THÔNG TIN"
-        };
     }
 
     private static string FormatPriority(ReorderPriority priority)

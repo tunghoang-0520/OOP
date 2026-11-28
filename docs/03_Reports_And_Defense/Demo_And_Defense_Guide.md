@@ -10,27 +10,27 @@
 ### 1.1. Phần TV1 (`0:00 – 2:00` — Phân hệ Kho thuốc, Lô FEFO, Nhập hàng & Xuất hủy)
 | Thời lượng | Thao tác trực tiếp trên ứng dụng / IDE | Trọng tâm thuyết minh |
 | :---: | :--- | :--- |
-| `0:00 – 0:25` | Đăng nhập `kho01` / `Kho@123` tại `LoginForm` → vào `MainShellForm`, chỉ menu phân quyền RBAC & chuông cảnh báo góc phải (`3` thuốc dưới định mức từ Seed Data). | *"Toàn hệ thống dùng chung 1 Shell, phân quyền RBAC đồng bộ UI + Service, nhận cảnh báo kho tức thì qua Observer."* |
+| `0:00 – 0:25` | Đăng nhập `kho01` / `Kho@123` tại `LoginForm` → vào `MainShellForm`, chỉ menu phân quyền RBAC, nút **Đổi mật khẩu** / **Đăng xuất** & chuông cảnh báo góc phải (`3` thuốc dưới định mức từ Seed Data). | *"Toàn hệ thống dùng chung 1 Shell, phân quyền RBAC đồng bộ UI + Service, đổi mật khẩu/đăng xuất qua `AuthUserService`, nhận cảnh báo kho tức thì qua Observer."* |
 | `0:25 – 1:00` | Mở `ImportReceiptForm` **[M-D #1]**, nhập thử `HSD <= NgayNhap + 30 ngày` xem Validation 2 lớp (`ErrorProvider` + `BR01`), sửa hợp lệ và bấm **Duyệt nhập kho**. | *"Duyệt nhập chạy trong 1 `SqlUnitOfWork` ACID: đổi trạng thái `Completed`, sinh lô `DrugBatch` mới và tăng công nợ NCC."* |
-| `1:00 – 1:30` | Mở `StockDisposalForm` **[M-D #2]** bằng `kho01` → nút **Duyệt xuất hủy (Admin)** bị khóa (`BR04`); chứng minh qua `IT09` nếu vượt UI vẫn bị `RoleGuard` chặn. | *"Nghiệp vụ xuất hủy bắt buộc Admin phê duyệt ở tầng Service (`BR04`)."* |
-| `1:30 – 2:00` | Mở `InventoryExpiryReportForm`, lọc `BC01` mốc `01/12/2026` (30/60/90 ngày), xem `BC02` (`51,593,000 VNĐ`), xuất `.xlsx` & `.pdf` kiểm tra font tiếng Việt sạch dấu. | *"Báo cáo dùng Factory Method (`ReportExporterFactory`) xuất Excel/PDF nhúng font Arial Unicode, khớp 100% bảng tính tay."* |
+| `1:00 – 1:30` | Mở `StockDisposalForm` **[M-D #2]** bằng `kho01`: kiểm kê chênh lệch tồn trên Tab 1 (**Kiểm kê Tồn kho theo Lô**), bấm **Chuyển sang Phiếu Xuất hủy →** sang Tab 2 → nút **Duyệt xuất hủy (Admin)** bị khóa (`BR04`); chứng minh qua `IT09` nếu vượt UI vẫn bị `RoleGuard` chặn. | *"Nghiệp vụ 3.3 đầy đủ 2 bước Kiểm kê chênh lệch → Lập biên bản xuất hủy, bắt buộc Admin phê duyệt ở tầng Service (`BR04`)."* |
+| `1:30 – 2:00` | Mở `InventoryExpiryReportForm`, lọc `BC01` mốc `01/12/2026` (30/60/90 ngày), xem `BC02` (`51,593,000 VNĐ`, đã thanh toán `19,000,000 VNĐ`), xuất `.xlsx` & `.pdf` kiểm tra font tiếng Việt sạch dấu. | *"Báo cáo dùng Factory Method (`ReportExporterFactory`) xuất Excel/PDF nhúng font Arial Unicode, khớp 100% bảng tính tay."* |
 
-### 1.2. Phần TV2 (`2:00 – 4:00` — Đơn Rx, POS FEFO, An toàn Lâm sàng, Hủy HĐ & BC Tổng hợp)
+### 1.2. Phần TV2 (`2:00 – 4:00` — Đơn Rx, POS FEFO, Đổi trả, Đối soát LSP & BC Tổng hợp)
 | Thời lượng | Thao tác trực tiếp trên ứng dụng / IDE | Trọng tâm thuyết minh |
 | :---: | :--- | :--- |
-| `2:00 – 2:35` | Đăng nhập `banhang01` / `BanHang@123`, mở `PrescriptionForm` **[M-D #3]** kiểm tra đơn Rx còn hạn 5 ngày (`BR06`), rồi chuyển sang `PosCheckoutForm` **[M-D #4]**. | *"Thuốc Rx bắt buộc gắn đơn còn hiệu lực ≤ 5 ngày và không vượt `SoLuongKe`."* |
-| `2:35 – 3:15` | Chọn `KH003` (dị ứng `Penicillin`) thử thêm `Amoxicillin` (`BR07+` dị ứng chéo) & thêm 2 thuốc chứa `Paracetamol` (`BR11`) → xem cảnh báo lâm sàng; sau đó bán đơn hợp lệ với `MemberTier` / `NEAR_EXPIRY_10` (`BR12`). | *"GoF `PharmacyCheckoutFacade` điều phối trừ kho FEFO sang `IInventoryService` (TV1) và lưu hóa đơn trong cùng 1 ACID Transaction."* |
-| `3:15 – 3:40` | Mở `RevenueProfitReportForm` (bằng `admin` / `Admin@123`), xem `BC03–BC05` (`DoanhThuThuc = 20,049,720 VNĐ`, `LoiNhuanGop = 4,192,720 VNĐ`) & Tab Dự báo nhập `DaysOfSupply` trên `ClinicalAdvisorAndForecastForm`. | *"`BC05` nối thật dữ liệu Nhập/Hủy TV1 với Bán hàng TV2 theo giá vốn từng lô FEFO."* |
-| `3:40 – 4:00` | Chạy `dotnet test PharmacyManagement.sln --configuration Release` hiển thị **45/45 PASS** (`35` Unit Headless + `10` Integration SQL Server). | *"Bộ test kiểm chứng độc lập bằng Mock chéo, Rollback tiêm lỗi và diệt đột biến."* |
+| `2:00 – 2:35` | Đăng nhập `banhang01` / `BanHang@123`, mở `PrescriptionForm` **[M-D #3]** kiểm tra/sửa đơn Rx `Pending` còn hạn 5 ngày (`BR06`), rồi chuyển sang `PosCheckoutForm` **[M-D #4]**. | *"Thuốc Rx bắt buộc gắn đơn còn hiệu lực ≤ 5 ngày và không vượt `PrescribedQuantity`; chỉ cho sửa đơn đang `Pending`."* |
+| `2:35 – 3:15` | Chọn `KH003` (dị ứng `Penicillin`) thử thêm `Amoxicillin` (`BR07+` dị ứng chéo) & thêm 2 thuốc chứa `Paracetamol` (`BR11`) → xem cảnh báo lâm sàng trực tiếp tại POS; bán đơn hợp lệ với `MemberTier` / CTKM (`BR14`) / `NEAR_EXPIRY_10` (`BR12`), sau đó minh họa `ReturnExchangeForm` **[M-D #5]** đổi trả hoàn kho & chuyển nhanh sang POS đổi thuốc (`BR15`). | *"GoF `PharmacyCheckoutFacade` điều phối trừ kho FEFO sang `IInventoryService` (TV1); đổi trả hoàn kho và hủy đổi trả hoàn ngược lô trong cùng 1 ACID Transaction."* |
+| `3:15 – 3:40` | Mở `RevenueProfitReportForm` (bằng `admin` / `Admin@123`), xem `BC03–BC05` (`NetRevenue = 20,004,720 VNĐ`, `GrossProfit = 4,147,720 VNĐ`), bấm **Đối soát Sổ chứng từ (LSP)** chạy `DocumentAuditEngine` trên 6 loại chứng từ thực, và mở **Dự báo nhập hàng, xả kho** (`5.4` — 2 tab `DaysOfSupply` & `BR12`). | *"`BC05` nối thật Nhập/Hủy TV1 với Bán hàng/Đổi trả TV2; `DocumentAuditEngine` chạy đa hình 0 cast ngay trên UI Admin."* |
+| `3:40 – 4:00` | Chạy `dotnet test PharmacyManagement.sln --configuration Release` hiển thị **64/64 PASS** (`49` Unit Headless + `15` Integration SQL Server). | *"Bộ test kiểm chứng độc lập bằng Mock chéo, Rollback tiêm lỗi và diệt đột biến."* |
 
 ---
 
 ## 2. CẨM NANG TRẢ LỜI 6/6 NHÓM LIVE PROBES (`Grading_Guide.pdf` — PHẦN V)
 
 ### Probe 1: Phân tích & Ánh xạ ngược (`Δ` Biểu mẫu ↔ `BFD.pdf` ↔ Code)
-- **TV1 — Grid nhập/hủy**: Cột `SoLo`, `NSX`, `HSD`, `DonGiaNhap` trên `ImportReceiptForm` ↔ `BM01` ↔ nhánh `3.1 Quản lý nhập kho` (`BFD.pdf`) ↔ `ImportReceiptItem` & `DrugBatch`.
-- **TV2 — Grid hóa đơn**: Cột `DonGiaBanLichSu`, `DonGiaVonLichSu`, `LoThuocId` trên `PosCheckoutForm` ↔ `BM04` ↔ nhánh `4.2 Lập hóa đơn và thanh toán` (`BFD.pdf`) ↔ `InvoiceItem`. Tại sao không lấy `Drug.GiaBanNiemYet` trực tiếp? Vì giá niêm yết và giá nhập thay đổi theo thời gian; lưu snapshot giúp bảo toàn số liệu hóa đơn cũ và `BC05` (`BR08`).
-- **Tình huống `Δ`**: Đổi `1–n` sang `n–n` (ví dụ 1 hóa đơn trả nhiều phương thức thanh toán) → tách `PhuongThucThanhToan` thành bảng `HoaDonThanhToan(HoaDonId, PhuongThuc, SoTien)` có `SUM(SoTien) == TongThanhToan`.
+- **TV1 — Grid nhập/hủy**: Cột `BatchNumber`, `ManufactureDate`, `ExpiryDate`, `UnitImportPrice` trên `ImportReceiptForm` ↔ `BM01` ↔ nhánh `3.1 Quản lý nhập kho` (`BFD.pdf`) ↔ `ImportReceiptItem` & `DrugBatch`.
+- **TV2 — Grid hóa đơn**: Cột `HistoricalUnitPrice`, `HistoricalCostPrice`, `DrugBatchId` trên `PosCheckoutForm` ↔ `BM04` ↔ nhánh `4.2 Lập hóa đơn và thanh toán` (`BFD.pdf`) ↔ `InvoiceItem`. Tại sao không lấy `Drug.ListPrice` trực tiếp? Vì giá niêm yết và giá nhập thay đổi theo thời gian; lưu snapshot giúp bảo toàn số liệu hóa đơn cũ và `BC05` (`BR08`).
+- **Tình huống `Δ`**: Đổi `1–n` sang `n–n` (ví dụ 1 hóa đơn trả nhiều phương thức thanh toán) → tách `PaymentMethod` thành bảng `InvoicePayment(InvoiceId, PaymentMethod, Amount)` có `SUM(Amount) == TotalAmount`.
 
 ### Probe 2: Thiết kế UML, Breakpoint Call Stack & State Guard
 - **Đặt Breakpoint xuyên phân hệ (`TV2 → TV1`)**:
@@ -40,7 +40,7 @@
 - **Kích hoạt State Guard sống**: Thử duyệt lại `ImportReceipt` đã `Completed` (`TV1`) hoặc hủy lại `Invoice` đã `Cancelled` (`TV2`) → Domain ném `InvalidStateTransitionException` trước khi chạm SQL.
 
 ### Probe 3: OOP, SOLID, DIP & Đóng gói Bất biến (`Δ`)
-- **Phá bất biến**: Nếu đổi `DrugBatch.SoLuongTon` (`TV1`) hoặc `Invoice.ChiTiet` (`TV2`) thành `public set` / `List<T>`, code ngoài có thể gán `SoLuongTon = -5` hoặc `hoaDon.ChiTiet.Add(...)` vượt qua `BR01`/`BR03`/`BR08`. Nhờ `private set` + `IReadOnlyList<T>` + validate tại Constructor/Method, mọi bất biến luôn được bảo toàn.
+- **Phá bất biến**: Nếu đổi `DrugBatch.QuantityOnHand` (`TV1`) hoặc `Invoice.Items` (`TV2`) thành `public set` / `List<T>`, code ngoài có thể gán `QuantityOnHand = -5` hoặc `invoice.Items.Add(...)` vượt qua `BR01`/`BR03`/`BR08`. Nhờ `private set` + `IReadOnlyList<T>` + validate tại Constructor/Method, mọi bất biến luôn được bảo toàn.
 - **Đổi SQL Server → SQLite/InMemory hoặc WinForms → Console**: **0 dòng sửa** trong `Pharmacy.Shared`, `Pharmacy.Inventory` và `Pharmacy.Sales` (kiểm `using`: không có `SqlClient` hay `WinForms`). Chỉ viết implementation mới trong `Pharmacy.Infrastructure` (hoặc Console app mới) và đổi đăng ký tại [`CompositionRoot.cs`](../../src/Pharmacy.WinForms/CompositionRoot.cs).
 - **Xóa cha xuyên phân hệ**: Toàn bộ FK dùng `ON DELETE NO ACTION`, nghiệp vụ dùng khóa mềm `IsActive = 0`.
 
@@ -56,14 +56,14 @@
   2. Thêm đúng **1 dòng** `new HolidayDiscountStrategy()` vào `DiscountStrategyResolver` trong [`CompositionRoot.cs`](../../src/Pharmacy.WinForms/CompositionRoot.cs#L95-L101).
   3. Build & mở `PosCheckoutForm` → ComboBox chiến lược tự nạp `HOLIDAY_15` và `SalesService.PreviewDiscount` tính đúng ngay lập tức.
 
-### Probe 5: Live Fault-Injection & Debugger (`45/45 PASS`)
-- Chạy `dotnet test PharmacyManagement.sln --configuration Release` xác nhận **45/45 PASS** (`35` Unit Headless + `10` Integration).
+### Probe 5: Live Fault-Injection & Debugger (`64/64 PASS`)
+- Chạy `dotnet test PharmacyManagement.sln --configuration Release` xác nhận **64/64 PASS** (`49` Unit Headless + `15` Integration).
 - Tiêm lỗi thử nghiệm (tham chiếu biên bản [`Mutation_Check_Log.md`](../02_Data_And_Testing/Mutation_Check_Log.md)):
   - **TV1**: Đổi `>=` thành `>` tại `FefoAllocator.cs#L38` → `UT05` FAIL đỏ; bỏ `_uow.Rollback()` ở `ProcurementService.cs#L149` → `IT05` FAIL; bỏ `RoleGuard` ở `StockDisposalService.cs#L106` → `IT09` FAIL.
-  - **TV2**: Đổi `> 5` thành `>= 5` ở `Prescription.IsValidForDispensing` → `UT15` FAIL; bỏ `_uow.Rollback()` ở `PharmacyCheckoutFacade.cs#L296` → `UT20`/`IT04`/`IT06` FAIL; bỏ `RoleGuard(Admin)` ở `SalesService.cs#L155` → `IT10` FAIL.
+  - **TV2**: Đổi `> 5` thành `>= 5` ở `Prescription.IsValidForDispensing` → `UT15` FAIL; bỏ `_uow.Rollback()` ở `PharmacyCheckoutFacade.cs#L296` → `UT20`/`IT04`/`IT06` FAIL; bỏ `RoleGuard(Admin)` ở `SalesService.cs#L155` → `IT10` FAIL; bỏ `DeductSpecificBatchStock` ở `ReturnExchangeService.CancelReturn` → `UT33`/`IT13`/`IT15` FAIL.
 
 ### Probe 6: Phản biện Đánh đổi (`W`) & Câu hỏi Chéo TV1 ↔ TV2
-- **Đánh đổi 3-Layer + DTO**: Tốn thêm công viết DTO/Interface/Mapper so với viết SQL thẳng trong Form, đổi lại chạy được **35 Unit Tests Headless không cần SQL Server**, tránh nhân bản quy tắc khi đổi UI và bảo đảm 0 SQL Injection.
+- **Đánh đổi 3-Layer + DTO**: Tốn thêm công viết DTO/Interface/Mapper so với viết SQL thẳng trong Form, đổi lại chạy được **49 Unit Tests Headless không cần SQL Server**, tránh nhân bản quy tắc khi đổi UI và bảo đảm 0 SQL Injection.
 - **Nhược điểm GoF Pattern đang dùng**:
   - *Observer* (`IPharmacyEventBus`): Luồng chạy ẩn khó "Go To Definition" tĩnh; có nguy cơ rò rỉ bộ nhớ nếu UI đăng ký mà quên `Detach()`/`Unsubscribe()` trong `OnFormClosing` (cả `MainShellForm` và `PosCheckoutForm` đều đã xử lý sạch).
   - *Factory Method / Strategy*: Tăng số lượng lớp nhỏ; nếu chỉ có 1 định dạng hoặc 1 công thức không đổi thì sẽ là over-engineering.

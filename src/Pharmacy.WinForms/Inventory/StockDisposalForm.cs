@@ -48,9 +48,47 @@ public sealed class StockDisposalForm : Form
         decimal HistoricalCostPrice,
         decimal LossAmount);
 
+    private sealed class StockCountGridRow
+    {
+        public int BatchId { get; init; }
+        public string DrugCode { get; init; } = string.Empty;
+        public string DrugName { get; init; } = string.Empty;
+        public string BatchNumber { get; init; } = string.Empty;
+        public DateTime ExpiryDate { get; init; }
+        public int BookQuantity { get; init; }
+        public int ActualQuantity { get; set; }
+        public decimal HistoricalCostPrice { get; init; }
+        public bool IsExpired { get; set; }
+        public int VarianceQuantity => ActualQuantity - BookQuantity;
+        public int SuggestedDisposalQuantity => IsExpired
+            ? BookQuantity
+            : (VarianceQuantity < 0 ? -VarianceQuantity : 0);
+        public decimal ShortageLossValue => SuggestedDisposalQuantity * HistoricalCostPrice;
+        public string StatusLabel => IsExpired
+            ? "Hết hạn (cần hủy)"
+            : VarianceQuantity < 0
+                ? "Thiếu hụt / hỏng"
+                : VarianceQuantity > 0
+                    ? "Thừa kiểm kê"
+                    : "Khớp sổ sách";
+        public string Note { get; set; } = string.Empty;
+    }
+
     private readonly StockDisposalService _disposalService;
     private readonly ICurrentUserContext _userContext;
     private readonly ErrorProvider _errorProvider;
+
+    private TabControl _tabControl = null!;
+
+    // Tab 1: Kiểm kê tồn kho theo lô (BFD 3.3)
+    private DateTimePicker _dtpCountRefDate = null!;
+    private CheckBox _chkOnlyVarianceOrExpired = null!;
+    private Button _btnReloadStockCount = null!;
+    private Button _btnEvaluateStockCount = null!;
+    private Button _btnTransferToDisposal = null!;
+    private Label _lblStockCountSummary = null!;
+    private DataGridView _dgvStockCount = null!;
+    private readonly List<StockCountGridRow> _stockCountRows = [];
 
     private DateTimePicker _dtpFilterFrom = null!;
     private DateTimePicker _dtpFilterTo = null!;
@@ -100,6 +138,7 @@ public sealed class StockDisposalForm : Form
 
         InitializeLayout();
         LoadDisposableBatches();
+        LoadStockCountSheet();
         StartNewDocument();
         LoadDisposalGrid();
     }
@@ -107,8 +146,28 @@ public sealed class StockDisposalForm : Form
     private void InitializeLayout()
     {
         UITheme.ApplyFormStyle(this);
-        Text = "Kiểm kê & Xuất hủy lô thuốc (UC03 — BR04)";
+        Text = "Kiểm kê & Xuất hủy lô thuốc (UC03 — BFD 3.3, BR04)";
         MinimumSize = new Size(1120, 680);
+
+        _tabControl = new TabControl
+        {
+            Dock = DockStyle.Fill,
+            Font = UITheme.BoldFont
+        };
+        UITheme.StyleTabControl(_tabControl);
+
+        var tabStockCount = new TabPage("1. Kiểm kê Tồn kho theo Lô (Đối chiếu thực tế)")
+        {
+            BackColor = UITheme.Background,
+            Padding = new Padding(8)
+        };
+        tabStockCount.Controls.Add(BuildStockCountTabContent());
+
+        var tabDisposal = new TabPage("2. Biên bản Xuất hủy thuốc (BR04 — Admin duyệt)")
+        {
+            BackColor = UITheme.Background,
+            Padding = new Padding(8)
+        };
 
         Panel filterCard = BuildFilterPanel();
         Panel contentPanel = new() { Dock = DockStyle.Fill, Padding = new Padding(0, 10, 0, 0) };
@@ -121,8 +180,368 @@ public sealed class StockDisposalForm : Form
         contentPanel.Controls.Add(spacer);
         contentPanel.Controls.Add(masterCard);
 
-        Controls.Add(contentPanel);
-        Controls.Add(filterCard);
+        tabDisposal.Controls.Add(contentPanel);
+        tabDisposal.Controls.Add(filterCard);
+
+        _tabControl.TabPages.Add(tabStockCount);
+        _tabControl.TabPages.Add(tabDisposal);
+        Controls.Add(_tabControl);
+    }
+
+    private Panel BuildStockCountTabContent()
+    {
+        var container = new Panel { Dock = DockStyle.Fill, BackColor = UITheme.Background };
+
+        var toolbar = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 62,
+            Padding = new Padding(10),
+            BackColor = UITheme.SurfaceLow
+        };
+        UITheme.StyleSoftPanel(toolbar);
+
+        var flow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false
+        };
+
+        _dtpCountRefDate = CreateDatePicker(DateTime.Today, 112);
+        _dtpCountRefDate.ValueChanged += (_, _) => RecalculateStockCountSummary();
+
+        _chkOnlyVarianceOrExpired = new CheckBox
+        {
+            Text = "Chỉ hiện lô lệch / hết hạn",
+            AutoSize = true,
+            Margin = new Padding(8, 7, 8, 0)
+        };
+        _chkOnlyVarianceOrExpired.CheckedChanged += (_, _) => BindStockCountGrid();
+
+        _btnReloadStockCount = new Button { Text = "Nạp tồn sổ sách", Width = 126 };
+        UITheme.StyleSecondaryButton(_btnReloadStockCount);
+        _btnReloadStockCount.Click += (_, _) => LoadStockCountSheet();
+
+        _btnEvaluateStockCount = new Button { Text = "Đánh giá chênh lệch", Width = 148 };
+        UITheme.StyleSecondaryButton(_btnEvaluateStockCount);
+        _btnEvaluateStockCount.Click += (_, _) => RecalculateStockCountSummary(showDialog: true);
+
+        _btnTransferToDisposal = new Button { Text = "Chuyển sang Phiếu Xuất hủy →", Width = 216 };
+        UITheme.StylePrimaryButton(_btnTransferToDisposal);
+        _btnTransferToDisposal.Click += (_, _) => TransferDiscrepanciesToDisposalDraft();
+
+        flow.Controls.Add(new Label { Text = "Ngày kiểm kê:", AutoSize = true, Margin = new Padding(0, 7, 4, 0) });
+        flow.Controls.Add(_dtpCountRefDate);
+        flow.Controls.Add(_chkOnlyVarianceOrExpired);
+        flow.Controls.Add(_btnReloadStockCount);
+        flow.Controls.Add(_btnEvaluateStockCount);
+        flow.Controls.Add(_btnTransferToDisposal);
+        toolbar.Controls.Add(flow);
+
+        var summaryPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 42,
+            Padding = new Padding(12, 8, 12, 8),
+            BackColor = UITheme.Surface
+        };
+        UITheme.StyleCardPanel(summaryPanel);
+
+        _lblStockCountSummary = new Label
+        {
+            Dock = DockStyle.Fill,
+            Font = UITheme.BoldFont,
+            ForeColor = UITheme.Primary,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Text = "Nhập số lượng 'Tồn thực tế' trực tiếp trên lưới để đối chiếu chênh lệch với tồn sổ sách."
+        };
+        summaryPanel.Controls.Add(_lblStockCountSummary);
+
+        var gridCard = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(10)
+        };
+        UITheme.StyleCardPanel(gridCard);
+
+        _dgvStockCount = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AutoGenerateColumns = false
+        };
+        UITheme.StyleDataGridView(_dgvStockCount);
+        _dgvStockCount.ReadOnly = false;
+        _dgvStockCount.EditMode = DataGridViewEditMode.EditOnEnter;
+        ConfigureStockCountColumns();
+        _dgvStockCount.CellEndEdit += OnStockCountCellEndEdit;
+        _dgvStockCount.DataError += OnStockCountDataError;
+        _dgvStockCount.RowPrePaint += OnStockCountRowPrePaint;
+
+        gridCard.Controls.Add(_dgvStockCount);
+
+        var topGap = new Panel { Dock = DockStyle.Top, Height = 8, BackColor = UITheme.Background };
+        var midGap = new Panel { Dock = DockStyle.Top, Height = 8, BackColor = UITheme.Background };
+
+        container.Controls.Add(gridCard);
+        container.Controls.Add(midGap);
+        container.Controls.Add(summaryPanel);
+        container.Controls.Add(topGap);
+        container.Controls.Add(toolbar);
+        return container;
+    }
+
+    private void ConfigureStockCountColumns()
+    {
+        _dgvStockCount.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.BatchId), Visible = false, ReadOnly = true });
+        _dgvStockCount.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.DrugCode), HeaderText = "Mã thuốc", FillWeight = 66, ReadOnly = true });
+        _dgvStockCount.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.DrugName), HeaderText = "Tên thuốc", FillWeight = 135, ReadOnly = true });
+        _dgvStockCount.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.BatchNumber), HeaderText = "Số lô", FillWeight = 86, ReadOnly = true });
+
+        var colExp = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.ExpiryDate), HeaderText = "HSD", FillWeight = 76, ReadOnly = true };
+        UIFormatHelper.ConfigureDateColumn(colExp);
+        _dgvStockCount.Columns.Add(colExp);
+
+        var colBook = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.BookQuantity), HeaderText = "Tồn sổ sách", FillWeight = 74, ReadOnly = true };
+        UIFormatHelper.ConfigureIntegerColumn(colBook);
+        _dgvStockCount.Columns.Add(colBook);
+
+        var colActual = new DataGridViewTextBoxColumn
+        {
+            Name = "ActualQuantityCol",
+            DataPropertyName = nameof(StockCountGridRow.ActualQuantity),
+            HeaderText = "Tồn thực tế (*)",
+            FillWeight = 82,
+            ReadOnly = false
+        };
+        UIFormatHelper.ConfigureIntegerColumn(colActual);
+        colActual.DefaultCellStyle.BackColor = ColorTranslator.FromHtml("#FEFCE8");
+        colActual.DefaultCellStyle.Font = UITheme.BoldFont;
+        _dgvStockCount.Columns.Add(colActual);
+
+        var colVar = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.VarianceQuantity), HeaderText = "Chênh lệch", FillWeight = 70, ReadOnly = true };
+        UIFormatHelper.ConfigureIntegerColumn(colVar);
+        _dgvStockCount.Columns.Add(colVar);
+
+        var colSuggest = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.SuggestedDisposalQuantity), HeaderText = "Đề xuất hủy", FillWeight = 74, ReadOnly = true };
+        UIFormatHelper.ConfigureIntegerColumn(colSuggest);
+        _dgvStockCount.Columns.Add(colSuggest);
+
+        var colCost = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.HistoricalCostPrice), HeaderText = "Giá vốn", FillWeight = 80, ReadOnly = true };
+        UIFormatHelper.ConfigureCurrencyColumn(colCost);
+        _dgvStockCount.Columns.Add(colCost);
+
+        var colLoss = new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.ShortageLossValue), HeaderText = "Thiệt hại dự kiến", FillWeight = 96, ReadOnly = true };
+        UIFormatHelper.ConfigureCurrencyColumn(colLoss);
+        _dgvStockCount.Columns.Add(colLoss);
+
+        _dgvStockCount.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(StockCountGridRow.StatusLabel), HeaderText = "Kết luận", FillWeight = 104, ReadOnly = true });
+        _dgvStockCount.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            Name = "NoteCol",
+            DataPropertyName = nameof(StockCountGridRow.Note),
+            HeaderText = "Ghi chú kiểm kê",
+            FillWeight = 120,
+            ReadOnly = false
+        });
+        UITheme.EnableStatusBadgeColumn(_dgvStockCount, nameof(StockCountGridRow.StatusLabel));
+    }
+
+    private void LoadStockCountSheet()
+    {
+        try
+        {
+            DateTime refDate = _dtpCountRefDate.Value.Date;
+            IReadOnlyList<StockBatchReportRow> batches = _disposalService.GetDisposableBatches();
+            _stockCountRows.Clear();
+            foreach (StockBatchReportRow b in batches)
+            {
+                _stockCountRows.Add(new StockCountGridRow
+                {
+                    BatchId = b.BatchId,
+                    DrugCode = b.DrugCode,
+                    DrugName = b.DrugName,
+                    BatchNumber = b.BatchNumber,
+                    ExpiryDate = b.ExpiryDate,
+                    BookQuantity = b.QuantityOnHand,
+                    ActualQuantity = b.QuantityOnHand,
+                    HistoricalCostPrice = b.HistoricalCostPrice,
+                    IsExpired = b.ExpiryDate.Date <= refDate,
+                    Note = b.ExpiryDate.Date <= refDate ? "Hết hạn sử dụng" : string.Empty
+                });
+            }
+
+            BindStockCountGrid();
+            RecalculateStockCountSummary();
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Lỗi nạp bảng kiểm kê", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void BindStockCountGrid()
+    {
+        DateTime refDate = _dtpCountRefDate.Value.Date;
+        foreach (StockCountGridRow r in _stockCountRows)
+        {
+            r.IsExpired = r.ExpiryDate.Date <= refDate;
+        }
+
+        List<StockCountGridRow> display = _chkOnlyVarianceOrExpired.Checked
+            ? _stockCountRows.Where(r => r.IsExpired || r.VarianceQuantity != 0).ToList()
+            : [.. _stockCountRows];
+
+        _dgvStockCount.DataSource = new BindingList<StockCountGridRow>(display);
+    }
+
+    private void OnStockCountCellEndEdit(object? sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvStockCount.Rows.Count)
+        {
+            return;
+        }
+
+        if (_dgvStockCount.Rows[e.RowIndex].DataBoundItem is StockCountGridRow row && row.ActualQuantity < 0)
+        {
+            MessageBox.Show("Tồn thực tế không được âm. Hệ thống đặt lại bằng 0.", "Dữ liệu kiểm kê", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            row.ActualQuantity = 0;
+        }
+
+        _dgvStockCount.InvalidateRow(e.RowIndex);
+        RecalculateStockCountSummary();
+    }
+
+    private void OnStockCountDataError(object? sender, DataGridViewDataErrorEventArgs e)
+    {
+        e.ThrowException = false;
+        MessageBox.Show("Vui lòng nhập số nguyên không âm cho cột 'Tồn thực tế'.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
+    private void OnStockCountRowPrePaint(object? sender, DataGridViewRowPrePaintEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.RowIndex >= _dgvStockCount.Rows.Count)
+        {
+            return;
+        }
+
+        if (_dgvStockCount.Rows[e.RowIndex].DataBoundItem is not StockCountGridRow row)
+        {
+            return;
+        }
+
+        if (row.IsExpired || row.VarianceQuantity < 0)
+        {
+            _dgvStockCount.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.DangerRowBackground;
+        }
+        else if (row.VarianceQuantity > 0)
+        {
+            _dgvStockCount.Rows[e.RowIndex].DefaultCellStyle.BackColor = UITheme.LowStockRowBackground;
+        }
+    }
+
+    private StockCountEvaluationResult? RecalculateStockCountSummary(bool showDialog = false)
+    {
+        if (_stockCountRows.Count == 0)
+        {
+            _lblStockCountSummary.Text = "Không có lô thuốc còn tồn để kiểm kê.";
+            return null;
+        }
+
+        try
+        {
+            DateTime refDate = _dtpCountRefDate.Value.Date;
+            foreach (StockCountGridRow r in _stockCountRows)
+            {
+                r.IsExpired = r.ExpiryDate.Date <= refDate;
+            }
+
+            List<StockCountLineInput> inputs = _stockCountRows
+                .Select(r => new StockCountLineInput(r.BatchId, r.ActualQuantity, r.Note))
+                .ToList();
+
+            StockCountEvaluationResult eval = _disposalService.EvaluateStockCount(inputs, refDate);
+            _lblStockCountSummary.Text =
+                $"Kiểm kê {eval.TotalCountedBatches} lô (Mốc {UIFormatHelper.FormatDate(eval.ReferenceDate)}) | " +
+                $"Khớp: {eval.MatchedBatchCount} | Thiếu/hỏng: {eval.ShortageBatchCount} ({eval.TotalShortageUnits} ĐVT) | " +
+                $"Thừa: {eval.SurplusBatchCount} | Hết hạn: {eval.ExpiredBatchCount} | " +
+                $"Thiệt hại dự kiến: {UIFormatHelper.FormatCurrency(eval.TotalShortageLossValue)}";
+
+            _dgvStockCount.Refresh();
+
+            if (showDialog)
+            {
+                MessageBox.Show(
+                    $"Kết quả đánh giá kiểm kê ngày {UIFormatHelper.FormatDate(eval.ReferenceDate)}:\n" +
+                    $"• Tổng số lô kiểm kê: {eval.TotalCountedBatches}\n" +
+                    $"• Khớp sổ sách: {eval.MatchedBatchCount} lô\n" +
+                    $"• Thiếu hụt / hư hỏng: {eval.ShortageBatchCount} lô ({eval.TotalShortageUnits} ĐVT)\n" +
+                    $"• Thừa kiểm kê: {eval.SurplusBatchCount} lô\n" +
+                    $"• Hết hạn sử dụng: {eval.ExpiredBatchCount} lô\n" +
+                    $"• Tổng giá trị đề xuất xuất hủy: {UIFormatHelper.FormatCurrency(eval.TotalShortageLossValue)}",
+                    "Đánh giá kiểm kê tồn kho (3.3)",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+
+            return eval;
+        }
+        catch (PharmacyDomainException ex)
+        {
+            MessageBox.Show(ex.Message, "Lỗi đánh giá kiểm kê", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return null;
+        }
+    }
+
+    private void TransferDiscrepanciesToDisposalDraft()
+    {
+        StockCountEvaluationResult? eval = RecalculateStockCountSummary();
+        if (eval is null)
+        {
+            return;
+        }
+
+        List<StockCountDiscrepancyItem> toDispose = eval.Items
+            .Where(i => i.SuggestedDisposalQuantity > 0)
+            .ToList();
+
+        if (toDispose.Count == 0)
+        {
+            MessageBox.Show(
+                "Không có lô thuốc nào bị thiếu hụt hoặc hết hạn cần lập phiếu xuất hủy.",
+                "Kiểm kê kho khớp sổ sách",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+            return;
+        }
+
+        StartNewDocument();
+        _dtpDocumentDate.Value = eval.ReferenceDate;
+        _txtReason.Text = $"Kiểm kê định kỳ ngày {UIFormatHelper.FormatDate(eval.ReferenceDate)} — xuất hủy lô hết hạn / hao hụt kiểm kê";
+        _txtNotes.Text = $"Sinh tự động từ bảng kiểm kê ({toDispose.Count} lô, thiệt hại dự kiến {UIFormatHelper.FormatCurrency(eval.TotalShortageLossValue)}).";
+
+        foreach (StockCountDiscrepancyItem item in toDispose)
+        {
+            _workingLines.Add(new DisposalDetailRow(
+                BatchId: item.BatchId,
+                DrugCode: item.DrugCode,
+                DrugName: item.DrugName,
+                BatchNumber: item.BatchNumber,
+                ExpiryDate: item.ExpiryDate,
+                DisposedQuantity: item.SuggestedDisposalQuantity,
+                HistoricalCostPrice: item.HistoricalCostPrice,
+                LossAmount: item.ShortageLossValue));
+        }
+
+        RefreshDetailGrid();
+        UpdateStatusAndPermissions();
+        _tabControl.SelectedIndex = 1;
+
+        MessageBox.Show(
+            $"Đã chuyển {toDispose.Count} lô hết hạn / thiếu hụt sang Biên bản Xuất hủy nháp.\nHãy kiểm tra lại chi tiết, nhấn 'Lưu nháp' và trình Admin phê duyệt (BR04).",
+            "Đã tạo nháp xuất hủy từ kiểm kê",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
     }
 
     private Panel BuildFilterPanel()
@@ -926,6 +1345,7 @@ public sealed class StockDisposalForm : Form
             MessageBox.Show($"Đã duyệt xuất hủy phiếu '{_txtDisposalReceiptCode.Text}' thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             LoadDisposableBatches();
+            LoadStockCountSheet();
             LoadDisposalGrid(_selectedDisposalId);
             DisposalReceipt? refreshed = _disposalService.GetDisposalById(_selectedDisposalId.Value);
             if (refreshed is not null)

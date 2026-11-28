@@ -6,6 +6,7 @@ using Pharmacy.Infrastructure.Data;
 using Pharmacy.Infrastructure.Exporters;
 using Pharmacy.Infrastructure.Repositories.Inventory;
 using Pharmacy.Infrastructure.Repositories.Sales;
+using Pharmacy.Infrastructure.Security;
 using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
@@ -31,7 +32,7 @@ public sealed class SalesIntegrationCollection : ICollectionFixture<SalesIntegra
 }
 
 /// <summary>
-/// Ảnh chụp trực tiếp bản ghi dbo.HoaDon từ kết nối SQL độc lập (ngoài IUnitOfWork) để kiểm chứng Commit/Rollback thật.
+/// Ảnh chụp trực tiếp bản ghi dbo.Invoice từ kết nối SQL độc lập (ngoài IUnitOfWork) để kiểm chứng Commit/Rollback thật.
 /// </summary>
 public sealed record DbInvoiceSnapshot(
     int InvoiceId,
@@ -44,7 +45,7 @@ public sealed record DbInvoiceSnapshot(
     int EarnedPoints);
 
 /// <summary>
-/// Ảnh chụp trực tiếp bản ghi dbo.LoThuoc (phân hệ TV1) từ kết nối SQL độc lập.
+/// Ảnh chụp trực tiếp bản ghi dbo.DrugBatch (phân hệ TV1) từ kết nối SQL độc lập.
 /// </summary>
 public sealed record DbBatchSnapshot(
     int BatchId,
@@ -54,7 +55,7 @@ public sealed record DbBatchSnapshot(
     BatchStatus Status);
 
 /// <summary>
-/// Ảnh chụp trực tiếp bản ghi dbo.KhachHang từ kết nối SQL độc lập.
+/// Ảnh chụp trực tiếp bản ghi dbo.Customer từ kết nối SQL độc lập.
 /// </summary>
 public sealed record DbCustomerSnapshot(
     int CustomerId,
@@ -63,7 +64,7 @@ public sealed record DbCustomerSnapshot(
     CustomerTier MemberTier);
 
 /// <summary>
-/// Ảnh chụp trực tiếp bản ghi dbo.PhieuDoiTra từ kết nối SQL độc lập để kiểm chứng Commit/Rollback thật.
+/// Ảnh chụp trực tiếp bản ghi dbo.ReturnReceipt từ kết nối SQL độc lập để kiểm chứng Commit/Rollback thật.
 /// </summary>
 public sealed record DbReturnDocSnapshot(
     int ReturnDocumentId,
@@ -168,7 +169,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
     /// <summary>
     /// Khởi tạo cụm dịch vụ thật TV1 + TV2 + Infrastructure cho mỗi ca kiểm thử tích hợp.
-    /// Cho phép bọc IKhachHangRepository bằng FaultInjectingKhachHangRepository (Decorator) để kiểm chứng ACID Rollback.
+    /// Cho phép bọc ICustomerRepository bằng FaultInjectingCustomerRepository (Decorator) để kiểm chứng ACID Rollback.
     /// </summary>
     public SalesIntegrationScope CreateScope(Func<ICustomerRepository, ICustomerRepository>? wrapCustomerRepo = null)
     {
@@ -181,19 +182,19 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         const string sql = """
-            SELECT LoThuocId, ThuocId, SoLuongNhapBanDau, SoLuongTon, TrangThai
-            FROM dbo.LoThuoc
-            WHERE LoThuocId = @LoThuocId;
+            SELECT DrugBatchId, DrugId, InitialQuantity, QuantityOnHand, Status
+            FROM dbo.DrugBatch
+            WHERE DrugBatchId = @DrugBatchId;
             """;
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@LoThuocId", SqlDbType.Int).Value = batchId;
+        cmd.Parameters.Add("@DrugBatchId", SqlDbType.Int).Value = batchId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
         {
-            throw new InvalidOperationException($"Không tìm thấy LoThuoc #{batchId} trong CSDL.");
+            throw new InvalidOperationException($"Không tìm thấy DrugBatch #{batchId} trong CSDL.");
         }
 
         return new DbBatchSnapshot(
@@ -210,14 +211,14 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         const string sql = """
-            SELECT HoaDonId, MaHoaDon, TrangThai, NguoiHuyId, NgayHuy, LyDoHuy, TongThanhToan, DiemTichLuyCong
-            FROM dbo.HoaDon
-            WHERE HoaDonId = @HoaDonId;
+            SELECT InvoiceId, InvoiceCode, Status, CancelledByUserId, CancelledAt, CancelReason, TotalAmount, EarnedPoints
+            FROM dbo.Invoice
+            WHERE InvoiceId = @InvoiceId;
             """;
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@HoaDonId", SqlDbType.Int).Value = invoiceId;
+        cmd.Parameters.Add("@InvoiceId", SqlDbType.Int).Value = invoiceId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
@@ -242,18 +243,18 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(1) FROM dbo.HoaDon WHERE MaHoaDon = @MaHoaDon;";
-        cmd.Parameters.Add("@MaHoaDon", SqlDbType.NVarChar, 30).Value = invoiceCode;
+        cmd.CommandText = "SELECT COUNT(1) FROM dbo.Invoice WHERE InvoiceCode = @InvoiceCode;";
+        cmd.Parameters.Add("@InvoiceCode", SqlDbType.NVarChar, 30).Value = invoiceCode;
         return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
     }
 
-    public int GetInvoiceCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.HoaDon;");
+    public int GetInvoiceCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.Invoice;");
 
-    public int GetInvoiceLineCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.ChiTietHoaDon;");
+    public int GetInvoiceLineCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.InvoiceItem;");
 
-    public int GetReturnDocCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.PhieuDoiTra;");
+    public int GetReturnDocCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.ReturnReceipt;");
 
-    public int GetReturnLineCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.ChiTietDoiTra;");
+    public int GetReturnLineCount() => ExecuteScalarInt("SELECT COUNT(1) FROM dbo.ReturnReceiptItem;");
 
     public bool ReturnCodeExists(string returnDocumentCode)
     {
@@ -261,8 +262,8 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(1) FROM dbo.PhieuDoiTra WHERE MaPhieuDoiTra = @MaPhieuDoiTra;";
-        cmd.Parameters.Add("@MaPhieuDoiTra", SqlDbType.NVarChar, 30).Value = returnDocumentCode;
+        cmd.CommandText = "SELECT COUNT(1) FROM dbo.ReturnReceipt WHERE ReturnDocumentCode = @ReturnDocumentCode;";
+        cmd.Parameters.Add("@ReturnDocumentCode", SqlDbType.NVarChar, 30).Value = returnDocumentCode;
         return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
     }
 
@@ -272,14 +273,14 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         const string sql = """
-            SELECT PhieuDoiTraId, MaPhieuDoiTra, HoaDonGocId, KhachHangId, LoaiGiaoDich, TongTienHoan, TrangThai
-            FROM dbo.PhieuDoiTra
-            WHERE PhieuDoiTraId = @PhieuDoiTraId;
+            SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, TransactionType, TotalRefundAmount, Status
+            FROM dbo.ReturnReceipt
+            WHERE ReturnReceiptId = @ReturnReceiptId;
             """;
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@PhieuDoiTraId", SqlDbType.Int).Value = returnDocumentId;
+        cmd.Parameters.Add("@ReturnReceiptId", SqlDbType.Int).Value = returnDocumentId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
@@ -303,19 +304,19 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         const string sql = """
-            SELECT KhachHangId, MaKhachHang, DiemTichLuy, HangThanhVien
-            FROM dbo.KhachHang
-            WHERE KhachHangId = @KhachHangId;
+            SELECT CustomerId, CustomerCode, LoyaltyPoints, MemberTier
+            FROM dbo.Customer
+            WHERE CustomerId = @CustomerId;
             """;
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
-        cmd.Parameters.Add("@KhachHangId", SqlDbType.Int).Value = customerId;
+        cmd.Parameters.Add("@CustomerId", SqlDbType.Int).Value = customerId;
 
         using SqlDataReader reader = cmd.ExecuteReader();
         if (!reader.Read())
         {
-            throw new InvalidOperationException($"Không tìm thấy KhachHang #{customerId} trong CSDL.");
+            throw new InvalidOperationException($"Không tìm thấy Customer #{customerId} trong CSDL.");
         }
 
         return new DbCustomerSnapshot(
@@ -331,10 +332,10 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT TrangThai FROM dbo.DonThuoc WHERE DonThuocId = @DonThuocId;";
-        cmd.Parameters.Add("@DonThuocId", SqlDbType.Int).Value = prescriptionId;
+        cmd.CommandText = "SELECT Status FROM dbo.Prescription WHERE PrescriptionId = @PrescriptionId;";
+        cmd.Parameters.Add("@PrescriptionId", SqlDbType.Int).Value = prescriptionId;
         object? value = cmd.ExecuteScalar()
-            ?? throw new InvalidOperationException($"Không tìm thấy DonThuoc #{prescriptionId} trong CSDL.");
+            ?? throw new InvalidOperationException($"Không tìm thấy Prescription #{prescriptionId} trong CSDL.");
 
         return (PrescriptionStatus)Convert.ToByte(value);
     }
@@ -449,6 +450,11 @@ public sealed class SalesIntegrationScope : IDisposable
     public IInventoryService InventoryService { get; }
     public IInventoryQueryService InventoryQueryService { get; }
     public InventoryReportService InventoryReportService { get; }
+    public ProcurementService ProcurementService { get; }
+    public StockDisposalService StockDisposalService { get; }
+    public SupplierDebtPaymentService SupplierDebtPaymentService { get; }
+    public DocumentAuditEngine DocumentAuditEngine { get; }
+    public IUserRepository UserRepository { get; }
     public IInvoiceRepository InvoiceRepository { get; }
     public IPrescriptionRepository PrescriptionRepository { get; }
     public ICustomerRepository CustomerRepository { get; }
@@ -456,6 +462,8 @@ public sealed class SalesIntegrationScope : IDisposable
     public IReturnReceiptRepository ReturnReceiptRepository { get; }
     public IConsolidatedReportRepository ConsolidatedReportRepository { get; }
     public PharmacyCheckoutFacade CheckoutFacade { get; }
+    public AuthUserService AuthUserService { get; }
+    public PrescriptionService PrescriptionService { get; }
     public PromotionService PromotionService { get; }
     public SalesService SalesService { get; }
     public ReturnExchangeService ReturnExchangeService { get; }
@@ -480,6 +488,7 @@ public sealed class SalesIntegrationScope : IDisposable
         IDrugBatchRepository batchRepo = new SqlDrugBatchRepository(connectionFactory);
         ISupplierRepository supplierRepo = new SqlSupplierRepository(connectionFactory);
         IImportReceiptRepository importReceiptRepo = new SqlImportReceiptRepository(connectionFactory);
+        IDisposalReceiptRepository disposalReceiptRepo = new SqlDisposalReceiptRepository(connectionFactory);
         ISupplierDebtPaymentRepository debtPaymentRepo = new SqlSupplierDebtPaymentRepository(connectionFactory);
         var inventoryImpl = new InventoryService(drugRepo, batchRepo, new FefoAllocator(), EventBus);
         InventoryService = inventoryImpl;
@@ -490,7 +499,12 @@ public sealed class SalesIntegrationScope : IDisposable
             supplierRepo,
             UserContext,
             debtPaymentRepo);
+        ProcurementService = new ProcurementService(importReceiptRepo, batchRepo, supplierRepo, drugRepo, UnitOfWork, UserContext, EventBus);
+        StockDisposalService = new StockDisposalService(disposalReceiptRepo, batchRepo, drugRepo, UnitOfWork, UserContext, EventBus);
+        SupplierDebtPaymentService = new SupplierDebtPaymentService(debtPaymentRepo, supplierRepo, UnitOfWork, UserContext);
+        DocumentAuditEngine = new DocumentAuditEngine();
 
+        UserRepository = new SqlUserRepository(connectionFactory);
         InvoiceRepository = new SqlInvoiceRepository(connectionFactory);
         PrescriptionRepository = new SqlPrescriptionRepository(connectionFactory);
 
@@ -518,6 +532,17 @@ public sealed class SalesIntegrationScope : IDisposable
             discountStrategyResolver: DiscountStrategyResolver,
             uow: UnitOfWork,
             eventBus: EventBus,
+            userContext: UserContext);
+
+        AuthUserService = new AuthUserService(
+            userRepo: UserRepository,
+            passwordHasher: new Pbkdf2PasswordHasher(),
+            userContext: UserContext);
+
+        PrescriptionService = new PrescriptionService(
+            prescriptionRepo: PrescriptionRepository,
+            customerRepo: CustomerRepository,
+            inventoryQueryService: InventoryQueryService,
             userContext: UserContext);
 
         PromotionService = new PromotionService(

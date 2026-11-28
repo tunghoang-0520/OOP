@@ -102,7 +102,7 @@ public sealed class SalesAcidRollbackIntegrationTests
     {
         // Arrange — Nạp sạch Seed Data; dùng Đơn thuốc Rx Pending #4 (DT-202611-002, KH008 = 740đ Gold)
         // kê TH007 (SL 6 -> trừ Lô #15 tồn 48) và TH008 (SL 4 -> trừ Lô #11 tồn 25).
-        // Tiêm FaultInjectingKhachHangRepository nổ ở bước cuối UpdateLoyalty sau khi TV1 đã trừ kho & TV2 đã ghi HĐ + DonThuoc.
+        // Tiêm FaultInjectingCustomerRepository nổ ở bước cuối UpdateLoyalty sau khi TV1 đã trừ kho & TV2 đã ghi HĐ + Prescription.
         _db.ResetToCleanSeed();
 
         Assert.Equal(48, _db.GetBatchSnapshot(15).QuantityOnHand);
@@ -155,7 +155,7 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.Equal(1, faultDecorator.InjectedFailureCount);
         Assert.False(scope.UnitOfWork.HasActiveTransaction);
 
-        // Kiểm tra trực tiếp trên kết nối SQL độc lập: 0 dòng mồ côi, tồn TV1 & DonThuoc & KhachHang giữ nguyên 100%
+        // Kiểm tra trực tiếp trên kết nối SQL độc lập: 0 dòng mồ côi, tồn TV1 & Prescription & Customer giữ nguyên 100%
         Assert.Equal(48, _db.GetBatchSnapshot(15).QuantityOnHand);
         Assert.Equal(25, _db.GetBatchSnapshot(11).QuantityOnHand);
         Assert.Equal(18, _db.GetInvoiceCount());
@@ -174,8 +174,8 @@ public sealed class SalesAcidRollbackIntegrationTests
     [Fact]
     public void IT06_CancelInvoice_WhenFaultInjectedAtLoyaltyStep_RollsBackInvoiceStatusAndTv1RestoredStock()
     {
-        // Arrange — Nạp sạch Seed Data; hủy HD #18 (Completed) với FaultInjectingKhachHangRepository nổ ở bước trừ điểm KH
-        // sau khi SqlHoaDonRepository đã đổi HoaDon=Cancelled và TV1 InventoryService đã hoàn tồn Lô #1 & Lô #2.
+        // Arrange — Nạp sạch Seed Data; hủy HD #18 (Completed) với FaultInjectingCustomerRepository nổ ở bước trừ điểm KH
+        // sau khi SqlInvoiceRepository đã đổi Invoice=Cancelled và TV1 InventoryService đã hoàn tồn Lô #1 & Lô #2.
         _db.ResetToCleanSeed();
 
         Assert.Equal(DocumentStatus.Completed, _db.GetInvoiceSnapshot(18)!.Status);
@@ -215,7 +215,7 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.Equal(1, faultDecorator.InjectedFailureCount);
         Assert.False(scope.UnitOfWork.HasActiveTransaction);
 
-        // Đọc lại từ SQL Server độc lập: HoaDon giữ nguyên Completed, tồn kho TV1 không bị cộng đúp, điểm KH giữ nguyên
+        // Đọc lại từ SQL Server độc lập: Invoice giữ nguyên Completed, tồn kho TV1 không bị cộng đúp, điểm KH giữ nguyên
         DbInvoiceSnapshot invoiceAfter = _db.GetInvoiceSnapshot(18)!;
         Assert.Equal(DocumentStatus.Completed, invoiceAfter.Status);
         Assert.Null(invoiceAfter.CancelledByUserId);

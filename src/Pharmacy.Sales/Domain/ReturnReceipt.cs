@@ -15,7 +15,7 @@ public enum ReturnExchangeType : byte
 /// <summary>
 /// Rich Domain Entity đại diện Phiếu Đổi Trả Thuốc (BFD 4.3, BR15).
 /// Kế thừa BaseDocument để tham gia đa hình xuyên phân hệ qua DocumentAuditEngine (Cross-Module LSP, 0 cast).
-/// Đóng gói chặt chẽ (0 public set mutable, danh sách chi tiết trả về IReadOnlyList&lt;ChiTietDoiTra&gt;).
+/// Đóng gói chặt chẽ (0 public set mutable, danh sách chi tiết trả về IReadOnlyList&lt;ReturnReceiptItem&gt;).
 /// </summary>
 public sealed class ReturnReceipt : BaseDocument
 {
@@ -241,7 +241,7 @@ public sealed class ReturnReceipt : BaseDocument
             if (TotalRefundAmount != expected)
             {
                 throw new BusinessRuleException(
-                    $"Bất biến tài chính vi phạm trên phiếu đổi trả {ReturnDocumentCode}: TongTienHoan ({TotalRefundAmount:N0}) != tổng chi tiết ({expected:N0}).");
+                    $"Bất biến tài chính vi phạm trên phiếu đổi trả {ReturnDocumentCode}: TotalRefundAmount ({TotalRefundAmount:N0}) != tổng chi tiết ({expected:N0}).");
             }
         }
     }

@@ -8,8 +8,40 @@ using Pharmacy.Shared.Security;
 
 namespace Pharmacy.Inventory.Services;
 
+public sealed record StockCountLineInput(
+    int BatchId,
+    int ActualQuantity,
+    string? Note = null);
+
+public sealed record StockCountDiscrepancyItem(
+    int BatchId,
+    string DrugCode,
+    string DrugName,
+    string BatchNumber,
+    DateTime ExpiryDate,
+    int BookQuantity,
+    int ActualQuantity,
+    int VarianceQuantity,
+    decimal HistoricalCostPrice,
+    decimal ShortageLossValue,
+    bool IsExpired,
+    int SuggestedDisposalQuantity,
+    string StatusLabel,
+    string? Note);
+
+public sealed record StockCountEvaluationResult(
+    DateTime ReferenceDate,
+    int TotalCountedBatches,
+    int MatchedBatchCount,
+    int ShortageBatchCount,
+    int SurplusBatchCount,
+    int ExpiredBatchCount,
+    int TotalShortageUnits,
+    decimal TotalShortageLossValue,
+    IReadOnlyList<StockCountDiscrepancyItem> Items);
+
 /// <summary>
-/// Dịch vụ Kiểm kê &amp; Xuất hủy lô thuốc hết hạn/hỏng (UC03, BR04 — chỉ Admin được duyệt).
+/// Dịch vụ Kiểm kê &amp; Xuất hủy lô thuốc hết hạn/hỏng (UC03, BFD 3.3, BR04 — chỉ Admin được duyệt).
 /// </summary>
 public sealed class StockDisposalService
 {
@@ -109,6 +141,121 @@ public sealed class StockDisposalService
             .ThenBy(r => r.DrugCode)
             .ToList()
             .AsReadOnly();
+    }
+
+    /// <summary>
+    /// Đối chiếu kiểm kê tồn kho thực tế theo từng lô so với tồn sổ sách (BFD 3.3).
+    /// Tự động tính chênh lệch (Thực tế - Sổ sách), phân loại lô hết hạn/thiếu/thừa và đề xuất số lượng xuất hủy.
+    /// </summary>
+    public StockCountEvaluationResult EvaluateStockCount(
+        IReadOnlyList<StockCountLineInput> countInputs,
+        DateTime? referenceDate = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        ArgumentNullException.ThrowIfNull(countInputs);
+
+        if (countInputs.Count == 0)
+        {
+            throw new ValidationDomainException("Danh sách lô kiểm kê không được để trống.");
+        }
+
+        DateTime effectiveRefDate = (referenceDate ?? DateTime.Today).Date;
+        Dictionary<int, StockBatchReportRow> bookById = GetDisposableBatches().ToDictionary(b => b.BatchId);
+        var seenBatchIds = new HashSet<int>();
+        var items = new List<StockCountDiscrepancyItem>(countInputs.Count);
+
+        int matchedCount = 0;
+        int shortageCount = 0;
+        int surplusCount = 0;
+        int expiredCount = 0;
+        int totalShortageUnits = 0;
+        decimal totalShortageLoss = 0m;
+
+        foreach (StockCountLineInput input in countInputs)
+        {
+            if (input.BatchId <= 0)
+            {
+                throw new ValidationDomainException("Mã lô kiểm kê phải lớn hơn 0.");
+            }
+
+            if (input.ActualQuantity < 0)
+            {
+                throw new ValidationDomainException($"Tồn thực tế của lô #{input.BatchId} không được âm.");
+            }
+
+            if (!seenBatchIds.Add(input.BatchId))
+            {
+                throw new ValidationDomainException($"Lô thuốc #{input.BatchId} bị trùng lặp trong bảng kiểm kê.");
+            }
+
+            if (!bookById.TryGetValue(input.BatchId, out StockBatchReportRow? bookRow))
+            {
+                throw new BusinessRuleException($"Không tìm thấy lô thuốc khả dụng #{input.BatchId} để kiểm kê.");
+            }
+
+            int variance = input.ActualQuantity - bookRow.QuantityOnHand;
+            bool isExpired = bookRow.ExpiryDate.Date <= effectiveRefDate;
+            int suggestedDisposalQty = isExpired
+                ? bookRow.QuantityOnHand
+                : (variance < 0 ? -variance : 0);
+            decimal shortageLoss = suggestedDisposalQty * bookRow.HistoricalCostPrice;
+
+            string statusLabel;
+            if (isExpired)
+            {
+                statusLabel = "Hết hạn (cần hủy)";
+                expiredCount++;
+            }
+            else if (variance < 0)
+            {
+                statusLabel = "Thiếu hụt / hỏng";
+                shortageCount++;
+            }
+            else if (variance > 0)
+            {
+                statusLabel = "Thừa kiểm kê";
+                surplusCount++;
+            }
+            else
+            {
+                statusLabel = "Khớp sổ sách";
+                matchedCount++;
+            }
+
+            if (variance < 0)
+            {
+                totalShortageUnits += -variance;
+            }
+
+            totalShortageLoss += shortageLoss;
+
+            items.Add(new StockCountDiscrepancyItem(
+                BatchId: bookRow.BatchId,
+                DrugCode: bookRow.DrugCode,
+                DrugName: bookRow.DrugName,
+                BatchNumber: bookRow.BatchNumber,
+                ExpiryDate: bookRow.ExpiryDate,
+                BookQuantity: bookRow.QuantityOnHand,
+                ActualQuantity: input.ActualQuantity,
+                VarianceQuantity: variance,
+                HistoricalCostPrice: bookRow.HistoricalCostPrice,
+                ShortageLossValue: shortageLoss,
+                IsExpired: isExpired,
+                SuggestedDisposalQuantity: suggestedDisposalQty,
+                StatusLabel: statusLabel,
+                Note: string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim()));
+        }
+
+        return new StockCountEvaluationResult(
+            ReferenceDate: effectiveRefDate,
+            TotalCountedBatches: items.Count,
+            MatchedBatchCount: matchedCount,
+            ShortageBatchCount: shortageCount,
+            SurplusBatchCount: surplusCount,
+            ExpiredBatchCount: expiredCount,
+            TotalShortageUnits: totalShortageUnits,
+            TotalShortageLossValue: totalShortageLoss,
+            Items: items.AsReadOnly());
     }
 
     private void ValidateDraftLines(DisposalReceipt disposalReceipt)

@@ -18,7 +18,7 @@ public sealed record DocumentAuditReport(
 
 /// <summary>
 /// Động cơ kiểm toán chứng từ đa hình xuyên phân hệ (Cross-Module LSP — Tiêu chí 4.4).
-/// Nhận cả PhieuNhap/PhieuXuatHuy (TV1) và HoaDon/DonThuoc (TV2) qua BaseDocument với 0 cast.
+/// Nhận cả ImportReceipt/DisposalReceipt/SupplierDebtPayment (TV1) và Invoice/Prescription/ReturnReceipt (TV2) qua BaseDocument với 0 cast.
 /// </summary>
 public sealed class DocumentAuditEngine
 {

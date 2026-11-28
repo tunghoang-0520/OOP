@@ -105,7 +105,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(2, _db.GetReturnLineCount());
         Assert.False(_db.ReturnCodeExists("PDT-IT13-ROLLBACK"));
 
-        // 3. Luồng chuẩn đầu–cuối: Pharmacist trả một phần 2 hộp TH001 (Lô #1, CoHoanKho = true) trên HD #18
+        // 3. Luồng chuẩn đầu–cuối: Pharmacist trả một phần 2 hộp TH001 (Lô #1, RestockToInventory = true) trên HD #18
         using SalesIntegrationScope scope = _db.CreateScope();
         scope.SignInAsPharmacist();
 
@@ -184,6 +184,8 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(DocumentStatus.Cancelled, cancelledDoc.Status);
         Assert.Equal(DocumentStatus.Cancelled, _db.GetReturnDocSnapshot(result.ReturnDocument.Id)!.Status);
         Assert.Equal(240, _db.GetCustomerSnapshot(2).LoyaltyPoints);
+        // Quan trọng (BR15): Hủy phiếu đổi trả Completed phải trừ ngược lại đúng 2 hộp đã hoàn kho về Lô #1 (67 -> 65)
+        Assert.Equal(65, _db.GetBatchSnapshot(1).QuantityOnHand);
     }
 
     [Fact]
@@ -224,7 +226,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             minOrderAmount: 200_000m,
             startDate: new DateTime(2026, 11, 25),
             endDate: new DateTime(2026, 12, 10),
-            description: "Kiểm thử tích hợp CRUD KhuyenMai IT14");
+            description: "Kiểm thử tích hợp CRUD Promotion IT14");
 
         // Cập nhật sang -20% trần 50,000đ và kiểm tra khóa mềm / mở lại
         scope.PromotionService.UpdatePromotion(
@@ -249,8 +251,8 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.True(reloadedPromo.IsActive);
 
         // 2. Áp CatalogPromotionDiscountStrategy (KM:KM-IT14-DEC15) vào CompleteSale
-        // Bán 5 hộp TH001 (65,000đ, vốn Lô #1 = 45,000đ): TamTinh = 325,000đ -> 20% = 65,000đ bị chặn trần 50,000đ
-        // => TongThanhToan = 275,000đ, COGS = 225,000đ, Lô #1 còn 65 - 5 = 60
+        // Bán 5 hộp TH001 (65,000đ, vốn Lô #1 = 45,000đ): Subtotal = 325,000đ -> 20% = 65,000đ bị chặn trần 50,000đ
+        // => TotalAmount = 275,000đ, COGS = 225,000đ, Lô #1 còn 65 - 5 = 60
         scope.SignInAsPharmacist();
         string promoStrategyCode = $"{CatalogPromotionDiscountStrategy.CodePrefix}KM-IT14-DEC15";
         CompleteSaleResult saleResult = scope.CheckoutFacade.CompleteSale(new CompleteSaleRequest(
@@ -259,7 +261,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             CustomerId: null,
             DiscountStrategyCode: promoStrategyCode,
             PaymentMethod: PaymentMethod.Cash,
-            Notes: "Áp dụng KM-IT14-DEC15 từ danh mục KhuyenMai",
+            Notes: "Áp dụng KM-IT14-DEC15 từ danh mục Promotion",
             SaleDate: saleTime));
 
         Assert.Equal(DocumentStatus.Completed, saleResult.Invoice.Status);
@@ -369,6 +371,159 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             {
                 Directory.Delete(tempDir, recursive: true);
             }
+        }
+    }
+
+    [Fact]
+    public void IT15_CancelReturnRollbackAndStockGuard_ChangeOwnPassword_UpdatePrescription_AndCrossModuleAudit_PassOnRealDb()
+    {
+        // Arrange — Nạp sạch 190 dòng Seed Data
+        _db.ResetToCleanSeed();
+        var opTime = new DateTime(2026, 12, 1, 10, 0, 0);
+
+        // 1. Lập phiếu đổi trả có hoàn kho 2 hộp Lô #1 (65 -> 67) trên HD #18 (KH #2: 240 -> 227)
+        int createdReturnId;
+        using (SalesIntegrationScope setupScope = _db.CreateScope())
+        {
+            setupScope.SignInAsPharmacist();
+            ReturnExchangeResult res = setupScope.ReturnExchangeService.CreateAndCompleteReturn(new CreateReturnExchangeRequest(
+                ReturnDocumentCode: "PDT-IT15-REV",
+                OriginalInvoiceId: 18,
+                TransactionType: ReturnExchangeType.Return,
+                Reason: "Hoàn kho 2 hộp Lô #1 kiểm chứng hủy hoàn ngược (IT15)",
+                Items: [new ReturnExchangeItemRequest(DrugId: 1, BatchId: 1, ReturnedQuantity: 2, RestockToInventory: true)],
+                ReturnDate: opTime));
+            createdReturnId = res.ReturnDocument.Id;
+        }
+
+        Assert.Equal(67, _db.GetBatchSnapshot(1).QuantityOnHand);
+        Assert.Equal(227, _db.GetCustomerSnapshot(2).LoyaltyPoints);
+
+        // 2. Fault-Injection ACID Rollback khi Admin hủy phiếu đổi trả:
+        //    DeductSpecificBatchStock đã trừ Lô #1 (67 -> 65), sau đó UpdateLoyalty ném lỗi -> Rollback 100%!
+        FaultInjectingCustomerRepository? cancelFaultDecorator = null;
+        using (SalesIntegrationScope faultScope = _db.CreateScope(inner =>
+        {
+            cancelFaultDecorator = new FaultInjectingCustomerRepository(inner, failOnUpdateLoyalty: true);
+            return cancelFaultDecorator;
+        }))
+        {
+            faultScope.SignInAsAdmin();
+            Assert.Throws<DataAccessException>(() =>
+                faultScope.ReturnExchangeService.CancelReturn(createdReturnId, "Tiêm lỗi khi hủy đổi trả", opTime.AddHours(1)));
+            Assert.Equal(1, cancelFaultDecorator!.InjectedFailureCount);
+            Assert.False(faultScope.UnitOfWork.HasActiveTransaction);
+        }
+
+        // Xác nhận Rollback sạch trên SQL Server độc lập: tồn Lô #1 vẫn 67, phiếu vẫn Completed, điểm vẫn 227
+        Assert.Equal(67, _db.GetBatchSnapshot(1).QuantityOnHand);
+        Assert.Equal(DocumentStatus.Completed, _db.GetReturnDocSnapshot(createdReturnId)!.Status);
+        Assert.Equal(227, _db.GetCustomerSnapshot(2).LoyaltyPoints);
+
+        // 3. Chặn hủy đổi trả khi tồn Lô #1 không còn đủ để trừ ngược (bán 66 hộp -> Lô #1 còn 1 < 2)
+        using (SalesIntegrationScope guardScope = _db.CreateScope())
+        {
+            guardScope.SignInAsPharmacist();
+            guardScope.CheckoutFacade.CompleteSale(new CompleteSaleRequest(
+                InvoiceCode: "HD-IT15-DRAIN",
+                Items: [new SaleItemRequest(DrugId: 1, Quantity: 66)],
+                SaleDate: opTime.AddMinutes(30)));
+
+            Assert.Equal(1, _db.GetBatchSnapshot(1).QuantityOnHand);
+
+            guardScope.SignInAsAdmin();
+            Assert.Throws<InsufficientStockException>(() =>
+                guardScope.ReturnExchangeService.CancelReturn(createdReturnId, "Hủy khi lô không đủ tồn", opTime.AddHours(2)));
+        }
+
+        Assert.Equal(1, _db.GetBatchSnapshot(1).QuantityOnHand);
+        Assert.Equal(DocumentStatus.Completed, _db.GetReturnDocSnapshot(createdReturnId)!.Status);
+
+        // 4. AuthUserService.ChangeOwnPassword + Logout roundtrip trên SQL Server thật
+        using (SalesIntegrationScope authScope = _db.CreateScope())
+        {
+            User loggedIn = authScope.AuthUserService.Login("banhang01", "BanHang@123");
+            Assert.Equal(UserRole.Pharmacist, loggedIn.Role);
+
+            authScope.AuthUserService.ChangeOwnPassword("BanHang@123", "BanHangNew@2026");
+            authScope.AuthUserService.Logout();
+            Assert.False(authScope.UserContext.IsAuthenticated);
+
+            Assert.Throws<BusinessRuleException>(() => authScope.AuthUserService.Login("banhang01", "BanHang@123"));
+            User relogged = authScope.AuthUserService.Login("banhang01", "BanHangNew@2026");
+            Assert.Equal("banhang01", relogged.Username);
+        }
+
+        // 5. PrescriptionService.UpdatePrescription trên SQL Server thật (Pending được sửa, Fulfilled bị chặn)
+        using (SalesIntegrationScope rxScope = _db.CreateScope())
+        {
+            rxScope.SignInAsPharmacist();
+            Prescription createdRx = rxScope.PrescriptionService.CreatePrescription(
+                prescriptionCode: "DT-IT15-EDIT",
+                customerId: 2,
+                prescribingDoctor: "BS. Ban Đầu",
+                medicalFacility: "BV Bạch Mai",
+                diagnosis: "Chẩn đoán ban đầu",
+                prescriptionDate: opTime.Date,
+                items: [new PrescriptionItemInput(7, 2, "Sáng 1 viên")]);
+
+            Prescription updatedRx = rxScope.PrescriptionService.UpdatePrescription(
+                prescriptionId: createdRx.Id,
+                prescribingDoctor: "BS. Đã Cập Nhật",
+                medicalFacility: "BV Đại học Y Hà Nội",
+                diagnosis: "Tăng huyết áp đã hiệu chỉnh liều",
+                prescriptionDate: opTime.Date,
+                items:
+                [
+                    new PrescriptionItemInput(7, 4, "Sáng 1 viên, tối 1 viên", "Sau ăn"),
+                    new PrescriptionItemInput(8, 3, "Sáng 1 viên", "Uống đủ nước")
+                ],
+                notes: "Cập nhật đơn Pending (IT15)");
+
+            Prescription? reloadedRx = rxScope.PrescriptionService.GetById(createdRx.Id);
+            Assert.NotNull(reloadedRx);
+            Assert.Equal("BS. Đã Cập Nhật", reloadedRx.PrescribingDoctor);
+            Assert.Equal("BV Đại học Y Hà Nội", reloadedRx.MedicalFacility);
+            Assert.Equal(2, reloadedRx.Items.Count);
+            Assert.Equal(4, reloadedRx.Items.Single(i => i.DrugId == 7).PrescribedQuantity);
+
+            // Seed Prescription #1 đang Fulfilled -> cấm sửa
+            Assert.Throws<InvalidStateTransitionException>(() =>
+                rxScope.PrescriptionService.UpdatePrescription(
+                    prescriptionId: 1,
+                    prescribingDoctor: "BS. Trái phép",
+                    medicalFacility: "BV X",
+                    diagnosis: "Sửa đơn đã cấp",
+                    prescriptionDate: opTime.Date,
+                    items: [new PrescriptionItemInput(7, 1, "1v")]));
+        }
+
+        // 6. DocumentAuditEngine chạy Cross-Module LSP trên cả 6 loại BaseDocument thực nạp từ SQL Server
+        using (SalesIntegrationScope auditScope = _db.CreateScope())
+        {
+            auditScope.SignInAsAdmin();
+            var from = new DateTime(2026, 9, 1);
+            var to = new DateTime(2026, 12, 31, 23, 59, 59);
+
+            var allDocs = new List<BaseDocument>();
+            allDocs.AddRange(auditScope.ProcurementService.GetImports(from, to));
+            allDocs.AddRange(auditScope.StockDisposalService.GetDisposals(from, to));
+            allDocs.AddRange(auditScope.SupplierDebtPaymentService.GetPayments(from, to));
+            allDocs.AddRange(auditScope.PrescriptionService.Search(from, to));
+            allDocs.AddRange(auditScope.SalesService.SearchInvoices(from, to));
+            allDocs.AddRange(auditScope.ReturnExchangeService.Search(from, to));
+
+            DocumentAuditReport report = auditScope.DocumentAuditEngine.GenerateAuditSummary(allDocs);
+
+            Assert.Equal(allDocs.Count, report.TotalDocumentCount);
+            Assert.True(report.CompletedCount > 0);
+            Assert.True(report.CompletedTotalAmount > 0m);
+            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PN" && b.Count > 0);
+            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PXH" && b.Count > 0);
+            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PCN" && b.Count > 0);
+            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "DT" && b.Count > 0);
+            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "HD" && b.Count > 0);
+            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "RETURN_EXCHANGE" && b.Count > 0);
         }
     }
 

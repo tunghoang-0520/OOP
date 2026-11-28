@@ -59,10 +59,19 @@ public sealed class ReturnExchangeForm : Form
         bool RestockToInventory,
         string RestockText);
 
+    private sealed record ReplacementDrugOption(
+        int? DrugId,
+        string DrugCode,
+        string DrugName,
+        decimal ListPrice,
+        int TotalAvailableStock,
+        string DisplayName);
+
     private readonly ReturnExchangeService _returnService;
     private readonly SalesService _salesService;
     private readonly IInventoryQueryService _inventoryQueryService;
     private readonly ICurrentUserContext _userContext;
+    private readonly Action<int?, string, int?, int>? _onOpenPosForExchange;
     private readonly ErrorProvider _errorProvider;
 
     private DateTimePicker _dtpFilterFrom = null!;
@@ -88,6 +97,11 @@ public sealed class ReturnExchangeForm : Form
     private Button _btnRemoveLine = null!;
     private DataGridView _dgvLines = null!;
 
+    private Panel _pnlExchangePreview = null!;
+    private ComboBox _cboReplacementDrug = null!;
+    private NumericUpDown _nudReplacementQuantity = null!;
+    private Label _lblExchangeDiff = null!;
+
     private Label _lblTotalRefundAmount = null!;
     private Button _btnSubmitReturn = null!;
     private Button _btnCancelReturn = null!;
@@ -104,7 +118,8 @@ public sealed class ReturnExchangeForm : Form
         ReturnExchangeService returnService,
         SalesService salesService,
         IInventoryQueryService inventoryQueryService,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        Action<int?, string, int?, int>? onOpenPosForExchange = null)
     {
         ArgumentNullException.ThrowIfNull(returnService);
         ArgumentNullException.ThrowIfNull(salesService);
@@ -115,6 +130,7 @@ public sealed class ReturnExchangeForm : Form
         _salesService = salesService;
         _inventoryQueryService = inventoryQueryService;
         _userContext = userContext;
+        _onOpenPosForExchange = onOpenPosForExchange;
         _errorProvider = new ErrorProvider { ContainerControl = this };
 
         InitializeLayout();
@@ -320,9 +336,10 @@ public sealed class ReturnExchangeForm : Form
             DataSource = new List<TypeOption>
             {
                 new(ReturnExchangeType.Return, "Trả hàng hoàn tiền"),
-                new(ReturnExchangeType.Exchange, "Đổi hàng")
+                new(ReturnExchangeType.Exchange, "Đổi hàng sang thuốc mới")
             }
         };
+        _cboTransactionType.SelectedIndexChanged += (_, _) => UpdateExchangePreview();
 
         _txtReason = new TextBox { Dock = DockStyle.Fill, MaxLength = 300, PlaceholderText = "Bắt buộc nhập lý do đổi trả..." };
         _txtNotes = new TextBox { Dock = DockStyle.Fill, MaxLength = 400 };
@@ -458,6 +475,64 @@ public sealed class ReturnExchangeForm : Form
             }
         };
 
+        // Exchange replacement preview panel (visible when TransactionType == Exchange)
+        _pnlExchangePreview = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 76,
+            Padding = new Padding(10, 6, 10, 6),
+            BackColor = UITheme.SurfaceLow,
+            Visible = false
+        };
+        UITheme.StyleSoftPanel(_pnlExchangePreview);
+
+        var exchangeTopFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 32,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false
+        };
+
+        _cboReplacementDrug = new ComboBox
+        {
+            Width = 340,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(4, 2, 8, 0)
+        };
+        _cboReplacementDrug.SelectedIndexChanged += (_, _) => UpdateExchangePreview();
+
+        _nudReplacementQuantity = new NumericUpDown
+        {
+            Minimum = 1,
+            Maximum = 9999,
+            Value = 1,
+            Width = 66,
+            Margin = new Padding(4, 2, 8, 0)
+        };
+        _nudReplacementQuantity.ValueChanged += (_, _) => UpdateExchangePreview();
+
+        exchangeTopFlow.Controls.AddRange(new Control[]
+        {
+            new Label { Text = "Thuốc đổi mới (tùy chọn):", AutoSize = true, Font = UITheme.BoldFont, ForeColor = UITheme.Primary, Margin = new Padding(0, 5, 2, 0) },
+            _cboReplacementDrug,
+            new Label { Text = "SL đổi:", AutoSize = true, Margin = new Padding(0, 5, 2, 0) },
+            _nudReplacementQuantity
+        });
+
+        _lblExchangeDiff = new Label
+        {
+            Dock = DockStyle.Bottom,
+            Height = 26,
+            Font = UITheme.BoldFont,
+            ForeColor = UITheme.PrimaryDark,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Text = "Chọn thuốc thay thế để tính tiền chênh lệch bù trừ, sau khi hoàn tất có thể mở nhanh POS (4.2)."
+        };
+
+        _pnlExchangePreview.Controls.Add(_lblExchangeDiff);
+        _pnlExchangePreview.Controls.Add(exchangeTopFlow);
+
         // Footer
         var footerPanel = new Panel
         {
@@ -472,7 +547,7 @@ public sealed class ReturnExchangeForm : Form
             Font = UITheme.HeaderFont,
             ForeColor = UITheme.Danger,
             Dock = DockStyle.Left,
-            Width = 340,
+            Width = 360,
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -501,6 +576,7 @@ public sealed class ReturnExchangeForm : Form
         card.Controls.Add(_dgvLines);
         card.Controls.Add(linePanel);
         card.Controls.Add(headerGroup);
+        card.Controls.Add(_pnlExchangePreview);
         card.Controls.Add(footerPanel);
         return card;
     }
@@ -511,6 +587,25 @@ public sealed class ReturnExchangeForm : Form
         {
             IReadOnlyList<DrugSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
             _drugCache = drugs.ToDictionary(d => d.DrugId);
+
+            var replacementOptions = new List<ReplacementDrugOption>
+            {
+                new(null, string.Empty, string.Empty, 0m, 0, "-- Chọn thuốc đổi sau trực tiếp tại POS (4.2) --")
+            };
+            replacementOptions.AddRange(drugs
+                .Where(d => d.IsActive && d.TotalAvailableStock > 0)
+                .OrderBy(d => d.DrugCode, StringComparer.OrdinalIgnoreCase)
+                .Select(d => new ReplacementDrugOption(
+                    d.DrugId,
+                    d.DrugCode,
+                    d.DrugName,
+                    d.ListPrice,
+                    d.TotalAvailableStock,
+                    $"{d.DrugCode} — {d.DrugName} | {UIFormatHelper.FormatCurrencyPlain(d.ListPrice)}đ (Tồn: {d.TotalAvailableStock})")));
+
+            _cboReplacementDrug.DisplayMember = nameof(ReplacementDrugOption.DisplayName);
+            _cboReplacementDrug.ValueMember = nameof(ReplacementDrugOption.DrugId);
+            _cboReplacementDrug.DataSource = replacementOptions;
 
             // Nạp hóa đơn Completed trong vòng 7 ngày gần nhất (cùng hóa đơn gần đây để kiểm tra BR15)
             DateTime cutoff = DateTime.Today.AddDays(-ReturnReceipt.MaxReturnWindowDays);
@@ -788,14 +883,67 @@ public sealed class ReturnExchangeForm : Form
         try
         {
             ReturnExchangeResult result = _returnService.CreateAndCompleteReturn(request);
-            MessageBox.Show(
-                $"Hoàn tất phiếu đổi trả '{result.ReturnDocument.ReturnDocumentCode}'!\n" +
-                $"• Tổng tiền hoàn: {UIFormatHelper.FormatCurrency(result.ReturnDocument.TotalRefundAmount)}\n" +
-                $"• Số lô hoàn tồn kho TV1: {result.RestoredBatchCount}\n" +
-                $"• Điểm tích lũy trừ tương ứng: -{UIFormatHelper.FormatNumber(result.PointsDeducted)} điểm",
-                "Đổi trả thành công (ACID)",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+
+            if (transactionType == ReturnExchangeType.Exchange)
+            {
+                ReplacementDrugOption? replacement = _cboReplacementDrug.SelectedItem as ReplacementDrugOption;
+                int replacementQty = (int)_nudReplacementQuantity.Value;
+                decimal creditAmount = result.ReturnDocument.TotalRefundAmount;
+                string exchangeSummaryLine = string.Empty;
+                if (replacement?.DrugId is not null)
+                {
+                    decimal newOrderEst = replacement.ListPrice * replacementQty;
+                    decimal diff = newOrderEst - creditAmount;
+                    string diffText = diff > 0m
+                        ? $"Khách cần bù thêm {UIFormatHelper.FormatCurrency(diff)}"
+                        : diff < 0m
+                            ? $"Hoàn lại cho khách {UIFormatHelper.FormatCurrency(Math.Abs(diff))}"
+                            : "Ngang giá (0 VNĐ)";
+                    exchangeSummaryLine = $"\n• Thuốc đổi dự kiến: {replacement.DrugCode} {replacement.DrugName} × {replacementQty} ({UIFormatHelper.FormatCurrency(newOrderEst)})\n• Chênh lệch bù trừ: {diffText}";
+                }
+
+                string msg =
+                    $"Hoàn tất phiếu đổi hàng '{result.ReturnDocument.ReturnDocumentCode}'!\n" +
+                    $"• Giá trị quy đổi từ hàng trả: {UIFormatHelper.FormatCurrency(creditAmount)}\n" +
+                    $"• Số lô hoàn tồn kho TV1: {result.RestoredBatchCount}\n" +
+                    $"• Điểm tích lũy điều chỉnh: -{UIFormatHelper.FormatNumber(result.PointsDeducted)} điểm" +
+                    exchangeSummaryLine;
+
+                if (_onOpenPosForExchange is not null)
+                {
+                    DialogResult openPos = MessageBox.Show(
+                        msg + "\n\nBạn có muốn mở ngay màn hình Bán hàng POS (4.2) để lập hóa đơn xuất thuốc đổi mới cho khách hàng này không?",
+                        "Đổi hàng thành công (ACID) — Chuyển sang POS",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information);
+
+                    if (openPos == DialogResult.Yes)
+                    {
+                        string posNote = $"Đổi hàng từ phiếu {result.ReturnDocument.ReturnDocumentCode} (Giá trị quy đổi: {UIFormatHelper.FormatCurrency(creditAmount)})";
+                        _onOpenPosForExchange(
+                            result.ReturnDocument.CustomerId,
+                            posNote,
+                            replacement?.DrugId,
+                            replacementQty);
+                        return;
+                    }
+                }
+                else
+                {
+                    MessageBox.Show(msg, "Đổi hàng thành công (ACID)", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            else
+            {
+                MessageBox.Show(
+                    $"Hoàn tất phiếu trả hàng '{result.ReturnDocument.ReturnDocumentCode}'!\n" +
+                    $"• Tổng tiền hoàn: {UIFormatHelper.FormatCurrency(result.ReturnDocument.TotalRefundAmount)}\n" +
+                    $"• Số lô hoàn tồn kho TV1: {result.RestoredBatchCount}\n" +
+                    $"• Điểm tích lũy trừ tương ứng: -{UIFormatHelper.FormatNumber(result.PointsDeducted)} điểm",
+                    "Trả hàng thành công (ACID)",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
 
             LoadReferenceData();
             StartNewReturn();
@@ -947,7 +1095,63 @@ public sealed class ReturnExchangeForm : Form
     private void UpdateTotalLabel()
     {
         decimal total = _draftLines.Sum(x => x.RefundLineTotal);
-        _lblTotalRefundAmount.Text = $"TỔNG TIỀN HOÀN: {UIFormatHelper.FormatCurrency(total)}";
+        bool isExchange = _cboTransactionType.SelectedItem is TypeOption { Value: ReturnExchangeType.Exchange };
+        _lblTotalRefundAmount.Text = isExchange
+            ? $"GIÁ TRỊ QUY ĐỔI: {UIFormatHelper.FormatCurrency(total)}"
+            : $"TỔNG TIỀN HOÀN: {UIFormatHelper.FormatCurrency(total)}";
+        UpdateExchangePreview();
+    }
+
+    private void UpdateExchangePreview()
+    {
+        if (_pnlExchangePreview is null)
+        {
+            return;
+        }
+
+        bool isExchange = _cboTransactionType.SelectedItem is TypeOption { Value: ReturnExchangeType.Exchange };
+        bool isNewMode = !_selectedReturnId.HasValue;
+        _pnlExchangePreview.Visible = isExchange && isNewMode;
+
+        decimal returnCredit = _draftLines.Sum(x => x.RefundLineTotal);
+        if (isNewMode)
+        {
+            _lblTotalRefundAmount.Text = isExchange
+                ? $"GIÁ TRỊ QUY ĐỔI: {UIFormatHelper.FormatCurrency(returnCredit)}"
+                : $"TỔNG TIỀN HOÀN: {UIFormatHelper.FormatCurrency(returnCredit)}";
+        }
+
+        if (!isExchange || !isNewMode)
+        {
+            return;
+        }
+
+        if (_cboReplacementDrug.SelectedItem is ReplacementDrugOption { DrugId: not null } rep)
+        {
+            int qty = (int)_nudReplacementQuantity.Value;
+            decimal replacementAmount = rep.ListPrice * qty;
+            decimal diff = replacementAmount - returnCredit;
+            if (diff > 0m)
+            {
+                _lblExchangeDiff.Text = $"Thuốc đổi: {UIFormatHelper.FormatCurrency(replacementAmount)}  |  Khách bù thêm: +{UIFormatHelper.FormatCurrency(diff)}";
+                _lblExchangeDiff.ForeColor = UITheme.PrimaryDark;
+            }
+            else if (diff < 0m)
+            {
+                _lblExchangeDiff.Text = $"Thuốc đổi: {UIFormatHelper.FormatCurrency(replacementAmount)}  |  Hoàn lại cho khách: {UIFormatHelper.FormatCurrency(Math.Abs(diff))}";
+                _lblExchangeDiff.ForeColor = UITheme.Danger;
+            }
+            else
+            {
+                _lblExchangeDiff.Text = $"Thuốc đổi: {UIFormatHelper.FormatCurrency(replacementAmount)}  |  Ngang giá (Chênh lệch: 0 VNĐ)";
+                _lblExchangeDiff.ForeColor = UITheme.Success;
+            }
+        }
+        else
+        {
+            _lblExchangeDiff.Text = $"Giá trị quy đổi {UIFormatHelper.FormatCurrency(returnCredit)} — Hoàn tất phiếu để mở nhanh POS (4.2) xuất thuốc mới.";
+            _lblExchangeDiff.ForeColor = UITheme.TextSecondary;
+        }
     }
 
     private void UpdateEditorMode()
@@ -970,6 +1174,7 @@ public sealed class ReturnExchangeForm : Form
 
         _btnSubmitReturn.Enabled = isNewMode && canOperate;
         _btnCancelReturn.Enabled = !isNewMode && _selectedStatus != DocumentStatus.Cancelled && isAdmin;
+        UpdateExchangePreview();
     }
 
     private static void AddHeaderRow(TableLayoutPanel table, int rowIndex, string l1Text, Control i1, string l2Text, Control i2)

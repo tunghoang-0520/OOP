@@ -104,7 +104,7 @@ public sealed class ReturnExchangeTests
             Times.Never);
         uowMock.Verify(u => u.Commit(), Times.Once);
 
-        // Act & Assert 4 — Cross-Module LSP: truyền PhieuDoiTra (TV2) & PhieuNhap (TV1) vào DocumentAuditEngine (0 cast)
+        // Act & Assert 4 — Cross-Module LSP: truyền ReturnReceipt (TV2) & ImportReceipt (TV1) vào DocumentAuditEngine (0 cast)
         var importDate = new DateTime(2026, 11, 1, 8, 0, 0);
         var importReceipt = new ImportReceipt("PN-LSP", importDate, supplierId: 1, createdByUserId: 2, createdAt: importDate);
         importReceipt.AddLineItem(
@@ -244,6 +244,140 @@ public sealed class ReturnExchangeTests
         // Admin hủy phiếu quá 24h -> chặn BR15
         Assert.Throws<BusinessRuleException>(() =>
             result.ReturnDocument.Cancel(UserRole.Admin, returnDate.AddHours(24).AddMinutes(1), "Quá 24 giờ"));
+    }
+
+    [Fact]
+    public void UT33_ReturnExchangeService_CancelReturn_ReversesRestockedStockRollsBackOnFaultAndGuardsBatchBounds()
+    {
+        // Arrange 1 — Phiếu đổi trả Completed có RestockToInventory = true (Lô #10, SL 2, giá 65,000đ -> 130,000đ = 13 điểm)
+        var returnDate = new DateTime(2026, 11, 25, 10, 0, 0);
+        var cancelTime = returnDate.AddHours(2);
+
+        ReturnReceipt CreateCompletedReturn(int id, string code, bool restock)
+        {
+            var doc = new ReturnReceipt(
+                returnDocumentCode: code,
+                originalInvoiceId: 101,
+                createdByUserId: 3,
+                transactionType: ReturnExchangeType.Return,
+                reason: "Khách trả hàng nguyên tem",
+                documentDate: returnDate,
+                customerId: 2,
+                id: id,
+                createdAt: returnDate);
+            doc.AddLineItem(drugId: 1, batchId: 10, returnedQuantity: 2, historicalRefundUnitPrice: 65_000m, restockToInventory: restock, now: returnDate);
+            doc.Complete(returnDate);
+            return doc;
+        }
+
+        ReturnReceipt restockedDoc = CreateCompletedReturn(701, "PDT-UT33-RESTOCK", restock: true);
+        var customer = new Customer("KH002", "Trần Thị Bình", loyaltyPoints: 127, id: 2);
+
+        IReadOnlyList<BatchDeductRequest>? capturedDeducts = null;
+        var inventoryServiceMock = new Mock<IInventoryService>(MockBehavior.Strict);
+        inventoryServiceMock
+            .Setup(s => s.DeductSpecificBatchStock(It.IsAny<IReadOnlyList<BatchDeductRequest>>(), cancelTime, It.IsAny<IUnitOfWork>()))
+            .Callback<IReadOnlyList<BatchDeductRequest>, DateTime, IUnitOfWork>((items, _, _) => capturedDeducts = items);
+
+        var returnRepoMock = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        returnRepoMock.Setup(r => r.GetById(701, null)).Returns(restockedDoc);
+        returnRepoMock.Setup(r => r.UpdateStatus(restockedDoc, It.IsAny<IUnitOfWork?>()));
+
+        var invoiceRepoMock = new Mock<IInvoiceRepository>(MockBehavior.Strict);
+        var customerRepoMock = new Mock<ICustomerRepository>(MockBehavior.Strict);
+        customerRepoMock.Setup(r => r.GetById(2, It.IsAny<IUnitOfWork?>())).Returns(customer);
+        customerRepoMock.Setup(r => r.UpdateLoyalty(2, 140, CustomerTier.Silver, cancelTime, It.IsAny<IUnitOfWork?>()));
+
+        var uowMock = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        uowMock.Setup(u => u.BeginTransaction());
+        uowMock.Setup(u => u.Commit());
+
+        var eventBusMock = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
+        eventBusMock.Setup(b => b.Publish(It.IsAny<ReturnExchangeCancelledEvent>()));
+        var adminContext = new CurrentUserContext();
+        adminContext.SetCurrentUser(1, "admin", "Quản trị viên", UserRole.Admin);
+
+        var service = new ReturnExchangeService(
+            returnRepoMock.Object,
+            invoiceRepoMock.Object,
+            customerRepoMock.Object,
+            inventoryServiceMock.Object,
+            uowMock.Object,
+            eventBusMock.Object,
+            adminContext);
+
+        // Act 1 — Admin hủy phiếu đổi trả có hoàn kho -> trừ ngược đúng Lô #10 SL 2 + cộng hoàn 13 điểm (127 -> 140)
+        ReturnReceipt cancelled = service.CancelReturn(701, "Hủy phiếu hoàn nhầm", cancelTime);
+
+        // Assert 1
+        Assert.Equal(DocumentStatus.Cancelled, cancelled.Status);
+        Assert.NotNull(capturedDeducts);
+        BatchDeductRequest singleDeduct = Assert.Single(capturedDeducts!);
+        Assert.Equal(10, singleDeduct.BatchId);
+        Assert.Equal(2, singleDeduct.Quantity);
+        inventoryServiceMock.Verify(
+            s => s.DeductSpecificBatchStock(It.IsAny<IReadOnlyList<BatchDeductRequest>>(), cancelTime, uowMock.Object),
+            Times.Once);
+        uowMock.Verify(u => u.Commit(), Times.Once);
+
+        // Act & Assert 2 — Phiếu có RestockToInventory = false -> KHÔNG gọi DeductSpecificBatchStock
+        ReturnReceipt nonRestockDoc = CreateCompletedReturn(702, "PDT-UT33-NOREST", restock: false);
+        var nonRestockInventory = new Mock<IInventoryService>(MockBehavior.Strict);
+        var nonRestockReturnRepo = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        nonRestockReturnRepo.Setup(r => r.GetById(702, null)).Returns(nonRestockDoc);
+        nonRestockReturnRepo.Setup(r => r.UpdateStatus(nonRestockDoc, It.IsAny<IUnitOfWork?>()));
+        var nonRestockCustomerRepo = new Mock<ICustomerRepository>(MockBehavior.Strict);
+        nonRestockCustomerRepo.Setup(r => r.GetById(2, It.IsAny<IUnitOfWork?>())).Returns(new Customer("KH002", "Trần Thị Bình", loyaltyPoints: 127, id: 2));
+        nonRestockCustomerRepo.Setup(r => r.UpdateLoyalty(2, 140, CustomerTier.Silver, cancelTime, It.IsAny<IUnitOfWork?>()));
+        var nonRestockUow = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        nonRestockUow.Setup(u => u.BeginTransaction());
+        nonRestockUow.Setup(u => u.Commit());
+
+        var nonRestockService = new ReturnExchangeService(
+            nonRestockReturnRepo.Object, invoiceRepoMock.Object, nonRestockCustomerRepo.Object,
+            nonRestockInventory.Object, nonRestockUow.Object, eventBusMock.Object, adminContext);
+
+        ReturnReceipt cancelledNonRestock = nonRestockService.CancelReturn(702, "Hủy phiếu không hoàn kho", cancelTime);
+        Assert.Equal(DocumentStatus.Cancelled, cancelledNonRestock.Status);
+        nonRestockInventory.Verify(
+            s => s.DeductSpecificBatchStock(It.IsAny<IReadOnlyList<BatchDeductRequest>>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork>()),
+            Times.Never);
+
+        // Act & Assert 3 — Fault-Injection Rollback khi UpdateLoyalty ném lỗi sau DeductSpecificBatchStock
+        ReturnReceipt faultDoc = CreateCompletedReturn(703, "PDT-UT33-FAULT", restock: true);
+        var faultReturnRepo = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        faultReturnRepo.Setup(r => r.GetById(703, null)).Returns(faultDoc);
+        faultReturnRepo.Setup(r => r.UpdateStatus(faultDoc, It.IsAny<IUnitOfWork?>()));
+        var faultCustomerRepo = new Mock<ICustomerRepository>(MockBehavior.Strict);
+        faultCustomerRepo.Setup(r => r.GetById(2, It.IsAny<IUnitOfWork?>())).Returns(new Customer("KH002", "Trần Thị Bình", loyaltyPoints: 127, id: 2));
+        faultCustomerRepo.Setup(r => r.UpdateLoyalty(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CustomerTier>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork?>()))
+            .Throws(new DataAccessException("Tiêm lỗi SQL lúc cộng lại điểm khi hủy đổi trả"));
+        var faultUow = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        faultUow.Setup(u => u.BeginTransaction());
+        faultUow.Setup(u => u.Rollback());
+        var faultEventBus = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
+
+        var faultService = new ReturnExchangeService(
+            faultReturnRepo.Object, invoiceRepoMock.Object, faultCustomerRepo.Object,
+            inventoryServiceMock.Object, faultUow.Object, faultEventBus.Object, adminContext);
+
+        Assert.Throws<DataAccessException>(() => faultService.CancelReturn(703, "Tiêm lỗi rollback", cancelTime));
+        faultUow.Verify(u => u.Rollback(), Times.Once);
+        faultUow.Verify(u => u.Commit(), Times.Never);
+        faultEventBus.Verify(b => b.Publish(It.IsAny<ReturnExchangeCancelledEvent>()), Times.Never);
+
+        // Act & Assert 4 — Domain Guards trên DrugBatch.ReverseRestoredStock (Disposed / InsufficientStock / Depleted boundary)
+        var disposedBatch = new DrugBatch(1, 1, "LOT-DISP", new DateTime(2025, 1, 1), new DateTime(2027, 1, 1), 20, 0, 40_000m, BatchStatus.Disposed, id: 88);
+        Assert.Throws<InvalidStateTransitionException>(() => disposedBatch.ReverseRestoredStock(1, cancelTime));
+
+        var lowStockBatch = new DrugBatch(1, 1, "LOT-LOW", new DateTime(2025, 1, 1), new DateTime(2027, 1, 1), 20, 2, 40_000m, BatchStatus.Active, id: 89);
+        Assert.Throws<InsufficientStockException>(() => lowStockBatch.ReverseRestoredStock(3, cancelTime));
+        Assert.Equal(2, lowStockBatch.QuantityOnHand);
+
+        // Biên đúng bằng QuantityOnHand (2 == 2) -> về 0 & chuyển Depleted
+        lowStockBatch.ReverseRestoredStock(2, cancelTime);
+        Assert.Equal(0, lowStockBatch.QuantityOnHand);
+        Assert.Equal(BatchStatus.Depleted, lowStockBatch.Status);
     }
 
     private static Invoice CreateCompletedInvoice(

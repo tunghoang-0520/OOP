@@ -16,4 +16,10 @@ public interface IInventoryService
     /// Hoàn tồn kho về đúng từng lô thuốc khi hủy hóa đơn hoặc đổi trả trong cùng transaction.
     /// </summary>
     void RestoreBatchStock(IReadOnlyList<BatchRestoreRequest> items, IUnitOfWork uow);
+
+    /// <summary>
+    /// Trừ ngược tồn kho trên đúng từng lô thuốc cụ thể trong cùng transaction
+    /// (dùng khi Admin hủy phiếu đổi trả đã hoàn kho trước đó — BR15).
+    /// </summary>
+    void DeductSpecificBatchStock(IReadOnlyList<BatchDeductRequest> items, DateTime referenceDate, IUnitOfWork uow);
 }
