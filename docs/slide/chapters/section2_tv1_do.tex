@@ -1,0 +1,23 @@
+\section{II. Phân hệ TV1 (Lâm Quý Đô): Kho thuốc \& Lô FEFO}
+
+\begin{frame}{2.1 Nghiệp vụ Kho, Mẫu GoF (TV1) \& Cross-Module LSP}
+  \vspace{-0.2em}
+  {\footnotesize
+  \begin{itemize}
+    \setlength{\itemsep}{0.26em}
+    \item \textbf{Nhập kho \& FEFO (\texttt{BR01--03}):} Bắt buộc \texttt{HSD > Ngày nhập + 30 ngày}; duyệt ACID sinh \texttt{DrugBatch} \& tăng công nợ NCC; \texttt{FefoAllocator} ưu tiên lô HSD sớm nhất.
+    \item \textbf{Kiểm kê $\rightarrow$ Xuất hủy \& Công nợ (\texttt{BR04, BR13}):} Kiểm kê chênh lệch $\rightarrow$ biên bản nháp trình \textbf{Admin} duyệt; chi trả không vượt dư nợ NCC.
+    \item \textbf{GoF Factory Method \& Observer:} \texttt{ReportExporterFactory} xuất Excel/PDF Unicode (Live OCP \#1: thêm \texttt{CsvReportExporter} 1 dòng); \texttt{LowStock}/\texttt{NearExpiry} đẩy SSE realtime.
+    \item \textbf{Cross-Module LSP (\texttt{DocumentAuditEngine}):} Duyệt đa hình \textbf{0 cast} cả 6 lớp con \texttt{BaseDocument} (TV1 + TV2) ngay trên UI Admin.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{2.2 Giao diện Quản lý Lô FEFO, Kiểm kê \& Xuất hủy (TV1)}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/tv1_inventory_ui.png}{Giao diện Quản lý Lô FEFO / Kiểm kê \& Xuất hủy}
+\end{frame}
+
+\begin{frame}{2.3 Kết quả Đối soát Sổ chứng từ Đa hình LSP}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/tv1_lsp_audit.png}{Modal Đối soát Sổ chứng từ Đa hình LSP (6 loại BaseDocument)}
+\end{frame}

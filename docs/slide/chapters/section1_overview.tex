@@ -1,0 +1,54 @@
+\section{I. Tổng quan, Phân tích \& Kiến trúc}
+
+\begin{frame}{1.1 Đặt vấn đề, Khảo sát 5 hệ thống \& Điểm đột phá}
+  \vspace{-0.2em}
+  {\scriptsize
+  \begin{itemize}
+    \setlength{\itemsep}{0.18em}
+    \item \textbf{Bài toán thực tế:} Kiểm soát hạn dùng theo lô (\textbf{FEFO}), ngăn cấp nhầm thuốc dị ứng/trùng hoạt chất, quản lý đơn bác sĩ \textbf{Rx} (hạn 5 ngày) và công nợ nhà cung cấp.
+    \item \textbf{Khảo sát \& đối sánh 5 hệ thống nhà thuốc (\texttt{P1--P5}):}
+  \end{itemize}}
+  \vspace{-0.1em}
+  \begin{center}
+    {\fontsize{7.5}{9.5}\selectfont\setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lcccc}
+      \toprule
+      \textbf{Tiêu chí năng lực} & \textbf{P1--P2 (Phổ thông)} & \textbf{P3--P4 (Chuỗi)} & \textbf{P5 (Mở)} & \textbf{PharmCare Pro} \\
+      \midrule
+      Cấp phát FEFO theo lô \& HSD & Cơ bản & Có & Hạn chế & \textbf{Tự động + Tách lô} \\
+      Cảnh báo dị ứng chéo \& trùng hoạt chất & Không & Thủ công & Không & \textbf{Tự động (\texttt{BR07+/BR11})} \\
+      Đổi trả hoàn kho \& hoàn ngược lô & Thủ công & Có & Không & \textbf{ACID 2 chiều (\texttt{BR15})} \\
+      Dự báo \texttt{DaysOfSupply} \& Xả kho & Không & Có & Không & \textbf{Tích hợp (\texttt{BR12 -10\%})} \\
+      \bottomrule
+    \end{tabular}}
+  \end{center}
+  \vspace{-0.1em}
+  \notecallout{Phân bổ quyền chuẩn thực tế nhà thuốc GPP: \textbf{60\% Admin/Quản trị kho} --- \textbf{40\% Dược sĩ bán hàng}.}
+\end{frame}
+
+\begin{frame}{1.2 Sơ đồ Phân cấp Chức năng (\texttt{BFD.pdf} --- 18/18 DONE)}
+  \vspace{-0.3em}
+  \smartfigure[5.3cm]{figures/bfd_diagram.pdf}{18/18 chức năng lá DONE --- TV1: Lâm Quý Đô (9/18) | TV2: Hoàng Vũ Tùng (9/18)}
+\end{frame}
+
+\begin{frame}{1.3 Kiến trúc 3-Layer + Modular Monolith \& CSDL 3NF}
+  \vspace{-0.2em}
+  {\footnotesize
+  \begin{itemize}
+    \setlength{\itemsep}{0.28em}
+    \item \textbf{4 tầng tách biệt (DIP):} \texttt{Shared} (Contracts, \texttt{RoleGuard}) $\leftarrow$ \texttt{Inventory} (TV1) \& \texttt{Sales} (TV2) $\leftarrow$ \texttt{Infrastructure} (13 SQL Repos, \texttt{SqlUnitOfWork}) $\leftarrow$ \texttt{WebApi} + \texttt{pharmacy-web} (React 19).
+    \item \textbf{0 Circular Dependency:} \texttt{Sales} chỉ gọi \texttt{Inventory} qua \texttt{IInventoryService} / \texttt{IInventoryQueryService}; đổi WinForms $\rightarrow$ React với \textbf{0 dòng sửa lõi}.
+    \item \textbf{CSDL Chuẩn 3NF:} \textbf{18 bảng} (\texttt{1} Shared + \texttt{9} TV1 + \texttt{8} TV2), \textbf{31 FK} (\texttt{ON DELETE NO ACTION}), \textbf{5 bảng \texttt{n--n}}, \textbf{5 FK nối TV2$\rightarrow$TV1}, tỷ lệ danh mục đơn \textbf{27,8\% $\le$ 40\%}.
+    \item \textbf{4 tối ưu có kiểm soát:} Snapshot giá tại \texttt{InvoiceItem}, ràng buộc cứng điểm--hạng, khóa sổ \texttt{CHECK} tổng tiền, \texttt{Prescription (0..1)--(0..n) Invoice}.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{1.3 Minh họa Kiến trúc 3-Layer + Modular Monolith}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/architecture_overview.png}{Sơ đồ Kiến trúc 3-Layer + Modular Monolith + DIP}
+\end{frame}
+
+\begin{frame}{1.4 Minh họa Lược đồ Cơ sở Dữ liệu Chuẩn 3NF}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/erd_3nf.png}{Sơ đồ Quan hệ ERD 18 bảng chuẩn 3NF (31 Khóa ngoại)}
+\end{frame}

@@ -1,0 +1,28 @@
+\section{III. Phân hệ TV2 (Hoàng Vũ Tùng): Bán thuốc POS \& Giao diện}
+
+\begin{frame}{3.1 Nghiệp vụ Bán thuốc, GoF Facade/Strategy \& React 19 UI}
+  \vspace{-0.2em}
+  {\footnotesize
+  \begin{itemize}
+    \setlength{\itemsep}{0.24em}
+    \item \textbf{Đơn Rx, Lâm sàng \& Đổi trả (\texttt{BR06--15}):} Đơn Rx hạn 5 ngày sửa được \texttt{Pending}; \texttt{ClinicalSafetyAdvisor} cảnh báo dị ứng chéo/trùng hoạt chất tại POS; đổi trả 7 ngày hoàn kho FEFO \& trừ ngược lô khi hủy.
+    \item \textbf{GoF Facade (\texttt{PharmacyCheckoutFacade}):} Điều phối 1 giao dịch ACID duy nhất xuyên TV2 $\rightarrow$ TV1.
+    \item \textbf{GoF Strategy \& Bảo mật:} 4 chiến lược OCP + \texttt{CatalogPromotionDiscountStrategy} (Live OCP \#2: thêm \texttt{HolidayDiscountStrategy} 1 dòng); PBKDF2 + Cookie \texttt{HttpOnly} + \texttt{RoleGuard}.
+    \item \textbf{React 19 \textit{Clinical Clarity}:} Đủ \textbf{17 màn hình} (5 M-D), Sidebar Accordion + Mini Rail, 100\% offline, 1 lệnh chạy tại \texttt{localhost:5000}.
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{3.2 Màn hình POS Cảnh báo Lâm sàng (\texttt{BR07+/BR11})}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/tv2_pos_clinical.png}{Màn hình POS cảnh báo dị ứng chéo KH003 (Penicillin -- Amoxicillin)}
+\end{frame}
+
+\begin{frame}{3.3 Luồng Facade ACID TV2$\rightarrow$TV1 \& Strategy Chiết khấu}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/tv2_facade_strategy.png}{Luồng giao dịch Facade ACID \& Dropdown Strategy Live OCP}
+\end{frame}
+
+\begin{frame}{3.4 Giao diện Tổng quan PharmCare Pro (Stitch Clinical Clarity)}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/ui_dashboard.png}{Dashboard PharmCare Pro (React 19 + Tailwind CSS Offline)}
+\end{frame}

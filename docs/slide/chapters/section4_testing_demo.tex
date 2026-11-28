@@ -1,0 +1,46 @@
+\section{IV. Dữ liệu Mẫu, Kiểm thử \& Kịch bản Demo}
+
+\begin{frame}{4.1 Dữ liệu Mẫu (190 bản ghi) \& Đối chứng Báo cáo \texttt{BC01--BC05}}
+  \vspace{-0.2em}
+  {\footnotesize
+  \begin{itemize}
+    \setlength{\itemsep}{0.2em}
+    \item \textbf{Seed Data 3 tháng (09--11/2026):} \textbf{190 dòng / 18 bảng} (\texttt{97} TV1 + \texttt{93} TV2), bảo toàn 100\% cân bằng tồn kho \texttt{Nhập - Bán - Hủy = Tồn}.
+  \end{itemize}}
+  \vspace{0.15em}
+  \begin{center}
+    {\small\setlength{\tabcolsep}{6pt}
+    \begin{tabular}{llr}
+      \toprule
+      \textbf{Báo cáo} & \textbf{Chỉ tiêu đối chứng SQL thật} & \textbf{Giá trị khớp 100\%} \\
+      \midrule
+      \texttt{BC01} & Lô cận date $\le 30$ ngày / Đã hết hạn & \texttt{3 lô / 2 lô} \\
+      \texttt{BC02} & Tổng nhập kỳ / Đã chi trả công nợ NCC & \texttt{51,593,000 / 19,000,000 đ} \\
+      \texttt{BC03} & Doanh thu thuần (đã trừ hoàn đổi trả) & \texttt{20,004,720 đ} \\
+      \texttt{BC05} & Lợi nhuận gộp liên phân hệ TV1 $\leftrightarrow$ TV2 & \texttt{4,147,720 đ} \\
+      \bottomrule
+    \end{tabular}}
+  \end{center}
+\end{frame}
+
+\begin{frame}{4.2 Báo cáo Tổng hợp \texttt{BC05} \& Biểu đồ Doanh thu}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/report_bc05.png}{Màn hình Báo cáo Doanh thu, Lợi nhuận gộp BC05 \& Recharts}
+\end{frame}
+
+\begin{frame}{4.3 Kiểm thử Tự động (69/69 PASS), Khóa chặn \& Live Demo}
+  \vspace{-0.2em}
+  {\footnotesize
+  \begin{itemize}
+    \setlength{\itemsep}{0.24em}
+    \item \textbf{69 / 69 Tests PASS (0 Warning Release):} \textbf{49/49} Unit Headless (\texttt{UT01--UT36}), \textbf{15/15} Integration SQL Server (\texttt{IT01--IT15}), \textbf{5/5} WebApi Tests (Auth 422, RBAC 403, Live OCP, LSP, Export).
+    \item \textbf{Diệt 3/3 đột biến:} Tiêm lỗi FEFO, Rollback, \texttt{RoleGuard} $\rightarrow$ bộ test bắt đỏ 100\%.
+    \item \textbf{5 Khóa chặn sạch:} 0 Anemic, 0 \texttt{public set}, 0 \texttt{catch \{\}}, 100\% \texttt{SqlParameter}, 0 Dead Code.
+    \item \textbf{Live Demo 4 phút:} \texttt{0--2p} TV1 (\texttt{kho01}: Nhập kho, Kiểm kê $\rightarrow$ Xuất hủy, \texttt{BC01--02}); \texttt{2--4p} TV2 (\texttt{banhang01}/\texttt{admin}: Rx, POS dị ứng \texttt{KH003}, Đổi trả, \texttt{BC05} + LSP, \texttt{dotnet test}).
+  \end{itemize}}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả Chạy Bộ Kiểm thử Tự động (\texttt{69/69 PASS})}
+  \vspace{-0.3em}
+  \smartfigure[5.5cm]{figures/test_69_pass.png}{Kết quả dotnet test PharmacyManagement.sln (69/69 PASS)}
+\end{frame}

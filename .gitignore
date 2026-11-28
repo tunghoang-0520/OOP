@@ -76,3 +76,14 @@ scratch/
 src/pharmacy-web/node_modules/
 src/pharmacy-web/dist/
 src/Pharmacy.WebApi/wwwroot/
+
+## LaTeX intermediate build artifacts
+docs/slide/*.aux
+docs/slide/*.nav
+docs/slide/*.out
+docs/slide/*.snm
+docs/slide/*.toc
+docs/slide/*.vrb
+docs/slide/*.fdb_latexmk
+docs/slide/*.fls
+docs/slide/*.synctex.gz
