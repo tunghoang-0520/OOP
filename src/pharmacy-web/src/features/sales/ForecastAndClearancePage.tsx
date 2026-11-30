@@ -12,20 +12,20 @@ import { cn } from '../../lib/cn';
 
 interface SmartForecastSummaryDto {
   urgentCount: number;
-  soonCount: number;
+  reorderSoonCount: number;
   stableCount: number;
   totalSuggestedUnits: number;
   suggestions: {
     drugCode: string;
     drugName: string;
-    categoryName: string;
+    unit: string;
     currentStockQuantity: number;
     minimumStockLevel: number;
     periodSoldQuantity: number;
     avgDailySales: number;
     daysOfSupply: number;
-    suggestedReorderQuantity: number;
-    priority: 'Urgent' | 'Soon' | 'Stable';
+    suggestedReorderQty: number;
+    priority: 'Urgent' | 'ReorderSoon' | 'Stable';
     reason: string;
   }[];
 }
@@ -82,7 +82,7 @@ export function ForecastAndClearancePage() {
   const forecastChartData = (forecast?.suggestions ?? []).slice(0, 8).map((s) => ({
     name: s.drugCode,
     current: s.currentStockQuantity,
-    suggested: s.suggestedReorderQuantity,
+    suggested: s.suggestedReorderQty,
   }));
 
   const forecastCols: DataTableColumn<SmartForecastSummaryDto['suggestions'][number]>[] = [
@@ -90,14 +90,14 @@ export function ForecastAndClearancePage() {
     { key: 'name', header: 'Tên thuốc', render: (s) => <span className="font-semibold">{s.drugName}</span> },
     { key: 'stock', header: 'Tồn / ĐM', align: 'right', render: (s) => <span className="font-mono-data">{formatNumber(s.currentStockQuantity)} / {formatNumber(s.minimumStockLevel)}</span> },
     { key: 'dos', header: 'DaysOfSupply', align: 'right', render: (s) => <span className="font-mono-data font-bold">{s.daysOfSupply.toFixed(1)} ngày</span> },
-    { key: 're', header: 'Đề xuất nhập', align: 'right', render: (s) => <span className="font-mono-data font-bold text-primary">{formatNumber(s.suggestedReorderQuantity)}</span> },
+    { key: 're', header: 'Đề xuất nhập', align: 'right', render: (s) => <span className="font-mono-data font-bold text-primary">{formatNumber(s.suggestedReorderQty)}</span> },
     {
       key: 'prio',
       header: 'Mức ưu tiên',
       render: (s) => (
         <StatusBadge
-          label={s.priority === 'Urgent' ? 'Khẩn cấp' : s.priority === 'Soon' ? 'Sắp cần' : 'Ổn định'}
-          tone={s.priority === 'Urgent' ? 'danger' : s.priority === 'Soon' ? 'warning' : 'safe'}
+          label={s.priority === 'Urgent' ? 'Khẩn cấp' : s.priority === 'ReorderSoon' ? 'Sắp cần' : 'Ổn định'}
+          tone={s.priority === 'Urgent' ? 'danger' : s.priority === 'ReorderSoon' ? 'warning' : 'safe'}
           dot
         />
       ),
@@ -153,7 +153,7 @@ export function ForecastAndClearancePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard title="Khẩn cấp nhập" valueText={formatNumber(forecast?.urgentCount)} unitText="thuốc" tone="danger" icon={<AlertTriangle className="w-4 h-4" />} />
-            <KpiCard title="Sắp cần nhập" valueText={formatNumber(forecast?.soonCount)} unitText="thuốc" tone="warning" icon={<Calendar className="w-4 h-4" />} />
+            <KpiCard title="Sắp cần nhập" valueText={formatNumber(forecast?.reorderSoonCount)} unitText="thuốc" tone="warning" icon={<Calendar className="w-4 h-4" />} />
             <KpiCard title="Tồn ổn định" valueText={formatNumber(forecast?.stableCount)} unitText="thuốc" tone="success" icon={<Boxes className="w-4 h-4" />} />
             <KpiCard title="Tổng ĐVT đề xuất" valueText={formatNumber(forecast?.totalSuggestedUnits)} unitText="ĐVT" tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
           </div>

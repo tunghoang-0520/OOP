@@ -32,7 +32,8 @@ interface DrugDto {
 interface PrescriptionItemDto {
   drugId: number;
   prescribedQuantity: number;
-  dosageInstruction: string;
+  dosage: string;
+  usageInstructions?: string | null;
 }
 
 interface PrescriptionDto {
@@ -43,7 +44,7 @@ interface PrescriptionDto {
   medicalFacility: string;
   diagnosis: string;
   prescriptionDate: string;
-  status: PrescriptionStatus;
+  prescriptionStatus: PrescriptionStatus;
   notes: string | null;
   items: PrescriptionItemDto[];
 }
@@ -113,7 +114,7 @@ export function PrescriptionPage() {
 
   const selectRx = (rx: PrescriptionDto) => {
     setSelectedId(rx.id);
-    setCurrentStatus(rx.status);
+    setCurrentStatus(rx.prescriptionStatus);
     setPrescriptionCode(rx.prescriptionCode);
     setCustomerId(rx.customerId);
     setDoctor(rx.prescribingDoctor);
@@ -121,7 +122,14 @@ export function PrescriptionPage() {
     setDiagnosis(rx.diagnosis);
     setPrescriptionDate(toIsoDateInput(new Date(rx.prescriptionDate)));
     setNotes(rx.notes || '');
-    setItems(rx.items.map((i) => ({ ...i })));
+    setItems(
+      rx.items.map((i) => ({
+        drugId: i.drugId,
+        prescribedQuantity: i.prescribedQuantity,
+        dosage: i.dosage,
+        usageInstructions: i.usageInstructions ?? null,
+      }))
+    );
     setError(null);
   };
 
@@ -159,7 +167,7 @@ export function PrescriptionPage() {
     onSuccess: (res) => {
       toast.success(selectedId ? 'Cập nhật đơn thuốc Pending thành công.' : 'Lập đơn thuốc Rx thành công.');
       setSelectedId(res.id);
-      setCurrentStatus(res.status);
+      setCurrentStatus(res.prescriptionStatus);
       qc.invalidateQueries({ queryKey: ['prescriptions'] });
     },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi lưu đơn thuốc.'),
@@ -174,7 +182,7 @@ export function PrescriptionPage() {
     onSuccess: (res) => {
       if (!res) return;
       toast.success('Đã hủy đơn thuốc.');
-      setCurrentStatus(res.status);
+      setCurrentStatus(res.prescriptionStatus);
       qc.invalidateQueries({ queryKey: ['prescriptions'] });
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'Không thể hủy đơn thuốc.'),
@@ -183,8 +191,8 @@ export function PrescriptionPage() {
   const markExpiredMutation = useMutation({
     mutationFn: () => apiPost<PrescriptionDto>(`/api/prescriptions/${selectedId}/mark-expired`, {}),
     onSuccess: (res) => {
-      toast.success(`Trạng thái đơn hiện tại: ${translatePrescriptionStatus(res.status)}.`);
-      setCurrentStatus(res.status);
+      toast.success(`Trạng thái đơn hiện tại: ${translatePrescriptionStatus(res.prescriptionStatus)}.`);
+      setCurrentStatus(res.prescriptionStatus);
       qc.invalidateQueries({ queryKey: ['prescriptions'] });
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'Không thể đánh dấu quá hạn.'),
@@ -208,8 +216,8 @@ export function PrescriptionPage() {
       header: 'Trạng thái',
       render: (r) => (
         <StatusBadge
-          label={translatePrescriptionStatus(r.status)}
-          tone={r.status === 'Fulfilled' ? 'safe' : r.status === 'Pending' ? 'mint' : 'danger'}
+          label={translatePrescriptionStatus(r.prescriptionStatus)}
+          tone={r.prescriptionStatus === 'Fulfilled' ? 'safe' : r.prescriptionStatus === 'Pending' ? 'mint' : 'danger'}
         />
       ),
     },
@@ -314,7 +322,7 @@ export function PrescriptionPage() {
                 onClick={() => {
                   if (!addDrugId || !addDosage.trim()) return;
                   if (items.some((i) => i.drugId === addDrugId)) return;
-                  setItems((p) => [...p, { drugId: addDrugId, prescribedQuantity: addQty, dosageInstruction: addDosage.trim() }]);
+                  setItems((p) => [...p, { drugId: addDrugId, prescribedQuantity: addQty, dosage: addDosage.trim() }]);
                 }}
                 className="col-span-2 h-8 rounded bg-primary text-white text-xs font-semibold cursor-pointer"
               >
@@ -345,7 +353,7 @@ export function PrescriptionPage() {
                       <tr key={item.drugId}>
                         <td className="py-2 px-3 font-medium">{drug ? drug.drugName : `Thuốc #${item.drugId}`}</td>
                         <td className="py-2 px-3 text-right font-mono-data font-bold">{formatNumber(item.prescribedQuantity)}</td>
-                        <td className="py-2 px-3 text-on-surface-variant">{item.dosageInstruction}</td>
+                        <td className="py-2 px-3 text-on-surface-variant">{item.dosage}</td>
                         {isEditable && (
                           <td className="py-2 px-2 text-center">
                             <button type="button" onClick={() => setItems((p) => p.filter((_, i) => i !== idx))} className="p-1 text-error cursor-pointer">

@@ -187,7 +187,12 @@ export function ReturnExchangePage() {
     {
       key: 'status',
       header: 'Trạng thái',
-      render: (r) => <StatusBadge label={translateDocumentStatus(r.status)} tone={r.status === 'Completed' ? 'safe' : 'danger'} />,
+      render: (r) => (
+        <StatusBadge
+          label={translateDocumentStatus(r.status)}
+          tone={r.status === 'Completed' ? 'safe' : r.status === 'Cancelled' ? 'danger' : 'mint'}
+        />
+      ),
     },
     {
       key: 'actions',
