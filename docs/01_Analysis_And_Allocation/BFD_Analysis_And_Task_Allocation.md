@@ -79,7 +79,7 @@
 > **Cân bằng phạm vi theo `BFD.pdf`**:
 > - **TV1 — Lâm Quý Đô (`202418868`) phụ trách 9/18 chức năng**: `2.1`, `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `5.2`, `5.3` + `MainShellLayout` / `DashboardPage` & Logout.
 > - **TV2 — Hoàng Vũ Tùng (`202419012`) phụ trách 9/18 chức năng**: `1.1`, `1.2`, `1.3`, `2.3`, `2.4`, `4.1`, `4.2`, `4.3`, `5.1`, `5.4`.
-> - **Kỷ luật Git (Khóa 3)**: Chia nhánh dọc `feat/tv1-*` và `feat/tv2-*`, đạt **59 non-merge commits** (**TV1: `26` commits = `44.1%`**, **TV2: `33` commits = `55.9%`**, `15+` PRs — nằm gọn trong ngưỡng cân bằng `40%–60%`).
+> - **Kỷ luật Git (Khóa 3)**: Chia nhánh dọc `feat/tv1-*` và `feat/tv2-*`, đạt **61 non-merge commits** (**TV1: `26` commits = `42.6%`**, **TV2: `35` commits = `57.4%`**, `15+` PRs — nằm gọn trong ngưỡng cân bằng `40%–60%`).
 
 ### 3.1. Nhiệm vụ Thành viên 1 (TV1 — Phân hệ Kho, Lô, Công nợ NCC & Báo cáo Kho — **ĐÃ HOÀN THÀNH**)
 
@@ -105,6 +105,6 @@
 
 1. **Khóa 1 (Chống Anemic Model & Class Bloat)**: Mọi lớp Domain (`21/21`, gồm `SupplierDebtPayment`, `Promotion`, `ReturnReceipt`, `ReturnReceiptItem`) dùng `private set`, `IReadOnlyList<T>`, validate ngay tại Constructor/Method và thực thi `BR01–BR15` trong Domain/Service.
 2. **Khóa 2 (Chống Copy-paste CRUD đơn)**: Tỷ lệ bảng danh mục đơn đạt **27.8%** (`5/18`) và màn hình danh mục đơn đạt **26.7%** (`4/15`), có đủ **5 màn hình Master-Detail** (`ImportReceiptPage`, `StockDisposalPage`, `PrescriptionPage`, `PosCheckoutPage`, `ReturnExchangePage`) và quy tắc liên phân hệ `BR15`.
-3. **Khóa 3 (Chống Gánh team & Rửa commit)**: Hai thành viên tách PR theo bảng trên, đạt tỷ lệ cân bằng **44.1% / 55.9%** (`TV1: 26`, `TV2: 33` / `59` non-merge commits, `15+` PRs theo `git shortlog -sn --no-merges HEAD`).
+3. **Khóa 3 (Chống Gánh team & Rửa commit)**: Hai thành viên tách PR theo bảng trên, đạt tỷ lệ cân bằng **42.6% / 57.4%** (`TV1: 26`, `TV2: 35` / `61` non-merge commits, `15+` PRs theo `git shortlog -sn --no-merges HEAD`).
 4. **Khóa 4 (Chống Unit Test hình thức)**: **73/73 PASS** (`49` Unit `UT01–UT36` + `15` Integration `IT01–IT15` + `9` WebApi E2E `WT01–WT09`) theo chuẩn AAA, dùng `decimal` cho tiền tệ, có giá trị đối chứng tính tay, Mock chéo và diệt **7/7** đột biến thật (`3/3` TV1 + `4/4` TV2).
 5. **Khóa 5 (Chống Dead Code / Fake Pattern)**: Toàn bộ 4 GoF Patterns và `DocumentAuditEngine` (LSP) đều được lắp ráp tại [`PharmacyComposition.cs`](../../src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs) và đi qua Call Stack thực tế của `Pharmacy.WebApi` + `MainShellLayout`; cả hai thành viên giữ nguyên điểm diễn tập Live OCP tắt AI ≤ 3 phút (`CsvReportExporter` cho TV1, `HolidayDiscountStrategy` cho TV2).

@@ -28,19 +28,19 @@
   \smartfigure[5.5cm]{figures/report_bc05.png}{Màn hình Báo cáo Doanh thu, Lợi nhuận gộp BC05 \& Recharts}
 \end{frame}
 
-\begin{frame}{4.3 Kiểm thử Tự động (69/69 PASS), Khóa chặn \& Live Demo}
+\begin{frame}{4.3 Kiểm thử Tự động (73/73 PASS), Khóa chặn \& Live Demo}
   \vspace{-0.2em}
   {\footnotesize
   \begin{itemize}
     \setlength{\itemsep}{0.24em}
-    \item \textbf{69 / 69 Tests PASS (0 Warning Release):} \textbf{49/49} Unit Headless (\texttt{UT01--UT36}), \textbf{15/15} Integration SQL Server (\texttt{IT01--IT15}), \textbf{5/5} WebApi Tests (Auth 422, RBAC 403, Live OCP, LSP, Export).
-    \item \textbf{Diệt 3/3 đột biến:} Tiêm lỗi FEFO, Rollback, \texttt{RoleGuard} $\rightarrow$ bộ test bắt đỏ 100\%.
+    \item \textbf{73 / 73 Tests PASS (0 Warning Release):} \textbf{49/49} Unit Headless (\texttt{UT01--UT36}), \textbf{15/15} Integration SQL Server (\texttt{IT01--IT15}), \textbf{9/9} WebApi E2E (\texttt{WT01--WT09}: Auth 422, RBAC 403, Clinical Safety, Discount Preview, Live OCP, LSP, Export).
+    \item \textbf{Diệt 7/7 đột biến (3 TV1 + 4 TV2):} Tiêm lỗi FEFO, hạn đơn Rx 5 ngày, Rollback ACID, \texttt{RoleGuard} \& hoàn ngược kho \texttt{BR15} $\rightarrow$ bộ test bắt đỏ 100\%.
     \item \textbf{5 Khóa chặn sạch:} 0 Anemic, 0 \texttt{public set}, 0 \texttt{catch \{\}}, 100\% \texttt{SqlParameter}, 0 Dead Code.
     \item \textbf{Live Demo 4 phút:} \texttt{0--2p} TV1 (\texttt{kho01}: Nhập kho, Kiểm kê $\rightarrow$ Xuất hủy, \texttt{BC01--02}); \texttt{2--4p} TV2 (\texttt{banhang01}/\texttt{admin}: Rx, POS dị ứng \texttt{KH003}, Đổi trả, \texttt{BC05} + LSP, \texttt{dotnet test}).
   \end{itemize}}
 \end{frame}
 
-\begin{frame}{4.4 Kết quả Chạy Bộ Kiểm thử Tự động (\texttt{69/69 PASS})}
+\begin{frame}{4.4 Kết quả Chạy Bộ Kiểm thử Tự động (\texttt{73/73 PASS})}
   \vspace{-0.3em}
-  \smartfigure[5.5cm]{figures/test_69_pass.png}{Kết quả dotnet test PharmacyManagement.sln (69/69 PASS)}
+  \smartfigure[5.5cm]{figures/test_73_pass.png}{Kết quả dotnet test PharmacyManagement.sln -c Release -m:1 (73/73 PASS)}
 \end{frame}
