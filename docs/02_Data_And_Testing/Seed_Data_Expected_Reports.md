@@ -89,7 +89,7 @@ Quy tắc khớp `InventoryReportService.GetStockAndNearExpiryReport`:
 | **`60 ngày`** | `22` | **`4`** (`#2, #4, #11, #12`) | **`2`** (`#3, #7`) | **`685`** | **`32,406,000`** |
 | **`90 ngày`** | `22` | **`5`** (`#2, #4, #11, #12, #13`) | **`2`** (`#3, #7`) | **`685`** | **`32,406,000`** |
 
-*(Ghi chú: Tổng `685` ĐVT và `32,406,000 VNĐ` giữ ổn định trên phần Seed TV1 trước khi TV2 bổ sung hóa đơn làm thay đổi tồn kho — khi TV2 thêm hóa đơn vào `02_SeedData_120Plus.sql`, TV1 và TV2 cần trừ đúng lượng tồn đã bán tương ứng trên các lô `Active`.)*
+*(Ghi chú: Tổng `685` ĐVT và `32,406,000 VNĐ` đã được cân bằng đồng bộ giữa tồn kho các lô `Active` TV1 và toàn bộ hóa đơn `Completed` TV2 trong `02_SeedData_120Plus.sql`.)*
 
 ### 3.3. Danh sách thuốc dưới định mức tồn tối thiểu tại `01/12/2026` (kích hoạt `LowStockAlertObserver`)
 
@@ -133,7 +133,7 @@ Kỳ đối chiếu: **`01/09/2026 – 01/12/2026`**.
 
 ## 5. ĐỐI CHIẾU GIÁ BÁN / GIÁ VỐN CHO TV2 (`BC05` LỢI NHUẬN GỘP)
 
-Khi TV2 viết Seed Data cho `InvoiceItem`, cần gắn đúng cặp `(DrugId, DrugBatchId)` và copy chính xác snapshot `HistoricalUnitPrice` (từ `Drug.ListPrice`) & `HistoricalCostPrice` (từ `DrugBatch.HistoricalCostPrice`):
+- Toàn bộ `InvoiceItem` trong Seed Data đã được gắn đúng cặp `(DrugId, DrugBatchId)` và copy chính xác snapshot `HistoricalUnitPrice` (từ `Drug.ListPrice`) & `HistoricalCostPrice` (từ `DrugBatch.HistoricalCostPrice`):
 - VD bán lô `1` (`TH001`, `LOT-PA-2609A`): `HistoricalUnitPrice = 65,000`, `HistoricalCostPrice = 45,000` → Lãi gộp/đơn vị = `20,000 VNĐ`.
 - VD bán lô `6` (`TH005`, `LOT-AU-2609A`, thuốc **Rx**, hoạt chất **Amoxicillin**): `HistoricalUnitPrice = 185,000`, `HistoricalCostPrice = 140,000` → Lãi gộp/đơn vị = `45,000 VNĐ`.
 - Lưu ý **3 lô dùng riêng cho test xuất hủy / cấm bán**:

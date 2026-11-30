@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -14,10 +15,109 @@ public sealed class SequentialDbCollection
 
 public sealed class PharmacyWebApiFactory : WebApplicationFactory<Program>
 {
+    private const string TestDbName = "PharmacyManagementDB_WebApiTests";
+    private string? _tempConfigPath;
+
+    public void EnsureIsolatedDatabase()
+    {
+        if (_tempConfigPath is not null)
+        {
+            return;
+        }
+
+        string repoRoot = ResolveRepoRoot();
+        string resetScript = Path.Combine(repoRoot, "Database", "ResetDatabase.ps1");
+        if (!File.Exists(resetScript))
+        {
+            throw new FileNotFoundException("Không tìm thấy Database/ResetDatabase.ps1.", resetScript);
+        }
+
+        RunPowerShellReset(resetScript, TestDbName);
+
+        string exampleConfig = Path.Combine(repoRoot, "src", "Pharmacy.WebApi", "appsettings.example.json");
+        string localConfig = Path.Combine(repoRoot, "src", "Pharmacy.WebApi", "appsettings.json");
+        string sourceConfig = File.Exists(localConfig) ? localConfig : exampleConfig;
+        string json = File.ReadAllText(sourceConfig, Encoding.UTF8);
+
+        using JsonDocument doc = JsonDocument.Parse(json);
+        string rawConn = doc.RootElement.GetProperty("ConnectionStrings").GetProperty("PharmacyDb").GetString()
+            ?? throw new InvalidOperationException("Thiếu ConnectionStrings:PharmacyDb.");
+        string isolatedConn = System.Text.RegularExpressions.Regex.Replace(
+            rawConn,
+            @"Database\s*=\s*[^;]+",
+            $"Database={TestDbName}",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        string tempPath = Path.Combine(Path.GetTempPath(), $"pharmacy_webapi_test_{Guid.NewGuid():N}.json");
+        string updatedJson = JsonSerializer.Serialize(new
+        {
+            ConnectionStrings = new { PharmacyDb = isolatedConn },
+            AppSettings = doc.RootElement.GetProperty("AppSettings")
+        }, new JsonSerializerOptions { WriteIndented = true });
+
+        File.WriteAllText(tempPath, updatedJson, Encoding.UTF8);
+        _tempConfigPath = tempPath;
+        Environment.SetEnvironmentVariable("PHARMACY_CONFIG_PATH", tempPath);
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        EnsureIsolatedDatabase();
         builder.UseEnvironment("Testing");
         Environment.SetEnvironmentVariable("PHARMACY_NO_BROWSER", "1");
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && _tempConfigPath is not null && File.Exists(_tempConfigPath))
+        {
+            try
+            {
+                File.Delete(_tempConfigPath);
+            }
+            catch
+            {
+                // Bỏ qua lỗi dọn file tạm
+            }
+        }
+    }
+
+    private static string ResolveRepoRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "PharmacyManagement.sln")))
+            {
+                return dir.FullName;
+            }
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("Không tìm thấy thư mục gốc chứa PharmacyManagement.sln.");
+    }
+
+    private static void RunPowerShellReset(string scriptPath, string databaseName)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "powershell",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\" -DatabaseName \"{databaseName}\"",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        using Process process = Process.Start(psi) ?? throw new InvalidOperationException("Không thể khởi chạy powershell.");
+        string stdout = process.StandardOutput.ReadToEnd();
+        string stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit(120_000);
+
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"ResetDatabase.ps1 thất bại (ExitCode={process.ExitCode}).\n{stdout}\n{stderr}");
+        }
     }
 }
 
@@ -31,26 +131,10 @@ public sealed class WebApiEndpointsIntegrationTests : IClassFixture<PharmacyWebA
         _factory = factory;
     }
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        using var client = CreateCookieClient();
-        for (int attempt = 0; attempt < 45; attempt++)
-        {
-            try
-            {
-                HttpResponseMessage res = await LoginAsync(client, "admin", "Admin@123");
-                if (res.StatusCode == HttpStatusCode.OK)
-                {
-                    return;
-                }
-            }
-            catch
-            {
-                // Chờ ResetDatabase.ps1 từ Pharmacy.IntegrationTests hoàn tất
-            }
-
-            await Task.Delay(1000);
-        }
+        _factory.EnsureIsolatedDatabase();
+        return Task.CompletedTask;
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
