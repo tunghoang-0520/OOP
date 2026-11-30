@@ -1,111 +1,186 @@
 \section{IV. Cài đặt}
 
-\subsection{4.1 Công nghệ và môi trường phát triển}
-\begin{frame}{IV. Cài đặt --- 4.1 Công nghệ và môi trường phát triển}
-  \vspace{-0.1em}
-  \begin{center}
-  \begin{tikzpicture}[
-    tile/.style={
-      rectangle, rounded corners=4pt,
-      minimum width=6.4cm, minimum height=2.35cm,
-      fill=pharmsoft, draw=hustblue!20, line width=0.5pt
-    },
-    topbar/.style={
-      rectangle, rounded corners=2pt,
-      minimum width=6.4cm, minimum height=0.58cm,
-      text=white, font=\small\bfseries, align=center
-    }
-  ]
-    % Top-left: Ngon ngu & nen tang
-    \node[tile] (t1) at (-3.45, 1.35) {};
-    \node[topbar, fill=hustblue] at ([yshift=-0.29cm]t1.north) {Ngôn ngữ \& nền tảng};
-    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t1.center) {
-      $\bullet$ \textbf{C\# trên .NET 8.0}\\
-      $\bullet$ Lập trình hướng đối tượng OOP\\
-      $\bullet$ Kiến trúc 3-Layer + Modular Monolith
-    };
-
-    % Top-right: Giao dien & API
-    \node[tile] (t2) at (3.45, 1.35) {};
-    \node[topbar, fill=pharmteal] at ([yshift=-0.29cm]t2.north) {Giao diện \& API};
-    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t2.center) {
-      $\bullet$ \textbf{ASP.NET Core Web API}\\
-      $\bullet$ \textbf{React 19 TypeScript} \& Vite\\
-      $\bullet$ Giao tiếp REST API và Realtime SSE
-    };
-
-    % Bottom-left: Co so du lieu
-    \node[tile, fill=hustred!5, draw=hustred!25] (t3) at (-3.45, -1.40) {};
-    \node[topbar, fill=hustred] at ([yshift=-0.29cm]t3.north) {Cơ sở dữ liệu};
-    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t3.center) {
-      $\bullet$ \textbf{SQL Server} chuẩn hóa 3NF\\
-      $\bullet$ \texttt{SqlClient} với \texttt{SqlParameter}\\
-      $\bullet$ Thư mục \texttt{Database/} khởi tạo \& seed
-    };
-
-    % Bottom-right: Moi truong & Git
-    \node[tile] (t4) at (3.45, -1.40) {};
-    \node[topbar, fill=pharmmuted] at ([yshift=-0.29cm]t4.north) {Môi trường \& quản lý mã};
-    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t4.center) {
-      $\bullet$ \textbf{Visual Studio / VS Code}\\
-      $\bullet$ .NET SDK 8.0 \& Node.js\\
-      $\bullet$ Quản lý mã nguồn bằng \textbf{Git (PR)}
-    };
-  \end{tikzpicture}
-  \end{center}
-\end{frame}
-
-\subsection{4.2 Tổ chức cấu trúc Solution thực tế}
-\begin{frame}{IV. Cài đặt --- 4.2 Tổ chức cấu trúc Solution thực tế}
+\subsection{4.1 Strategy --- Giảm giá hóa đơn}
+\begin{frame}[fragile]{IV. Cài đặt --- 4.1 Strategy: Giảm giá hóa đơn}
   \vspace{-0.15em}
-  \begin{center}
-  \begin{tikzpicture}[
-    nodelabel/.style={anchor=west, font=\footnotesize\ttfamily, inner sep=2pt},
-    roledesc/.style={anchor=west, font=\scriptsize, text=black!85, text width=8.2cm, align=left, inner sep=2pt},
-    tree/.style={draw=hustblue!60, thick}
-  ]
-    % Root
-    \node[anchor=west, fill=hustblue, text=white, rounded corners=3pt, font=\footnotesize\ttfamily\bfseries, inner xsep=8pt, inner ysep=4pt]
-      (root) at (-6.9, 2.55) {PharmacyManagement.sln};
-
-    % Vertical trunk
-    \draw[tree] (-6.45, 2.25) -- (-6.45, -2.25);
-
-    % Branch 1: Pharmacy.Shared
-    \draw[tree] (-6.45, 1.75) -- (-6.00, 1.75);
-    \node[nodelabel, text=hustblue, font=\footnotesize\ttfamily\bfseries] (n1) at (-5.95, 1.75) {src/Pharmacy.Shared};
-    \node[roledesc] at (-1.10, 1.75) {Tầng lõi: Domain, Contracts, Events, Exceptions, Security};
-
-    % Branch 2: Pharmacy.Inventory
-    \draw[tree] (-6.45, 1.05) -- (-6.00, 1.05);
-    \node[nodelabel, text=pharmteal, font=\footnotesize\ttfamily\bfseries] (n2) at (-5.95, 1.05) {src/Pharmacy.Inventory};
-    \node[roledesc] at (-1.10, 1.05) {Phân hệ Kho: nhập hàng, lô FEFO, kiểm kê, hủy, công nợ};
-
-    % Branch 3: Pharmacy.Sales
-    \draw[tree] (-6.45, 0.35) -- (-6.00, 0.35);
-    \node[nodelabel, text=pharmteal, font=\footnotesize\ttfamily\bfseries] (n3) at (-5.95, 0.35) {src/Pharmacy.Sales};
-    \node[roledesc] at (-1.10, 0.35) {Phân hệ Bán hàng: đơn Rx, POS, khuyến mãi, đổi trả, dự báo};
-
-    % Branch 4: Pharmacy.Infrastructure
-    \draw[tree] (-6.45, -0.35) -- (-6.00, -0.35);
-    \node[nodelabel, text=hustblue, font=\footnotesize\ttfamily\bfseries] (n4) at (-5.95, -0.35) {src/Pharmacy.Infrastructure};
-    \node[roledesc] at (-1.10, -0.35) {SQL Server: 13 Repositories, \texttt{SqlUnitOfWork}, Excel/PDF};
-
-    % Branch 5: WebApi & pharmacy-web
-    \draw[tree] (-6.45, -1.05) -- (-6.00, -1.05);
-    \node[nodelabel, text=hustred, font=\footnotesize\ttfamily\bfseries] (n5) at (-5.95, -1.05) {src/WebApi + pharmacy-web};
-    \node[roledesc] at (-1.10, -1.05) {15 API Controllers, Composition Root, 17 màn hình React};
-
-    % Branch 6: Database
-    \draw[tree] (-6.45, -1.65) -- (-6.00, -1.65);
-    \node[nodelabel, text=pharmmuted, font=\footnotesize\ttfamily\bfseries] (n6) at (-5.95, -1.65) {Database/};
-    \node[roledesc] at (-1.10, -1.65) {Script SQL tạo 18 bảng 3NF và nạp 190 dòng dữ liệu mẫu};
-
-    % Branch 7: tests
-    \draw[tree] (-6.45, -2.25) -- (-6.00, -2.25);
-    \node[nodelabel, text=pharmmuted, font=\footnotesize\ttfamily\bfseries] (n7) at (-5.95, -2.25) {tests/};
-    \node[roledesc] at (-1.10, -2.25) {3 project \texttt{UnitTests}, \texttt{IntegrationTests}, \texttt{WebApi.Tests}};
-  \end{tikzpicture}
-  \end{center}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.92\linewidth, inner sep=6pt,
+              align=left, font=\scriptsize, text=black] {
+          \textbf{\textcolor{hustblue}{Mô tả mẫu Strategy:}}\\[0.35em]
+          $\bullet$ \textbf{Mục đích:} Tách rời thuật toán tính giảm giá hóa đơn, dễ mở rộng theo nguyên lý \texttt{OCP} (\textbf{0 sửa code cũ}).\\[0.35em]
+          $\bullet$ \textbf{Hợp đồng:} \texttt{IDiscountStrategy} và bộ định tuyến \texttt{DiscountStrategyResolver}.\\[0.35em]
+          $\bullet$ \textbf{5 lớp cụ thể:} \texttt{NoDiscount}, \texttt{MemberTier}, \texttt{BulkOrder}, \texttt{NearExpiryClearance}, \texttt{CatalogPromotion} (\texttt{BR14}).\\[0.35em]
+          $\bullet$ \textbf{Live OCP:} Thêm \texttt{HolidayDiscountStrategy} và đăng ký tại \texttt{PharmacyComposition.cs}.
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=hustblue!30, fill=pharmsoft!65, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.93\linewidth, inner sep=6pt,
+              align=left, text=black] {
+          \textbf{\scriptsize\textcolor{hustblue}{\texttt{IDiscountStrategy.cs} \& \texttt{DiscountStrategyResolver.cs}}}\\[-0.2em]
+          {\ttfamily\fontsize{5.6}{7.4}\selectfont
+          public interface IDiscountStrategy\\
+          \{\\
+          \hspace*{1em}string Code \{ get; \}\\
+          \hspace*{1em}string DisplayName \{ get; \}\\
+          \hspace*{1em}decimal CalculateDiscount(Invoice inv, Customer? c);\\
+          \}\\[0.4em]
+          public sealed class DiscountStrategyResolver\\
+          \{\\
+          \hspace*{1em}private readonly Dictionary<string, IDiscountStrategy>\\
+          \hspace*{2em}\_strategiesByCode = new(StringComparer.OrdinalIgnoreCase);\\[0.25em]
+          \hspace*{1em}public DiscountStrategyResolver(\\
+          \hspace*{2em}IEnumerable<IDiscountStrategy> strategies,\\
+          \hspace*{2em}IPromotionRepository? promotionRepo = null)\\
+          \hspace*{1em}\{\\
+          \hspace*{2em}foreach (var s in strategies)\\
+          \hspace*{3em}\_strategiesByCode.TryAdd(s.Code.Trim(), s);\\
+          \hspace*{1em}\}\\
+          \}}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
 \end{frame}
 
+\subsection{4.2 Observer --- Bus sự kiện liên phân hệ}
+\begin{frame}[fragile]{IV. Cài đặt --- 4.2 Observer: Bus sự kiện liên phân hệ}
+  \vspace{-0.15em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.92\linewidth, inner sep=6pt,
+              align=left, font=\scriptsize, text=black] {
+          \textbf{\textcolor{pharmteal}{Mô tả mẫu Observer:}}\\[0.35em]
+          $\bullet$ \textbf{Mục đích:} Tạo cầu nối giao tiếp lỏng lẻo giữa \texttt{Sales} (TV2) và \texttt{Inventory} (TV1) qua \texttt{Pharmacy.Shared}.\\[0.35em]
+          $\bullet$ \textbf{Subject:} \texttt{IPharmacyEventBus} triển khai bởi \texttt{PharmacyEventBus} (khóa an toàn đa luồng).\\[0.35em]
+          $\bullet$ \textbf{Observers:} \texttt{LowStockAlert}, \texttt{NearExpiryAlert}, \texttt{DashboardMetrics}, \texttt{RealtimeEventBroadcaster}.\\[0.35em]
+          $\bullet$ Không phụ thuộc chéo trực tiếp giữa hai phân hệ.
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=pharmteal!30, fill=pharmsoft!65, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.93\linewidth, inner sep=6pt,
+              align=left, text=black] {
+          \textbf{\scriptsize\textcolor{pharmteal}{\texttt{PharmacyEventBus.cs}}}\\[-0.2em]
+          {\ttfamily\fontsize{5.6}{7.4}\selectfont
+          public sealed class PharmacyEventBus : IPharmacyEventBus\\
+          \{\\
+          \hspace*{1em}private readonly object \_syncRoot = new();\\
+          \hspace*{1em}private readonly Dictionary<Type, List<object>> \_subs = new();\\[0.25em]
+          \hspace*{1em}public void Subscribe<TEvent>(IPharmacyEventObserver<TEvent> obs)\\
+          \hspace*{1em}\{\\
+          \hspace*{2em}lock (\_syncRoot)\\
+          \hspace*{2em}\{\\
+          \hspace*{3em}if (!\_subs.TryGetValue(typeof(TEvent), out var list))\\
+          \hspace*{4em}\_subs[typeof(TEvent)] = list = new List<object>();\\
+          \hspace*{3em}if (!list.Contains(obs)) list.Add(obs);\\
+          \hspace*{2em}\}\\
+          \hspace*{1em}\}\\[0.25em]
+          \hspace*{1em}public void Publish<TEvent>(TEvent evt)\\
+          \hspace*{1em}\{ /* Snapshot subscribers under lock \& notify */ \}\\
+          \}}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{4.3 Facade --- Điều phối thanh toán POS/Rx}
+\begin{frame}[fragile]{IV. Cài đặt --- 4.3 Facade: Điều phối thanh toán}
+  \vspace{-0.15em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=hustred!35, fill=white, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.92\linewidth, inner sep=6pt,
+              align=left, font=\scriptsize, text=black] {
+          \textbf{\textcolor{hustred}{Mô tả mẫu Facade:}}\\[0.35em]
+          $\bullet$ \textbf{Mục đích:} Gom trọn luồng bán thuốc phức tạp \texttt{UC07} sau một lời gọi duy nhất \texttt{CompleteSale(...)}.\\[0.35em]
+          $\bullet$ \textbf{Điều phối:} Kiểm tra \texttt{RBAC}, dị ứng (\texttt{BR07+}), đơn \texttt{Rx} (\texttt{BR06}), gọi \texttt{IInventoryService} (TV1) trừ \texttt{FEFO}, áp dụng Strategy và lưu \texttt{ACID}.\\[0.35em]
+          $\bullet$ \textbf{An toàn giao dịch:} Lỗi bất kỳ ở giữa đều gọi \texttt{Rollback()} sạch tồn kho TV1.
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=hustred!30, fill=pharmsoft!65, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.93\linewidth, inner sep=6pt,
+              align=left, text=black] {
+          \textbf{\scriptsize\textcolor{hustred}{\texttt{PharmacyCheckoutFacade.cs}}}\\[-0.2em]
+          {\ttfamily\fontsize{5.6}{7.4}\selectfont
+          public sealed class PharmacyCheckoutFacade\\
+          \{\\
+          \hspace*{1em}public PharmacyCheckoutFacade(\\
+          \hspace*{2em}IInventoryService inventoryService,\\
+          \hspace*{2em}IInventoryQueryService inventoryQueryService,\\
+          \hspace*{2em}IInvoiceRepository invoiceRepo,\\
+          \hspace*{2em}IPrescriptionRepository prescriptionRepo,\\
+          \hspace*{2em}ICustomerRepository customerRepo,\\
+          \hspace*{2em}DiscountStrategyResolver discountResolver,\\
+          \hspace*{2em}IUnitOfWork uow, IPharmacyEventBus eventBus,\\
+          \hspace*{2em}ICurrentUserContext userContext) \{ ... \}\\[0.25em]
+          \hspace*{1em}public CompleteSaleResult CompleteSale(CompleteSaleRequest req)\\
+          \hspace*{1em}\{\\
+          \hspace*{2em}// RBAC -> BR07+ -> BR06 -> BeginTransaction\\
+          \hspace*{2em}// -> AllocateAndDeductFefo (TV1) -> Commit -> Publish\\
+          \hspace*{1em}\}\\
+          \}}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{4.4 Factory Method --- Khởi tạo bộ xuất báo cáo}
+\begin{frame}[fragile]{IV. Cài đặt --- 4.4 Factory Method: Xuất báo cáo}
+  \vspace{-0.15em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=pharmmuted!45, fill=white, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.92\linewidth, inner sep=6pt,
+              align=left, font=\scriptsize, text=black] {
+          \textbf{\textcolor{pharmmuted}{Mô tả mẫu Factory Method:}}\\[0.35em]
+          $\bullet$ \textbf{Mục đích:} Tách biệt việc khởi tạo bộ xuất tệp (\texttt{Excel}, \texttt{PDF}, \texttt{CSV}) khỏi tầng nghiệp vụ \texttt{Inventory} và \texttt{Sales}.\\[0.35em]
+          $\bullet$ \textbf{Lớp tạo:} \texttt{ReportExporterFactory} quản lý registry theo \texttt{FormatCode}.\\[0.35em]
+          $\bullet$ \textbf{Live OCP:} Thêm \texttt{CsvReportExporter} qua \texttt{Register(...)} tại \texttt{PharmacyComposition.cs}, \textbf{0 sửa code cũ}.
+        };
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \begin{tikzpicture}
+        \node[anchor=north west, draw=pharmmuted!40, fill=pharmsoft!65, rounded corners=4pt,
+              minimum width=\linewidth, text width=0.93\linewidth, inner sep=6pt,
+              align=left, text=black] {
+          \textbf{\scriptsize\textcolor{pharmmuted}{\texttt{ReportExporterFactory.cs}}}\\[-0.2em]
+          {\ttfamily\fontsize{5.6}{7.4}\selectfont
+          public class ReportExporterFactory\\
+          \{\\
+          \hspace*{1em}private readonly Dictionary<string, (ReportFormatOption Option,\\
+          \hspace*{2em}Func<IReportExporter> Creator)> \_registry = new();\\[0.25em]
+          \hspace*{1em}public void Register(IReportExporter exporter)\\
+          \hspace*{1em}\{\\
+          \hspace*{2em}Register(exporter.FormatCode, exporter.DisplayName,\\
+          \hspace*{3em}exporter.FileExtension, () => exporter);\\
+          \hspace*{1em}\}\\[0.25em]
+          \hspace*{1em}public virtual IReportExporter Create(string formatCode)\\
+          \hspace*{1em}\{\\
+          \hspace*{2em}if (!\_registry.TryGetValue(code, out var entry))\\
+          \hspace*{3em}throw new BusinessRuleException("Chưa hỗ trợ định dạng");\\
+          \hspace*{2em}return entry.Creator();\\
+          \hspace*{1em}\}\\
+          \}}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}

@@ -1,123 +1,217 @@
 \section{III. Thiết kế hệ thống}
 
-\subsection{3.1 Biểu đồ lớp phân hệ Shared.Domain}
-\begin{frame}{III. Thiết kế --- 3.1 Biểu đồ lớp phân hệ \texttt{Shared.Domain}}
-  \vspace{-0.55em}
-  \smartfigure[6.7cm]{figures/class_shared.png}{Sơ đồ lớp phân hệ Pharmacy.Shared (Base Domain LSP, Contracts ISP/DIP, Events, RBAC \& Exceptions)}
-\end{frame}
-
-\subsection{3.2 Biểu đồ lớp phân hệ Inventory}
-\begin{frame}{III. Thiết kế --- 3.2 Biểu đồ lớp phân hệ \texttt{Inventory}}
-  \vspace{-0.55em}
-  \smartfigure[6.7cm]{figures/class_inventory.png}{Sơ đồ lớp phân hệ Pharmacy.Inventory --- TV1 (8 Rich Domain Entities, Services, Factory Method, Observer \& LSP)}
-\end{frame}
-
-\subsection{3.3 Biểu đồ lớp phân hệ Sales}
-\begin{frame}{III. Thiết kế --- 3.3 Biểu đồ lớp phân hệ \texttt{Sales}}
-  \vspace{-0.55em}
-  \smartfigure[6.7cm]{figures/class_sales.png}{Sơ đồ lớp phân hệ Pharmacy.Sales --- TV2 (8 Rich Domain Entities, Facade, Strategy 5 lớp, Observer \& Services)}
-\end{frame}
-
-\subsection{3.4 Thiết kế cơ sở dữ liệu 3NF}
-\begin{frame}{III. Thiết kế --- 3.4 Thiết kế cơ sở dữ liệu \texttt{3NF}}
+\subsection{3.1 Thiết kế cơ sở dữ liệu 3NF}
+\begin{frame}{III. Thiết kế --- 3.1 Thiết kế cơ sở dữ liệu \texttt{3NF}}
   \vspace{-0.55em}
   \smartfigure[6.7cm]{figures/erd_3nf.png}{Sơ đồ quan hệ 18 bảng chuẩn 3NF, 31 khóa ngoại, 5 bảng n--n và 5 khóa ngoại nối TV2 $\rightarrow$ TV1}
 \end{frame}
 
-\subsection{3.5 Các mẫu Design Pattern GoF đã áp dụng}
-\begin{frame}{III. Thiết kế --- 3.5 Các mẫu Design Pattern GoF đã áp dụng}
+\subsection{3.2 Thiết kế kiến trúc giao diện Web React 19}
+\begin{frame}{III. Thiết kế --- 3.2 Thiết kế kiến trúc giao diện Web \texttt{React 19}}
   \vspace{-0.15em}
   \begin{center}
-  \begin{tikzpicture}
-    % Card 01: Strategy (Behavioral)
-    \node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
-          minimum width=6.45cm, minimum height=2.55cm] (c1) at (0, 2.70) {};
-    \node[circle, fill=hustblue, text=white, font=\scriptsize\bfseries, minimum size=0.46cm, inner sep=0pt]
-      at ([xshift=0.38cm, yshift=-0.38cm]c1.north west) {01};
-    \node[anchor=west, font=\footnotesize\bfseries, text=hustblue]
-      at ([xshift=0.72cm, yshift=-0.38cm]c1.north west) {Strategy --- Giảm giá \scriptsize(Behavioral)};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.25cm, yshift=-0.70cm]c1.north west) {
-      $\bullet$ \textbf{Hợp đồng:} \texttt{IDiscountStrategy} và \texttt{DiscountStrategyResolver}.\\[0.18em]
-      $\bullet$ \textbf{5 lớp cụ thể:} \texttt{MemberTier}, \texttt{BulkOrder}, \texttt{CatalogPromotion}, \texttt{NearExpiryClearance}, \texttt{NoDiscount}.
+  \begin{tikzpicture}[
+    grp/.style={
+      anchor=north west, rounded corners=4pt, fill=white,
+      minimum width=4.22cm, minimum height=3.45cm
+    }
+  ]
+    % Top banner: Layout tổng thể
+    \node[anchor=north west, draw=hustblue!35, fill=pharmsoft!60, rounded corners=4pt,
+          minimum width=13.2cm, minimum height=1.35cm] (top) at (0, 2.85) {};
+    \node[anchor=north west, text width=12.6cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.28cm, yshift=-0.16cm]top.north west) {
+      \textbf{\textcolor{hustblue}{Bố cục chuẩn 17 màn hình trên \texttt{React 19 + TypeScript}:}}\\[0.18em]
+      $\bullet$ \textbf{Sidebar trái:} Điều hướng phân cấp theo vai trò \texttt{RBAC} gồm Admin, Thủ kho và Dược sĩ.\\
+      $\bullet$ \textbf{Topbar:} Hiển thị người dùng đăng nhập, chuông cảnh báo \texttt{Realtime SSE} và nút tác vụ nhanh.
     };
 
-    % Card 02: Observer / Event Bus (Behavioral)
-    \node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
-          minimum width=6.45cm, minimum height=2.55cm] (c2) at (6.75, 2.70) {};
-    \node[circle, fill=pharmteal, text=white, font=\scriptsize\bfseries, minimum size=0.46cm, inner sep=0pt]
-      at ([xshift=0.38cm, yshift=-0.38cm]c2.north west) {02};
-    \node[anchor=west, font=\footnotesize\bfseries, text=pharmteal]
-      at ([xshift=0.72cm, yshift=-0.38cm]c2.north west) {Observer --- Sự kiện \scriptsize(Behavioral)};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.25cm, yshift=-0.70cm]c2.north west) {
-      $\bullet$ \textbf{Subject:} \texttt{IPharmacyEventBus} triển khai bởi \texttt{PharmacyEventBus}.\\[0.18em]
-      $\bullet$ \textbf{Observers:} \texttt{LowStockAlert}, \texttt{NearExpiryAlert}, \texttt{DashboardMetrics}, \texttt{RealtimeEventBroadcaster}.
-    };
-
-    % Card 03: Facade (Structural)
-    \node[anchor=north west, draw=hustred!35, fill=white, rounded corners=4pt,
-          minimum width=6.45cm, minimum height=2.55cm] (c3) at (0, -0.05) {};
-    \node[circle, fill=hustred, text=white, font=\scriptsize\bfseries, minimum size=0.46cm, inner sep=0pt]
-      at ([xshift=0.38cm, yshift=-0.38cm]c3.north west) {03};
-    \node[anchor=west, font=\footnotesize\bfseries, text=hustred]
-      at ([xshift=0.72cm, yshift=-0.38cm]c3.north west) {Facade --- Thanh toán \scriptsize(Structural)};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.25cm, yshift=-0.70cm]c3.north west) {
-      $\bullet$ \textbf{Lớp điều phối:} \texttt{PharmacyCheckoutFacade} gom trọn luồng bán hàng \texttt{POS / Rx}.\\[0.18em]
-      $\bullet$ Che giấu chi tiết kiểm tra dị ứng, trừ lô \texttt{FEFO}, tính giảm giá và phát sự kiện.
-    };
-
-    % Card 04: Factory Method (Creational)
-    \node[anchor=north west, draw=pharmmuted!45, fill=white, rounded corners=4pt,
-          minimum width=6.45cm, minimum height=2.55cm] (c4) at (6.75, -0.05) {};
-    \node[circle, fill=pharmmuted, text=white, font=\scriptsize\bfseries, minimum size=0.46cm, inner sep=0pt]
-      at ([xshift=0.38cm, yshift=-0.38cm]c4.north west) {04};
+    % Col 1: Hệ thống & Tổng quan
+    \node[grp, draw=pharmmuted!45] (g1) at (0, 1.25) {};
+    \node[circle, fill=pharmmuted, text=white, font=\scriptsize\bfseries, minimum size=0.42cm, inner sep=0pt]
+      at ([xshift=0.34cm, yshift=-0.34cm]g1.north west) {01};
     \node[anchor=west, font=\footnotesize\bfseries, text=pharmmuted]
-      at ([xshift=0.72cm, yshift=-0.38cm]c4.north west) {Factory --- Báo cáo \scriptsize(Creational)};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.25cm, yshift=-0.70cm]c4.north west) {
-      $\bullet$ \textbf{Lớp tạo:} \texttt{ReportExporterFactory} khởi tạo bộ xuất \texttt{Excel} hoặc \texttt{PDF} theo yêu cầu.\\[0.18em]
-      $\bullet$ Tách biệt hoàn toàn thư viện xuất tệp khỏi tầng nghiệp vụ \texttt{Inventory} và \texttt{Sales}.
+      at ([xshift=0.64cm, yshift=-0.34cm]g1.north west) {Hệ thống --- 3 màn};
+    \node[anchor=north west, text width=3.75cm, align=left, font=\scriptsize]
+      at ([xshift=0.22cm, yshift=-0.66cm]g1.north west) {
+      $\bullet$ \texttt{LoginPage}: Đăng nhập JWT.\\[0.2em]
+      $\bullet$ \texttt{DashboardPage}: KPI tồn kho, doanh thu và cảnh báo SSE.\\[0.2em]
+      $\bullet$ \texttt{UserManagementPage}: Quản trị tài khoản và vai trò.
+    };
+
+    % Col 2: Phân hệ Kho TV1
+    \node[grp, draw=hustblue!40] (g2) at (4.49, 1.25) {};
+    \node[circle, fill=hustblue, text=white, font=\scriptsize\bfseries, minimum size=0.42cm, inner sep=0pt]
+      at ([xshift=0.34cm, yshift=-0.34cm]g2.north west) {02};
+    \node[anchor=west, font=\footnotesize\bfseries, text=hustblue]
+      at ([xshift=0.64cm, yshift=-0.34cm]g2.north west) {Kho TV1 --- 7 màn};
+    \node[anchor=north west, text width=3.75cm, align=left, font=\scriptsize]
+      at ([xshift=0.22cm, yshift=-0.66cm]g2.north west) {
+      $\bullet$ Nhập kho và công nợ NCC.\\[0.18em]
+      $\bullet$ Quản lý lô thuốc và tiêu hủy.\\[0.18em]
+      $\bullet$ Danh mục thuốc và NCC.\\[0.18em]
+      $\bullet$ Báo cáo \texttt{BC01}, \texttt{BC02} và xuất Excel/PDF.
+    };
+
+    % Col 3: Phân hệ Bán hàng TV2
+    \node[grp, draw=pharmteal!40] (g3) at (8.98, 1.25) {};
+    \node[circle, fill=pharmteal, text=white, font=\scriptsize\bfseries, minimum size=0.42cm, inner sep=0pt]
+      at ([xshift=0.34cm, yshift=-0.34cm]g3.north west) {03};
+    \node[anchor=west, font=\footnotesize\bfseries, text=pharmteal]
+      at ([xshift=0.64cm, yshift=-0.34cm]g3.north west) {Bán TV2 --- 7 màn};
+    \node[anchor=north west, text width=3.75cm, align=left, font=\scriptsize]
+      at ([xshift=0.22cm, yshift=-0.66cm]g3.north west) {
+      $\bullet$ Quầy bán \texttt{POS} và đơn \texttt{Rx}.\\[0.18em]
+      $\bullet$ Đổi trả hàng và khuyến mãi.\\[0.18em]
+      $\bullet$ Khách hàng và dị ứng.\\[0.18em]
+      $\bullet$ Báo cáo \texttt{BC03--BC05}, xả kho và dự báo nhập hàng.
     };
   \end{tikzpicture}
   \end{center}
 \end{frame}
 
-\subsection{3.6 Cơ chế sự kiện cầu nối và mở rộng OCP}
-\begin{frame}{III. Thiết kế --- 3.6 Cơ chế sự kiện cầu nối và mở rộng OCP}
-  \vspace{-0.25em}
+\subsection{3.3 Thiết kế màn hình nghiệp vụ trọng tâm Master-Detail}
+\begin{frame}{III. Thiết kế --- 3.3 Thiết kế màn hình trọng tâm \texttt{Master-Detail}}
+  \vspace{-0.15em}
   \begin{center}
-  \begin{tikzpicture}[
-    box/.style={draw=hustblue!45, fill=pharmsoft!65, rounded corners=4pt, minimum height=1.40cm, text width=3.85cm, align=center, font=\scriptsize},
-    arr/.style={->, >=stealth, thick, hustblue}
-  ]
-    % Flow: Facade -> EventBus -> Observers (TV1 & WebApi)
-    \node[box, anchor=north west] (fac) at (0, 2.85) {\textbf{\textcolor{hustblue}{PharmacyCheckoutFacade}}\\Phân hệ \texttt{Sales} TV2\\Hoàn tất hóa đơn và trừ \texttt{FEFO}};
-    \node[box, anchor=north west, draw=hustred!50, fill=hustred!5, text width=3.95cm] (bus) at (4.55, 2.85) {\textbf{\textcolor{hustred}{PharmacyEventBus}}\\Phát sự kiện bất biến\\\texttt{InvoiceCompletedEvent}\\\texttt{StockChangedEvent}};
-    \node[box, anchor=north west, draw=pharmteal!50, fill=white, text width=4.05cm] (obs) at (9.15, 2.85) {\textbf{\textcolor{pharmteal}{Observers TV1 và WebApi}}\\\texttt{LowStockAlertObserver}\\\texttt{NearExpiryAlertObserver}\\\texttt{RealtimeEventBroadcaster}};
-
-    \draw[arr] (fac.east) -- (bus.west);
-    \draw[arr, hustred] (bus.east) -- (obs.west);
-
-    % Bottom 2 columns: Loose coupling + OCP
-    \node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
-          minimum width=6.45cm, minimum height=3.45cm] (b1) at (0, 1.18) {};
-    \node[anchor=north west, text width=6.00cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.22cm, yshift=-0.22cm]b1.north west) {
-      \textbf{\textcolor{pharmteal}{Cầu nối lỏng lẻo TV1 $\leftrightarrow$ TV2:}}\\[0.25em]
-      $\bullet$ \texttt{Sales} và \texttt{Inventory} chỉ giao tiếp qua \texttt{IPharmacyEventBus} và \texttt{IPharmacyEventObserver} trong \texttt{Pharmacy.Shared}.\\[0.25em]
-      $\bullet$ Không phụ thuộc chéo trực tiếp giữa hai phân hệ, bảo đảm tách biệt trách nhiệm và chạy kiểm thử độc lập.
+  \begin{tikzpicture}
+    % Left card: PosCheckoutPage
+    \node[anchor=north west, draw=pharmteal!45, fill=white, rounded corners=4pt,
+          minimum width=6.45cm, minimum height=5.05cm] (p1) at (0, 2.75) {};
+    \node[circle, fill=pharmteal, text=white, font=\scriptsize\bfseries, minimum size=0.46cm, inner sep=0pt]
+      at ([xshift=0.38cm, yshift=-0.38cm]p1.north west) {01};
+    \node[anchor=west, font=\footnotesize\bfseries, text=pharmteal]
+      at ([xshift=0.72cm, yshift=-0.38cm]p1.north west) {Quầy bán POS --- \texttt{PosCheckoutPage}};
+    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.25cm, yshift=-0.75cm]p1.north west) {
+      $\bullet$ \textbf{Khối Master:} Chọn khách hàng, hiển thị cảnh báo dị ứng hoạt chất và gắn mã đơn \texttt{Rx} còn hạn 5 ngày.\\[0.28em]
+      $\bullet$ \textbf{Khối Detail:} Lưới giỏ hàng tự động phân bổ lô xuất \texttt{FEFO}, hiển thị hạn sử dụng và đơn giá lịch sử.\\[0.28em]
+      $\bullet$ \textbf{Khối thanh toán:} Bộ chọn chiến lược giảm giá \texttt{Strategy}, tính tiền xem trước và nút chốt \texttt{ACID}.\\[0.28em]
+      $\bullet$ \textbf{Ràng buộc UI:} Chặn hoàn tất nếu thiếu đơn \texttt{Rx} bắt buộc hoặc tồn khả dụng không đủ.
     };
 
-    \node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
-          minimum width=6.45cm, minimum height=3.45cm] (b2) at (6.75, 1.18) {};
-    \node[anchor=north west, text width=6.00cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.22cm, yshift=-0.22cm]b2.north west) {
-      \textbf{\textcolor{hustblue}{Mở rộng theo nguyên lý OCP (Live OCP):}}\\[0.25em]
-      $\bullet$ Thêm \texttt{HolidayDiscountStrategy} cài đặt \texttt{IDiscountStrategy}, đăng ký 1 dòng tại \texttt{PharmacyComposition}.\\[0.25em]
-      $\bullet$ Thêm \texttt{CsvReportExporter} vào \texttt{ReportExporterFactory}, \textbf{0 dòng sửa code cũ}.
+    % Right card: ImportReceiptPage & Batch
+    \node[anchor=north west, draw=hustblue!45, fill=white, rounded corners=4pt,
+          minimum width=6.45cm, minimum height=5.05cm] (p2) at (6.75, 2.75) {};
+    \node[circle, fill=hustblue, text=white, font=\scriptsize\bfseries, minimum size=0.46cm, inner sep=0pt]
+      at ([xshift=0.38cm, yshift=-0.38cm]p2.north west) {02};
+    \node[anchor=west, font=\footnotesize\bfseries, text=hustblue]
+      at ([xshift=0.72cm, yshift=-0.38cm]p2.north west) {Nhập kho lô --- \texttt{ImportReceiptPage}};
+    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.25cm, yshift=-0.75cm]p2.north west) {
+      $\bullet$ \textbf{Khối Master:} Chọn nhà cung cấp, ngày chứng từ, ghi chú và theo dõi trạng thái phiếu nháp hoặc hoàn tất.\\[0.28em]
+      $\bullet$ \textbf{Khối Detail:} Bảng nhập nhiều dòng thuốc kèm số lô, ngày sản xuất, hạn sử dụng, số lượng và đơn giá nhập.\\[0.28em]
+      $\bullet$ \textbf{Validation 2 lớp:} Kiểm tra ngay trên form và tại Service, chặn lô có hạn dùng $\le$ 30 ngày.\\[0.28em]
+      $\bullet$ \textbf{Liên kết tồn kho:} Duyệt phiếu tự động sinh \texttt{DrugBatch} và tô màu cảnh báo cận date.
     };
   \end{tikzpicture}
   \end{center}
+\end{frame}
+
+\subsection{3.4 Giao diện Đăng nhập hệ thống}
+\begin{frame}{III. Thiết kế --- 3.4 Giao diện Đăng nhập hệ thống}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/01_login.png}{Màn hình LoginPage --- Xác thực PBKDF2 và cấp JWT theo 3 vai trò RBAC}
+\end{frame}
+
+\subsection{3.5 Giao diện Tổng quan Dashboard}
+\begin{frame}{III. Thiết kế --- 3.5 Giao diện Tổng quan Dashboard}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/02_dashboard.png}{Màn hình DashboardPage --- Theo dõi KPI tồn kho, lô cận date, công nợ và cảnh báo Realtime SSE}
+\end{frame}
+
+\subsection{3.6 Giao diện Quản trị tài khoản và phân quyền}
+\begin{frame}{III. Thiết kế --- 3.6 Giao diện Quản trị tài khoản và phân quyền}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/03_users.png}{Màn hình UserManagementPage --- Quản lý người dùng, khóa tài khoản và gán vai trò RBAC}
+\end{frame}
+
+\subsection{3.7 Giao diện Danh mục thuốc}
+\begin{frame}{III. Thiết kế --- 3.7 Giao diện Danh mục thuốc}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/04_drugs.png}{Màn hình DrugCatalogPage --- Quản lý danh mục thuốc, hoạt chất, giá niêm yết và cờ kê đơn Rx}
+\end{frame}
+
+\subsection{3.8 Giao diện Danh mục nhà cung cấp}
+\begin{frame}{III. Thiết kế --- 3.8 Giao diện Danh mục nhà cung cấp}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/05_suppliers.png}{Màn hình SupplierCatalogPage --- Quản lý thông tin nhà cung cấp và theo dõi công nợ hiện tại}
+\end{frame}
+
+\subsection{3.9 Giao diện Danh mục khách hàng và dị ứng}
+\begin{frame}{III. Thiết kế --- 3.9 Giao diện Danh mục khách hàng và dị ứng}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/06_customers.png}{Màn hình CustomerCatalogPage --- Quản lý khách hàng, hạng thành viên, điểm tích lũy và tiền sử dị ứng}
+\end{frame}
+
+\subsection{3.10 Giao diện Danh mục khuyến mãi}
+\begin{frame}{III. Thiết kế --- 3.10 Giao diện Danh mục khuyến mãi}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/07_promotions.png}{Màn hình PromotionCatalogPage --- Cấu hình chương trình khuyến mãi động cho Strategy Pattern}
+\end{frame}
+
+\subsection{3.11 Giao diện Quản lý nhập kho}
+\begin{frame}{III. Thiết kế --- 3.11 Giao diện Quản lý nhập kho}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/08_imports.png}{Màn hình ImportReceiptPage --- Giao diện Master-Detail lập và duyệt phiếu nhập kho theo lô}
+\end{frame}
+
+\subsection{3.12 Giao diện Quản lý lô thuốc và hạn dùng}
+\begin{frame}{III. Thiết kế --- 3.12 Giao diện Quản lý lô thuốc và hạn dùng}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/09_batches.png}{Màn hình DrugBatchManagementPage --- Tra cứu tồn kho từng lô, trạng thái cận date và thứ tự FEFO}
+\end{frame}
+
+\subsection{3.13 Giao diện Kiểm kê và xuất hủy lô}
+\begin{frame}{III. Thiết kế --- 3.13 Giao diện Kiểm kê và xuất hủy lô}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/10_disposals.png}{Màn hình StockDisposalPage --- Giao diện Master-Detail lập và duyệt phiếu tiêu hủy lô hết hạn}
+\end{frame}
+
+\subsection{3.14 Giao diện Thanh toán công nợ nhà cung cấp}
+\begin{frame}{III. Thiết kế --- 3.14 Giao diện Thanh toán công nợ nhà cung cấp}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/11_debt_payments.png}{Màn hình SupplierDebtPaymentPage --- Lập phiếu chi trả nợ nhà cung cấp và đối chiếu số dư}
+\end{frame}
+
+\subsection{3.15 Giao diện Quản lý đơn thuốc bác sĩ Rx}
+\begin{frame}{III. Thiết kế --- 3.15 Giao diện Quản lý đơn thuốc bác sĩ Rx}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/12_prescriptions.png}{Màn hình PrescriptionPage --- Giao diện Master-Detail quản lý đơn thuốc Rx và thời hạn 5 ngày}
+\end{frame}
+
+\subsection{3.16 Giao diện Quầy bán hàng POS}
+\begin{frame}{III. Thiết kế --- 3.16 Giao diện Quầy bán hàng POS}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/13_pos.png}{Màn hình PosCheckoutPage --- Quầy bán hàng POS xuất kho FEFO, cảnh báo dị ứng và giảm giá Strategy}
+\end{frame}
+
+\subsection{3.17 Giao diện Quản lý đổi trả hàng}
+\begin{frame}{III. Thiết kế --- 3.17 Giao diện Quản lý đổi trả hàng}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/14_returns.png}{Màn hình ReturnExchangePage --- Giao diện Master-Detail lập phiếu đổi trả và hoàn tồn về đúng lô}
+\end{frame}
+
+\subsection{3.18 Giao diện Báo cáo doanh thu và lãi gộp}
+\begin{frame}{III. Thiết kế --- 3.18 Giao diện Báo cáo doanh thu và lãi gộp}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/15_report_revenue.png}{Màn hình RevenueProfitReportPage --- Báo cáo BC03, BC04, BC05 và xuất tệp Excel hoặc PDF}
+\end{frame}
+
+\subsection{3.19 Giao diện Báo cáo tồn kho theo lô}
+\begin{frame}{III. Thiết kế --- 3.19 Giao diện Báo cáo tồn kho theo lô}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/16_report_inventory.png}{Màn hình InventoryReportsPage --- Báo cáo BC01 tồn kho theo lô và cảnh báo cận date}
+\end{frame}
+
+\subsection{3.20 Giao diện Báo cáo nhập hàng và công nợ}
+\begin{frame}{III. Thiết kế --- 3.20 Giao diện Báo cáo nhập hàng và công nợ}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/17_report_procurement.png}{Màn hình InventoryReportsPage --- Báo cáo BC02 nhập hàng theo kỳ và công nợ nhà cung cấp}
+\end{frame}
+
+\subsection{3.21 Giao diện Xả kho cận date và dự báo nhập hàng}
+\begin{frame}{III. Thiết kế --- 3.21 Giao diện Xả kho cận date và dự báo nhập hàng}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/ui/18_report_forecast.png}{Màn hình ForecastAndClearancePage --- Đề xuất xả kho cận date và dự báo nhập hàng thông minh}
 \end{frame}

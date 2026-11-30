@@ -6,130 +6,20 @@
   \smartfigure[6.7cm]{figures/bfd_diagram.pdf}{Sơ đồ phân cấp chức năng BFD (5 nhánh đỉnh --- 3 cấp --- 18 chức năng lá)}
 \end{frame}
 
-\subsection{2.2 Các quy tắc nghiệp vụ cốt lõi}
-\begin{frame}{II. Phân tích --- 2.3 Các quy tắc nghiệp vụ cốt lõi}
-  \vspace{-0.15em}
-  \begin{center}
-  \begin{tikzpicture}[
-    card/.style={
-      rectangle, rounded corners=4pt,
-      minimum width=13.4cm, minimum height=0.92cm,
-      text width=12.0cm, align=left,
-      fill=pharmsoft, draw=hustblue!20, line width=0.5pt,
-      inner xsep=14pt, inner ysep=4pt, font=\footnotesize
-    },
-    badge/.style={
-      circle, fill=hustblue, text=white,
-      font=\scriptsize\bfseries, minimum size=0.52cm, inner sep=0pt
-    }
-  ]
-    \node[anchor=west, font=\footnotesize\itshape\color{hustblue}] at (-6.7, 2.95)
-      {Hệ thống cài đặt 15 quy tắc nghiệp vụ (\texttt{BR01--BR15}), trong đó cốt lõi nhất là 5 nhóm sau:};
-
-    \node[card] (c1) at (0, 2.22) {};
-    \node[badge] at ([xshift=0.54cm]c1.west) {01};
-    \node[anchor=west, text width=11.9cm, align=left, font=\footnotesize] at ([xshift=1.05cm]c1.west)
-      {\textbf{Xuất kho FEFO \& hạn dùng (\texttt{BR01, BR03}):} Tự động xuất lô HSD gần nhất trước; chặn nhập lô có \texttt{HSD <= NSX} hoặc còn hạn $\le$ 30 ngày.};
-
-    \node[card] (c2) at (0, 1.07) {};
-    \node[badge] at ([xshift=0.54cm]c2.west) {02};
-    \node[anchor=west, text width=11.9cm, align=left, font=\footnotesize] at ([xshift=1.05cm]c2.west)
-      {\textbf{Bảo toàn tồn kho ACID (\texttt{BR02, BR05, BR15}):} Duyệt nhập sinh lô \texttt{DrugBatch} và cộng nợ NCC; hủy đơn hoặc đổi trả đều hoàn đúng lô cũ.};
-
-    \node[card] (c3) at (0, -0.08) {};
-    \node[badge] at ([xshift=0.54cm]c3.west) {03};
-    \node[anchor=west, text width=11.9cm, align=left, font=\footnotesize] at ([xshift=1.05cm]c3.west)
-      {\textbf{POS liên phân hệ \& Snapshot giá (\texttt{BR08, BR12, BR14}):} Giao dịch ACID xuyên kho trừ lô FEFO, khóa cứng giá bán và giá vốn lịch sử.};
-
-    \node[card] (c4) at (0, -1.23) {};
-    \node[badge] at ([xshift=0.54cm]c4.west) {04};
-    \node[anchor=west, text width=11.9cm, align=left, font=\footnotesize] at ([xshift=1.05cm]c4.west)
-      {\textbf{Đơn Rx \& an toàn lâm sàng (\texttt{BR06, BR07+, BR11}):} Thuốc kê đơn bắt buộc gắn đơn Rx còn hạn 5 ngày; cảnh báo dị ứng chéo và trùng hoạt chất.};
-
-    \node[card] (c5) at (0, -2.38) {};
-    \node[badge] at ([xshift=0.54cm]c5.west) {05};
-    \node[anchor=west, text width=11.9cm, align=left, font=\footnotesize] at ([xshift=1.05cm]c5.west)
-      {\textbf{Phân quyền kiểm soát rủi ro (\texttt{BR04, BR09, BR13}):} Kiểm tra \texttt{RoleGuard} tại Service; chỉ \texttt{Admin} được duyệt xuất hủy và hủy hóa đơn $\le$ 24 giờ.};
-  \end{tikzpicture}
-  \end{center}
+\subsection{2.2 Biểu đồ lớp phân hệ Shared.Domain}
+\begin{frame}{II. Phân tích --- 2.2 Biểu đồ lớp phân hệ \texttt{Shared.Domain}}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/class_shared.png}{Sơ đồ lớp phân hệ Pharmacy.Shared --- Base Domain LSP, Contracts ISP/DIP, Events, RBAC và Exceptions}
 \end{frame}
 
-\subsection{2.3 Các thực thể chính của hệ thống}
-\begin{frame}{II. Phân tích --- 2.4 Các thực thể chính của hệ thống}
-  \vspace{0.1em}
-  \begin{center}
-  \begin{tikzpicture}[
-    card/.style={
-      rectangle, rounded corners=4pt,
-      minimum width=13.4cm, minimum height=1.15cm,
-      text width=12.0cm, align=left,
-      fill=pharmsoft, draw=hustblue!20, line width=0.5pt,
-      inner xsep=14pt, inner ysep=6pt, font=\small
-    },
-    badge/.style={
-      circle, fill=hustblue, text=white,
-      font=\footnotesize\bfseries, minimum size=0.60cm, inner sep=0pt
-    }
-  ]
-    \node[card] (c1) at (0, 1.75) {};
-    \node[badge] at ([xshift=0.58cm]c1.west) {01};
-    \node[anchor=west, text width=11.8cm, align=left, font=\small] at ([xshift=1.15cm]c1.west)
-      {\textbf{Nhóm con người --- \texttt{PersonBase}:} \texttt{User}, \texttt{Supplier}, \texttt{Customer} --- quản lý thông tin định danh, phân quyền, công nợ và tiền sử dị ứng.};
-
-    \node[card] (c2) at (0, 0.15) {};
-    \node[badge] at ([xshift=0.58cm]c2.west) {02};
-    \node[anchor=west, text width=11.8cm, align=left, font=\small] at ([xshift=1.15cm]c2.west)
-      {\textbf{Nhóm chứng từ --- \texttt{BaseDocument}:} \texttt{ImportReceipt}, \texttt{DisposalReceipt}, \texttt{SupplierDebtPayment}, \texttt{Prescription}, \texttt{Invoice}, \texttt{ReturnReceipt}.};
-
-    \node[card] (c3) at (0, -1.45) {};
-    \node[badge] at ([xshift=0.58cm]c3.west) {03};
-    \node[anchor=west, text width=11.8cm, align=left, font=\small] at ([xshift=1.15cm]c3.west)
-      {\textbf{Nhóm thuốc, lô \& chi tiết (\texttt{n--n}):} \texttt{Drug}, \texttt{DrugBatch}, \texttt{DrugCategory}, \texttt{Promotion} và 5 thực thể \texttt{*Item} khóa cứng snapshot giá lịch sử.};
-  \end{tikzpicture}
-  \end{center}
+\subsection{2.3 Biểu đồ lớp phân hệ Inventory}
+\begin{frame}{II. Phân tích --- 2.3 Biểu đồ lớp phân hệ \texttt{Inventory}}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/class_inventory.png}{Sơ đồ lớp phân hệ Pharmacy.Inventory --- TV1: 8 Rich Domain Entities, Services, Factory Method, Observer và LSP}
 \end{frame}
 
-\subsection{2.4 Phân tích kiến trúc}
-\begin{frame}{II. Phân tích --- 2.4 Phân tích kiến trúc}
-	\vspace{-0.15em}
-	\begin{center}
-		\begin{tikzpicture}[
-			layer/.style={
-				rectangle, rounded corners=4pt,
-				minimum width=13.2cm, minimum height=0.92cm,
-				text width=12.4cm, align=left,
-				fill=pharmsoft, draw=hustblue!25, line width=0.6pt,
-				inner xsep=12pt, inner ysep=4pt, font=\footnotesize
-			},
-			tag/.style={
-				rectangle, rounded corners=3pt, fill=hustblue, text=white,
-				font=\scriptsize\bfseries, minimum width=3.4cm, minimum height=0.58cm, align=center
-			},
-			arr/.style={->, thick, color=hustblue}
-			]
-			\node[layer] (l1) at (0, 2.25) {};
-			\node[tag] at ([xshift=1.95cm]l1.west) {\texttt{WebApi} + \texttt{React 19}};
-			\node[anchor=west, text width=8.6cm, font=\footnotesize] at ([xshift=3.95cm]l1.west)
-			{15 Controllers và 17 màn hình SPA; chỉ gọi Service và không chứa logic nghiệp vụ.};
-			
-			\node[layer] (l2) at (0, 0.85) {};
-			\node[tag, fill=pharmteal] at ([xshift=1.95cm]l2.west) {\texttt{Infrastructure}};
-			\node[anchor=west, text width=8.6cm, font=\footnotesize] at ([xshift=3.95cm]l2.west)
-			{13 SQL Repositories, \texttt{SqlUnitOfWork} và bộ xuất Excel/PDF; thực thi các Interface lõi.};
-			
-			\node[layer] (l3) at (0, -0.55) {};
-			\node[tag, fill=hustred] at ([xshift=1.95cm]l3.west) {\texttt{Inventory} \& \texttt{Sales}};
-			\node[anchor=west, text width=8.6cm, font=\footnotesize] at ([xshift=3.95cm]l3.west)
-			{2 phân hệ nghiệp vụ độc lập; giao tiếp chéo qua \texttt{IInventoryService} và \texttt{IInventoryQueryService}.};
-			
-			\node[layer] (l4) at (0, -1.95) {};
-			\node[tag] at ([xshift=1.95cm]l4.west) {\texttt{Pharmacy.Shared}};
-			\node[anchor=west, text width=8.6cm, font=\footnotesize] at ([xshift=3.95cm]l4.west)
-			{\texttt{BaseEntity}, \texttt{RoleGuard}, \texttt{IUnitOfWork}, \texttt{IPharmacyEventBus}; 0 phụ thuộc SQL hay Web.};
-			
-			\draw[arr] (l1.south) -- (l2.north);
-			\draw[arr] (l2.south) -- (l3.north);
-			\draw[arr] (l3.south) -- (l4.north);
-		\end{tikzpicture}
-	\end{center}
+\subsection{2.4 Biểu đồ lớp phân hệ Sales}
+\begin{frame}{II. Phân tích --- 2.4 Biểu đồ lớp phân hệ \texttt{Sales}}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/class_sales.png}{Sơ đồ lớp phân hệ Pharmacy.Sales --- TV2: 8 Rich Domain Entities, Facade, Strategy 5 lớp, Observer và Services}
 \end{frame}
