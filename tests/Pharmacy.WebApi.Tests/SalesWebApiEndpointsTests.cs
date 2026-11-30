@@ -1,0 +1,261 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Pharmacy.WebApi.Tests;
+
+[Collection("SequentialDb")]
+public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFactory>, IAsyncLifetime
+{
+    private readonly PharmacyWebApiFactory _factory;
+
+    public SalesWebApiEndpointsTests(PharmacyWebApiFactory factory)
+    {
+        _factory = factory;
+    }
+
+    public async Task InitializeAsync()
+    {
+        using var client = CreateCookieClient();
+        for (int attempt = 0; attempt < 45; attempt++)
+        {
+            try
+            {
+                HttpResponseMessage res = await LoginAsync(client, "admin", "Admin@123");
+                if (res.StatusCode == HttpStatusCode.OK)
+                {
+                    return;
+                }
+            }
+            catch
+            {
+                // Chờ ResetDatabase.ps1 từ Pharmacy.IntegrationTests hoàn tất khi chạy song song toàn Solution
+            }
+
+            await Task.Delay(1000);
+        }
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private HttpClient CreateCookieClient()
+    {
+        return _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+    }
+
+    private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string username, string password)
+    {
+        return client.PostAsJsonAsync("/api/auth/login", new { username, password });
+    }
+
+    [Fact]
+    public async Task ClinicalSafety_CrossAllergyAndDuplicateParacetamol_ReturnsCriticalWarningsWithFullContract()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        // TH001 (1: Paracetamol+Caffeine), TH002 (2: Paracetamol), TH004 (4: Amoxicillin) cho KH003 (3: dị ứng Penicillin)
+        HttpResponseMessage res = await client.PostAsJsonAsync("/api/sales/clinical-safety", new
+        {
+            drugIds = new[] { 1, 2, 4 },
+            customerId = 3
+        });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        JsonElement root = doc.RootElement;
+
+        Assert.True(root.GetProperty("hasCritical").GetBoolean());
+        Assert.True(root.GetProperty("hasWarnings").GetBoolean());
+
+        JsonElement warnings = root.GetProperty("warnings");
+        Assert.True(warnings.GetArrayLength() >= 2);
+
+        bool foundCrossAllergy = false;
+        bool foundDuplicateParacetamol = false;
+
+        foreach (JsonElement warning in warnings.EnumerateArray())
+        {
+            string severity = warning.GetProperty("severity").GetString() ?? string.Empty;
+            string category = warning.GetProperty("category").GetString() ?? string.Empty;
+            string title = warning.GetProperty("title").GetString() ?? string.Empty;
+            string detail = warning.GetProperty("detail").GetString() ?? string.Empty;
+            string recommendation = warning.GetProperty("recommendation").GetString() ?? string.Empty;
+
+            Assert.False(string.IsNullOrWhiteSpace(severity));
+            Assert.False(string.IsNullOrWhiteSpace(category));
+            Assert.False(string.IsNullOrWhiteSpace(title));
+            Assert.False(string.IsNullOrWhiteSpace(detail));
+            Assert.False(string.IsNullOrWhiteSpace(recommendation));
+
+            string combined = $"{category} {title} {detail}";
+            if (severity == "Critical" &&
+                (combined.Contains("Penicillin", StringComparison.OrdinalIgnoreCase) ||
+                 combined.Contains("Amoxicillin", StringComparison.OrdinalIgnoreCase)))
+            {
+                foundCrossAllergy = true;
+            }
+
+            if (severity == "Critical" &&
+                combined.Contains("Paracetamol", StringComparison.OrdinalIgnoreCase))
+            {
+                foundDuplicateParacetamol = true;
+            }
+        }
+
+        Assert.True(foundCrossAllergy, "Phải phát hiện cảnh báo Critical dị ứng chéo Penicillin ↔ Amoxicillin (BR07+).");
+        Assert.True(foundDuplicateParacetamol, "Phải phát hiện cảnh báo Critical trùng hoạt chất Paracetamol (BR11).");
+    }
+
+    [Fact]
+    public async Task PreviewDiscount_MemberTierBulkOrderAndNearExpiry_ReturnsExactAmountsAndEstimatedPoints()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        // 1. MEMBER_TIER: KH002 (ID=2, Silver 3%) trên 333,350đ -> giảm 10,001đ (AwayFromZero), còn 323,349đ, điểm = 32
+        await AssertDiscountPreviewAsync(
+            client,
+            subtotal: 333_350m,
+            strategyCode: "MEMBER_TIER",
+            customerId: 2,
+            expectedDiscount: 10_001m,
+            expectedTotal: 323_349m,
+            expectedPoints: 32);
+
+        // 2. BULK_ORDER: biên 1,000,000đ -> giảm 5% = 50,000đ, còn 950,000đ, KH002 nhận 95 điểm
+        await AssertDiscountPreviewAsync(
+            client,
+            subtotal: 1_000_000m,
+            strategyCode: "BULK_ORDER",
+            customerId: 2,
+            expectedDiscount: 50_000m,
+            expectedTotal: 950_000m,
+            expectedPoints: 95);
+
+        // 3. NEAR_EXPIRY_10 (BR12): 1,500,000đ -> giảm 10% chạm trần 150,000đ, còn 1,350,000đ, khách vãng lai = 0 điểm
+        await AssertDiscountPreviewAsync(
+            client,
+            subtotal: 1_500_000m,
+            strategyCode: "NEAR_EXPIRY_10",
+            customerId: null,
+            expectedDiscount: 150_000m,
+            expectedTotal: 1_350_000m,
+            expectedPoints: 0);
+    }
+
+    [Fact]
+    public async Task Rbac_SalesEndpoints_BlockUnauthorizedRolesWith403()
+    {
+        // Pharmacist bị chặn tạo khuyến mãi (BR14) và xem dự báo nhập hàng (5.4)
+        using var pharmacistClient = CreateCookieClient();
+        HttpResponseMessage salesLogin = await LoginAsync(pharmacistClient, "banhang01", "BanHang@123");
+        Assert.Equal(HttpStatusCode.OK, salesLogin.StatusCode);
+
+        HttpResponseMessage createPromoRes = await pharmacistClient.PostAsJsonAsync("/api/promotions", new
+        {
+            promotionCode = "KM-RBAC-DENY",
+            programName = "Khuyến mãi test RBAC",
+            discountType = "Percentage",
+            discountValue = 10m,
+            maxDiscountAmount = 50_000m,
+            minOrderAmount = 100_000m,
+            startDate = "2026-11-01",
+            endDate = "2026-12-31",
+            description = "Kiểm tra chặn Pharmacist"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, createPromoRes.StatusCode);
+
+        HttpResponseMessage forecastRes = await pharmacistClient.GetAsync(
+            "/api/reports/forecast?fromDate=2026-09-01&toDate=2026-12-01&targetCoverDays=30");
+        Assert.Equal(HttpStatusCode.Forbidden, forecastRes.StatusCode);
+
+        // WarehouseManager bị chặn lập hóa đơn POS (4.2) và lập phiếu đổi trả (4.3)
+        using var warehouseClient = CreateCookieClient();
+        HttpResponseMessage khoLogin = await LoginAsync(warehouseClient, "kho01", "Kho@123");
+        Assert.Equal(HttpStatusCode.OK, khoLogin.StatusCode);
+
+        HttpResponseMessage createInvoiceRes = await warehouseClient.PostAsJsonAsync("/api/sales/invoices", new
+        {
+            invoiceCode = "HD-RBAC-DENY",
+            items = new[] { new { drugId = 1, quantity = 1 } },
+            paymentMethod = "Cash"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, createInvoiceRes.StatusCode);
+
+        HttpResponseMessage createReturnRes = await warehouseClient.PostAsJsonAsync("/api/returns", new
+        {
+            returnDocumentCode = "PDT-RBAC-DENY",
+            originalInvoiceId = 1,
+            transactionType = "Return",
+            reason = "Kiểm tra chặn WarehouseManager",
+            items = new[] { new { drugId = 1, batchId = 1, returnedQuantity = 1, restockToInventory = true } }
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, createReturnRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task SalesAndForecastExports_Bc03Bc05ForecastAndClearance_ReturnValidExcelAndPdfStreams()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "admin", "Admin@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        (string ReportType, string Query)[] targets =
+        [
+            ("bc03", "fromDate=2026-09-01&toDate=2026-12-01"),
+            ("bc05", "fromDate=2026-09-01&toDate=2026-12-01"),
+            ("forecast", "fromDate=2026-09-01&toDate=2026-12-01&targetCoverDays=30"),
+            ("clearance", "referenceDate=2026-12-01&warningDays=30")
+        ];
+
+        foreach ((string reportType, string query) in targets)
+        {
+            HttpResponseMessage excelRes = await client.GetAsync($"/api/reports/export/{reportType}?format=EXCEL&{query}");
+            Assert.Equal(HttpStatusCode.OK, excelRes.StatusCode);
+            byte[] excelBytes = await excelRes.Content.ReadAsByteArrayAsync();
+            Assert.True(excelBytes.Length > 100, $"File Excel của {reportType} không được rỗng.");
+            Assert.Equal((byte)'P', excelBytes[0]);
+            Assert.Equal((byte)'K', excelBytes[1]);
+
+            HttpResponseMessage pdfRes = await client.GetAsync($"/api/reports/export/{reportType}?format=PDF&{query}");
+            Assert.Equal(HttpStatusCode.OK, pdfRes.StatusCode);
+            byte[] pdfBytes = await pdfRes.Content.ReadAsByteArrayAsync();
+            Assert.True(pdfBytes.Length > 100, $"File PDF của {reportType} không được rỗng.");
+            Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
+        }
+    }
+
+    private static async Task AssertDiscountPreviewAsync(
+        HttpClient client,
+        decimal subtotal,
+        string strategyCode,
+        int? customerId,
+        decimal expectedDiscount,
+        decimal expectedTotal,
+        int expectedPoints)
+    {
+        HttpResponseMessage res = await client.PostAsJsonAsync("/api/sales/preview-discount", new
+        {
+            subtotal,
+            strategyCode,
+            customerId
+        });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        JsonElement root = doc.RootElement;
+
+        Assert.Equal(expectedDiscount, root.GetProperty("discountAmount").GetDecimal());
+        Assert.Equal(expectedTotal, root.GetProperty("totalAmount").GetDecimal());
+        Assert.Equal(expectedPoints, root.GetProperty("estimatedPoints").GetInt32());
+    }
+}
