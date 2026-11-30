@@ -262,7 +262,7 @@ export function DashboardPage() {
                         <span className="font-mono-data text-sm font-bold text-on-surface">{doc.code}</span>
                         <StatusBadge
                           label={doc.statusText}
-                          tone={doc.statusText.includes('Hủy') ? 'danger' : doc.statusText.includes('Nháp') || doc.statusText.includes('kiểm') ? 'mint' : 'safe'}
+                          tone={doc.statusText.toLowerCase().includes('hủy') ? 'danger' : doc.statusText.includes('Nháp') || doc.statusText.includes('kiểm') ? 'mint' : 'safe'}
                         />
                       </div>
                       <p className="text-xs text-on-surface-variant">{doc.subtitle}</p>
