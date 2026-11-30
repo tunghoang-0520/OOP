@@ -4,7 +4,7 @@
 \begin{frame}{V. Kiểm thử --- 5.1 Kết quả kiểm thử tự động}
   \vspace{-0.1em}
   \begin{center}
-    {\fontsize{6.9}{9.2}\selectfont\setlength{\tabcolsep}{4pt}
+    {\fontsize{6.5}{8.9}\selectfont\setlength{\tabcolsep}{3.5pt}
     \renewcommand{\arraystretch}{1.42}
     \begin{tabular}{@{}lcll@{}}
       \toprule
@@ -12,9 +12,9 @@
       \midrule
       \texttt{Pharmacy.UnitTests} & \textbf{49 / 49 PASS} & \texttt{UT01--UT36}: FEFO, \texttt{BR01--15}, Facade, LSP, Mock/Stub & Headless 0 DB \\
       \texttt{Pharmacy.IntegrationTests} & \textbf{15 / 15 PASS} & \texttt{IT01--IT15}: ACID Rollback, RBAC, \texttt{BC01--05}, Excel/PDF & SQL Server thật \\
-      \texttt{Pharmacy.WebApi.Tests} & \textbf{5 / 5 PASS} & \texttt{WT01--WT05}: Auth 422, HTTP 403, Live OCP, LSP, SSE & \texttt{WebAppFactory} \\
+      \texttt{Pharmacy.WebApi.Tests} & \textbf{9 / 9 PASS} & Auth 422, HTTP 403, Live OCP, LSP, Lâm sàng, Export & \texttt{WebAppFactory} \\
       \midrule
-      \textbf{Toàn bộ Solution} & \textbf{69 / 69 PASS} & \textbf{Build Debug và Release: 0 Warning / 0 Error} & \textbf{100\% PASS} \\
+      \textbf{Toàn bộ Solution} & \textbf{73 / 73 PASS} & \textbf{Build Debug và Release: 0 Warning / 0 Error} & \textbf{100\% PASS} \\
       \bottomrule
     \end{tabular}}
   \end{center}
@@ -22,86 +22,86 @@
   \notecallout{\textbf{Kiểm chứng đột biến với \texttt{dotnet test} --- diệt 3/3 lỗi tiêm:} Sửa \texttt{>=} thành \texttt{>} tại \texttt{FefoAllocator} $\rightarrow$ \texttt{UT05} FAIL; bỏ \texttt{Rollback} tại \texttt{ProcurementService} $\rightarrow$ \texttt{IT05} FAIL; bỏ \texttt{RoleGuard} tại \texttt{StockDisposalService} $\rightarrow$ \texttt{IT09} FAIL.}
 \end{frame}
 
-\subsection{5.2 Kịch bản Demo 1 Khởi chạy sạch và phân hệ Kho}
+\subsection{5.2 Kịch bản Demo 1: Khởi chạy sạch và phân hệ Kho}
 \begin{frame}{V. Kiểm thử --- 5.2 Kịch bản Demo 1 Khởi chạy sạch và phân hệ Kho}
-  \vspace{-0.2em}
-  \begin{tikzpicture}[remember picture]
-    % Card 01
-    \node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
-          minimum width=12.1cm, minimum height=1.58cm] (c1) at (0, 2.65) {};
-    \node[circle, fill=hustblue, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
-      at ([xshift=0.42cm]c1.west) {01};
-    \node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
-      at ([xshift=0.82cm]c1.west) {
-      \textbf{\textcolor{hustblue}{Khởi chạy sạch và phân quyền RBAC:}}
-      Bước 1: Chạy \texttt{ResetDatabase.ps1} nạp 190 bản ghi trên 18 bảng 3NF và mở \texttt{localhost:5000}.
-      Bước 2: Đăng nhập \texttt{admin} và \texttt{kho01}, thử vào màn hình bán hàng bị cấm để kiểm chứng chặn quyền \texttt{HTTP 403}.
-    };
-
-    % Card 02
-    \node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
-          minimum width=12.1cm, minimum height=1.58cm] (c2) at (0, 0.96) {};
-    \node[circle, fill=pharmteal, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
-      at ([xshift=0.42cm]c2.west) {02};
-    \node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
-      at ([xshift=0.82cm]c2.west) {
-      \textbf{\textcolor{pharmteal}{Nhập kho và quản lý lô FEFO:}}
-      Bước 1: Mở Nhập kho, chọn nhà cung cấp, nhập thuốc kèm số lô, hạn dùng và số lượng để lưu \texttt{ImportReceipt}.
-      Bước 2: Vào Tồn kho theo lô và ngăn cảnh báo kiểm tra lô mới tăng đúng số lượng và đánh dấu cận date $\le 30$ ngày.
-    };
-
-    % Card 03
-    \node[anchor=north west, draw=hustred!35, fill=white, rounded corners=4pt,
-          minimum width=12.1cm, minimum height=1.58cm] (c3) at (0, -0.73) {};
-    \node[circle, fill=hustred, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
-      at ([xshift=0.42cm]c3.west) {03};
-    \node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
-      at ([xshift=0.82cm]c3.west) {
-      \textbf{\textcolor{hustred}{Kiểm kê, xuất hủy và báo cáo Kho:}}
-      Bước 1: Chọn lô hết hạn lập phiếu xuất hủy qua \texttt{StockDisposalService} và xác nhận trừ tồn kho.
-      Bước 2: Mở \texttt{BC01} và \texttt{BC02} đối chiếu tồn kho theo lô, tổng nhập kỳ và công nợ nhà cung cấp cập nhật tức thì.
-    };
-  \end{tikzpicture}
+	\vspace{-0.2em}
+	\begin{tikzpicture}[remember picture]
+		% Card 01
+		\node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
+		minimum width=12.1cm, minimum height=1.58cm] (c1) at (0, 2.65) {};
+		\node[circle, fill=hustblue, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
+		at ([xshift=0.42cm]c1.west) {01};
+		\node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
+		at ([xshift=0.82cm]c1.west) {
+			\textbf{\textcolor{hustblue}{Khởi chạy sạch và phân quyền RBAC:}}
+			Bước 1: Chạy \texttt{ResetDatabase.ps1} nạp 190 bản ghi trên 18 bảng 3NF và mở \texttt{localhost:5000}.
+			Bước 2: Đăng nhập \texttt{admin} và \texttt{kho01}, thử vào màn hình bán hàng bị cấm để kiểm chứng chặn quyền \texttt{HTTP 403}.
+		};
+		
+		% Card 02
+		\node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
+		minimum width=12.1cm, minimum height=1.58cm] (c2) at (0, 0.96) {};
+		\node[circle, fill=pharmteal, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
+		at ([xshift=0.42cm]c2.west) {02};
+		\node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
+		at ([xshift=0.82cm]c2.west) {
+			\textbf{\textcolor{pharmteal}{Nhập kho và quản lý lô FEFO:}}
+			Bước 1: Mở Nhập kho, chọn nhà cung cấp, nhập thuốc kèm số lô, hạn dùng và số lượng để lưu \texttt{ImportReceipt}.
+			Bước 2: Vào Tồn kho theo lô và ngăn cảnh báo kiểm tra lô mới tăng đúng số lượng và đánh dấu cận date $\le 30$ ngày.
+		};
+		
+		% Card 03
+		\node[anchor=north west, draw=hustred!35, fill=white, rounded corners=4pt,
+		minimum width=12.1cm, minimum height=1.58cm] (c3) at (0, -0.73) {};
+		\node[circle, fill=hustred, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
+		at ([xshift=0.42cm]c3.west) {03};
+		\node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
+		at ([xshift=0.82cm]c3.west) {
+			\textbf{\textcolor{hustred}{Kiểm kê, xuất hủy và báo cáo Kho:}}
+			Bước 1: Chọn lô hết hạn lập phiếu xuất hủy qua \texttt{StockDisposalService} và xác nhận trừ tồn kho.
+			Bước 2: Mở \texttt{BC01} và \texttt{BC02} đối chiếu tồn kho theo lô, tổng nhập kỳ và công nợ nhà cung cấp cập nhật tức thì.
+		};
+	\end{tikzpicture}
 \end{frame}
 
 \subsection{5.3 Kịch bản Demo 2 Phân hệ Bán hàng và xuất báo cáo}
 \begin{frame}{V. Kiểm thử --- 5.3 Kịch bản Demo 2 Phân hệ Bán hàng và xuất báo cáo}
-  \vspace{-0.2em}
-  \begin{tikzpicture}[remember picture]
-    % Card 01
-    \node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
-          minimum width=12.1cm, minimum height=1.58cm] (c1) at (0, 2.65) {};
-    \node[circle, fill=hustblue, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
-      at ([xshift=0.42cm]c1.west) {01};
-    \node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
-      at ([xshift=0.82cm]c1.west) {
-      \textbf{\textcolor{hustblue}{Bán hàng POS và kê đơn Rx:}}
-      Bước 1: Đăng nhập \texttt{banhang01}, mở Bán hàng, chọn khách thành viên và nhập thông tin đơn bác sĩ \texttt{Rx}.
-      Bước 2: Chọn thuốc, nhập số lượng và bấm Thanh toán $\rightarrow$ tự động trừ lô theo \texttt{FEFO}, lưu hóa đơn và cộng điểm thưởng.
-    };
-
-    % Card 02
-    \node[anchor=north west, draw=hustred!35, fill=white, rounded corners=4pt,
-          minimum width=12.1cm, minimum height=1.58cm] (c2) at (0, 0.96) {};
-    \node[circle, fill=hustred, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
-      at ([xshift=0.42cm]c2.west) {02};
-    \node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
-      at ([xshift=0.82cm]c2.west) {
-      \textbf{\textcolor{hustred}{Thử ca biên dị ứng lâm sàng:}}
-      Bước 1: Chọn khách khai báo dị ứng \texttt{Penicillin}, sau đó tìm và thêm thuốc chứa \texttt{Amoxicillin} vào giỏ hàng.
-      Bước 2: Quan sát \texttt{React} bật cảnh báo đỏ chặn nhập liệu và Domain ném \texttt{AllergyConflictException} bảo vệ bệnh nhân.
-    };
-
-    % Card 03
-    \node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
-          minimum width=12.1cm, minimum height=1.58cm] (c3) at (0, -0.73) {};
-    \node[circle, fill=pharmteal, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
-      at ([xshift=0.42cm]c3.west) {03};
-    \node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
-      at ([xshift=0.82cm]c3.west) {
-      \textbf{\textcolor{pharmteal}{Đổi trả và xuất báo cáo liên phân hệ:}}
-      Bước 1: Mở lịch sử hóa đơn, lập phiếu đổi trả một phần và kiểm tra hoàn tồn kho cũng như trừ lại điểm thưởng.
-      Bước 2: Mở \texttt{BC03--BC05} đối chiếu doanh thu thuần và lợi nhuận gộp tức thì, bấm xuất tệp \texttt{Excel} và \texttt{PDF} sạch font.
-    };
-  \end{tikzpicture}
+	\vspace{-0.2em}
+	\begin{tikzpicture}[remember picture]
+		% Card 01
+		\node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
+		minimum width=12.1cm, minimum height=1.58cm] (c1) at (0, 2.65) {};
+		\node[circle, fill=hustblue, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
+		at ([xshift=0.42cm]c1.west) {01};
+		\node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
+		at ([xshift=0.82cm]c1.west) {
+			\textbf{\textcolor{hustblue}{Bán hàng POS và kê đơn Rx:}}
+			Bước 1: Đăng nhập \texttt{banhang01}, mở Bán hàng, chọn khách thành viên và nhập thông tin đơn bác sĩ \texttt{Rx}.
+			Bước 2: Chọn thuốc, nhập số lượng và bấm Thanh toán $\rightarrow$ tự động trừ lô theo \texttt{FEFO}, lưu hóa đơn và cộng điểm thưởng.
+		};
+		
+		% Card 02
+		\node[anchor=north west, draw=hustred!35, fill=white, rounded corners=4pt,
+		minimum width=12.1cm, minimum height=1.58cm] (c2) at (0, 0.96) {};
+		\node[circle, fill=hustred, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
+		at ([xshift=0.42cm]c2.west) {02};
+		\node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
+		at ([xshift=0.82cm]c2.west) {
+			\textbf{\textcolor{hustred}{Thử ca biên dị ứng lâm sàng:}}
+			Bước 1: Chọn khách khai báo dị ứng \texttt{Penicillin}, sau đó tìm và thêm thuốc chứa \texttt{Amoxicillin} vào giỏ hàng.
+			Bước 2: Quan sát \texttt{React} bật cảnh báo đỏ chặn nhập liệu và Domain ném \texttt{AllergyConflictException} bảo vệ bệnh nhân.
+		};
+		
+		% Card 03
+		\node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
+		minimum width=12.1cm, minimum height=1.58cm] (c3) at (0, -0.73) {};
+		\node[circle, fill=pharmteal, text=white, font=\footnotesize\bfseries, minimum size=0.50cm, inner sep=0pt]
+		at ([xshift=0.42cm]c3.west) {03};
+		\node[anchor=west, text width=11.05cm, align=left, font=\footnotesize, text=black]
+		at ([xshift=0.82cm]c3.west) {
+			\textbf{\textcolor{pharmteal}{Đổi trả và xuất báo cáo liên phân hệ:}}
+			Bước 1: Mở lịch sử hóa đơn, lập phiếu đổi trả một phần và kiểm tra hoàn tồn kho cũng như trừ lại điểm thưởng.
+			Bước 2: Mở \texttt{BC03--BC05} đối chiếu doanh thu thuần và lợi nhuận gộp tức thì, bấm xuất tệp \texttt{Excel} và \texttt{PDF} sạch font.
+		};
+	\end{tikzpicture}
 \end{frame}

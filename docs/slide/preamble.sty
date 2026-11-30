@@ -34,9 +34,9 @@
 \newcommand{\smartfigure}[3][4.2cm]{%
     \begin{center}
         \IfFileExists{#2}{%
-            \fcolorbox{pharmteal!35}{white}{%
-                \includegraphics[width=0.99\linewidth,height=#1,keepaspectratio]{#2}%
-            }%
+            {\setlength{\fboxsep}{1.5pt}\fcolorbox{pharmteal!35}{white}{%
+                \includegraphics[width=0.98\linewidth,height=#1,keepaspectratio]{#2}%
+            }}%
             \\[-0.15em]
             {\tiny\color{pharmmuted}\textit{#3}}%
         }{%
