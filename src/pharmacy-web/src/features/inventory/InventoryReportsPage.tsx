@@ -19,6 +19,7 @@ interface Bc01Result {
   totalStockCostValue: number;
   items: {
     row: {
+      batchId: number;
       drugCode: string;
       drugName: string;
       groupName: string;
@@ -210,7 +211,7 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
             <KpiCard title="Tổng giá trị tồn" valueText={formatNumber(bc01?.totalStockCostValue)} unitText="đ" tone="primaryDark" icon={<Wallet className="w-4 h-4" />} />
           </div>
 
-          <DataTable columns={bc01Cols} data={bc01?.items ?? []} rowKey={(i) => i.row.batchNumber} loading={loadingBc01} />
+          <DataTable columns={bc01Cols} data={bc01?.items ?? []} rowKey={(i) => i.row.batchId} loading={loadingBc01} />
         </div>
       ) : (
         <div className="space-y-4">

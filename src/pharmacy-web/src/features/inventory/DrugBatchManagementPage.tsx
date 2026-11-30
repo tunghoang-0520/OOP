@@ -37,9 +37,10 @@ interface BatchManagementItemDto {
     minimumStockLevel: number;
   };
   daysRemaining: number;
+  soldOrUsedQuantity: number;
   isNearExpiry: boolean;
   isExpired: boolean;
-  stockCostValue: number;
+  stockValue: number;
 }
 
 interface BatchManagementResultDto {
@@ -167,7 +168,7 @@ export function DrugBatchManagementPage() {
       render: (item) => (
         <div className="font-mono-data text-xs">
           <div className="text-outline">{formatVnd(item.row.historicalCostPrice)}</div>
-          <div className="font-bold text-on-surface">{formatVnd(item.stockCostValue)}</div>
+          <div className="font-bold text-on-surface">{formatVnd(item.stockValue)}</div>
         </div>
       ),
     },

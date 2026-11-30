@@ -59,7 +59,7 @@ interface PrescriptionDto {
   id: number;
   prescriptionCode: string;
   prescribingDoctor: string;
-  items: { drugId: number; prescribedQuantity: number; dosageInstruction: string }[];
+  items: { drugId: number; prescribedQuantity: number; dosage: string; usageInstructions?: string | null }[];
 }
 
 interface DiscountStrategyOption {
@@ -72,17 +72,19 @@ interface DiscountPreviewDto {
   strategyDisplayName: string;
   subtotal: number;
   discountAmount: number;
-  finalAmount: number;
+  totalAmount: number;
+  estimatedPoints: number;
 }
 
 interface ClinicalSafetyDto {
-  hasCriticalAllergy: boolean;
-  hasDuplicateActiveIngredient: boolean;
+  hasCritical: boolean;
+  hasWarnings: boolean;
   warnings: {
     severity: 'Info' | 'Warning' | 'Critical';
-    ruleCode: string;
+    category: string;
     title: string;
-    message: string;
+    detail: string;
+    recommendation: string;
   }[];
 }
 
@@ -100,7 +102,7 @@ interface InvoiceDto {
   notes: string | null;
   items: {
     drugId: number;
-    drugBatchId: number;
+    batchId: number;
     quantity: number;
     historicalUnitPrice: number;
     historicalCostPrice: number;
@@ -254,8 +256,9 @@ export function PosCheckoutPage() {
     enabled: cartDrugIds.length > 0,
   });
 
-  const finalTotal = subtotal > 0 ? (discountPreview?.finalAmount ?? subtotal) : 0;
+  const finalTotal = subtotal > 0 ? (discountPreview?.totalAmount ?? subtotal) : 0;
   const discountAmount = subtotal > 0 ? (discountPreview?.discountAmount ?? 0) : 0;
+  const estimatedPoints = subtotal > 0 && customerId > 0 ? (discountPreview?.estimatedPoints ?? 0) : 0;
   const changeAmount = Math.max(0, cashTendered - finalTotal);
 
   const addDrugToCart = (d: DrugDto) => {
@@ -554,7 +557,7 @@ export function PosCheckoutPage() {
             <FormErrorBanner message={error} />
 
             {/* Clinical Safety Advisor Realtime Banner */}
-            {safetyReport && safetyReport.warnings.length > 0 && (
+            {safetyReport && safetyReport.hasWarnings && safetyReport.warnings.length > 0 && (
               <div className="space-y-2">
                 {safetyReport.warnings.map((w, idx) => (
                   <div
@@ -563,7 +566,9 @@ export function PosCheckoutPage() {
                       'p-3 rounded-xl border text-xs flex items-start gap-2',
                       w.severity === 'Critical'
                         ? 'bg-error-container/60 border-rose-300 text-on-error-container'
-                        : 'bg-warning-soft border-warning-border text-warning-text'
+                        : w.severity === 'Warning'
+                          ? 'bg-warning-soft border-warning-border text-warning-text'
+                          : 'bg-surface-low border-border-hairline text-on-surface-variant'
                     )}
                   >
                     {w.severity === 'Critical' ? (
@@ -572,8 +577,9 @@ export function PosCheckoutPage() {
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" />
                     )}
                     <div>
-                      <div className="font-bold">[{w.ruleCode}] {w.title}</div>
-                      <div className="mt-0.5">{w.message}</div>
+                      <div className="font-bold">[{w.category}] {w.title}</div>
+                      <div className="mt-0.5">{w.detail}</div>
+                      {w.recommendation && <div className="mt-1 font-medium opacity-90">Khuyến nghị: {w.recommendation}</div>}
                     </div>
                   </div>
                 ))}
@@ -670,6 +676,12 @@ export function PosCheckoutPage() {
                 <span className="text-xs font-bold text-on-surface uppercase">Tổng thanh toán:</span>
                 <span className="font-mono-data text-[22px] font-bold text-primary">{formatVnd(finalTotal)}</span>
               </div>
+              {estimatedPoints > 0 && (
+                <div className="flex justify-between text-[11px] text-primary">
+                  <span>Điểm tích lũy dự kiến (BR10):</span>
+                  <span className="font-mono-data font-semibold">+{formatNumber(estimatedPoints)} điểm</span>
+                </div>
+              )}
             </div>
 
             {/* Quick Cash Tender Buttons */}
@@ -754,7 +766,7 @@ export function PosCheckoutPage() {
                     <tr key={idx}>
                       <td className="py-1.5">
                         <div className="font-semibold">{drugMap.get(it.drugId)?.drugName || `Thuốc #${it.drugId}`}</div>
-                        <div className="font-mono-data text-[10px] text-outline">Lô #{it.drugBatchId} • {formatVnd(it.historicalUnitPrice)}</div>
+                        <div className="font-mono-data text-[10px] text-outline">Lô #{it.batchId} • {formatVnd(it.historicalUnitPrice)}</div>
                       </td>
                       <td className="py-1.5 text-right font-mono-data">{formatNumber(it.quantity)}</td>
                       <td className="py-1.5 text-right font-mono-data font-bold">

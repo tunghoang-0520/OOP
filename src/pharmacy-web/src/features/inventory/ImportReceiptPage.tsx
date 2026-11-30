@@ -46,7 +46,6 @@ interface ImportReceiptDto {
   supplierId: number;
   status: DocumentStatus;
   notes: string | null;
-  totalImportAmount: number;
   items: ImportReceiptItemDto[];
 }
 
@@ -267,7 +266,11 @@ export function ImportReceiptPage() {
       key: 'total',
       header: 'Tổng tiền',
       align: 'right',
-      render: (r) => <span className="font-mono-data font-bold">{formatVnd(r.totalImportAmount)}</span>,
+      render: (r) => (
+        <span className="font-mono-data font-bold">
+          {formatVnd(r.items.reduce((sum, i) => sum + i.quantity * i.unitImportPrice, 0))}
+        </span>
+      ),
     },
     {
       key: 'status',

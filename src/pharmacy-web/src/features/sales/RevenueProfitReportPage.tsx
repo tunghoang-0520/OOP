@@ -15,10 +15,11 @@ import { cn } from '../../lib/cn';
 import { toast } from 'sonner';
 
 interface RevenueReportRow {
-  reportDate: string;
+  date: string;
+  createdByUserId: number;
   userCode: string;
   staffName: string;
-  salesChannel: string;
+  isPrescriptionSale: boolean;
   invoiceCount: number;
   totalSubtotal: number;
   totalDiscount: number;
@@ -46,16 +47,23 @@ interface CustomerPrescriptionRow {
 interface ConsolidatedProfitDto {
   fromDate: string;
   toDate: string;
-  totalNetRevenue: number;
-  totalSalesCogs: number;
+  completedInvoiceCount: number;
+  cancelledInvoiceCount: number;
+  totalSubtotal: number;
+  totalDiscount: number;
+  totalReturnRefund: number;
+  netRevenue: number;
+  totalCogs: number;
   totalDisposalLoss: number;
-  totalGrossProfit: number;
-  grossMarginPercent: number;
-  drugRows: {
+  totalImportValue: number;
+  grossProfit: number;
+  grossProfitMarginPercent: number;
+  drugDetails: {
+    drugId: number;
     drugCode: string;
     drugName: string;
     unit: string;
-    categoryName: string;
+    isPrescriptionOnly: boolean;
     totalImportedQuantity: number;
     totalImportValue: number;
     totalSoldQuantity: number;
@@ -131,15 +139,19 @@ export function RevenueProfitReportPage() {
   };
 
   const bc03ChartData = bc03.slice(0, 12).map((r) => ({
-    name: `${formatDate(r.reportDate)} (${r.salesChannel})`,
+    name: `${formatDate(r.date)} (${r.isPrescriptionSale ? 'Rx' : 'OTC'})`,
     netRevenue: r.netRevenue,
     grossProfit: r.grossProfit,
   }));
 
   const bc03Cols: DataTableColumn<RevenueReportRow>[] = [
-    { key: 'date', header: 'Ngày', render: (r) => <span className="font-mono-data text-xs">{formatDate(r.reportDate)}</span> },
+    { key: 'date', header: 'Ngày', render: (r) => <span className="font-mono-data text-xs">{formatDate(r.date)}</span> },
     { key: 'staff', header: 'Nhân viên', render: (r) => <span className="font-medium">{r.staffName} ({r.userCode})</span> },
-    { key: 'chan', header: 'Kênh', render: (r) => <StatusBadge label={r.salesChannel} tone={r.salesChannel === 'Rx' ? 'warning' : 'safe'} /> },
+    {
+      key: 'chan',
+      header: 'Kênh',
+      render: (r) => <StatusBadge label={r.isPrescriptionSale ? 'Rx' : 'OTC'} tone={r.isPrescriptionSale ? 'warning' : 'safe'} />,
+    },
     { key: 'cnt', header: 'Số HĐ', align: 'right', render: (r) => <span className="font-mono-data">{formatNumber(r.invoiceCount)}</span> },
     { key: 'ret', header: 'Hoàn trả', align: 'right', render: (r) => <span className="font-mono-data text-error">{formatVnd(r.totalReturnRefund)}</span> },
     { key: 'net', header: 'Doanh thu thuần', align: 'right', render: (r) => <span className="font-mono-data font-bold text-primary">{formatVnd(r.netRevenue)}</span> },
@@ -155,7 +167,7 @@ export function RevenueProfitReportPage() {
     { key: 'spent', header: 'Tổng chi tiêu', align: 'right', render: (r) => <span className="font-mono-data font-bold text-primary">{formatVnd(r.totalSpent)}</span> },
   ];
 
-  const bc05Cols: DataTableColumn<ConsolidatedProfitDto['drugRows'][number]>[] = [
+  const bc05Cols: DataTableColumn<ConsolidatedProfitDto['drugDetails'][number]>[] = [
     { key: 'code', header: 'Mã', render: (r) => <span className="font-mono-data font-bold text-primary">{r.drugCode}</span> },
     { key: 'name', header: 'Tên thuốc', render: (r) => <span className="font-semibold">{r.drugName}</span> },
     { key: 'imp', header: 'SL Nhập', align: 'right', render: (r) => <span className="font-mono-data">{formatNumber(r.totalImportedQuantity)}</span> },
@@ -197,8 +209,8 @@ export function RevenueProfitReportPage() {
         <div className="p-3 rounded-xl bg-surface-low border border-border-hairline flex flex-wrap items-center justify-between gap-3 text-xs">
           <span className="font-semibold text-primary">Phiên Observer thời gian thực (DashboardMetricsObserver):</span>
           <div className="flex flex-wrap gap-4 font-mono-data">
-            <span>HĐ hoàn tất: <strong>{metrics.completedInvoicesCount}</strong></span>
-            <span>HĐ hủy: <strong className="text-error">{metrics.cancelledInvoicesCount}</strong></span>
+            <span>HĐ hoàn tất: <strong>{metrics.completedInvoiceCount}</strong></span>
+            <span>HĐ hủy: <strong className="text-error">{metrics.cancelledInvoiceCount}</strong></span>
             <span>Doanh thu phiên: <strong className="text-primary">{formatVnd(metrics.netSessionRevenue)}</strong></span>
           </div>
         </div>
@@ -262,7 +274,7 @@ export function RevenueProfitReportPage() {
               </ResponsiveContainer>
             </div>
           )}
-          <DataTable columns={bc03Cols} data={bc03} rowKey={(r, i) => `${r.reportDate}-${r.userCode}-${r.salesChannel}-${i}`} loading={l3} />
+          <DataTable columns={bc03Cols} data={bc03} rowKey={(r, i) => `${r.date}-${r.userCode}-${r.isPrescriptionSale}-${i}`} loading={l3} />
         </div>
       )}
 
@@ -273,13 +285,13 @@ export function RevenueProfitReportPage() {
       {tab === 'bc05' && isAdmin && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <KpiCard title="Doanh thu thuần" valueText={formatNumber(bc05?.totalNetRevenue)} unitText="đ" tone="primary" icon={<Wallet className="w-4 h-4" />} />
-            <KpiCard title="Giá vốn bán" valueText={formatNumber(bc05?.totalSalesCogs)} unitText="đ" tone="primaryDark" icon={<BarChart3 className="w-4 h-4" />} />
+            <KpiCard title="Doanh thu thuần" valueText={formatNumber(bc05?.netRevenue)} unitText="đ" tone="primary" icon={<Wallet className="w-4 h-4" />} />
+            <KpiCard title="Giá vốn bán" valueText={formatNumber(bc05?.totalCogs)} unitText="đ" tone="primaryDark" icon={<BarChart3 className="w-4 h-4" />} />
             <KpiCard title="Thiệt hại hủy" valueText={formatNumber(bc05?.totalDisposalLoss)} unitText="đ" tone="danger" icon={<Users className="w-4 h-4" />} />
-            <KpiCard title="Lợi nhuận gộp" valueText={formatNumber(bc05?.totalGrossProfit)} unitText="đ" tone="success" icon={<TrendingUp className="w-4 h-4" />} />
-            <KpiCard title="Biên lợi nhuận" valueText={`${bc05?.grossMarginPercent ?? 0}%`} tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
+            <KpiCard title="Lợi nhuận gộp" valueText={formatNumber(bc05?.grossProfit)} unitText="đ" tone="success" icon={<TrendingUp className="w-4 h-4" />} />
+            <KpiCard title="Biên lợi nhuận" valueText={`${bc05?.grossProfitMarginPercent ?? 0}%`} tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
           </div>
-          <DataTable columns={bc05Cols} data={bc05?.drugRows ?? []} rowKey={(r) => r.drugCode} loading={l5} />
+          <DataTable columns={bc05Cols} data={bc05?.drugDetails ?? []} rowKey={(r) => r.drugCode} loading={l5} />
         </div>
       )}
 

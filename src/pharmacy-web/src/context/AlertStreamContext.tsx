@@ -12,12 +12,13 @@ export interface InventoryAlertItem {
 }
 
 export interface DashboardMetricsSnapshot {
-  completedInvoicesCount: number;
-  cancelledInvoicesCount: number;
-  grossSessionRevenue: number;
-  cancelledSessionAmount: number;
+  completedInvoiceCount: number;
+  cancelledInvoiceCount: number;
+  totalCompletedRevenue: number;
+  totalCancelledAmount: number;
   netSessionRevenue: number;
   lastUpdatedAt: string | null;
+  recentActivities?: string[];
 }
 
 interface AlertStreamContextValue {

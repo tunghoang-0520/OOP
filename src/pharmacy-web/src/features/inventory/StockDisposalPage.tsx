@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
 
 interface DisposableBatchDto {
-  drugBatchId: number;
+  batchId: number;
   drugCode: string;
   drugName: string;
   batchNumber: string;
@@ -33,11 +33,13 @@ interface StockCountRow {
 }
 
 interface StockCountEvaluationDto {
-  totalCheckedBatches: number;
-  discrepancyBatchCount: number;
+  totalCountedBatches: number;
+  matchedBatchCount: number;
+  shortageBatchCount: number;
+  surplusBatchCount: number;
   expiredBatchCount: number;
-  totalSuggestedDisposalUnits: number;
-  totalEstimatedLoss: number;
+  totalShortageUnits: number;
+  totalShortageLossValue: number;
   items: {
     batchId: number;
     drugCode: string;
@@ -47,10 +49,12 @@ interface StockCountEvaluationDto {
     bookQuantity: number;
     actualQuantity: number;
     varianceQuantity: number;
+    historicalCostPrice: number;
+    shortageLossValue: number;
     isExpired: boolean;
     suggestedDisposalQuantity: number;
-    estimatedLossValue: number;
     statusLabel: string;
+    note: string | null;
   }[];
 }
 
@@ -61,7 +65,6 @@ interface DisposalReceiptDto {
   disposalReason: string;
   status: DocumentStatus;
   notes: string | null;
-  totalLossAmount: number;
   items: {
     batchId: number;
     disposedQuantity: number;
@@ -107,7 +110,7 @@ export function StockDisposalPage() {
     if (batches.length > 0 && countRows.length === 0) {
       setCountRows(
         batches.map((b) => ({
-          batchId: b.drugBatchId,
+          batchId: b.batchId,
           drugCode: b.drugCode,
           drugName: b.drugName,
           batchNumber: b.batchNumber,
@@ -121,7 +124,7 @@ export function StockDisposalPage() {
     }
   }, [batches, countRows.length]);
 
-  const batchMap = useMemo(() => new Map(batches.map((b) => [b.drugBatchId, b])), [batches]);
+  const batchMap = useMemo(() => new Map(batches.map((b) => [b.batchId, b])), [batches]);
   const totalLoss = useMemo(
     () => lines.reduce((sum, l) => sum + l.disposedQuantity * l.historicalCostPrice, 0),
     [lines]
@@ -139,7 +142,8 @@ export function StockDisposalPage() {
       }),
     onSuccess: (res) => {
       setEvalResult(res);
-      toast.success(`Đã đối chiếu ${res.totalCheckedBatches} lô: ${res.discrepancyBatchCount} lô lệch / hết hạn.`);
+      const anomalyCount = res.totalCountedBatches - res.matchedBatchCount;
+      toast.success(`Đã đối chiếu ${res.totalCountedBatches} lô: ${anomalyCount} lô lệch / hết hạn.`);
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Lỗi đối chiếu kiểm kê.'),
   });
@@ -263,7 +267,11 @@ export function StockDisposalPage() {
       key: 'loss',
       header: 'Thiệt hại',
       align: 'right',
-      render: (r) => <span className="font-mono-data font-bold text-error">{formatVnd(r.totalLossAmount)}</span>,
+      render: (r) => (
+        <span className="font-mono-data font-bold text-error">
+          {formatVnd(r.items.reduce((sum, i) => sum + i.disposedQuantity * i.historicalCostPrice, 0))}
+        </span>
+      ),
     },
     {
       key: 'status',
@@ -347,10 +355,10 @@ export function StockDisposalPage() {
 
           {evalResult && (
             <div className="p-3.5 rounded-xl bg-surface-lowest border border-border-hairline flex flex-wrap gap-6 text-xs">
-              <span>Đã kiểm: <strong>{evalResult.totalCheckedBatches} lô</strong></span>
-              <span>Lô lệch / hết hạn: <strong className="text-error">{evalResult.discrepancyBatchCount} lô</strong></span>
-              <span>ĐVT đề xuất hủy: <strong className="font-mono-data">{formatNumber(evalResult.totalSuggestedDisposalUnits)}</strong></span>
-              <span>Thiệt hại ước tính: <strong className="font-mono-data text-error">{formatVnd(evalResult.totalEstimatedLoss)}</strong></span>
+              <span>Đã kiểm: <strong>{evalResult.totalCountedBatches} lô</strong></span>
+              <span>Lô lệch / hết hạn: <strong className="text-error">{evalResult.totalCountedBatches - evalResult.matchedBatchCount} lô</strong></span>
+              <span>ĐVT đề xuất hủy: <strong className="font-mono-data">{formatNumber(evalResult.items.reduce((sum, i) => sum + i.suggestedDisposalQuantity, 0))}</strong></span>
+              <span>Thiệt hại thiếu hụt: <strong className="font-mono-data text-error">{formatVnd(evalResult.totalShortageLossValue)}</strong></span>
             </div>
           )}
 
@@ -500,7 +508,7 @@ export function StockDisposalPage() {
                 >
                   <option value={0}>-- Chọn lô thuốc cần hủy --</option>
                   {batches.map((b) => (
-                    <option key={b.drugBatchId} value={b.drugBatchId}>
+                    <option key={b.batchId} value={b.batchId}>
                       {b.batchNumber} — {b.drugName} (Tồn: {b.quantityOnHand})
                     </option>
                   ))}
@@ -517,10 +525,10 @@ export function StockDisposalPage() {
                   onClick={() => {
                     const b = batchMap.get(addBatchId);
                     if (!b) return;
-                    if (lines.some((l) => l.batchId === b.drugBatchId)) return;
+                    if (lines.some((l) => l.batchId === b.batchId)) return;
                     setLines((prev) => [
                       ...prev,
-                      { batchId: b.drugBatchId, disposedQuantity: addQty, historicalCostPrice: b.historicalCostPrice },
+                      { batchId: b.batchId, disposedQuantity: addQty, historicalCostPrice: b.historicalCostPrice },
                     ]);
                   }}
                   className="col-span-3 h-8 rounded bg-primary text-white text-xs font-semibold cursor-pointer"
