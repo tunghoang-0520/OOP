@@ -1,0 +1,110 @@
+\section{IV. Cài đặt}
+
+\subsection{4.1 Công nghệ và môi trường phát triển}
+\begin{frame}{IV. Cài đặt --- 4.1 Công nghệ và môi trường phát triển}
+  \vspace{-0.1em}
+  \begin{center}
+  \begin{tikzpicture}[
+    tile/.style={
+      rectangle, rounded corners=4pt,
+      minimum width=6.4cm, minimum height=2.35cm,
+      fill=pharmsoft, draw=hustblue!20, line width=0.5pt
+    },
+    topbar/.style={
+      rectangle, rounded corners=2pt,
+      minimum width=6.4cm, minimum height=0.58cm,
+      text=white, font=\small\bfseries, align=center
+    }
+  ]
+    % Top-left: Ngon ngu & nen tang
+    \node[tile] (t1) at (-3.45, 1.35) {};
+    \node[topbar, fill=hustblue] at ([yshift=-0.29cm]t1.north) {Ngôn ngữ \& nền tảng};
+    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t1.center) {
+      $\bullet$ \textbf{C\# trên .NET 8.0}\\
+      $\bullet$ Lập trình hướng đối tượng OOP\\
+      $\bullet$ Kiến trúc 3-Layer + Modular Monolith
+    };
+
+    % Top-right: Giao dien & API
+    \node[tile] (t2) at (3.45, 1.35) {};
+    \node[topbar, fill=pharmteal] at ([yshift=-0.29cm]t2.north) {Giao diện \& API};
+    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t2.center) {
+      $\bullet$ \textbf{ASP.NET Core Web API}\\
+      $\bullet$ \textbf{React 19 TypeScript} \& Vite\\
+      $\bullet$ Giao tiếp REST API và Realtime SSE
+    };
+
+    % Bottom-left: Co so du lieu
+    \node[tile, fill=hustred!5, draw=hustred!25] (t3) at (-3.45, -1.40) {};
+    \node[topbar, fill=hustred] at ([yshift=-0.29cm]t3.north) {Cơ sở dữ liệu};
+    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t3.center) {
+      $\bullet$ \textbf{SQL Server} chuẩn hóa 3NF\\
+      $\bullet$ \texttt{SqlClient} với \texttt{SqlParameter}\\
+      $\bullet$ Thư mục \texttt{Database/} khởi tạo \& seed
+    };
+
+    % Bottom-right: Moi truong & Git
+    \node[tile] (t4) at (3.45, -1.40) {};
+    \node[topbar, fill=pharmmuted] at ([yshift=-0.29cm]t4.north) {Môi trường \& quản lý mã};
+    \node[text width=5.8cm, align=left, font=\footnotesize] at ([yshift=-0.28cm]t4.center) {
+      $\bullet$ \textbf{Visual Studio / VS Code}\\
+      $\bullet$ .NET SDK 8.0 \& Node.js\\
+      $\bullet$ Quản lý phiên bản bằng \textbf{Git}
+    };
+  \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+\subsection{4.2 Tổ chức cấu trúc Solution thực tế}
+\begin{frame}{IV. Cài đặt --- 4.2 Tổ chức cấu trúc Solution thực tế}
+  \vspace{-0.15em}
+  \begin{center}
+  \begin{tikzpicture}[
+    nodelabel/.style={anchor=west, font=\footnotesize\ttfamily, inner sep=2pt},
+    roledesc/.style={anchor=west, font=\scriptsize, text=black!85, text width=8.2cm, align=left, inner sep=2pt},
+    tree/.style={draw=hustblue!60, thick}
+  ]
+    % Root
+    \node[anchor=west, fill=hustblue, text=white, rounded corners=3pt, font=\footnotesize\ttfamily\bfseries, inner xsep=8pt, inner ysep=4pt]
+      (root) at (-6.9, 2.55) {PharmacyManagement.sln};
+
+    % Vertical trunk
+    \draw[tree] (-6.45, 2.25) -- (-6.45, -2.25);
+
+    % Branch 1: Pharmacy.Shared
+    \draw[tree] (-6.45, 1.75) -- (-6.00, 1.75);
+    \node[nodelabel, text=hustblue, font=\footnotesize\ttfamily\bfseries] (n1) at (-5.95, 1.75) {src/Pharmacy.Shared};
+    \node[roledesc] at (-1.10, 1.75) {Tầng lõi: Domain, Contracts, Events, Exceptions, Security};
+
+    % Branch 2: Pharmacy.Inventory
+    \draw[tree] (-6.45, 1.05) -- (-6.00, 1.05);
+    \node[nodelabel, text=pharmteal, font=\footnotesize\ttfamily\bfseries] (n2) at (-5.95, 1.05) {src/Pharmacy.Inventory};
+    \node[roledesc] at (-1.10, 1.05) {Phân hệ Kho: nhập hàng, lô FEFO, kiểm kê, hủy, công nợ};
+
+    % Branch 3: Pharmacy.Sales
+    \draw[tree] (-6.45, 0.35) -- (-6.00, 0.35);
+    \node[nodelabel, text=pharmteal, font=\footnotesize\ttfamily\bfseries] (n3) at (-5.95, 0.35) {src/Pharmacy.Sales};
+    \node[roledesc] at (-1.10, 0.35) {Phân hệ Bán hàng: đơn Rx, POS, khuyến mãi, đổi trả, dự báo};
+
+    % Branch 4: Pharmacy.Infrastructure
+    \draw[tree] (-6.45, -0.35) -- (-6.00, -0.35);
+    \node[nodelabel, text=hustblue, font=\footnotesize\ttfamily\bfseries] (n4) at (-5.95, -0.35) {src/Pharmacy.Infrastructure};
+    \node[roledesc] at (-1.10, -0.35) {SQL Server: 13 Repositories, \texttt{SqlUnitOfWork}, Excel/PDF};
+
+    % Branch 5: WebApi & pharmacy-web
+    \draw[tree] (-6.45, -1.05) -- (-6.00, -1.05);
+    \node[nodelabel, text=hustred, font=\footnotesize\ttfamily\bfseries] (n5) at (-5.95, -1.05) {src/WebApi + pharmacy-web};
+    \node[roledesc] at (-1.10, -1.05) {15 API Controllers, Composition Root, 17 màn hình React};
+
+    % Branch 6: Database
+    \draw[tree] (-6.45, -1.65) -- (-6.00, -1.65);
+    \node[nodelabel, text=pharmmuted, font=\footnotesize\ttfamily\bfseries] (n6) at (-5.95, -1.65) {Database/};
+    \node[roledesc] at (-1.10, -1.65) {Script SQL tạo 18 bảng 3NF và nạp dữ liệu mẫu tự động};
+
+    % Branch 7: tests
+    \draw[tree] (-6.45, -2.25) -- (-6.00, -2.25);
+    \node[nodelabel, text=pharmmuted, font=\footnotesize\ttfamily\bfseries] (n7) at (-5.95, -2.25) {tests/};
+    \node[roledesc] at (-1.10, -2.25) {3 project \texttt{UnitTests}, \texttt{IntegrationTests}, \texttt{WebApi.Tests}};
+  \end{tikzpicture}
+  \end{center}
+\end{frame}

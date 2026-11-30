@@ -21,6 +21,7 @@
 \definecolor{pharmsoft}{HTML}{EFF4FF}
 \definecolor{pharmmuted}{HTML}{5B6765}
 \definecolor{hustred}{HTML}{B91C1C}
+\definecolor{hustblue}{HTML}{003B7A}
 
 % Compact callout block
 \newcommand{\notecallout}[1]{%
@@ -34,7 +35,7 @@
     \begin{center}
         \IfFileExists{#2}{%
             \fcolorbox{pharmteal!35}{white}{%
-                \includegraphics[width=0.94\linewidth,height=#1,keepaspectratio]{#2}%
+                \includegraphics[width=0.99\linewidth,height=#1,keepaspectratio]{#2}%
             }%
             \\[-0.15em]
             {\tiny\color{pharmmuted}\textit{#3}}%
@@ -46,11 +47,11 @@
                     thick,
                     rounded corners=5pt,
                     fill=pharmsoft,
-                    minimum width=0.94\linewidth,
+                    minimum width=0.99\linewidth,
                     minimum height=#1,
-                    text width=0.86\linewidth,
+                    text width=0.92\linewidth,
                     align=center,
-                    inner sep=6pt
+                    inner sep=4pt
                 ] {
                     {\scriptsize\bfseries\color{pharmteal}[CHỖ TRỐNG CHÈN ẢNH]}\\[0.35em]
                     {\scriptsize\color{black!80}#3}\\[0.35em]
@@ -66,6 +67,15 @@
     \includegraphics[width=\paperwidth, height=\paperheight]{figures/background/hust-blue-169-content-hust-full.png}%
 }
 \setbeamercolor{frametitle}{fg=white}
+\setbeamercolor{normal text}{fg=black}
 \setbeamercolor{block title}{bg=pharmteal,fg=white}
 \setbeamercolor{block body}{bg=pharmsoft,fg=black}
 \setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+    \begin{tikzpicture}[remember picture,overlay]
+        \node[anchor=south east,text=pharmmuted,font=\scriptsize]
+            at ([xshift=-0.55cm,yshift=0.10cm]current page.south east) {
+                \insertframenumber{} / \inserttotalframenumber
+            };
+    \end{tikzpicture}%
+}

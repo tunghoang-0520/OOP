@@ -1,0 +1,119 @@
+\section{III. Thiết kế hệ thống}
+
+\subsection{3.1 Biểu đồ lớp phân hệ Shared.Domain}
+\begin{frame}{III. Thiết kế --- 3.1 Biểu đồ lớp phân hệ \texttt{Shared.Domain}}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/class_shared.png}{Sơ đồ lớp phân hệ Pharmacy.Shared}
+\end{frame}
+
+\subsection{3.2 Biểu đồ lớp phân hệ Inventory}
+\begin{frame}{III. Thiết kế --- 3.2 Biểu đồ lớp phân hệ \texttt{Inventory}}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/class_inventory.png}{Sơ đồ lớp phân hệ Pharmacy.Inventory}
+\end{frame}
+
+\subsection{3.3 Biểu đồ lớp phân hệ Sales}
+\begin{frame}{III. Thiết kế --- 3.3 Biểu đồ lớp phân hệ \texttt{Sales}}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/class_sales.png}{Sơ đồ lớp phân hệ Pharmacy.Sales}
+\end{frame}
+
+\subsection{3.4 Thiết kế cơ sở dữ liệu 3NF}
+\begin{frame}{III. Thiết kế --- 3.4 Thiết kế cơ sở dữ liệu \texttt{3NF}}
+  \vspace{-0.55em}
+  \smartfigure[6.7cm]{figures/erd_3nf.png}{Sơ đồ quan hệ 18 bảng chuẩn 3NF và 31 khóa ngoại}
+\end{frame}
+
+\subsection{3.5 Các mẫu Design Pattern GoF đã áp dụng}
+\begin{frame}{III. Thiết kế --- 3.5 Các mẫu Design Pattern GoF đã áp dụng}
+  \vspace{-0.2em}
+  \begin{tikzpicture}[remember picture]
+    % Card 01: Strategy
+    \node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
+          minimum width=5.85cm, minimum height=2.50cm] (c1) at (0, 2.65) {};
+    \node[circle, fill=hustblue, text=white, font=\scriptsize\bfseries, minimum size=0.44cm, inner sep=0pt]
+      at ([xshift=0.38cm, yshift=-0.36cm]c1.north west) {01};
+    \node[anchor=west, font=\small\bfseries, text=hustblue]
+      at ([xshift=0.70cm, yshift=-0.36cm]c1.north west) {Strategy --- Giảm giá};
+    \node[anchor=north west, text width=5.35cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.25cm, yshift=-0.66cm]c1.north west) {
+      $\bullet$ \textbf{Hợp đồng:} \texttt{IDiscountStrategy} và \texttt{DiscountStrategyResolver}.\\[0.15em]
+      $\bullet$ \textbf{5 lớp cụ thể:} \texttt{MemberTier}, \texttt{BulkOrder}, \texttt{CatalogPromotion}, \texttt{NearExpiryClearance}, \texttt{NoDiscount}.
+    };
+
+    % Card 02: Observer / Event Bus
+    \node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
+          minimum width=5.85cm, minimum height=2.50cm] (c2) at (6.05, 2.65) {};
+    \node[circle, fill=pharmteal, text=white, font=\scriptsize\bfseries, minimum size=0.44cm, inner sep=0pt]
+      at ([xshift=0.38cm, yshift=-0.36cm]c2.north west) {02};
+    \node[anchor=west, font=\small\bfseries, text=pharmteal]
+      at ([xshift=0.70cm, yshift=-0.36cm]c2.north west) {Observer --- Cầu nối sự kiện};
+    \node[anchor=north west, text width=5.35cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.25cm, yshift=-0.66cm]c2.north west) {
+      $\bullet$ \textbf{Subject:} \texttt{IPharmacyEventBus} triển khai bởi \texttt{PharmacyEventBus}.\\[0.15em]
+      $\bullet$ \textbf{Observers:} \texttt{LowStockAlert}, \texttt{NearExpiryAlert}, \texttt{DashboardMetrics}, \texttt{RealtimeEventBroadcaster}.
+    };
+
+    % Card 03: Facade
+    \node[anchor=north west, draw=hustred!35, fill=white, rounded corners=4pt,
+          minimum width=5.85cm, minimum height=2.55cm] (c3) at (0, 0.00) {};
+    \node[circle, fill=hustred, text=white, font=\scriptsize\bfseries, minimum size=0.44cm, inner sep=0pt]
+      at ([xshift=0.38cm, yshift=-0.36cm]c3.north west) {03};
+    \node[anchor=west, font=\small\bfseries, text=hustred]
+      at ([xshift=0.70cm, yshift=-0.36cm]c3.north west) {Facade --- Thanh toán};
+    \node[anchor=north west, text width=5.35cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.25cm, yshift=-0.66cm]c3.north west) {
+      $\bullet$ \textbf{Lớp điều phối:} \texttt{PharmacyCheckoutFacade} gom trọn luồng bán hàng \texttt{POS / Rx}.\\[0.15em]
+      $\bullet$ Che giấu chi tiết kiểm tra dị ứng, trừ lô \texttt{FEFO}, tính giảm giá và phát sự kiện.
+    };
+
+    % Card 04: Factory
+    \node[anchor=north west, draw=pharmmuted!45, fill=white, rounded corners=4pt,
+          minimum width=5.85cm, minimum height=2.55cm] (c4) at (6.05, 0.00) {};
+    \node[circle, fill=pharmmuted, text=white, font=\scriptsize\bfseries, minimum size=0.44cm, inner sep=0pt]
+      at ([xshift=0.38cm, yshift=-0.36cm]c4.north west) {04};
+    \node[anchor=west, font=\small\bfseries, text=pharmmuted]
+      at ([xshift=0.70cm, yshift=-0.36cm]c4.north west) {Factory --- Khởi tạo báo cáo};
+    \node[anchor=north west, text width=5.35cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.25cm, yshift=-0.66cm]c4.north west) {
+      $\bullet$ \textbf{Lớp tạo:} \texttt{ReportExporterFactory} khởi tạo bộ xuất \texttt{Excel} hoặc \texttt{PDF} theo yêu cầu.\\[0.15em]
+      $\bullet$ Tách biệt hoàn toàn thư viện xuất tệp khỏi tầng nghiệp vụ \texttt{Inventory} và \texttt{Sales}.
+    };
+  \end{tikzpicture}
+\end{frame}
+
+\subsection{3.6 Cơ chế sự kiện cầu nối và mở rộng OCP}
+\begin{frame}{III. Thiết kế --- 3.6 Cơ chế sự kiện cầu nối và mở rộng OCP}
+  \vspace{-0.2em}
+  \begin{tikzpicture}[
+    box/.style={draw=hustblue!45, fill=pharmsoft!65, rounded corners=4pt, minimum height=1.35cm, text width=3.35cm, align=center, font=\scriptsize},
+    arr/.style={->, >=stealth, thick, hustblue}
+  ]
+    % Flow: Facade -> EventBus -> Observers (TV1 & WebApi)
+    \node[box, anchor=north west] (fac) at (0, 2.65) {\textbf{\textcolor{hustblue}{PharmacyCheckoutFacade}}\\Phân hệ \texttt{Sales} TV2\\Hoàn tất hóa đơn và trừ \texttt{FEFO}};
+    \node[box, anchor=north west, draw=hustred!50, fill=hustred!5, text width=3.45cm] (bus) at (4.05, 2.65) {\textbf{\textcolor{hustred}{PharmacyEventBus}}\\Phát sự kiện bất biến\\\texttt{InvoiceCompletedEvent}\\\texttt{StockChangedEvent}};
+    \node[box, anchor=north west, draw=pharmteal!50, fill=white, text width=3.65cm] (obs) at (8.15, 2.65) {\textbf{\textcolor{pharmteal}{Observers TV1 và WebApi}}\\\texttt{LowStockAlertObserver}\\\texttt{NearExpiryAlertObserver}\\\texttt{RealtimeEventBroadcaster}};
+
+    \draw[arr] (fac.east) -- (bus.west);
+    \draw[arr, hustred] (bus.east) -- (obs.west);
+
+    % Bottom 2 columns: Loose coupling + OCP
+    \node[anchor=north west, draw=pharmteal!35, fill=white, rounded corners=4pt,
+          minimum width=5.85cm, minimum height=2.92cm] (b1) at (0, 0.98) {};
+    \node[anchor=north west, text width=5.45cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.20cm, yshift=-0.20cm]b1.north west) {
+      \textbf{\textcolor{pharmteal}{Cầu nối lỏng lẻo TV1 $\leftrightarrow$ TV2:}}\\[0.2em]
+      $\bullet$ \texttt{Sales} và \texttt{Inventory} chỉ giao tiếp qua \texttt{IPharmacyEventBus} và \texttt{IPharmacyEventObserver} trong \texttt{Pharmacy.Shared}.\\[0.2em]
+      $\bullet$ Không phụ thuộc chéo trực tiếp giữa hai phân hệ, đảm bảo tách biệt trách nhiệm.
+    };
+
+    \node[anchor=north west, draw=hustblue!35, fill=white, rounded corners=4pt,
+          minimum width=5.85cm, minimum height=2.92cm] (b2) at (6.05, 0.98) {};
+    \node[anchor=north west, text width=5.45cm, align=left, font=\scriptsize, text=black]
+      at ([xshift=0.20cm, yshift=-0.20cm]b2.north west) {
+      \textbf{\textcolor{hustblue}{Khả năng mở rộng theo nguyên lý OCP:}}\\[0.2em]
+      $\bullet$ Thêm chính sách giảm giá mới: tạo lớp cài đặt \texttt{IDiscountStrategy} và đăng ký tại \texttt{PharmacyComposition}.\\[0.2em]
+      $\bullet$ Thêm định dạng xuất hoặc bộ lắng nghe mới: mở rộng \texttt{ReportExporterFactory} hoặc thêm Observer, \textbf{0 dòng sửa code cũ}.
+    };
+  \end{tikzpicture}
+\end{frame}
