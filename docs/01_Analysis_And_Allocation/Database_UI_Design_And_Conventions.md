@@ -35,52 +35,56 @@ Toàn bộ 18 bảng đạt chuẩn **1NF → 2NF → 3NF** (mọi bảng có kh
 
 ## 2. THIẾT KẾ GIAO DIỆN & BIỂU MẪU (SLIDE 15, 18–20)
 
-### 2.1. Sơ đồ Điều hướng Màn hình (`LoginForm → MainShellForm ↔ 11 Form chức năng`)
+### 2.1. Sơ đồ Điều hướng Màn hình (`LoginPage → MainShellLayout ↔ 15 Màn hình chức năng`)
 ```mermaid
 flowchart LR
-    LOGIN["LoginForm<br/>(Xác thực PBKDF2)"] -->|"Đăng nhập thành công"| SHELL["MainShellForm<br/>(Sidebar RBAC + Alert Drawer)"]
+    LOGIN["LoginPage (/login)<br/>(Cookie Auth PBKDF2)"] -->|"Đăng nhập thành công"| SHELL["MainShellLayout (/)<br/>(DashboardPage + Sidebar RBAC + SSE Alert Drawer)"]
 
-    SHELL --> DM["Nhóm Danh mục (F1.2)<br/>• DrugCatalogForm<br/>• SupplierCatalogForm<br/>• CustomerCatalogForm"]
-    SHELL --> KHO["Nhóm Kho & Hủy (F1.3 — TV1)<br/>• ImportReceiptForm [M-D #1]<br/>• StockDisposalForm [M-D #2]"]
-    SHELL --> BAN["Nhóm Rx & POS (F1.4 — TV2)<br/>• PrescriptionForm [M-D #3]<br/>• PosCheckoutForm [M-D #4] (tích hợp Lâm sàng BR07+/BR11)<br/>• ReturnExchangeForm [M-D #5]"]
-    SHELL --> QTB["Nhóm Quản trị & Báo cáo (F1.1, F1.5)<br/>• UserManagementForm<br/>• InventoryExpiryReportForm (BC01–02)<br/>• RevenueProfitReportForm (BC03–05 + Đối soát LSP)<br/>• ClinicalAdvisorAndForecastForm (Dự báo & Xả kho — 2 Tab)"]
+    SHELL --> DM["Nhóm Danh mục<br/>• DrugCatalogPage (/drugs)<br/>• SupplierCatalogPage (/suppliers)<br/>• CustomerCatalogPage (/customers)<br/>• PromotionCatalogPage (/promotions)"]
+    SHELL --> KHO["Nhóm Kho & Hủy (TV1)<br/>• ImportReceiptPage (/imports) [M-D #1]<br/>• DrugBatchManagementPage (/batches)<br/>• StockDisposalPage (/disposals) [M-D #2]<br/>• SupplierDebtPaymentPage (/debt-payments)"]
+    SHELL --> BAN["Nhóm Rx, POS & Đổi trả (TV2)<br/>• PrescriptionPage (/prescriptions) [M-D #3]<br/>• PosCheckoutPage (/pos) [M-D #4] (BR07+/BR11)<br/>• ReturnExchangePage (/returns) [M-D #5]"]
+    SHELL --> QTB["Nhóm Quản trị & Báo cáo<br/>• UserManagementPage (/users)<br/>• InventoryReportsPage (/reports/inventory & /procurement)<br/>• RevenueProfitReportPage (/reports/revenue, BC03–05 + LSP)<br/>• ForecastAndClearancePage (/reports/forecast, 2 Tab)"]
 ```
 
 ### 2.2. Ánh xạ 17 Màn hình React Clinical Clarity + `Pharmacy.WebApi` ↔ Nút BFD ↔ Mẫu thiết kế (Slide 18–20)
-> **Cập nhật kiến trúc Presentation**: Tầng UI đã được chuyển đổi hoàn toàn sang **React 19 + TypeScript + Tailwind CSS** (`src/pharmacy-web`, bộ thiết kế *Stitch Clinical Clarity — PharmCare Pro*, 100% offline `@fontsource` + `lucide-react`) nối qua **ASP.NET Core Web API** (`src/Pharmacy.WebApi`, 15 Controllers + Cookie RBAC + SSE Realtime), giữ nguyên **0 dòng sửa đổi** trong `Shared`, `Inventory`, `Sales`, `Infrastructure`.
+> **Kiến trúc Presentation**: Tầng UI sử dụng **React 19 + TypeScript + Tailwind CSS v4** (`src/pharmacy-web`, bộ thiết kế *Stitch Clinical Clarity — PharmCare Pro*, 100% offline `@fontsource` + `lucide-react`) nối qua **ASP.NET Core Web API** (`src/Pharmacy.WebApi`, 15 Controllers + Cookie RBAC + SSE Realtime), giữ nguyên **0 dòng sửa đổi** trong `Shared`, `Inventory`, `Sales`, `Infrastructure`.
 Toàn bộ 17 màn hình sử dụng thống nhất Design System *Clinical Clarity* (`#00685F`, `#F8F9FF`, `Inter` / `Plus Jakarta Sans` / `JetBrains Mono`), format chuẩn (`#,##0 đ`, `dd/MM/yyyy`), và Validation 2 lớp (Client form + `DomainExceptionMiddleware`).
 
-| # | Tên Form WinForms | Mã BFD | Vai trò (60/40) | Mẫu giao diện | Bảng CSDL chính tác động |
+| # | Màn hình React & Route | Mã BFD | Vai trò (60/40) | Mẫu giao diện | Bảng CSDL chính tác động |
 | :-: | :--- | :---: | :---: | :--- | :--- |
-| 1 | `LoginForm` | `F1.1.1` | User | Dialog xác thực | `User` |
-| 2 | `MainShellForm` | `F1.1.3` | User | Shell điều hướng RBAC + Drawer cảnh báo | `DrugBatch`, `Drug` (qua Observer) |
-| 3 | `UserManagementForm` | `F1.1.2` | Admin | Danh mục quản trị + Reset/Khóa TK | `User` |
-| 4 | `DrugCatalogForm` | `F1.2.1` | Admin/User | Danh mục Master–Detail + Lọc đa tiêu chí | `DrugCategory`, `Drug`, `DrugBatch` |
-| 5 | `SupplierCatalogForm` | `F1.2.2` | Admin | Danh mục Master–Detail + Công nợ | `Supplier` |
-| 6 | `CustomerCatalogForm` | `F1.2.3` | User | Danh mục Master–Detail + Dị ứng & Hạng | `Customer` |
-| 7 | `ImportReceiptForm` | `F1.3.1` | Admin | **Nghiệp vụ Master–Detail #1** | `ImportReceipt`, `ImportReceiptItem`, `DrugBatch`, `Supplier` |
-| 8 | `StockDisposalForm` | `F1.3.2` | Admin | **Nghiệp vụ Master–Detail #2** | `DisposalReceipt`, `DisposalReceiptItem`, `DrugBatch` |
-| 9 | `PrescriptionForm` | `F1.4.1` | User | **Nghiệp vụ Master–Detail #3** | `Prescription`, `PrescriptionItem`, `Customer`, `Drug` |
-| 10 | `PosCheckoutForm` | `F1.4.2` | User/Admin | **Nghiệp vụ Master–Detail #4 (POS)** | `Invoice`, `InvoiceItem`, `DrugBatch`, `Prescription`, `Customer` |
-| 11 | `ClinicalAdvisorAndForecastForm` | `5.4` | Admin / WarehouseManager | 2 Tab (Dự báo `DaysOfSupply` & Xả kho `BR12`) + KPI Cards + Excel/PDF | Đọc liên bảng (`Drug`, `DrugBatch`, `Invoice`, `ReturnReceipt`) |
-| 12 | `InventoryExpiryReportForm` | `5.2`, `5.3` | Admin / WarehouseManager | Báo cáo 2 Tab (`BC01`, `BC02`) + Xuất Excel/PDF | `Drug`, `DrugBatch`, `Supplier`, `ImportReceipt`, `SupplierDebtPayment` |
-| 13 | `RevenueProfitReportForm` | `5.1` | User/Admin | Báo cáo 3 Tab (`BC03`, `BC04` phụ trợ `5.1`, `BC05`) + Đối soát LSP + Excel/PDF | Toàn bộ 18 bảng (CTE + JOIN) |
+| 1 | `LoginPage` (`/login`) | `1.3` | User | Trang xác thực Cookie PBKDF2 | `User` |
+| 2 | `MainShellLayout` + `DashboardPage` (`/`) | `1.3` | User | Shell điều hướng RBAC + KPI + Drawer cảnh báo SSE + `ChangePasswordModal` | `DrugBatch`, `Drug`, `Invoice` (qua Observer) |
+| 3 | `UserManagementPage` (`/users`) | `1.1`, `1.2` | Admin | Danh mục quản trị + Reset/Khóa TK | `User` |
+| 4 | `DrugCatalogPage` (`/drugs`) | `2.1` | Admin/User | Danh mục Master–Detail + Lọc đa tiêu chí + Modal Nhóm thuốc | `DrugCategory`, `Drug`, `DrugBatch` |
+| 5 | `SupplierCatalogPage` (`/suppliers`) | `2.2` | Admin | Danh mục Master–Detail + Công nợ | `Supplier` |
+| 6 | `CustomerCatalogPage` (`/customers`) | `2.3` | User | Danh mục Master–Detail + Dị ứng & Hạng | `Customer` |
+| 7 | `PromotionCatalogPage` (`/promotions`) | `2.4` | Admin/User | Danh mục Khuyến mãi (`BR14`) | `Promotion` |
+| 8 | `ImportReceiptPage` (`/imports`) | `3.1` | Admin | **Nghiệp vụ Master–Detail #1** | `ImportReceipt`, `ImportReceiptItem`, `DrugBatch`, `Supplier` |
+| 9 | `DrugBatchManagementPage` (`/batches`) | `3.2` | Admin/User | Quản lý lô chuyên biệt & Quét hết hạn | `DrugBatch`, `Drug` |
+| 10 | `StockDisposalPage` (`/disposals`) | `3.3` | Admin | **Nghiệp vụ Master–Detail #2** (2 Tab Kiểm kê → Xuất hủy) | `DisposalReceipt`, `DisposalReceiptItem`, `DrugBatch` |
+| 11 | `SupplierDebtPaymentPage` (`/debt-payments`) | `3.4` | Admin | Thanh toán công nợ NCC (`BR13`) | `SupplierDebtPayment`, `Supplier` |
+| 12 | `PrescriptionPage` (`/prescriptions`) | `4.1` | User | **Nghiệp vụ Master–Detail #3** | `Prescription`, `PrescriptionItem`, `Customer`, `Drug` |
+| 13 | `PosCheckoutPage` (`/pos`) | `4.2` | User/Admin | **Nghiệp vụ Master–Detail #4 (POS)** | `Invoice`, `InvoiceItem`, `DrugBatch`, `Prescription`, `Customer`, `Promotion` |
+| 14 | `ReturnExchangePage` (`/returns`) | `4.3` | User/Admin | **Nghiệp vụ Master–Detail #5 (Đổi trả)** | `ReturnReceipt`, `ReturnReceiptItem`, `Invoice`, `DrugBatch`, `Customer` |
+| 15 | `ForecastAndClearancePage` (`/reports/forecast`) | `5.4` | Admin / WarehouseManager | 2 Tab (Dự báo `DaysOfSupply` & Xả kho `BR12`) + KPI Cards + Excel/PDF | Đọc liên bảng (`Drug`, `DrugBatch`, `Invoice`, `ReturnReceipt`) |
+| 16 | `InventoryReportsPage` (`/reports/inventory`, `/reports/procurement`) | `5.2`, `5.3` | Admin / WarehouseManager | Báo cáo 2 Tab (`BC01`, `BC02`) + Xuất Excel/PDF | `Drug`, `DrugBatch`, `Supplier`, `ImportReceipt`, `SupplierDebtPayment` |
+| 17 | `RevenueProfitReportPage` (`/reports/revenue`) | `5.1` | User/Admin | Báo cáo 3 Tab (`BC03`, `BC04` phụ trợ `5.1`, `BC05`) + Đối soát LSP + Excel/PDF | Toàn bộ 18 bảng (CTE + JOIN) |
 
 ### 2.3. Tổng hợp Biểu mẫu & Báo cáo (60% Admin / 40% User — Slide 15)
-- **4 Biểu mẫu chứng từ gốc**: `BM01` Phiếu nhập kho, `BM02` Biên bản xuất hủy, `BM03` Đơn thuốc Rx, `BM04` Hóa đơn bán lẻ (chi tiết tại [`Business_Analysis_And_Forms.md`](Business_Analysis_And_Forms.md)). *(Lộ trình mở rộng theo [`BFD.pdf`](../Diagrams/BFD.pdf) bổ sung `BM05` Phiếu thanh toán công nợ & `BM06` Phiếu đổi trả, cùng 4 Form mới `PromotionCatalogForm`, `DrugBatchManagementForm`, `SupplierDebtPaymentForm`, `ReturnExchangeForm`.)*
+- **4 Biểu mẫu chứng từ gốc + 2 Biểu mẫu mở rộng**: `BM01` Phiếu nhập kho, `BM02` Biên bản xuất hủy, `BM03` Đơn thuốc Rx, `BM04` Hóa đơn bán lẻ (chi tiết tại [`Business_Analysis_And_Forms.md`](Business_Analysis_And_Forms.md)), cùng `BM05` Phiếu thanh toán công nợ & `BM06` Phiếu đổi trả (`PromotionCatalogPage`, `DrugBatchManagementPage`, `SupplierDebtPaymentPage`, `ReturnExchangePage`).
 - **5 Báo cáo thống kê (Excel `.xlsx` via ClosedXML & PDF `.pdf` via QuestPDF Unicode)**: `BC01` Tồn kho theo lô & cận date, `BC02` Nhập hàng & công nợ NCC, `BC03` Doanh thu ca/OTC-Rx, `BC04` Khách hàng & Đơn Rx, `BC05` Tổng hợp Nhập–Xuất–Tồn & Lợi nhuận gộp TV1↔TV2 (đối chứng số liệu tại [`Seed_Data_Expected_Reports.md`](../02_Data_And_Testing/Seed_Data_Expected_Reports.md)).
 
 ---
 
-## 3. CHUẨN HÓA SOLUTION & NAMING CONVENTION (KẾ THỪA SLIDE 24–25 CHO .NET 8)
+## 3. CHUẨN HÓA SOLUTION & NAMING CONVENTION (KẾ THỪA SLIDE 24–25 CHO .NET 8 + REACT)
 
-Nhóm kế thừa tinh thần rõ ràng, đồng nhất từ Slide 24–25 (*"Đủ dài – dễ hiểu – tránh nhầm lẫn"*) và hiện đại hóa theo chuẩn **C# / .NET 8 & Clean Architecture**:
+Nhóm kế thừa tinh thần rõ ràng, đồng nhất từ Slide 24–25 (*"Đủ dài – dễ hiểu – tránh nhầm lẫn"*) và hiện đại hóa theo chuẩn **C# / .NET 8 Web API & React 19 TypeScript**:
 
-| Hạng mục | Gợi ý Slide 24–25 (WinForms cổ điển) | Quy ước chuẩn hóa áp dụng trong `PharmacyManagement` (.NET 8) |
+| Hạng mục | Gợi ý Slide 24–25 (WinForms cổ điển) | Quy ước chuẩn hóa áp dụng trong `PharmacyManagement` (.NET 8 + React 19) |
 | :--- | :--- | :--- |
-| **Thư mục Solution** | `Database/`, `Dlllib/`, `Resource/` | `Database/` (DDL, Seed, Reset), `Resource/Fonts/` (Unicode PDF), `src/` (5 projects), `tests/` (2 projects), `docs/`; thư viện bên thứ 3 quản lý tự động qua NuGet (`ClosedXML`, `QuestPDF`, `Microsoft.Data.SqlClient`, `xUnit`, `Moq`) thay cho copy `.dll` thủ công vào `Dlllib/`. |
-| **Tên Form** | `frm000_dang_nhap`, `frm001_dm_...`, `frm002_nv_...` | `LoginForm`, `MainShellForm`, `frm_dm_<TenDanhMuc>`, `frm_nv_<TenNghiepVu>`, `frm_bc_<TenBaoCao>` (nhất quán 100% ở cả TV1 & TV2). |
-| **Tên Control UI** | `m_txt_...`, `m_cbo_...`, `m_lbl_...` | Prefix trường `private`: `_txt...`, `_cbo...`, `_dgv...`, `_lbl...`, `_btn...`, `_dtp...`, `_nud...`, `_clb...` (chuẩn C# modern field naming). |
+| **Thư mục Solution** | `Database/`, `Dlllib/`, `Resource/` | `Database/` (DDL, Seed, Reset), `Resource/Fonts/` (Unicode PDF), `src/` (5 `.csproj` + `pharmacy-web`), `tests/` (3 `.csproj`), `docs/`; thư viện bên thứ 3 quản lý tự động qua NuGet (`ClosedXML`, `QuestPDF`, `Microsoft.Data.SqlClient`, `xUnit`, `Moq`) & npm (`react`, `tailwindcss`, `@tanstack/react-query`) thay cho copy `.dll` thủ công vào `Dlllib/`. |
+| **Tên Màn hình & Controller** | `frm000_dang_nhap`, `frm001_dm_...`, `frm002_nv_...` | Backend: `<NghiepVu>Controller.cs` (`ImportsController`, `SalesController`, ...); Frontend: `LoginPage.tsx`, `MainShellLayout.tsx`, `<TenNghiepVu>Page.tsx` (`DrugCatalogPage.tsx`, `ImportReceiptPage.tsx`, `PosCheckoutPage.tsx`, ...) nhất quán ở cả TV1 & TV2. |
+| **Tên Component & Helper UI** | `m_txt_...`, `m_cbo_...`, `m_lbl_...` | React Components `PascalCase.tsx` (`DataTable.tsx`, `KpiCard.tsx`, `ExportFormatToolbar.tsx`), Hooks/Contexts/Utils `camelCase.ts` (`apiClient.ts`, `formatters.ts`), kiểu TypeScript tách rõ theo domain. |
 | **Tên Lớp / Biến / Bảng** | `US_TABLE`, `DS_TABLE`, `TABLE_NAME` | Lớp Rich Domain `PascalCase` (`ImportReceipt`, `DrugBatch`, `Invoice`), Interface tiền tố `I` (`IInventoryService`), Bảng SQL 3NF `PascalCase` tiếng Anh trùng 1-1 với Domain (`dbo.ImportReceipt`, `dbo.DrugBatch`, `dbo.Invoice`, `dbo.[User]`) để đảm bảo **0% Drift** khi đọc code và truy vết SQL. |
 
 ---
@@ -93,8 +97,8 @@ Nhóm kế thừa tinh thần rõ ràng, đồng nhất từ Slide 24–25 (*"Đ
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **1. Khảo sát (`4W+1H`, 5 HT, 4 BM)** | **X** | O | O | O | O | Chung (TV1 + TV2) |
 | **2. Phân tích (BFD 5 đỉnh, DFD 0–2, ERD)** | **X** | **X** | O | O | O | Chung (TV1 + TV2) |
-| **3. Thiết kế CSDL (14 bảng 3NF, Seed 178 dòng)** | O | **X** | O | O | O | TV1 (8 bảng) + TV2 (6 bảng) |
-| **4. Thiết kế Giao diện & Biểu mẫu (13 Forms)** | O | **X** | O | O | O | TV1 (`UITheme`/Shell/5 Form) + TV2 (Login/6 Form) |
+| **3. Thiết kế CSDL (18 bảng 3NF, Seed 190 dòng)** | O | **X** | O | O | O | TV1 (9 bảng) + TV2 (9 bảng/Shared) |
+| **4. Thiết kế Giao diện & Biểu mẫu (17 màn hình React)** | O | **X** | O | O | O | TV1 (7 Page) + TV2 (8 Page) + Shell |
 | **5. Cài đặt GĐ1 (Domain, Services, GoF, SQL)** | O | O | **X** | O | O | TV1 (`Inventory`) + TV2 (`Sales`) |
-| **6. Cài đặt GĐ2 (WinForms, BC01–05, Tính năng ★)** | O | O | O | **X** | O | TV1 + TV2 (Tích hợp `CompositionRoot`) |
-| **7. Kiểm thử (64/64 Tests, Mutation, Clean-Room)** | O | O | O | O | **X** | Chung (`UT01–UT36`, `IT01–IT15`) |
+| **6. Cài đặt GĐ2 (Web API + React, BC01–05, Tính năng ★)** | O | O | O | **X** | O | TV1 + TV2 (Tích hợp `PharmacyComposition`) |
+| **7. Kiểm thử (69/69 Tests, Mutation, Clean-Room)** | O | O | O | O | **X** | Chung (`UT01–UT36`, `IT01–IT15`, `WT01–WT05`) |

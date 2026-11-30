@@ -1,8 +1,8 @@
 # MA TRẬN CA KIỂM THỬ CHUNG (TEST MATRIX — TIÊU CHÍ 5.1, 5.2, 5.3)
 
 > **Chuẩn áp dụng**: AAA (`Arrange – Act – Assert`), F.I.R.S.T., EP (Phân hoạch tương đương), BVA (Phân tích giá trị biên), State Transition Guard, Exception Mapping, Mock/Stub tách DB.  
-> **Trạng thái hiện tại (hoàn thiện 18/18 chức năng `BFD.pdf` + `Pharmacy.WebApi`)**: **73/73 tests PASS (100%)** (**49** Unit Tests phủ trọn `UT01–UT36` khi tắt SQL Server + **15** Integration Tests `IT01–IT15` trên SQL Server thực + **9** WebApi E2E Tests `WT01–WT09` qua `WebApplicationFactory<Program>`).  
-> **Tài liệu liên quan**: [Seed_Data_Expected_Reports.md](Seed_Data_Expected_Reports.md) · [Mutation_Check_Log.md](Mutation_Check_Log.md) (`7/7` đột biến bị diệt: `3/3` TV1 + `4/4` TV2).
+> **Trạng thái hiện tại (hoàn thiện 18/18 chức năng `BFD.pdf`)**: **69/69 tests PASS (100%)** (**49** Unit Tests phủ trọn `UT01–UT36` khi tắt SQL Server + **15** Integration Tests `IT01–IT15` trên SQL Server thực + **5** WebApi Integration Tests `WT01–WT05` qua `WebApplicationFactory<Program>`).  
+> **Tài liệu liên quan**: [Seed_Data_Expected_Reports.md](Seed_Data_Expected_Reports.md) · [Mutation_Check_Log.md](Mutation_Check_Log.md).
 
 ---
 
@@ -80,18 +80,12 @@
 
 ---
 
-## 4. KIỂM THỬ E2E ASP.NET CORE WEB API (`Pharmacy.WebApi.Tests` — `WT01–WT09`, **9/9 PASS**)
+## 4. CA KIỂM THỬ WEB API INTEGRATION (`WT01–WT05` — `Pharmacy.WebApi.Tests` — **5/5 PASS**)
 
-*(Chạy trực tiếp qua `WebApplicationFactory<Program>` với Cookie Auth PBKDF2, `HttpCurrentUserMiddleware`, `DomainExceptionMiddleware`, `PharmacyComposition.cs` và SQL Server thực; gom chung `[Collection("SequentialDb")]`.)*
-
-| TC ID | Phụ trách | Tệp / Phương thức kiểm thử | Endpoint HTTP | Kỳ vọng Assert chính | Trạng thái |
-| :---: | :---: | :--- | :--- | :--- | :---: |
-| **`WT01`** | `[Chung]` | `WebApiEndpointsIntegrationTests` · `Login_LockedAccount_Returns422_And_AdminLogin_SetsSession` | `POST /api/auth/login`, `GET /api/auth/me` | Tài khoản bị khóa `nv_nghi` trả `422 UnprocessableEntity`; `admin` đăng nhập trả `200 OK`, set Cookie & `/api/auth/me` chứa `"Admin"` | **DONE (PASS)** |
-| **`WT02`** | `[Chung]` | `WebApiEndpointsIntegrationTests` · `Rbac_RoleGuard_BlocksUnauthorizedApiCalls_With403` | `GET /api/users`, `/api/reports/audit-documents`, `/api/reports/bc01` | `kho01` gọi `/api/users` & `/api/reports/audit-documents` bị `403 Forbidden`; `banhang01` gọi `/api/reports/bc01` bị `403 Forbidden` | **DONE (PASS)** |
-| **`WT03`** | `[Chung]` | `WebApiEndpointsIntegrationTests` · `LiveOcpEndpoints_ReturnRegisteredFactoriesAndStrategies` | `GET /api/reports/export-formats`, `/api/sales/discount-strategies` | Trả động đủ `EXCEL`, `PDF` và `NONE`, `MEMBER_TIER`, `BULK_ORDER`, `NEAR_EXPIRY_10` từ `PharmacyComposition.cs` | **DONE (PASS)** |
-| **`WT04`** | `[Chung]` | `WebApiEndpointsIntegrationTests` · `CrossModuleLsp_AuditDocuments_ReturnsSixDocumentTypesForAdmin` | `GET /api/reports/audit-documents` | `Admin` nhận `200 OK`, `totalDocumentCount > 0` đối soát đa hình 6 loại `BaseDocument` thực | **DONE (PASS)** |
-| **`WT05`** | `[TV1/Chung]` | `WebApiEndpointsIntegrationTests` · `ReportsAndExports_Bc05AndExcelPdfStreams_AreValid` | `GET /api/reports/bc05`, `/api/reports/export/bc01` | `BC05` trả `200 OK`; xuất `bc01` định dạng `EXCEL` (header `PK`) & `PDF` (header `%PDF-`) đều > 100 bytes | **DONE (PASS)** |
-| **`WT06`** | `[TV2]` | `SalesWebApiEndpointsTests` · `ClinicalSafety_CrossAllergyAndDuplicateParacetamol_ReturnsCriticalWarningsWithFullContract` | `POST /api/sales/clinical-safety` | Giỏ `TH001`+`TH002`+`TH004` cho `KH003` (dị ứng `Penicillin`) trả `200 OK`, `hasCritical == true`, đủ `severity`, `category`, `title`, `detail`, `recommendation` cho `BR07+` & `BR11` | **DONE (PASS)** |
-| **`WT07`** | `[TV2]` | `SalesWebApiEndpointsTests` · `PreviewDiscount_MemberTierBulkOrderAndNearExpiry_ReturnsExactAmountsAndEstimatedPoints` | `POST /api/sales/preview-discount` | `MEMBER_TIER` (`KH002`: `10,001đ` / `323,349đ` / `32`đ), `BULK_ORDER` (`50,000đ` / `950,000đ` / `95`đ), `NEAR_EXPIRY_10` (`150,000đ` / `1,350,000đ` / `0`đ) | **DONE (PASS)** |
-| **`WT08`** | `[TV2]` | `SalesWebApiEndpointsTests` · `Rbac_SalesEndpoints_BlockUnauthorizedRolesWith403` | `POST /api/promotions`, `GET /api/reports/forecast`, `POST /api/sales/invoices`, `POST /api/returns` | `Pharmacist` bị `403` khi tạo KM & xem dự báo; `WarehouseManager` bị `403` khi lập hóa đơn POS & lập phiếu đổi trả | **DONE (PASS)** |
-| **`WT09`** | `[TV2]` | `SalesWebApiEndpointsTests` · `SalesAndForecastExports_Bc03Bc05ForecastAndClearance_ReturnValidExcelAndPdfStreams` | `GET /api/reports/export/{bc03,bc05,forecast,clearance}` | Cả 4 loại báo cáo TV2 đều trả `200 OK` hợp lệ cho `format=EXCEL` (header `PK`) và `format=PDF` (header `%PDF-`) | **DONE (PASS)** |
+| TC ID | Yêu cầu / Endpoint | Phương thức kiểm thử (`WebApiEndpointsIntegrationTests`) | Kỹ thuật / Miền kiểm thử | Kỳ vọng Assert | Trạng thái |
+| :---: | :--- | :--- | :--- | :--- | :---: |
+| **`WT01`** | `1.3` Cookie Auth PBKDF2 & Chặn tài khoản khóa | `Login_LockedAccount_Returns422_And_AdminLogin_SetsSession` | `POST /api/auth/login`, `GET /api/auth/me` với `nv_nghi` (`IsActive = 0`) & `admin` | `nv_nghi` → `422 UnprocessableEntity`; `admin` → `200 OK` + cookie phiên làm việc; `/api/auth/me` chứa `"Admin"` | **DONE (PASS)** |
+| **`WT02`** | `1.2` RBAC `RoleGuard` tầng HTTP API | `Rbac_RoleGuard_BlocksUnauthorizedApiCalls_With403` | Cookie `kho01` gọi `/api/users`, `/api/reports/audit-documents`; Cookie `banhang01` gọi `/api/reports/bc01` | Tất cả endpoint trái thẩm quyền trả về **`403 Forbidden`** | **DONE (PASS)** |
+| **`WT03`** | `5.x` 2 điểm mở rộng Live OCP qua API | `LiveOcpEndpoints_ReturnRegisteredFactoriesAndStrategies` | `GET /api/reports/export-formats`, `GET /api/sales/discount-strategies` | Trả đủ Factory (`EXCEL`, `PDF`) và 4 Strategy (`NONE`, `MEMBER_TIER`, `BULK_ORDER`, `NEAR_EXPIRY_10`) đã đăng ký tại `PharmacyComposition.cs` | **DONE (PASS)** |
+| **`WT04`** | `5.1` Cross-Module LSP trên Web API | `CrossModuleLsp_AuditDocuments_ReturnsSixDocumentTypesForAdmin` | `GET /api/reports/audit-documents` (Cookie `admin`) | `200 OK` và `totalDocumentCount > 0` tổng hợp đa hình 6 loại `BaseDocument` | **DONE (PASS)** |
+| **`WT05`** | `5.1–5.3` Báo cáo `BC05` & Xuất stream `.xlsx`/`.pdf` | `ReportsAndExports_Bc05AndExcelPdfStreams_AreValid` | `GET /api/reports/bc05`, `/api/reports/export/bc01?format=EXCEL|PDF` | `200 OK`; stream Excel có magic bytes `PK`; stream PDF có header `%PDF-` | **DONE (PASS)** |
