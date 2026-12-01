@@ -198,8 +198,7 @@ export function UserManagementPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Tài khoản &amp; Phân quyền RBAC</h2>
-        <p className="text-xs text-outline">Quản trị người dùng 3 vai trò (Admin, WarehouseManager, Pharmacist) với băm PBKDF2-SHA256 (BFD 1.1)</p>
+        <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Tài khoản</h2>
       </div>
 
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap gap-3">

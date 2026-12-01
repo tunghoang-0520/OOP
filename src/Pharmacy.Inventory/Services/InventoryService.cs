@@ -17,12 +17,14 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
     private readonly IDrugBatchRepository _batchRepo;
     private readonly FefoAllocator _fefoAllocator;
     private readonly IPharmacyEventBus _eventBus;
+    private readonly IDisposalReceiptRepository? _disposalRepo;
 
     public InventoryService(
         IDrugRepository drugRepo,
         IDrugBatchRepository batchRepo,
         FefoAllocator fefoAllocator,
-        IPharmacyEventBus eventBus)
+        IPharmacyEventBus eventBus,
+        IDisposalReceiptRepository? disposalRepo = null)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -33,6 +35,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         _batchRepo = batchRepo;
         _fefoAllocator = fefoAllocator;
         _eventBus = eventBus;
+        _disposalRepo = disposalRepo;
     }
 
     public IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(
@@ -217,6 +220,64 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         }
 
         return _drugRepo.GetSummaryById(drugId);
+    }
+
+    public void RecordDefectiveReturnForDisposal(
+        string returnDocumentCode,
+        IReadOnlyList<BatchRestoreRequest> defectiveItems,
+        int actorUserId,
+        DateTime returnDate,
+        IUnitOfWork uow)
+    {
+        ArgumentNullException.ThrowIfNull(defectiveItems);
+        ArgumentNullException.ThrowIfNull(uow);
+
+        if (!uow.HasActiveTransaction)
+        {
+            throw new BusinessRuleException("Ghi nhận hàng lỗi chờ xuất hủy phải chạy bên trong một giao dịch IUnitOfWork đang mở.");
+        }
+
+        if (string.IsNullOrWhiteSpace(returnDocumentCode))
+        {
+            throw new ValidationDomainException("Mã phiếu đổi trả không được để trống.");
+        }
+
+        if (defectiveItems.Count == 0)
+        {
+            return;
+        }
+
+        if (_disposalRepo is null)
+        {
+            throw new InvalidOperationException("IDisposalReceiptRepository chưa được cấu hình cho InventoryService.");
+        }
+
+        Dictionary<int, int> quantitiesByBatch = AggregateQuantitiesByBatchId(
+            defectiveItems,
+            item => item.BatchId,
+            item => item.Quantity,
+            "Mã lô hàng lỗi phải lớn hơn 0.",
+            "Số lượng hàng lỗi phải lớn hơn 0.");
+
+        string rawCode = $"PXH-RT-{returnDocumentCode.Trim()}";
+        string disposalCode = rawCode.Length <= 30 ? rawCode : rawCode[..30];
+        var disposal = new DisposalReceipt(
+            disposalReceiptCode: disposalCode,
+            documentDate: returnDate,
+            createdByUserId: actorUserId,
+            disposalReason: $"Hàng lỗi/hư hỏng từ phiếu đổi trả {returnDocumentCode.Trim()}",
+            status: DocumentStatus.Draft,
+            notes: "Tự động tạo từ luồng đổi trả hàng lỗi (không cộng lại tồn kho bán lẻ).",
+            createdAt: returnDate);
+
+        foreach ((int batchId, int qty) in quantitiesByBatch)
+        {
+            DrugBatch batch = _batchRepo.GetById(batchId, uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{batchId} để ghi nhận hàng lỗi.");
+            disposal.AddLineItem(batchId, qty, batch.HistoricalCostPrice, returnDate);
+        }
+
+        _disposalRepo.Add(disposal, uow);
     }
 
     public IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(

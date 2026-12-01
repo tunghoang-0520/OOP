@@ -63,6 +63,27 @@ public sealed class AuthUserService
         _userContext.Clear();
     }
 
+    public User GetCurrentUserProfile()
+    {
+        int currentUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
+
+        return _userRepo.GetById(currentUserId)
+            ?? throw new BusinessRuleException("Không tìm thấy tài khoản hiện đang đăng nhập.");
+    }
+
+    public User UpdateOwnProfile(
+        string fullName,
+        string? phoneNumber = null,
+        string? email = null,
+        string? address = null)
+    {
+        User user = GetCurrentUserProfile();
+        user.UpdateContactInfo(fullName, phoneNumber, email, address, DateTime.Now);
+        _userRepo.Update(user);
+        _userContext.SetCurrentUser(user.Id, user.Username, user.FullName, user.Role);
+        return user;
+    }
+
     public void ChangeOwnPassword(string currentPlainPassword, string newPlainPassword)
     {
         int currentUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);

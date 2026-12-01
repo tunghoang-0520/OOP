@@ -15,7 +15,7 @@
 
 | STT | Nhánh BFD (Cấp 1) | Chức năng lá (`BFD.pdf` — Cấp 2) | Trạng thái | Thành phần hiện có trong hệ thống | Khoảng trống (Gap) cần xử lý | Phụ trách |
 | :-: | :--- | :--- | :---: | :--- | :--- | :---: |
-| 1 | **1. Quản trị hệ thống** | **1.1 Quản lý tài khoản** | ✅ DONE | `User`, `AuthUserService`, `SqlUserRepository`, `UsersController`, `UserManagementPage` (CRUD, PBKDF2, khóa/mở, reset MK) + `ChangePasswordModal` (`ChangeOwnPassword`) trên Header `MainShellLayout` cho mọi vai trò (`UT35`, `IT15`) | Đã hoàn thành | **TV2** |
+| 1 | **1. Quản trị hệ thống** | **1.1 Quản lý tài khoản** | ✅ DONE | `User`, `AuthUserService`, `SqlUserRepository`, `UsersController`, `UserManagementPage` (CRUD, PBKDF2, khóa/mở, reset MK) + `AccountSettingsModal` (`GetCurrentUserProfile`, `UpdateOwnProfile`, `ChangeOwnPassword`) trong Avatar Dropdown Menu trên Header `MainShellLayout` cho mọi vai trò (`UT35`, `IT15`) | Đã hoàn thành | **TV2** |
 | 2 | | **1.2 Phân quyền** | ✅ DONE | `UserRole` (`Admin`, `WarehouseManager`, `Pharmacist`), `RoleGuard` tại mọi Service (`IT09`, `IT10`, `IT11`, `IT13`, `IT14`), Cookie RBAC + `RoleRouteGuard` & menu `MainShellLayout` (`WT02`) | Đã hoàn thành | **TV2 + TV1** |
 | 3 | | **1.3 Đăng nhập / Đăng xuất** | ✅ DONE | `LoginPage`, `AuthController`, `AuthUserService.Login`/`Logout`, nút **Đăng xuất** trên `MainShellLayout` gọi `POST /api/auth/logout` & `AuthContext` | Đã hoàn thành | **TV1 + TV2** |
 | 4 | **2. Quản lý thông tin danh mục** | **2.1 Quản lý danh mục thuốc** | ✅ DONE | `DrugCategory`, `Drug`, `CatalogService`, `SqlDrugRepository`, `CatalogController`, `DrugCatalogPage` (lọc đa tiêu chí, khóa mềm thuốc + Modal **QL Nhóm** thêm/sửa/khóa mở nhóm thuốc `UT36`) | Đã hoàn thành | **TV1** |

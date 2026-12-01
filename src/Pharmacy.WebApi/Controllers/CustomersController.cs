@@ -14,19 +14,17 @@ public sealed class CustomersController : ControllerBase
     public sealed record CreateCustomerRequest(
         string CustomerCode,
         string FullName,
-        string? PhoneNumber,
-        string? Email,
-        string? Address,
-        DateTime? DateOfBirth);
+        string? PhoneNumber);
 
     public sealed record UpdateCustomerRequest(
         string FullName,
-        string? PhoneNumber,
-        string? Email,
-        string? Address,
-        DateTime? DateOfBirth);
+        string? PhoneNumber);
 
     public sealed record SetActiveRequest(bool IsActive);
+
+    public sealed record QuickCreateCustomerRequest(
+        string PhoneNumber,
+        string FullName);
 
     private readonly CustomerService _customerService;
 
@@ -51,16 +49,27 @@ public sealed class CustomersController : ControllerBase
         return customer is null ? NotFound() : Ok(customer);
     }
 
+    [HttpGet("by-phone")]
+    public ActionResult<Customer> GetByPhone([FromQuery] string phone)
+    {
+        Customer? customer = _customerService.GetByPhone(phone);
+        return customer is null ? NotFound() : Ok(customer);
+    }
+
+    [HttpPost("quick")]
+    public ActionResult<Customer> QuickCreate([FromBody] QuickCreateCustomerRequest request)
+    {
+        Customer customer = _customerService.QuickCreateByPhone(request.PhoneNumber, request.FullName);
+        return Ok(customer);
+    }
+
     [HttpPost]
     public ActionResult<Customer> Create([FromBody] CreateCustomerRequest request)
     {
         Customer customer = _customerService.CreateCustomer(
             request.CustomerCode,
             request.FullName,
-            request.PhoneNumber,
-            request.Email,
-            request.Address,
-            request.DateOfBirth);
+            request.PhoneNumber);
         return Ok(customer);
     }
 
@@ -70,10 +79,7 @@ public sealed class CustomersController : ControllerBase
         Customer customer = _customerService.UpdateCustomer(
             id,
             request.FullName,
-            request.PhoneNumber,
-            request.Email,
-            request.Address,
-            request.DateOfBirth);
+            request.PhoneNumber);
         return Ok(customer);
     }
 

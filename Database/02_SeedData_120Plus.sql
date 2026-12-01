@@ -1,25 +1,19 @@
 -- ==============================================================================
 -- BTL MI4090 — PHARMACY MANAGEMENT SYSTEM (GPP)
 -- File: 02_SeedData_120Plus.sql
--- Description: Historical 3-month seed data (09/2026 - 12/2026) across 18 3NF tables.
---              Unified file: 190 rows total matching hand-calculated BC01-BC05 reports.
--- ReferenceDate for report verification: 2026-12-01
+-- Description: Crawled dataset from nhathuoclongchau.com.vn (100 drugs, 10 categories, 100 active FEFO batches).
 -- ==============================================================================
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 BEGIN TRANSACTION;
 
--- ==============================================================================
--- 1. USERS (dbo.[User] — 5 rows: 4 TV1 + 1 TV2)
---    Sample credentials (PBKDF2-SHA256, 100,000 iterations):
---      admin     -> Admin@123
---      kho01     -> Kho@123
---      banhang01 -> BanHang@123
---      nv_nghi   -> Locked@123 (IsActive = 0 — test locked account guard)
---      banhang02 -> BanHang@123
--- ==============================================================================
+-- 1. USERS (dbo.[User] — 5 rows)
 SET IDENTITY_INSERT dbo.[User] ON;
 INSERT INTO dbo.[User]
     (UserId, UserCode, Username, PasswordHash, FullName, PhoneNumber, Email, Address, Role, IsActive, CreatedAt)
@@ -31,292 +25,386 @@ VALUES
     (5, N'ND005', N'banhang02', N'PBKDF2-SHA256$100000$/eNxQin5C4zCS+V/Wo9x1A==$DWt0yQP4h4t2QhHPaR+NdRQA7P3Im4W2rt5dtnFFxoA=', N'Phạm Dược Sĩ Nam', N'0901000005', N'banhang02@nhathuocgpp.vn', N'Đống Đa, Hà Nội',      3, 1, '2026-09-01 08:00:00');
 SET IDENTITY_INSERT dbo.[User] OFF;
 
--- ==============================================================================
--- 2. DRUG CATEGORIES (dbo.DrugCategory — 6 rows)
--- ==============================================================================
+-- 2. DRUG CATEGORIES (dbo.DrugCategory — 10 rows)
 SET IDENTITY_INSERT dbo.DrugCategory ON;
 INSERT INTO dbo.DrugCategory (DrugCategoryId, GroupCode, GroupName, Description, IsActive, CreatedAt)
 VALUES
-    (1, N'NT01', N'Giảm đau - Hạ sốt',      N'Thuốc giảm đau, hạ sốt, kháng viêm thông dụng',        1, '2026-09-01 08:10:00'),
-    (2, N'NT02', N'Kháng sinh (Rx)',         N'Kháng sinh điều trị nhiễm khuẩn bắt buộc có đơn',      1, '2026-09-01 08:10:00'),
-    (3, N'NT03', N'Tim mạch - Huyết áp',     N'Thuốc điều trị tăng huyết áp và bệnh lý tim mạch',     1, '2026-09-01 08:10:00'),
-    (4, N'NT04', N'Tiêu hóa',                N'Thuốc dạ dày, men tiêu hóa, bù nước điện giải',        1, '2026-09-01 08:10:00'),
-    (5, N'NT05', N'Vitamin & Khoáng chất',   N'Vitamin tổng hợp và thực phẩm bổ sung đề kháng',       1, '2026-09-01 08:10:00'),
-    (6, N'NT06', N'Da liễu & Sát khuẩn',     N'Dung dịch sát khuẩn ngoài da và thuốc bôi da liễu',    1, '2026-09-01 08:10:00');
+    (1, N'NT01', N'Thuốc dị ứng', N'Danh mục Thuốc dị ứng crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (2, N'NT02', N'Thuốc giải độc, khử độc và hỗ trợ cai nghiện', N'Danh mục Thuốc giải độc, khử độc và hỗ trợ cai nghiện crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (3, N'NT03', N'Thuốc da liễu', N'Danh mục Thuốc da liễu crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (4, N'NT04', N'Miếng dán, cao xoa, dầu', N'Danh mục Miếng dán, cao xoa, dầu crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (5, N'NT05', N'Cơ - xương - khớp', N'Danh mục Cơ - xương - khớp crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (6, N'NT06', N'Thuốc bổ & vitamin', N'Danh mục Thuốc bổ & vitamin crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (7, N'NT07', N'Thuốc giảm đau, hạ sốt, kháng viêm', N'Danh mục Thuốc giảm đau, hạ sốt, kháng viêm crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (8, N'NT08', N'Thuốc hô hấp', N'Danh mục Thuốc hô hấp crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (9, N'NT09', N'Thuốc kháng sinh, kháng nấm', N'Danh mục Thuốc kháng sinh, kháng nấm crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00'),
+    (10, N'NT10', N'Thuốc Mắt, Tai, Mũi, Họng', N'Danh mục Thuốc Mắt, Tai, Mũi, Họng crawl từ Nhà thuốc Long Châu', 1, '2026-12-01 08:00:00');
 SET IDENTITY_INSERT dbo.DrugCategory OFF;
 
--- ==============================================================================
--- 3. SUPPLIERS (dbo.Supplier — 5 rows; CurrentDebt = Completed Imports - Completed Debt Payments)
--- ==============================================================================
+-- 3. SUPPLIERS (dbo.Supplier — 5 rows)
 SET IDENTITY_INSERT dbo.Supplier ON;
 INSERT INTO dbo.Supplier
     (SupplierId, SupplierCode, SupplierName, TaxCode, PhoneNumber, Email, Address, CurrentDebt, IsActive, CreatedAt)
 VALUES
-    (1, N'NCC01', N'Công ty CP Dược phẩm Hậu Giang (DHG)',      N'1800156801', N'02923891433', N'contact@dhgpharma.com.vn', N'288 Bis Nguyễn Văn Cừ, Cần Thơ',       15160000.00, 1, '2026-09-01 08:15:00'),
-    (2, N'NCC02', N'Công ty CP Traphaco Miền Bắc',               N'0100108656', N'02436815068', N'sales@traphaco.com.vn',    N'75 Yên Ninh, Ba Đình, Hà Nội',          6383000.00, 1, '2026-09-01 08:15:00'),
-    (3, N'NCC03', N'Công ty TNHH Phân phối Dược Zuellig Pharma', N'0301431187', N'02839102650', N'orders@zuellig.com.vn',    N'Khu Công nghiệp Tân Bình, TP.HCM',      5390000.00, 1, '2026-09-01 08:15:00'),
-    (4, N'NCC04', N'Công ty CP Dược phẩm Imexpharm',             N'1400384433', N'02773851941', N'info@imexpharm.com.vn',    N'Số 4 Đường 30/4, Cao Lãnh, Đồng Tháp',  5660000.00, 1, '2026-09-01 08:15:00'),
+    (1, N'NCC01', N'Công ty CP Dược phẩm Hậu Giang (DHG)',      N'1800156801', N'02923891433', N'contact@dhgpharma.com.vn', N'288 Bis Nguyễn Văn Cừ, Cần Thơ',       93565500.00, 1, '2026-09-01 08:15:00'),
+    (2, N'NCC02', N'Công ty CP Traphaco Miền Bắc',               N'0100108656', N'02436815068', N'sales@traphaco.com.vn',    N'75 Yên Ninh, Ba Đình, Hà Nội',          76180125.00, 1, '2026-09-01 08:15:00'),
+    (3, N'NCC03', N'Công ty TNHH Phân phối Dược Zuellig Pharma', N'0301431187', N'02839102650', N'orders@zuellig.com.vn',    N'Khu Công nghiệp Tân Bình, TP.HCM',      109291500.00, 1, '2026-09-01 08:15:00'),
+    (4, N'NCC04', N'Công ty CP Dược phẩm Imexpharm',             N'1400384433', N'02773851941', N'info@imexpharm.com.vn',    N'Số 4 Đường 30/4, Cao Lãnh, Đồng Tháp',  106926000.00, 1, '2026-09-01 08:15:00'),
     (5, N'NCC05', N'Công ty Dược Minh Tâm (Ngừng hợp tác)',      N'0109988776', N'02435556666', N'old@minhtam.vn',           N'Long Biên, Hà Nội',                           0.00, 0, '2026-09-01 08:15:00');
 SET IDENTITY_INSERT dbo.Supplier OFF;
 
--- ==============================================================================
--- 4. DRUGS (dbo.Drug — 14 rows; covers OTC/Rx, low stock, inactive)
--- ==============================================================================
+-- 4. DRUGS (dbo.Drug — 100 rows crawled from Long Chau)
 SET IDENTITY_INSERT dbo.Drug ON;
 INSERT INTO dbo.Drug
-    (DrugId, DrugCode, DrugName, DrugCategoryId, ActiveIngredient, Unit, ListPrice, MinimumStockLevel, IsActive, CreatedAt)
+    (DrugId, DrugCode, Barcode, DrugName, DrugCategoryId, ActiveIngredient, Unit, ListPrice, MinimumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt)
 VALUES
-    (1,  N'TH001', N'Paracetamol 500mg (Panadol Extra)',     1, N'Paracetamol, Caffeine',        N'Hộp 12 vỉ',    65000.00, 20, 1, '2026-09-02 09:00:00'),
-    (2,  N'TH002', N'Efferalgan 500mg viên sủi',             1, N'Paracetamol',                  N'Tuýp 16 viên', 48000.00, 15, 1, '2026-09-02 09:00:00'),
-    (3,  N'TH003', N'Aspirin 81mg bao tan trong ruột',       1, N'Aspirin',                      N'Hộp 30 viên',  35000.00, 25, 1, '2026-09-02 09:00:00'),
-    (4,  N'TH004', N'Amoxicillin 500mg DHG',                 2, N'Amoxicillin',                  N'Hộp 10 vỉ',    55000.00, 20, 1, '2026-09-02 09:00:00'),
-    (5,  N'TH005', N'Augmentin 625mg (GSK)',                 2, N'Amoxicillin, Clavulanic Acid', N'Hộp 14 viên', 185000.00, 15, 1, '2026-09-02 09:00:00'),
-    (6,  N'TH006', N'Penicillin V Kali 1.000.000 IU',        2, N'Penicillin V',                 N'Hộp 2 vỉ',     42000.00, 20, 1, '2026-09-02 09:00:00'),
-    (7,  N'TH007', N'Amlodipin 5mg Stella',                  3, N'Amlodipine',                   N'Hộp 3 vỉ',     38000.00, 20, 1, '2026-09-02 09:00:00'),
-    (8,  N'TH008', N'Losartan 50mg Stada',                   3, N'Losartan Potassium',           N'Hộp 3 vỉ',     72000.00, 15, 1, '2026-09-02 09:00:00'),
-    (9,  N'TH009', N'Omeprazol 20mg Domesco',                4, N'Omeprazole',                   N'Hộp 3 vỉ',     45000.00, 20, 1, '2026-09-02 09:00:00'),
-    (10, N'TH010', N'Smecta 3g vị cam',                      4, N'Diosmectite',                  N'Hộp 30 gói',  115000.00, 15, 1, '2026-09-02 09:00:00'),
-    (11, N'TH011', N'Enervon-C tăng đề kháng',               5, N'Vitamin C, Vitamin B Complex', N'Hộp 100 viên',135000.00, 15, 1, '2026-09-02 09:00:00'),
-    (12, N'TH012', N'Berocca Performance viên sủi',          5, N'Vitamin B, Vitamin C, Kẽm',    N'Tuýp 10 viên', 82000.00, 20, 1, '2026-09-02 09:00:00'),
-    (13, N'TH013', N'Betadine 10% dung dịch sát khuẩn',      6, N'Povidone-Iodine',              N'Chai 125ml',   68000.00, 15, 1, '2026-09-02 09:00:00'),
-    (14, N'TH014', N'Thuốc mỡ Gentamicin 10g (Ngừng KD)',    6, N'Gentamicin',                   N'Tuýp 10g',     25000.00, 10, 0, '2026-09-02 09:00:00');
+    (1, N'TH001', N'00033509', N'CLORPHENIRAMIN 4MG KHÁNH HÒA 10X20', 1, N'Clorpheniramin maleat 4mg', N'Hộp', 20000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (2, N'TH002', N'00000614', N'ALLERPHAST 180MG MEBIPHAR 1X10', 1, N'Fexofenadin Hydroclorid 180mg', N'Hộp', 27000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (3, N'TH003', N'00030191', N'HISTALONG - L 5MG DR.REDDY''S 2X10', 1, N'Levocetirizine 5mg', N'Hộp', 38000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (4, N'TH004', N'A042300000187', N'EXOPADIN 60MG TRƯỜNG THỌ 3X10', 1, N'Fexofenadin Hydroclorid 60mg', N'Hộp', 60000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (5, N'TH005', N'00033571', N'CETIRIZIN 10MG TRƯỜNG THỌ 10X10', 1, N'Cetirizin 10mg', N'Hộp', 40000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (6, N'TH006', N'00033097', N'CETIRIZINE STADA 10MG 10X10', 1, N'Cetirizin 10mg', N'Hộp', 47000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (7, N'TH007', N'00051747', N'A.T LORATADIN 10MG AN THIÊN 10X10', 1, N'Loratadine 10mg', N'Hộp', 40000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (8, N'TH008', N'00051017', N'TELFOR 30MG DHG 2X10', 1, N'Fexofenadin Hydroclorid 30mg', N'Hộp', 34000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (9, N'TH009', N'00500832', N'VOMINA PLUS 50MG MEDIPHARCO 25X4', 1, N'Dimenhydrinate 50mg', N'Hộp', 100000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (10, N'TH010', N'00028530', N'FEFASDIN 60 KHAPHARCO 10X10', 1, N'Fexofenadin Hydroclorid 60mg', N'Hộp', 85000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (11, N'TH011', N'00053912', N'DESLOTID 5MG OPV 10X10', 1, N'Desloratadine 5mg', N'Hộp', 170000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (12, N'TH012', N'00048141', N'FEXOFENADINE HYDROCHLORIDE 180MG AN THIÊN 3X10', 1, N'Fexofenadin Hydroclorid 180mg', N'Hộp', 75000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (13, N'TH013', N'00005497', N'OHNO 12V - VIÊN NHAI CAI NGHIỆN THUỐC LÁ', 2, N'Nicotine 2mg, Natri hydro carbonat 30mg, Sorbitol 65mg, Aspartame 1.5mg, Menthol natural 2.5mg, Magnesium chloride 63mg', N'Hộp', 43500.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (14, N'TH014', N'00051045', N'POVIDON IODIN 10% S.PHARM 20ML', 3, N'Povidon iodin 10% w/v', N'Hộp', 8500.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (15, N'TH015', N'00502568', N'KETOCONAZOL 2% MEDIPHARCO 10G', 3, N'Ketoconazol 20mg', N'Hộp', 11000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (16, N'TH016', N'00500237', N'PROMETHAZIN CREAM 2% MEDIPHARCO 10G', 3, N'Promethazine 100mg', N'Hộp', 11000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (17, N'TH017', N'00033149', N'LIFEDOVATE CREAM 0.05% HADIPHAR 10G', 3, N'Clobetasone butyrate 0.05% (kl/kl)', N'Tuýp', 35000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (18, N'TH018', N'00032608', N'BIROXIME CREAM 1% Y-MED 20G', 3, N'Clotrimazol 10mg', N'Tuýp', 27000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (19, N'TH019', N'00029311', N'LEOPOVIDONE 10% LEOPARD 15ML', 3, N'Povidone-iodine 10%', N'Chai', 16000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (20, N'TH020', N'00029312', N'PVP - IODINE 10% DANAPHA 1 CHAI 20ML', 3, N'Povidone-iodine 10%', N'Chai', 8500.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (21, N'TH021', N'00053146', N'NƯỚC OXY GIÀ 3% HD PHARMA 50ML', 3, N'Hydrogen peroxyd (50%) 3g', N'Chai', 3000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (22, N'TH022', N'00050986', N'NIZORAL CREAM STADA 15G', 3, N'Ketoconazole 20mg', N'Hộp', 78750.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (23, N'TH023', N'00050108', N'POVIDONE 10% AGIMEXPHARM 20ML', 3, N'Povidon Iod 10%', N'Hộp', 6000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (24, N'TH024', N'00040640', N'SULFADIAZIN BẠC 1% MEDIPHARCO 20G', 3, N'Sulfadiazin bạc 1% w/w', N'Hộp', 25000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (25, N'TH025', N'00038969', N'XANH METHYLEN 1% HÓA DƯỢC 17ML', 3, N'Xanh Methylen 0.1g', N'Lọ', 15500.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (26, N'TH026', N'00053402', N'DUNG DỊCH VOLTOGEL PAIN RELIEF GIÚP GIẢM ĐAU, BẦM TÍM, BONG GÂN 100ML', 4, N'Menthol 7.5g, Camphor 3g, Methyl salicylate 2.25g, Panthenol 375mg, Tinh dầu ngải cứu , Tinh dầu thiên niên kiện , Ethanol , Nước tinh khiết', N'Hộp', 86000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (27, N'TH027', N'00052820', N'GEL NÓNG CON LĂN MASSAGE GỪNG - NGẢI - QUẾ LIGPRO 100ML', 4, N'Tinh dầu gừng , Tinh dầu ngải cứu , Tinh dầu quế , Tinh dầu ớt , Tinh dầu dừa , Tinh dầu đinh hương , Bạc hà , Methyl salicylate , Menthol , Nước', N'Hộp', 169000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (28, N'TH028', N'00033095', N'CAO XOA SAO VÀNG DANAPHA 16G', 4, N'Camphor 4.128 , Menthol 0.656 , Tinh dầu bạc hà 2 , Tinh dầu tràm 1.408 , Tinh dầu đinh hương 0.144 , Tinh dầu quế 0.224, Tá dược vừa đủ 16', N'Hộp', 29000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (29, N'TH029', N'00002233', N'DẦU GỪNG THÁI DƯƠNG 24ML', 4, N'Gừng 12g, Tinh dầu bạc hà 0.96ml, Methyl salicylate 4.8g, Long não 0.48ml, Tinh dầu quế 0.48ml, Tinh dầu hương nhu 0.24ml, Menthol 6.96g, Tinh dầu tràm 0.96ml', N'Chai', 80000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (30, N'TH030', N'00050178', N'CAO SAO VÀNG TW3 6 LỌ X 17G', 4, N'Long não 584.16mg, Menthol 33.66mg, Tinh dầu bạc hà 178.22mg, Tinh dầu tràm 643.56mg, Hương nhu trắng 56.44mg, Tinh dầu quế 56.44mg', N'Hộp', 228000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (31, N'TH031', N'00049164', N'SALONPAS DICLOFENAC PATCH HISAMITSU 15 GÓI X 2 MIẾNG', 4, N'Diclofenac Sodium 15mg', N'Hộp', 675000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (32, N'TH032', N'00002249', N'DẦU KHUYNH DIỆP OPC 12 CHAI X 25ML', 4, N'Eucalyptol 12.44g', N'Hộp', 996000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (33, N'TH033', N'00009920', N'SALONPAS LINIMENT HISAMITSU 50ML - LĂN', 4, N'Methyl salicylate 2640mg, Thymol 250mg, Vitamin E 50mg, Nonoyl vanillylamide 6mg, Tinh dầu bạc hà 50mg, Menthol 200mg, Camphor 1500mg', N'Chai', 34000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (34, N'TH034', N'00009915', N'SALONPAS PAIN RELIEF PATCH HISAMITSU 5 MIẾNG', 4, N'Methyl salicylate 10%, L-menthol 3%', N'Hộp', 45000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (35, N'TH035', N'00009602', N'SALONPAS GEL HISAMITSU 30G', 4, N'Menthol 7%, Methyl salicylate 15%', N'Tuýp', 46000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (36, N'TH036', N'00002254', N'DẦU NÓNG MẶT TRỜI OPC 60ML', 4, N'Methyl salicylate 6.21, Tinh dầu quế 0.11, Tinh dầu bạc hà 2.48, Gừng 0.63, Camphor 2.1', N'Chai', 68000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (37, N'TH037', N'00002226', N'CỒN XOA BÓP AN TRIỆU 60ML', 4, N'Đinh hương 4.5g, Bạc hà 0.9g, Đại hồi 2.7g, Quế 3.6g, Nhũ hương 2.34g, Huyết Giác 1.8g', N'Chai', 26000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (38, N'TH038', N'00053034', N'CALCI-D USA-NIC 10X10', 5, N'Calci carbonat 518mg, Vitamin D3 100iu', N'Hộp', 185000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (39, N'TH039', N'00047373', N'THUỐC VIÊN VAI GÁY ABIPHA 3X10', 5, N'Hoàng kỳ 720mg, Xích thược 720mg, Khương hoạt 720mg, Khương hoàng 720mg, Phòng phong 720mg, Đương quy 720mg, Cam thảo 240mg, Can khương 400mg', N'Hộp', 180000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (40, N'TH040', N'00501891', N'XƯƠNG KHỚP TRƯỜNG PHÚC 2X10', 5, N'Phòng phong 400mg, Độc hoạt 600mg, Tang ký sinh 400mg, Tần giao 400mg, Tế tân 400mg, Bạch linh 400mg, Ngưu tất (Rễ) 400mg, Đỗ trọng 400mg, Bạch thược 400mg, Quế chi 400mg, Đảng Sâm 400mg, Sinh Địa...', N'Hộp', 105000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (41, N'TH041', N'00022043', N'CALCID SOFT USA - NIC PHARMA 10X10', 5, N'Calci carbonat 518mg, Vitamin D3 100iu', N'Hộp', 185000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (42, N'TH042', N'00018614', N'NATECAL D3 ITALFARMACO 60V', 5, N'Calcium 600mg, Cholecalciferol 400IU', N'Hộp', 260000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (43, N'TH043', N'00007853', N'VIARTRILS 1.5G ROTTAPHARM 30 GÓI', 5, N'Glucosamin sulfate 1500mg', N'Hộp', 480000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (44, N'TH044', N'00001518', N'CALCIUM 500MG HASAN 20V', 5, N'Calci lactat 2940mg, Calci carbonat 300mg', N'Tuýp', 46000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (45, N'TH045', N'00001431', N'BRIOZCAL 3X10', 5, N'Calci carbonat 1.25g, Cholecalciferol 125iu', N'Hộp', 117900.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (46, N'TH046', N'00001403', N'BONLUTIN 4X15', 5, N'Fish oil 500mg, Glucosamine 500mg, Chondroitin sulfate 11.1mg', N'Hộp', 360000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (47, N'TH047', N'00016477', N'PHONG TÊ THẤP BÀ GIẰNG 400V', 5, N'Ngưu tất (Rễ) 12mg, Đỗ trọng 14mg, Đương quy 14mg, Mã tiền chế 14mg, Quế chi 0.8mg, Thương truật 16mg, Độc hoạt 16mg, Thổ phục linh 20mg', N'Hộp', 100000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (48, N'TH048', N'00014728', N'CALCIUM 500MG STELLA 20V', 5, N'Calcium 500mg', N'Tuýp', 70000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (49, N'TH049', N'00013776', N'CALDIHASAN 1250MG/125IU HASAN 3X10', 5, N'Calci carbonat 1250mg, Cholecalciferol 125IU', N'Hộp', 27000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (50, N'TH050', N'00049483', N'CEELIN + Z UNITED 60ML', 6, N'Kẽm 10mg, Vitamin C 100mg', N'Hộp', 72000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (51, N'TH051', N'00029004', N'POKEMINE MEDISUN 20X10ML', 6, N'Sắt 50mg', N'Hộp', 150000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (52, N'TH052', N'00002794', N'ENERVON C UNITED 10X10', 6, N'Vitamin B12 5mcg, Vitamin B1 50mg, Vitamin B2 20mg, Vitamin B3 50mg, Vitamin B5 20mg, Vitamin B6 5mg, Vitamin C 500mg', N'Hộp', 229500.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (53, N'TH053', N'00047080', N'MYHEMO RELIV 3X10', 6, N'Acid folic 0.35mg, Sắt 100mg', N'Hộp', 165000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (54, N'TH054', N'00049621', N'VITAMIN A-D HDPHARMA 10X10', 6, N'Vitamin A 5000iu, Vitamin D3 400iu', N'Hộp', 32000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (55, N'TH055', N'00049065', N'MAZZGIN DHG PHARMA 10X10', 6, N'Magnesi lactat dihydrat 470mg, Vitamin B6 5mg', N'Hộp', 53550.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (56, N'TH056', N'00041155', N'CARDIOTON LIPA 6X10', 6, N'Ubidecarenone 30mg, D-alpha tocopherol 6.71mg', N'Hộp', 460000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (57, N'TH057', N'00500658', N'ZY-10 FORTE 100MG Y-MED 3X10', 6, N'Ubidecarenone 100mg', N'Hộp', 468000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (58, N'TH058', N'00033504', N'ORESOL 245 DOMESCO 20 GÓI', 6, N'Natri clorid 520mg, Natri citract dihydrat 580mg, Kali clorid 300mg, Glucose 2700mg', N'Hộp', 30000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (59, N'TH059', N'00009723', N'BEROCCA BAYER 10V', 6, N'Vitamin B1 15mg, Vitamin B2 15mg, Vitamin B6 10mg, Vitamin B12 0.01mg, Vitamin B3 50mg, Vitamin B5 23mg, Magnesia 100mg, Vitamin C 500mg, Calcium 100mg, Vitamin B8 0.15mg, Kẽm 10mg', N'Tuýp', 75000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (60, N'TH060', N'00008451', N'LONG HUYẾT PH 2X12 - TAN BẦM TÍM GIẢM PHÙ NỀ', 6, N'Cao khô huyết giác 280mg', N'Hộp', 47000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (61, N'TH061', N'00007678', N'UPSA-C 10V', 6, N'Vitamin C 1000mg', N'Tuýp', 37000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (62, N'TH062', N'00033763', N'ACTADOL 500MG MEDIPHARCO 10X10', 7, N'Paracetamol 500mg', N'Hộp', 50000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (63, N'TH063', N'00030902', N'TOVALGAN EF 500MG TRƯỜNG THỌ 5X4 SỦI', 7, N'Paracetamol 500mg', N'Hộp', 40000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (64, N'TH064', N'00030828', N'GLOTADOL 250MG ABBOTT 20 GÓI X 2.5G', 7, N'Paracetamol 250mg', N'Hộp', 48000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (65, N'TH065', N'00030829', N'GLOTADOL 150MG ABBOTT 20 GÓI X 2G', 7, N'Paracetamol 150mg', N'Hộp', 44000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (66, N'TH066', N'00051542', N'ALAXAN FR 325MG/200MG UNITED 10X10', 7, N'Paracetamol micronized 325mg, Ibuprofen 200mg', N'Hộp', 150000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (67, N'TH067', N'00050166', N'HAPACOL EVA GIẢM ĐAU BỤNG KINH DHG PHARMA 10X5', 7, N'Paracetamol 325mg, Ibuprofen 200mg', N'Hộp', 42000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (68, N'TH068', N'00049475', N'AMEFLU KHÔNG GÂY BUỒN NGỦ OPV 10X10', 7, N'Paracetamol 500mg, Phenylephrine hydrochloride 5mg, Caffeine 25mg', N'Hộp', 110000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (69, N'TH069', N'00503072', N'PANACTOL 150MG KHAPHARCO 48 GÓI X 1.5G', 7, N'Paracetamol 150mg', N'Hộp', 72000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (70, N'TH070', N'00033576', N'PANACTOL 500MG KHÁNH HÒA 10X10', 7, N'Paracetamol 500mg', N'Hộp', 40000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (71, N'TH071', N'00018235', N'GLOTADOL 650 ABBOTT 200V', 7, N'Acetaminophen 650mg', N'Hộp', 130000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (72, N'TH072', N'00503075', N'PANACTOL 250MG KHAPHARCO 48 GÓI X 1.5G', 7, N'Paracetamol 250mg', N'Hộp', 81600.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (73, N'TH073', N'00033094', N'ACETAB EXTRA AGIMEXPHARM 10X10', 7, N'Paracetamol 500mg, Cafein 65mg', N'Hộp', 51000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (74, N'TH074', N'00050548', N'HOASTEX-S OPC 30 GÓI X 5ML', 8, N'Húng chanh 2.5g, Núc nác 0.625g, Tinh dầu bạch đàn 6.64mg', N'Hộp', 102000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (75, N'TH075', N'00047186', N'ATILENE 2.5MG/5ML AN THIÊN 100ML', 8, N'Alimemazin tartrat 2.5mg', N'Hộp', 34000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (76, N'TH076', N'00046168', N'SIRO HOASTEX-S OPC 90ML', 8, N'Húng chanh 45.00g, Núc nác 11.25g, Tinh dầu bạch đàn 119.52mg', N'Chai', 53000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (77, N'TH077', N'00041206', N'DESLOTID OPV 60ML', 8, N'Desloratadin 0.5mg', N'Hộp', 65000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (78, N'TH078', N'00038628', N'SYNATURA SYRUP AHNGOOK 9 GÓI X 10ML', 8, N'Cao lá thường xuân 262.5mg, Hoàng liên (Thân rễ) 87.5mg', N'Hộp', 94500.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (79, N'TH079', N'00003786', N'HOASTEX OPC 90ML', 8, N'cineol 0.08, Húng chanh 45.00', N'Chai', 48000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (80, N'TH080', N'00007325', N'THUỐC HO NGƯỜI LỚN OPC 90ML', 8, N'cineol 18.00mg, Hoàng cầm 1.80 , Bạch linh 1.80 , Thiên môn đông 2.70 , Tang bạch bì 1.80 , Tiền hồ 1.80 , Bách bộ 2.79 , Cát cánh 1.80 , Tỳ bà lá 16.20 , Menthol 18.00mg, Cam thảo', N'Chai', 38000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (81, N'TH081', N'00014017', N'VIÊN NGẬM STREPSILS THROAT AND COUGH 2X12', 8, N'Ambroxol 15mg', N'Hộp', 55000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (82, N'TH082', N'00002353', N'DESLOTID OPV 30ML', 8, N'Desloratadin 0.5mg', N'Chai', 45000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (83, N'TH083', N'00016250', N'STAR BENKO OPV 2X12', 8, N'Benzalkonium 1mg', N'Hộp', 48000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (84, N'TH084', N'00021378', N'HOASTEX OPC 30 GÓI X 5ML', 8, N'Húng chanh 2.5g, cineol 4.625mg, Núc nác 0.625g', N'Hộp', 94000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (85, N'TH085', N'00029309', N'AMBROXOL DANAPHA 60ML', 8, N'Ambroxol hydroclorid 0.3% (kl/tt)', N'Hộp', 30000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (86, N'TH086', N'00049481', N'FUCAGI 500MG AGIMEXPHARM 1V', 9, N'Mebendazol 500mg', N'Hộp', 8000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (87, N'TH087', N'00030185', N'AGICLOVIR 5% AGIMEXPHARM', 9, N'Aciclovir 0.25g, Excipients q.s 5g', N'Tuýp', 10000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (88, N'TH088', N'00047190', N'FUGACAR 500MG LUSOMEDICAMENTA 1V', 9, N'Mebendazole 500mg', N'Hộp', 22000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (89, N'TH089', N'00500743', N'ATSIROX 1% AN THIEN 15G', 9, N'Ciclopiroxolamine 100mg', N'Hộp', 65000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (90, N'TH090', N'00008367', N'MEBENDAZOLE 500MG MEKOPHAR 1V', 9, N'Mebendazole 500mg', N'Hộp', 2200.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (91, N'TH091', N'00005450', N'NYST 25000IU OPC 10 GÓI', 9, N'Nystatin 25000iu', N'Hộp', 19000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (92, N'TH092', N'00003199', N'FUGACAR 500MG OLIC 1V', 9, N'Mebendazole 500mg', N'Hộp', 22000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (93, N'TH093', N'00021512', N'ALZENTAL 400MG SHINPOONG 1X1 - THUỐC TRỊ GIUN', 9, N'Albendazol 400mg', N'Hộp', 4000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (94, N'TH094', N'00021597', N'FUBENZON 500MG DHG 1X1', 9, N'Mebendazol 500mg', N'Hộp', 4500.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (95, N'TH095', N'00022092', N'MEBENDAZOL 500MG NAM HÀ 1V - GIUN NÚI', 9, N'Mebendazole 500mg', N'Hộp', 7000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (96, N'TH096', N'00031514', N'AZOLTEL 400MG STELLA 1X1', 9, N'Albendazol 400mg', N'Hộp', 5000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (97, N'TH097', N'00500102', N'SHAMPOO CICLOPIROX VCP 100ML - DẦU GỘI TRỊ NẤM', 9, N'Ciclopirox 1g', N'Hộp', 230000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (98, N'TH098', N'00048773', N'OTRERA 0.1% AN THIÊN 10ML', 10, N'Xylometazoline hydrochloride 0.1%', N'Hộp', 25000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (99, N'TH099', N'00047549', N'THUỐC VIÊM XOANG CAP ABIPHA 3X10', 10, N'Bạch chỉ 225mg, Thương nhĩ tử 300mg, Phòng phong 225mg, Hoàng kỳ 375mg, Tân di hoa 225mg, Bạc hà 75mg', N'Hộp', 105000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (100, N'TH100', N'00007748', N'V.ROHTO VITAMIN 13ML', 10, N'Natri chondroitin sulfat 13.0mg, Chlorphenamine 3.9mg, Vitamin B6 13.0mg, Vitamin E 6.5mg', N'Chai', 55000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00');
 SET IDENTITY_INSERT dbo.Drug OFF;
 
--- ==============================================================================
--- 5. IMPORT RECEIPTS (dbo.ImportReceipt — 8 rows: 6 Completed, 1 Draft, 1 Cancelled)
--- ==============================================================================
+-- 5. IMPORT RECEIPTS (dbo.ImportReceipt — 4 Completed rows)
 SET IDENTITY_INSERT dbo.ImportReceipt ON;
 INSERT INTO dbo.ImportReceipt
     (ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId, Status, TotalImportAmount, Notes, CreatedAt, UpdatedAt)
 VALUES
-    (1, N'PN-202609-001', '2026-09-10 09:30:00', 1, 2, 2, 12110000.00, N'Nhập kho đầu kỳ tháng 09 từ DHG',            '2026-09-10 09:30:00', '2026-09-10 10:00:00'),
-    (2, N'PN-202609-002', '2026-09-22 14:15:00', 2, 2, 2,  8390000.00, N'Bổ sung kháng sinh & tim mạch tháng 09',     '2026-09-22 14:15:00', '2026-09-22 14:45:00'),
-    (3, N'PN-202610-001', '2026-10-08 08:45:00', 1, 2, 2, 13050000.00, N'Nhập lô mới Paracetamol, tiêu hóa, vitamin', '2026-10-08 08:45:00', '2026-10-08 09:15:00'),
-    (4, N'PN-202610-002', '2026-10-18 10:00:00', 3, 2, 3,  2470000.00, N'Hủy phiếu: chứng từ NCC sai quy cách đóng',  '2026-10-18 10:00:00', '2026-10-18 11:00:00'),
-    (5, N'PN-202610-003', '2026-10-25 15:20:00', 3, 2, 2,  9390000.00, N'Nhập thay thế từ Zuellig Pharma tháng 10',   '2026-10-25 15:20:00', '2026-10-25 15:50:00'),
-    (6, N'PN-202611-001', '2026-11-09 09:00:00', 4, 1, 2,  5660000.00, N'Nhập bổ sung Efferalgan, Omeprazol, Betadine','2026-11-09 09:00:00', '2026-11-09 09:20:00'),
-    (7, N'PN-202611-002', '2026-11-22 13:30:00', 2, 2, 2,  2993000.00, N'Nhập bổ sung lượng nhỏ Aspirin & Penicillin','2026-11-22 13:30:00', '2026-11-22 14:00:00'),
-    (8, N'PN-202611-003', '2026-11-28 16:40:00', 1, 2, 1,  4430000.00, N'Phiếu nháp cuối tháng 11 chờ kiểm hàng',     '2026-11-28 16:40:00', NULL);
+    (1, N'PN-202612-001', '2026-12-01 08:00:00', 1, 2, 2, 93565500.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC01 (dữ liệu Long Châu)', '2026-12-01 08:00:00', '2026-12-01 08:00:00'),
+    (2, N'PN-202612-002', '2026-12-01 09:00:00', 2, 2, 2, 76180125.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC02 (dữ liệu Long Châu)', '2026-12-01 09:00:00', '2026-12-01 09:00:00'),
+    (3, N'PN-202612-003', '2026-12-01 10:00:00', 3, 2, 2, 109291500.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC03 (dữ liệu Long Châu)', '2026-12-01 10:00:00', '2026-12-01 10:00:00'),
+    (4, N'PN-202612-004', '2026-12-01 11:00:00', 4, 2, 2, 106926000.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC04 (dữ liệu Long Châu)', '2026-12-01 11:00:00', '2026-12-01 11:00:00');
 SET IDENTITY_INSERT dbo.ImportReceipt OFF;
 
--- ==============================================================================
--- 6. IMPORT RECEIPT ITEMS (dbo.ImportReceiptItem — 26 rows; satisfies BR01)
--- ==============================================================================
+-- 6. IMPORT RECEIPT ITEMS (dbo.ImportReceiptItem — 100 rows)
 SET IDENTITY_INSERT dbo.ImportReceiptItem ON;
 INSERT INTO dbo.ImportReceiptItem
     (ImportReceiptItemId, ImportReceiptId, DrugId, BatchNumber, ManufactureDate, ExpiryDate, Quantity, UnitImportPrice)
 VALUES
-    -- PN #1 (Completed = 12,110,000)
-    (1,  1,  1, N'LOT-PA-2609A',  '2026-01-10', '2027-03-15', 100,  45000.00),
-    (2,  1,  2, N'LOT-EF-2609A',  '2025-12-01', '2026-12-18',  50,  32000.00),
-    (3,  1,  3, N'LOT-AS-2609A',  '2025-11-15', '2026-11-15',  40,  22000.00),
-    (4,  1,  4, N'LOT-AM-2609A',  '2026-02-01', '2026-12-22',  60,  38000.00),
-    (5,  1, 11, N'LOT-EN-2609A',  '2025-10-01', '2026-10-25',  30,  95000.00),
-    -- PN #2 (Completed = 8,390,000)
-    (6,  2,  5, N'LOT-AU-2609A',  '2026-03-01', '2027-06-30',  40, 140000.00),
-    (7,  2,  6, N'LOT-PE-2609A',  '2025-12-10', '2026-11-22',  30,  28000.00),
-    (8,  2,  7, N'LOT-AML-2609A', '2026-01-15', '2027-05-20',  50,  24000.00),
-    (9,  2,  9, N'LOT-OM-2609A',  '2025-11-01', '2026-11-10',  25,  30000.00),
-    -- PN #3 (Completed = 13,050,000)
-    (10, 3,  1, N'LOT-PA-2610B',  '2026-05-01', '2027-11-30', 120,  46000.00),
-    (11, 3,  8, N'LOT-LO-2610A',  '2026-02-20', '2026-12-26',  45,  52000.00),
-    (12, 3, 10, N'LOT-SM-2610A',  '2026-03-10', '2027-01-15',  35,  82000.00),
-    (13, 3, 12, N'LOT-BE-2610A',  '2026-04-01', '2027-02-10',  40,  58000.00),
-    -- PN #4 (Cancelled = 2,470,000 — does not generate DrugBatch)
-    (14, 4,  3, N'LOT-AS-CAN',    '2026-04-01', '2027-09-01',  50,  23000.00),
-    (15, 4, 13, N'LOT-BT-CAN',    '2026-05-01', '2027-10-01',  30,  44000.00),
-    -- PN #5 (Completed = 9,390,000)
-    (16, 5,  4, N'LOT-AM-2610B',  '2026-06-01', '2027-08-15',  80,  39000.00),
-    (17, 5,  7, N'LOT-AML-2610B', '2026-06-15', '2027-09-30',  60,  24500.00),
-    (18, 5, 11, N'LOT-EN-2610B',  '2026-05-20', '2027-10-20',  50,  96000.00),
-    -- PN #6 (Completed = 5,660,000)
-    (19, 6,  2, N'LOT-EF-2611B',  '2026-07-01', '2027-12-31',  70,  33000.00),
-    (20, 6,  9, N'LOT-OM-2611B',  '2026-07-10', '2028-01-15',  50,  31000.00),
-    (21, 6, 13, N'LOT-BT-2611A',  '2026-06-01', '2027-07-30',  40,  45000.00),
-    -- PN #7 (Completed = 2,993,000)
-    (22, 7,  3, N'LOT-AS-2611B',  '2026-08-01', '2028-02-28',  15,  23000.00),
-    (23, 7,  6, N'LOT-PE-2611B',  '2026-08-15', '2028-03-15',  12,  29000.00),
-    (24, 7, 13, N'LOT-BT-2611B',  '2026-09-01', '2028-06-30',  50,  46000.00),
-    -- PN #8 (Draft = 4,430,000 — no DrugBatch yet)
-    (25, 8,  5, N'LOT-AU-2611D',  '2026-09-01', '2028-05-01',  20, 142000.00),
-    (26, 8,  8, N'LOT-LO-2611D',  '2026-09-10', '2028-04-15',  30,  53000.00);
+    (1, 1, 1, N'LC26-001', '2026-06-02', '2028-06-01', 40, 15000.00),
+    (2, 2, 2, N'LC26-002', '2026-06-03', '2028-06-02', 50, 20250.00),
+    (3, 3, 3, N'LC26-003', '2026-06-04', '2028-06-03', 60, 28500.00),
+    (4, 4, 4, N'LC26-004', '2026-06-05', '2028-06-04', 70, 45000.00),
+    (5, 1, 5, N'LC26-005', '2026-06-06', '2028-06-05', 80, 30000.00),
+    (6, 2, 6, N'LC26-006', '2026-06-07', '2028-06-06', 30, 35250.00),
+    (7, 3, 7, N'LC26-007', '2026-06-08', '2028-06-07', 40, 30000.00),
+    (8, 4, 8, N'LC26-008', '2026-06-09', '2028-06-08', 50, 25500.00),
+    (9, 1, 9, N'LC26-009', '2026-06-10', '2028-06-09', 60, 75000.00),
+    (10, 2, 10, N'LC26-010', '2026-06-11', '2028-06-10', 70, 63750.00),
+    (11, 3, 11, N'LC26-011', '2026-06-12', '2028-06-11', 80, 127500.00),
+    (12, 4, 12, N'LC26-012', '2026-06-13', '2028-06-12', 30, 56250.00),
+    (13, 1, 13, N'LC26-013', '2026-06-14', '2028-06-13', 40, 32625.00),
+    (14, 2, 14, N'LC26-014', '2026-06-15', '2028-06-14', 50, 6375.00),
+    (15, 3, 15, N'LC26-015', '2026-06-16', '2028-06-15', 60, 8250.00),
+    (16, 4, 16, N'LC26-016', '2026-06-17', '2028-06-16', 70, 8250.00),
+    (17, 1, 17, N'LC26-017', '2026-06-18', '2028-06-17', 80, 26250.00),
+    (18, 2, 18, N'LC26-018', '2026-06-19', '2028-06-18', 30, 20250.00),
+    (19, 3, 19, N'LC26-019', '2026-06-20', '2028-06-19', 40, 12000.00),
+    (20, 4, 20, N'LC26-020', '2026-06-21', '2028-06-20', 50, 6375.00),
+    (21, 1, 21, N'LC26-021', '2026-06-22', '2028-06-21', 60, 2250.00),
+    (22, 2, 22, N'LC26-022', '2026-06-23', '2028-06-22', 70, 59062.50),
+    (23, 3, 23, N'LC26-023', '2026-06-24', '2028-06-23', 80, 4500.00),
+    (24, 4, 24, N'LC26-024', '2026-06-25', '2028-06-24', 30, 18750.00),
+    (25, 1, 25, N'LC26-025', '2026-06-26', '2028-06-25', 40, 11625.00),
+    (26, 2, 26, N'LC26-026', '2026-06-27', '2028-06-26', 50, 64500.00),
+    (27, 3, 27, N'LC26-027', '2026-06-28', '2028-06-27', 60, 126750.00),
+    (28, 4, 28, N'LC26-028', '2026-06-29', '2028-06-28', 70, 21750.00),
+    (29, 1, 29, N'LC26-029', '2026-06-30', '2028-06-29', 80, 60000.00),
+    (30, 2, 30, N'LC26-030', '2026-07-01', '2028-06-30', 30, 171000.00),
+    (31, 3, 31, N'LC26-031', '2026-07-02', '2028-07-01', 40, 506250.00),
+    (32, 4, 32, N'LC26-032', '2026-07-03', '2028-07-02', 50, 747000.00),
+    (33, 1, 33, N'LC26-033', '2026-07-04', '2028-07-03', 60, 25500.00),
+    (34, 2, 34, N'LC26-034', '2026-07-05', '2028-07-04', 70, 33750.00),
+    (35, 3, 35, N'LC26-035', '2026-07-06', '2028-07-05', 80, 34500.00),
+    (36, 4, 36, N'LC26-036', '2026-07-07', '2028-07-06', 30, 51000.00),
+    (37, 1, 37, N'LC26-037', '2026-07-08', '2028-07-07', 40, 19500.00),
+    (38, 2, 38, N'LC26-038', '2026-07-09', '2028-07-08', 50, 138750.00),
+    (39, 3, 39, N'LC26-039', '2026-07-10', '2028-07-09', 60, 135000.00),
+    (40, 4, 40, N'LC26-040', '2026-07-11', '2028-07-10', 70, 78750.00),
+    (41, 1, 41, N'LC26-041', '2026-07-12', '2028-07-11', 80, 138750.00),
+    (42, 2, 42, N'LC26-042', '2026-07-13', '2028-07-12', 30, 195000.00),
+    (43, 3, 43, N'LC26-043', '2026-07-14', '2028-07-13', 40, 360000.00),
+    (44, 4, 44, N'LC26-044', '2026-07-15', '2028-07-14', 50, 34500.00),
+    (45, 1, 45, N'LC26-045', '2026-07-16', '2028-07-15', 60, 88425.00),
+    (46, 2, 46, N'LC26-046', '2026-07-17', '2028-07-16', 70, 270000.00),
+    (47, 3, 47, N'LC26-047', '2026-07-18', '2028-07-17', 80, 75000.00),
+    (48, 4, 48, N'LC26-048', '2026-07-19', '2028-07-18', 30, 52500.00),
+    (49, 1, 49, N'LC26-049', '2026-07-20', '2028-07-19', 40, 20250.00),
+    (50, 2, 50, N'LC26-050', '2026-07-21', '2028-07-20', 50, 54000.00),
+    (51, 3, 51, N'LC26-051', '2026-07-22', '2028-07-21', 60, 112500.00),
+    (52, 4, 52, N'LC26-052', '2026-07-23', '2028-07-22', 70, 172125.00),
+    (53, 1, 53, N'LC26-053', '2026-07-24', '2028-07-23', 80, 123750.00),
+    (54, 2, 54, N'LC26-054', '2026-07-25', '2028-07-24', 30, 24000.00),
+    (55, 3, 55, N'LC26-055', '2026-07-26', '2028-07-25', 40, 40162.50),
+    (56, 4, 56, N'LC26-056', '2026-07-27', '2028-07-26', 50, 345000.00),
+    (57, 1, 57, N'LC26-057', '2026-07-28', '2028-07-27', 60, 351000.00),
+    (58, 2, 58, N'LC26-058', '2026-07-29', '2028-07-28', 70, 22500.00),
+    (59, 3, 59, N'LC26-059', '2026-07-30', '2028-07-29', 80, 56250.00),
+    (60, 4, 60, N'LC26-060', '2026-07-31', '2028-07-30', 30, 35250.00),
+    (61, 1, 61, N'LC26-061', '2026-08-01', '2028-07-31', 40, 27750.00),
+    (62, 2, 62, N'LC26-062', '2026-08-02', '2028-08-01', 50, 37500.00),
+    (63, 3, 63, N'LC26-063', '2026-08-03', '2028-08-02', 60, 30000.00),
+    (64, 4, 64, N'LC26-064', '2026-08-04', '2028-08-03', 70, 36000.00),
+    (65, 1, 65, N'LC26-065', '2026-08-05', '2028-08-04', 80, 33000.00),
+    (66, 2, 66, N'LC26-066', '2026-08-06', '2028-08-05', 30, 112500.00),
+    (67, 3, 67, N'LC26-067', '2026-08-07', '2028-08-06', 40, 31500.00),
+    (68, 4, 68, N'LC26-068', '2026-08-08', '2028-08-07', 50, 82500.00),
+    (69, 1, 69, N'LC26-069', '2026-08-09', '2028-08-08', 60, 54000.00),
+    (70, 2, 70, N'LC26-070', '2026-08-10', '2028-08-09', 70, 30000.00),
+    (71, 3, 71, N'LC26-071', '2026-08-11', '2028-08-10', 80, 97500.00),
+    (72, 4, 72, N'LC26-072', '2026-08-12', '2028-08-11', 30, 61200.00),
+    (73, 1, 73, N'LC26-073', '2026-08-13', '2028-08-12', 40, 38250.00),
+    (74, 2, 74, N'LC26-074', '2026-08-14', '2028-08-13', 50, 76500.00),
+    (75, 3, 75, N'LC26-075', '2026-08-15', '2028-08-14', 60, 25500.00),
+    (76, 4, 76, N'LC26-076', '2026-08-16', '2028-08-15', 70, 39750.00),
+    (77, 1, 77, N'LC26-077', '2026-08-17', '2028-08-16', 80, 48750.00),
+    (78, 2, 78, N'LC26-078', '2026-08-18', '2028-08-17', 30, 70875.00),
+    (79, 3, 79, N'LC26-079', '2026-08-19', '2028-08-18', 40, 36000.00),
+    (80, 4, 80, N'LC26-080', '2026-08-20', '2028-08-19', 50, 28500.00),
+    (81, 1, 81, N'LC26-081', '2026-08-21', '2028-08-20', 60, 41250.00),
+    (82, 2, 82, N'LC26-082', '2026-08-22', '2028-08-21', 70, 33750.00),
+    (83, 3, 83, N'LC26-083', '2026-08-23', '2028-08-22', 80, 36000.00),
+    (84, 4, 84, N'LC26-084', '2026-08-24', '2028-08-23', 30, 70500.00),
+    (85, 1, 85, N'LC26-085', '2026-08-25', '2028-08-24', 40, 22500.00),
+    (86, 2, 86, N'LC26-086', '2026-08-26', '2028-08-25', 50, 6000.00),
+    (87, 3, 87, N'LC26-087', '2026-08-27', '2028-08-26', 60, 7500.00),
+    (88, 4, 88, N'LC26-088', '2026-08-28', '2028-08-27', 70, 16500.00),
+    (89, 1, 89, N'LC26-089', '2026-08-29', '2028-08-28', 80, 48750.00),
+    (90, 2, 90, N'LC26-090', '2026-06-01', '2028-05-31', 30, 1650.00),
+    (91, 3, 91, N'LC26-091', '2026-06-02', '2028-06-01', 40, 14250.00),
+    (92, 4, 92, N'LC26-092', '2026-06-03', '2028-06-02', 50, 16500.00),
+    (93, 1, 93, N'LC26-093', '2026-06-04', '2028-06-03', 60, 3000.00),
+    (94, 2, 94, N'LC26-094', '2026-06-05', '2028-06-04', 70, 3375.00),
+    (95, 3, 95, N'LC26-095', '2026-06-06', '2028-06-05', 80, 5250.00),
+    (96, 4, 96, N'LC26-096', '2026-06-07', '2028-06-06', 30, 3750.00),
+    (97, 1, 97, N'LC26-097', '2026-06-08', '2028-06-07', 40, 172500.00),
+    (98, 2, 98, N'LC26-098', '2026-06-09', '2028-06-08', 50, 18750.00),
+    (99, 3, 99, N'LC26-099', '2026-06-10', '2028-06-09', 60, 78750.00),
+    (100, 4, 100, N'LC26-100', '2026-06-11', '2028-06-10', 70, 41250.00);
 SET IDENTITY_INSERT dbo.ImportReceiptItem OFF;
 
--- ==============================================================================
--- 7. DRUG BATCHES (dbo.DrugBatch — 22 rows from 6 Completed ImportReceipts)
---    Snapshot at 2026-12-01:
---      - Active (Status=1):   16 batches (3 near-expiry <= 30d: #2, #4, #11;
---                             2 near-expiry 31-90d: #12, #13; 11 long-shelf-life)
---      - Depleted (Status=2): 2 batches (#8, #19)
---      - Expired (Status=3):  2 batches (#3, #7) — awaiting Admin disposal in PXH #2
---      - Disposed (Status=4): 2 batches (#5, #9) — disposed in PXH #1
--- ==============================================================================
+-- 7. DRUG BATCHES (dbo.DrugBatch — 100 Active FEFO batches)
 SET IDENTITY_INSERT dbo.DrugBatch ON;
 INSERT INTO dbo.DrugBatch
     (DrugBatchId, DrugId, ImportReceiptId, BatchNumber, ManufactureDate, ExpiryDate, InitialQuantity, QuantityOnHand, HistoricalCostPrice, Status, CreatedAt)
 VALUES
-    (1,   1, 1, N'LOT-PA-2609A',  '2026-01-10', '2027-03-15', 100,  65,  45000.00, 1, '2026-09-10 10:00:00'),
-    (2,   2, 1, N'LOT-EF-2609A',  '2025-12-01', '2026-12-18',  50,  22,  32000.00, 1, '2026-09-10 10:00:00'),
-    (3,   3, 1, N'LOT-AS-2609A',  '2025-11-15', '2026-11-15',  40,  15,  22000.00, 3, '2026-09-10 10:00:00'),
-    (4,   4, 1, N'LOT-AM-2609A',  '2026-02-01', '2026-12-22',  60,  18,  38000.00, 1, '2026-09-10 10:00:00'),
-    (5,  11, 1, N'LOT-EN-2609A',  '2025-10-01', '2026-10-25',  30,   0,  95000.00, 4, '2026-09-10 10:00:00'),
-    (6,   5, 2, N'LOT-AU-2609A',  '2026-03-01', '2027-06-30',  40,  30, 140000.00, 1, '2026-09-22 14:45:00'),
-    (7,   6, 2, N'LOT-PE-2609A',  '2025-12-10', '2026-11-22',  30,  10,  28000.00, 3, '2026-09-22 14:45:00'),
-    (8,   7, 2, N'LOT-AML-2609A', '2026-01-15', '2027-05-20',  50,   0,  24000.00, 2, '2026-09-22 14:45:00'),
-    (9,   9, 2, N'LOT-OM-2609A',  '2025-11-01', '2026-11-10',  25,   0,  30000.00, 4, '2026-09-22 14:45:00'),
-    (10,  1, 3, N'LOT-PA-2610B',  '2026-05-01', '2027-11-30', 120, 120,  46000.00, 1, '2026-10-08 09:15:00'),
-    (11,  8, 3, N'LOT-LO-2610A',  '2026-02-20', '2026-12-26',  45,  25,  52000.00, 1, '2026-10-08 09:15:00'),
-    (12, 10, 3, N'LOT-SM-2610A',  '2026-03-10', '2027-01-15',  35,  20,  82000.00, 1, '2026-10-08 09:15:00'),
-    (13, 12, 3, N'LOT-BE-2610A',  '2026-04-01', '2027-02-10',  40,  12,  58000.00, 1, '2026-10-08 09:15:00'),
-    (14,  4, 5, N'LOT-AM-2610B',  '2026-06-01', '2027-08-15',  80,  80,  39000.00, 1, '2026-10-25 15:50:00'),
-    (15,  7, 5, N'LOT-AML-2610B', '2026-06-15', '2027-09-30',  60,  48,  24500.00, 1, '2026-10-25 15:50:00'),
-    (16, 11, 5, N'LOT-EN-2610B',  '2026-05-20', '2027-10-20',  50,  36,  96000.00, 1, '2026-10-25 15:50:00'),
-    (17,  2, 6, N'LOT-EF-2611B',  '2026-07-01', '2027-12-31',  70,  70,  33000.00, 1, '2026-11-09 09:20:00'),
-    (18,  9, 6, N'LOT-OM-2611B',  '2026-07-10', '2028-01-15',  50,  42,  31000.00, 1, '2026-11-09 09:20:00'),
-    (19, 13, 6, N'LOT-BT-2611A',  '2026-06-01', '2027-07-30',  40,   0,  45000.00, 2, '2026-11-09 09:20:00'),
-    (20,  3, 7, N'LOT-AS-2611B',  '2026-08-01', '2028-02-28',  15,  15,  23000.00, 1, '2026-11-22 14:00:00'),
-    (21,  6, 7, N'LOT-PE-2611B',  '2026-08-15', '2028-03-15',  12,  12,  29000.00, 1, '2026-11-22 14:00:00'),
-    (22, 13, 7, N'LOT-BT-2611B',  '2026-09-01', '2028-06-30',  50,  45,  46000.00, 1, '2026-11-22 14:00:00');
+    (1, 1, 1, N'LC26-001', '2026-06-02', '2028-06-01', 40, 40, 15000.00, 1, '2026-12-01 08:30:00'),
+    (2, 2, 2, N'LC26-002', '2026-06-03', '2028-06-02', 50, 50, 20250.00, 1, '2026-12-01 08:30:00'),
+    (3, 3, 3, N'LC26-003', '2026-06-04', '2028-06-03', 60, 60, 28500.00, 1, '2026-12-01 08:30:00'),
+    (4, 4, 4, N'LC26-004', '2026-06-05', '2028-06-04', 70, 70, 45000.00, 1, '2026-12-01 08:30:00'),
+    (5, 5, 1, N'LC26-005', '2026-06-06', '2028-06-05', 80, 80, 30000.00, 1, '2026-12-01 08:30:00'),
+    (6, 6, 2, N'LC26-006', '2026-06-07', '2028-06-06', 30, 30, 35250.00, 1, '2026-12-01 08:30:00'),
+    (7, 7, 3, N'LC26-007', '2026-06-08', '2028-06-07', 40, 40, 30000.00, 1, '2026-12-01 08:30:00'),
+    (8, 8, 4, N'LC26-008', '2026-06-09', '2028-06-08', 50, 50, 25500.00, 1, '2026-12-01 08:30:00'),
+    (9, 9, 1, N'LC26-009', '2026-06-10', '2028-06-09', 60, 60, 75000.00, 1, '2026-12-01 08:30:00'),
+    (10, 10, 2, N'LC26-010', '2026-06-11', '2028-06-10', 70, 70, 63750.00, 1, '2026-12-01 08:30:00'),
+    (11, 11, 3, N'LC26-011', '2026-06-12', '2028-06-11', 80, 80, 127500.00, 1, '2026-12-01 08:30:00'),
+    (12, 12, 4, N'LC26-012', '2026-06-13', '2028-06-12', 30, 30, 56250.00, 1, '2026-12-01 08:30:00'),
+    (13, 13, 1, N'LC26-013', '2026-06-14', '2028-06-13', 40, 40, 32625.00, 1, '2026-12-01 08:30:00'),
+    (14, 14, 2, N'LC26-014', '2026-06-15', '2028-06-14', 50, 50, 6375.00, 1, '2026-12-01 08:30:00'),
+    (15, 15, 3, N'LC26-015', '2026-06-16', '2028-06-15', 60, 60, 8250.00, 1, '2026-12-01 08:30:00'),
+    (16, 16, 4, N'LC26-016', '2026-06-17', '2028-06-16', 70, 70, 8250.00, 1, '2026-12-01 08:30:00'),
+    (17, 17, 1, N'LC26-017', '2026-06-18', '2028-06-17', 80, 80, 26250.00, 1, '2026-12-01 08:30:00'),
+    (18, 18, 2, N'LC26-018', '2026-06-19', '2028-06-18', 30, 30, 20250.00, 1, '2026-12-01 08:30:00'),
+    (19, 19, 3, N'LC26-019', '2026-06-20', '2028-06-19', 40, 40, 12000.00, 1, '2026-12-01 08:30:00'),
+    (20, 20, 4, N'LC26-020', '2026-06-21', '2028-06-20', 50, 50, 6375.00, 1, '2026-12-01 08:30:00'),
+    (21, 21, 1, N'LC26-021', '2026-06-22', '2028-06-21', 60, 60, 2250.00, 1, '2026-12-01 08:30:00'),
+    (22, 22, 2, N'LC26-022', '2026-06-23', '2028-06-22', 70, 70, 59062.50, 1, '2026-12-01 08:30:00'),
+    (23, 23, 3, N'LC26-023', '2026-06-24', '2028-06-23', 80, 80, 4500.00, 1, '2026-12-01 08:30:00'),
+    (24, 24, 4, N'LC26-024', '2026-06-25', '2028-06-24', 30, 30, 18750.00, 1, '2026-12-01 08:30:00'),
+    (25, 25, 1, N'LC26-025', '2026-06-26', '2028-06-25', 40, 40, 11625.00, 1, '2026-12-01 08:30:00'),
+    (26, 26, 2, N'LC26-026', '2026-06-27', '2028-06-26', 50, 50, 64500.00, 1, '2026-12-01 08:30:00'),
+    (27, 27, 3, N'LC26-027', '2026-06-28', '2028-06-27', 60, 60, 126750.00, 1, '2026-12-01 08:30:00'),
+    (28, 28, 4, N'LC26-028', '2026-06-29', '2028-06-28', 70, 70, 21750.00, 1, '2026-12-01 08:30:00'),
+    (29, 29, 1, N'LC26-029', '2026-06-30', '2028-06-29', 80, 80, 60000.00, 1, '2026-12-01 08:30:00'),
+    (30, 30, 2, N'LC26-030', '2026-07-01', '2028-06-30', 30, 30, 171000.00, 1, '2026-12-01 08:30:00'),
+    (31, 31, 3, N'LC26-031', '2026-07-02', '2028-07-01', 40, 40, 506250.00, 1, '2026-12-01 08:30:00'),
+    (32, 32, 4, N'LC26-032', '2026-07-03', '2028-07-02', 50, 50, 747000.00, 1, '2026-12-01 08:30:00'),
+    (33, 33, 1, N'LC26-033', '2026-07-04', '2028-07-03', 60, 60, 25500.00, 1, '2026-12-01 08:30:00'),
+    (34, 34, 2, N'LC26-034', '2026-07-05', '2028-07-04', 70, 70, 33750.00, 1, '2026-12-01 08:30:00'),
+    (35, 35, 3, N'LC26-035', '2026-07-06', '2028-07-05', 80, 80, 34500.00, 1, '2026-12-01 08:30:00'),
+    (36, 36, 4, N'LC26-036', '2026-07-07', '2028-07-06', 30, 30, 51000.00, 1, '2026-12-01 08:30:00'),
+    (37, 37, 1, N'LC26-037', '2026-07-08', '2028-07-07', 40, 40, 19500.00, 1, '2026-12-01 08:30:00'),
+    (38, 38, 2, N'LC26-038', '2026-07-09', '2028-07-08', 50, 50, 138750.00, 1, '2026-12-01 08:30:00'),
+    (39, 39, 3, N'LC26-039', '2026-07-10', '2028-07-09', 60, 60, 135000.00, 1, '2026-12-01 08:30:00'),
+    (40, 40, 4, N'LC26-040', '2026-07-11', '2028-07-10', 70, 70, 78750.00, 1, '2026-12-01 08:30:00'),
+    (41, 41, 1, N'LC26-041', '2026-07-12', '2028-07-11', 80, 80, 138750.00, 1, '2026-12-01 08:30:00'),
+    (42, 42, 2, N'LC26-042', '2026-07-13', '2028-07-12', 30, 30, 195000.00, 1, '2026-12-01 08:30:00'),
+    (43, 43, 3, N'LC26-043', '2026-07-14', '2028-07-13', 40, 40, 360000.00, 1, '2026-12-01 08:30:00'),
+    (44, 44, 4, N'LC26-044', '2026-07-15', '2028-07-14', 50, 50, 34500.00, 1, '2026-12-01 08:30:00'),
+    (45, 45, 1, N'LC26-045', '2026-07-16', '2028-07-15', 60, 60, 88425.00, 1, '2026-12-01 08:30:00'),
+    (46, 46, 2, N'LC26-046', '2026-07-17', '2028-07-16', 70, 70, 270000.00, 1, '2026-12-01 08:30:00'),
+    (47, 47, 3, N'LC26-047', '2026-07-18', '2028-07-17', 80, 80, 75000.00, 1, '2026-12-01 08:30:00'),
+    (48, 48, 4, N'LC26-048', '2026-07-19', '2028-07-18', 30, 30, 52500.00, 1, '2026-12-01 08:30:00'),
+    (49, 49, 1, N'LC26-049', '2026-07-20', '2028-07-19', 40, 40, 20250.00, 1, '2026-12-01 08:30:00'),
+    (50, 50, 2, N'LC26-050', '2026-07-21', '2028-07-20', 50, 50, 54000.00, 1, '2026-12-01 08:30:00'),
+    (51, 51, 3, N'LC26-051', '2026-07-22', '2028-07-21', 60, 60, 112500.00, 1, '2026-12-01 08:30:00'),
+    (52, 52, 4, N'LC26-052', '2026-07-23', '2028-07-22', 70, 70, 172125.00, 1, '2026-12-01 08:30:00'),
+    (53, 53, 1, N'LC26-053', '2026-07-24', '2028-07-23', 80, 80, 123750.00, 1, '2026-12-01 08:30:00'),
+    (54, 54, 2, N'LC26-054', '2026-07-25', '2028-07-24', 30, 30, 24000.00, 1, '2026-12-01 08:30:00'),
+    (55, 55, 3, N'LC26-055', '2026-07-26', '2028-07-25', 40, 40, 40162.50, 1, '2026-12-01 08:30:00'),
+    (56, 56, 4, N'LC26-056', '2026-07-27', '2028-07-26', 50, 50, 345000.00, 1, '2026-12-01 08:30:00'),
+    (57, 57, 1, N'LC26-057', '2026-07-28', '2028-07-27', 60, 60, 351000.00, 1, '2026-12-01 08:30:00'),
+    (58, 58, 2, N'LC26-058', '2026-07-29', '2028-07-28', 70, 70, 22500.00, 1, '2026-12-01 08:30:00'),
+    (59, 59, 3, N'LC26-059', '2026-07-30', '2028-07-29', 80, 80, 56250.00, 1, '2026-12-01 08:30:00'),
+    (60, 60, 4, N'LC26-060', '2026-07-31', '2028-07-30', 30, 30, 35250.00, 1, '2026-12-01 08:30:00'),
+    (61, 61, 1, N'LC26-061', '2026-08-01', '2028-07-31', 40, 40, 27750.00, 1, '2026-12-01 08:30:00'),
+    (62, 62, 2, N'LC26-062', '2026-08-02', '2028-08-01', 50, 50, 37500.00, 1, '2026-12-01 08:30:00'),
+    (63, 63, 3, N'LC26-063', '2026-08-03', '2028-08-02', 60, 60, 30000.00, 1, '2026-12-01 08:30:00'),
+    (64, 64, 4, N'LC26-064', '2026-08-04', '2028-08-03', 70, 70, 36000.00, 1, '2026-12-01 08:30:00'),
+    (65, 65, 1, N'LC26-065', '2026-08-05', '2028-08-04', 80, 80, 33000.00, 1, '2026-12-01 08:30:00'),
+    (66, 66, 2, N'LC26-066', '2026-08-06', '2028-08-05', 30, 30, 112500.00, 1, '2026-12-01 08:30:00'),
+    (67, 67, 3, N'LC26-067', '2026-08-07', '2028-08-06', 40, 40, 31500.00, 1, '2026-12-01 08:30:00'),
+    (68, 68, 4, N'LC26-068', '2026-08-08', '2028-08-07', 50, 50, 82500.00, 1, '2026-12-01 08:30:00'),
+    (69, 69, 1, N'LC26-069', '2026-08-09', '2028-08-08', 60, 60, 54000.00, 1, '2026-12-01 08:30:00'),
+    (70, 70, 2, N'LC26-070', '2026-08-10', '2028-08-09', 70, 70, 30000.00, 1, '2026-12-01 08:30:00'),
+    (71, 71, 3, N'LC26-071', '2026-08-11', '2028-08-10', 80, 80, 97500.00, 1, '2026-12-01 08:30:00'),
+    (72, 72, 4, N'LC26-072', '2026-08-12', '2028-08-11', 30, 30, 61200.00, 1, '2026-12-01 08:30:00'),
+    (73, 73, 1, N'LC26-073', '2026-08-13', '2028-08-12', 40, 40, 38250.00, 1, '2026-12-01 08:30:00'),
+    (74, 74, 2, N'LC26-074', '2026-08-14', '2028-08-13', 50, 50, 76500.00, 1, '2026-12-01 08:30:00'),
+    (75, 75, 3, N'LC26-075', '2026-08-15', '2028-08-14', 60, 60, 25500.00, 1, '2026-12-01 08:30:00'),
+    (76, 76, 4, N'LC26-076', '2026-08-16', '2028-08-15', 70, 70, 39750.00, 1, '2026-12-01 08:30:00'),
+    (77, 77, 1, N'LC26-077', '2026-08-17', '2028-08-16', 80, 80, 48750.00, 1, '2026-12-01 08:30:00'),
+    (78, 78, 2, N'LC26-078', '2026-08-18', '2028-08-17', 30, 30, 70875.00, 1, '2026-12-01 08:30:00'),
+    (79, 79, 3, N'LC26-079', '2026-08-19', '2028-08-18', 40, 40, 36000.00, 1, '2026-12-01 08:30:00'),
+    (80, 80, 4, N'LC26-080', '2026-08-20', '2028-08-19', 50, 50, 28500.00, 1, '2026-12-01 08:30:00'),
+    (81, 81, 1, N'LC26-081', '2026-08-21', '2028-08-20', 60, 60, 41250.00, 1, '2026-12-01 08:30:00'),
+    (82, 82, 2, N'LC26-082', '2026-08-22', '2028-08-21', 70, 70, 33750.00, 1, '2026-12-01 08:30:00'),
+    (83, 83, 3, N'LC26-083', '2026-08-23', '2028-08-22', 80, 80, 36000.00, 1, '2026-12-01 08:30:00'),
+    (84, 84, 4, N'LC26-084', '2026-08-24', '2028-08-23', 30, 30, 70500.00, 1, '2026-12-01 08:30:00'),
+    (85, 85, 1, N'LC26-085', '2026-08-25', '2028-08-24', 40, 40, 22500.00, 1, '2026-12-01 08:30:00'),
+    (86, 86, 2, N'LC26-086', '2026-08-26', '2028-08-25', 50, 50, 6000.00, 1, '2026-12-01 08:30:00'),
+    (87, 87, 3, N'LC26-087', '2026-08-27', '2028-08-26', 60, 60, 7500.00, 1, '2026-12-01 08:30:00'),
+    (88, 88, 4, N'LC26-088', '2026-08-28', '2028-08-27', 70, 70, 16500.00, 1, '2026-12-01 08:30:00'),
+    (89, 89, 1, N'LC26-089', '2026-08-29', '2028-08-28', 80, 80, 48750.00, 1, '2026-12-01 08:30:00'),
+    (90, 90, 2, N'LC26-090', '2026-06-01', '2028-05-31', 30, 30, 1650.00, 1, '2026-12-01 08:30:00'),
+    (91, 91, 3, N'LC26-091', '2026-06-02', '2028-06-01', 40, 40, 14250.00, 1, '2026-12-01 08:30:00'),
+    (92, 92, 4, N'LC26-092', '2026-06-03', '2028-06-02', 50, 50, 16500.00, 1, '2026-12-01 08:30:00'),
+    (93, 93, 1, N'LC26-093', '2026-06-04', '2028-06-03', 60, 60, 3000.00, 1, '2026-12-01 08:30:00'),
+    (94, 94, 2, N'LC26-094', '2026-06-05', '2028-06-04', 70, 70, 3375.00, 1, '2026-12-01 08:30:00'),
+    (95, 95, 3, N'LC26-095', '2026-06-06', '2028-06-05', 80, 80, 5250.00, 1, '2026-12-01 08:30:00'),
+    (96, 96, 4, N'LC26-096', '2026-06-07', '2028-06-06', 30, 30, 3750.00, 1, '2026-12-01 08:30:00'),
+    (97, 97, 1, N'LC26-097', '2026-06-08', '2028-06-07', 40, 40, 172500.00, 1, '2026-12-01 08:30:00'),
+    (98, 98, 2, N'LC26-098', '2026-06-09', '2028-06-08', 50, 50, 18750.00, 1, '2026-12-01 08:30:00'),
+    (99, 99, 3, N'LC26-099', '2026-06-10', '2028-06-09', 60, 60, 78750.00, 1, '2026-12-01 08:30:00'),
+    (100, 100, 4, N'LC26-100', '2026-06-11', '2028-06-10', 70, 70, 41250.00, 1, '2026-12-01 08:30:00');
 SET IDENTITY_INSERT dbo.DrugBatch OFF;
 
--- ==============================================================================
--- 8. DISPOSAL RECEIPTS (dbo.DisposalReceipt — 3 rows: Completed, Draft, Cancelled)
--- ==============================================================================
-SET IDENTITY_INSERT dbo.DisposalReceipt ON;
-INSERT INTO dbo.DisposalReceipt
-    (DisposalReceiptId, DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, ApprovedAt, DisposalReason, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt)
-VALUES
-    (1, N'PXH-202611-001', '2026-11-20 09:00:00', 2, 1,    '2026-11-20 14:30:00', N'Hủy lô thuốc hết hạn tháng 10–11/2026 theo biên bản GPP', 2, 1380000.00, N'Đã tiêu hủy đúng quy trình có Admin duyệt', '2026-11-20 09:00:00', '2026-11-20 14:30:00'),
-    (2, N'PXH-202611-002', '2026-11-25 10:15:00', 2, NULL, NULL,                  N'Lô Aspirin & Penicillin V quá hạn giữa tháng 11',          1,  610000.00, N'Phiếu nháp chờ Admin phê duyệt (BR04)',      '2026-11-25 10:15:00', NULL),
-    (3, N'PXH-202610-001', '2026-10-30 16:00:00', 2, NULL, NULL,                  N'Kiểm nhầm lô Paracetamol còn hạn dài',                    3,  225000.00, N'Đã hủy phiếu nháp do kiểm nhầm lô',          '2026-10-30 16:00:00', '2026-10-30 16:20:00');
-SET IDENTITY_INSERT dbo.DisposalReceipt OFF;
-
--- ==============================================================================
--- 9. DISPOSAL RECEIPT ITEMS (dbo.DisposalReceiptItem — 5 rows)
--- ==============================================================================
-SET IDENTITY_INSERT dbo.DisposalReceiptItem ON;
-INSERT INTO dbo.DisposalReceiptItem (DisposalReceiptItemId, DisposalReceiptId, DrugBatchId, DisposedQuantity, HistoricalCostPrice)
-VALUES
-    (1, 1,  5, 12, 95000.00),
-    (2, 1,  9,  8, 30000.00),
-    (3, 2,  3, 15, 22000.00),
-    (4, 2,  7, 10, 28000.00),
-    (5, 3,  1,  5, 45000.00);
-SET IDENTITY_INSERT dbo.DisposalReceiptItem OFF;
-
--- ==============================================================================
--- 9B. SUPPLIER DEBT PAYMENTS (dbo.SupplierDebtPayment — 4 rows: 3 Completed, 1 Cancelled)
--- ==============================================================================
-SET IDENTITY_INSERT dbo.SupplierDebtPayment ON;
-INSERT INTO dbo.SupplierDebtPayment
-    (SupplierDebtPaymentId, PaymentCode, SupplierId, CreatedByUserId, PaymentDate, PaymentAmount,
-     PaymentMethod, ReferenceNumber, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt)
-VALUES
-    (1, N'PCN-202609-001', 1, 2, '2026-09-25 10:00:00', 10000000.00, 2, N'UNC-DHG-260925', 2, NULL, NULL, NULL, N'Thanh toán đợt 1 cho PN-202609-001', '2026-09-25 10:00:00', NULL),
-    (2, N'PCN-202610-001', 2, 2, '2026-10-15 14:30:00',  5000000.00, 2, N'UNC-TRA-261015', 2, NULL, NULL, NULL, N'Thanh toán một phần công nợ tháng 09', '2026-10-15 14:30:00', NULL),
-    (3, N'PCN-202611-001', 3, 1, '2026-11-18 09:15:00',  4000000.00, 1, N'PT-ZUE-261118',  2, NULL, NULL, NULL, N'Thanh toán tiền mặt công nợ Zuellig', '2026-11-18 09:15:00', NULL),
-    (4, N'PCN-202611-002', 4, 2, '2026-11-26 16:00:00',  2000000.00, 2, N'UNC-IMP-ERR',    3, N'Nhập nhầm số tài khoản thụ hưởng', 1, '2026-11-26 16:30:00', N'Phiếu đã hủy trong 24h', '2026-11-26 16:00:00', '2026-11-26 16:30:00');
-SET IDENTITY_INSERT dbo.SupplierDebtPayment OFF;
-
--- ==============================================================================
--- 10. CUSTOMERS (dbo.Customer — 12 rows; all 4 tiers, KH004=99pts BVA)
--- ==============================================================================
+-- 8. CUSTOMERS (dbo.Customer — 12 rows)
 SET IDENTITY_INSERT dbo.Customer ON;
 INSERT INTO dbo.Customer
-    (CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address, DateOfBirth, LoyaltyPoints, MemberTier, CreatedAt)
+    (CustomerId, CustomerCode, FullName, PhoneNumber, LoyaltyPoints, MemberTier, CreatedAt)
 VALUES
-    ( 1, N'KH001', N'Nguyễn Minh Anh', N'0911000001', N'minhanh@gmail.com', N'Hai Bà Trưng, Hà Nội', '1995-03-14',   45, 1, '2026-09-01 09:00:00'),
-    ( 2, N'KH002', N'Trần Quốc Bảo', N'0911000002', N'quocbao@gmail.com', N'Đống Đa, Hà Nội', '1988-07-22',  240, 2, '2026-09-01 09:05:00'),
-    ( 3, N'KH003', N'Lê Thị Cẩm Vân', N'0911000003', N'camvan@gmail.com', N'Cầu Giấy, Hà Nội', '1992-11-05',   60, 1, '2026-09-02 09:10:00'),
-    ( 4, N'KH004', N'Phạm Hoàng Dũng', N'0911000004', N'hoangdung@gmail.com', N'Thanh Xuân, Hà Nội', '1990-01-19',   99, 1, '2026-09-02 09:15:00'),
-    ( 5, N'KH005', N'Hoàng Thu Hà', N'0911000005', N'thuha@gmail.com', N'Hoàn Kiếm, Hà Nội', '1985-05-30',  310, 2, '2026-09-03 10:00:00'),
-    ( 6, N'KH006', N'Vũ Đức Huy', N'0911000006', N'duchuy@gmail.com', N'Ba Đình, Hà Nội', '1980-09-12',  620, 3, '2026-09-04 10:10:00'),
-    ( 7, N'KH007', N'Đặng Thị Lan Anh', N'0911000007', N'lananh@gmail.com', N'Tây Hồ, Hà Nội', '1994-12-08',  180, 2, '2026-09-05 10:20:00'),
-    ( 8, N'KH008', N'Bùi Quang Minh', N'0911000008', N'quangminh@gmail.com', N'Long Biên, Hà Nội', '1978-04-25',  740, 3, '2026-09-06 10:30:00'),
-    ( 9, N'KH009', N'Đỗ Thị Ngọc Mai', N'0911000009', N'ngocmai@gmail.com', N'Hoàng Mai, Hà Nội', '1983-08-17',  850, 3, '2026-09-07 11:00:00'),
-    (10, N'KH010', N'Ngô Thành Nam', N'0911000010', N'thanhnam@gmail.com', N'Nam Từ Liêm, Hà Nội', '1975-02-03', 1250, 4, '2026-09-08 11:10:00'),
-    (11, N'KH011', N'Dương Thị Phương', N'0911000011', N'phuongduong@gmail.com', N'Bắc Từ Liêm, Hà Nội', '1982-06-21', 1480, 4, '2026-09-09 11:20:00'),
-    (12, N'KH012', N'Tạ Văn Sơn', N'0911000012', N'vanson@gmail.com', N'Hà Đông, Hà Nội', '1996-10-11',   30, 1, '2026-09-10 11:30:00');
+    ( 1, N'KH001', N'Nguyễn Minh Anh', N'0911000001',   45, 1, '2026-09-01 09:00:00'),
+    ( 2, N'KH002', N'Trần Quốc Bảo', N'0911000002',  240, 2, '2026-09-01 09:05:00'),
+    ( 3, N'KH003', N'Lê Thị Cẩm Vân', N'0911000003',   60, 1, '2026-09-02 09:10:00'),
+    ( 4, N'KH004', N'Phạm Hoàng Dũng', N'0911000004',   99, 1, '2026-09-02 09:15:00'),
+    ( 5, N'KH005', N'Hoàng Thu Hà', N'0911000005',  310, 2, '2026-09-03 10:00:00'),
+    ( 6, N'KH006', N'Vũ Đức Huy', N'0911000006',  620, 3, '2026-09-04 10:10:00'),
+    ( 7, N'KH007', N'Đặng Thị Lan Anh', N'0911000007',  180, 2, '2026-09-05 10:20:00'),
+    ( 8, N'KH008', N'Bùi Quang Minh', N'0911000008',  740, 3, '2026-09-06 10:30:00'),
+    ( 9, N'KH009', N'Đỗ Thị Ngọc Mai', N'0911000009',  850, 3, '2026-09-07 11:00:00'),
+    (10, N'KH010', N'Ngô Thành Nam', N'0911000010', 1250, 4, '2026-09-08 11:10:00'),
+    (11, N'KH011', N'Dương Thị Phương', N'0911000011', 1480, 4, '2026-09-09 11:20:00'),
+    (12, N'KH012', N'Tạ Văn Sơn', N'0911000012',   30, 1, '2026-09-10 11:30:00');
 SET IDENTITY_INSERT dbo.Customer OFF;
 
--- ==============================================================================
--- 11. INVOICES (dbo.Invoice — 18 rows: 14 Completed, 2 Draft, 2 Cancelled)
--- ==============================================================================
-SET IDENTITY_INSERT dbo.Invoice ON;
-INSERT INTO dbo.Invoice
-    (InvoiceId, InvoiceCode, DocumentDate, CreatedByUserId, CustomerId, Subtotal, DiscountAmount, TotalAmount,
-     DiscountStrategyCode, PaymentMethod, EarnedPoints, Status, CancelledByUserId, CancelledAt, CancelReason, Notes, CreatedAt, UpdatedAt)
-VALUES
-    ( 1, N'HD-202609-001', '2026-09-12 09:30:00', 3, 1, 1034000.00, 0.00, 1034000.00, N'NONE', 1, 103, 2, NULL, NULL, NULL, N'Bán lẻ Paracetamol & Efferalgan', '2026-09-12 09:30:00', '2026-09-12 09:30:00'),
-    ( 2, N'HD-202609-002', '2026-09-24 10:15:00', 3, 2, 3060000.00, 91800.00, 2968200.00, N'MEMBER_TIER', 2, 296, 2, NULL, NULL, NULL, N'Bán hàng cho KH002', '2026-09-24 10:15:00', '2026-09-24 10:15:00'),
-    ( 3, N'HD-202609-003', '2026-09-26 15:00:00', 5, 5, 1034000.00, 31020.00, 1002980.00, N'MEMBER_TIER', 1, 100, 2, NULL, NULL, NULL, N'Bán lẻ khách Silver', '2026-09-26 15:00:00', '2026-09-26 15:00:00'),
-    ( 4, N'HD-202609-004', '2026-09-29 11:20:00', 3, NULL, 969000.00, 0.00, 969000.00, N'NONE', 1, 0, 2, NULL, NULL, NULL, N'Bán lẻ khách vãng lai', '2026-09-29 11:20:00', '2026-09-29 11:20:00'),
-    ( 5, N'HD-202609-005', '2026-09-28 11:00:00', 3, 4, 291000.00, 0.00, 291000.00, N'NONE', 1, 29, 3, 1, '2026-09-28 13:00:00', N'Khách đổi ý không lấy hàng trong 2h', N'Đã hủy — loại khỏi BC03/BC05', '2026-09-28 11:00:00', '2026-09-28 13:00:00'),
-    ( 6, N'HD-202610-001', '2026-10-10 09:45:00', 3, 3, 1231000.00, 0.00, 1231000.00, N'NONE', 1, 123, 2, NULL, NULL, NULL, N'Bán lẻ cho KH003', '2026-10-10 09:45:00', '2026-10-10 09:45:00'),
-    ( 7, N'HD-202610-002', '2026-10-27 14:10:00', 3, 6, 2356000.00, 117800.00, 2238200.00, N'MEMBER_TIER', 2, 223, 2, NULL, NULL, NULL, N'Bán hàng cho KH006 — tách 2 lô FEFO (#8 & #15)', '2026-10-27 14:10:00', '2026-10-27 14:10:00'),
-    ( 8, N'HD-202610-003', '2026-10-28 10:30:00', 5, 8, 1510000.00, 75500.00, 1434500.00, N'MEMBER_TIER', 2, 143, 2, NULL, NULL, NULL, N'Bán lẻ khách Gold', '2026-10-28 10:30:00', '2026-10-28 10:30:00'),
-    ( 9, N'HD-202610-004', '2026-10-29 16:00:00', 1, 9, 1302000.00, 65100.00, 1236900.00, N'BULK_ORDER', 2, 123, 2, NULL, NULL, NULL, N'Đơn lớn áp BulkOrder 5% (>= 1.000.000đ)', '2026-10-29 16:00:00', '2026-10-29 16:00:00'),
-    (10, N'HD-202610-005', '2026-10-31 11:15:00', 5, 10, 1540000.00, 123200.00, 1416800.00, N'MEMBER_TIER', 2, 141, 2, NULL, NULL, NULL, N'Bán lẻ khách VIP giảm 8%', '2026-10-31 11:15:00', '2026-10-31 11:15:00'),
-    (11, N'HD-202610-006', '2026-10-30 17:00:00', 5, 4, 360000.00, 0.00, 360000.00, N'NONE', 1, 0, 1, NULL, NULL, NULL, N'Hóa đơn nháp cuối tháng 10 — loại khỏi BC03/BC05', '2026-10-30 17:00:00', NULL),
-    (12, N'HD-202611-001', '2026-11-11 09:00:00', 3, 7, 1540000.00, 46200.00, 1493800.00, N'MEMBER_TIER', 1, 149, 2, NULL, NULL, NULL, N'Bán lẻ cho KH007', '2026-11-11 09:00:00', '2026-11-11 09:00:00'),
-    (13, N'HD-202611-002', '2026-11-12 10:30:00', 3, 11, 2540000.00, 203200.00, 2336800.00, N'MEMBER_TIER', 2, 233, 2, NULL, NULL, NULL, N'Bán hàng cho KH011 (VIP 8%)', '2026-11-12 10:30:00', '2026-11-12 10:30:00'),
-    (14, N'HD-202611-003', '2026-11-24 15:40:00', 5, 12, 1700000.00, 85000.00, 1615000.00, N'BULK_ORDER', 2, 161, 2, NULL, NULL, NULL, N'Đơn lớn tách 2 lô FEFO (#19 & #22), BulkOrder 5%', '2026-11-24 15:40:00', '2026-11-24 15:40:00'),
-    (15, N'HD-202611-004', '2026-11-27 14:00:00', 3, NULL, 508000.00, 0.00, 508000.00, N'NONE', 1, 0, 2, NULL, NULL, NULL, N'Bán lẻ khách vãng lai cuối tháng 11', '2026-11-27 14:00:00', '2026-11-27 14:00:00'),
-    (16, N'HD-202611-005', '2026-11-20 10:00:00', 5, 5, 530000.00, 15900.00, 514100.00, N'MEMBER_TIER', 1, 51, 3, 1, '2026-11-20 14:00:00', N'Lập nhầm số lượng thuốc — Admin hủy trong 4h', N'Đã hủy — loại khỏi BC03/BC05', '2026-11-20 10:00:00', '2026-11-20 14:00:00'),
-    (17, N'HD-202611-006', '2026-11-29 16:45:00', 3, 1, 234000.00, 0.00, 234000.00, N'NONE', 1, 0, 1, NULL, NULL, NULL, N'Hóa đơn nháp chờ khách xác nhận — loại khỏi BC03/BC05', '2026-11-29 16:45:00', NULL),
-    (18, N'HD-202611-007', '2026-11-30 22:00:00', 5, 2, 582000.00, 17460.00, 564540.00, N'MEMBER_TIER', 2, 56, 2, NULL, NULL, NULL, N'HĐ hoàn tất trong 24h tính tại mốc 01/12 (dùng cho IT02/IT06)', '2026-11-30 22:00:00', '2026-11-30 22:00:00');
-SET IDENTITY_INSERT dbo.Invoice OFF;
-
--- ==============================================================================
--- 14. INVOICE ITEMS (dbo.InvoiceItem — 36 rows; exact match with DrugId, DrugBatchId & HistoricalCostPrice)
---     Stock conservation: SUM(Completed Quantity) == InitialQuantity - QuantityOnHand across all 13 sold batches!
--- ==============================================================================
-SET IDENTITY_INSERT dbo.InvoiceItem ON;
-INSERT INTO dbo.InvoiceItem
-    (InvoiceItemId, InvoiceId, DrugId, DrugBatchId, Quantity, HistoricalUnitPrice, HistoricalCostPrice)
-VALUES
-    ( 1,  1,  1,  1, 10,  65000.00,  45000.00),
-    ( 2,  1,  2,  2,  8,  48000.00,  32000.00),
-    ( 3,  2,  4,  4, 22,  55000.00,  38000.00),
-    ( 4,  2,  5,  6, 10, 185000.00, 140000.00),
-    ( 5,  3,  1,  1, 10,  65000.00,  45000.00),
-    ( 6,  3,  2,  2,  8,  48000.00,  32000.00),
-    ( 7,  4,  1,  1,  9,  65000.00,  45000.00),
-    ( 8,  4,  2,  2,  8,  48000.00,  32000.00),
-    ( 9,  5,  1,  1,  3,  65000.00,  45000.00),
-    (10,  5,  2,  2,  2,  48000.00,  32000.00),
-    (11,  6, 10, 12,  5, 115000.00,  82000.00),
-    (12,  6, 12, 13,  8,  82000.00,  58000.00),
-    (13,  7,  7,  8, 50,  38000.00,  24000.00),
-    (14,  7,  7, 15, 12,  38000.00,  24500.00),
-    (15,  8, 10, 12,  6, 115000.00,  82000.00),
-    (16,  8, 12, 13, 10,  82000.00,  58000.00),
-    (17,  9, 11, 16,  6, 135000.00,  96000.00),
-    (18,  9, 12, 13,  6,  82000.00,  58000.00),
-    (19, 10, 11, 16,  8, 135000.00,  96000.00),
-    (20, 10, 10, 12,  4, 115000.00,  82000.00),
-    (21, 11,  1, 10,  2,  65000.00,  46000.00),
-    (22, 11, 10, 12,  2, 115000.00,  82000.00),
-    (23, 12,  9, 18,  4,  45000.00,  31000.00),
-    (24, 12, 13, 19, 20,  68000.00,  45000.00),
-    (25, 13,  4,  4, 20,  55000.00,  38000.00),
-    (26, 13,  8, 11, 20,  72000.00,  52000.00),
-    (27, 14, 13, 19, 20,  68000.00,  45000.00),
-    (28, 14, 13, 22,  5,  68000.00,  46000.00),
-    (29, 15, 12, 13,  4,  82000.00,  58000.00),
-    (30, 15,  9, 18,  4,  45000.00,  31000.00),
-    (31, 16,  1, 10,  4,  65000.00,  46000.00),
-    (32, 16, 11, 16,  2, 135000.00,  96000.00),
-    (33, 17,  2, 17,  3,  48000.00,  33000.00),
-    (34, 17,  9, 18,  2,  45000.00,  31000.00),
-    (35, 18,  1,  1,  6,  65000.00,  45000.00),
-    (36, 18,  2,  2,  4,  48000.00,  32000.00);
-SET IDENTITY_INSERT dbo.InvoiceItem OFF;
-
--- ==============================================================================
--- 16. PROMOTIONS (dbo.Promotion — 4 rows — BFD 2.4, BR14)
--- Covers active (% capped & fixed), expired, and soft-locked promotions
--- ==============================================================================
+-- 9. PROMOTIONS (dbo.Promotion — 4 rows)
 SET IDENTITY_INSERT dbo.Promotion ON;
 INSERT INTO dbo.Promotion
     (PromotionId, PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount, MinOrderAmount,
@@ -328,31 +416,7 @@ VALUES
     (4, N'KM-NOIBO-20',    N'Ưu đãi nội bộ tạm ngừng (-20%, tối đa 200.000đ)',  1,    20.00, 200000.00, 100000.00, '2026-11-01', '2026-12-31', 0, N'Chương trình đang khóa mềm để kiểm thử BR14.',             '2026-11-01 08:00:00');
 SET IDENTITY_INSERT dbo.Promotion OFF;
 
--- ==============================================================================
--- 17 & 18. RETURN RECEIPTS & ITEMS (dbo.ReturnReceipt & dbo.ReturnReceiptItem — 4 rows — BR15)
--- PDT-202611-001 (Completed, RestockToInventory=0) & PDT-202611-002 (Draft, RestockToInventory=1):
--- Preserves 100% TV1 DrugBatch stock balance and covers both Return & Exchange types
--- ==============================================================================
-SET IDENTITY_INSERT dbo.ReturnReceipt ON;
-INSERT INTO dbo.ReturnReceipt
-    (ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
-     TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt)
-VALUES
-    (1, N'PDT-202611-001', 15, NULL, 3, '2026-11-29 10:00:00', 1, N'Vỏ hộp móp nhẹ, khách trả 1 hộp trong vòng 2 ngày (không nhập lại kho bán)', 45000.00, 2, N'Hoàn tiền mặt trực tiếp cho khách vãng lai (RestockToInventory = 0)', '2026-11-29 10:00:00', '2026-11-29 10:00:00'),
-    (2, N'PDT-202611-002', 14,   12, 5, '2026-11-26 09:30:00', 2, N'Khách đề nghị đổi 2 hộp nguyên tem sang quy cách mới',                       136000.00, 1, N'Phiếu nháp chờ xác nhận (loại khỏi BC03/BC05)',                       '2026-11-26 09:30:00', NULL);
-SET IDENTITY_INSERT dbo.ReturnReceipt OFF;
-
-SET IDENTITY_INSERT dbo.ReturnReceiptItem ON;
-INSERT INTO dbo.ReturnReceiptItem
-    (ReturnReceiptItemId, ReturnReceiptId, DrugId, DrugBatchId, ReturnedQuantity, HistoricalRefundUnitPrice, RestockToInventory)
-VALUES
-    (1, 1,  9, 18, 1, 45000.00, 0),
-    (2, 2, 13, 22, 2, 68000.00, 1);
-SET IDENTITY_INSERT dbo.ReturnReceiptItem OFF;
-
--- ==============================================================================
--- 19. VIETQR SETTING (dbo.VietQrSetting — 1 singleton default row)
--- ==============================================================================
+-- 10. VIETQR SETTING (dbo.VietQrSetting — 1 singleton default row)
 INSERT INTO dbo.VietQrSetting
     (SingletonKey, BankBin, BankShortName, AccountNumber, AccountName, TransferPrefix, UpdatedByUserId, CreatedAt)
 VALUES

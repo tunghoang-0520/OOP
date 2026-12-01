@@ -36,6 +36,18 @@ public sealed class CustomerService
         return _customerRepo.GetById(customerId);
     }
 
+    public Customer? GetByPhone(string phoneNumber)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+
+        if (string.IsNullOrWhiteSpace(phoneNumber))
+        {
+            throw new ValidationDomainException("Số điện thoại cần tra cứu không được để trống.");
+        }
+
+        return _customerRepo.GetByPhone(phoneNumber.Trim());
+    }
+
     public IReadOnlyList<Customer> Search(
         string? keyword = null,
         CustomerTier? memberTier = null,
@@ -48,10 +60,7 @@ public sealed class CustomerService
     public Customer CreateCustomer(
         string customerCode,
         string fullName,
-        string? phoneNumber = null,
-        string? email = null,
-        string? address = null,
-        DateTime? dateOfBirth = null)
+        string? phoneNumber = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -64,9 +73,6 @@ public sealed class CustomerService
             customerCode: customerCode,
             fullName: fullName,
             phoneNumber: phoneNumber,
-            email: email,
-            address: address,
-            dateOfBirth: dateOfBirth,
             loyaltyPoints: 0,
             isActive: true,
             createdAt: DateTime.Now);
@@ -75,13 +81,60 @@ public sealed class CustomerService
         return customer;
     }
 
+    public Customer QuickCreateByPhone(string phoneNumber, string fullName)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
+
+        if (string.IsNullOrWhiteSpace(phoneNumber))
+        {
+            throw new ValidationDomainException("Số điện thoại khách hàng không được để trống.");
+        }
+
+        string trimmedPhone = phoneNumber.Trim();
+        Customer? existing = _customerRepo.GetByPhone(trimmedPhone);
+        if (existing is not null)
+        {
+            throw new BusinessRuleException(
+                $"Số điện thoại '{trimmedPhone}' đã tồn tại ({existing.CustomerCode} - {existing.FullName}).");
+        }
+
+        string customerCode = GenerateUniqueCustomerCode();
+        var customer = new Customer(
+            customerCode: customerCode,
+            fullName: fullName,
+            phoneNumber: trimmedPhone,
+            loyaltyPoints: 0,
+            isActive: true,
+            createdAt: DateTime.Now);
+
+        _customerRepo.Insert(customer);
+        return customer;
+    }
+
+    private string GenerateUniqueCustomerCode()
+    {
+        string baseCode = $"KH{DateTime.Now:yyMMddHHmmss}";
+        if (_customerRepo.GetByCode(baseCode) is null)
+        {
+            return baseCode;
+        }
+
+        for (int i = 1; i <= 99; i++)
+        {
+            string candidate = $"{baseCode}{i:00}";
+            if (_customerRepo.GetByCode(candidate) is null)
+            {
+                return candidate;
+            }
+        }
+
+        return $"KH{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+    }
+
     public Customer UpdateCustomer(
         int customerId,
         string fullName,
-        string? phoneNumber = null,
-        string? email = null,
-        string? address = null,
-        DateTime? dateOfBirth = null)
+        string? phoneNumber = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -89,8 +142,7 @@ public sealed class CustomerService
             ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
         DateTime now = DateTime.Now;
-        customer.UpdateContactInfo(fullName, phoneNumber, email, address, now);
-        customer.UpdateMedicalProfile(dateOfBirth, now);
+        customer.UpdateContactInfo(fullName, phoneNumber, email: null, address: null, now);
 
         _customerRepo.Update(customer);
         return customer;

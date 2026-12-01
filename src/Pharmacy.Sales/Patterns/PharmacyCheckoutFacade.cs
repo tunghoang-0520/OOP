@@ -135,11 +135,16 @@ public sealed class PharmacyCheckoutFacade
         }
 
         IDiscountStrategy discountStrategy = _discountStrategyResolver.Resolve(request.DiscountStrategyCode);
-        if (discountStrategy is CatalogPromotionDiscountStrategy catalogPromotion
-            && !catalogPromotion.Promotion.IsEffectiveOn(saleDate))
+        Promotion? appliedPromotion = discountStrategy switch
+        {
+            CatalogPromotionDiscountStrategy catalogPromotion => catalogPromotion.Promotion,
+            MemberTierAndPromotionDiscountStrategy stackedPromotion => stackedPromotion.Promotion,
+            _ => null
+        };
+        if (appliedPromotion is not null && !appliedPromotion.IsEffectiveOn(saleDate))
         {
             throw new BusinessRuleException(
-                $"Chương trình khuyến mãi '{catalogPromotion.Promotion.PromotionCode}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
+                $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
         }
 
         // Tra cứu thuốc qua IInventoryQueryService (ISP — chỉ đọc TV1)

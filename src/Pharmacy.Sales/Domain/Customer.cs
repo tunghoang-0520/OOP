@@ -15,7 +15,6 @@ public sealed class Customer : PersonBase
     public const int VipMinPoints = 1000;
 
     public string CustomerCode => Code;
-    public DateTime? DateOfBirth { get; private set; }
     public int LoyaltyPoints { get; private set; }
     public CustomerTier MemberTier { get; private set; }
 
@@ -23,24 +22,19 @@ public sealed class Customer : PersonBase
         string customerCode,
         string fullName,
         string? phoneNumber = null,
-        string? email = null,
-        string? address = null,
-        DateTime? dateOfBirth = null,
         int loyaltyPoints = 0,
         CustomerTier? memberTier = null,
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null)
-        : base(customerCode, fullName, phoneNumber, email, address, isActive, id, createdAt, updatedAt)
+        : base(customerCode, fullName, phoneNumber, email: null, address: null, isActive, id, createdAt, updatedAt)
     {
         if (loyaltyPoints < 0)
         {
             throw new ValidationDomainException("Điểm tích lũy của khách hàng không được âm.");
         }
 
-        DateTime referenceDate = (createdAt ?? DateTime.Now).Date;
-        DateOfBirth = ValidateBirthDate(dateOfBirth, referenceDate);
         LoyaltyPoints = loyaltyPoints;
 
         CustomerTier expectedTier = CalculateTier(loyaltyPoints);
@@ -144,13 +138,6 @@ public sealed class Customer : PersonBase
         return actualDeducted;
     }
 
-    public void UpdateMedicalProfile(DateTime? dateOfBirth, DateTime? now = null)
-    {
-        DateTime referenceDate = (now ?? DateTime.Now).Date;
-        DateOfBirth = ValidateBirthDate(dateOfBirth, referenceDate);
-        MarkUpdated(now);
-    }
-
     public override string GetDisplayProfile()
     {
         string status = IsActive ? "Hoạt động" : "Ngừng theo dõi";
@@ -160,21 +147,5 @@ public sealed class Customer : PersonBase
     public override string GetContactSummary()
     {
         return $"{base.GetContactSummary()} | Hạng: {MemberTier} ({LoyaltyPoints} điểm)";
-    }
-
-    private static DateTime? ValidateBirthDate(DateTime? dateOfBirth, DateTime referenceDate)
-    {
-        if (!dateOfBirth.HasValue)
-        {
-            return null;
-        }
-
-        DateTime birthDate = dateOfBirth.Value.Date;
-        if (birthDate.Year < 1900 || birthDate > referenceDate)
-        {
-            throw new ValidationDomainException($"Ngày sinh ({birthDate:dd/MM/yyyy}) không hợp lệ.");
-        }
-
-        return birthDate;
     }
 }

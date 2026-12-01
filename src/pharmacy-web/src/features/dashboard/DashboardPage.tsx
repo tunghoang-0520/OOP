@@ -215,7 +215,6 @@ export function DashboardPage() {
                   </td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-on-surface">{b.drugName}</div>
-                    <div className="text-[11px] text-outline">{b.subtitle}</div>
                   </td>
                   <td className="py-3 px-4 text-on-surface-variant">{b.supplierName}</td>
                   <td className="py-3 px-4 text-right font-mono-data font-bold">{formatNumber(b.quantityOnHand)}</td>
@@ -284,7 +283,6 @@ export function DashboardPage() {
                           tone={doc.statusText.toLowerCase().includes('hủy') ? 'danger' : doc.statusText.includes('Nháp') || doc.statusText.includes('kiểm') ? 'mint' : 'safe'}
                         />
                       </div>
-                      <p className="text-xs text-on-surface-variant">{doc.subtitle}</p>
                       <p className="font-mono-data text-[11px] text-outline">{doc.metaText}</p>
                     </div>
                     <div className="text-right shrink-0">
@@ -331,7 +329,6 @@ export function DashboardPage() {
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-on-surface truncate">{item.title}</div>
-                      <div className="text-[11px] text-outline truncate mt-0.5">{item.subtitle}</div>
                     </div>
                     <div className="text-right shrink-0">
                       <div className={cn('font-mono-data text-xs font-bold', item.isUrgent ? 'text-error' : 'text-on-surface')}>

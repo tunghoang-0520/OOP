@@ -22,11 +22,11 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Store,
   Tag,
   Trash2,
   Truck,
   TrendingUp,
+  UserCog,
   Users,
   Wallet,
   X,
@@ -35,7 +35,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAlertStream } from '../../context/AlertStreamContext';
 import { translateRole, type UserRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
-import { ChangePasswordModal } from '../auth/ChangePasswordModal';
+import { AccountSettingsModal, type AccountSettingsTab } from '../auth/AccountSettingsModal';
 
 type GroupCode = 'SAL' | 'INV' | 'CAT' | 'RPT' | 'SYS';
 
@@ -94,15 +94,17 @@ const SECTIONS: SectionSpec[] = [
 const SIDEBAR_STORAGE_KEY = 'pharmcare_sidebar_collapsed';
 
 export function MainShellLayout() {
-  const { user, logout, hasRole } = useAuth();
+  const { user, avatarUrl, logout, hasRole } = useAuth();
   const { alerts } = useAlertStream();
   const navigate = useNavigate();
   const location = useLocation();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const [searchKeyword, setSearchKeyword] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [changePwOpen, setChangePwOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [accountModalTab, setAccountModalTab] = useState<AccountSettingsTab | null>(null);
   const [openGroup, setOpenGroup] = useState<GroupCode | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -155,6 +157,26 @@ export function MainShellLayout() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canPos, canImport, navigate]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [accountMenuOpen]);
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -306,20 +328,6 @@ export function MainShellLayout() {
           )}
         </button>
 
-        {/* Branch Card (Ẩn khi co thành Mini Rail) */}
-        {!sidebarCollapsed && (
-          <div className="px-3.5 py-1.5 shrink-0">
-            <div className="flex items-center gap-2 bg-surface-low px-3 py-2 rounded-lg border border-border-hairline">
-              <Store className="w-4 h-4 text-primary shrink-0" />
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-[10px] font-medium text-on-surface-variant">Chi nhánh hoạt động</span>
-                <span className="text-xs font-semibold text-on-surface truncate">Chi nhánh Trung tâm - Hà Nội</span>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-outline shrink-0" />
-            </div>
-          </div>
-        )}
-
         {/* Quick Actions F2 / F4 */}
         {(canPos || canImport) && (
           <div
@@ -437,11 +445,6 @@ export function MainShellLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[11px] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              Hệ thống online
-            </span>
-
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -463,36 +466,97 @@ export function MainShellLayout() {
 
             <div className="h-6 w-px bg-outline-variant/60" />
 
-            <div className="flex items-center gap-2.5">
-              <div className="text-right hidden sm:block">
-                <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>
-                <div className="text-[11px] font-medium text-primary">{translateRole(user?.role)}</div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-xs font-bold text-primary relative">
-                {initials}
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
-              </div>
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                title="Thao tác tài khoản"
+                className={cn(
+                  'flex items-center gap-2.5 px-2 py-1.5 rounded-xl border transition-all cursor-pointer',
+                  accountMenuOpen
+                    ? 'bg-surface-low border-primary/40 shadow-xs'
+                    : 'border-transparent hover:bg-surface-low hover:border-border-hairline'
+                )}
+              >
+                <div className="text-right hidden sm:block">
+                  <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>
+                  <div className="text-[11px] font-medium text-primary">{translateRole(user?.role)}</div>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-xs font-bold text-primary relative shrink-0 overflow-hidden">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt={user?.fullName ?? 'Avatar'} className="w-full h-full object-cover" />
+                  ) : (
+                    initials
+                  )}
+                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
+                </div>
+                <ChevronDown
+                  className={cn(
+                    'w-3.5 h-3.5 text-outline transition-transform duration-150 hidden sm:block',
+                    accountMenuOpen && 'rotate-180 text-primary'
+                  )}
+                />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-60 rounded-xl bg-surface-lowest border border-border-hairline shadow-clinical-lg py-1.5 z-50"
+                >
+                  <div className="px-3.5 py-2.5 border-b border-surface-container">
+                    <div className="text-xs font-bold text-on-surface truncate">{user?.fullName}</div>
+                    <div className="text-[11px] text-outline truncate mt-0.5">
+                      @{user?.username} • <span className="text-primary font-medium">{translateRole(user?.role)}</span>
+                    </div>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setAccountModalTab('profile');
+                      }}
+                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-medium text-on-surface hover:bg-surface-low transition-colors cursor-pointer text-left"
+                    >
+                      <UserCog className="w-4 h-4 text-primary shrink-0" />
+                      <span>Thông tin tài khoản</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setAccountModalTab('password');
+                      }}
+                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-medium text-on-surface hover:bg-surface-low transition-colors cursor-pointer text-left"
+                    >
+                      <KeyRound className="w-4 h-4 text-primary shrink-0" />
+                      <span>Đổi mật khẩu</span>
+                    </button>
+                  </div>
+
+                  <div className="my-1 border-t border-surface-container" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-semibold text-error hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setChangePwOpen(true)}
-              title="Đổi mật khẩu cá nhân"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-input-border bg-surface-lowest text-xs font-semibold text-on-surface-variant hover:border-primary hover:bg-surface-low cursor-pointer"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-primary" />
-              <span className="hidden lg:inline">Đổi MK</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Đăng xuất"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-error hover:bg-rose-100 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Đăng xuất</span>
-            </button>
           </div>
         </header>
 
@@ -552,7 +616,11 @@ export function MainShellLayout() {
         </div>
       )}
 
-      <ChangePasswordModal open={changePwOpen} onClose={() => setChangePwOpen(false)} />
+      <AccountSettingsModal
+        open={accountModalTab !== null}
+        initialTab={accountModalTab ?? 'profile'}
+        onClose={() => setAccountModalTab(null)}
+      />
     </div>
   );
 }

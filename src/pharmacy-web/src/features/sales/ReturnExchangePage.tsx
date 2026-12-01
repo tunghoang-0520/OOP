@@ -32,6 +32,10 @@ interface ReturnableLineDto {
   alreadyReturnedQuantity: number;
   remainingReturnableQuantity: number;
   historicalUnitPrice: number;
+  effectiveRefundUnitPrice: number;
+  drugName: string | null;
+  storageCondition: string;
+  isReturnable: boolean;
 }
 
 interface ReturnReceiptDto {
@@ -70,6 +74,7 @@ export function ReturnExchangePage() {
   const navigate = useNavigate();
 
   const [returnCode, setReturnCode] = useState(`PDT-${Date.now().toString().slice(-6)}`);
+  const [invoiceKeyword, setInvoiceKeyword] = useState('');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<number>(0);
   const [transactionType, setTransactionType] = useState<ReturnExchangeType>('Return');
   const [reason, setReason] = useState('Khách đổi/trả trong hạn 7 ngày');
@@ -80,8 +85,12 @@ export function ReturnExchangePage() {
   const [error, setError] = useState<string | null>(null);
 
   const { data: eligibleInvoices = [] } = useQuery({
-    queryKey: ['returns-eligible-invoices'],
-    queryFn: () => apiGet<EligibleInvoiceDto[]>('/api/returns/eligible-invoices'),
+    queryKey: ['returns-eligible-invoices', invoiceKeyword.trim()],
+    queryFn: () => {
+      const q = invoiceKeyword.trim();
+      const url = q ? `/api/returns/eligible-invoices?keyword=${encodeURIComponent(q)}` : '/api/returns/eligible-invoices';
+      return apiGet<EligibleInvoiceDto[]>(url);
+    },
   });
 
   const { data: returnableLines = [] } = useQuery({
@@ -244,6 +253,13 @@ export function ReturnExchangePage() {
 
           <div>
             <label className="block text-[11px] font-semibold mb-1">Hóa đơn gốc hợp lệ (≤ 7 ngày) *</label>
+            <input
+              type="text"
+              value={invoiceKeyword}
+              onChange={(e) => setInvoiceKeyword(e.target.value)}
+              placeholder="Tìm nhanh theo Mã hóa đơn hoặc SĐT khách hàng..."
+              className="w-full h-8 px-2.5 mb-2 rounded border border-input-border text-xs"
+            />
             <select
               value={selectedInvoiceId}
               onChange={(e) => {
@@ -252,7 +268,7 @@ export function ReturnExchangePage() {
               }}
               className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
             >
-              <option value={0}>-- Chọn hóa đơn gốc --</option>
+              <option value={0}>-- Chọn hóa đơn gốc ({eligibleInvoices.length} hóa đơn) --</option>
               {eligibleInvoices.map((inv) => (
                 <option key={inv.id} value={inv.id}>
                   {inv.invoiceCode} ({formatDateTime(inv.documentDate)}) — {formatVnd(inv.totalAmount)}
@@ -269,17 +285,29 @@ export function ReturnExchangePage() {
                     <th className="py-2 px-2.5">Thuốc / Lô</th>
                     <th className="py-2 px-2.5 text-right">Còn được trả</th>
                     <th className="py-2 px-2.5 text-right">SL Trả</th>
-                    <th className="py-2 px-2.5 text-center">Hoàn kho</th>
+                    <th className="py-2 px-2.5">Tình trạng hàng</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container">
                   {returnableLines.map((line) => {
                     const existing = draftLines.find((d) => d.drugId === line.drugId && d.batchId === line.batchId);
+                    const refundPrice = line.effectiveRefundUnitPrice > 0 ? line.effectiveRefundUnitPrice : line.historicalUnitPrice;
+                    const isBlocked = !line.isReturnable;
                     return (
-                      <tr key={`${line.drugId}-${line.batchId}`}>
+                      <tr key={`${line.drugId}-${line.batchId}`} className={isBlocked ? 'bg-rose-50/40 opacity-75' : undefined}>
                         <td className="py-2 px-2.5">
-                          <div className="font-semibold">{drugMap.get(line.drugId)?.drugName || `Thuốc #${line.drugId}`}</div>
-                          <div className="font-mono-data text-[10px] text-outline">Lô #{line.batchId} • {formatVnd(line.historicalUnitPrice)}</div>
+                          <div className="font-semibold flex items-center gap-1.5 flex-wrap">
+                            <span>{line.drugName || drugMap.get(line.drugId)?.drugName || `Thuốc #${line.drugId}`}</span>
+                            {isBlocked && (
+                              <StatusBadge label={`Cấm trả • ${line.storageCondition}`} tone="danger" />
+                            )}
+                          </div>
+                          <div className="font-mono-data text-[10px] text-outline">
+                            Lô #{line.batchId} • Hoàn thực tế: {formatVnd(refundPrice)}
+                            {refundPrice !== line.historicalUnitPrice && (
+                              <span className="ml-1 line-through opacity-70">{formatVnd(line.historicalUnitPrice)}</span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-2 px-2.5 text-right font-mono-data font-bold">{line.remainingReturnableQuantity}</td>
                         <td className="py-2 px-2.5 text-right">
@@ -287,6 +315,7 @@ export function ReturnExchangePage() {
                             type="number"
                             min={0}
                             max={line.remainingReturnableQuantity}
+                            disabled={isBlocked}
                             value={existing?.returnedQuantity ?? 0}
                             onChange={(e) => {
                               const qty = Math.min(line.remainingReturnableQuantity, Math.max(0, Number(e.target.value)));
@@ -299,31 +328,34 @@ export function ReturnExchangePage() {
                                     drugId: line.drugId,
                                     batchId: line.batchId,
                                     returnedQuantity: qty,
-                                    historicalUnitPrice: line.historicalUnitPrice,
+                                    historicalUnitPrice: refundPrice,
                                     restockToInventory: existing?.restockToInventory ?? true,
                                   },
                                 ];
                               });
                             }}
-                            className="w-16 h-7 px-1.5 text-right rounded border border-input-border font-mono-data"
+                            className="w-16 h-7 px-1.5 text-right rounded border border-input-border font-mono-data disabled:bg-surface-low"
                           />
                         </td>
-                        <td className="py-2 px-2.5 text-center">
-                          <input
-                            type="checkbox"
-                            checked={existing?.restockToInventory ?? true}
-                            disabled={!existing}
+                        <td className="py-2 px-2.5">
+                          <select
+                            disabled={!existing || isBlocked}
+                            value={existing?.restockToInventory ?? true ? 'intact' : 'defective'}
                             onChange={(e) => {
-                              const checked = e.target.checked;
+                              const restock = e.target.value === 'intact';
                               setDraftLines((prev) =>
                                 prev.map((x) =>
                                   x.drugId === line.drugId && x.batchId === line.batchId
-                                    ? { ...x, restockToInventory: checked }
+                                    ? { ...x, restockToInventory: restock }
                                     : x
                                 )
                               );
                             }}
-                          />
+                            className="h-7 px-1.5 rounded border border-input-border text-[11px] bg-surface-lowest disabled:opacity-50"
+                          >
+                            <option value="intact">Nguyên vẹn (Hoàn lô)</option>
+                            <option value="defective">Lỗi / Hư hỏng (Chờ hủy)</option>
+                          </select>
                         </td>
                       </tr>
                     );

@@ -114,17 +114,9 @@ public sealed class DiscountStrategyResolver
             return matched;
         }
 
-        if (_promotionRepo is not null)
+        if (TryResolvePromotionStrategy(normalizedCode, out IDiscountStrategy? promoStrategy))
         {
-            string promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
-            if (!string.IsNullOrWhiteSpace(promoCode))
-            {
-                Promotion? promotion = _promotionRepo.GetByCode(promoCode);
-                if (promotion is not null)
-                {
-                    return new CatalogPromotionDiscountStrategy(promotion);
-                }
-            }
+            return promoStrategy!;
         }
 
         throw new ValidationDomainException($"Không tìm thấy chiến lược giảm giá có mã '{normalizedCode}'.");
@@ -144,21 +136,58 @@ public sealed class DiscountStrategyResolver
             return true;
         }
 
-        if (_promotionRepo is not null)
+        if (TryResolvePromotionStrategy(normalizedCode, out strategy))
         {
-            string promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
-            if (!string.IsNullOrWhiteSpace(promoCode))
-            {
-                Promotion? promotion = _promotionRepo.GetByCode(promoCode);
-                if (promotion is not null)
-                {
-                    strategy = new CatalogPromotionDiscountStrategy(promotion);
-                    return true;
-                }
-            }
+            return true;
         }
 
         strategy = null;
+        return false;
+    }
+
+    private bool TryResolvePromotionStrategy(string normalizedCode, out IDiscountStrategy? strategy)
+    {
+        strategy = null;
+        if (_promotionRepo is null)
+        {
+            return false;
+        }
+
+        if (MemberTierAndPromotionDiscountStrategy.HasPrefix(normalizedCode))
+        {
+            string promoCode = MemberTierAndPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
+            if (string.IsNullOrWhiteSpace(promoCode))
+            {
+                return false;
+            }
+
+            Promotion? promotion = _promotionRepo.GetByCode(promoCode);
+            if (promotion is null)
+            {
+                return false;
+            }
+
+            IDiscountStrategy memberTierStrategy = _strategiesByCode.TryGetValue(
+                MemberTierDiscountStrategy.StrategyCode,
+                out IDiscountStrategy? registered)
+                ? registered
+                : new MemberTierDiscountStrategy();
+
+            strategy = new MemberTierAndPromotionDiscountStrategy(memberTierStrategy, promotion);
+            return true;
+        }
+
+        string singlePromoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
+        if (!string.IsNullOrWhiteSpace(singlePromoCode))
+        {
+            Promotion? promotion = _promotionRepo.GetByCode(singlePromoCode);
+            if (promotion is not null)
+            {
+                strategy = new CatalogPromotionDiscountStrategy(promotion);
+                return true;
+            }
+        }
+
         return false;
     }
 }

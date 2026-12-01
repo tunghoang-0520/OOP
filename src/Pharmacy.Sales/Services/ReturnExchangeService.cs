@@ -35,11 +35,15 @@ public sealed record ReturnableInvoiceLineDto(
     int PurchasedQuantity,
     int AlreadyReturnedQuantity,
     int RemainingReturnableQuantity,
-    decimal HistoricalUnitPrice);
+    decimal HistoricalUnitPrice,
+    decimal EffectiveRefundUnitPrice = 0m,
+    string? DrugName = null,
+    string StorageCondition = "Thường",
+    bool IsReturnable = true);
 
 /// <summary>
 /// Dịch vụ Quản lý Đổi Trả Thuốc liên phân hệ TV2 ↔ TV1 (BFD 4.3, BR15).
-/// Giao tiếp 100% qua Interface trong Pharmacy.Shared (IInventoryService.RestoreBatchStock, IUnitOfWork, IPharmacyEventBus),
+/// Giao tiếp 100% qua Interface trong Pharmacy.Shared (IInventoryService, IInventoryQueryService, IUnitOfWork, IPharmacyEventBus),
 /// tuyệt đối không tham chiếu trực tiếp Pharmacy.Inventory / SqlClient / WinForms.
 /// </summary>
 public sealed class ReturnExchangeService
@@ -48,6 +52,7 @@ public sealed class ReturnExchangeService
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly ICustomerRepository _customerRepo;
     private readonly IInventoryService _inventoryService;
+    private readonly IInventoryQueryService? _inventoryQueryService;
     private readonly IUnitOfWork _uow;
     private readonly IPharmacyEventBus _eventBus;
     private readonly ICurrentUserContext _userContext;
@@ -59,7 +64,8 @@ public sealed class ReturnExchangeService
         IInventoryService inventoryService,
         IUnitOfWork uow,
         IPharmacyEventBus eventBus,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        IInventoryQueryService? inventoryQueryService = null)
     {
         ArgumentNullException.ThrowIfNull(returnRepo);
         ArgumentNullException.ThrowIfNull(invoiceRepo);
@@ -73,6 +79,7 @@ public sealed class ReturnExchangeService
         _invoiceRepo = invoiceRepo;
         _customerRepo = customerRepo;
         _inventoryService = inventoryService;
+        _inventoryQueryService = inventoryQueryService;
         _uow = uow;
         _eventBus = eventBus;
         _userContext = userContext;
@@ -130,19 +137,29 @@ public sealed class ReturnExchangeService
         }
 
         IReadOnlyDictionary<int, int> returnedByBatch = _returnRepo.GetReturnedQuantitiesByInvoiceId(originalInvoiceId);
+        bool hasDiscount = invoice.Subtotal > 0m && invoice.DiscountAmount > 0m;
 
         var lines = new List<ReturnableInvoiceLineDto>(invoice.Items.Count);
         foreach (InvoiceItem line in invoice.Items)
         {
             int alreadyReturned = returnedByBatch.GetValueOrDefault(line.BatchId, 0);
             int remaining = Math.Max(0, line.Quantity - alreadyReturned);
+            decimal effectiveUnitPrice = hasDiscount
+                ? Math.Round((line.HistoricalUnitPrice * invoice.TotalAmount) / invoice.Subtotal, 0, MidpointRounding.AwayFromZero)
+                : line.HistoricalUnitPrice;
+            DrugSummaryDto? drug = _inventoryQueryService?.GetDrugInfo(line.DrugId);
+
             lines.Add(new ReturnableInvoiceLineDto(
                 DrugId: line.DrugId,
                 BatchId: line.BatchId,
                 PurchasedQuantity: line.Quantity,
                 AlreadyReturnedQuantity: alreadyReturned,
                 RemainingReturnableQuantity: remaining,
-                HistoricalUnitPrice: line.HistoricalUnitPrice));
+                HistoricalUnitPrice: line.HistoricalUnitPrice,
+                EffectiveRefundUnitPrice: effectiveUnitPrice,
+                DrugName: drug?.DrugName,
+                StorageCondition: drug?.StorageCondition ?? "Thường",
+                IsReturnable: drug?.IsReturnable ?? true));
         }
 
         return lines.AsReadOnly();
@@ -216,6 +233,7 @@ public sealed class ReturnExchangeService
         decimal currentDocRefundSoFar = 0m;
 
         var restoreRequests = new List<BatchRestoreRequest>();
+        var defectiveRequests = new List<BatchRestoreRequest>();
         foreach (ReturnExchangeItemRequest item in request.Items)
         {
             if (item.ReturnedQuantity <= 0)
@@ -228,6 +246,13 @@ public sealed class ReturnExchangeService
             {
                 throw new BusinessRuleException(
                     $"Lô thuốc #{item.BatchId} (Thuốc #{item.DrugId}) không tồn tại trên hóa đơn gốc {originalInvoice.InvoiceCode} (BR15).");
+            }
+
+            DrugSummaryDto? drugInfo = _inventoryQueryService?.GetDrugInfo(origLine.DrugId);
+            if (drugInfo is not null && !drugInfo.IsReturnable)
+            {
+                throw new BusinessRuleException(
+                    $"Thuốc '{drugInfo.DrugName}' ({drugInfo.StorageCondition}) thuộc danh mục không được phép đổi trả (BR15).");
             }
 
             int alreadyReturned = alreadyReturnedByBatch.GetValueOrDefault(item.BatchId, 0);
@@ -284,6 +309,10 @@ public sealed class ReturnExchangeService
             {
                 restoreRequests.Add(new BatchRestoreRequest(origLine.BatchId, item.ReturnedQuantity));
             }
+            else
+            {
+                defectiveRequests.Add(new BatchRestoreRequest(origLine.BatchId, item.ReturnedQuantity));
+            }
         }
 
         int pointsDeducted = 0;
@@ -300,6 +329,17 @@ public sealed class ReturnExchangeService
             if (restoreRequests.Count > 0)
             {
                 _inventoryService.RestoreBatchStock(restoreRequests.AsReadOnly(), _uow);
+            }
+
+            // Hàng lỗi/hư hỏng (RestockToInventory = false): không cộng kho bán lẻ, ghi nhận phiếu chờ xuất hủy
+            if (defectiveRequests.Count > 0)
+            {
+                _inventoryService.RecordDefectiveReturnForDisposal(
+                    returnDoc.ReturnDocumentCode,
+                    defectiveRequests.AsReadOnly(),
+                    actorUserId,
+                    returnDate,
+                    _uow);
             }
 
             // Trừ điểm tích lũy khách hàng tương ứng với số tiền hoàn trả (BR10 + BR15)

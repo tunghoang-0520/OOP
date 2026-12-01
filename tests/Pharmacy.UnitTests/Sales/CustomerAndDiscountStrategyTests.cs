@@ -1,7 +1,11 @@
+using Moq;
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Patterns;
+using Pharmacy.Sales.Repositories;
+using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
+using Pharmacy.Shared.Security;
 
 namespace Pharmacy.UnitTests.Sales;
 
@@ -98,6 +102,78 @@ public sealed class CustomerAndDiscountStrategyTests
         Assert.Same(memberTier, resolver.Resolve("member_tier"));
         Assert.Same(bulkOrder, resolver.Resolve("BULK_ORDER"));
         Assert.Throws<ValidationDomainException>(() => resolver.Resolve("UNKNOWN_CODE"));
+    }
+
+    [Fact]
+    public void StackedMemberTierAndPromotion_CalculatesSequentiallyAndResolvesViaPrefix()
+    {
+        // Arrange: Gold (5%), Promo 10% for orders >= 500,000đ, Subtotal = 500,000đ
+        // Sequential: Member = 500,000 * 5% = 25,000 -> Remaining = 475,000
+        // Eligibility MinOrderAmount (500,000) is checked against original Subtotal (500,000 >= 500,000 -> eligible!)
+        // Promo = 475,000 * 10% = 47,500 -> Total discount = 72,500
+        var goldCustomer = new Customer("KH-GLD", "KH Gold", phoneNumber: "0901234567", loyaltyPoints: 500);
+        var saleDate = new DateTime(2026, 11, 20);
+        var promo = new Promotion(
+            promotionCode: "TET2026",
+            programName: "Giảm 10% Tết",
+            discountType: PromotionDiscountType.Percentage,
+            discountValue: 10m,
+            maxDiscountAmount: null,
+            minOrderAmount: 500_000m,
+            startDate: new DateTime(2026, 11, 1),
+            endDate: new DateTime(2026, 11, 30),
+            isActive: true);
+
+        var promoRepo = new Mock<IPromotionRepository>();
+        promoRepo.Setup(r => r.GetByCode("TET2026", null)).Returns(promo);
+
+        var memberTier = new MemberTierDiscountStrategy();
+        var resolver = new DiscountStrategyResolver([new NoDiscountStrategy(), memberTier], promoRepo.Object);
+
+        IDiscountStrategy resolved = resolver.Resolve("MT+KM:TET2026");
+        var invoice = CreateDraftInvoiceWithSubtotal("HD-STACK-01", 500_000m);
+
+        // Act
+        decimal discount = resolved.CalculateDiscount(invoice, goldCustomer);
+
+        // Assert
+        Assert.IsType<MemberTierAndPromotionDiscountStrategy>(resolved);
+        Assert.Equal("MT+KM:TET2026", resolved.Code);
+        Assert.Equal(72_500m, discount);
+    }
+
+    [Fact]
+    public void CustomerService_GetByPhoneAndQuickCreate_WorksAndBlocksDuplicatePhone()
+    {
+        // Arrange
+        var userContext = new Mock<ICurrentUserContext>();
+        userContext.SetupGet(u => u.IsAuthenticated).Returns(true);
+        userContext.SetupGet(u => u.UserId).Returns(1);
+        userContext.SetupGet(u => u.Role).Returns(UserRole.Pharmacist);
+
+        var existingCustomer = new Customer("KH001", "Nguyễn Văn A", phoneNumber: "0911222333", id: 10);
+        var customerRepo = new Mock<ICustomerRepository>();
+        customerRepo.Setup(r => r.GetByPhone("0911222333", null)).Returns(existingCustomer);
+        customerRepo.Setup(r => r.GetByPhone("0988777666", null)).Returns((Customer?)null);
+        customerRepo.Setup(r => r.GetByCode(It.IsAny<string>(), null)).Returns((Customer?)null);
+        customerRepo.Setup(r => r.Insert(It.IsAny<Customer>(), null)).Returns(11);
+
+        var service = new CustomerService(customerRepo.Object, userContext.Object);
+
+        // Act & Assert 1: GetByPhone finds existing
+        Customer? found = service.GetByPhone(" 0911222333 ");
+        Assert.NotNull(found);
+        Assert.Equal(10, found.Id);
+
+        // Act & Assert 2: QuickCreateByPhone creates new customer
+        Customer created = service.QuickCreateByPhone("0988777666", "Trần Thị B");
+        Assert.Equal("0988777666", created.PhoneNumber);
+        Assert.Equal("Trần Thị B", created.FullName);
+        Assert.StartsWith("KH", created.CustomerCode);
+        customerRepo.Verify(r => r.Insert(It.IsAny<Customer>(), null), Times.Once);
+
+        // Act & Assert 3: QuickCreateByPhone blocks duplicate phone
+        Assert.Throws<BusinessRuleException>(() => service.QuickCreateByPhone("0911222333", "Khách trùng"));
     }
 
     private static Invoice CreateDraftInvoiceWithSubtotal(string code, decimal subtotal)

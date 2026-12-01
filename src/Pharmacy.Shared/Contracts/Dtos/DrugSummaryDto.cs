@@ -13,4 +13,7 @@ public sealed record DrugSummaryDto(
     decimal ListPrice,
     int MinimumStockLevel,
     int TotalAvailableStock,
-    bool IsActive);
+    bool IsActive,
+    string StorageCondition = "Thường",
+    bool IsReturnable = true,
+    string? Barcode = null);

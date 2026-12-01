@@ -8,12 +8,15 @@ namespace Pharmacy.Shared.Domain;
 public sealed class Drug : BaseEntity
 {
     public string DrugCode { get; private set; }
+    public string? Barcode { get; private set; }
     public string DrugName { get; private set; }
     public int DrugGroupId { get; private set; }
     public string ActiveIngredient { get; private set; }
     public string Unit { get; private set; }
     public decimal ListPrice { get; private set; }
     public int MinimumStockLevel { get; private set; }
+    public string StorageCondition { get; private set; }
+    public bool IsReturnable { get; private set; }
     public bool IsActive { get; private set; }
 
     public Drug(
@@ -27,16 +30,22 @@ public sealed class Drug : BaseEntity
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null)
+        DateTime? updatedAt = null,
+        string? storageCondition = null,
+        bool isReturnable = true,
+        string? barcode = null)
         : base(id, createdAt, updatedAt)
     {
         DrugCode = RequireText(drugCode, "Mã thuốc");
+        Barcode = NormalizeBarcode(barcode);
         DrugName = RequireText(drugName, "Tên thuốc");
         DrugGroupId = ValidateGroupId(drugGroupId);
         ActiveIngredient = RequireText(activeIngredient, "Hoạt chất");
         Unit = RequireText(unit, "Đơn vị tính");
         ListPrice = ValidatePrice(listPrice);
         MinimumStockLevel = ValidateThreshold(minimumStockLevel);
+        StorageCondition = string.IsNullOrWhiteSpace(storageCondition) ? "Thường" : storageCondition.Trim();
+        IsReturnable = isReturnable;
         IsActive = isActive;
     }
 
@@ -45,12 +54,27 @@ public sealed class Drug : BaseEntity
         int drugGroupId,
         string activeIngredient,
         string unit,
-        DateTime? now = null)
+        DateTime? now = null,
+        string? storageCondition = null,
+        bool? isReturnable = null,
+        string? barcode = null)
     {
         DrugName = RequireText(drugName, "Tên thuốc");
         DrugGroupId = ValidateGroupId(drugGroupId);
         ActiveIngredient = RequireText(activeIngredient, "Hoạt chất");
         Unit = RequireText(unit, "Đơn vị tính");
+        if (barcode is not null)
+        {
+            Barcode = NormalizeBarcode(barcode);
+        }
+        if (storageCondition is not null)
+        {
+            StorageCondition = string.IsNullOrWhiteSpace(storageCondition) ? "Thường" : storageCondition.Trim();
+        }
+        if (isReturnable.HasValue)
+        {
+            IsReturnable = isReturnable.Value;
+        }
         MarkUpdated(now);
     }
 
@@ -86,6 +110,22 @@ public sealed class Drug : BaseEntity
     {
         IsActive = true;
         MarkUpdated(now);
+    }
+
+    private static string? NormalizeBarcode(string? barcode)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+        {
+            return null;
+        }
+
+        string trimmed = barcode.Trim();
+        if (trimmed.Length > 50)
+        {
+            throw new ValidationDomainException("Mã vạch (Barcode) không được vượt quá 50 ký tự.");
+        }
+
+        return trimmed;
     }
 
     private static string RequireText(string value, string fieldName)

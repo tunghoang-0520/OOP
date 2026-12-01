@@ -15,7 +15,6 @@ export function Modal({
   open,
   onClose,
   title,
-  subtitle,
   children,
   maxWidthClass = 'max-w-2xl',
 }: ModalProps) {
@@ -41,7 +40,6 @@ export function Modal({
         <div className="px-5 py-4 border-b border-surface-container flex items-start justify-between gap-4 bg-surface-lowest">
           <div>
             <h3 className="font-headline text-base font-bold text-on-surface">{title}</h3>
-            {subtitle && <p className="text-xs text-outline mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"

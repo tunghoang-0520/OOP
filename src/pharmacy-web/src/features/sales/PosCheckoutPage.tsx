@@ -13,10 +13,15 @@ import {
   Plus,
   Printer,
   QrCode,
+  ScanBarcode,
+  Search,
   Settings,
   ShoppingCart,
   Sparkles,
+  Tag,
   Trash2,
+  UserPlus,
+  X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
@@ -42,10 +47,12 @@ import { useAlertStream } from '../../context/AlertStreamContext';
 import { cn } from '../../lib/cn';
 import { VietQrPaymentModal, type VietQrPayloadDto } from './VietQrPaymentModal';
 import { PrescriptionScannerModal, type ScannedCartItem } from './PrescriptionScannerModal';
+import { BarcodeScannerPanel } from './BarcodeScannerPanel';
 
 interface DrugDto {
   drugId: number;
   drugCode: string;
+  barcode: string | null;
   drugName: string;
   activeIngredient: string;
   unit: string;
@@ -57,13 +64,23 @@ interface CustomerDto {
   id: number;
   customerCode: string;
   fullName: string;
+  phoneNumber: string | null;
   memberTier: CustomerTier;
   loyaltyPoints: number;
+  isActive: boolean;
 }
 
-interface DiscountStrategyOption {
-  code: string;
-  displayName: string;
+interface PromotionDto {
+  id: number;
+  promotionCode: string;
+  programName: string;
+  discountType: 'Percentage' | 'FixedAmount' | number;
+  discountValue: number;
+  maxDiscountAmount: number | null;
+  minOrderAmount: number;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
 }
 
 interface DiscountPreviewDto {
@@ -133,7 +150,6 @@ interface ExchangeLocationState {
   prefillCustomerId?: number | null;
 }
 
-const QUICK_CASH_VALUES = [50000, 100000, 200000, 500000];
 
 export function PosCheckoutPage() {
   const { hasRole } = useAuth();
@@ -144,32 +160,46 @@ export function PosCheckoutPage() {
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<'pos' | 'history'>('pos');
+  const [addMode, setAddMode] = useState<'barcode' | 'search' | 'ai'>('search');
   const [drugSearch, setDrugSearch] = useState('');
   const [invoiceCode, setInvoiceCode] = useState(`HD-${Date.now().toString().slice(-6)}`);
-  const [customerId, setCustomerId] = useState<number>(0);
-  const [strategyCode, setStrategyCode] = useState<string>('NONE');
+
+  // Phone-based customer lookup & quick registration
+  const [phoneInput, setPhoneInput] = useState('');
+  const [matchedCustomer, setMatchedCustomer] = useState<CustomerDto | null>(null);
+  const [phoneLookupStatus, setPhoneLookupStatus] = useState<'idle' | 'searching' | 'found' | 'not_found' | 'error'>('idle');
+  const [phoneLookupError, setPhoneLookupError] = useState<string | null>(null);
+  const [newCustomerName, setNewCustomerName] = useState('');
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
+
+  // Direct promo code input
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromotionDto | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
+
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
-  const [cashTendered, setCashTendered] = useState<number>(0);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [completedReceipt, setCompletedReceipt] = useState<CompleteSaleResultDto | null>(null);
 
+  const customerId = matchedCustomer?.id ?? 0;
+
+  const strategyCode = useMemo(() => {
+    const hasMemberDiscount = matchedCustomer !== null && matchedCustomer.memberTier !== 'Standard';
+    const promoCode = appliedPromo?.promotionCode;
+    if (hasMemberDiscount && promoCode) return `MT+KM:${promoCode}`;
+    if (hasMemberDiscount) return 'MEMBER_TIER';
+    if (promoCode) return `KM:${promoCode}`;
+    return 'NONE';
+  }, [matchedCustomer, appliedPromo]);
+
   const { data: drugs = [] } = useQuery({
     queryKey: ['pos-drugs'],
     queryFn: () => apiGet<DrugDto[]>('/api/catalog/drugs'),
-  });
-
-  const { data: customers = [] } = useQuery({
-    queryKey: ['pos-customers'],
-    queryFn: () => apiGet<CustomerDto[]>('/api/customers'),
-  });
-
-  const { data: strategies = [] } = useQuery({
-    queryKey: ['pos-discount-strategies'],
-    queryFn: () => apiGet<DiscountStrategyOption[]>('/api/sales/discount-strategies'),
   });
 
   const { data: invoices = [], isLoading: loadingInvoices } = useQuery({
@@ -188,9 +218,20 @@ export function PosCheckoutPage() {
     const state = location.state as ExchangeLocationState | null;
     if (!state || drugs.length === 0) return;
 
-    if (state.exchangeCustomerId) setCustomerId(state.exchangeCustomerId);
+    const targetCustomerId = state.exchangeCustomerId || state.prefillCustomerId;
+    if (targetCustomerId && targetCustomerId > 0) {
+      apiGet<CustomerDto>(`/api/customers/${targetCustomerId}`)
+        .then((c) => {
+          setMatchedCustomer(c);
+          setPhoneInput(c.phoneNumber || '');
+          setPhoneLookupStatus('found');
+          setPhoneLookupError(null);
+        })
+        .catch(() => {
+          // Bỏ qua nếu không tải được khách hàng prefill
+        });
+    }
     if (state.exchangeNote) setNotes(state.exchangeNote);
-    if (state.prefillCustomerId) setCustomerId(state.prefillCustomerId);
     if (state.replacementDrugId) {
       const d = drugMap.get(state.replacementDrugId);
       if (d) {
@@ -218,11 +259,17 @@ export function PosCheckoutPage() {
       .filter(
         (d) =>
           d.drugCode.toLowerCase().includes(q) ||
+          (d.barcode ? d.barcode.toLowerCase().includes(q) : false) ||
           d.drugName.toLowerCase().includes(q) ||
           d.activeIngredient.toLowerCase().includes(q)
       )
       .slice(0, 12);
   }, [drugs, drugSearch]);
+
+  const cartQuantities = useMemo(
+    () => new Map(cart.map((c) => [c.drugId, c.quantity])),
+    [cart]
+  );
 
   const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
 
@@ -252,7 +299,6 @@ export function PosCheckoutPage() {
   const finalTotal = subtotal > 0 ? (discountPreview?.totalAmount ?? subtotal) : 0;
   const discountAmount = subtotal > 0 ? (discountPreview?.discountAmount ?? 0) : 0;
   const estimatedPoints = subtotal > 0 && customerId > 0 ? (discountPreview?.estimatedPoints ?? 0) : 0;
-  const changeAmount = Math.max(0, cashTendered - finalTotal);
 
   const {
     data: inlineVietQr,
@@ -280,10 +326,24 @@ export function PosCheckoutPage() {
 
   const addDrugToCart = (d: DrugDto) => {
     setError(null);
+    const existing = cart.find((l) => l.drugId === d.drugId);
+    if (d.totalAvailableStock <= 0) {
+      toast.warning(`Thuốc "${d.drugName}" đã hết tồn kho khả dụng.`);
+      return;
+    }
+    if (existing && existing.quantity >= d.totalAvailableStock) {
+      toast.warning(`Thuốc "${d.drugName}" đã đạt tối đa tồn kho (${d.totalAvailableStock} ${d.unit}).`);
+      return;
+    }
+
     setCart((prev) => {
-      const existing = prev.find((l) => l.drugId === d.drugId);
-      if (existing) {
-        return prev.map((l) => (l.drugId === d.drugId ? { ...l, quantity: l.quantity + 1 } : l));
+      const found = prev.find((l) => l.drugId === d.drugId);
+      if (found) {
+        return prev.map((l) =>
+          l.drugId === d.drugId
+            ? { ...l, quantity: Math.min(l.quantity + 1, d.totalAvailableStock) }
+            : l
+        );
       }
       return [
         ...prev,
@@ -332,16 +392,159 @@ export function PosCheckoutPage() {
     toast.success(`Đã nạp ${scannedItems.length} thuốc từ quét đơn AI/QR vào giỏ hàng.`);
   };
 
+  const clearCustomerSelection = () => {
+    setPhoneInput('');
+    setMatchedCustomer(null);
+    setPhoneLookupStatus('idle');
+    setPhoneLookupError(null);
+    setNewCustomerName('');
+  };
+
+  const lookupCustomerByPhone = async (rawPhone?: string) => {
+    const trimmed = (rawPhone ?? phoneInput).trim();
+    if (!trimmed) {
+      clearCustomerSelection();
+      return;
+    }
+
+    const digitCount = (trimmed.match(/\d/g) || []).length;
+    if (!/^[0-9+\-\s]{8,15}$/.test(trimmed) || digitCount < 8 || digitCount > 15) {
+      setMatchedCustomer(null);
+      setPhoneLookupStatus('error');
+      setPhoneLookupError('Số điện thoại không hợp lệ (cần 8–15 chữ số).');
+      return;
+    }
+
+    setPhoneLookupStatus('searching');
+    setPhoneLookupError(null);
+    try {
+      const found = await apiGet<CustomerDto>(`/api/customers/by-phone?phone=${encodeURIComponent(trimmed)}`);
+      setMatchedCustomer(found);
+      setPhoneLookupStatus('found');
+      setNewCustomerName('');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        setMatchedCustomer(null);
+        setPhoneLookupStatus('not_found');
+        setPhoneLookupError(null);
+      } else {
+        setMatchedCustomer(null);
+        setPhoneLookupStatus('error');
+        setPhoneLookupError(e instanceof Error ? e.message : 'Không thể tra cứu số điện thoại.');
+      }
+    }
+  };
+
+  const quickCreateCustomer = async (): Promise<CustomerDto> => {
+    const trimmedPhone = phoneInput.trim();
+    const trimmedName = newCustomerName.trim();
+    if (!trimmedPhone) throw new Error('Vui lòng nhập số điện thoại.');
+    if (!trimmedName) throw new Error('Vui lòng nhập họ tên khách hàng mới.');
+
+    setCreatingCustomer(true);
+    setPhoneLookupError(null);
+    try {
+      const created = await apiPost<CustomerDto>('/api/customers/quick', {
+        phoneNumber: trimmedPhone,
+        fullName: trimmedName,
+      });
+      setMatchedCustomer(created);
+      setPhoneLookupStatus('found');
+      setNewCustomerName('');
+      toast.success(`Đã tạo khách hàng mới: ${created.fullName} (${created.customerCode})`);
+      return created;
+    } catch (e) {
+      const msg = e instanceof ApiError || e instanceof Error ? e.message : 'Không thể tạo khách hàng mới.';
+      setPhoneLookupError(msg);
+      throw e;
+    } finally {
+      setCreatingCustomer(false);
+    }
+  };
+
+  const clearPromoCode = () => {
+    setPromoCodeInput('');
+    setAppliedPromo(null);
+    setPromoError(null);
+  };
+
+  const applyPromoCode = async () => {
+    const code = promoCodeInput.trim().toUpperCase().replace(/^KM:/, '');
+    if (!code) {
+      clearPromoCode();
+      return;
+    }
+
+    setCheckingPromo(true);
+    setPromoError(null);
+    try {
+      const promo = await apiGet<PromotionDto>(`/api/promotions/by-code?code=${encodeURIComponent(code)}`);
+      if (!promo.isActive) {
+        setAppliedPromo(null);
+        setPromoError(`Mã giảm giá '${promo.promotionCode}' đang tạm khóa.`);
+        return;
+      }
+
+      const today = toIsoDateInput(new Date());
+      const start = promo.startDate.slice(0, 10);
+      const end = promo.endDate.slice(0, 10);
+      if (today < start || today > end) {
+        setAppliedPromo(null);
+        setPromoError(`Mã giảm giá '${promo.promotionCode}' đã hết hạn hoặc chưa đến ngày áp dụng.`);
+        return;
+      }
+
+      if (subtotal > 0 && subtotal < promo.minOrderAmount) {
+        setAppliedPromo(null);
+        setPromoError(`Mã '${promo.promotionCode}' yêu cầu đơn tối thiểu ${formatVnd(promo.minOrderAmount)}.`);
+        return;
+      }
+
+      setPromoCodeInput(promo.promotionCode);
+      setAppliedPromo(promo);
+      toast.success(`Đã áp dụng mã giảm giá ${promo.promotionCode} — ${promo.programName}`);
+    } catch (e) {
+      setAppliedPromo(null);
+      if (e instanceof ApiError && e.status === 404) {
+        setPromoError(`Không tìm thấy mã giảm giá '${code}'.`);
+      } else {
+        setPromoError(e instanceof Error ? e.message : 'Không thể kiểm tra mã giảm giá.');
+      }
+    } finally {
+      setCheckingPromo(false);
+    }
+  };
+
   const checkoutMutation = useMutation({
     mutationFn: async () => {
       if (!invoiceCode.trim()) throw new Error('Mã hóa đơn không được để trống.');
       if (cart.length === 0) throw new Error('Giỏ hàng đang trống.');
 
+      let resolvedCustomer = matchedCustomer;
+      if (!resolvedCustomer && phoneInput.trim()) {
+        if (phoneLookupStatus === 'not_found') {
+          resolvedCustomer = await quickCreateCustomer();
+        } else {
+          throw new Error('Vui lòng tra cứu số điện thoại khách hàng trước khi thanh toán.');
+        }
+      }
+
+      const hasMemberDiscount = resolvedCustomer !== null && resolvedCustomer.memberTier !== 'Standard';
+      const promoCode = appliedPromo?.promotionCode;
+      const effectiveStrategyCode =
+        hasMemberDiscount && promoCode
+          ? `MT+KM:${promoCode}`
+          : hasMemberDiscount
+            ? 'MEMBER_TIER'
+            : promoCode
+              ? `KM:${promoCode}`
+              : 'NONE';
+
       return apiPost<CompleteSaleResultDto>('/api/sales/invoices', {
         invoiceCode: invoiceCode.trim(),
         items: cart.map((c) => ({ drugId: c.drugId, quantity: c.quantity })),
-        customerId: customerId > 0 ? customerId : null,
-        discountStrategyCode: strategyCode,
+        customerId: resolvedCustomer ? resolvedCustomer.id : null,
+        discountStrategyCode: effectiveStrategyCode,
         paymentMethod,
         notes: notes.trim() || null,
       });
@@ -352,7 +555,8 @@ export function PosCheckoutPage() {
       setCompletedReceipt(res);
       setCart([]);
       setNotes('');
-      setCashTendered(0);
+      clearCustomerSelection();
+      clearPromoCode();
       setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
       qc.invalidateQueries({ queryKey: ['pos-invoices'] });
@@ -450,42 +654,120 @@ export function PosCheckoutPage() {
           {/* Left: Drug Picker & Cart */}
           <div className="lg:col-span-7 space-y-4">
             <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 space-y-3">
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={drugSearch}
-                  onChange={(e) => setDrugSearch(e.target.value)}
-                  placeholder="Tìm nhanh thuốc theo mã, tên biệt dược, hoạt chất để thêm vào giỏ..."
-                  className="flex-1 h-10 px-3.5 rounded-lg border border-input-border bg-surface-low/40 text-sm outline-none focus:border-primary focus:bg-surface-lowest"
-                />
+              {/* 3 chế độ thêm sản phẩm vào hóa đơn */}
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surface-low border border-border-hairline">
                 <button
                   type="button"
-                  onClick={() => setScannerOpen(true)}
-                  className="h-10 px-3.5 rounded-lg bg-gradient-to-r from-primary to-primary-container text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-sm hover:opacity-95 cursor-pointer"
+                  onClick={() => setAddMode('barcode')}
+                  className={cn(
+                    'h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors',
+                    addMode === 'barcode'
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-lowest/60'
+                  )}
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Quét đơn thuốc bằng AI</span>
+                  <ScanBarcode className="w-4 h-4 shrink-0" />
+                  <span className="truncate">1. Quét mã vạch</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddMode('search')}
+                  className={cn(
+                    'h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors',
+                    addMode === 'search'
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-lowest/60'
+                  )}
+                >
+                  <Search className="w-4 h-4 shrink-0" />
+                  <span className="truncate">2. Tra cứu &amp; chọn</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddMode('ai');
+                    setScannerOpen(true);
+                  }}
+                  className={cn(
+                    'h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors',
+                    addMode === 'ai'
+                      ? 'bg-gradient-to-r from-primary to-primary-container text-white shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-lowest/60'
+                  )}
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span className="truncate">3. AI đọc đơn</span>
                 </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
-                {filteredDrugs.map((d) => (
-                  <button
-                    key={d.drugId}
-                    type="button"
-                    disabled={d.totalAvailableStock <= 0}
-                    onClick={() => addDrugToCart(d)}
-                    className="p-2.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:bg-surface-low/50 text-left transition-colors flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-on-surface truncate">{d.drugName}</span>
-                      </div>
-                      <div className="text-[11px] text-outline truncate">{d.activeIngredient} • Tồn: {d.totalAvailableStock} {d.unit}</div>
+
+              {addMode === 'barcode' && (
+                <BarcodeScannerPanel
+                  drugs={drugs}
+                  cartQuantities={cartQuantities}
+                  onAddDrug={addDrugToCart}
+                />
+              )}
+
+              {addMode === 'search' && (
+                <>
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={drugSearch}
+                      onChange={(e) => setDrugSearch(e.target.value)}
+                      placeholder="Tìm nhanh thuốc theo tên biệt dược, hoạt chất, mã thuốc hoặc mã vạch..."
+                      className="w-full h-10 pl-9 pr-3.5 rounded-lg border border-input-border bg-surface-low/40 text-sm outline-none focus:border-primary focus:bg-surface-lowest"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                    {filteredDrugs.map((d) => (
+                      <button
+                        key={d.drugId}
+                        type="button"
+                        disabled={d.totalAvailableStock <= 0}
+                        onClick={() => addDrugToCart(d)}
+                        className="p-2.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:bg-surface-low/50 text-left transition-colors flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-on-surface truncate">{d.drugName}</span>
+                            {d.barcode && (
+                              <span className="text-[10px] font-mono-data px-1.5 py-0.2 rounded bg-surface-low text-outline border border-border-hairline shrink-0">
+                                {d.barcode}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-outline truncate">{d.activeIngredient} • Tồn: {d.totalAvailableStock} {d.unit}</div>
+                        </div>
+                        <span className="font-mono-data text-xs font-bold text-primary shrink-0">{formatVnd(d.listPrice)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {addMode === 'ai' && (
+                <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="space-y-1 text-center sm:text-left">
+                    <div className="text-sm font-bold text-on-surface flex items-center justify-center sm:justify-start gap-1.5">
+                      <Sparkles className="w-4 h-4 text-primary" />
+                      <span>Tích hợp AI đọc đơn thuốc bệnh viện</span>
                     </div>
-                    <span className="font-mono-data text-xs font-bold text-primary shrink-0">{formatVnd(d.listPrice)}</span>
+                    <p className="text-xs text-outline">
+                      Tải ảnh, dán ảnh (Ctrl+V) hoặc chụp đơn thuốc / mã QR bệnh viện để tự động đối chiếu thuốc vào giỏ hàng.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen(true)}
+                    className="h-10 px-4 rounded-lg bg-gradient-to-r from-primary to-primary-container text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-sm hover:opacity-95 cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Mở trình quét đơn AI</span>
                   </button>
-                ))}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Cart Table */}
@@ -611,60 +893,181 @@ export function PosCheckoutPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">Mã hóa đơn *</label>
-                <input
-                  type="text"
-                  value={invoiceCode}
-                  onChange={(e) => setInvoiceCode(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">Phương thức TT</label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
-                >
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Phương thức TT</label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
+              >
                   <option value="Cash">Tiền mặt</option>
                   <option value="BankTransfer">Chuyển khoản (VietQR)</option>
                 </select>
+            </div>
+
+            {/* Phone-based Customer Lookup & Quick Create */}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-semibold">Số điện thoại khách hàng (Tích điểm &amp; Giảm giá hạng)</label>
+              <div className="flex gap-1.5">
+                <input
+                  type="tel"
+                  value={phoneInput}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPhoneInput(val);
+                    if (!val.trim()) {
+                      clearCustomerSelection();
+                    } else if (matchedCustomer && val.trim() !== (matchedCustomer.phoneNumber || '')) {
+                      setMatchedCustomer(null);
+                      setPhoneLookupStatus('idle');
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      lookupCustomerByPhone();
+                    }
+                  }}
+                  onBlur={() => {
+                    if (phoneInput.trim() && phoneLookupStatus === 'idle') {
+                      lookupCustomerByPhone();
+                    }
+                  }}
+                  placeholder="Nhập SĐT khách hàng (để trống = Khách vãng lai)..."
+                  className="flex-1 h-9 px-2.5 rounded border border-input-border text-xs font-mono-data bg-surface-lowest"
+                />
+                <button
+                  type="button"
+                  onClick={() => lookupCustomerByPhone()}
+                  disabled={phoneLookupStatus === 'searching' || !phoneInput.trim()}
+                  className="h-9 px-3 rounded border border-input-border bg-surface-low text-xs font-semibold hover:border-primary disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  {phoneLookupStatus === 'searching' ? 'Đang tìm...' : 'Tìm'}
+                </button>
+                {(phoneInput || matchedCustomer) && (
+                  <button
+                    type="button"
+                    onClick={clearCustomerSelection}
+                    title="Xóa / Khách vãng lai"
+                    className="h-9 px-2.5 rounded border border-input-border bg-surface-low text-xs text-on-surface-variant hover:text-error cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
+
+              {phoneLookupError && (
+                <p className="text-[11px] text-error font-medium">{phoneLookupError}</p>
+              )}
+
+              {matchedCustomer && (
+                <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="font-semibold text-on-surface">
+                      {matchedCustomer.fullName}{' '}
+                      <span className="font-mono-data text-[11px] text-on-surface-variant">({matchedCustomer.customerCode})</span>
+                    </div>
+                    <div className="text-[11px] text-on-surface-variant mt-0.5">
+                      Điểm hiện tại: <span className="font-mono-data font-semibold text-primary">{formatNumber(matchedCustomer.loyaltyPoints)}</span>
+                      {matchedCustomer.memberTier !== 'Standard' && (
+                        <span className="ml-2 text-emerald-700 font-semibold">• Tự động giảm hạng {matchedCustomer.memberTier}</span>
+                      )}
+                    </div>
+                  </div>
+                  <StatusBadge label={matchedCustomer.memberTier} tone={matchedCustomer.memberTier === 'VIP' ? 'safe' : 'mint'} />
+                </div>
+              )}
+
+              {phoneLookupStatus === 'not_found' && (
+                <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200 space-y-2">
+                  <div className="text-[11px] font-semibold text-amber-800 flex items-center gap-1.5">
+                    <UserPlus className="w-3.5 h-3.5" />
+                    SĐT chưa có trong hệ thống — Nhập họ tên để tạo nhanh &amp; tích điểm:
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={newCustomerName}
+                      onChange={(e) => setNewCustomerName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          quickCreateCustomer();
+                        }
+                      }}
+                      placeholder="Họ tên khách hàng mới *"
+                      className="flex-1 h-8 px-2.5 rounded border border-amber-300 bg-white text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => quickCreateCustomer()}
+                      disabled={creatingCustomer || !newCustomerName.trim()}
+                      className="h-8 px-3 rounded bg-primary text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    >
+                      {creatingCustomer ? 'Đang tạo...' : 'Tạo nhanh'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Khách hàng (Tích điểm)</label>
-              <select
-                value={customerId}
-                onChange={(e) => {
-                  setCustomerId(Number(e.target.value));
-                }}
-                className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
-              >
-                <option value={0}>-- Khách vãng lai --</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.customerCode} - {c.fullName} ({c.memberTier})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* Direct Promo Code Input */}
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold">Mã giảm giá (CTKM)</label>
+              <div className="flex gap-1.5">
+                <div className="relative flex-1">
+                  <Tag className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={promoCodeInput}
+                    onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        applyPromoCode();
+                      }
+                    }}
+                    placeholder="Nhập mã giảm giá (vd: TET2026)..."
+                    className="w-full h-9 pl-8 pr-2.5 rounded border border-input-border text-xs font-mono-data uppercase bg-surface-lowest"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={applyPromoCode}
+                  disabled={checkingPromo || !promoCodeInput.trim()}
+                  className="h-9 px-3 rounded border border-primary text-primary bg-primary/5 text-xs font-semibold hover:bg-primary/10 disabled:opacity-50 cursor-pointer"
+                >
+                  {checkingPromo ? 'Đang kiểm tra...' : 'Áp dụng'}
+                </button>
+                {appliedPromo && (
+                  <button
+                    type="button"
+                    onClick={clearPromoCode}
+                    title="Xóa mã giảm giá"
+                    className="h-9 px-2.5 rounded border border-input-border bg-surface-low text-xs text-on-surface-variant hover:text-error cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Chiến lược Chiết khấu / CTKM (Live OCP)</label>
-              <select
-                value={strategyCode}
-                onChange={(e) => setStrategyCode(e.target.value)}
-                className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
-              >
-                {strategies.map((s) => (
-                  <option key={s.code} value={s.code}>
-                    {s.displayName} ({s.code})
-                  </option>
-                ))}
-              </select>
+              {promoError && (
+                <p className="text-[11px] text-error font-medium">{promoError}</p>
+              )}
+
+              {appliedPromo && (
+                <div className="px-2.5 py-1.5 rounded bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-800 flex items-center justify-between">
+                  <span>
+                    Đang áp dụng: <strong className="font-mono-data">{appliedPromo.promotionCode}</strong> — {appliedPromo.programName}
+                  </span>
+                  {subtotal > 0 && subtotal < appliedPromo.minOrderAmount && (
+                    <span className="text-amber-700 font-semibold ml-2">
+                      (Chưa đạt đơn tối thiểu {formatVnd(appliedPromo.minOrderAmount)})
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Totals Card */}
@@ -688,35 +1091,6 @@ export function PosCheckoutPage() {
                 </div>
               )}
             </div>
-
-            {/* Quick Cash Tender Buttons */}
-            {paymentMethod === 'Cash' && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-on-surface-variant">
-                  <span>Tiền khách đưa nhanh:</span>
-                  <span className="font-mono-data text-primary">Thối lại: {formatVnd(changeAmount)}</span>
-                </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {QUICK_CASH_VALUES.map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setCashTendered(val)}
-                      className="h-7 rounded border border-input-border bg-surface-low text-[11px] font-mono-data font-semibold hover:border-primary cursor-pointer"
-                    >
-                      {(val / 1000).toLocaleString()}k
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setCashTendered(finalTotal)}
-                    className="h-7 rounded border border-primary/40 bg-secondary-fixed/50 text-[11px] font-semibold text-on-secondary-fixed cursor-pointer"
-                  >
-                    Vừa đủ
-                  </button>
-                </div>
-              </div>
-            )}
 
             {paymentMethod === 'BankTransfer' && (
               <div className="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200 text-xs space-y-2.5">

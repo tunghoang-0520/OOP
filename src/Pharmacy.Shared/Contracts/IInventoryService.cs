@@ -22,4 +22,15 @@ public interface IInventoryService
     /// (dùng khi Admin hủy phiếu đổi trả đã hoàn kho trước đó — BR15).
     /// </summary>
     void DeductSpecificBatchStock(IReadOnlyList<BatchDeductRequest> items, DateTime referenceDate, IUnitOfWork uow);
+
+    /// <summary>
+    /// Ghi nhận hàng trả lại bị lỗi/hư hỏng vào phiếu chờ xuất hủy (Draft DisposalReceipt)
+    /// trong cùng transaction mà không cộng ngược vào tồn kho bán lẻ (BR15).
+    /// </summary>
+    void RecordDefectiveReturnForDisposal(
+        string returnDocumentCode,
+        IReadOnlyList<BatchRestoreRequest> defectiveItems,
+        int actorUserId,
+        DateTime returnDate,
+        IUnitOfWork uow);
 }

@@ -45,6 +45,12 @@ public sealed class ReturnExchangeTests
         var uowMock = new Mock<IUnitOfWork>(MockBehavior.Strict);
         uowMock.Setup(u => u.BeginTransaction());
         uowMock.Setup(u => u.Commit());
+        inventoryServiceMock.Setup(s => s.RecordDefectiveReturnForDisposal(
+            "PDT-DAY7-OK",
+            It.IsAny<IReadOnlyList<BatchRestoreRequest>>(),
+            3,
+            new DateTime(2026, 11, 27, 16, 0, 0),
+            uowMock.Object));
 
         var eventBusMock = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
         eventBusMock.Setup(b => b.Publish(It.IsAny<ReturnExchangeCompletedEvent>()));
@@ -378,6 +384,166 @@ public sealed class ReturnExchangeTests
         lowStockBatch.ReverseRestoredStock(2, cancelTime);
         Assert.Equal(0, lowStockBatch.QuantityOnHand);
         Assert.Equal(BatchStatus.Depleted, lowStockBatch.Status);
+    }
+
+    [Fact]
+    public void CreateAndCompleteReturn_NonReturnableColdChainDrug_ThrowsBusinessRuleException()
+    {
+        DateTime saleDate = new(2026, 4, 1, 9, 0, 0);
+        DateTime returnDate = new(2026, 4, 3, 10, 0, 0);
+        Invoice invoice = CreateCompletedInvoice(801, "HD-COLD-01", saleDate, customerId: null, [(15, 30, 2, 420_000m, 350_000m)]);
+
+        var returnRepo = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        returnRepo.Setup(r => r.GetByCode("PDT-COLD-01", null)).Returns((ReturnReceipt?)null);
+        returnRepo.Setup(r => r.GetReturnedQuantitiesByInvoiceId(801, null)).Returns(new Dictionary<int, int>());
+
+        var invoiceRepo = new Mock<IInvoiceRepository>(MockBehavior.Strict);
+        invoiceRepo.Setup(r => r.GetById(801, null)).Returns(invoice);
+
+        var queryService = new Mock<IInventoryQueryService>(MockBehavior.Strict);
+        queryService.Setup(q => q.GetDrugInfo(15)).Returns(new DrugSummaryDto(
+            DrugId: 15,
+            DrugCode: "TH015",
+            DrugName: "Insulin Mixtard 30/70",
+            DrugGroupId: 3,
+            ActiveIngredient: "Insulin Human",
+            Unit: "Hộp 5 bút",
+            ListPrice: 420_000m,
+            MinimumStockLevel: 10,
+            TotalAvailableStock: 20,
+            IsActive: true,
+            StorageCondition: "Bảo quản lạnh 2-8°C",
+            IsReturnable: false));
+
+        var pharmacistContext = new CurrentUserContext();
+        pharmacistContext.SetCurrentUser(3, "banhang01", "Dược sĩ An", UserRole.Pharmacist);
+
+        var service = new ReturnExchangeService(
+            returnRepo.Object,
+            invoiceRepo.Object,
+            new Mock<ICustomerRepository>(MockBehavior.Strict).Object,
+            new Mock<IInventoryService>(MockBehavior.Strict).Object,
+            new Mock<IUnitOfWork>(MockBehavior.Strict).Object,
+            new Mock<IPharmacyEventBus>(MockBehavior.Strict).Object,
+            pharmacistContext,
+            queryService.Object);
+
+        var req = new CreateReturnExchangeRequest(
+            "PDT-COLD-01",
+            801,
+            ReturnExchangeType.Return,
+            "Khách đổi ý",
+            [new ReturnExchangeItemRequest(15, 30, 1, RestockToInventory: true)],
+            ReturnDate: returnDate);
+
+        BusinessRuleException ex = Assert.Throws<BusinessRuleException>(() => service.CreateAndCompleteReturn(req));
+        Assert.Contains("Bảo quản lạnh 2-8°C", ex.Message);
+    }
+
+    [Fact]
+    public void CreateAndCompleteReturn_DefectiveItem_RecordsDisposalWithoutRestocking()
+    {
+        DateTime saleDate = new(2026, 4, 1, 9, 0, 0);
+        DateTime returnDate = new(2026, 4, 3, 10, 0, 0);
+        Invoice invoice = CreateCompletedInvoice(802, "HD-DEF-01", saleDate, customerId: null, [(1, 10, 3, 65_000m, 45_000m)]);
+
+        var returnRepo = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        returnRepo.Setup(r => r.GetByCode("PDT-DEF-01", null)).Returns((ReturnReceipt?)null);
+        returnRepo.Setup(r => r.GetReturnedQuantitiesByInvoiceId(802, null)).Returns(new Dictionary<int, int>());
+        returnRepo.Setup(r => r.Insert(It.IsAny<ReturnReceipt>(), It.IsAny<IUnitOfWork?>()))
+            .Callback<ReturnReceipt, IUnitOfWork?>((doc, _) => doc.SetId(902))
+            .Returns(902);
+
+        var invoiceRepo = new Mock<IInvoiceRepository>(MockBehavior.Strict);
+        invoiceRepo.Setup(r => r.GetById(802, null)).Returns(invoice);
+
+        var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        uow.Setup(u => u.BeginTransaction());
+        uow.Setup(u => u.Commit());
+
+        var inventoryService = new Mock<IInventoryService>(MockBehavior.Strict);
+        inventoryService.Setup(s => s.RecordDefectiveReturnForDisposal(
+            "PDT-DEF-01",
+            It.Is<IReadOnlyList<BatchRestoreRequest>>(l => l.Count == 1 && l[0].BatchId == 10 && l[0].Quantity == 2),
+            3,
+            returnDate,
+            uow.Object));
+
+        var eventBus = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
+        eventBus.Setup(b => b.Publish(It.IsAny<ReturnExchangeCompletedEvent>()));
+
+        var pharmacistContext = new CurrentUserContext();
+        pharmacistContext.SetCurrentUser(3, "banhang01", "Dược sĩ An", UserRole.Pharmacist);
+
+        var service = new ReturnExchangeService(
+            returnRepo.Object,
+            invoiceRepo.Object,
+            new Mock<ICustomerRepository>(MockBehavior.Strict).Object,
+            inventoryService.Object,
+            uow.Object,
+            eventBus.Object,
+            pharmacistContext);
+
+        var req = new CreateReturnExchangeRequest(
+            "PDT-DEF-01",
+            802,
+            ReturnExchangeType.Return,
+            "Vỉ thuốc bị rách niêm phong từ NSX",
+            [new ReturnExchangeItemRequest(1, 10, 2, RestockToInventory: false)],
+            ReturnDate: returnDate);
+
+        ReturnExchangeResult result = service.CreateAndCompleteReturn(req);
+
+        Assert.Equal(130_000m, result.ReturnDocument.TotalRefundAmount);
+        Assert.Equal(0, result.RestoredBatchCount);
+        inventoryService.Verify(s => s.RestoreBatchStock(It.IsAny<IReadOnlyList<BatchRestoreRequest>>(), It.IsAny<IUnitOfWork>()), Times.Never);
+        inventoryService.Verify(s => s.RecordDefectiveReturnForDisposal(
+            "PDT-DEF-01",
+            It.IsAny<IReadOnlyList<BatchRestoreRequest>>(),
+            3,
+            returnDate,
+            uow.Object), Times.Once);
+        uow.Verify(u => u.Commit(), Times.Once);
+    }
+
+    [Fact]
+    public void GetReturnableLinesForInvoice_DiscountedInvoice_ComputesEffectiveRefundUnitPriceAndDrugFlags()
+    {
+        DateTime saleDate = new(2026, 4, 1, 9, 0, 0);
+        var invoice = new Invoice("HD-DISC-01", saleDate, createdByUserId: 3, customerId: null, id: 803, createdAt: saleDate);
+        invoice.AddLineItem(1, 10, 2, 100_000m, 70_000m, saleDate);
+        invoice.ApplyDiscountAmount(20_000m, "KM:TEST", saleDate);
+        invoice.Complete(0, saleDate); // Subtotal 200,000, TotalAmount 180,000 => effective unit price = 90,000
+
+        var returnRepo = new Mock<IReturnReceiptRepository>(MockBehavior.Strict);
+        returnRepo.Setup(r => r.GetReturnedQuantitiesByInvoiceId(803, null)).Returns(new Dictionary<int, int>());
+
+        var invoiceRepo = new Mock<IInvoiceRepository>(MockBehavior.Strict);
+        invoiceRepo.Setup(r => r.GetById(803, null)).Returns(invoice);
+
+        var queryService = new Mock<IInventoryQueryService>(MockBehavior.Strict);
+        queryService.Setup(q => q.GetDrugInfo(1)).Returns(new DrugSummaryDto(
+            1, "TH001", "Paracetamol 500mg", 1, "Paracetamol", "Hộp", 100_000m, 10, 50, true, "Thường", true));
+
+        var pharmacistContext = new CurrentUserContext();
+        pharmacistContext.SetCurrentUser(3, "banhang01", "Dược sĩ An", UserRole.Pharmacist);
+
+        var service = new ReturnExchangeService(
+            returnRepo.Object,
+            invoiceRepo.Object,
+            new Mock<ICustomerRepository>(MockBehavior.Strict).Object,
+            new Mock<IInventoryService>(MockBehavior.Strict).Object,
+            new Mock<IUnitOfWork>(MockBehavior.Strict).Object,
+            new Mock<IPharmacyEventBus>(MockBehavior.Strict).Object,
+            pharmacistContext,
+            queryService.Object);
+
+        IReadOnlyList<ReturnableInvoiceLineDto> lines = service.GetReturnableLinesForInvoice(803);
+        ReturnableInvoiceLineDto single = Assert.Single(lines);
+        Assert.Equal(100_000m, single.HistoricalUnitPrice);
+        Assert.Equal(90_000m, single.EffectiveRefundUnitPrice);
+        Assert.Equal("Paracetamol 500mg", single.DrugName);
+        Assert.True(single.IsReturnable);
     }
 
     private static Invoice CreateCompletedInvoice(

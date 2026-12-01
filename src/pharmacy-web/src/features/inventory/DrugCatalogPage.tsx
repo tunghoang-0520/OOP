@@ -22,6 +22,7 @@ interface DrugCategoryDto {
 interface DrugSummaryDto {
   drugId: number;
   drugCode: string;
+  barcode: string | null;
   drugName: string;
   drugGroupId: number;
   groupName: string;
@@ -45,6 +46,7 @@ export function DrugCatalogPage() {
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [drugCode, setDrugCode] = useState('');
+  const [barcode, setBarcode] = useState('');
   const [drugName, setDrugName] = useState('');
   const [drugGroupId, setDrugGroupId] = useState<number>(0);
   const [activeIngredient, setActiveIngredient] = useState('');
@@ -78,6 +80,7 @@ export function DrugCatalogPage() {
   const startNew = () => {
     setSelectedId(null);
     setDrugCode('');
+    setBarcode('');
     setDrugName('');
     setDrugGroupId(activeCategories[0]?.id || 0);
     setActiveIngredient('');
@@ -91,6 +94,7 @@ export function DrugCatalogPage() {
   const selectRow = (d: DrugSummaryDto) => {
     setSelectedId(d.drugId);
     setDrugCode(d.drugCode);
+    setBarcode(d.barcode ?? '');
     setDrugName(d.drugName);
     setDrugGroupId(d.drugGroupId);
     setActiveIngredient(d.activeIngredient);
@@ -120,6 +124,7 @@ export function DrugCatalogPage() {
           unit: unit.trim(),
           listPrice: priceNum,
           minimumStockLevel: minStockNum,
+          barcode: barcode.trim(),
         });
       } else {
         await apiPost('/api/catalog/drugs', {
@@ -130,6 +135,7 @@ export function DrugCatalogPage() {
           unit: unit.trim(),
           listPrice: priceNum,
           minimumStockLevel: minStockNum,
+          barcode: barcode.trim() || null,
         });
       }
     },
@@ -157,7 +163,14 @@ export function DrugCatalogPage() {
     {
       key: 'code',
       header: 'Mã thuốc',
-      render: (r) => <span className="font-mono-data font-bold text-primary">{r.drugCode}</span>,
+      render: (r) => (
+        <div>
+          <span className="font-mono-data font-bold text-primary">{r.drugCode}</span>
+          {r.barcode && (
+            <div className="text-[10px] font-mono-data text-outline">{r.barcode}</div>
+          )}
+        </div>
+      ),
     },
     {
       key: 'name',
@@ -323,6 +336,18 @@ export function DrugCatalogPage() {
                 className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Mã vạch (Barcode)</label>
+            <input
+              type="text"
+              disabled={!canEdit}
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              placeholder="VD: 8934567890123 (tùy chọn)"
+              className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data"
+            />
           </div>
 
           <div>

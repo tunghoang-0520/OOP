@@ -24,7 +24,10 @@ public sealed class CatalogController : ControllerBase
         string ActiveIngredient,
         string Unit,
         decimal ListPrice,
-        int MinimumStockLevel);
+        int MinimumStockLevel,
+        string? StorageCondition = null,
+        bool IsReturnable = true,
+        string? Barcode = null);
 
     public sealed record UpdateDrugRequest(
         string DrugName,
@@ -32,7 +35,10 @@ public sealed class CatalogController : ControllerBase
         string ActiveIngredient,
         string Unit,
         decimal ListPrice,
-        int MinimumStockLevel);
+        int MinimumStockLevel,
+        string? StorageCondition = null,
+        bool? IsReturnable = null,
+        string? Barcode = null);
 
     public sealed record CreateSupplierRequest(
         string SupplierCode,
@@ -114,7 +120,10 @@ public sealed class CatalogController : ControllerBase
             activeIngredient: request.ActiveIngredient,
             unit: request.Unit,
             listPrice: request.ListPrice,
-            minimumStockLevel: request.MinimumStockLevel);
+            minimumStockLevel: request.MinimumStockLevel,
+            storageCondition: request.StorageCondition,
+            isReturnable: request.IsReturnable,
+            barcode: request.Barcode);
         int id = _catalogService.CreateDrug(drug);
         return Ok(new { id });
     }
@@ -130,7 +139,10 @@ public sealed class CatalogController : ControllerBase
             request.ActiveIngredient,
             request.Unit,
             request.ListPrice,
-            request.MinimumStockLevel);
+            request.MinimumStockLevel,
+            request.StorageCondition,
+            request.IsReturnable,
+            request.Barcode);
         return Ok(new { message = "Cập nhật thuốc thành công." });
     }
 

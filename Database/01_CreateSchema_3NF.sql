@@ -83,12 +83,15 @@ CREATE TABLE dbo.Drug
 (
     DrugId              INT IDENTITY(1,1) NOT NULL,
     DrugCode            NVARCHAR(20)      NOT NULL,
+    Barcode             NVARCHAR(50)      NULL,
     DrugName            NVARCHAR(150)     NOT NULL,
     DrugCategoryId      INT               NOT NULL,
     ActiveIngredient    NVARCHAR(200)     NOT NULL,
     Unit                NVARCHAR(30)      NOT NULL,
     ListPrice           DECIMAL(18,2)     NOT NULL,
     MinimumStockLevel   INT               NOT NULL CONSTRAINT DF_Drug_MinimumStockLevel DEFAULT (10),
+    StorageCondition    NVARCHAR(100)     NOT NULL CONSTRAINT DF_Drug_StorageCondition DEFAULT (N'Thường'),
+    IsReturnable        BIT               NOT NULL CONSTRAINT DF_Drug_IsReturnable DEFAULT (1),
     IsActive            BIT               NOT NULL CONSTRAINT DF_Drug_IsActive DEFAULT (1),
     CreatedAt           DATETIME2(0)      NOT NULL CONSTRAINT DF_Drug_CreatedAt DEFAULT (SYSDATETIME()),
     UpdatedAt           DATETIME2(0)      NULL,
@@ -100,6 +103,11 @@ CREATE TABLE dbo.Drug
     CONSTRAINT CK_Drug_ListPrice CHECK (ListPrice > 0),
     CONSTRAINT CK_Drug_MinimumStockLevel CHECK (MinimumStockLevel >= 0)
 );
+GO
+
+CREATE UNIQUE NONCLUSTERED INDEX IX_Drug_Barcode_Unique
+    ON dbo.Drug (Barcode)
+    WHERE Barcode IS NOT NULL;
 GO
 
 -- 4. ImportReceipt (mapped 1-to-1 with ImportReceipt)
@@ -356,9 +364,6 @@ CREATE TABLE dbo.Customer
     CustomerCode    NVARCHAR(20)      NOT NULL,
     FullName        NVARCHAR(120)     NOT NULL,
     PhoneNumber     NVARCHAR(20)      NULL,
-    Email           NVARCHAR(120)     NULL,
-    Address         NVARCHAR(255)     NULL,
-    DateOfBirth     DATE              NULL,
     LoyaltyPoints   INT               NOT NULL CONSTRAINT DF_Customer_LoyaltyPoints DEFAULT (0),
     MemberTier      TINYINT           NOT NULL CONSTRAINT DF_Customer_MemberTier DEFAULT (1), -- 1=Standard, 2=Silver, 3=Gold, 4=VIP
     IsActive        BIT               NOT NULL CONSTRAINT DF_Customer_IsActive DEFAULT (1),

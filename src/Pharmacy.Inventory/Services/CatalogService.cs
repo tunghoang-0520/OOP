@@ -106,6 +106,11 @@ public sealed class CatalogService
             throw new BusinessRuleException($"Mã thuốc '{drug.DrugCode}' đã tồn tại trong hệ thống.");
         }
 
+        if (!string.IsNullOrWhiteSpace(drug.Barcode) && _drugRepo.GetByBarcode(drug.Barcode) is not null)
+        {
+            throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho một thuốc khác.");
+        }
+
         return _drugRepo.Add(drug);
     }
 
@@ -116,7 +121,10 @@ public sealed class CatalogService
         string activeIngredient,
         string unit,
         decimal listPrice,
-        int minimumStockLevel)
+        int minimumStockLevel,
+        string? storageCondition = null,
+        bool? isReturnable = null,
+        string? barcode = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
@@ -125,7 +133,16 @@ public sealed class CatalogService
 
         RequireActiveGroup(drugGroupId);
 
-        drug.UpdateDetails(drugName, drugGroupId, activeIngredient, unit);
+        if (!string.IsNullOrWhiteSpace(barcode))
+        {
+            Drug? existingByBarcode = _drugRepo.GetByBarcode(barcode.Trim());
+            if (existingByBarcode is not null && existingByBarcode.Id != drugId)
+            {
+                throw new BusinessRuleException($"Mã vạch '{barcode.Trim()}' đã được gán cho thuốc '{existingByBarcode.DrugName}'.");
+            }
+        }
+
+        drug.UpdateDetails(drugName, drugGroupId, activeIngredient, unit, storageCondition: storageCondition, isReturnable: isReturnable, barcode: barcode);
         drug.ChangeListedPrice(listPrice);
         drug.UpdateMinimumStockThreshold(minimumStockLevel);
         _drugRepo.Update(drug);

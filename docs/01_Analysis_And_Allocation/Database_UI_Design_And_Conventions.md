@@ -53,7 +53,7 @@ Toàn bộ 17 màn hình sử dụng thống nhất Design System *Clinical Clar
 | # | Màn hình React & Route | Mã BFD | Vai trò (60/40) | Mẫu giao diện | Bảng CSDL chính tác động |
 | :-: | :--- | :---: | :---: | :--- | :--- |
 | 1 | `LoginPage` (`/login`) | `1.3` | User | Trang xác thực Cookie PBKDF2 | `User` |
-| 2 | `MainShellLayout` + `DashboardPage` (`/`) | `1.3` | User | Shell điều hướng RBAC + KPI + Drawer cảnh báo SSE + `ChangePasswordModal` | `DrugBatch`, `Drug`, `Invoice` (qua Observer) |
+| 2 | `MainShellLayout` + `DashboardPage` (`/`) | `1.3` | User | Shell điều hướng RBAC + KPI + Drawer cảnh báo SSE + Avatar Dropdown Menu (`AccountSettingsModal` 2 tab) | `DrugBatch`, `Drug`, `Invoice` (qua Observer) |
 | 3 | `UserManagementPage` (`/users`) | `1.1`, `1.2` | Admin | Danh mục quản trị + Reset/Khóa TK | `User` |
 | 4 | `DrugCatalogPage` (`/drugs`) | `2.1` | Admin/User | Danh mục Master–Detail + Lọc đa tiêu chí + Modal Nhóm thuốc | `DrugCategory`, `Drug`, `DrugBatch` |
 | 5 | `SupplierCatalogPage` (`/suppliers`) | `2.2` | Admin | Danh mục Master–Detail + Công nợ | `Supplier` |

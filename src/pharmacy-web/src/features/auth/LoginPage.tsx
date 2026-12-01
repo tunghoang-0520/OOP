@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Pill, ShieldCheck, Settings2, User as UserIcon } from 'lucide-react';
+import { Activity, Eye, EyeOff, Lock, ShieldCheck, Sparkles, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../lib/apiClient';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
@@ -76,30 +76,24 @@ export function LoginPage() {
               </div>
             </div>
 
-            <p className="mt-5 text-sm leading-relaxed text-teal-50/95">
-              Quản trị kho chuẩn GSP, điều phối lô FEFO, bán hàng POS và trợ lý lâm sàng thời gian thực.
-            </p>
-
             <div className="mt-6 space-y-3">
               <FeatureBadge
                 icon={<ShieldCheck className="w-4 h-4 text-secondary-fixed" />}
-                title="Kiểm soát Lô & Cận date FEFO"
-                subtitle="Tự động ưu tiên lô HSD gần nhất"
+                title="Quản lý Kho & Xuất nhập Chuẩn GPP"
               />
               <FeatureBadge
-                icon={<Pill className="w-4 h-4 text-secondary-fixed" />}
-                title="An toàn lâm sàng"
-                subtitle="Kiểm tra trùng hoạt chất & tương tác thuốc"
+                icon={<Sparkles className="w-4 h-4 text-secondary-fixed" />}
+                title="Bán hàng & Tư vấn Lâm sàng AI"
               />
               <FeatureBadge
-                icon={<Settings2 className="w-4 h-4 text-secondary-fixed" />}
-                title="Phân quyền RBAC 3 Vai trò"
-                subtitle="Admin • Thủ kho • Dược sĩ bán hàng"
+                icon={<Activity className="w-4 h-4 text-secondary-fixed" />}
+                title="Báo cáo & Cảnh báo Thời gian thực"
               />
             </div>
           </div>
 
-          <div className="relative mt-6 px-3.5 py-2 rounded-lg bg-white/10 border border-white/15 flex items-center gap-2 text-xs font-semibold">
+          <div className="relative mt-6 px-3.5 py-2 rounded-lg bg-white/10 border border-white/15 flex items-center gap-2 text-xs font-semibold transition-all duration-300 hover:bg-white/15">
+            <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse shrink-0" />
             <ShieldCheck className="w-4 h-4 text-secondary-fixed" />
             <span>GPP Verified</span>
             <span className="text-teal-200/70">•</span>
@@ -116,9 +110,6 @@ export function LoginPage() {
             <h2 className="font-headline text-2xl font-bold text-on-surface mt-2">
               Chào mừng trở lại
             </h2>
-            <p className="text-sm text-outline mt-1">
-              Đăng nhập bằng tài khoản được cấp để truy cập phân hệ theo vai trò RBAC.
-            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -173,46 +164,20 @@ export function LoginPage() {
               {submitting ? 'Đang xác thực PBKDF2...' : 'Đăng nhập vào hệ thống'}
             </button>
           </form>
-
-          <div className="mt-6 pt-4 border-t border-surface-container">
-            <div className="text-[11px] font-medium text-outline mb-2">Điền nhanh tài khoản mẫu (1-click):</div>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { label: 'Admin', u: 'admin', p: 'Admin@123' },
-                { label: 'Thủ kho', u: 'kho01', p: 'Kho@123' },
-                { label: 'Dược sĩ POS', u: 'banhang01', p: 'BanHang@123' },
-              ].map((acc) => (
-                <button
-                  key={acc.u}
-                  type="button"
-                  onClick={() => {
-                    setUsername(acc.u);
-                    setPassword(acc.p);
-                    setError(null);
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg border border-border-hairline bg-surface-low/70 hover:bg-secondary-fixed/50 hover:border-primary/40 text-[11px] font-medium text-on-surface-variant transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <span className="font-semibold text-primary">{acc.label}:</span>
-                  <span className="font-mono-data">{acc.u}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function FeatureBadge({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
+function FeatureBadge({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
-    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/10 border border-white/10">
-      <div className="w-8 h-8 rounded-lg bg-secondary-fixed/20 flex items-center justify-center shrink-0">
+    <div className="group flex items-center gap-3 p-2.5 rounded-xl bg-white/10 border border-white/10 transition-all duration-300 hover:translate-x-1.5 hover:bg-white/15 hover:border-white/25 hover:shadow-md cursor-default">
+      <div className="w-8 h-8 rounded-lg bg-secondary-fixed/20 flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:bg-secondary-fixed/30">
         {icon}
       </div>
       <div className="min-w-0">
-        <div className="text-xs font-bold text-white truncate">{title}</div>
-        <div className="text-[11px] text-teal-100/85 truncate">{subtitle}</div>
+        <div className="text-xs font-bold text-white truncate transition-colors duration-300 group-hover:text-teal-50">{title}</div>
       </div>
     </div>
   );

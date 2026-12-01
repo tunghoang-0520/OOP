@@ -14,6 +14,7 @@ public interface IDrugRepository
 
     Drug? GetById(int drugId, IUnitOfWork? uow = null);
     Drug? GetByCode(string drugCode, IUnitOfWork? uow = null);
+    Drug? GetByBarcode(string barcode, IUnitOfWork? uow = null);
     DrugSummaryDto? GetSummaryById(int drugId, DateTime? asOfDate = null, IUnitOfWork? uow = null);
     IReadOnlyList<DrugSummaryDto> Search(
         string? keyword = null,

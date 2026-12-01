@@ -61,6 +61,13 @@ public sealed class PromotionsController : ControllerBase
         return promo is null ? NotFound() : Ok(promo);
     }
 
+    [HttpGet("by-code")]
+    public ActionResult<Promotion> GetByCode([FromQuery] string code)
+    {
+        Promotion? promo = _promotionService.GetByCode(code);
+        return promo is null ? NotFound() : Ok(promo);
+    }
+
     [HttpPost]
     public ActionResult<Promotion> Create([FromBody] CreatePromotionRequest request)
     {

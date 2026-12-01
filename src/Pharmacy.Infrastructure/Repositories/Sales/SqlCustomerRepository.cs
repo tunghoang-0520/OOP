@@ -27,8 +27,8 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
-                       DateOfBirth, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                SELECT CustomerId, CustomerCode, FullName, PhoneNumber,
+                       LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
                 FROM dbo.Customer
                 WHERE CustomerId = @CustomerId;
                 """;
@@ -46,8 +46,8 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
-                       DateOfBirth, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                SELECT CustomerId, CustomerCode, FullName, PhoneNumber,
+                       LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
                 FROM dbo.Customer
                 WHERE CustomerCode = @CustomerCode;
                 """;
@@ -65,8 +65,8 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT TOP (1) CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
-                       DateOfBirth, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                SELECT TOP (1) CustomerId, CustomerCode, FullName, PhoneNumber,
+                       LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
                 FROM dbo.Customer
                 WHERE PhoneNumber = @PhoneNumber
                 ORDER BY CustomerId ASC;
@@ -89,8 +89,8 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT CustomerId, CustomerCode, FullName, PhoneNumber, Email, Address,
-                       DateOfBirth, LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
+                SELECT CustomerId, CustomerCode, FullName, PhoneNumber,
+                       LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt
                 FROM dbo.Customer
                 WHERE (@MemberTier IS NULL OR MemberTier = @MemberTier)
                   AND (@IsActive IS NULL OR IsActive = @IsActive)
@@ -129,10 +129,10 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         {
             const string sql = """
                 INSERT INTO dbo.Customer
-                    (CustomerCode, FullName, PhoneNumber, Email, Address, DateOfBirth,
+                    (CustomerCode, FullName, PhoneNumber,
                      LoyaltyPoints, MemberTier, IsActive, CreatedAt, UpdatedAt)
                 VALUES
-                    (@CustomerCode, @FullName, @PhoneNumber, @Email, @Address, @DateOfBirth,
+                    (@CustomerCode, @FullName, @PhoneNumber,
                      @LoyaltyPoints, @MemberTier, @IsActive, @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
@@ -141,9 +141,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
             SqlRepositoryHelper.AddParam(cmd, "@CustomerCode", SqlDbType.NVarChar, customer.CustomerCode);
             SqlRepositoryHelper.AddParam(cmd, "@FullName", SqlDbType.NVarChar, customer.FullName);
             SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, customer.PhoneNumber);
-            SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, customer.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, customer.Address);
-            SqlRepositoryHelper.AddParam(cmd, "@DateOfBirth", SqlDbType.Date, customer.DateOfBirth);
             SqlRepositoryHelper.AddParam(cmd, "@LoyaltyPoints", SqlDbType.Int, customer.LoyaltyPoints);
             SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, (byte)customer.MemberTier);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, customer.IsActive);
@@ -166,9 +163,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
                 UPDATE dbo.Customer
                 SET FullName = @FullName,
                     PhoneNumber = @PhoneNumber,
-                    Email = @Email,
-                    Address = @Address,
-                    DateOfBirth = @DateOfBirth,
                     LoyaltyPoints = @LoyaltyPoints,
                     MemberTier = @MemberTier,
                     IsActive = @IsActive,
@@ -180,9 +174,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
             SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, customer.Id);
             SqlRepositoryHelper.AddParam(cmd, "@FullName", SqlDbType.NVarChar, customer.FullName);
             SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, customer.PhoneNumber);
-            SqlRepositoryHelper.AddParam(cmd, "@Email", SqlDbType.NVarChar, customer.Email);
-            SqlRepositoryHelper.AddParam(cmd, "@Address", SqlDbType.NVarChar, customer.Address);
-            SqlRepositoryHelper.AddParam(cmd, "@DateOfBirth", SqlDbType.Date, customer.DateOfBirth);
             SqlRepositoryHelper.AddParam(cmd, "@LoyaltyPoints", SqlDbType.Int, customer.LoyaltyPoints);
             SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, (byte)customer.MemberTier);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, customer.IsActive);
@@ -225,14 +216,11 @@ public sealed class SqlCustomerRepository : ICustomerRepository
             customerCode: reader.GetString(1),
             fullName: reader.GetString(2),
             phoneNumber: reader.IsDBNull(3) ? null : reader.GetString(3),
-            email: reader.IsDBNull(4) ? null : reader.GetString(4),
-            address: reader.IsDBNull(5) ? null : reader.GetString(5),
-            dateOfBirth: reader.IsDBNull(6) ? null : reader.GetDateTime(6),
-            loyaltyPoints: reader.GetInt32(7),
-            memberTier: (CustomerTier)reader.GetByte(8),
-            isActive: reader.GetBoolean(9),
+            loyaltyPoints: reader.GetInt32(4),
+            memberTier: (CustomerTier)reader.GetByte(5),
+            isActive: reader.GetBoolean(6),
             id: reader.GetInt32(0),
-            createdAt: reader.GetDateTime(10),
-            updatedAt: reader.IsDBNull(11) ? null : reader.GetDateTime(11));
+            createdAt: reader.GetDateTime(7),
+            updatedAt: reader.IsDBNull(8) ? null : reader.GetDateTime(8));
     }
 }

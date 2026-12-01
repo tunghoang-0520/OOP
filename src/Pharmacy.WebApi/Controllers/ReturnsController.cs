@@ -15,22 +15,43 @@ public sealed class ReturnsController : ControllerBase
 
     private readonly ReturnExchangeService _returnService;
     private readonly SalesService _salesService;
+    private readonly CustomerService _customerService;
 
-    public ReturnsController(ReturnExchangeService returnService, SalesService salesService)
+    public ReturnsController(
+        ReturnExchangeService returnService,
+        SalesService salesService,
+        CustomerService customerService)
     {
         _returnService = returnService;
         _salesService = salesService;
+        _customerService = customerService;
     }
 
     [HttpGet("eligible-invoices")]
-    public ActionResult<IReadOnlyList<Invoice>> GetEligibleInvoices()
+    public ActionResult<IReadOnlyList<Invoice>> GetEligibleInvoices([FromQuery] string? keyword = null)
     {
         DateTime fromDate = DateTime.Today.AddDays(-ReturnReceipt.MaxReturnWindowDays);
         DateTime toDate = DateTime.Today;
+        string? trimmed = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        int? customerId = null;
+        string? invoiceKeyword = trimmed;
+
+        if (!string.IsNullOrEmpty(trimmed))
+        {
+            Customer? byPhone = _customerService.GetByPhone(trimmed);
+            if (byPhone is not null)
+            {
+                customerId = byPhone.Id;
+                invoiceKeyword = null;
+            }
+        }
+
         IReadOnlyList<Invoice> invoices = _salesService.SearchInvoices(
             fromDate: fromDate,
             toDate: toDate,
-            status: DocumentStatus.Completed);
+            customerId: customerId,
+            status: DocumentStatus.Completed,
+            keyword: invoiceKeyword);
 
         return Ok(invoices.OrderByDescending(i => i.DocumentDate).ToList());
     }

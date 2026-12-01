@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Plus, Search, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPatch, apiPost, apiPut, ApiError } from '../../lib/apiClient';
-import { formatNumber, toIsoDateInput, type CustomerTier } from '../../lib/formatters';
+import { formatNumber, type CustomerTier } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
@@ -14,9 +14,6 @@ interface CustomerDto {
   customerCode: string;
   fullName: string;
   phoneNumber: string | null;
-  email: string | null;
-  address: string | null;
-  dateOfBirth: string | null;
   loyaltyPoints: number;
   memberTier: CustomerTier;
   isActive: boolean;
@@ -35,9 +32,6 @@ export function CustomerCatalogPage() {
   const [customerCode, setCustomerCode] = useState('');
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [email, setEmail] = useState('');
-  const [address, setAddress] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
   const [selectedIsActive, setSelectedIsActive] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,9 +51,6 @@ export function CustomerCatalogPage() {
     setCustomerCode('');
     setFullName('');
     setPhoneNumber('');
-    setEmail('');
-    setAddress('');
-    setDateOfBirth('');
     setSelectedIsActive(true);
     setError(null);
   };
@@ -69,9 +60,6 @@ export function CustomerCatalogPage() {
     setCustomerCode(c.customerCode);
     setFullName(c.fullName);
     setPhoneNumber(c.phoneNumber || '');
-    setEmail(c.email || '');
-    setAddress(c.address || '');
-    setDateOfBirth(c.dateOfBirth ? toIsoDateInput(new Date(c.dateOfBirth)) : '');
     setSelectedIsActive(c.isActive);
     setError(null);
   };
@@ -85,18 +73,12 @@ export function CustomerCatalogPage() {
         await apiPut(`/api/customers/${selectedId}`, {
           fullName: fullName.trim(),
           phoneNumber: phoneNumber.trim() || null,
-          email: email.trim() || null,
-          address: address.trim() || null,
-          dateOfBirth: dateOfBirth || null,
         });
       } else {
         await apiPost('/api/customers', {
           customerCode: customerCode.trim(),
           fullName: fullName.trim(),
           phoneNumber: phoneNumber.trim() || null,
-          email: email.trim() || null,
-          address: address.trim() || null,
-          dateOfBirth: dateOfBirth || null,
         });
       }
     },
@@ -214,10 +196,6 @@ export function CustomerCatalogPage() {
               <label className="block text-[11px] font-semibold mb-1">Mã KH *</label>
               <input type="text" disabled={Boolean(selectedId) || !canEdit} value={customerCode} onChange={(e) => setCustomerCode(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data disabled:bg-surface-low" />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Ngày sinh</label>
-              <input type="date" disabled={!canEdit} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data" />
-            </div>
           </div>
 
           <div>
@@ -225,20 +203,9 @@ export function CustomerCatalogPage() {
             <input type="text" disabled={!canEdit} value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Số điện thoại</label>
-              <input type="text" disabled={!canEdit} value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Email</label>
-              <input type="email" disabled={!canEdit} value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
-            </div>
-          </div>
-
           <div>
-            <label className="block text-[11px] font-semibold mb-1">Địa chỉ</label>
-            <input type="text" disabled={!canEdit} value={address} onChange={(e) => setAddress(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
+            <label className="block text-[11px] font-semibold mb-1">Số điện thoại</label>
+            <input type="text" disabled={!canEdit} value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
           </div>
 
           {canEdit && (

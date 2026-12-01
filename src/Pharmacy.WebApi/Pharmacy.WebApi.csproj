@@ -20,8 +20,8 @@
     <None Update="appsettings.json" Condition="Exists('appsettings.json')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <Content Include="..\..\Resource\Fonts\arial.ttf" Link="Resource\Fonts\arial.ttf" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\Resource\Fonts\arialbd.ttf" Link="Resource\Fonts\arialbd.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Pharmacy.Infrastructure\Resource\Fonts\arial.ttf" Link="Resource\Fonts\arial.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Pharmacy.Infrastructure\Resource\Fonts\arialbd.ttf" Link="Resource\Fonts\arialbd.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
