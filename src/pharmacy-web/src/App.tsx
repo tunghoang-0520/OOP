@@ -17,11 +17,11 @@ import { InventoryReportsPage } from './features/inventory/InventoryReportsPage'
 import { UserManagementPage } from './features/sales/UserManagementPage';
 import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
 import { PromotionCatalogPage } from './features/sales/PromotionCatalogPage';
-import { PrescriptionPage } from './features/sales/PrescriptionPage';
 import { PosCheckoutPage } from './features/sales/PosCheckoutPage';
 import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
 import { RevenueProfitReportPage } from './features/sales/RevenueProfitReportPage';
 import { ForecastAndClearancePage } from './features/sales/ForecastAndClearancePage';
+import { VietQrSettingsPage } from './features/sales/VietQrSettingsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,6 +57,14 @@ export function App() {
                   element={
                     <RoleRouteGuard allowedRoles={['Admin']}>
                       <UserManagementPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="vietqr-settings"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin']}>
+                      <VietQrSettingsPage />
                     </RoleRouteGuard>
                   }
                 />
@@ -102,14 +110,6 @@ export function App() {
                 />
 
                 {/* 4. Bán thuốc (TV2) */}
-                <Route
-                  path="prescriptions"
-                  element={
-                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
-                      <PrescriptionPage />
-                    </RoleRouteGuard>
-                  }
-                />
                 <Route
                   path="pos"
                   element={

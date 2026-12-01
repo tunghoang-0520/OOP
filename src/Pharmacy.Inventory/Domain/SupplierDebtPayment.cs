@@ -59,6 +59,11 @@ public sealed class SupplierDebtPayment : BaseDocument
             throw new ValidationDomainException("Thời điểm hủy phiếu chi không được nhỏ hơn ngày thanh toán.");
         }
 
+        if (status == DocumentStatus.Cancelled && string.IsNullOrWhiteSpace(cancelReason))
+        {
+            throw new ValidationDomainException("Phiếu thanh toán công nợ đã hủy phải có lý do hủy.");
+        }
+
         SupplierId = supplierId;
         PaymentAmount = paymentAmount;
         PaymentMethod = paymentMethod;

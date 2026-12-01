@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Boxes, Calendar, TrendingUp, Wallet } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { apiGet } from '../../lib/apiClient';
+import { apiGet, ApiError } from '../../lib/apiClient';
 import { addDays, formatDate, formatNumber, formatVnd, toIsoDateInput } from '../../lib/formatters';
 import { KpiCard } from '../../components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { cn } from '../../lib/cn';
 
 interface SmartForecastSummaryDto {
@@ -65,7 +66,7 @@ export function ForecastAndClearancePage() {
   const [refDate, setRefDate] = useState(toIsoDateInput(new Date()));
   const [warnDays, setWarnDays] = useState(30);
 
-  const { data: forecast, isLoading: l1 } = useQuery({
+  const { data: forecast, isLoading: l1, isError: isError1, error: error1 } = useQuery({
     queryKey: ['report-forecast', fromDate, toDate, coverDays],
     queryFn: () =>
       apiGet<SmartForecastSummaryDto>(
@@ -73,11 +74,14 @@ export function ForecastAndClearancePage() {
       ),
   });
 
-  const { data: clearance, isLoading: l2 } = useQuery({
+  const { data: clearance, isLoading: l2, isError: isError2, error: error2 } = useQuery({
     queryKey: ['report-clearance', refDate, warnDays],
     queryFn: () =>
       apiGet<ClearanceReportDto>(`/api/reports/clearance?referenceDate=${refDate}&warningDays=${warnDays}`),
   });
+
+  const getQueryError = (err: unknown, fallback: string) =>
+    err instanceof ApiError ? err.message : fallback;
 
   const forecastChartData = (forecast?.suggestions ?? []).slice(0, 8).map((s) => ({
     name: s.drugCode,
@@ -151,30 +155,38 @@ export function ForecastAndClearancePage() {
             <input type="number" min={7} max={90} value={coverDays} onChange={(e) => setCoverDays(Number(e.target.value))} className="w-20 h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard title="Khẩn cấp nhập" valueText={formatNumber(forecast?.urgentCount)} unitText="thuốc" tone="danger" icon={<AlertTriangle className="w-4 h-4" />} />
-            <KpiCard title="Sắp cần nhập" valueText={formatNumber(forecast?.reorderSoonCount)} unitText="thuốc" tone="warning" icon={<Calendar className="w-4 h-4" />} />
-            <KpiCard title="Tồn ổn định" valueText={formatNumber(forecast?.stableCount)} unitText="thuốc" tone="success" icon={<Boxes className="w-4 h-4" />} />
-            <KpiCard title="Tổng ĐVT đề xuất" valueText={formatNumber(forecast?.totalSuggestedUnits)} unitText="ĐVT" tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
-          </div>
+          {isError1 ? (
+            <FormErrorBanner
+              message={getQueryError(error1, 'Không thể tải dữ liệu dự báo nhập hàng. Vui lòng thử lại sau.')}
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard title="Khẩn cấp nhập" valueText={formatNumber(forecast?.urgentCount)} unitText="thuốc" tone="danger" icon={<AlertTriangle className="w-4 h-4" />} />
+                <KpiCard title="Sắp cần nhập" valueText={formatNumber(forecast?.reorderSoonCount)} unitText="thuốc" tone="warning" icon={<Calendar className="w-4 h-4" />} />
+                <KpiCard title="Tồn ổn định" valueText={formatNumber(forecast?.stableCount)} unitText="thuốc" tone="success" icon={<Boxes className="w-4 h-4" />} />
+                <KpiCard title="Tổng ĐVT đề xuất" valueText={formatNumber(forecast?.totalSuggestedUnits)} unitText="ĐVT" tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
+              </div>
 
-          {forecastChartData.length > 0 && (
-            <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={forecastChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5eeff" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="current" name="Tồn hiện tại" fill="#6d7a77" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="suggested" name="Đề xuất nhập thêm" fill="#00685f" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+              {forecastChartData.length > 0 && (
+                <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 h-60">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={forecastChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5eeff" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Bar dataKey="current" name="Tồn hiện tại" fill="#6d7a77" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="suggested" name="Đề xuất nhập thêm" fill="#00685f" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+
+              <DataTable columns={forecastCols} data={forecast?.suggestions ?? []} rowKey={(s) => s.drugCode} loading={l1} />
+            </>
           )}
-
-          <DataTable columns={forecastCols} data={forecast?.suggestions ?? []} rowKey={(s) => s.drugCode} loading={l1} />
         </div>
       ) : (
         <div className="space-y-4">
@@ -185,14 +197,22 @@ export function ForecastAndClearancePage() {
             <input type="number" min={1} max={180} value={warnDays} onChange={(e) => setWarnDays(Number(e.target.value))} className="w-20 h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard title="Lô cận date / hết hạn" valueText={formatNumber(clearance?.batchCount)} unitText="lô" tone="warning" icon={<Boxes className="w-4 h-4" />} />
-            <KpiCard title="Vốn rủi ro" valueText={formatNumber(clearance?.totalAtRiskCapital)} unitText="đ" tone="danger" icon={<Wallet className="w-4 h-4" />} />
-            <KpiCard title="Doanh thu xả dự kiến" valueText={formatNumber(clearance?.totalProjectedRevenue)} unitText="đ" tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
-            <KpiCard title="Tỷ lệ thu hồi vốn" valueText={`${clearance?.projectedRecoveryRatePercent ?? 0}%`} tone="success" icon={<TrendingUp className="w-4 h-4" />} />
-          </div>
+          {isError2 ? (
+            <FormErrorBanner
+              message={getQueryError(error2, 'Không thể tải kịch bản xả kho cận date. Vui lòng thử lại sau.')}
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard title="Lô cận date / hết hạn" valueText={formatNumber(clearance?.batchCount)} unitText="lô" tone="warning" icon={<Boxes className="w-4 h-4" />} />
+                <KpiCard title="Vốn rủi ro" valueText={formatNumber(clearance?.totalAtRiskCapital)} unitText="đ" tone="danger" icon={<Wallet className="w-4 h-4" />} />
+                <KpiCard title="Doanh thu xả dự kiến" valueText={formatNumber(clearance?.totalProjectedRevenue)} unitText="đ" tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
+                <KpiCard title="Tỷ lệ thu hồi vốn" valueText={`${clearance?.projectedRecoveryRatePercent ?? 0}%`} tone="success" icon={<TrendingUp className="w-4 h-4" />} />
+              </div>
 
-          <DataTable columns={clearanceCols} data={clearance?.items ?? []} rowKey={(c) => c.batchNumber} loading={l2} />
+              <DataTable columns={clearanceCols} data={clearance?.items ?? []} rowKey={(c) => c.batchNumber} loading={l2} />
+            </>
+          )}
         </div>
       )}
     </div>

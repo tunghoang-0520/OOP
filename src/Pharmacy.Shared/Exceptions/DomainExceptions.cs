@@ -61,24 +61,6 @@ public sealed class InsufficientStockException : PharmacyDomainException
 }
 
 /// <summary>
-/// Lỗi xung đột dị ứng hoạt chất của khách hàng (BR07).
-/// </summary>
-public sealed class AllergyConflictException : PharmacyDomainException
-{
-    public int CustomerId { get; }
-    public string ActiveIngredient { get; }
-
-    public AllergyConflictException(int customerId, string activeIngredient, string? message = null)
-        : base(
-            "ALLERGY_CONFLICT",
-            message ?? $"Khách hàng #{customerId} có tiền sử dị ứng với hoạt chất '{activeIngredient}'.")
-    {
-        CustomerId = customerId;
-        ActiveIngredient = activeIngredient;
-    }
-}
-
-/// <summary>
 /// Lỗi vi phạm phân quyền RBAC tại tầng Service.
 /// </summary>
 public sealed class UnauthorizedAccessDomainException : PharmacyDomainException

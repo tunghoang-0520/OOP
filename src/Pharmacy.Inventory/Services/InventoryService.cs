@@ -100,34 +100,26 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         }
 
         DateTime now = DateTime.Now;
+        Dictionary<int, int> quantitiesByBatch = AggregateQuantitiesByBatchId(
+            items,
+            item => item.BatchId,
+            item => item.Quantity,
+            "Mã lô hoàn kho phải lớn hơn 0.",
+            "Số lượng hoàn kho phải lớn hơn 0.");
+
         var touchedDrugIds = new HashSet<int>();
 
-        foreach (var item in items)
+        foreach ((int batchId, int totalQuantity) in quantitiesByBatch)
         {
-            if (item.BatchId <= 0)
-            {
-                throw new ValidationDomainException("Mã lô hoàn kho phải lớn hơn 0.");
-            }
+            DrugBatch batch = _batchRepo.GetById(batchId, uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{batchId} để hoàn kho.");
 
-            DrugBatch batch = _batchRepo.GetById(item.BatchId, uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.BatchId} để hoàn kho.");
-
-            batch.RestoreStock(item.Quantity, now);
+            batch.RestoreStock(totalQuantity, now);
             _batchRepo.Update(batch, uow);
             touchedDrugIds.Add(batch.DrugId);
         }
 
-        foreach (int drugId in touchedDrugIds)
-        {
-            Drug? drug = _drugRepo.GetById(drugId, uow);
-            if (drug is null)
-            {
-                continue;
-            }
-
-            IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, now, uow);
-            PublishStockSnapshot(drug, sellableBatches, "Hoàn tồn kho do hủy hóa đơn / đổi trả", now);
-        }
+        PublishStockSnapshotsForDrugs(touchedDrugIds, "Hoàn tồn kho do hủy hóa đơn / đổi trả", now, uow);
     }
 
     public void DeductSpecificBatchStock(IReadOnlyList<BatchDeductRequest> items, DateTime referenceDate, IUnitOfWork uow)
@@ -145,24 +137,66 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             throw new ValidationDomainException("Danh sách lô thuốc cần trừ ngược tồn kho không được để trống.");
         }
 
+        Dictionary<int, int> quantitiesByBatch = AggregateQuantitiesByBatchId(
+            items,
+            item => item.BatchId,
+            item => item.Quantity,
+            "Mã lô cần trừ ngược tồn kho phải lớn hơn 0.",
+            "Số lượng trừ ngược tồn kho phải lớn hơn 0.");
+
         var touchedDrugIds = new HashSet<int>();
 
-        foreach (BatchDeductRequest item in items)
+        foreach ((int batchId, int totalQuantity) in quantitiesByBatch)
         {
-            if (item.BatchId <= 0)
-            {
-                throw new ValidationDomainException("Mã lô cần trừ ngược tồn kho phải lớn hơn 0.");
-            }
+            DrugBatch batch = _batchRepo.GetById(batchId, uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{batchId} để trừ ngược tồn kho.");
 
-            DrugBatch batch = _batchRepo.GetById(item.BatchId, uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.BatchId} để trừ ngược tồn kho.");
-
-            batch.ReverseRestoredStock(item.Quantity, referenceDate);
+            batch.ReverseRestoredStock(totalQuantity, referenceDate);
             _batchRepo.Update(batch, uow);
             touchedDrugIds.Add(batch.DrugId);
         }
 
-        foreach (int drugId in touchedDrugIds)
+        PublishStockSnapshotsForDrugs(touchedDrugIds, "Trừ ngược tồn kho do hủy phiếu đổi trả", referenceDate, uow);
+    }
+
+    private static Dictionary<int, int> AggregateQuantitiesByBatchId<T>(
+        IReadOnlyList<T> items,
+        Func<T, int> batchIdSelector,
+        Func<T, int> quantitySelector,
+        string invalidBatchIdMessage,
+        string invalidQuantityMessage)
+    {
+        var quantitiesByBatch = new Dictionary<int, int>();
+
+        foreach (T item in items)
+        {
+            int batchId = batchIdSelector(item);
+            if (batchId <= 0)
+            {
+                throw new ValidationDomainException(invalidBatchIdMessage);
+            }
+
+            int quantity = quantitySelector(item);
+            if (quantity <= 0)
+            {
+                throw new ValidationDomainException(invalidQuantityMessage);
+            }
+
+            quantitiesByBatch[batchId] = quantitiesByBatch.TryGetValue(batchId, out int existing)
+                ? checked(existing + quantity)
+                : quantity;
+        }
+
+        return quantitiesByBatch;
+    }
+
+    private void PublishStockSnapshotsForDrugs(
+        IEnumerable<int> drugIds,
+        string reason,
+        DateTime referenceDate,
+        IUnitOfWork uow)
+    {
+        foreach (int drugId in drugIds)
         {
             Drug? drug = _drugRepo.GetById(drugId, uow);
             if (drug is null)
@@ -171,7 +205,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             }
 
             IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, referenceDate, uow);
-            PublishStockSnapshot(drug, sellableBatches, "Trừ ngược tồn kho do hủy phiếu đổi trả", referenceDate);
+            PublishStockSnapshot(drug, sellableBatches, reason, referenceDate);
         }
     }
 
@@ -187,13 +221,11 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
 
     public IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(
         string? keyword = null,
-        int? drugGroupId = null,
-        bool? isPrescriptionOnly = null)
+        int? drugGroupId = null)
     {
         return _drugRepo.Search(
             keyword: keyword,
             drugGroupId: drugGroupId,
-            isPrescriptionOnly: isPrescriptionOnly,
             onlyBelowMinimum: false,
             includeInactive: false);
     }

@@ -6,20 +6,19 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.UnitTests.Sales;
 
 /// <summary>
-/// Bộ Unit Tests AAA cho Customer (UT17: BR07 dị ứng &amp; BR10 biên thăng hạng 99→100)
+/// Bộ Unit Tests AAA cho Customer (UT17: BR10 biên thăng hạng 99→100)
 /// và GoF Strategy IDiscountStrategy + DiscountStrategyResolver (UT18: độ chính xác decimal &amp; biên 999,999 vs 1,000,000).
 /// </summary>
 public sealed class CustomerAndDiscountStrategyTests
 {
     [Fact]
-    public void UT17_KhachHang_PointsTierBoundariesAndAllergyConflict_EnforcesBR07AndBR10()
+    public void UT17_KhachHang_PointsAndTierBoundaries_EnforcesBR10()
     {
-        // Arrange — Khách hàng ở đúng biên dưới 99 điểm (Standard) kèm tiền sử dị ứng Penicillin, Aspirin
+        // Arrange — Khách hàng ở đúng biên dưới 99 điểm (Standard)
         var customer = new Customer(
             customerCode: "KH-UT17",
             fullName: "Phạm Hoàng Dũng",
             phoneNumber: "0912345678",
-            allergyHistory: "Penicillin, Aspirin",
             loyaltyPoints: 99,
             id: 4);
 
@@ -54,16 +53,6 @@ public sealed class CustomerAndDiscountStrategyTests
         Assert.Equal(999, deductedRest);
         Assert.Equal(0, customer.LoyaltyPoints);
         Assert.Equal(CustomerTier.Standard, customer.MemberTier);
-
-        // Act & Assert 5 — BR07 kiểm tra dị ứng hoạt chất không phân biệt hoa thường
-        Assert.True(customer.HasAllergyConflict("Amoxicillin (PENICILLIN) + Clavulanic Acid"));
-        Assert.True(customer.HasAllergyConflict("aspirin 500mg"));
-        Assert.False(customer.HasAllergyConflict("Paracetamol 500mg"));
-
-        AllergyConflictException allergyEx = Assert.Throws<AllergyConflictException>(() =>
-            customer.EnsureNoAllergyConflict("Aspirin pH8 500mg"));
-        Assert.Equal(4, allergyEx.CustomerId);
-        Assert.Equal("Aspirin pH8 500mg", allergyEx.ActiveIngredient);
     }
 
     [Fact]

@@ -7,6 +7,8 @@ using Pharmacy.Inventory.Services;
 using Pharmacy.Sales.Patterns;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
+using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Security;
 using Pharmacy.WebApi.Services;
 
 namespace Pharmacy.WebApi.Controllers;
@@ -23,6 +25,7 @@ public sealed class EventsController : ControllerBase
     private readonly IInventoryQueryService _inventoryQueryService;
     private readonly InventoryBatchService _batchService;
     private readonly RealtimeEventBroadcaster _broadcaster;
+    private readonly ICurrentUserContext _userContext;
 
     public EventsController(
         PharmacyAppConfig config,
@@ -31,7 +34,8 @@ public sealed class EventsController : ControllerBase
         DashboardMetricsObserver dashboardObserver,
         IInventoryQueryService inventoryQueryService,
         InventoryBatchService batchService,
-        RealtimeEventBroadcaster broadcaster)
+        RealtimeEventBroadcaster broadcaster,
+        ICurrentUserContext userContext)
     {
         _config = config;
         _lowStockObserver = lowStockObserver;
@@ -40,6 +44,7 @@ public sealed class EventsController : ControllerBase
         _inventoryQueryService = inventoryQueryService;
         _batchService = batchService;
         _broadcaster = broadcaster;
+        _userContext = userContext;
     }
 
     [HttpGet("alerts")]
@@ -94,12 +99,14 @@ public sealed class EventsController : ControllerBase
     [HttpGet("metrics")]
     public ActionResult<DashboardMetricsSnapshot> GetMetrics()
     {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
         return Ok(_dashboardObserver.GetSnapshot());
     }
 
     [HttpGet("stream")]
     public async Task Stream(CancellationToken cancellationToken)
     {
+        bool canReceiveSalesMetrics = _userContext.Role is UserRole.Admin or UserRole.Pharmacist;
         Response.Headers.ContentType = "text/event-stream; charset=utf-8";
         Response.Headers.CacheControl = "no-cache";
         Response.Headers["X-Accel-Buffering"] = "no";
@@ -117,6 +124,11 @@ public sealed class EventsController : ControllerBase
 
             await foreach (string message in reader.ReadAllAsync(cancellationToken))
             {
+                if (!canReceiveSalesMetrics && message.Contains("\"metrics-updated\"", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 await Response.WriteAsync($"data: {message}\n\n", cancellationToken);
                 await Response.Body.FlushAsync(cancellationToken);
             }

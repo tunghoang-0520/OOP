@@ -31,7 +31,6 @@ public sealed class PharmacyCheckoutFacadeTests
         var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();
         var invoiceRepoMock = new Mock<IInvoiceRepository>();
-        var prescriptionRepoMock = new Mock<IPrescriptionRepository>();
         var customerRepoMock = new Mock<ICustomerRepository>();
         var uowMock = new Mock<IUnitOfWork>();
         var eventBusMock = new Mock<IPharmacyEventBus>();
@@ -53,7 +52,6 @@ public sealed class PharmacyCheckoutFacadeTests
                 Unit: "Hộp",
                 ListPrice: 25_000m,
                 MinimumStockLevel: 20,
-                IsPrescriptionOnly: false,
                 TotalAvailableStock: 80,
                 IsActive: true));
 
@@ -88,7 +86,6 @@ public sealed class PharmacyCheckoutFacadeTests
             inventoryServiceMock.Object,
             inventoryQueryMock.Object,
             invoiceRepoMock.Object,
-            prescriptionRepoMock.Object,
             customerRepoMock.Object,
             resolver,
             uowMock.Object,
@@ -143,7 +140,6 @@ public sealed class PharmacyCheckoutFacadeTests
         var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();
         var invoiceRepoMock = new Mock<IInvoiceRepository>();
-        var prescriptionRepoMock = new Mock<IPrescriptionRepository>();
         var customerRepoMock = new Mock<ICustomerRepository>();
         var uowMock = new Mock<IUnitOfWork>();
         var eventBusMock = new Mock<IPharmacyEventBus>();
@@ -165,7 +161,6 @@ public sealed class PharmacyCheckoutFacadeTests
                 Unit: "Hộp",
                 ListPrice: 25_000m,
                 MinimumStockLevel: 20,
-                IsPrescriptionOnly: false,
                 TotalAvailableStock: 12,
                 IsActive: true));
 
@@ -177,7 +172,6 @@ public sealed class PharmacyCheckoutFacadeTests
             inventoryServiceMock.Object,
             inventoryQueryMock.Object,
             invoiceRepoMock.Object,
-            prescriptionRepoMock.Object,
             customerRepoMock.Object,
             new DiscountStrategyResolver([new NoDiscountStrategy()]),
             uowMock.Object,

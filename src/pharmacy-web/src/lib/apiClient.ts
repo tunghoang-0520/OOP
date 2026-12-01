@@ -81,6 +81,18 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<T> {
   return handleResponse<T>(res);
 }
 
+export async function apiPostForm<T>(url: string, formData: FormData): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+    },
+    body: formData,
+  });
+  return handleResponse<T>(res);
+}
+
 export async function apiPut<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method: 'PUT',

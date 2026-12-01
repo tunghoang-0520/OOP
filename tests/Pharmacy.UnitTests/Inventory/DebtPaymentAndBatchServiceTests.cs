@@ -144,7 +144,7 @@ public sealed class DebtPaymentAndBatchServiceTests
     {
         // Arrange
         DateTime refDate = new(2026, 12, 1);
-        var drug = new Drug("TH003", "Aspirin 81mg", 1, "Aspirin", "Hộp", 35_000m, minimumStockLevel: 25, isPrescriptionOnly: false, id: 3);
+        var drug = new Drug("TH003", "Aspirin 81mg", 1, "Aspirin", "Hộp", 35_000m, minimumStockLevel: 25, id: 3);
         var overdueBatch = new DrugBatch(
             drugId: 3,
             importReceiptId: 1,

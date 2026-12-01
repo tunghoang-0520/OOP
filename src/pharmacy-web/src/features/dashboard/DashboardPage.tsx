@@ -10,10 +10,11 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
-import { apiGet } from '../../lib/apiClient';
+import { apiGet, ApiError } from '../../lib/apiClient';
 import { formatDate, formatNumber, formatVnd } from '../../lib/formatters';
 import { KpiCard, type KpiTone } from '../../components/ui/KpiCard';
 import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { cn } from '../../lib/cn';
 
 interface DashboardResponse {
@@ -83,10 +84,24 @@ const KPI_ICONS = [
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => apiGet<DashboardResponse>('/api/dashboard'),
   });
+
+  const errorMessage = isError
+    ? error instanceof ApiError
+      ? error.message
+      : 'Không thể tải dữ liệu bảng điều khiển. Vui lòng thử lại sau.'
+    : null;
+
+  if (isError && !data) {
+    return (
+      <div className="space-y-4">
+        <FormErrorBanner message={errorMessage} />
+      </div>
+    );
+  }
 
   if (isLoading || !data) {
     return (
@@ -102,16 +117,20 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 animate-fade-slide-in">
+      <FormErrorBanner message={errorMessage} />
       {/* Top GSP Operational Banner */}
-      <div className="bg-surface-low rounded-xl p-4 border border-border-hairline flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+      <div
+        className="rounded-2xl p-5 border border-border-hairline flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-clinical relative overflow-hidden"
+        style={{ background: 'linear-gradient(135deg, #eff4ff 0%, #e5eeff 55%, #d9f9f1 100%)' }}
+      >
+        <div className="flex items-center gap-3.5 relative">
+          <div className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-sm">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <p className="font-headline text-sm font-bold text-on-surface">{data.bannerTitle}</p>
-            <p className="text-xs text-outline mt-0.5">{data.bannerSubtitle}</p>
+            <p className="font-headline text-base font-bold text-on-surface">{data.bannerTitle}</p>
+            <p className="text-xs text-on-surface-variant mt-0.5">{data.bannerSubtitle}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
@@ -144,7 +163,7 @@ export function DashboardPage() {
       </div>
 
       {/* Bảng Danh Mục Lô Thuốc Hiện Hành (FEFO) */}
-      <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
+      <div className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden">
         <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-container">
           <div className="flex items-center gap-2.5">
             <h3 className="font-headline text-sm font-bold text-on-surface">{data.gridTitle}</h3>

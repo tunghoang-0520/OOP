@@ -17,7 +17,6 @@ public sealed class Invoice : BaseDocument
 
     public string InvoiceCode => DocumentCode;
     public int? CustomerId { get; private set; }
-    public int? PrescriptionId { get; private set; }
     public PaymentMethod PaymentMethod { get; private set; }
     public string DiscountStrategyCode { get; private set; }
     public decimal Subtotal { get; private set; }
@@ -35,7 +34,6 @@ public sealed class Invoice : BaseDocument
         DateTime documentDate,
         int createdByUserId,
         int? customerId = null,
-        int? prescriptionId = null,
         PaymentMethod paymentMethod = PaymentMethod.Cash,
         string discountStrategyCode = DefaultDiscountStrategyCode,
         DocumentStatus status = DocumentStatus.Draft,
@@ -55,11 +53,6 @@ public sealed class Invoice : BaseDocument
         if (customerId.HasValue && customerId.Value <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng trên hóa đơn phải lớn hơn 0.");
-        }
-
-        if (prescriptionId.HasValue && prescriptionId.Value <= 0)
-        {
-            throw new ValidationDomainException("Mã đơn thuốc Rx trên hóa đơn phải lớn hơn 0.");
         }
 
         if (!Enum.IsDefined(typeof(PaymentMethod), paymentMethod))
@@ -101,7 +94,6 @@ public sealed class Invoice : BaseDocument
         }
 
         CustomerId = customerId;
-        PrescriptionId = prescriptionId;
         PaymentMethod = paymentMethod;
         DiscountStrategyCode = NormalizeStrategyCode(discountStrategyCode);
         Subtotal = subtotal;
@@ -175,19 +167,6 @@ public sealed class Invoice : BaseDocument
         }
 
         CustomerId = customerId;
-        MarkUpdated(now);
-    }
-
-    public void AttachPrescription(int prescriptionId, DateTime? now = null)
-    {
-        EnsureStatus(DocumentStatus.Draft, "gắn đơn thuốc Rx");
-
-        if (prescriptionId <= 0)
-        {
-            throw new ValidationDomainException("Mã đơn thuốc Rx phải lớn hơn 0.");
-        }
-
-        PrescriptionId = prescriptionId;
         MarkUpdated(now);
     }
 
@@ -402,7 +381,6 @@ public sealed class Invoice : BaseDocument
 
     public override DocumentLedgerSummary GetLedgerSummary()
     {
-        string saleChannel = PrescriptionId.HasValue ? "Rx" : "OTC";
         return new DocumentLedgerSummary(
             DocumentTypeCode,
             DocumentCode,
@@ -410,7 +388,7 @@ public sealed class Invoice : BaseDocument
             Status,
             CalculateTotalAmount(),
             _items.Count,
-            $"Hóa đơn {saleChannel} | Giảm: {DiscountAmount:#,##0} VNĐ | TT: {PaymentMethod}");
+            $"Hóa đơn | Giảm: {DiscountAmount:#,##0} VNĐ | TT: {PaymentMethod}");
     }
 
     private void RecalculateFinancials()

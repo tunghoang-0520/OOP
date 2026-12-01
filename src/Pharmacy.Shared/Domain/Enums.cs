@@ -32,17 +32,6 @@ public enum BatchStatus
 }
 
 /// <summary>
-/// Trạng thái đơn thuốc bác sĩ (Rx).
-/// </summary>
-public enum PrescriptionStatus
-{
-    Pending = 1,
-    Fulfilled = 2,
-    Expired = 3,
-    Cancelled = 4
-}
-
-/// <summary>
 /// Hạng khách hàng thân thiết theo điểm tích lũy.
 /// </summary>
 public enum CustomerTier
@@ -59,6 +48,5 @@ public enum CustomerTier
 public enum PaymentMethod
 {
     Cash = 1,
-    BankTransfer = 2,
-    Card = 3
+    BankTransfer = 2
 }

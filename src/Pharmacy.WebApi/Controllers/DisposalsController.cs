@@ -4,6 +4,7 @@ using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
 namespace Pharmacy.WebApi.Controllers;
@@ -68,7 +69,13 @@ public sealed class DisposalsController : ControllerBase
     [HttpPost]
     public IActionResult CreateDraft([FromBody] SaveDisposalDraftRequest request)
     {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         int userId = RoleGuard.RequireAuthenticatedUserId(_userContext);
+        if (request.Items is null || request.Items.Count == 0)
+        {
+            throw new ValidationDomainException("Phiếu xuất hủy phải có ít nhất 1 dòng lô thuốc.");
+        }
+
         var receipt = new DisposalReceipt(
             disposalReceiptCode: request.DisposalReceiptCode,
             documentDate: request.DocumentDate,
@@ -89,7 +96,13 @@ public sealed class DisposalsController : ControllerBase
     [HttpPut("{id:int}")]
     public IActionResult UpdateDraft(int id, [FromBody] SaveDisposalDraftRequest request)
     {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         int userId = RoleGuard.RequireAuthenticatedUserId(_userContext);
+        if (request.Items is null || request.Items.Count == 0)
+        {
+            throw new ValidationDomainException("Phiếu xuất hủy phải có ít nhất 1 dòng lô thuốc.");
+        }
+
         var receipt = new DisposalReceipt(
             disposalReceiptCode: request.DisposalReceiptCode,
             documentDate: request.DocumentDate,

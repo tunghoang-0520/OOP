@@ -2,50 +2,61 @@
 
 \subsection{1.1 Đặt vấn đề và ý nghĩa hệ thống}
 \begin{frame}{I. Khảo sát --- 1.1 Đặt vấn đề và ý nghĩa hệ thống}
-  \vspace{0.05em}
+  \vspace{0.02em}
   \begin{center}
   \begin{tikzpicture}[
     card/.style={
       rectangle, rounded corners=4pt,
-      minimum width=13.4cm, minimum height=0.92cm,
+      minimum width=13.4cm, minimum height=0.78cm,
       fill=pharmsoft, draw=hustblue!22, line width=0.5pt
     },
     tealcard/.style={
       rectangle, rounded corners=4pt,
-      minimum width=13.4cm, minimum height=0.92cm,
+      minimum width=13.4cm, minimum height=0.78cm,
       fill=pharmteal!6, draw=pharmteal!28, line width=0.5pt
+    },
+    refcard/.style={
+      rectangle, rounded corners=4pt,
+      minimum width=13.4cm, minimum height=0.72cm,
+      fill=white, draw=hustblue!30, line width=0.6pt
     },
     badge/.style={
       circle, fill=hustblue, text=white,
-      font=\scriptsize\bfseries, minimum size=0.52cm, inner sep=0pt
+      font=\scriptsize\bfseries, minimum size=0.48cm, inner sep=0pt
     },
     tealbadge/.style={
       circle, fill=pharmteal, text=white,
-      font=\scriptsize\bfseries, minimum size=0.52cm, inner sep=0pt
+      font=\scriptsize\bfseries, minimum size=0.48cm, inner sep=0pt
     },
     cardtext/.style={
       anchor=west, text width=11.9cm, align=left, font=\small, text=black
     }
   ]
-    \node[anchor=west, font=\footnotesize\bfseries\color{hustblue}] at (-6.7, 2.86) {ĐẶC THÙ NGHIỆP VỤ NHÀ THUỐC};
+    \node[anchor=west, font=\footnotesize\bfseries\color{hustblue}] at (-6.7, 2.94) {ĐẶC THÙ NGHIỆP VỤ NHÀ THUỐC};
 
-    \node[card] (c1) at (0, 2.10) {};
-    \node[badge] at ([xshift=0.52cm]c1.west) {01};
-    \node[cardtext] at ([xshift=0.96cm]c1.west) {Quản lý vòng đời theo từng lô: ngày sản xuất, hạn sử dụng, xuất FEFO và tiêu hủy};
+    \node[card] (c1) at (0, 2.26) {};
+    \node[badge] at ([xshift=0.48cm]c1.west) {01};
+    \node[cardtext] at ([xshift=0.92cm]c1.west) {Quản lý vòng đời theo từng lô: ngày sản xuất, hạn sử dụng, xuất FEFO và tiêu hủy};
 
-    \node[card] (c2) at (0, 1.02) {};
-    \node[badge] at ([xshift=0.52cm]c2.west) {02};
-    \node[cardtext] at ([xshift=0.96cm]c2.west) {Kiểm soát đơn thuốc Rx hiệu lực 5 ngày, dị ứng hoạt chất và giá vốn riêng từng lô};
+    \node[card] (c2) at (0, 1.36) {};
+    \node[badge] at ([xshift=0.48cm]c2.west) {02};
+    \node[cardtext] at ([xshift=0.92cm]c2.west) {Kiểm soát đơn thuốc Rx hiệu lực 5 ngày, dị ứng hoạt chất và giá vốn riêng từng lô};
 
-    \node[anchor=west, font=\footnotesize\bfseries\color{pharmteal}] at (-6.7, 0.16) {Ý NGHĨA CỦA HỆ THỐNG};
+    \node[anchor=west, font=\footnotesize\bfseries\color{pharmteal}] at (-6.7, 0.58) {Ý NGHĨA CỦA HỆ THỐNG};
 
-    \node[tealcard] (c3) at (0, -0.60) {};
-    \node[tealbadge] at ([xshift=0.52cm]c3.west) {03};
-    \node[cardtext] at ([xshift=0.96cm]c3.west) {Số hóa khép kín chuỗi nhập -- kho -- bán POS -- đổi trả -- báo cáo trên dữ liệu 3NF};
+    \node[tealcard] (c3) at (0, -0.10) {};
+    \node[tealbadge] at ([xshift=0.48cm]c3.west) {03};
+    \node[cardtext] at ([xshift=0.92cm]c3.west) {Số hóa khép kín chuỗi nhập -- kho -- bán POS -- đổi trả -- báo cáo trên dữ liệu 3NF};
 
-    \node[tealcard] (c4) at (0, -1.68) {};
-    \node[tealbadge] at ([xshift=0.52cm]c4.west) {04};
-    \node[cardtext] at ([xshift=0.96cm]c4.west) {Giảm thất thoát hủy hàng cận date, chuẩn hóa giao dịch ACID và phân quyền RBAC};
+    \node[tealcard] (c4) at (0, -1.00) {};
+    \node[tealbadge] at ([xshift=0.48cm]c4.west) {04};
+    \node[cardtext] at ([xshift=0.92cm]c4.west) {Giảm thất thoát hủy hàng cận date, chuẩn hóa giao dịch ACID và phân quyền RBAC};
+
+    \node[anchor=west, font=\footnotesize\bfseries\color{hustblue}] at (-6.7, -1.74) {CÁC HỆ THỐNG THAM KHẢO ĐÃ KHẢO SÁT (P1--P5)};
+
+    \node[refcard] (c5) at (0, -2.38) {};
+    \node[anchor=west, text width=12.9cm, align=center, font=\scriptsize, text=black] at ([xshift=0.22cm]c5.west)
+      {\textbf{P1: KiotViet Nhà Thuốc} \textit{(Mẫu chính)} \textbullet\ \textbf{P2: VNPT Pharmacy} \textbullet\ \textbf{P3: Sapo POS Nhà Thuốc} \textbullet\ \textbf{P4: Web Nhà Thuốc} \textbullet\ \textbf{P5: MISA eShop / Pharma}};
   \end{tikzpicture}
   \end{center}
 \end{frame}

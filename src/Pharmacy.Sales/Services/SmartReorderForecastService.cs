@@ -19,7 +19,6 @@ public sealed record DrugReorderSuggestion(
     string DrugCode,
     string DrugName,
     string Unit,
-    bool IsPrescriptionOnly,
     int CurrentStockQuantity,
     int MinimumStockLevel,
     int PeriodSoldQuantity,
@@ -192,7 +191,6 @@ public sealed class SmartReorderForecastService
                 DrugCode: row.DrugCode,
                 DrugName: row.DrugName,
                 Unit: row.Unit,
-                IsPrescriptionOnly: row.IsPrescriptionOnly,
                 CurrentStockQuantity: row.CurrentStockQuantity,
                 MinimumStockLevel: minStock,
                 PeriodSoldQuantity: row.TotalSoldQuantity,
@@ -232,7 +230,7 @@ public sealed class SmartReorderForecastService
 
         var headers = new[]
         {
-            "Mã thuốc", "Tên thuốc", "Loại", "Tồn hiện tại", "Định mức Min",
+            "Mã thuốc", "Tên thuốc", "Tồn hiện tại", "Định mức Min",
             "Đã bán trong kỳ", "Bán/ngày", "Đủ bán (ngày)", "Đề xuất nhập", "Ưu tiên", "Lý do phân tích"
         };
 
@@ -240,7 +238,6 @@ public sealed class SmartReorderForecastService
         {
             s.DrugCode,
             s.DrugName,
-            s.IsPrescriptionOnly ? "Rx" : "OTC",
             s.CurrentStockQuantity.ToString("#,##0"),
             s.MinimumStockLevel.ToString("#,##0"),
             s.PeriodSoldQuantity.ToString("#,##0"),

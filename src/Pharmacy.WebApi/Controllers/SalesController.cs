@@ -21,23 +21,27 @@ public sealed class SalesController : ControllerBase
         DateTime? SaleDate);
 
     public sealed record ClinicalSafetyRequest(
-        IReadOnlyList<int> DrugIds,
-        int? CustomerId);
+        IReadOnlyList<int> DrugIds);
 
     public sealed record CancelInvoiceRequest(string Reason);
+
+    public sealed record ParsePrescriptionQrRequest(string QrPayload);
 
     private readonly SalesService _salesService;
     private readonly PharmacyCheckoutFacade _checkoutFacade;
     private readonly ClinicalSafetyAdvisor _clinicalSafetyAdvisor;
+    private readonly PrescriptionScanService _scanService;
 
     public SalesController(
         SalesService salesService,
         PharmacyCheckoutFacade checkoutFacade,
-        ClinicalSafetyAdvisor clinicalSafetyAdvisor)
+        ClinicalSafetyAdvisor clinicalSafetyAdvisor,
+        PrescriptionScanService scanService)
     {
         _salesService = salesService;
         _checkoutFacade = checkoutFacade;
         _clinicalSafetyAdvisor = clinicalSafetyAdvisor;
+        _scanService = scanService;
     }
 
     [HttpGet("discount-strategies")]
@@ -62,7 +66,7 @@ public sealed class SalesController : ControllerBase
     [HttpPost("clinical-safety")]
     public ActionResult<ClinicalSafetyReport> EvaluateClinicalSafety([FromBody] ClinicalSafetyRequest request)
     {
-        return Ok(_clinicalSafetyAdvisor.EvaluateCart(request.DrugIds ?? [], request.CustomerId));
+        return Ok(_clinicalSafetyAdvisor.EvaluateCart(request.DrugIds ?? []));
     }
 
     [HttpGet("invoices")]
@@ -72,7 +76,6 @@ public sealed class SalesController : ControllerBase
         [FromQuery] int? customerId = null,
         [FromQuery] int? createdByUserId = null,
         [FromQuery] DocumentStatus? status = null,
-        [FromQuery] bool? isPrescriptionSale = null,
         [FromQuery] string? keyword = null)
     {
         return Ok(_salesService.SearchInvoices(
@@ -81,7 +84,6 @@ public sealed class SalesController : ControllerBase
             customerId,
             createdByUserId,
             status,
-            isPrescriptionSale,
             keyword));
     }
 
@@ -104,5 +106,33 @@ public sealed class SalesController : ControllerBase
     {
         Invoice cancelled = _salesService.CancelInvoice(id, request.Reason, DateTime.Now);
         return Ok(cancelled);
+    }
+
+    [HttpPost("parse-prescription-qr")]
+    public ActionResult<PrescriptionScanResult> ParsePrescriptionQr([FromBody] ParsePrescriptionQrRequest request)
+    {
+        return Ok(_scanService.ParseQrPayload(request.QrPayload));
+    }
+
+    [HttpPost("scan-prescription-image")]
+    [RequestSizeLimit(PrescriptionScanService.MaxImageBytes)]
+    public async Task<ActionResult<PrescriptionScanResult>> ScanPrescriptionImage(
+        [FromForm] IFormFile? image,
+        [FromForm] string? extractedQrText = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (image is null || image.Length == 0)
+        {
+            return BadRequest(new { errorCode = "VALIDATION_ERROR", message = "Vui lòng chọn tệp ảnh đơn thuốc." });
+        }
+
+        await using var ms = new MemoryStream();
+        await image.CopyToAsync(ms, cancellationToken);
+        PrescriptionScanResult result = await _scanService.ScanImageAsync(
+            ms.ToArray(),
+            image.ContentType,
+            cancellationToken,
+            extractedQrText);
+        return Ok(result);
     }
 }

@@ -31,10 +31,10 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
       <div
         className={cn(
-          'w-full bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical-lg flex flex-col max-h-[90vh] overflow-hidden',
+          'w-full bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical-lg flex flex-col max-h-[90vh] overflow-hidden animate-fade-slide-in',
           maxWidthClass
         )}
       >

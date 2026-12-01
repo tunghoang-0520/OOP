@@ -39,12 +39,11 @@ public sealed class CatalogService
     public IReadOnlyList<DrugSummaryDto> SearchDrugs(
         string? keyword = null,
         int? drugGroupId = null,
-        bool? isPrescriptionOnly = null,
         bool onlyBelowMinimum = false,
         bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _drugRepo.Search(keyword, drugGroupId, isPrescriptionOnly, onlyBelowMinimum, includeInactive);
+        return _drugRepo.Search(keyword, drugGroupId, onlyBelowMinimum, includeInactive);
     }
 
     public IReadOnlyList<Supplier> GetSuppliers(string? keyword = null, bool includeInactive = false)
@@ -57,6 +56,13 @@ public sealed class CatalogService
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(drugGroup);
+
+        if (_drugRepo.GetAllGroups(includeInactive: true)
+            .Any(g => string.Equals(g.GroupCode, drugGroup.GroupCode, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new BusinessRuleException($"Mã nhóm thuốc '{drugGroup.GroupCode}' đã tồn tại trong hệ thống.");
+        }
+
         return _drugRepo.AddGroup(drugGroup);
     }
 
@@ -93,10 +99,7 @@ public sealed class CatalogService
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(drug);
 
-        if (_drugRepo.GetGroupById(drug.DrugGroupId) is null)
-        {
-            throw new ValidationDomainException($"Nhóm thuốc #{drug.DrugGroupId} không tồn tại.");
-        }
+        RequireActiveGroup(drug.DrugGroupId);
 
         if (_drugRepo.GetByCode(drug.DrugCode) is not null)
         {
@@ -113,23 +116,32 @@ public sealed class CatalogService
         string activeIngredient,
         string unit,
         decimal listPrice,
-        int minimumStockLevel,
-        bool isPrescriptionOnly)
+        int minimumStockLevel)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
         Drug drug = _drugRepo.GetById(drugId)
             ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
 
-        if (_drugRepo.GetGroupById(drugGroupId) is null)
-        {
-            throw new ValidationDomainException($"Nhóm thuốc #{drugGroupId} không tồn tại.");
-        }
+        RequireActiveGroup(drugGroupId);
 
-        drug.UpdateDetails(drugName, drugGroupId, activeIngredient, unit, isPrescriptionOnly);
+        drug.UpdateDetails(drugName, drugGroupId, activeIngredient, unit);
         drug.ChangeListedPrice(listPrice);
         drug.UpdateMinimumStockThreshold(minimumStockLevel);
         _drugRepo.Update(drug);
+    }
+
+    private DrugCategory RequireActiveGroup(int drugGroupId)
+    {
+        DrugCategory group = _drugRepo.GetGroupById(drugGroupId)
+            ?? throw new ValidationDomainException($"Nhóm thuốc #{drugGroupId} không tồn tại.");
+
+        if (!group.IsActive)
+        {
+            throw new BusinessRuleException($"Nhóm thuốc '{group.GroupName}' đã bị khóa, không thể gắn thuốc vào nhóm này.");
+        }
+
+        return group;
     }
 
     public void SetDrugActiveState(int drugId, bool isActive)

@@ -53,7 +53,7 @@
 ### 2.2. Thiết kế 4 Bảng CSDL 3NF & 3 Quy tắc Nghiệp vụ Mới (`BR13–BR15`)
 
 1. **`dbo.SupplierDebtPayment` (TV1 — Mục `3.4`, `BR13`)**:
-   - Cột chính: `SupplierDebtPaymentId PK`, `PaymentCode UQ`, `SupplierId FK → dbo.Supplier`, `CreatedByUserId FK → dbo.[User]`, `PaymentDate`, `PaymentAmount DECIMAL(18,2) CHECK (> 0)`, `PaymentMethod TINYINT (1..3)`, `ReferenceNumber`, `Status TINYINT (1=Draft, 2=Completed, 3=Cancelled)`, `Notes`.
+   - Cột chính: `SupplierDebtPaymentId PK`, `PaymentCode UQ`, `SupplierId FK → dbo.Supplier`, `CreatedByUserId FK → dbo.[User]`, `PaymentDate`, `PaymentAmount DECIMAL(18,2) CHECK (> 0)`, `PaymentMethod TINYINT (1=Cash, 2=BankTransfer)`, `ReferenceNumber`, `Status TINYINT (1=Draft, 2=Completed, 3=Cancelled)`, `Notes`.
    - Quy tắc **`BR13`**: Số tiền thanh toán phải `> 0` và `<= Supplier.CurrentDebt`; khi hoàn tất trong `IUnitOfWork` gọi `Supplier.DecreaseDebt(amount)`; chỉ `Admin` được hủy phiếu thanh toán công nợ trong 24h để cộng hoàn công nợ lại (`IncreaseDebt`).
    - Entity `SupplierDebtPayment : BaseDocument` → chạy đa hình qua `DocumentAuditEngine` (Cross-Module LSP).
 

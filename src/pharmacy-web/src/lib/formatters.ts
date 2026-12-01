@@ -1,9 +1,8 @@
 export type UserRole = 'Admin' | 'WarehouseManager' | 'Pharmacist';
 export type DocumentStatus = 'Draft' | 'Completed' | 'Cancelled';
 export type BatchStatus = 'Active' | 'Depleted' | 'Expired' | 'Disposed';
-export type PrescriptionStatus = 'Pending' | 'Fulfilled' | 'Expired' | 'Cancelled';
 export type CustomerTier = 'Standard' | 'Silver' | 'Gold' | 'VIP';
-export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Card';
+export type PaymentMethod = 'Cash' | 'BankTransfer';
 export type PromotionDiscountType = 'Percentage' | 'FixedAmount';
 export type ReturnExchangeType = 'Return' | 'Exchange';
 
@@ -86,26 +85,11 @@ export function translateBatchStatus(status: BatchStatus): string {
   }
 }
 
-export function translatePrescriptionStatus(status: PrescriptionStatus): string {
-  switch (status) {
-    case 'Pending':
-      return 'Chờ cấp thuốc';
-    case 'Fulfilled':
-      return 'Đã cấp đơn';
-    case 'Expired':
-      return 'Quá hạn';
-    case 'Cancelled':
-      return 'Đã hủy';
-  }
-}
-
 export function translatePaymentMethod(method: PaymentMethod): string {
   switch (method) {
     case 'Cash':
       return 'Tiền mặt';
     case 'BankTransfer':
-      return 'Chuyển khoản';
-    case 'Card':
-      return 'Thẻ POS';
+      return 'Chuyển khoản (VietQR)';
   }
 }

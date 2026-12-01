@@ -77,6 +77,14 @@ public sealed class ProcurementService
         }
 
         importReceipt.ValidateBusinessInvariants();
+
+        bool codeExists = _importReceiptRepo.GetAll().Any(r =>
+            string.Equals(r.ImportReceiptCode, importReceipt.ImportReceiptCode, StringComparison.OrdinalIgnoreCase));
+        if (codeExists)
+        {
+            throw new BusinessRuleException($"Mã phiếu nhập '{importReceipt.ImportReceiptCode}' đã tồn tại trong hệ thống.");
+        }
+
         ValidateActiveSupplierAndDrugs(importReceipt);
         return _importReceiptRepo.Add(importReceipt);
     }
@@ -97,6 +105,17 @@ public sealed class ProcurementService
                 importReceipt.Status.ToString(),
                 DocumentStatus.Draft.ToString(),
                 "Chỉ được chỉnh sửa phiếu nhập ở trạng thái Draft.");
+        }
+
+        ImportReceipt existing = _importReceiptRepo.GetById(importReceipt.Id)
+            ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceipt.Id}.");
+
+        if (existing.Status != DocumentStatus.Draft)
+        {
+            throw new InvalidStateTransitionException(
+                existing.Status.ToString(),
+                DocumentStatus.Draft.ToString(),
+                $"Chỉ được chỉnh sửa phiếu nhập ở trạng thái Draft (trạng thái hiện tại: {existing.Status}).");
         }
 
         importReceipt.ValidateBusinessInvariants();
@@ -123,13 +142,7 @@ public sealed class ProcurementService
             importDoc = _importReceiptRepo.GetById(importReceiptId, _uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceiptId}.");
 
-            Supplier supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
-                ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.SupplierId}.");
-
-            if (!supplier.IsActive)
-            {
-                throw new BusinessRuleException($"Nhà cung cấp '{supplier.SupplierName}' đã ngừng hợp tác.");
-            }
+            Supplier supplier = ValidateActiveSupplierAndDrugs(importDoc, _uow);
 
             createdBatches = importDoc.Approve(effectiveNow);
             _importReceiptRepo.Update(importDoc, _uow);
@@ -216,9 +229,9 @@ public sealed class ProcurementService
         }
     }
 
-    private void ValidateActiveSupplierAndDrugs(ImportReceipt importReceipt)
+    private Supplier ValidateActiveSupplierAndDrugs(ImportReceipt importReceipt, IUnitOfWork? uow = null)
     {
-        Supplier supplier = _supplierRepo.GetById(importReceipt.SupplierId)
+        Supplier supplier = _supplierRepo.GetById(importReceipt.SupplierId, uow)
             ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importReceipt.SupplierId}.");
 
         if (!supplier.IsActive)
@@ -226,16 +239,18 @@ public sealed class ProcurementService
             throw new BusinessRuleException($"Nhà cung cấp '{supplier.SupplierName}' đã ngừng hợp tác.");
         }
 
-        foreach (var line in importReceipt.Items)
+        foreach (int drugId in importReceipt.Items.Select(x => x.DrugId).Distinct())
         {
-            Drug drug = _drugRepo.GetById(line.DrugId)
-                ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{line.DrugId}.");
+            Drug drug = _drugRepo.GetById(drugId, uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
 
             if (!drug.IsActive)
             {
                 throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh, không thể nhập kho.");
             }
         }
+
+        return supplier;
     }
 
     private void PublishStockEvents(IEnumerable<int> drugIds, string reason, DateTime occurredAt)

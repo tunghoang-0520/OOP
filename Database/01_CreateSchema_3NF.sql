@@ -78,7 +78,7 @@ CREATE TABLE dbo.Supplier
 );
 GO
 
--- 3. Drug (Shared parent table; TV2 links FKs from PrescriptionItem, InvoiceItem & ReturnReceiptItem)
+-- 3. Drug (Shared parent table; TV2 links FKs from InvoiceItem & ReturnReceiptItem)
 CREATE TABLE dbo.Drug
 (
     DrugId              INT IDENTITY(1,1) NOT NULL,
@@ -89,7 +89,6 @@ CREATE TABLE dbo.Drug
     Unit                NVARCHAR(30)      NOT NULL,
     ListPrice           DECIMAL(18,2)     NOT NULL,
     MinimumStockLevel   INT               NOT NULL CONSTRAINT DF_Drug_MinimumStockLevel DEFAULT (10),
-    IsPrescriptionOnly  BIT               NOT NULL CONSTRAINT DF_Drug_IsPrescriptionOnly DEFAULT (0),
     IsActive            BIT               NOT NULL CONSTRAINT DF_Drug_IsActive DEFAULT (1),
     CreatedAt           DATETIME2(0)      NOT NULL CONSTRAINT DF_Drug_CreatedAt DEFAULT (SYSDATETIME()),
     UpdatedAt           DATETIME2(0)      NULL,
@@ -239,7 +238,7 @@ CREATE TABLE dbo.SupplierDebtPayment
     CreatedByUserId        INT               NOT NULL,
     PaymentDate            DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierDebtPayment_PaymentDate DEFAULT (SYSDATETIME()),
     PaymentAmount          DECIMAL(18,2)     NOT NULL,
-    PaymentMethod          TINYINT           NOT NULL CONSTRAINT DF_SupplierDebtPayment_PaymentMethod DEFAULT (2), -- 1=Cash, 2=BankTransfer, 3=Card
+    PaymentMethod          TINYINT           NOT NULL CONSTRAINT DF_SupplierDebtPayment_PaymentMethod DEFAULT (2), -- 1=Cash, 2=BankTransfer
     ReferenceNumber        NVARCHAR(80)      NULL,
     Status                 TINYINT           NOT NULL CONSTRAINT DF_SupplierDebtPayment_Status DEFAULT (2), -- 1=Draft, 2=Completed, 3=Cancelled
     CancelReason           NVARCHAR(300)     NULL,
@@ -258,7 +257,7 @@ CREATE TABLE dbo.SupplierDebtPayment
     CONSTRAINT FK_SupplierDebtPayment_CancelledByUser FOREIGN KEY (CancelledByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT CK_SupplierDebtPayment_PaymentAmount CHECK (PaymentAmount > 0),
-    CONSTRAINT CK_SupplierDebtPayment_PaymentMethod CHECK (PaymentMethod IN (1, 2, 3)),
+    CONSTRAINT CK_SupplierDebtPayment_PaymentMethod CHECK (PaymentMethod IN (1, 2)),
     CONSTRAINT CK_SupplierDebtPayment_Status CHECK (Status IN (1, 2, 3)),
     CONSTRAINT CK_SupplierDebtPayment_CancelledAt CHECK (CancelledAt IS NULL OR CancelledAt >= PaymentDate)
 );
@@ -269,7 +268,7 @@ GO
 -- ==============================================================================
 CREATE NONCLUSTERED INDEX IX_Drug_DrugCategory_IsActive
     ON dbo.Drug (DrugCategoryId, IsActive)
-    INCLUDE (DrugCode, DrugName, ActiveIngredient, ListPrice, MinimumStockLevel, IsPrescriptionOnly);
+    INCLUDE (DrugCode, DrugName, ActiveIngredient, ListPrice, MinimumStockLevel);
 GO
 
 CREATE NONCLUSTERED INDEX IX_Drug_DrugName
@@ -350,7 +349,7 @@ ALTER TABLE dbo.[User]
     ADD CONSTRAINT CK_User_PasswordHash CHECK (LEN(LTRIM(RTRIM(PasswordHash))) > 0);
 GO
 
--- 10. Customer (Supports BR07+ active ingredient allergies & BR10 automatic tier upgrades)
+-- 10. Customer (Supports BR10 automatic tier upgrades)
 CREATE TABLE dbo.Customer
 (
     CustomerId      INT IDENTITY(1,1) NOT NULL,
@@ -360,7 +359,6 @@ CREATE TABLE dbo.Customer
     Email           NVARCHAR(120)     NULL,
     Address         NVARCHAR(255)     NULL,
     DateOfBirth     DATE              NULL,
-    AllergyHistory  NVARCHAR(400)     NULL, -- Comma-separated allergens (e.g., N'Penicillin, Aspirin')
     LoyaltyPoints   INT               NOT NULL CONSTRAINT DF_Customer_LoyaltyPoints DEFAULT (0),
     MemberTier      TINYINT           NOT NULL CONSTRAINT DF_Customer_MemberTier DEFAULT (1), -- 1=Standard, 2=Silver, 3=Gold, 4=VIP
     IsActive        BIT               NOT NULL CONSTRAINT DF_Customer_IsActive DEFAULT (1),
@@ -380,65 +378,15 @@ CREATE TABLE dbo.Customer
 );
 GO
 
--- 11. Prescription (Doctor Rx — Supports BR06 5-day validity window from PrescriptionDate)
-CREATE TABLE dbo.Prescription
-(
-    PrescriptionId     INT IDENTITY(1,1) NOT NULL,
-    PrescriptionCode   NVARCHAR(30)      NOT NULL,
-    CustomerId         INT               NOT NULL,
-    CreatedByUserId    INT               NOT NULL,
-    PrescribingDoctor  NVARCHAR(120)     NOT NULL,
-    MedicalFacility    NVARCHAR(200)     NOT NULL,
-    Diagnosis          NVARCHAR(300)     NOT NULL,
-    PrescriptionDate   DATE              NOT NULL,
-    ExpiryDate         DATE              NOT NULL,
-    DocumentDate       DATETIME2(0)      NOT NULL CONSTRAINT DF_Prescription_DocumentDate DEFAULT (SYSDATETIME()),
-    Status             TINYINT           NOT NULL CONSTRAINT DF_Prescription_Status DEFAULT (1), -- 1=Pending, 2=Fulfilled, 3=Expired, 4=Cancelled
-    Notes              NVARCHAR(400)     NULL,
-    CreatedAt          DATETIME2(0)      NOT NULL CONSTRAINT DF_Prescription_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt          DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_Prescription PRIMARY KEY CLUSTERED (PrescriptionId),
-    CONSTRAINT UQ_Prescription_PrescriptionCode UNIQUE (PrescriptionCode),
-    CONSTRAINT FK_Prescription_Customer FOREIGN KEY (CustomerId)
-        REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
-    CONSTRAINT FK_Prescription_CreatedByUser FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_Prescription_Status CHECK (Status IN (1, 2, 3, 4)),
-    CONSTRAINT CK_Prescription_ExpiryDate CHECK (ExpiryDate >= PrescriptionDate)
-);
-GO
-
--- 12. PrescriptionItem (Junction n-n #3: Prescription <-> Drug; Cross-Module FK #1 TV2 -> TV1)
-CREATE TABLE dbo.PrescriptionItem
-(
-    PrescriptionItemId  INT IDENTITY(1,1) NOT NULL,
-    PrescriptionId      INT               NOT NULL,
-    DrugId              INT               NOT NULL,
-    PrescribedQuantity  INT               NOT NULL,
-    Dosage              NVARCHAR(200)     NOT NULL,
-    UsageInstructions   NVARCHAR(300)     NULL,
-
-    CONSTRAINT PK_PrescriptionItem PRIMARY KEY CLUSTERED (PrescriptionItemId),
-    CONSTRAINT FK_PrescriptionItem_Prescription FOREIGN KEY (PrescriptionId)
-        REFERENCES dbo.Prescription(PrescriptionId) ON DELETE NO ACTION,
-    CONSTRAINT FK_PrescriptionItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT CK_PrescriptionItem_PrescribedQuantity CHECK (PrescribedQuantity > 0),
-    CONSTRAINT UQ_PrescriptionItem_Prescription_Drug UNIQUE (PrescriptionId, DrugId)
-);
-GO
-
--- 13. Invoice (Supports BR08 financial invariants & BR09 24h cancellation State Guard)
+-- 11. Invoice (Supports BR08 financial invariants & BR09 24h cancellation State Guard)
 CREATE TABLE dbo.Invoice
 (
     InvoiceId             INT IDENTITY(1,1) NOT NULL,
     InvoiceCode           NVARCHAR(30)      NOT NULL,
     DocumentDate          DATETIME2(0)      NOT NULL CONSTRAINT DF_Invoice_DocumentDate DEFAULT (SYSDATETIME()),
-    CustomerId            INT               NULL, -- NULL for walk-in OTC customers without loyalty points
-    PrescriptionId        INT               NULL, -- Mandatory when invoice includes Rx drugs (BR06)
+    CustomerId            INT               NULL, -- NULL for walk-in customers without loyalty points
     CreatedByUserId       INT               NOT NULL,
-    PaymentMethod         TINYINT           NOT NULL CONSTRAINT DF_Invoice_PaymentMethod DEFAULT (1), -- 1=Cash, 2=BankTransfer, 3=Card
+    PaymentMethod         TINYINT           NOT NULL CONSTRAINT DF_Invoice_PaymentMethod DEFAULT (1), -- 1=Cash, 2=BankTransfer
     DiscountStrategyCode  NVARCHAR(40)      NOT NULL CONSTRAINT DF_Invoice_DiscountStrategyCode DEFAULT (N'NONE'),
     Subtotal              DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Invoice_Subtotal DEFAULT (0),
     DiscountAmount        DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Invoice_DiscountAmount DEFAULT (0),
@@ -456,13 +404,11 @@ CREATE TABLE dbo.Invoice
     CONSTRAINT UQ_Invoice_InvoiceCode UNIQUE (InvoiceCode),
     CONSTRAINT FK_Invoice_Customer FOREIGN KEY (CustomerId)
         REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
-    CONSTRAINT FK_Invoice_Prescription FOREIGN KEY (PrescriptionId)
-        REFERENCES dbo.Prescription(PrescriptionId) ON DELETE NO ACTION,
     CONSTRAINT FK_Invoice_CreatedByUser FOREIGN KEY (CreatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT FK_Invoice_CancelledByUser FOREIGN KEY (CancelledByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_Invoice_PaymentMethod CHECK (PaymentMethod IN (1, 2, 3)),
+    CONSTRAINT CK_Invoice_PaymentMethod CHECK (PaymentMethod IN (1, 2)),
     CONSTRAINT CK_Invoice_Status CHECK (Status IN (1, 2, 3)),
     CONSTRAINT CK_Invoice_Subtotal CHECK (Subtotal >= 0),
     CONSTRAINT CK_Invoice_DiscountAmount CHECK (DiscountAmount >= 0 AND DiscountAmount <= Subtotal),
@@ -508,7 +454,7 @@ GO
 
 CREATE NONCLUSTERED INDEX IX_Customer_PhoneNumber
     ON dbo.Customer (PhoneNumber)
-    INCLUDE (CustomerCode, FullName, MemberTier, LoyaltyPoints, AllergyHistory);
+    INCLUDE (CustomerCode, FullName, MemberTier, LoyaltyPoints);
 GO
 
 CREATE NONCLUSTERED INDEX IX_Customer_MemberTier_IsActive
@@ -516,35 +462,13 @@ CREATE NONCLUSTERED INDEX IX_Customer_MemberTier_IsActive
     INCLUDE (CustomerCode, FullName, LoyaltyPoints);
 GO
 
-CREATE NONCLUSTERED INDEX IX_Prescription_PrescriptionDate_Status
-    ON dbo.Prescription (PrescriptionDate, Status)
-    INCLUDE (CustomerId, ExpiryDate, PrescribingDoctor);
-GO
-
-CREATE NONCLUSTERED INDEX IX_Prescription_CustomerId_Status
-    ON dbo.Prescription (CustomerId, Status)
-    INCLUDE (PrescriptionCode, PrescriptionDate, ExpiryDate);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PrescriptionItem_PrescriptionId
-    ON dbo.PrescriptionItem (PrescriptionId);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PrescriptionItem_DrugId
-    ON dbo.PrescriptionItem (DrugId);
-GO
-
 CREATE NONCLUSTERED INDEX IX_Invoice_DocumentDate_Status
     ON dbo.Invoice (DocumentDate, Status)
-    INCLUDE (CreatedByUserId, CustomerId, PrescriptionId, Subtotal, DiscountAmount, TotalAmount);
+    INCLUDE (CreatedByUserId, CustomerId, Subtotal, DiscountAmount, TotalAmount);
 GO
 
 CREATE NONCLUSTERED INDEX IX_Invoice_CustomerId
     ON dbo.Invoice (CustomerId);
-GO
-
-CREATE NONCLUSTERED INDEX IX_Invoice_PrescriptionId
-    ON dbo.Invoice (PrescriptionId);
 GO
 
 CREATE NONCLUSTERED INDEX IX_Invoice_CreatedByUserId
@@ -677,4 +601,30 @@ GO
 
 CREATE NONCLUSTERED INDEX IX_ReturnReceiptItem_DrugBatchId
     ON dbo.ReturnReceiptItem (DrugBatchId);
+GO
+
+-- ==============================================================================
+-- 19. VietQrSetting (Singleton configuration for POS Dynamic VietQR Payment)
+-- ==============================================================================
+CREATE TABLE dbo.VietQrSetting
+(
+    VietQrSettingId   INT IDENTITY(1,1) NOT NULL,
+    SingletonKey      TINYINT           NOT NULL CONSTRAINT DF_VietQrSetting_SingletonKey DEFAULT (1),
+    BankBin           VARCHAR(6)        NOT NULL,
+    BankShortName     NVARCHAR(50)      NOT NULL,
+    AccountNumber     VARCHAR(30)       NOT NULL,
+    AccountName       NVARCHAR(120)     NOT NULL,
+    TransferPrefix    NVARCHAR(20)      NULL,
+    UpdatedByUserId   INT               NULL,
+    CreatedAt         DATETIME2(0)      NOT NULL CONSTRAINT DF_VietQrSetting_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt         DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_VietQrSetting PRIMARY KEY CLUSTERED (VietQrSettingId),
+    CONSTRAINT UQ_VietQrSetting_SingletonKey UNIQUE (SingletonKey),
+    CONSTRAINT CK_VietQrSetting_SingletonKey CHECK (SingletonKey = 1),
+    CONSTRAINT CK_VietQrSetting_BankBin CHECK (LEN(BankBin) = 6 AND BankBin NOT LIKE '%[^0-9]%'),
+    CONSTRAINT CK_VietQrSetting_AccountNumber CHECK (LEN(LTRIM(RTRIM(AccountNumber))) >= 4),
+    CONSTRAINT FK_VietQrSetting_UpdatedByUser FOREIGN KEY (UpdatedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION
+);
 GO

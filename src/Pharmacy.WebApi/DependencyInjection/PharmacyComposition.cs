@@ -1,3 +1,4 @@
+using Pharmacy.Infrastructure.Ai;
 using Pharmacy.Infrastructure.Config;
 using Pharmacy.Infrastructure.Data;
 using Pharmacy.Infrastructure.Exporters;
@@ -7,6 +8,7 @@ using Pharmacy.Infrastructure.Security;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
+using Pharmacy.Sales.Contracts;
 using Pharmacy.Sales.Patterns;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
@@ -69,10 +71,10 @@ public static class PharmacyComposition
         services.AddSingleton<IUserRepository, SqlUserRepository>();
         services.AddSingleton<ICustomerRepository, SqlCustomerRepository>();
         services.AddSingleton<IPromotionRepository, SqlPromotionRepository>();
-        services.AddSingleton<IPrescriptionRepository, SqlPrescriptionRepository>();
         services.AddSingleton<IInvoiceRepository, SqlInvoiceRepository>();
         services.AddSingleton<IReturnReceiptRepository, SqlReturnReceiptRepository>();
         services.AddSingleton<IConsolidatedReportRepository, SqlConsolidatedReportRepository>();
+        services.AddSingleton<IVietQrSettingRepository, SqlVietQrSettingRepository>();
 
         // Scoped per HTTP request: RBAC Context & ACID UnitOfWork
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
@@ -105,12 +107,22 @@ public static class PharmacyComposition
         services.AddScoped<AuthUserService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();
-        services.AddScoped<PrescriptionService>();
+        services.AddScoped<IPrescriptionQrParserStrategy, JsonPrescriptionQrStrategy>();
+        services.AddScoped<IPrescriptionQrParserStrategy, InternalCodePrescriptionQrStrategy>();
+        services.AddScoped<IPrescriptionQrParserStrategy, NationalUrlPrescriptionQrStrategy>();
+        services.AddScoped<PrescriptionDrugMatcher>();
+        services.AddHttpClient<IPrescriptionOcrProvider, GeminiPrescriptionOcrProvider>((sp, client) =>
+        {
+            GeminiAiConfig geminiConfig = sp.GetRequiredService<PharmacyAppConfig>().EffectiveGeminiAi;
+            client.Timeout = TimeSpan.FromSeconds(geminiConfig.TimeoutSeconds);
+        });
+        services.AddScoped<PrescriptionScanService>();
         services.AddScoped<SalesService>();
         services.AddScoped<ReturnExchangeService>();
         services.AddScoped<ConsolidatedReportService>();
         services.AddScoped<ClinicalSafetyAdvisor>();
         services.AddScoped<SmartReorderForecastService>();
+        services.AddScoped<VietQrService>();
 
         return services;
     }

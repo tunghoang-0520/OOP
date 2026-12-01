@@ -42,7 +42,7 @@ export function StatusBadge({ label, tone = 'neutral', dot = false, pulse = fals
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide whitespace-nowrap',
+        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]',
         s.box,
         className
       )}

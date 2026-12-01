@@ -35,8 +35,6 @@ public sealed class ConsolidatedReportAndRbacIntegrationTests
         // Act — Gọi trực tiếp ConsolidatedReportService (BC05 + đối chiếu chéo BC03 & BC04)
         ConsolidatedProfitSummaryDto bc05 = scope.ConsolidatedReportService.GetGrossProfitReport(fromDate, toDate);
         IReadOnlyList<RevenueReportRow> bc03All = scope.ConsolidatedReportService.GetRevenueReport(fromDate, toDate);
-        IReadOnlyList<RevenueReportRow> bc03Otc = scope.ConsolidatedReportService.GetRevenueReport(fromDate, toDate, isPrescriptionOnly: false);
-        IReadOnlyList<RevenueReportRow> bc03Rx = scope.ConsolidatedReportService.GetRevenueReport(fromDate, toDate, isPrescriptionOnly: true);
         IReadOnlyList<CustomerPrescriptionReportRow> bc04 = scope.ConsolidatedReportService.GetCustomerPrescriptionReport(fromDate, toDate);
 
         // Assert BC05 — 100% hằng số tính tay (đồng bộ trừ PDT-202611-001 Completed 45,000đ, loại trừ Draft & Cancelled)
@@ -53,31 +51,19 @@ public sealed class ConsolidatedReportAndRbacIntegrationTests
         Assert.Equal(20.73m, bc05.GrossProfitMarginPercent); // ROUND(4,147,720 / 20,004,720 * 100, 2)
         Assert.Equal(14, bc05.DrugDetails.Count);
 
-        // Assert đối chiếu chéo BC03 — Tổng, OTC vs Rx và theo nhân viên (đã trừ hoàn đổi trả PDT-202611-001 trên HD #15 OTC/NV #3)
+        // Assert đối chiếu chéo BC03 — Tổng và theo nhân viên (đã trừ hoàn đổi trả PDT-202611-001 trên HD #15 / NV #3)
         Assert.Equal(14, bc03All.Sum(r => r.InvoiceCount));
         Assert.Equal(45_000m, bc03All.Sum(r => r.TotalReturnRefund));
         Assert.Equal(20_004_720m, bc03All.Sum(r => r.NetRevenue));
         Assert.Equal(14_477_000m, bc03All.Sum(r => r.TotalCogs));
         Assert.Equal(5_527_720m, bc03All.Sum(r => r.GrossProfit));
 
-        Assert.Equal(11, bc03Otc.Sum(r => r.InvoiceCount));
-        Assert.Equal(45_000m, bc03Otc.Sum(r => r.TotalReturnRefund));
-        Assert.Equal(12_461_520m, bc03Otc.Sum(r => r.NetRevenue));
-
-        Assert.Equal(3, bc03Rx.Sum(r => r.InvoiceCount));
-        Assert.Equal(0m, bc03Rx.Sum(r => r.TotalReturnRefund));
-        Assert.Equal(7_543_200m, bc03Rx.Sum(r => r.NetRevenue));
-
         Assert.Equal(1_236_900m, bc03All.Where(r => r.CreatedByUserId == 1).Sum(r => r.NetRevenue));
         Assert.Equal(12_734_000m, bc03All.Where(r => r.CreatedByUserId == 3).Sum(r => r.NetRevenue));
         Assert.Equal(6_033_820m, bc03All.Where(r => r.CreatedByUserId == 5).Sum(r => r.NetRevenue));
 
-        // Assert đối chiếu chéo BC04 — 12 khách hàng, 6 đơn Rx (3 Fulfilled, 2 Pending, 1 Expired), top KH002
+        // Assert đối chiếu chéo BC04 — 12 khách hàng, top KH002
         Assert.Equal(12, bc04.Count);
-        Assert.Equal(6, bc04.Sum(r => r.TotalPrescriptions));
-        Assert.Equal(3, bc04.Sum(r => r.FulfilledPrescriptions));
-        Assert.Equal(2, bc04.Sum(r => r.PendingPrescriptions));
-        Assert.Equal(1, bc04.Sum(r => r.ExpiredPrescriptions));
         Assert.Equal(18_572_720m, bc04.Sum(r => r.TotalSpent));
         Assert.Equal("KH002", bc04[0].CustomerCode);
         Assert.Equal(3_532_740m, bc04[0].TotalSpent);

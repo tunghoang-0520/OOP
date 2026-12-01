@@ -67,7 +67,6 @@ public sealed class SalesService
         int? customerId = null,
         int? createdByUserId = null,
         DocumentStatus? status = null,
-        bool? isPrescriptionSale = null,
         string? keyword = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
@@ -77,7 +76,7 @@ public sealed class SalesService
             throw new ValidationDomainException("Từ ngày không được lớn hơn đến ngày.");
         }
 
-        return _invoiceRepo.Search(fromDate, toDate, customerId, createdByUserId, status, isPrescriptionSale, keyword);
+        return _invoiceRepo.Search(fromDate, toDate, customerId, createdByUserId, status, keyword);
     }
 
     public IReadOnlyList<IDiscountStrategy> GetAvailableDiscountStrategies(DateTime? asOfDate = null)

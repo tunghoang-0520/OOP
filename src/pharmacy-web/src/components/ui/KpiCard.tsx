@@ -80,13 +80,14 @@ export function KpiCard({
     <div
       onClick={onClick}
       className={cn(
-        'bg-surface-lowest rounded-xl p-5 border border-border-hairline shadow-clinical flex flex-col justify-between relative overflow-hidden group transition-all',
-        onClick && 'cursor-pointer hover:shadow-md hover:border-primary/40'
+        'bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical flex flex-col justify-between relative overflow-hidden group transition-all duration-200',
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-clinical-lg hover:border-primary/40'
       )}
     >
+      <div className={cn('absolute top-0 left-0 right-0 h-1 opacity-85', styles.bar)} />
       <div
         className={cn(
-          'absolute -right-4 -top-4 w-24 h-24 rounded-full blur-xl transition-transform group-hover:scale-125 pointer-events-none',
+          'absolute -right-4 -top-4 w-24 h-24 rounded-full blur-xl transition-transform duration-300 group-hover:scale-125 pointer-events-none',
           styles.glow
         )}
       />

@@ -8,7 +8,6 @@ import {
   Boxes,
   ChevronDown,
   ChevronRight,
-  ClipboardList,
   CreditCard,
   FileText,
   KeyRound,
@@ -18,6 +17,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pill,
+  QrCode,
   RotateCcw,
   Search,
   Settings,
@@ -57,9 +57,8 @@ interface SectionSpec {
 
 const NAV_ITEMS: NavSpec[] = [
   // 4. Quản lý bán thuốc (BFD)
-  { to: '/prescriptions', label: 'Đơn thuốc Rx', group: 'SAL', icon: <ClipboardList className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { to: '/pos', label: 'Lập Hóa đơn POS', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { to: '/returns', label: 'Quản lý Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { to: '/returns', label: 'Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
   { to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
@@ -81,10 +80,11 @@ const NAV_ITEMS: NavSpec[] = [
 
   // 1. Quản trị hệ thống (BFD)
   { to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Settings className="w-4 h-4" />, roles: ['Admin'] },
+  { to: '/vietqr-settings', label: 'Cài đặt VietQR', group: 'SYS', icon: <QrCode className="w-4 h-4" />, roles: ['Admin'] },
 ];
 
 const SECTIONS: SectionSpec[] = [
-  { code: 'SAL', cluster: 'CORE', title: 'Bán thuốc & Kê đơn', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <FileText className="w-4 h-4" /> },
+  { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <FileText className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
   { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo & Thống kê', subtitle: 'Doanh thu, tồn kho, công nợ, dự báo', icon: <BarChart3 className="w-4 h-4" /> },
@@ -233,14 +233,6 @@ export function MainShellLayout() {
           <span className="shrink-0">{sec.icon}</span>
           <div className="flex flex-col min-w-0 flex-1">
             <span className="text-[13px] font-semibold leading-tight truncate">{sec.title}</span>
-            <span
-              className={cn(
-                'text-[10px] truncate mt-0.5',
-                hasActiveChild && (isSingleItem || !isExpanded) ? 'text-teal-100' : 'text-outline'
-              )}
-            >
-              {sec.subtitle}
-            </span>
           </div>
           {!isSingleItem && (
             <ChevronRight
@@ -341,7 +333,7 @@ export function MainShellLayout() {
                 type="button"
                 title="Bán nhanh (F2)"
                 onClick={() => navigate('/pos')}
-                className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs cursor-pointer"
+                className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg btn-primary-gradient text-white text-xs font-semibold cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5 shrink-0" />
                 {!sidebarCollapsed && <span>Bán (F2)</span>}
@@ -383,7 +375,7 @@ export function MainShellLayout() {
 
           {!sidebarCollapsed && (
             <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-outline">
-              Nghiệp vụ cốt lõi
+              Chức năng
             </div>
           )}
           <div className="space-y-1">{coreSections.map(renderSection)}</div>
@@ -417,7 +409,7 @@ export function MainShellLayout() {
       {/* Main Column */}
       <div className={cn('flex-1 flex flex-col min-w-0 transition-all duration-200', sidebarCollapsed ? 'pl-[68px]' : 'pl-72')}>
         {/* Top Floating Header */}
-        <header className="sticky top-0 h-16 bg-surface/90 backdrop-blur-xl border-b border-surface-container z-30 px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 h-16 glass-topbar border-b border-border-hairline/80 z-30 px-6 flex items-center justify-between gap-4 shadow-[0_1px_8px_-2px_rgba(11,28,48,0.04)]">
           <div className="flex items-center gap-3 flex-1 max-w-2xl">
             <button
               type="button"

@@ -326,20 +326,6 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
             MemberTier: (CustomerTier)reader.GetByte(3));
     }
 
-    public PrescriptionStatus GetPrescriptionStatus(int prescriptionId)
-    {
-        using SqlConnection conn = ConnectionFactory.CreateConnection();
-        conn.Open();
-
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT Status FROM dbo.Prescription WHERE PrescriptionId = @PrescriptionId;";
-        cmd.Parameters.Add("@PrescriptionId", SqlDbType.Int).Value = prescriptionId;
-        object? value = cmd.ExecuteScalar()
-            ?? throw new InvalidOperationException($"Không tìm thấy Prescription #{prescriptionId} trong CSDL.");
-
-        return (PrescriptionStatus)Convert.ToByte(value);
-    }
-
     public void Dispose()
     {
         // Đảm bảo sau khi chạy xong bộ test, CSDL PharmacyManagementDB quay lại trạng thái Seed chuẩn sạch
@@ -456,14 +442,12 @@ public sealed class SalesIntegrationScope : IDisposable
     public DocumentAuditEngine DocumentAuditEngine { get; }
     public IUserRepository UserRepository { get; }
     public IInvoiceRepository InvoiceRepository { get; }
-    public IPrescriptionRepository PrescriptionRepository { get; }
     public ICustomerRepository CustomerRepository { get; }
     public IPromotionRepository PromotionRepository { get; }
     public IReturnReceiptRepository ReturnReceiptRepository { get; }
     public IConsolidatedReportRepository ConsolidatedReportRepository { get; }
     public PharmacyCheckoutFacade CheckoutFacade { get; }
     public AuthUserService AuthUserService { get; }
-    public PrescriptionService PrescriptionService { get; }
     public PromotionService PromotionService { get; }
     public SalesService SalesService { get; }
     public ReturnExchangeService ReturnExchangeService { get; }
@@ -506,7 +490,6 @@ public sealed class SalesIntegrationScope : IDisposable
 
         UserRepository = new SqlUserRepository(connectionFactory);
         InvoiceRepository = new SqlInvoiceRepository(connectionFactory);
-        PrescriptionRepository = new SqlPrescriptionRepository(connectionFactory);
 
         ICustomerRepository baseCustomerRepo = new SqlCustomerRepository(connectionFactory);
         CustomerRepository = wrapCustomerRepo is null ? baseCustomerRepo : wrapCustomerRepo(baseCustomerRepo);
@@ -527,7 +510,6 @@ public sealed class SalesIntegrationScope : IDisposable
             inventoryService: InventoryService,
             inventoryQueryService: InventoryQueryService,
             invoiceRepo: InvoiceRepository,
-            prescriptionRepo: PrescriptionRepository,
             customerRepo: CustomerRepository,
             discountStrategyResolver: DiscountStrategyResolver,
             uow: UnitOfWork,
@@ -537,12 +519,6 @@ public sealed class SalesIntegrationScope : IDisposable
         AuthUserService = new AuthUserService(
             userRepo: UserRepository,
             passwordHasher: new Pbkdf2PasswordHasher(),
-            userContext: UserContext);
-
-        PrescriptionService = new PrescriptionService(
-            prescriptionRepo: PrescriptionRepository,
-            customerRepo: CustomerRepository,
-            inventoryQueryService: InventoryQueryService,
             userContext: UserContext);
 
         PromotionService = new PromotionService(

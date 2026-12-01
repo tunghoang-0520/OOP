@@ -247,7 +247,6 @@ export function SupplierDebtPaymentPage() {
               >
                 <option value="BankTransfer">Chuyển khoản</option>
                 <option value="Cash">Tiền mặt</option>
-                <option value="Card">Thẻ</option>
               </select>
             </div>
           </div>

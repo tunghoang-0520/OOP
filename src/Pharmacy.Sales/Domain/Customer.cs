@@ -5,7 +5,7 @@ namespace Pharmacy.Sales.Domain;
 
 /// <summary>
 /// Thực thể Khách hàng kế thừa PersonBase (cây kế thừa LSP #2).
-/// Cài đặt BR07 (kiểm tra xung đột dị ứng hoạt chất) và BR10 (tích/trừ điểm &amp; tự động thăng/hạ hạng).
+/// Cài đặt BR10 (tích/trừ điểm &amp; tự động thăng/hạ hạng).
 /// </summary>
 public sealed class Customer : PersonBase
 {
@@ -14,22 +14,8 @@ public sealed class Customer : PersonBase
     public const int GoldMinPoints = 500;
     public const int VipMinPoints = 1000;
 
-    private static readonly char[] AllergenSeparators = [',', ';', '|', '\r', '\n'];
-    private static readonly char[] IngredientSeparators = [',', ';', '|', '+', '/'];
-
-    /// <summary>
-    /// Nhóm hoạt chất có nguy cơ dị ứng chéo dược lý (BR07+):
-    /// Ví dụ: khách dị ứng Penicillin tự động được bảo vệ khi mua Amoxicillin/Augmentin (họ Beta-lactam).
-    /// </summary>
-    private static readonly string[][] CrossReactivityFamilies =
-    [
-        ["Penicillin", "Amoxicillin", "Ampicillin", "Augmentin"],
-        ["Aspirin", "Ibuprofen", "Naproxen", "Diclofenac", "NSAID"]
-    ];
-
     public string CustomerCode => Code;
     public DateTime? DateOfBirth { get; private set; }
-    public string? AllergyHistory { get; private set; }
     public int LoyaltyPoints { get; private set; }
     public CustomerTier MemberTier { get; private set; }
 
@@ -40,7 +26,6 @@ public sealed class Customer : PersonBase
         string? email = null,
         string? address = null,
         DateTime? dateOfBirth = null,
-        string? allergyHistory = null,
         int loyaltyPoints = 0,
         CustomerTier? memberTier = null,
         bool isActive = true,
@@ -56,7 +41,6 @@ public sealed class Customer : PersonBase
 
         DateTime referenceDate = (createdAt ?? DateTime.Now).Date;
         DateOfBirth = ValidateBirthDate(dateOfBirth, referenceDate);
-        AllergyHistory = NormalizeAllergyHistory(allergyHistory);
         LoyaltyPoints = loyaltyPoints;
 
         CustomerTier expectedTier = CalculateTier(loyaltyPoints);
@@ -160,108 +144,10 @@ public sealed class Customer : PersonBase
         return actualDeducted;
     }
 
-    /// <summary>
-    /// Tách danh sách hoạt chất dị ứng đã chuẩn hóa của khách hàng (BR07).
-    /// </summary>
-    public IReadOnlyList<string> GetAllergens()
-    {
-        if (string.IsNullOrWhiteSpace(AllergyHistory))
-        {
-            return Array.Empty<string>();
-        }
-
-        var allergens = AllergyHistory
-            .Split(AllergenSeparators, StringSplitOptions.RemoveEmptyEntries)
-            .Select(token => token.Trim())
-            .Where(token => token.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        return allergens.AsReadOnly();
-    }
-
-    /// <summary>
-    /// Kiểm tra xung đột dị ứng giữa tiền sử dị ứng khách hàng và hoạt chất thuốc không phân biệt hoa thường (BR07).
-    /// </summary>
-    public bool HasAllergyConflict(string? activeIngredient)
-    {
-        if (string.IsNullOrWhiteSpace(AllergyHistory) || string.IsNullOrWhiteSpace(activeIngredient))
-        {
-            return false;
-        }
-
-        string normalizedDrugIngredient = activeIngredient.Trim();
-        string[] drugTokens = normalizedDrugIngredient
-            .Split(IngredientSeparators, StringSplitOptions.RemoveEmptyEntries)
-            .Select(token => token.Trim())
-            .Where(token => token.Length > 0)
-            .ToArray();
-
-        foreach (string allergen in GetAllergens())
-        {
-            if (normalizedDrugIngredient.Contains(allergen, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            foreach (string drugToken in drugTokens)
-            {
-                if (allergen.Contains(drugToken, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-
-                if (SharesCrossReactivityFamily(allergen, drugToken))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static bool SharesCrossReactivityFamily(string allergen, string drugIngredientToken)
-    {
-        foreach (string[] family in CrossReactivityFamilies)
-        {
-            bool allergenInFamily = family.Any(member =>
-                allergen.Contains(member, StringComparison.OrdinalIgnoreCase));
-            if (!allergenInFamily)
-            {
-                continue;
-            }
-
-            bool drugInFamily = family.Any(member =>
-                drugIngredientToken.Contains(member, StringComparison.OrdinalIgnoreCase));
-            if (drugInFamily)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Cưỡng chế quy tắc BR07: ném AllergyConflictException nếu hoạt chất xung đột với tiền sử dị ứng.
-    /// </summary>
-    public void EnsureNoAllergyConflict(string? activeIngredient)
-    {
-        if (HasAllergyConflict(activeIngredient))
-        {
-            throw new AllergyConflictException(
-                Id,
-                activeIngredient!.Trim(),
-                $"Khách hàng {FullName} ({CustomerCode}) có tiền sử dị ứng '{AllergyHistory}', xung đột với hoạt chất '{activeIngredient.Trim()}' (BR07).");
-        }
-    }
-
-    public void UpdateMedicalProfile(DateTime? dateOfBirth, string? allergyHistory, DateTime? now = null)
+    public void UpdateMedicalProfile(DateTime? dateOfBirth, DateTime? now = null)
     {
         DateTime referenceDate = (now ?? DateTime.Now).Date;
         DateOfBirth = ValidateBirthDate(dateOfBirth, referenceDate);
-        AllergyHistory = NormalizeAllergyHistory(allergyHistory);
         MarkUpdated(now);
     }
 
@@ -273,8 +159,7 @@ public sealed class Customer : PersonBase
 
     public override string GetContactSummary()
     {
-        string allergy = string.IsNullOrWhiteSpace(AllergyHistory) ? "Không" : AllergyHistory;
-        return $"{base.GetContactSummary()} | Hạng: {MemberTier} ({LoyaltyPoints} điểm) | Dị ứng: {allergy}";
+        return $"{base.GetContactSummary()} | Hạng: {MemberTier} ({LoyaltyPoints} điểm)";
     }
 
     private static DateTime? ValidateBirthDate(DateTime? dateOfBirth, DateTime referenceDate)
@@ -291,21 +176,5 @@ public sealed class Customer : PersonBase
         }
 
         return birthDate;
-    }
-
-    private static string? NormalizeAllergyHistory(string? allergyHistory)
-    {
-        if (string.IsNullOrWhiteSpace(allergyHistory))
-        {
-            return null;
-        }
-
-        string trimmed = allergyHistory.Trim();
-        if (trimmed.Length > 400)
-        {
-            throw new ValidationDomainException("Tiền sử dị ứng không được vượt quá 400 ký tự.");
-        }
-
-        return trimmed;
     }
 }

@@ -102,7 +102,8 @@ public sealed class InventoryBatchService
                 && !isExpired
                 && daysRemaining <= warningDays;
 
-            if (onlyNearExpiryOrExpired && !isNearExpiry && !isExpired)
+            if (onlyNearExpiryOrExpired
+                && (row.Status == BatchStatus.Depleted || row.QuantityOnHand <= 0 || (!isNearExpiry && !isExpired)))
             {
                 continue;
             }

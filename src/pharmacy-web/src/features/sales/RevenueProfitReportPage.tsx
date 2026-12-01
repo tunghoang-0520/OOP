@@ -9,6 +9,7 @@ import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useAlertStream } from '../../context/AlertStreamContext';
 import { cn } from '../../lib/cn';
@@ -19,7 +20,6 @@ interface RevenueReportRow {
   createdByUserId: number;
   userCode: string;
   staffName: string;
-  isPrescriptionSale: boolean;
   invoiceCount: number;
   totalSubtotal: number;
   totalDiscount: number;
@@ -35,11 +35,6 @@ interface CustomerPrescriptionRow {
   phoneNumber: string | null;
   memberTier: CustomerTier;
   loyaltyPoints: number;
-  allergyHistory: string | null;
-  totalPrescriptions: number;
-  fulfilledPrescriptions: number;
-  pendingPrescriptions: number;
-  expiredPrescriptions: number;
   completedInvoices: number;
   totalSpent: number;
 }
@@ -63,7 +58,6 @@ interface ConsolidatedProfitDto {
     drugCode: string;
     drugName: string;
     unit: string;
-    isPrescriptionOnly: boolean;
     totalImportedQuantity: number;
     totalImportValue: number;
     totalSoldQuantity: number;
@@ -92,7 +86,6 @@ export function RevenueProfitReportPage() {
   const [tab, setTab] = useState<'bc03' | 'bc04' | 'bc05'>('bc03');
   const [fromDate, setFromDate] = useState(toIsoDateInput(addDays(new Date(), -90)));
   const [toDate, setToDate] = useState(toIsoDateInput(new Date()));
-  const [channel, setChannel] = useState<string>('');
   const [tier, setTier] = useState<string>('');
   const [keyword, setKeyword] = useState('');
 
@@ -100,16 +93,15 @@ export function RevenueProfitReportPage() {
   const [auditReport, setAuditReport] = useState<DocumentAuditReportDto | null>(null);
   const [auditing, setAuditing] = useState(false);
 
-  const { data: bc03 = [], isLoading: l3 } = useQuery({
-    queryKey: ['report-bc03', fromDate, toDate, channel],
+  const { data: bc03 = [], isLoading: l3, isError: isError3, error: error3 } = useQuery({
+    queryKey: ['report-bc03', fromDate, toDate],
     queryFn: () => {
       const p = new URLSearchParams({ fromDate, toDate });
-      if (channel) p.set('isPrescriptionOnly', channel);
       return apiGet<RevenueReportRow[]>(`/api/reports/bc03?${p.toString()}`);
     },
   });
 
-  const { data: bc04 = [], isLoading: l4 } = useQuery({
+  const { data: bc04 = [], isLoading: l4, isError: isError4, error: error4 } = useQuery({
     queryKey: ['report-bc04', fromDate, toDate, tier, keyword],
     queryFn: () => {
       const p = new URLSearchParams({ fromDate, toDate });
@@ -119,11 +111,14 @@ export function RevenueProfitReportPage() {
     },
   });
 
-  const { data: bc05, isLoading: l5 } = useQuery({
+  const { data: bc05, isLoading: l5, isError: isError5, error: error5 } = useQuery({
     queryKey: ['report-bc05', fromDate, toDate],
     enabled: isAdmin,
     queryFn: () => apiGet<ConsolidatedProfitDto>(`/api/reports/bc05?fromDate=${fromDate}&toDate=${toDate}`),
   });
+
+  const getQueryError = (err: unknown, fallback: string) =>
+    err instanceof ApiError ? err.message : fallback;
 
   const runLspAudit = async () => {
     setAuditing(true);
@@ -139,7 +134,7 @@ export function RevenueProfitReportPage() {
   };
 
   const bc03ChartData = bc03.slice(0, 12).map((r) => ({
-    name: `${formatDate(r.date)} (${r.isPrescriptionSale ? 'Rx' : 'OTC'})`,
+    name: `${formatDate(r.date)} (${r.userCode})`,
     netRevenue: r.netRevenue,
     grossProfit: r.grossProfit,
   }));
@@ -147,11 +142,6 @@ export function RevenueProfitReportPage() {
   const bc03Cols: DataTableColumn<RevenueReportRow>[] = [
     { key: 'date', header: 'Ngày', render: (r) => <span className="font-mono-data text-xs">{formatDate(r.date)}</span> },
     { key: 'staff', header: 'Nhân viên', render: (r) => <span className="font-medium">{r.staffName} ({r.userCode})</span> },
-    {
-      key: 'chan',
-      header: 'Kênh',
-      render: (r) => <StatusBadge label={r.isPrescriptionSale ? 'Rx' : 'OTC'} tone={r.isPrescriptionSale ? 'warning' : 'safe'} />,
-    },
     { key: 'cnt', header: 'Số HĐ', align: 'right', render: (r) => <span className="font-mono-data">{formatNumber(r.invoiceCount)}</span> },
     { key: 'ret', header: 'Hoàn trả', align: 'right', render: (r) => <span className="font-mono-data text-error">{formatVnd(r.totalReturnRefund)}</span> },
     { key: 'net', header: 'Doanh thu thuần', align: 'right', render: (r) => <span className="font-mono-data font-bold text-primary">{formatVnd(r.netRevenue)}</span> },
@@ -162,7 +152,6 @@ export function RevenueProfitReportPage() {
     { key: 'code', header: 'Mã KH', render: (r) => <span className="font-mono-data font-bold text-primary">{r.customerCode}</span> },
     { key: 'name', header: 'Khách hàng', render: (r) => <span className="font-semibold">{r.fullName}</span> },
     { key: 'tier', header: 'Hạng / Điểm', render: (r) => <StatusBadge label={`${r.memberTier} (${r.loyaltyPoints})`} tone="mint" /> },
-    { key: 'rx', header: 'Đơn Rx (Fulfilled/Total)', align: 'right', render: (r) => <span className="font-mono-data">{r.fulfilledPrescriptions} / {r.totalPrescriptions}</span> },
     { key: 'inv', header: 'Số HĐ', align: 'right', render: (r) => <span className="font-mono-data">{formatNumber(r.completedInvoices)}</span> },
     { key: 'spent', header: 'Tổng chi tiêu', align: 'right', render: (r) => <span className="font-mono-data font-bold text-primary">{formatVnd(r.totalSpent)}</span> },
   ];
@@ -199,7 +188,7 @@ export function RevenueProfitReportPage() {
           )}
           <ExportFormatToolbar
             reportType={tab}
-            queryParams={{ fromDate, toDate, isPrescriptionOnly: channel || undefined, tier: tier || undefined, keyword: keyword || undefined }}
+            queryParams={{ fromDate, toDate, tier: tier || undefined, keyword: keyword || undefined }}
           />
         </div>
       </div>
@@ -221,13 +210,6 @@ export function RevenueProfitReportPage() {
         <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
         <span>đến</span>
         <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
-        {tab === 'bc03' && (
-          <select value={channel} onChange={(e) => setChannel(e.target.value)} className="h-8 px-2.5 rounded border border-input-border bg-surface-lowest">
-            <option value="">Tất cả kênh (OTC &amp; Rx)</option>
-            <option value="false">Bán lẻ OTC</option>
-            <option value="true">Bán theo đơn Rx</option>
-          </select>
-        )}
         {tab === 'bc04' && (
           <>
             <select value={tier} onChange={(e) => setTier(e.target.value)} className="h-8 px-2.5 rounded border border-input-border bg-surface-lowest">
@@ -245,10 +227,10 @@ export function RevenueProfitReportPage() {
       {/* Tabs */}
       <div className="inline-flex p-1 rounded-xl bg-surface-low border border-border-hairline gap-1">
         <button type="button" onClick={() => setTab('bc03')} className={cn('px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer', tab === 'bc03' ? 'bg-primary text-white' : 'text-on-surface-variant')}>
-          BC03 — Doanh thu theo ca &amp; Kênh
+          BC03 — Doanh thu theo ca
         </button>
         <button type="button" onClick={() => setTab('bc04')} className={cn('px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer', tab === 'bc04' ? 'bg-primary text-white' : 'text-on-surface-variant')}>
-          BC04 — Khách hàng &amp; Đơn Rx
+          BC04 — Thống kê Khách hàng
         </button>
         {isAdmin && (
           <button type="button" onClick={() => setTab('bc05')} className={cn('px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer', tab === 'bc05' ? 'bg-primary text-white' : 'text-on-surface-variant')}>
@@ -258,41 +240,59 @@ export function RevenueProfitReportPage() {
       </div>
 
       {tab === 'bc03' && (
-        <div className="space-y-4">
-          {bc03ChartData.length > 0 && (
-            <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={bc03ChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5eeff" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v: number) => formatVnd(v)} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="netRevenue" name="Doanh thu thuần" fill="#00685f" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="grossProfit" name="Lợi nhuận gộp" fill="#008378" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-          <DataTable columns={bc03Cols} data={bc03} rowKey={(r, i) => `${r.date}-${r.userCode}-${r.isPrescriptionSale}-${i}`} loading={l3} />
-        </div>
+        isError3 ? (
+          <FormErrorBanner
+            message={getQueryError(error3, 'Không thể tải báo cáo doanh thu theo ca (BC03). Vui lòng thử lại sau.')}
+          />
+        ) : (
+          <div className="space-y-4">
+            {bc03ChartData.length > 0 && (
+              <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={bc03ChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5eeff" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(v: number) => formatVnd(v)} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="netRevenue" name="Doanh thu thuần" fill="#00685f" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="grossProfit" name="Lợi nhuận gộp" fill="#008378" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            <DataTable columns={bc03Cols} data={bc03} rowKey={(r, i) => `${r.date}-${r.userCode}-${i}`} loading={l3} />
+          </div>
+        )
       )}
 
       {tab === 'bc04' && (
-        <DataTable columns={bc04Cols} data={bc04} rowKey={(r) => r.customerCode} loading={l4} />
+        isError4 ? (
+          <FormErrorBanner
+            message={getQueryError(error4, 'Không thể tải báo cáo thống kê khách hàng (BC04). Vui lòng thử lại sau.')}
+          />
+        ) : (
+          <DataTable columns={bc04Cols} data={bc04} rowKey={(r) => r.customerCode} loading={l4} />
+        )
       )}
 
       {tab === 'bc05' && isAdmin && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <KpiCard title="Doanh thu thuần" valueText={formatNumber(bc05?.netRevenue)} unitText="đ" tone="primary" icon={<Wallet className="w-4 h-4" />} />
-            <KpiCard title="Giá vốn bán" valueText={formatNumber(bc05?.totalCogs)} unitText="đ" tone="primaryDark" icon={<BarChart3 className="w-4 h-4" />} />
-            <KpiCard title="Thiệt hại hủy" valueText={formatNumber(bc05?.totalDisposalLoss)} unitText="đ" tone="danger" icon={<Users className="w-4 h-4" />} />
-            <KpiCard title="Lợi nhuận gộp" valueText={formatNumber(bc05?.grossProfit)} unitText="đ" tone="success" icon={<TrendingUp className="w-4 h-4" />} />
-            <KpiCard title="Biên lợi nhuận" valueText={`${bc05?.grossProfitMarginPercent ?? 0}%`} tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
+        isError5 ? (
+          <FormErrorBanner
+            message={getQueryError(error5, 'Không thể tải báo cáo tổng hợp lợi nhuận (BC05). Vui lòng thử lại sau.')}
+          />
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <KpiCard title="Doanh thu thuần" valueText={formatNumber(bc05?.netRevenue)} unitText="đ" tone="primary" icon={<Wallet className="w-4 h-4" />} />
+              <KpiCard title="Giá vốn bán" valueText={formatNumber(bc05?.totalCogs)} unitText="đ" tone="primaryDark" icon={<BarChart3 className="w-4 h-4" />} />
+              <KpiCard title="Thiệt hại hủy" valueText={formatNumber(bc05?.totalDisposalLoss)} unitText="đ" tone="danger" icon={<Users className="w-4 h-4" />} />
+              <KpiCard title="Lợi nhuận gộp" valueText={formatNumber(bc05?.grossProfit)} unitText="đ" tone="success" icon={<TrendingUp className="w-4 h-4" />} />
+              <KpiCard title="Biên lợi nhuận" valueText={`${bc05?.grossProfitMarginPercent ?? 0}%`} tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
+            </div>
+            <DataTable columns={bc05Cols} data={bc05?.drugDetails ?? []} rowKey={(r) => r.drugCode} loading={l5} />
           </div>
-          <DataTable columns={bc05Cols} data={bc05?.drugDetails ?? []} rowKey={(r) => r.drugCode} loading={l5} />
-        </div>
+        )
       )}
 
       <Modal

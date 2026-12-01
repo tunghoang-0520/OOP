@@ -15,7 +15,7 @@ public sealed record DocumentLedgerSummary(
     string SummaryNote);
 
 /// <summary>
-/// Lớp cha trừu tượng dùng chung cho mọi chứng từ (Phiếu nhập, Xuất hủy, Đơn thuốc, Hóa đơn, Đổi trả).
+/// Lớp cha trừu tượng dùng chung cho mọi chứng từ (Phiếu nhập, Xuất hủy, Phiếu trả nợ NCC [SupplierDebtPayment / PCN], Đơn thuốc, Hóa đơn, Đổi trả).
 /// Bảo đảm Liskov Substitution Principle xuyên phân hệ TV1 ↔ TV2.
 /// </summary>
 public abstract class BaseDocument : BaseEntity

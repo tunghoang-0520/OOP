@@ -129,10 +129,10 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             scope.EventBus.Unsubscribe(completedObserver);
         }
 
-        // Assert kết quả đầu–cuối bằng hằng số tính tay: 2 * 65,000 = 130,000đ -> trừ 13 điểm (240 -> 227)
+        // Assert kết quả đầu–cuối bằng hằng số tính tay: 2 * 63,050 (sau giảm 3% MEMBER_TIER) = 126,100đ -> trừ 12 điểm (240 -> 228)
         Assert.Equal(DocumentStatus.Completed, result.ReturnDocument.Status);
-        Assert.Equal(130_000m, result.ReturnDocument.TotalRefundAmount);
-        Assert.Equal(13, result.PointsDeducted);
+        Assert.Equal(126_100m, result.ReturnDocument.TotalRefundAmount);
+        Assert.Equal(12, result.PointsDeducted);
         Assert.Equal(1, result.RestoredBatchCount);
 
         DbReturnDocSnapshot? persistedReturn = _db.GetReturnDocSnapshot(result.ReturnDocument.Id);
@@ -140,7 +140,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal("PDT-IT13-OK", persistedReturn.ReturnDocumentCode);
         Assert.Equal(18, persistedReturn.OriginalInvoiceId);
         Assert.Equal(2, persistedReturn.CustomerId);
-        Assert.Equal(130_000m, persistedReturn.TotalRefundAmount);
+        Assert.Equal(126_100m, persistedReturn.TotalRefundAmount);
         Assert.Equal(DocumentStatus.Completed, persistedReturn.Status);
 
         Assert.Equal(3, _db.GetReturnDocCount());
@@ -152,9 +152,9 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(BatchStatus.Active, batch1After.Status);
         Assert.Equal(22, _db.GetBatchSnapshot(2).QuantityOnHand);
 
-        // Điểm tích lũy KH002 giảm chính xác 240 - 13 = 227 (vẫn Silver >= 100)
+        // Điểm tích lũy KH002 giảm chính xác 240 - 12 = 228 (vẫn Silver >= 100)
         DbCustomerSnapshot customerAfterReturn = _db.GetCustomerSnapshot(2);
-        Assert.Equal(227, customerAfterReturn.LoyaltyPoints);
+        Assert.Equal(228, customerAfterReturn.LoyaltyPoints);
         Assert.Equal(CustomerTier.Silver, customerAfterReturn.MemberTier);
 
         // Kiểm tra SL còn được phép trả cập nhật đúng (đã mua 6, đã trả 2 -> còn 4)
@@ -167,7 +167,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         // Observer phát sự kiện đúng 1 lần sau Commit
         ReturnExchangeCompletedEvent evt = Assert.Single(completedObserver.Events);
         Assert.Equal("PDT-IT13-OK", evt.ReturnDocumentCode);
-        Assert.Equal(130_000m, evt.TotalRefundAmount);
+        Assert.Equal(126_100m, evt.TotalRefundAmount);
         Assert.True(evt.HasRestoredStock);
 
         // 4. RBAC khi hủy phiếu đổi trả Completed: Pharmacist bị chặn; Admin hủy thành công trong 24h & hoàn lại điểm KH
@@ -271,7 +271,9 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(60, _db.GetBatchSnapshot(1).QuantityOnHand);
 
         // 3. Lập phiếu đổi trả có hoàn kho (RestockToInventory = true) cho 2 hộp TH001 của hóa đơn vừa lập:
-        // TotalRefundAmount = 2 * 65,000 = 130,000đ; Giá vốn hoàn kho = 2 * 45,000 = 90,000đ; Lô #1 hoàn về 62
+        // Giá thực trả mỗi hộp sau giảm giá 50,000đ trên 325,000đ:
+        // netUnitPrice = Math.Round(65,000 * (275,000 / 325,000), 0, AwayFromZero) = 55,000đ
+        // => TotalRefundAmount = 2 * 55,000 = 110,000đ; Giá vốn hoàn kho = 2 * 45,000 = 90,000đ; Lô #1 hoàn về 62
         ReturnExchangeResult returnResult = scope.ReturnExchangeService.CreateAndCompleteReturn(
             new CreateReturnExchangeRequest(
                 ReturnDocumentCode: "PDT-IT14-COGS",
@@ -281,7 +283,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
                 Items: [new ReturnExchangeItemRequest(DrugId: 1, BatchId: 1, ReturnedQuantity: 2, RestockToInventory: true)],
                 ReturnDate: saleTime.AddMinutes(30)));
 
-        Assert.Equal(130_000m, returnResult.ReturnDocument.TotalRefundAmount);
+        Assert.Equal(110_000m, returnResult.ReturnDocument.TotalRefundAmount);
         Assert.Equal(62, _db.GetBatchSnapshot(1).QuantityOnHand);
 
         // 4. Đối chứng 100% số liệu tính tay BC03 & BC05 sau khi có khuyến mãi + đổi trả hoàn kho
@@ -292,20 +294,20 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(15, bc05.CompletedInvoiceCount);
         Assert.Equal(21_231_000m, bc05.TotalSubtotal);
         Assert.Equal(906_280m, bc05.TotalDiscount);
-        Assert.Equal(175_000m, bc05.TotalReturnRefund);
-        Assert.Equal(20_149_720m, bc05.NetRevenue);
+        Assert.Equal(155_000m, bc05.TotalReturnRefund);
+        Assert.Equal(20_169_720m, bc05.NetRevenue);
         Assert.Equal(14_612_000m, bc05.TotalCogs);
         Assert.Equal(1_380_000m, bc05.TotalDisposalLoss);
-        Assert.Equal(4_157_720m, bc05.GrossProfit);
-        Assert.Equal(20.63m, bc05.GrossProfitMarginPercent);
+        Assert.Equal(4_177_720m, bc05.GrossProfit);
+        Assert.Equal(20.71m, bc05.GrossProfitMarginPercent);
         Assert.Equal(bc05.TotalCogs, bc05.DrugDetails.Sum(x => x.TotalSalesCogs));
 
         // Đối chiếu chéo BC03 khớp 100% BC05
         Assert.Equal(15, bc03.Sum(r => r.InvoiceCount));
-        Assert.Equal(175_000m, bc03.Sum(r => r.TotalReturnRefund));
-        Assert.Equal(20_149_720m, bc03.Sum(r => r.NetRevenue));
+        Assert.Equal(155_000m, bc03.Sum(r => r.TotalReturnRefund));
+        Assert.Equal(20_169_720m, bc03.Sum(r => r.NetRevenue));
         Assert.Equal(14_612_000m, bc03.Sum(r => r.TotalCogs));
-        Assert.Equal(5_537_720m, bc03.Sum(r => r.GrossProfit));
+        Assert.Equal(5_557_720m, bc03.Sum(r => r.GrossProfit));
 
         // 5. Kiểm tra xuất file .xlsx và .pdf sạch cho Dự báo nhập hàng & Kịch bản xả kho cận date (Mục 5.4)
         SmartForecastSummary forecast = scope.SmartReorderForecastService.GenerateReorderForecast(fromDate, toDate, targetCoverDays: 30);
@@ -381,7 +383,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         _db.ResetToCleanSeed();
         var opTime = new DateTime(2026, 12, 1, 10, 0, 0);
 
-        // 1. Lập phiếu đổi trả có hoàn kho 2 hộp Lô #1 (65 -> 67) trên HD #18 (KH #2: 240 -> 227)
+        // 1. Lập phiếu đổi trả có hoàn kho 2 hộp Lô #1 (65 -> 67) trên HD #18 (KH #2: 240 -> 228)
         int createdReturnId;
         using (SalesIntegrationScope setupScope = _db.CreateScope())
         {
@@ -397,7 +399,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         }
 
         Assert.Equal(67, _db.GetBatchSnapshot(1).QuantityOnHand);
-        Assert.Equal(227, _db.GetCustomerSnapshot(2).LoyaltyPoints);
+        Assert.Equal(228, _db.GetCustomerSnapshot(2).LoyaltyPoints);
 
         // 2. Fault-Injection ACID Rollback khi Admin hủy phiếu đổi trả:
         //    DeductSpecificBatchStock đã trừ Lô #1 (67 -> 65), sau đó UpdateLoyalty ném lỗi -> Rollback 100%!
@@ -415,10 +417,10 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             Assert.False(faultScope.UnitOfWork.HasActiveTransaction);
         }
 
-        // Xác nhận Rollback sạch trên SQL Server độc lập: tồn Lô #1 vẫn 67, phiếu vẫn Completed, điểm vẫn 227
+        // Xác nhận Rollback sạch trên SQL Server độc lập: tồn Lô #1 vẫn 67, phiếu vẫn Completed, điểm vẫn 228
         Assert.Equal(67, _db.GetBatchSnapshot(1).QuantityOnHand);
         Assert.Equal(DocumentStatus.Completed, _db.GetReturnDocSnapshot(createdReturnId)!.Status);
-        Assert.Equal(227, _db.GetCustomerSnapshot(2).LoyaltyPoints);
+        Assert.Equal(228, _db.GetCustomerSnapshot(2).LoyaltyPoints);
 
         // 3. Chặn hủy đổi trả khi tồn Lô #1 không còn đủ để trừ ngược (bán 66 hộp -> Lô #1 còn 1 < 2)
         using (SalesIntegrationScope guardScope = _db.CreateScope())
@@ -454,51 +456,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             Assert.Equal("banhang01", relogged.Username);
         }
 
-        // 5. PrescriptionService.UpdatePrescription trên SQL Server thật (Pending được sửa, Fulfilled bị chặn)
-        using (SalesIntegrationScope rxScope = _db.CreateScope())
-        {
-            rxScope.SignInAsPharmacist();
-            Prescription createdRx = rxScope.PrescriptionService.CreatePrescription(
-                prescriptionCode: "DT-IT15-EDIT",
-                customerId: 2,
-                prescribingDoctor: "BS. Ban Đầu",
-                medicalFacility: "BV Bạch Mai",
-                diagnosis: "Chẩn đoán ban đầu",
-                prescriptionDate: opTime.Date,
-                items: [new PrescriptionItemInput(7, 2, "Sáng 1 viên")]);
-
-            Prescription updatedRx = rxScope.PrescriptionService.UpdatePrescription(
-                prescriptionId: createdRx.Id,
-                prescribingDoctor: "BS. Đã Cập Nhật",
-                medicalFacility: "BV Đại học Y Hà Nội",
-                diagnosis: "Tăng huyết áp đã hiệu chỉnh liều",
-                prescriptionDate: opTime.Date,
-                items:
-                [
-                    new PrescriptionItemInput(7, 4, "Sáng 1 viên, tối 1 viên", "Sau ăn"),
-                    new PrescriptionItemInput(8, 3, "Sáng 1 viên", "Uống đủ nước")
-                ],
-                notes: "Cập nhật đơn Pending (IT15)");
-
-            Prescription? reloadedRx = rxScope.PrescriptionService.GetById(createdRx.Id);
-            Assert.NotNull(reloadedRx);
-            Assert.Equal("BS. Đã Cập Nhật", reloadedRx.PrescribingDoctor);
-            Assert.Equal("BV Đại học Y Hà Nội", reloadedRx.MedicalFacility);
-            Assert.Equal(2, reloadedRx.Items.Count);
-            Assert.Equal(4, reloadedRx.Items.Single(i => i.DrugId == 7).PrescribedQuantity);
-
-            // Seed Prescription #1 đang Fulfilled -> cấm sửa
-            Assert.Throws<InvalidStateTransitionException>(() =>
-                rxScope.PrescriptionService.UpdatePrescription(
-                    prescriptionId: 1,
-                    prescribingDoctor: "BS. Trái phép",
-                    medicalFacility: "BV X",
-                    diagnosis: "Sửa đơn đã cấp",
-                    prescriptionDate: opTime.Date,
-                    items: [new PrescriptionItemInput(7, 1, "1v")]));
-        }
-
-        // 6. DocumentAuditEngine chạy Cross-Module LSP trên cả 6 loại BaseDocument thực nạp từ SQL Server
+        // 5. DocumentAuditEngine chạy Cross-Module LSP trên các loại BaseDocument thực nạp từ SQL Server
         using (SalesIntegrationScope auditScope = _db.CreateScope())
         {
             auditScope.SignInAsAdmin();
@@ -509,7 +467,6 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             allDocs.AddRange(auditScope.ProcurementService.GetImports(from, to));
             allDocs.AddRange(auditScope.StockDisposalService.GetDisposals(from, to));
             allDocs.AddRange(auditScope.SupplierDebtPaymentService.GetPayments(from, to));
-            allDocs.AddRange(auditScope.PrescriptionService.Search(from, to));
             allDocs.AddRange(auditScope.SalesService.SearchInvoices(from, to));
             allDocs.AddRange(auditScope.ReturnExchangeService.Search(from, to));
 
@@ -521,7 +478,6 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PN" && b.Count > 0);
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PXH" && b.Count > 0);
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PCN" && b.Count > 0);
-            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "DT" && b.Count > 0);
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "HD" && b.Count > 0);
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "RETURN_EXCHANGE" && b.Count > 0);
         }

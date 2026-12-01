@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Lock, Plus, Search, Unlock } from 'lucide-react';
+import { Lock, Plus, Search, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPatch, apiPost, apiPut, ApiError } from '../../lib/apiClient';
 import { formatNumber, toIsoDateInput, type CustomerTier } from '../../lib/formatters';
@@ -17,7 +17,6 @@ interface CustomerDto {
   email: string | null;
   address: string | null;
   dateOfBirth: string | null;
-  allergyHistory: string | null;
   loyaltyPoints: number;
   memberTier: CustomerTier;
   isActive: boolean;
@@ -39,7 +38,6 @@ export function CustomerCatalogPage() {
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
-  const [allergyHistory, setAllergyHistory] = useState('');
   const [selectedIsActive, setSelectedIsActive] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,7 +60,6 @@ export function CustomerCatalogPage() {
     setEmail('');
     setAddress('');
     setDateOfBirth('');
-    setAllergyHistory('');
     setSelectedIsActive(true);
     setError(null);
   };
@@ -75,7 +72,6 @@ export function CustomerCatalogPage() {
     setEmail(c.email || '');
     setAddress(c.address || '');
     setDateOfBirth(c.dateOfBirth ? toIsoDateInput(new Date(c.dateOfBirth)) : '');
-    setAllergyHistory(c.allergyHistory || '');
     setSelectedIsActive(c.isActive);
     setError(null);
   };
@@ -92,7 +88,6 @@ export function CustomerCatalogPage() {
           email: email.trim() || null,
           address: address.trim() || null,
           dateOfBirth: dateOfBirth || null,
-          allergyHistory: allergyHistory.trim() || null,
         });
       } else {
         await apiPost('/api/customers', {
@@ -102,7 +97,6 @@ export function CustomerCatalogPage() {
           email: email.trim() || null,
           address: address.trim() || null,
           dateOfBirth: dateOfBirth || null,
-          allergyHistory: allergyHistory.trim() || null,
         });
       }
     },
@@ -137,19 +131,6 @@ export function CustomerCatalogPage() {
       ),
     },
     {
-      key: 'allergy',
-      header: 'Tiền sử dị ứng (BR07+)',
-      render: (c) =>
-        c.allergyHistory ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-error text-[11px] font-semibold">
-            <AlertTriangle className="w-3 h-3" />
-            {c.allergyHistory}
-          </span>
-        ) : (
-          <span className="text-xs text-outline">Không ghi nhận</span>
-        ),
-    },
-    {
       key: 'tier',
       header: 'Hạng / Điểm',
       render: (c) => (
@@ -172,8 +153,8 @@ export function CustomerCatalogPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-headline text-xl font-bold text-on-surface">Danh mục Khách hàng &amp; Hồ sơ Dị ứng</h2>
-        <p className="text-xs text-outline">Theo dõi tiền sử dị ứng hoạt chất (BR07+) và tích điểm 4 hạng thành viên (BR10) (BFD 2.3)</p>
+        <h2 className="font-headline text-xl font-bold text-on-surface">Danh mục Khách hàng</h2>
+        <p className="text-xs text-outline">Quản lý thông tin khách hàng và tích điểm 4 hạng thành viên (BR10) (BFD 2.3)</p>
       </div>
 
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
@@ -183,7 +164,7 @@ export function CustomerCatalogPage() {
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Tìm mã KH, họ tên, số điện thoại, dị ứng..."
+            placeholder="Tìm mã KH, họ tên, số điện thoại..."
             className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs"
           />
         </div>
@@ -253,18 +234,6 @@ export function CustomerCatalogPage() {
               <label className="block text-[11px] font-semibold mb-1">Email</label>
               <input type="email" disabled={!canEdit} value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
             </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-error mb-1">Tiền sử dị ứng hoạt chất (BR07+)</label>
-            <input
-              type="text"
-              disabled={!canEdit}
-              value={allergyHistory}
-              onChange={(e) => setAllergyHistory(e.target.value)}
-              placeholder="Ví dụ: Penicillin, Aspirin..."
-              className="w-full h-9 px-2.5 rounded border border-rose-300 bg-rose-50/30 text-xs"
-            />
           </div>
 
           <div>

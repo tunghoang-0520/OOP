@@ -87,7 +87,6 @@ public sealed class DashboardController : ControllerBase
     private readonly CatalogService _catalogService;
     private readonly ProcurementService _procurementService;
     private readonly SalesService _salesService;
-    private readonly PrescriptionService _prescriptionService;
     private readonly DashboardMetricsObserver _dashboardObserver;
 
     public DashboardController(
@@ -99,7 +98,6 @@ public sealed class DashboardController : ControllerBase
         CatalogService catalogService,
         ProcurementService procurementService,
         SalesService salesService,
-        PrescriptionService prescriptionService,
         DashboardMetricsObserver dashboardObserver)
     {
         _config = config;
@@ -110,7 +108,6 @@ public sealed class DashboardController : ControllerBase
         _catalogService = catalogService;
         _procurementService = procurementService;
         _salesService = salesService;
-        _prescriptionService = prescriptionService;
         _dashboardObserver = dashboardObserver;
     }
 
@@ -299,7 +296,7 @@ public sealed class DashboardController : ControllerBase
                 $"{completedRevenue:#,##0}",
                 "đ",
                 $"{completedCount} hóa đơn",
-                "bán hàng OTC & đơn Rx",
+                "bán hàng tại quầy POS",
                 "primaryDark",
                 0.72,
                 "/reports/revenue"));
@@ -315,31 +312,18 @@ public sealed class DashboardController : ControllerBase
                 recentDocs.Add(new(
                     hd.InvoiceCode,
                     statusText,
-                    $"{(hd.PrescriptionId.HasValue ? "Bán theo đơn Rx" : "Bán lẻ OTC")} • {hd.Items.Count} mặt hàng",
+                    $"Bán lẻ • {hd.Items.Count} mặt hàng",
                     $"Ngày lập: {hd.DocumentDate:dd/MM/yyyy HH:mm}",
                     $"{hd.TotalAmount:#,##0} đ",
                     "Mở POS",
                     "/pos"));
             }
 
-            IReadOnlyList<Prescription> pendingRx = _prescriptionService.Search(status: PrescriptionStatus.Pending);
-            foreach (Prescription rx in pendingRx.OrderBy(r => r.PrescriptionDate).Take(3))
-            {
-                bool urgent = (today - rx.PrescriptionDate.Date).TotalDays >= _config.PrescriptionValidityDays - 1;
-                scheduleItems.Add(new(
-                    $"{rx.PrescriptionCode} — BS. {rx.PrescribingDoctor}",
-                    $"Ngày kê: {rx.PrescriptionDate:dd/MM/yyyy} • {rx.Items.Count} thuốc",
-                    $"{rx.Items.Sum(i => i.PrescribedQuantity)} ĐVT",
-                    "Cấp đơn",
-                    urgent,
-                    "/prescriptions"));
-            }
-
             leftTitle = "Hóa Đơn POS Gần Nhất";
             leftActionLabel = "Mở màn hình POS";
             leftRoute = "/pos";
-            rightTitle = "Đơn Thuốc Rx Chờ Cấp";
-            rightBadge = pendingRx.Count > 0 ? $"{pendingRx.Count} đơn chờ" : "Đã cấp hết";
+            rightTitle = "Cảnh Báo Tồn Kho";
+            rightBadge = "Theo dõi lô FEFO";
             rightFooterLabel = "Doanh thu phiên hiện tại:";
             rightFooterValue = $"{_dashboardObserver.GetSnapshot().NetSessionRevenue:#,##0} đ";
         }
@@ -366,7 +350,7 @@ public sealed class DashboardController : ControllerBase
 
         return Ok(new DashboardResponseDto(
             BannerTitle: "Kho Dược Trung Tâm - Đạt Chuẩn Thực Hành Tốt Bảo Quản Thuốc (GSP)",
-            BannerSubtitle: "Đồng bộ dữ liệu thời gian thực cùng cảnh báo Lô FEFO, Dị ứng hoạt chất & Công nợ nhà cung cấp",
+            BannerSubtitle: "Đồng bộ dữ liệu thời gian thực cùng cảnh báo Lô FEFO, An toàn lâm sàng & Công nợ nhà cung cấp",
             UpdatedAtText: $"Cập nhật: {DateTime.Now:HH:mm} Hôm nay",
             Kpis: kpis,
             GridTitle: "Danh Mục Lô Thuốc Hiện Hành (FEFO)",

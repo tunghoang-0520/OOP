@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
 namespace Pharmacy.WebApi.Controllers;
@@ -58,7 +59,13 @@ public sealed class ImportsController : ControllerBase
     [HttpPost]
     public IActionResult CreateDraft([FromBody] SaveImportDraftRequest request)
     {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         int userId = RoleGuard.RequireAuthenticatedUserId(_userContext);
+        if (request.Items is null || request.Items.Count == 0)
+        {
+            throw new ValidationDomainException("Phiếu nhập kho phải có ít nhất 1 dòng thuốc.");
+        }
+
         var receipt = new ImportReceipt(
             importReceiptCode: request.ImportReceiptCode,
             documentDate: request.DocumentDate,
@@ -85,7 +92,13 @@ public sealed class ImportsController : ControllerBase
     [HttpPut("{id:int}")]
     public IActionResult UpdateDraft(int id, [FromBody] SaveImportDraftRequest request)
     {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         int userId = RoleGuard.RequireAuthenticatedUserId(_userContext);
+        if (request.Items is null || request.Items.Count == 0)
+        {
+            throw new ValidationDomainException("Phiếu nhập kho phải có ít nhất 1 dòng thuốc.");
+        }
+
         var receipt = new ImportReceipt(
             importReceiptCode: request.ImportReceiptCode,
             documentDate: request.DocumentDate,

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Pharmacy.Shared.Contracts;
 
 namespace Pharmacy.Sales.Patterns;
@@ -71,7 +72,16 @@ public sealed class PharmacyEventBus : IPharmacyEventBus
 
         foreach (IPharmacyEventObserver<TEvent> observer in snapshot)
         {
-            observer.Handle(domainEvent);
+            try
+            {
+                observer.Handle(domainEvent);
+            }
+            catch (Exception ex)
+            {
+                // Cô lập lỗi của từng observer để không làm gián đoạn các observer khác hoặc request đã commit DB.
+                Trace.TraceError(
+                    $"[PharmacyEventBus] Observer {observer.GetType().Name} threw while handling {typeof(TEvent).Name}: {ex}");
+            }
         }
     }
 

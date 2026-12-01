@@ -30,7 +30,6 @@ interface DrugSummaryDto {
   listPrice: number;
   totalAvailableStock: number;
   minimumStockLevel: number;
-  isPrescriptionOnly: boolean;
   isActive: boolean;
 }
 
@@ -41,7 +40,6 @@ export function DrugCatalogPage() {
 
   const [keyword, setKeyword] = useState('');
   const [categoryId, setCategoryId] = useState<string>('');
-  const [rxFilter, setRxFilter] = useState<string>('');
   const [onlyBelowMin, setOnlyBelowMin] = useState(false);
   const [includeInactive, setIncludeInactive] = useState(false);
 
@@ -53,7 +51,6 @@ export function DrugCatalogPage() {
   const [unit, setUnit] = useState('Hộp');
   const [listPrice, setListPrice] = useState('0');
   const [minimumStockLevel, setMinimumStockLevel] = useState('10');
-  const [isPrescriptionOnly, setIsPrescriptionOnly] = useState(false);
   const [selectedIsActive, setSelectedIsActive] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -67,13 +64,11 @@ export function DrugCatalogPage() {
   const activeCategories = useMemo(() => categories.filter((c) => c.isActive), [categories]);
 
   const { data: drugs = [], isLoading } = useQuery({
-    queryKey: ['catalog-drugs', keyword, categoryId, rxFilter, onlyBelowMin, includeInactive],
+    queryKey: ['catalog-drugs', keyword, categoryId, onlyBelowMin, includeInactive],
     queryFn: () => {
       const params = new URLSearchParams();
       if (keyword.trim()) params.set('keyword', keyword.trim());
       if (categoryId) params.set('categoryId', categoryId);
-      if (rxFilter === 'rx') params.set('isPrescriptionOnly', 'true');
-      if (rxFilter === 'otc') params.set('isPrescriptionOnly', 'false');
       if (onlyBelowMin) params.set('onlyBelowMinStock', 'true');
       if (includeInactive) params.set('includeInactive', 'true');
       return apiGet<DrugSummaryDto[]>(`/api/catalog/drugs?${params.toString()}`);
@@ -89,7 +84,6 @@ export function DrugCatalogPage() {
     setUnit('Hộp');
     setListPrice('0');
     setMinimumStockLevel('10');
-    setIsPrescriptionOnly(false);
     setSelectedIsActive(true);
     setFormError(null);
   };
@@ -103,7 +97,6 @@ export function DrugCatalogPage() {
     setUnit(d.unit);
     setListPrice(String(d.listPrice));
     setMinimumStockLevel(String(d.minimumStockLevel));
-    setIsPrescriptionOnly(d.isPrescriptionOnly);
     setSelectedIsActive(d.isActive);
     setFormError(null);
   };
@@ -127,7 +120,6 @@ export function DrugCatalogPage() {
           unit: unit.trim(),
           listPrice: priceNum,
           minimumStockLevel: minStockNum,
-          isPrescriptionOnly,
         });
       } else {
         await apiPost('/api/catalog/drugs', {
@@ -138,7 +130,6 @@ export function DrugCatalogPage() {
           unit: unit.trim(),
           listPrice: priceNum,
           minimumStockLevel: minStockNum,
-          isPrescriptionOnly,
         });
       }
     },
@@ -176,16 +167,6 @@ export function DrugCatalogPage() {
           <div className="font-semibold text-on-surface">{r.drugName}</div>
           <div className="text-[11px] text-outline">{r.activeIngredient} • {r.groupName}</div>
         </div>
-      ),
-    },
-    {
-      key: 'type',
-      header: 'Phân loại',
-      render: (r) => (
-        <StatusBadge
-          label={r.isPrescriptionOnly ? 'Kê đơn (Rx)' : 'OTC'}
-          tone={r.isPrescriptionOnly ? 'danger' : 'safe'}
-        />
       ),
     },
     {
@@ -259,16 +240,7 @@ export function DrugCatalogPage() {
             <option key={c.id} value={c.id}>{c.groupName}</option>
           ))}
         </select>
-        <select
-          value={rxFilter}
-          onChange={(e) => setRxFilter(e.target.value)}
-          className="md:col-span-2 h-9 px-3 bg-surface-lowest border border-input-border rounded-md text-xs outline-none focus:border-primary"
-        >
-          <option value="">Tất cả Rx/OTC</option>
-          <option value="rx">Thuốc kê đơn (Rx)</option>
-          <option value="otc">Không kê đơn (OTC)</option>
-        </select>
-        <div className="md:col-span-3 flex items-center justify-between gap-2 text-xs">
+        <div className="md:col-span-5 flex items-center justify-between gap-2 text-xs">
           <label className="inline-flex items-center gap-1.5 cursor-pointer">
             <input type="checkbox" checked={onlyBelowMin} onChange={(e) => setOnlyBelowMin(e.target.checked)} />
             <span>Dưới ĐM</span>
@@ -282,7 +254,6 @@ export function DrugCatalogPage() {
             onClick={() => {
               setKeyword('');
               setCategoryId('');
-              setRxFilter('');
               setOnlyBelowMin(false);
               setIncludeInactive(false);
             }}
@@ -415,16 +386,6 @@ export function DrugCatalogPage() {
               />
             </div>
           </div>
-
-          <label className="flex items-center gap-2 text-xs font-medium text-on-surface cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              disabled={!canEdit}
-              checked={isPrescriptionOnly}
-              onChange={(e) => setIsPrescriptionOnly(e.target.checked)}
-            />
-            <span>Thuốc bán theo đơn bác sĩ (Rx)</span>
-          </label>
 
           {canEdit && (
             <div className="flex gap-2 pt-2">

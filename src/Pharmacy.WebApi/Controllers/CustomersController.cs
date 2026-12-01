@@ -17,16 +17,14 @@ public sealed class CustomersController : ControllerBase
         string? PhoneNumber,
         string? Email,
         string? Address,
-        DateTime? DateOfBirth,
-        string? AllergyHistory);
+        DateTime? DateOfBirth);
 
     public sealed record UpdateCustomerRequest(
         string FullName,
         string? PhoneNumber,
         string? Email,
         string? Address,
-        DateTime? DateOfBirth,
-        string? AllergyHistory);
+        DateTime? DateOfBirth);
 
     public sealed record SetActiveRequest(bool IsActive);
 
@@ -43,7 +41,7 @@ public sealed class CustomersController : ControllerBase
         [FromQuery] CustomerTier? tier = null,
         [FromQuery] bool includeInactive = false)
     {
-        return Ok(_customerService.Search(keyword, tier, includeInactive));
+        return Ok(_customerService.Search(keyword, tier, includeInactive ? null : true));
     }
 
     [HttpGet("{id:int}")]
@@ -62,8 +60,7 @@ public sealed class CustomersController : ControllerBase
             request.PhoneNumber,
             request.Email,
             request.Address,
-            request.DateOfBirth,
-            request.AllergyHistory);
+            request.DateOfBirth);
         return Ok(customer);
     }
 
@@ -76,8 +73,7 @@ public sealed class CustomersController : ControllerBase
             request.PhoneNumber,
             request.Email,
             request.Address,
-            request.DateOfBirth,
-            request.AllergyHistory);
+            request.DateOfBirth);
         return Ok(customer);
     }
 

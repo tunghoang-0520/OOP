@@ -4,6 +4,18 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Infrastructure.Config;
 
 /// <summary>
+/// Cấu hình tích hợp Google AI Studio (Gemini Vision API) cho nhận diện đơn thuốc.
+/// </summary>
+public sealed record GeminiAiConfig(
+    string ApiKey,
+    string Model,
+    int TimeoutSeconds,
+    bool EnableDemoFallback)
+{
+    public static GeminiAiConfig Default { get; } = new(string.Empty, "gemini-3.5-flash-lite", 30, true);
+}
+
+/// <summary>
 /// Đối tượng cấu hình bất biến dùng chung cho toàn bộ ứng dụng TV1 ↔ TV2.
 /// </summary>
 public sealed record PharmacyAppConfig(
@@ -13,7 +25,11 @@ public sealed record PharmacyAppConfig(
     int InvoiceCancelWindowHours,
     int CommandTimeoutSeconds,
     string LogDirectory,
-    string SourceFilePath);
+    string SourceFilePath,
+    GeminiAiConfig? GeminiAi = null)
+{
+    public GeminiAiConfig EffectiveGeminiAi => GeminiAi ?? GeminiAiConfig.Default;
+}
 
 /// <summary>
 /// Bộ nạp cấu hình duy nhất đọc từ tệp appsettings.json (0 hard-code chuỗi kết nối hay đường dẫn máy).
@@ -86,6 +102,27 @@ public static class AppConfigLoader
             ? "logs"
             : appSection.LogDirectory.Trim();
 
+        RawGeminiAiSection geminiSection = root?.GeminiAi ?? new RawGeminiAiSection();
+        string? envApiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        if (string.IsNullOrWhiteSpace(envApiKey))
+        {
+            envApiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY", EnvironmentVariableTarget.User);
+        }
+        if (string.IsNullOrWhiteSpace(envApiKey))
+        {
+            envApiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY", EnvironmentVariableTarget.Machine);
+        }
+        string geminiApiKey = !string.IsNullOrWhiteSpace(envApiKey)
+            ? envApiKey.Trim()
+            : (geminiSection.ApiKey?.Trim() ?? string.Empty);
+        string geminiModel = string.IsNullOrWhiteSpace(geminiSection.Model)
+            ? GeminiAiConfig.Default.Model
+            : geminiSection.Model.Trim();
+        int geminiTimeoutSeconds = ValidatePositive(
+            geminiSection.TimeoutSeconds ?? GeminiAiConfig.Default.TimeoutSeconds,
+            "GeminiAi:TimeoutSeconds");
+        bool enableDemoFallback = geminiSection.EnableDemoFallback ?? GeminiAiConfig.Default.EnableDemoFallback;
+
         return new PharmacyAppConfig(
             ConnectionString: connectionString,
             NearExpiryWarningDays: nearExpiryWarningDays,
@@ -93,7 +130,8 @@ public static class AppConfigLoader
             InvoiceCancelWindowHours: invoiceCancelWindowHours,
             CommandTimeoutSeconds: commandTimeoutSeconds,
             LogDirectory: logDirectory,
-            SourceFilePath: resolvedPath);
+            SourceFilePath: resolvedPath,
+            GeminiAi: new GeminiAiConfig(geminiApiKey, geminiModel, geminiTimeoutSeconds, enableDemoFallback));
     }
 
     /// <summary>
@@ -151,6 +189,7 @@ public static class AppConfigLoader
     {
         public RawConnectionStringsSection? ConnectionStrings { get; init; }
         public RawAppSettingsSection? AppSettings { get; init; }
+        public RawGeminiAiSection? GeminiAi { get; init; }
     }
 
     private sealed class RawConnectionStringsSection
@@ -165,5 +204,13 @@ public static class AppConfigLoader
         public int? InvoiceCancelWindowHours { get; init; }
         public int? CommandTimeoutSeconds { get; init; }
         public string? LogDirectory { get; init; }
+    }
+
+    private sealed class RawGeminiAiSection
+    {
+        public string? ApiKey { get; init; }
+        public string? Model { get; init; }
+        public int? TimeoutSeconds { get; init; }
+        public bool? EnableDemoFallback { get; init; }
     }
 }

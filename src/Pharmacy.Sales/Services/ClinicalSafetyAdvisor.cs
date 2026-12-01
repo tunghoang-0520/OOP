@@ -1,8 +1,6 @@
-using Pharmacy.Sales.Domain;
-using Pharmacy.Sales.Repositories;
+using System.Text.RegularExpressions;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
-using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
 namespace Pharmacy.Sales.Services;
@@ -29,13 +27,19 @@ public sealed record ClinicalSafetyReport(
 }
 
 /// <summary>
-/// Dịch vụ Trợ lý An toàn Lâm sàng (BR07+ &amp; BR11 — Tính năng đột phá khác biệt so với POS phổ thông):
-/// Tự động kiểm tra: (1) Dị ứng trực tiếp &amp; dị ứng chéo nhóm dược lý; (2) Trùng lặp hoạt chất gây quá liều;
-/// (3) Tương tác Thuốc – Thuốc giữa các thuốc trong cùng giỏ hàng/đơn thuốc.
+/// Dịch vụ Trợ lý An toàn Lâm sàng (BR11 — Tính năng đột phá khác biệt so với POS phổ thông):
+/// Tự động kiểm tra: (1) Trùng lặp hoạt chất gây quá liều;
+/// (2) Tương tác Thuốc – Thuốc giữa các thuốc trong cùng giỏ hàng/đơn thuốc.
 /// </summary>
 public sealed class ClinicalSafetyAdvisor
 {
     private static readonly char[] IngredientSeparators = [',', ';', '|', '+', '/'];
+
+    private static readonly Regex DosageSuffixRegex = new(
+        @"\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|g|kg|ml|l|iu|ui|mmol|meq|%)?$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly string[] NsaidIngredients = ["Aspirin", "Ibuprofen", "Diclofenac", "Naproxen"];
 
     private sealed record InteractionRule(
         string IngredientA,
@@ -82,13 +86,7 @@ public sealed class ClinicalSafetyAdvisor
             "Giảm hấp thu Losartan do Diosmectite (Smecta)",
             "Diosmectite làm cản trở hấp thu Losartan tại đường tiêu hóa.",
             "Uống Losartan cách Smecta tối thiểu 2 giờ."),
-        new(
-            "Aspirin",
-            "Losartan",
-            ClinicalWarningSeverity.Warning,
-            "Tương tác Aspirin — Thuốc hạ huyết áp Losartan",
-            "NSAID/Aspirin dùng cùng thuốc chẹn thụ thể Angiotensin II có thể làm giảm tác dụng hạ áp và tăng nguy cơ giảm chức năng thận ở người lớn tuổi.",
-            "Khuyến cáo bệnh nhân theo dõi huyết áp định kỳ và uống đủ nước theo hướng dẫn bác sĩ."),
+        ..NsaidIngredients.Select(CreateNsaidLosartanRule),
         new(
             "Aspirin",
             "Amlodipine",
@@ -112,28 +110,32 @@ public sealed class ClinicalSafetyAdvisor
             "Hướng dẫn uống Omeprazole trước bữa sáng 30 phút và Aspirin sau ăn.")
     ];
 
+    private static InteractionRule CreateNsaidLosartanRule(string nsaid) => new(
+        nsaid,
+        "Losartan",
+        ClinicalWarningSeverity.Warning,
+        $"Tương tác {nsaid} — Thuốc hạ huyết áp Losartan",
+        $"NSAID ({nsaid}) dùng cùng thuốc chẹn thụ thể Angiotensin II (Losartan) có thể làm giảm tác dụng hạ áp và tăng nguy cơ giảm chức năng thận ở người lớn tuổi.",
+        "Khuyến cáo bệnh nhân theo dõi huyết áp định kỳ và uống đủ nước theo hướng dẫn bác sĩ.");
+
     private readonly IInventoryQueryService _inventoryQueryService;
-    private readonly ICustomerRepository _customerRepo;
     private readonly ICurrentUserContext _userContext;
 
     public ClinicalSafetyAdvisor(
         IInventoryQueryService inventoryQueryService,
-        ICustomerRepository customerRepo,
         ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
-        ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(userContext);
 
         _inventoryQueryService = inventoryQueryService;
-        _customerRepo = customerRepo;
         _userContext = userContext;
     }
 
     /// <summary>
-    /// Đánh giá toàn diện an toàn lâm sàng cho danh sách mã thuốc trong giỏ hàng và khách hàng hiện chọn.
+    /// Đánh giá toàn diện an toàn lâm sàng cho danh sách mã thuốc trong giỏ hàng.
     /// </summary>
-    public ClinicalSafetyReport EvaluateCart(IReadOnlyList<int> drugIds, int? customerId = null)
+    public ClinicalSafetyReport EvaluateCart(IReadOnlyList<int> drugIds)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         ArgumentNullException.ThrowIfNull(drugIds);
@@ -143,10 +145,6 @@ public sealed class ClinicalSafetyAdvisor
         {
             return new ClinicalSafetyReport(Array.Empty<ClinicalSafetyWarning>());
         }
-
-        Customer? customer = customerId.HasValue
-            ? _customerRepo.GetById(customerId.Value)
-            : null;
 
         var drugs = new List<DrugSummaryDto>();
         foreach (int id in distinctIds)
@@ -158,15 +156,13 @@ public sealed class ClinicalSafetyAdvisor
             }
         }
 
-        return EvaluateDrugs(drugs, customer);
+        return EvaluateDrugs(drugs);
     }
 
     /// <summary>
-    /// Hàm lõi thuần miền (không phụ thuộc DB) đánh giá dị ứng chéo, trùng hoạt chất và tương tác thuốc–thuốc.
+    /// Hàm lõi thuần miền (không phụ thuộc DB) đánh giá trùng hoạt chất và tương tác thuốc–thuốc.
     /// </summary>
-    public static ClinicalSafetyReport EvaluateDrugs(
-        IReadOnlyList<DrugSummaryDto> drugs,
-        Customer? customer = null)
+    public static ClinicalSafetyReport EvaluateDrugs(IReadOnlyList<DrugSummaryDto> drugs)
     {
         ArgumentNullException.ThrowIfNull(drugs);
 
@@ -176,24 +172,7 @@ public sealed class ClinicalSafetyAdvisor
             return new ClinicalSafetyReport(warnings.AsReadOnly());
         }
 
-        // 1. BR07+: Kiểm tra dị ứng trực tiếp & dị ứng chéo nhóm dược lý cho khách hàng
-        if (customer is not null && !string.IsNullOrWhiteSpace(customer.AllergyHistory))
-        {
-            foreach (DrugSummaryDto drug in drugs)
-            {
-                if (customer.HasAllergyConflict(drug.ActiveIngredient))
-                {
-                    warnings.Add(new ClinicalSafetyWarning(
-                        Severity: ClinicalWarningSeverity.Critical,
-                        Category: "Dị ứng / Dị ứng chéo (BR07+)",
-                        Title: $"CẤM BÁN: {drug.DrugName} xung đột dị ứng của {customer.FullName}",
-                        Detail: $"Khách hàng có tiền sử dị ứng '{customer.AllergyHistory}', xung đột trực tiếp hoặc dị ứng chéo với hoạt chất '{drug.ActiveIngredient}'.",
-                        Recommendation: "Loại bỏ ngay thuốc này khỏi giỏ hàng và tư vấn hoạt chất thay thế an toàn."));
-                }
-            }
-        }
-
-        // 2. BR11a: Phát hiện trùng lặp hoạt chất giữa >= 2 thuốc khác nhau (nguy cơ quá liều)
+        // 1. BR11a: Phát hiện trùng lặp hoạt chất giữa >= 2 thuốc khác nhau (nguy cơ quá liều)
         var drugsByIngredient = new Dictionary<string, List<DrugSummaryDto>>(StringComparer.OrdinalIgnoreCase);
         foreach (DrugSummaryDto drug in drugs)
         {
@@ -232,7 +211,7 @@ public sealed class ClinicalSafetyAdvisor
                 Recommendation: "Hỏi kỹ bệnh nhân và chỉ chọn 01 chế phẩm phù hợp hoặc hướng dẫn không dùng đồng thời."));
         }
 
-        // 3. BR11b: Quét ma trận tương tác Thuốc – Thuốc giữa từng cặp thuốc trong giỏ
+        // 2. BR11b: Quét ma trận tương tác Thuốc – Thuốc giữa từng cặp thuốc trong giỏ
         var triggeredRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < drugs.Count; i++)
         {
@@ -292,15 +271,12 @@ public sealed class ClinicalSafetyAdvisor
                 continue;
             }
 
-            // Chuẩn hóa bỏ hàm lượng dạng "500mg", "1g" ở cuối nếu có để phát hiện trùng hoạt chất chính xác
-            string[] words = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (words.Length >= 2 && words[^1].Any(char.IsDigit))
+            // Chỉ cắt hậu tố hàm lượng dạng "500mg", "1 g", "1000 IU", "0.9%" ở cuối;
+            // giữ nguyên mã vitamin ngắn như "Vitamin B1", "Vitamin B6", "Vitamin B12", "Vitamin D3", "Vitamin K2", "Vitamin C".
+            string normalized = DosageSuffixRegex.Replace(trimmed, string.Empty).Trim();
+            if (normalized.Length > 0)
             {
-                yield return string.Join(' ', words[..^1]);
-            }
-            else
-            {
-                yield return trimmed;
+                yield return normalized;
             }
         }
     }

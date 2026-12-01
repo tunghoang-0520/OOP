@@ -14,7 +14,6 @@ public sealed class Drug : BaseEntity
     public string Unit { get; private set; }
     public decimal ListPrice { get; private set; }
     public int MinimumStockLevel { get; private set; }
-    public bool IsPrescriptionOnly { get; private set; }
     public bool IsActive { get; private set; }
 
     public Drug(
@@ -25,7 +24,6 @@ public sealed class Drug : BaseEntity
         string unit,
         decimal listPrice,
         int minimumStockLevel,
-        bool isPrescriptionOnly,
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
@@ -39,7 +37,6 @@ public sealed class Drug : BaseEntity
         Unit = RequireText(unit, "Đơn vị tính");
         ListPrice = ValidatePrice(listPrice);
         MinimumStockLevel = ValidateThreshold(minimumStockLevel);
-        IsPrescriptionOnly = isPrescriptionOnly;
         IsActive = isActive;
     }
 
@@ -48,14 +45,12 @@ public sealed class Drug : BaseEntity
         int drugGroupId,
         string activeIngredient,
         string unit,
-        bool isPrescriptionOnly,
         DateTime? now = null)
     {
         DrugName = RequireText(drugName, "Tên thuốc");
         DrugGroupId = ValidateGroupId(drugGroupId);
         ActiveIngredient = RequireText(activeIngredient, "Hoạt chất");
         Unit = RequireText(unit, "Đơn vị tính");
-        IsPrescriptionOnly = isPrescriptionOnly;
         MarkUpdated(now);
     }
 
@@ -79,19 +74,6 @@ public sealed class Drug : BaseEntity
         }
 
         return currentAvailableStock <= MinimumStockLevel;
-    }
-
-    /// <summary>
-    /// Kiểm tra thuốc có chứa hoạt chất dị ứng hay không (hỗ trợ BR07).
-    /// </summary>
-    public bool ContainsActiveIngredient(string allergen)
-    {
-        if (string.IsNullOrWhiteSpace(allergen))
-        {
-            return false;
-        }
-
-        return ActiveIngredient.Contains(allergen.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     public void Deactivate(DateTime? now = null)

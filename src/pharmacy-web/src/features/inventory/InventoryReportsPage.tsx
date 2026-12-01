@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Boxes, Calendar, CreditCard, PackageCheck, Wallet } from 'lucide-react';
-import { apiGet } from '../../lib/apiClient';
+import { apiGet, ApiError } from '../../lib/apiClient';
 import { addDays, formatDate, formatNumber, formatVnd, toIsoDateInput } from '../../lib/formatters';
 import { KpiCard } from '../../components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { cn } from '../../lib/cn';
 
 interface Bc01Result {
@@ -71,7 +72,7 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
   const [fromDate, setFromDate] = useState(toIsoDateInput(addDays(new Date(), -90)));
   const [toDate, setToDate] = useState(toIsoDateInput(new Date()));
 
-  const { data: bc01, isLoading: loadingBc01 } = useQuery({
+  const { data: bc01, isLoading: loadingBc01, isError: isErrorBc01, error: errorBc01 } = useQuery({
     queryKey: ['report-bc01', refDate, warningDays, onlyNearOrExpired],
     queryFn: () => {
       const p = new URLSearchParams({
@@ -83,13 +84,16 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
     },
   });
 
-  const { data: bc02, isLoading: loadingBc02 } = useQuery({
+  const { data: bc02, isLoading: loadingBc02, isError: isErrorBc02, error: errorBc02 } = useQuery({
     queryKey: ['report-bc02', fromDate, toDate],
     queryFn: () => {
       const p = new URLSearchParams({ fromDate, toDate });
       return apiGet<Bc02Result>(`/api/reports/bc02?${p.toString()}`);
     },
   });
+
+  const getQueryError = (err: unknown, fallback: string) =>
+    err instanceof ApiError ? err.message : fallback;
 
   const bc01Cols: DataTableColumn<Bc01Result['items'][number]>[] = [
     { key: 'batch', header: 'Số Lô', render: (i) => <span className="font-mono-data font-bold text-primary">{i.row.batchNumber}</span> },
@@ -204,14 +208,22 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
             </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard title="Tổng số lô" valueText={formatNumber(bc01?.totalBatches)} unitText="lô" tone="primary" icon={<Boxes className="w-4 h-4" />} />
-            <KpiCard title="Tổng ĐVT tồn" valueText={formatNumber(bc01?.totalUnitsInStock)} unitText="ĐVT" tone="success" icon={<PackageCheck className="w-4 h-4" />} />
-            <KpiCard title="Lô cận date / hết hạn" valueText={`${bc01?.nearExpiryBatchCount ?? 0} / ${bc01?.expiredBatchCount ?? 0}`} tone="danger" icon={<Calendar className="w-4 h-4" />} />
-            <KpiCard title="Tổng giá trị tồn" valueText={formatNumber(bc01?.totalStockCostValue)} unitText="đ" tone="primaryDark" icon={<Wallet className="w-4 h-4" />} />
-          </div>
+          {isErrorBc01 ? (
+            <FormErrorBanner
+              message={getQueryError(errorBc01, 'Không thể tải báo cáo tồn kho theo lô (BC01). Vui lòng thử lại sau.')}
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard title="Tổng số lô" valueText={formatNumber(bc01?.totalBatches)} unitText="lô" tone="primary" icon={<Boxes className="w-4 h-4" />} />
+                <KpiCard title="Tổng ĐVT tồn" valueText={formatNumber(bc01?.totalUnitsInStock)} unitText="ĐVT" tone="success" icon={<PackageCheck className="w-4 h-4" />} />
+                <KpiCard title="Lô cận date / hết hạn" valueText={`${bc01?.nearExpiryBatchCount ?? 0} / ${bc01?.expiredBatchCount ?? 0}`} tone="danger" icon={<Calendar className="w-4 h-4" />} />
+                <KpiCard title="Tổng giá trị tồn" valueText={formatNumber(bc01?.totalStockCostValue)} unitText="đ" tone="primaryDark" icon={<Wallet className="w-4 h-4" />} />
+              </div>
 
-          <DataTable columns={bc01Cols} data={bc01?.items ?? []} rowKey={(i) => i.row.batchId} loading={loadingBc01} />
+              <DataTable columns={bc01Cols} data={bc01?.items ?? []} rowKey={(i) => i.row.batchId} loading={loadingBc01} />
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -232,14 +244,22 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard title="Phiếu nhập hoàn tất" valueText={formatNumber(bc02?.totalCompletedImports)} unitText="phiếu" tone="primary" icon={<PackageCheck className="w-4 h-4" />} />
-            <KpiCard title="Tổng nhập trong kỳ" valueText={formatNumber(bc02?.totalImportAmount)} unitText="đ" tone="primaryDark" icon={<Wallet className="w-4 h-4" />} />
-            <KpiCard title="Đã thanh toán kỳ" valueText={formatNumber(bc02?.totalDebtPaidInPeriod)} unitText="đ" tone="success" icon={<CreditCard className="w-4 h-4" />} />
-            <KpiCard title="Công nợ hiện tại" valueText={formatNumber(bc02?.totalOutstandingDebt)} unitText="đ" tone="danger" icon={<Wallet className="w-4 h-4" />} />
-          </div>
+          {isErrorBc02 ? (
+            <FormErrorBanner
+              message={getQueryError(errorBc02, 'Không thể tải báo cáo nhập hàng & công nợ NCC (BC02). Vui lòng thử lại sau.')}
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard title="Phiếu nhập hoàn tất" valueText={formatNumber(bc02?.totalCompletedImports)} unitText="phiếu" tone="primary" icon={<PackageCheck className="w-4 h-4" />} />
+                <KpiCard title="Tổng nhập trong kỳ" valueText={formatNumber(bc02?.totalImportAmount)} unitText="đ" tone="primaryDark" icon={<Wallet className="w-4 h-4" />} />
+                <KpiCard title="Đã thanh toán kỳ" valueText={formatNumber(bc02?.totalDebtPaidInPeriod)} unitText="đ" tone="success" icon={<CreditCard className="w-4 h-4" />} />
+                <KpiCard title="Công nợ hiện tại" valueText={formatNumber(bc02?.totalOutstandingDebt)} unitText="đ" tone="danger" icon={<Wallet className="w-4 h-4" />} />
+              </div>
 
-          <DataTable columns={bc02Cols} data={bc02?.supplierSummaries ?? []} rowKey={(s) => s.supplierId} loading={loadingBc02} />
+              <DataTable columns={bc02Cols} data={bc02?.supplierSummaries ?? []} rowKey={(s) => s.supplierId} loading={loadingBc02} />
+            </>
+          )}
         </div>
       )}
     </div>

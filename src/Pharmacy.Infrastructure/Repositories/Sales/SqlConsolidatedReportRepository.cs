@@ -26,7 +26,6 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
         DateTime fromDate,
         DateTime toDate,
         int? createdByUserId = null,
-        bool? isPrescriptionOnly = null,
         IUnitOfWork? uow = null)
     {
         DateTime toDateExclusive = NormalizeExclusiveEnd(toDate);
@@ -71,7 +70,6 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     inv.CreatedByUserId,
                     u.UserCode,
                     u.FullName AS StaffName,
-                    CAST(CASE WHEN inv.PrescriptionId IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS IsPrescriptionSale,
                     COUNT(inv.InvoiceId) AS InvoiceCount,
                     SUM(inv.Subtotal) AS TotalSubtotal,
                     SUM(inv.DiscountAmount) AS TotalDiscount,
@@ -87,41 +85,35 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                   AND inv.DocumentDate >= @FromDate
                   AND inv.DocumentDate < @ToDateExclusive
                   AND (@CreatedByUserId IS NULL OR inv.CreatedByUserId = @CreatedByUserId)
-                  AND (@IsPrescriptionOnly IS NULL
-                       OR (@IsPrescriptionOnly = 1 AND inv.PrescriptionId IS NOT NULL)
-                       OR (@IsPrescriptionOnly = 0 AND inv.PrescriptionId IS NULL))
                 GROUP BY
                     CAST(inv.DocumentDate AS DATE),
                     inv.CreatedByUserId,
                     u.UserCode,
-                    u.FullName,
-                    CASE WHEN inv.PrescriptionId IS NOT NULL THEN 1 ELSE 0 END
-                ORDER BY ReportDate DESC, StaffName ASC, IsPrescriptionSale DESC;
+                    u.FullName
+                ORDER BY ReportDate DESC, StaffName ASC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
             SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toDateExclusive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, createdByUserId);
-            SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionOnly", SqlDbType.Bit, isPrescriptionOnly);
 
             var rows = new List<RevenueReportRow>();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                decimal totalReturnRefund = reader.GetDecimal(8);
-                decimal netRevenue = reader.GetDecimal(9);
-                decimal totalCogs = reader.GetDecimal(10);
+                decimal totalReturnRefund = reader.GetDecimal(7);
+                decimal netRevenue = reader.GetDecimal(8);
+                decimal totalCogs = reader.GetDecimal(9);
 
                 rows.Add(new RevenueReportRow(
                     Date: reader.GetDateTime(0),
                     CreatedByUserId: reader.GetInt32(1),
                     UserCode: reader.GetString(2),
                     StaffName: reader.GetString(3),
-                    IsPrescriptionSale: reader.GetBoolean(4),
-                    InvoiceCount: reader.GetInt32(5),
-                    TotalSubtotal: reader.GetDecimal(6),
-                    TotalDiscount: reader.GetDecimal(7),
+                    InvoiceCount: reader.GetInt32(4),
+                    TotalSubtotal: reader.GetDecimal(5),
+                    TotalDiscount: reader.GetDecimal(6),
                     NetRevenue: netRevenue,
                     TotalCogs: totalCogs,
                     GrossProfit: netRevenue - totalCogs,
@@ -147,19 +139,7 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                WITH RxStats AS (
-                    SELECT
-                        p.CustomerId,
-                        COUNT(*) AS TotalPrescriptions,
-                        SUM(CASE WHEN p.Status = 2 THEN 1 ELSE 0 END) AS FulfilledPrescriptions,
-                        SUM(CASE WHEN p.Status = 1 THEN 1 ELSE 0 END) AS PendingPrescriptions,
-                        SUM(CASE WHEN p.Status = 3 THEN 1 ELSE 0 END) AS ExpiredPrescriptions
-                    FROM dbo.Prescription p
-                    WHERE (@FromDate IS NULL OR p.PrescriptionDate >= CAST(@FromDate AS DATE))
-                      AND (@ToDateExclusive IS NULL OR p.PrescriptionDate < CAST(@ToDateExclusive AS DATE))
-                    GROUP BY p.CustomerId
-                ),
-                SalesStats AS (
+                WITH SalesStats AS (
                     SELECT
                         inv.CustomerId,
                         COUNT(*) AS CompletedInvoices,
@@ -178,15 +158,9 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     c.PhoneNumber,
                     c.MemberTier,
                     c.LoyaltyPoints,
-                    c.AllergyHistory,
-                    ISNULL(rx.TotalPrescriptions, 0) AS TotalPrescriptions,
-                    ISNULL(rx.FulfilledPrescriptions, 0) AS FulfilledPrescriptions,
-                    ISNULL(rx.PendingPrescriptions, 0) AS PendingPrescriptions,
-                    ISNULL(rx.ExpiredPrescriptions, 0) AS ExpiredPrescriptions,
                     ISNULL(ss.CompletedInvoices, 0) AS CompletedInvoices,
                     ISNULL(ss.TotalSpent, 0) AS TotalSpent
                 FROM dbo.Customer c
-                LEFT JOIN RxStats rx ON rx.CustomerId = c.CustomerId
                 LEFT JOIN SalesStats ss ON ss.CustomerId = c.CustomerId
                 WHERE (@MemberTier IS NULL OR c.MemberTier = @MemberTier)
                   AND (@Keyword IS NULL
@@ -214,13 +188,8 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     PhoneNumber: reader.IsDBNull(3) ? null : reader.GetString(3),
                     MemberTier: (CustomerTier)reader.GetByte(4),
                     LoyaltyPoints: reader.GetInt32(5),
-                    AllergyHistory: reader.IsDBNull(6) ? null : reader.GetString(6),
-                    TotalPrescriptions: reader.GetInt32(7),
-                    FulfilledPrescriptions: reader.GetInt32(8),
-                    PendingPrescriptions: reader.GetInt32(9),
-                    ExpiredPrescriptions: reader.GetInt32(10),
-                    CompletedInvoices: reader.GetInt32(11),
-                    TotalSpent: reader.GetDecimal(12)));
+                    CompletedInvoices: reader.GetInt32(6),
+                    TotalSpent: reader.GetDecimal(7)));
             }
 
             return (IReadOnlyList<CustomerPrescriptionReportRow>)rows.AsReadOnly();
@@ -368,6 +337,17 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                       AND inv.DocumentDate < @ToDateExclusive
                     GROUP BY ii.DrugId
                 ),
+                ReturnQtyAgg AS (
+                    SELECT
+                        rri.DrugId,
+                        SUM(rri.ReturnedQuantity) AS TotalReturnedQuantity
+                    FROM dbo.ReturnReceiptItem rri
+                    INNER JOIN dbo.ReturnReceipt rr ON rr.ReturnReceiptId = rri.ReturnReceiptId
+                    WHERE rr.Status = 2
+                      AND rr.DocumentDate >= @FromDate
+                      AND rr.DocumentDate < @ToDateExclusive
+                    GROUP BY rri.DrugId
+                ),
                 RestoredCogsAgg AS (
                     SELECT
                         rri.DrugId,
@@ -407,10 +387,12 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                     d.DrugCode,
                     d.DrugName,
                     d.Unit,
-                    d.IsPrescriptionOnly,
                     ISNULL(i.TotalImportedQuantity, 0) AS TotalImportedQuantity,
                     ISNULL(i.TotalImportValue, 0) AS TotalImportValue,
-                    ISNULL(s.TotalSoldQuantity, 0) AS TotalSoldQuantity,
+                    CASE
+                        WHEN ISNULL(s.TotalSoldQuantity, 0) - ISNULL(rq.TotalReturnedQuantity, 0) < 0 THEN 0
+                        ELSE ISNULL(s.TotalSoldQuantity, 0) - ISNULL(rq.TotalReturnedQuantity, 0)
+                    END AS TotalSoldQuantity,
                     ISNULL(s.TotalGrossSales, 0) AS TotalGrossSales,
                     ISNULL(s.TotalSalesCogs, 0) - ISNULL(rc.RestoredCogs, 0) AS TotalSalesCogs,
                     ISNULL(disp.TotalDisposedQuantity, 0) AS TotalDisposedQuantity,
@@ -419,6 +401,7 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                 FROM dbo.Drug d
                 LEFT JOIN ImportAgg i ON i.DrugId = d.DrugId
                 LEFT JOIN SalesAgg s ON s.DrugId = d.DrugId
+                LEFT JOIN ReturnQtyAgg rq ON rq.DrugId = d.DrugId
                 LEFT JOIN RestoredCogsAgg rc ON rc.DrugId = d.DrugId
                 LEFT JOIN DisposalAgg disp ON disp.DrugId = d.DrugId
                 LEFT JOIN StockAgg st ON st.DrugId = d.DrugId
@@ -439,15 +422,14 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                         DrugCode: reader.GetString(1),
                         DrugName: reader.GetString(2),
                         Unit: reader.GetString(3),
-                        IsPrescriptionOnly: reader.GetBoolean(4),
-                        TotalImportedQuantity: reader.GetInt32(5),
-                        TotalImportValue: reader.GetDecimal(6),
-                        TotalSoldQuantity: reader.GetInt32(7),
-                        TotalGrossSales: reader.GetDecimal(8),
-                        TotalSalesCogs: reader.GetDecimal(9),
-                        TotalDisposedQuantity: reader.GetInt32(10),
-                        TotalDisposalLoss: reader.GetDecimal(11),
-                        CurrentStockQuantity: reader.GetInt32(12)));
+                        TotalImportedQuantity: reader.GetInt32(4),
+                        TotalImportValue: reader.GetDecimal(5),
+                        TotalSoldQuantity: reader.GetInt32(6),
+                        TotalGrossSales: reader.GetDecimal(7),
+                        TotalSalesCogs: reader.GetDecimal(8),
+                        TotalDisposedQuantity: reader.GetInt32(9),
+                        TotalDisposalLoss: reader.GetDecimal(10),
+                        CurrentStockQuantity: reader.GetInt32(11)));
                 }
             }
 

@@ -203,6 +203,18 @@ public sealed class ReturnExchangeService
         IReadOnlyDictionary<int, int> alreadyReturnedByBatch = _returnRepo.GetReturnedQuantitiesByInvoiceId(originalInvoice.Id);
         Dictionary<int, InvoiceItem> originalLinesByBatch = originalInvoice.Items.ToDictionary(x => x.BatchId);
 
+        bool hasDiscount = originalInvoice.Subtotal > 0m && originalInvoice.DiscountAmount > 0m;
+        decimal previousRefunded = 0m;
+        if (hasDiscount && alreadyReturnedByBatch.Values.Any(qty => qty > 0))
+        {
+            previousRefunded = _returnRepo.GetByOriginalInvoiceId(originalInvoice.Id)
+                .Where(r => r.Status == DocumentStatus.Completed)
+                .Sum(r => r.TotalRefundAmount);
+        }
+
+        decimal remainingRefundCap = Math.Max(0m, originalInvoice.TotalAmount - previousRefunded);
+        decimal currentDocRefundSoFar = 0m;
+
         var restoreRequests = new List<BatchRestoreRequest>();
         foreach (ReturnExchangeItemRequest item in request.Items)
         {
@@ -226,11 +238,45 @@ public sealed class ReturnExchangeService
                     $"Số lượng đổi trả ({item.ReturnedQuantity}) cho lô #{item.BatchId} vượt quá số lượng còn được phép trả ({remainingQty}, đã mua {origLine.Quantity}, đã trả trước đó {alreadyReturned}) (BR15).");
             }
 
+            // BR15: Tính đơn giá hoàn trả theo tỷ lệ thực trả sau giảm giá của hóa đơn gốc
+            // và kẹp tổng tiền hoàn tích lũy không vượt quá originalInvoice.TotalAmount
+            decimal refundUnitPrice = hasDiscount
+                ? Math.Round(
+                    (origLine.HistoricalUnitPrice * originalInvoice.TotalAmount) / originalInvoice.Subtotal,
+                    0,
+                    MidpointRounding.AwayFromZero)
+                : origLine.HistoricalUnitPrice;
+
+            if (hasDiscount)
+            {
+                decimal remainingForThisLine = remainingRefundCap - currentDocRefundSoFar;
+                if (remainingForThisLine <= 0m)
+                {
+                    throw new BusinessRuleException(
+                        $"Tổng tiền hoàn tích lũy cho hóa đơn {originalInvoice.InvoiceCode} đã đạt giới hạn thanh toán thực tế ({originalInvoice.TotalAmount:N0} VNĐ) (BR15).");
+                }
+
+                decimal proposedLineTotal = item.ReturnedQuantity * refundUnitPrice;
+                if (proposedLineTotal > remainingForThisLine)
+                {
+                    decimal clampedUnitPrice = Math.Floor(remainingForThisLine / item.ReturnedQuantity);
+                    if (clampedUnitPrice <= 0m)
+                    {
+                        throw new BusinessRuleException(
+                            $"Số tiền hoàn còn lại ({remainingForThisLine:N0} VNĐ) của hóa đơn {originalInvoice.InvoiceCode} không đủ để hoàn cho {item.ReturnedQuantity} sản phẩm (BR15).");
+                    }
+
+                    refundUnitPrice = clampedUnitPrice;
+                }
+
+                currentDocRefundSoFar += item.ReturnedQuantity * refundUnitPrice;
+            }
+
             returnDoc.AddLineItem(
                 drugId: origLine.DrugId,
                 batchId: origLine.BatchId,
                 returnedQuantity: item.ReturnedQuantity,
-                historicalRefundUnitPrice: origLine.HistoricalUnitPrice,
+                historicalRefundUnitPrice: refundUnitPrice,
                 restockToInventory: item.RestockToInventory,
                 now: returnDate);
 
@@ -340,6 +386,9 @@ public sealed class ReturnExchangeService
                 .ToList()
             : [];
 
+        Customer? updatedCustomer = null;
+        CustomerTier? previousTier = null;
+
         _uow.BeginTransaction();
         try
         {
@@ -357,6 +406,7 @@ public sealed class ReturnExchangeService
                 Customer? customer = _customerRepo.GetById(returnDoc.CustomerId.Value, _uow);
                 if (customer is not null)
                 {
+                    CustomerTier tierBeforeEarn = customer.MemberTier;
                     int earnedBack = customer.EarnPoints(returnDoc.TotalRefundAmount, effectiveCancelTime);
                     if (earnedBack > 0)
                     {
@@ -366,6 +416,8 @@ public sealed class ReturnExchangeService
                             customer.MemberTier,
                             effectiveCancelTime,
                             _uow);
+                        previousTier = tierBeforeEarn;
+                        updatedCustomer = customer;
                     }
                 }
             }
@@ -383,7 +435,20 @@ public sealed class ReturnExchangeService
             ReturnDocumentCode: returnDoc.ReturnDocumentCode,
             OriginalInvoiceId: returnDoc.OriginalInvoiceId,
             TotalRefundAmount: returnDoc.TotalRefundAmount,
-            CancelledAt: effectiveCancelTime));
+            CancelledAt: effectiveCancelTime,
+            WasCompleted: wasCompleted));
+
+        if (updatedCustomer is not null && previousTier.HasValue && previousTier.Value != updatedCustomer.MemberTier)
+        {
+            _eventBus.Publish(new CustomerTierChangedEvent(
+                CustomerId: updatedCustomer.Id,
+                CustomerCode: updatedCustomer.CustomerCode,
+                FullName: updatedCustomer.FullName,
+                PreviousTier: previousTier.Value,
+                NewTier: updatedCustomer.MemberTier,
+                CurrentPoints: updatedCustomer.LoyaltyPoints,
+                ChangedAt: effectiveCancelTime));
+        }
 
         return returnDoc;
     }

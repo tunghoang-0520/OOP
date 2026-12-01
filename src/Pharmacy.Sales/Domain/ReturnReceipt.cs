@@ -118,7 +118,8 @@ public sealed class ReturnReceipt : BaseDocument
 
         if (_items.Any(x => x.BatchId == item.BatchId))
         {
-            return;
+            throw new BusinessRuleException(
+                $"Lô thuốc #{item.BatchId} bị trùng lặp khi nạp phiếu đổi trả {ReturnDocumentCode}.");
         }
 
         _items.Add(item);

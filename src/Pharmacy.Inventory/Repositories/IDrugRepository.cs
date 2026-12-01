@@ -18,7 +18,6 @@ public interface IDrugRepository
     IReadOnlyList<DrugSummaryDto> Search(
         string? keyword = null,
         int? drugGroupId = null,
-        bool? isPrescriptionOnly = null,
         bool onlyBelowMinimum = false,
         bool includeInactive = false,
         DateTime? asOfDate = null,

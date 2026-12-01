@@ -9,4 +9,5 @@ public sealed record InvoiceCancelledEvent(
     int? CustomerId,
     decimal TotalAmount,
     DateTime CancelledAt,
-    string Reason);
+    string Reason,
+    bool WasCompleted = true);

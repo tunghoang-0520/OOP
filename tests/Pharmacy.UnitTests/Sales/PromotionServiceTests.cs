@@ -187,7 +187,6 @@ public sealed class PromotionServiceTests
         var inventoryServiceMock = new Mock<IInventoryService>(MockBehavior.Strict);
         var inventoryQueryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
         var invoiceRepoMock = new Mock<IInvoiceRepository>(MockBehavior.Strict);
-        var prescriptionRepoMock = new Mock<IPrescriptionRepository>(MockBehavior.Strict);
         var customerRepoMock = new Mock<ICustomerRepository>(MockBehavior.Strict);
         var uowMock = new Mock<IUnitOfWork>(MockBehavior.Strict);
         var eventBusMock = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
@@ -196,7 +195,6 @@ public sealed class PromotionServiceTests
             inventoryServiceMock.Object,
             inventoryQueryMock.Object,
             invoiceRepoMock.Object,
-            prescriptionRepoMock.Object,
             customerRepoMock.Object,
             resolver,
             uowMock.Object,

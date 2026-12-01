@@ -11,6 +11,5 @@ public interface IInventoryQueryService
 
     IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(
         string? keyword = null,
-        int? drugGroupId = null,
-        bool? isPrescriptionOnly = null);
+        int? drugGroupId = null);
 }

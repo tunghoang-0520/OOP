@@ -50,7 +50,6 @@ public sealed class ReportsController : ControllerBase
     private readonly ProcurementService _procurementService;
     private readonly StockDisposalService _disposalService;
     private readonly SupplierDebtPaymentService _debtPaymentService;
-    private readonly PrescriptionService _prescriptionService;
     private readonly SalesService _salesService;
     private readonly ReturnExchangeService _returnService;
 
@@ -65,7 +64,6 @@ public sealed class ReportsController : ControllerBase
         ProcurementService procurementService,
         StockDisposalService disposalService,
         SupplierDebtPaymentService debtPaymentService,
-        PrescriptionService prescriptionService,
         SalesService salesService,
         ReturnExchangeService returnService)
     {
@@ -79,7 +77,6 @@ public sealed class ReportsController : ControllerBase
         _procurementService = procurementService;
         _disposalService = disposalService;
         _debtPaymentService = debtPaymentService;
-        _prescriptionService = prescriptionService;
         _salesService = salesService;
         _returnService = returnService;
     }
@@ -123,12 +120,11 @@ public sealed class ReportsController : ControllerBase
     public ActionResult<IReadOnlyList<RevenueReportRow>> GetBc03(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
-        [FromQuery] int? staffUserId = null,
-        [FromQuery] bool? isPrescriptionOnly = null)
+        [FromQuery] int? staffUserId = null)
     {
         DateTime to = (toDate ?? DateTime.Today).Date;
         DateTime from = (fromDate ?? new DateTime(to.Year, to.Month, 1).AddMonths(-2)).Date;
-        return Ok(_consolidatedReportService.GetRevenueReport(from, to, staffUserId, isPrescriptionOnly));
+        return Ok(_consolidatedReportService.GetRevenueReport(from, to, staffUserId));
     }
 
     [HttpGet("bc04")]
@@ -167,7 +163,6 @@ public sealed class ReportsController : ControllerBase
         documents.AddRange(_procurementService.GetImports(from, to));
         documents.AddRange(_disposalService.GetDisposals(from, to));
         documents.AddRange(_debtPaymentService.GetPayments(from, to));
-        documents.AddRange(_prescriptionService.Search(from, to));
         documents.AddRange(_salesService.SearchInvoices(from, to));
         documents.AddRange(_returnService.Search(from, to));
 
@@ -207,7 +202,6 @@ public sealed class ReportsController : ControllerBase
         [FromQuery] int? warningDays = null,
         [FromQuery] int? supplierId = null,
         [FromQuery] int? staffUserId = null,
-        [FromQuery] bool? isPrescriptionOnly = null,
         [FromQuery] CustomerTier? tier = null,
         [FromQuery] string? keyword = null,
         [FromQuery] int? drugId = null,
@@ -299,7 +293,7 @@ public sealed class ReportsController : ControllerBase
             }
             case "bc03":
             {
-                IReadOnlyList<RevenueReportRow> rows = _consolidatedReportService.GetRevenueReport(from, to, staffUserId, isPrescriptionOnly);
+                IReadOnlyList<RevenueReportRow> rows = _consolidatedReportService.GetRevenueReport(from, to, staffUserId);
                 exportRequest = _consolidatedReportService.BuildBc03ExportRequest(from, to, rows);
                 prefix = "BC03_DoanhThu";
                 break;
@@ -308,7 +302,7 @@ public sealed class ReportsController : ControllerBase
             {
                 IReadOnlyList<CustomerPrescriptionReportRow> rows = _consolidatedReportService.GetCustomerPrescriptionReport(from, to, tier, keyword);
                 exportRequest = _consolidatedReportService.BuildBc04ExportRequest(from, to, rows);
-                prefix = "BC04_KhachHang_DonRx";
+                prefix = "BC04_KhachHang";
                 break;
             }
             case "bc05":

@@ -8,6 +8,7 @@ import { formatDate, formatNumber, formatVnd, toIsoDateInput, translateBatchStat
 import { KpiCard } from '../../components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
 
@@ -72,7 +73,7 @@ export function DrugBatchManagementPage() {
     if (q !== null) setKeyword(q);
   }, [searchParams]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['batches', referenceDate, keyword, statusFilter, onlyInStock, onlyNearOrExpired],
     queryFn: () => {
       const params = new URLSearchParams();
@@ -84,6 +85,12 @@ export function DrugBatchManagementPage() {
       return apiGet<BatchManagementResultDto>(`/api/batches?${params.toString()}`);
     },
   });
+
+  const queryError = isError
+    ? error instanceof ApiError
+      ? error.message
+      : 'Không thể tải danh sách lô thuốc. Vui lòng thử lại sau.'
+    : null;
 
   const markExpiredMutation = useMutation({
     mutationFn: () => apiPost<{ markedCount: number }>('/api/batches/mark-expired', { referenceDate }),
@@ -195,40 +202,42 @@ export function DrugBatchManagementPage() {
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="Tổng số lô"
-          valueText={formatNumber(data?.totalBatches)}
-          unitText="lô"
-          badgeText={`${formatNumber(data?.activeBatches)} Active`}
-          tone="primary"
-          icon={<Boxes className="w-4 h-4" />}
-        />
-        <KpiCard
-          title="Tổng ĐVT tồn"
-          valueText={formatNumber(data?.totalUnitsInStock)}
-          unitText="ĐVT"
-          badgeText="Theo sổ lô FEFO"
-          tone="success"
-          icon={<CheckCircle2 className="w-4 h-4" />}
-        />
-        <KpiCard
-          title="Cận date / Hết hạn"
-          valueText={formatNumber((data?.nearExpiryBatchCount ?? 0) + (data?.expiredBatchCount ?? 0))}
-          unitText="lô"
-          badgeText={`${data?.expiredBatchCount ?? 0} hết hạn`}
-          tone={(data?.expiredBatchCount ?? 0) > 0 ? 'danger' : 'warning'}
-          icon={<Calendar className="w-4 h-4" />}
-        />
-        <KpiCard
-          title="Tổng giá trị tồn vốn"
-          valueText={formatNumber(data?.totalStockCostValue)}
-          unitText="đ"
-          badgeText="Historical Cost"
-          tone="primaryDark"
-          icon={<Wallet className="w-4 h-4" />}
-        />
-      </div>
+      {!isError && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard
+            title="Tổng số lô"
+            valueText={formatNumber(data?.totalBatches)}
+            unitText="lô"
+            badgeText={`${formatNumber(data?.activeBatches)} Active`}
+            tone="primary"
+            icon={<Boxes className="w-4 h-4" />}
+          />
+          <KpiCard
+            title="Tổng ĐVT tồn"
+            valueText={formatNumber(data?.totalUnitsInStock)}
+            unitText="ĐVT"
+            badgeText="Theo sổ lô FEFO"
+            tone="success"
+            icon={<CheckCircle2 className="w-4 h-4" />}
+          />
+          <KpiCard
+            title="Cận date / Hết hạn"
+            valueText={formatNumber((data?.nearExpiryBatchCount ?? 0) + (data?.expiredBatchCount ?? 0))}
+            unitText="lô"
+            badgeText={`${data?.expiredBatchCount ?? 0} hết hạn`}
+            tone={(data?.expiredBatchCount ?? 0) > 0 ? 'danger' : 'warning'}
+            icon={<Calendar className="w-4 h-4" />}
+          />
+          <KpiCard
+            title="Tổng giá trị tồn vốn"
+            valueText={formatNumber(data?.totalStockCostValue)}
+            unitText="đ"
+            badgeText="Historical Cost"
+            tone="primaryDark"
+            icon={<Wallet className="w-4 h-4" />}
+          />
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
@@ -273,18 +282,22 @@ export function DrugBatchManagementPage() {
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={data?.items ?? []}
-        rowKey={(i) => i.row.batchId}
-        loading={isLoading}
-        rowClassName={(i) =>
-          cn(
-            i.isExpired && i.row.status !== 'Disposed' && 'bg-rose-50/45',
-            !i.isExpired && i.isNearExpiry && 'bg-amber-50/45'
-          )
-        }
-      />
+      {isError ? (
+        <FormErrorBanner message={queryError} />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={data?.items ?? []}
+          rowKey={(i) => i.row.batchId}
+          loading={isLoading}
+          rowClassName={(i) =>
+            cn(
+              i.isExpired && i.row.status !== 'Disposed' && 'bg-rose-50/45',
+              !i.isExpired && i.isNearExpiry && 'bg-amber-50/45'
+            )
+          }
+        />
+      )}
     </div>
   );
 }

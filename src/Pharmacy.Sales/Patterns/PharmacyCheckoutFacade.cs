@@ -15,13 +15,12 @@ namespace Pharmacy.Sales.Patterns;
 public sealed record SaleItemRequest(int DrugId, int Quantity);
 
 /// <summary>
-/// Yêu cầu thanh toán hóa đơn bán lẻ OTC/Rx đi qua GoF Facade.
+/// Yêu cầu thanh toán hóa đơn bán lẻ đi qua GoF Facade.
 /// </summary>
 public sealed record CompleteSaleRequest(
     string InvoiceCode,
     IReadOnlyList<SaleItemRequest> Items,
     int? CustomerId = null,
-    int? PrescriptionId = null,
     string? DiscountStrategyCode = null,
     PaymentMethod PaymentMethod = PaymentMethod.Cash,
     string? Notes = null,
@@ -46,28 +45,27 @@ public sealed class PharmacyCheckoutFacade
     private readonly IInventoryService _inventoryService;
     private readonly IInventoryQueryService _inventoryQueryService;
     private readonly IInvoiceRepository _invoiceRepo;
-    private readonly IPrescriptionRepository _prescriptionRepo;
     private readonly ICustomerRepository _customerRepo;
     private readonly DiscountStrategyResolver _discountStrategyResolver;
     private readonly IUnitOfWork _uow;
     private readonly IPharmacyEventBus _eventBus;
     private readonly ICurrentUserContext _userContext;
+    private readonly IReturnReceiptRepository? _returnReceiptRepo;
 
     public PharmacyCheckoutFacade(
         IInventoryService inventoryService,
         IInventoryQueryService inventoryQueryService,
         IInvoiceRepository invoiceRepo,
-        IPrescriptionRepository prescriptionRepo,
         ICustomerRepository customerRepo,
         DiscountStrategyResolver discountStrategyResolver,
         IUnitOfWork uow,
         IPharmacyEventBus eventBus,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        IReturnReceiptRepository? returnReceiptRepo = null)
     {
         ArgumentNullException.ThrowIfNull(inventoryService);
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
         ArgumentNullException.ThrowIfNull(invoiceRepo);
-        ArgumentNullException.ThrowIfNull(prescriptionRepo);
         ArgumentNullException.ThrowIfNull(customerRepo);
         ArgumentNullException.ThrowIfNull(discountStrategyResolver);
         ArgumentNullException.ThrowIfNull(uow);
@@ -77,19 +75,18 @@ public sealed class PharmacyCheckoutFacade
         _inventoryService = inventoryService;
         _inventoryQueryService = inventoryQueryService;
         _invoiceRepo = invoiceRepo;
-        _prescriptionRepo = prescriptionRepo;
         _customerRepo = customerRepo;
         _discountStrategyResolver = discountStrategyResolver;
         _uow = uow;
         _eventBus = eventBus;
         _userContext = userContext;
+        _returnReceiptRepo = returnReceiptRepo;
     }
 
     /// <summary>
-    /// UC07: Bán thuốc OTC/Rx xuyên phân hệ TV2 → TV1:
-    /// RBAC (Admin/Pharmacist) → BR07 (dị ứng) → BR06 (đơn Rx ≤ 5 ngày, ≤ SL kê) →
-    /// BeginTransaction → AllocateAndDeductFefo (TV1) → Snapshot giá &amp; Strategy (BR08) →
-    /// Insert Invoice + Fulfill Prescription + EarnPoints Customer (BR10) → Commit → Publish Events.
+    /// UC07: Bán thuốc xuyên phân hệ TV2 → TV1:
+    /// RBAC (Admin/Pharmacist) → BeginTransaction → AllocateAndDeductFefo (TV1) →
+    /// Snapshot giá &amp; Strategy (BR08) → Insert Invoice + EarnPoints Customer (BR10) → Commit → Publish Events.
     /// Bất kỳ lỗi nào ở giữa đều Rollback sạch cả tồn kho DrugBatch bên TV1 và rethrow.
     /// </summary>
     public CompleteSaleResult CompleteSale(CompleteSaleRequest request)
@@ -145,21 +142,8 @@ public sealed class PharmacyCheckoutFacade
                 $"Chương trình khuyến mãi '{catalogPromotion.Promotion.PromotionCode}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
         }
 
-        Customer? customer = null;
-        if (request.CustomerId.HasValue)
-        {
-            customer = _customerRepo.GetById(request.CustomerId.Value)
-                ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{request.CustomerId.Value}.");
-
-            if (!customer.IsActive)
-            {
-                throw new BusinessRuleException($"Khách hàng '{customer.FullName}' đang ở trạng thái ngừng hoạt động.");
-            }
-        }
-
-        // Tra cứu thuốc qua IInventoryQueryService (ISP — chỉ đọc TV1), kiểm BR07 dị ứng & lọc thuốc Rx
+        // Tra cứu thuốc qua IInventoryQueryService (ISP — chỉ đọc TV1)
         var drugMap = new Dictionary<int, DrugSummaryDto>();
-        var rxQuantitiesByDrug = new Dictionary<int, int>();
         foreach (int drugId in orderedDrugIds)
         {
             DrugSummaryDto drug = _inventoryQueryService.GetDrugInfo(drugId)
@@ -170,64 +154,38 @@ public sealed class PharmacyCheckoutFacade
                 throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh, không thể xuất bán.");
             }
 
-            // BR07: Chặn bán nếu khách hàng dị ứng với hoạt chất của thuốc
-            customer?.EnsureNoAllergyConflict(drug.ActiveIngredient);
-
             drugMap[drugId] = drug;
-            if (drug.IsPrescriptionOnly)
-            {
-                rxQuantitiesByDrug[drugId] = mergedItems[drugId];
-            }
         }
 
-        // BR06: Kiểm tra bắt buộc đơn thuốc Rx hợp lệ (Pending, ≤ 5 ngày, SL bán ≤ SL kê)
-        Prescription? prescription = null;
-        if (rxQuantitiesByDrug.Count > 0)
-        {
-            if (!request.PrescriptionId.HasValue)
-            {
-                throw new BusinessRuleException(
-                    "Hóa đơn chứa thuốc kê đơn (Rx), bắt buộc phải gắn đơn thuốc bác sĩ hợp lệ (BR06).");
-            }
-
-            prescription = _prescriptionRepo.GetById(request.PrescriptionId.Value)
-                ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc Rx #{request.PrescriptionId.Value} (BR06).");
-
-            if (customer is not null && prescription.CustomerId != customer.Id)
-            {
-                throw new BusinessRuleException(
-                    $"Đơn thuốc {prescription.PrescriptionCode} thuộc khách hàng #{prescription.CustomerId}, không khớp khách hàng đang mua #{customer.Id} (BR06).");
-            }
-
-            prescription.ValidateMatchesSaleItems(rxQuantitiesByDrug, saleDate);
-        }
-        else if (request.PrescriptionId.HasValue)
-        {
-            prescription = _prescriptionRepo.GetById(request.PrescriptionId.Value)
-                ?? throw new BusinessRuleException($"Không tìm thấy đơn thuốc #{request.PrescriptionId.Value}.");
-
-            if (customer is not null && prescription.CustomerId != customer.Id)
-            {
-                throw new BusinessRuleException(
-                    $"Đơn thuốc {prescription.PrescriptionCode} không thuộc khách hàng #{customer.Id}.");
-            }
-
-            prescription.EnsureValidForDispensing(saleDate);
-        }
-
-        CustomerTier? previousTier = customer?.MemberTier;
+        Customer? customer = null;
+        CustomerTier? previousTier = null;
         int pointsEarned = 0;
         Invoice invoice;
 
         _uow.BeginTransaction();
         try
         {
+            // Đọc Customer bên trong ACID transaction (_uow) để tránh Lost Update điểm/hạng
+            if (request.CustomerId.HasValue)
+            {
+                customer = LoadCustomerWithinTransaction(request.CustomerId.Value)
+                    ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{request.CustomerId.Value}.");
+
+                if (!customer.IsActive)
+                {
+                    throw new BusinessRuleException($"Khách hàng '{customer.FullName}' đang ở trạng thái ngừng hoạt động.");
+                }
+
+                previousTier = customer.MemberTier;
+            }
+
+            // Cảnh báo tương tác thuốc / trùng hoạt chất được hiển thị qua ClinicalSafetyAdvisor trên POS (không chặn bán).
+
             invoice = new Invoice(
                 invoiceCode: request.InvoiceCode,
                 documentDate: saleDate,
                 createdByUserId: actorUserId,
                 customerId: customer?.Id,
-                prescriptionId: prescription?.Id,
                 paymentMethod: request.PaymentMethod,
                 notes: request.Notes,
                 createdAt: saleDate);
@@ -272,18 +230,6 @@ public sealed class PharmacyCheckoutFacade
             // Lưu Hóa đơn + Chi tiết trong cùng Transaction
             _invoiceRepo.Insert(invoice, _uow);
 
-            // Đánh dấu Đơn thuốc Rx đã cấp phát
-            if (prescription is not null)
-            {
-                prescription.MarkFulfilled(saleDate, saleDate);
-                _prescriptionRepo.UpdateStatus(
-                    prescription.Id,
-                    prescription.PrescriptionStatus,
-                    prescription.Notes,
-                    saleDate,
-                    _uow);
-            }
-
             // Cập nhật điểm & hạng khách hàng trong cùng Transaction
             if (customer is not null && pointsEarned > 0)
             {
@@ -310,16 +256,6 @@ public sealed class PharmacyCheckoutFacade
             CustomerId: invoice.CustomerId,
             TotalAmount: invoice.TotalAmount,
             CompletedAt: saleDate));
-
-        if (prescription is not null)
-        {
-            _eventBus.Publish(new PrescriptionFulfilledEvent(
-                PrescriptionId: prescription.Id,
-                PrescriptionCode: prescription.PrescriptionCode,
-                InvoiceId: invoice.Id,
-                CustomerId: prescription.CustomerId,
-                FulfilledAt: saleDate));
-        }
 
         if (customer is not null && previousTier.HasValue && customer.MemberTier != previousTier.Value)
         {
@@ -370,6 +306,16 @@ public sealed class PharmacyCheckoutFacade
         // BR09 State Guard: cấm hủy lần 2, kiểm tra Admin & thời hạn 24 giờ
         invoice.Cancel(_userContext.Role!.Value, actorUserId, effectiveCancelTime, reason);
 
+        if (_returnReceiptRepo is not null)
+        {
+            IReadOnlyList<ReturnReceipt> existingReturns = _returnReceiptRepo.GetByOriginalInvoiceId(invoiceId);
+            if (existingReturns.Any(r => r.Status == DocumentStatus.Completed || r.Status == DocumentStatus.Draft))
+            {
+                throw new BusinessRuleException(
+                    "Không thể hủy hóa đơn đã phát sinh phiếu đổi trả hàng (BR09/BR15).");
+            }
+        }
+
         IReadOnlyList<BatchRestoreRequest> restoreRequests = wasCompleted
             ? invoice.Items
                 .Select(line => new BatchRestoreRequest(line.BatchId, line.Quantity))
@@ -379,11 +325,6 @@ public sealed class PharmacyCheckoutFacade
 
         Customer? customer = null;
         CustomerTier? previousTier = null;
-        if (wasCompleted && invoice.CustomerId.HasValue && invoice.EarnedPoints > 0)
-        {
-            customer = _customerRepo.GetById(invoice.CustomerId.Value);
-            previousTier = customer?.MemberTier;
-        }
 
         _uow.BeginTransaction();
         try
@@ -395,17 +336,22 @@ public sealed class PharmacyCheckoutFacade
                 _inventoryService.RestoreBatchStock(restoreRequests, _uow);
             }
 
-            if (customer is not null && invoice.EarnedPoints > 0)
+            if (wasCompleted && invoice.CustomerId.HasValue && invoice.EarnedPoints > 0)
             {
-                int deducted = customer.DeductPoints(invoice.EarnedPoints, effectiveCancelTime);
-                if (deducted > 0)
+                customer = LoadCustomerWithinTransaction(invoice.CustomerId.Value);
+                if (customer is not null)
                 {
-                    _customerRepo.UpdateLoyalty(
-                        customer.Id,
-                        customer.LoyaltyPoints,
-                        customer.MemberTier,
-                        effectiveCancelTime,
-                        _uow);
+                    previousTier = customer.MemberTier;
+                    int deducted = customer.DeductPoints(invoice.EarnedPoints, effectiveCancelTime);
+                    if (deducted > 0)
+                    {
+                        _customerRepo.UpdateLoyalty(
+                            customer.Id,
+                            customer.LoyaltyPoints,
+                            customer.MemberTier,
+                            effectiveCancelTime,
+                            _uow);
+                    }
                 }
             }
 
@@ -423,7 +369,8 @@ public sealed class PharmacyCheckoutFacade
             CustomerId: invoice.CustomerId,
             TotalAmount: invoice.TotalAmount,
             CancelledAt: effectiveCancelTime,
-            Reason: invoice.CancelReason ?? reason.Trim()));
+            Reason: invoice.CancelReason ?? reason.Trim(),
+            WasCompleted: wasCompleted));
 
         if (customer is not null && previousTier.HasValue && customer.MemberTier != previousTier.Value)
         {
@@ -438,5 +385,11 @@ public sealed class PharmacyCheckoutFacade
         }
 
         return invoice;
+    }
+
+    private Customer? LoadCustomerWithinTransaction(int customerId)
+    {
+        return _customerRepo.GetById(customerId, _uow)
+            ?? _customerRepo.GetById(customerId);
     }
 }

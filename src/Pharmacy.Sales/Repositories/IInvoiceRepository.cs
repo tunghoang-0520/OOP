@@ -18,7 +18,6 @@ public interface IInvoiceRepository
         int? customerId = null,
         int? createdByUserId = null,
         DocumentStatus? status = null,
-        bool? isPrescriptionSale = null,
         string? keyword = null,
         IUnitOfWork? uow = null);
 

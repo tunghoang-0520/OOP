@@ -9,17 +9,16 @@ namespace Pharmacy.Sales.Repositories;
 public interface IConsolidatedReportRepository
 {
     /// <summary>
-    /// BC03: Doanh thu theo khoảng ngày, nhân viên và phân loại OTC vs Rx (chỉ tính HĐ Completed, loại trừ Cancelled/Draft).
+    /// BC03: Doanh thu theo khoảng ngày và nhân viên (chỉ tính HĐ Completed, loại trừ Cancelled/Draft).
     /// </summary>
     IReadOnlyList<RevenueReportRow> GetRevenueReport(
         DateTime fromDate,
         DateTime toDate,
         int? createdByUserId = null,
-        bool? isPrescriptionOnly = null,
         IUnitOfWork? uow = null);
 
     /// <summary>
-    /// BC04: Thống kê Khách hàng &amp; tiêu thụ Đơn thuốc bác sĩ (Rx).
+    /// BC04: Thống kê Khách hàng &amp; lịch sử mua hàng.
     /// </summary>
     IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
         DateTime? fromDate = null,

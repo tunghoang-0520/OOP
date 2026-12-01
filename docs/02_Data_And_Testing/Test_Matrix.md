@@ -1,7 +1,7 @@
 # MA TRẬN CA KIỂM THỬ CHUNG (TEST MATRIX — TIÊU CHÍ 5.1, 5.2, 5.3)
 
 > **Chuẩn áp dụng**: AAA (`Arrange – Act – Assert`), F.I.R.S.T., EP (Phân hoạch tương đương), BVA (Phân tích giá trị biên), State Transition Guard, Exception Mapping, Mock/Stub tách DB.  
-> **Trạng thái hiện tại (hoàn thiện 18/18 chức năng `BFD.pdf`)**: **69/69 tests PASS (100%)** (**49** Unit Tests phủ trọn `UT01–UT36` khi tắt SQL Server + **15** Integration Tests `IT01–IT15` trên SQL Server thực + **5** WebApi Integration Tests `WT01–WT05` qua `WebApplicationFactory<Program>`).  
+> **Trạng thái hiện tại (hoàn thiện 18/18 chức năng `BFD.pdf`)**: **79/79 tests PASS (100%)** (**51** Unit Tests phủ trọn `UT01–UT36` + Observer/EventBus khi tắt SQL Server + **15** Integration Tests `IT01–IT15` trên SQL Server thực + **13** WebApi Integration Tests `WT01–WT13` qua `WebApplicationFactory<Program>`).  
 > **Tài liệu liên quan**: [Seed_Data_Expected_Reports.md](Seed_Data_Expected_Reports.md) · [Mutation_Check_Log.md](Mutation_Check_Log.md).
 
 ---
@@ -80,12 +80,20 @@
 
 ---
 
-## 4. CA KIỂM THỬ WEB API INTEGRATION (`WT01–WT05` — `Pharmacy.WebApi.Tests` — **5/5 PASS**)
+## 4. CA KIỂM THỬ WEB API INTEGRATION (`WT01–WT13` — `Pharmacy.WebApi.Tests` — **13/13 PASS**)
 
-| TC ID | Yêu cầu / Endpoint | Phương thức kiểm thử (`WebApiEndpointsIntegrationTests`) | Kỹ thuật / Miền kiểm thử | Kỳ vọng Assert | Trạng thái |
+| TC ID | Yêu cầu / Endpoint | Phương thức kiểm thử (`Pharmacy.WebApi.Tests`) | Kỹ thuật / Miền kiểm thử | Kỳ vọng Assert | Trạng thái |
 | :---: | :--- | :--- | :--- | :--- | :---: |
 | **`WT01`** | `1.3` Cookie Auth PBKDF2 & Chặn tài khoản khóa | `Login_LockedAccount_Returns422_And_AdminLogin_SetsSession` | `POST /api/auth/login`, `GET /api/auth/me` với `nv_nghi` (`IsActive = 0`) & `admin` | `nv_nghi` → `422 UnprocessableEntity`; `admin` → `200 OK` + cookie phiên làm việc; `/api/auth/me` chứa `"Admin"` | **DONE (PASS)** |
 | **`WT02`** | `1.2` RBAC `RoleGuard` tầng HTTP API | `Rbac_RoleGuard_BlocksUnauthorizedApiCalls_With403` | Cookie `kho01` gọi `/api/users`, `/api/reports/audit-documents`; Cookie `banhang01` gọi `/api/reports/bc01` | Tất cả endpoint trái thẩm quyền trả về **`403 Forbidden`** | **DONE (PASS)** |
 | **`WT03`** | `5.x` 2 điểm mở rộng Live OCP qua API | `LiveOcpEndpoints_ReturnRegisteredFactoriesAndStrategies` | `GET /api/reports/export-formats`, `GET /api/sales/discount-strategies` | Trả đủ Factory (`EXCEL`, `PDF`) và 4 Strategy (`NONE`, `MEMBER_TIER`, `BULK_ORDER`, `NEAR_EXPIRY_10`) đã đăng ký tại `PharmacyComposition.cs` | **DONE (PASS)** |
 | **`WT04`** | `5.1` Cross-Module LSP trên Web API | `CrossModuleLsp_AuditDocuments_ReturnsSixDocumentTypesForAdmin` | `GET /api/reports/audit-documents` (Cookie `admin`) | `200 OK` và `totalDocumentCount > 0` tổng hợp đa hình 6 loại `BaseDocument` | **DONE (PASS)** |
 | **`WT05`** | `5.1–5.3` Báo cáo `BC05` & Xuất stream `.xlsx`/`.pdf` | `ReportsAndExports_Bc05AndExcelPdfStreams_AreValid` | `GET /api/reports/bc05`, `/api/reports/export/bc01?format=EXCEL|PDF` | `200 OK`; stream Excel có magic bytes `PK`; stream PDF có header `%PDF-` | **DONE (PASS)** |
+| **`WT06`** | `BR07+`, `BR11` · `POST /api/sales/clinical-safety` | `SalesWebApiEndpointsTests.ClinicalSafety_CrossAllergyAndDuplicateParacetamol_ReturnsCriticalWarningsWithFullContract` | Cookie `banhang01`, giỏ `{ drugIds: [1, 2, 4], customerId: 3 }` (`KH003` dị ứng `Penicillin`) | `200 OK`; `hasCritical = true`, `hasWarnings = true`, `warnings.Length >= 2` đủ hợp đồng trường; có cảnh báo `Critical` dị ứng chéo `Penicillin ↔ Amoxicillin` và trùng `Paracetamol` | **DONE (PASS)** |
+| **`WT07`** | `4.6` Strategy & `BR12` · `POST /api/sales/preview-discount` | `SalesWebApiEndpointsTests.PreviewDiscount_MemberTierBulkOrderAndNearExpiry_ReturnsExactAmountsAndEstimatedPoints` | Cookie `banhang01`, kiểm thử `MEMBER_TIER` (`333_350m`, `KH002`), `BULK_ORDER` (`1_000_000m`, `KH002`), `NEAR_EXPIRY_10` (`1_500_000m`, vãng lai) | `200 OK`; trả đúng `discountAmount` / `totalAmount` / `estimatedPoints`: (`10_001m`/`323_349m`/`32`), (`50_000m`/`950_000m`/`95`), (`150_000m`/`1_350_000m`/`0`) | **DONE (PASS)** |
+| **`WT08`** | `1.2` RBAC bán hàng / KM / đổi trả / dự báo | `SalesWebApiEndpointsTests.Rbac_SalesEndpoints_BlockUnauthorizedRolesWith403` | `banhang01` gọi `POST /api/promotions`, `GET /api/reports/forecast`; `kho01` gọi `POST /api/sales/invoices`, `POST /api/returns` | Tất cả endpoint trái thẩm quyền trả về **`403 Forbidden`** | **DONE (PASS)** |
+| **`WT09`** | `5.1–5.4` Xuất `.xlsx`/`.pdf` (`BC03`, `BC05`, `forecast`, `clearance`) | `SalesWebApiEndpointsTests.SalesAndForecastExports_Bc03Bc05ForecastAndClearance_ReturnValidExcelAndPdfStreams` | Cookie `admin` gọi `GET /api/reports/export/{bc03,bc05,forecast,clearance}?format=EXCEL|PDF` | `200 OK`; mọi stream `> 100` bytes; Excel có magic bytes `PK`; PDF có header `%PDF-` | **DONE (PASS)** |
+| **`WT10`** | `1.1` Bảo mật DTO người dùng · `GET /api/users` | `GetUsers_AsAdmin_DoesNotExposePasswordHash` | Cookie `admin` gọi `GET /api/users` | `200 OK`; payload JSON trả về không làm lộ `passwordHash` | **DONE (PASS)** |
+| **`WT11`** | `4.x` Lọc mặc định KH hoạt động · `GET /api/customers` | `GetCustomers_DefaultQuery_ReturnsActiveCustomers` | Truy vấn mặc định `GET /api/customers` (`includeInactive = false`) | `200 OK`; chỉ trả về các khách hàng đang hoạt động (`IsActive = true`) | **DONE (PASS)** |
+| **`WT12`** | `3.1`, `3.3` Validation DTO · `POST /api/imports`, `POST /api/disposals` | `CreateImportAndDisposal_WithNullItems_Returns400Not500` | Gửi payload có `items = null` tới `POST /api/imports` và `POST /api/disposals` | Trả về **`400 BadRequest`** (không phát sinh lỗi `500`) | **DONE (PASS)** |
+| **`WT13`** | `1.2` RBAC Metrics · `GET /api/events/metrics` | `EventsMetrics_AsWarehouseManager_Returns403` | Cookie `kho01` (`WarehouseManager`) gọi `GET /api/events/metrics` | Trả về **`403 Forbidden`** | **DONE (PASS)** |

@@ -127,6 +127,17 @@ public sealed class StockDisposalService
                 "Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Draft.");
         }
 
+        DisposalReceipt existing = _disposalReceiptRepo.GetById(disposalReceipt.Id)
+            ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{disposalReceipt.Id}.");
+
+        if (existing.Status != DocumentStatus.Draft)
+        {
+            throw new InvalidStateTransitionException(
+                existing.Status.ToString(),
+                DocumentStatus.Draft.ToString(),
+                $"Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Draft (trạng thái hiện tại: {existing.Status}).");
+        }
+
         disposalReceipt.ValidateBusinessInvariants();
         ValidateDraftLines(disposalReceipt);
         _disposalReceiptRepo.Update(disposalReceipt);

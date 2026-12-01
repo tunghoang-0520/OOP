@@ -12,6 +12,5 @@ public sealed record DrugSummaryDto(
     string Unit,
     decimal ListPrice,
     int MinimumStockLevel,
-    bool IsPrescriptionOnly,
     int TotalAvailableStock,
     bool IsActive);

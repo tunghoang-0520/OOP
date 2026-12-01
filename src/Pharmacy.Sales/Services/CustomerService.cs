@@ -7,7 +7,7 @@ using Pharmacy.Shared.Security;
 namespace Pharmacy.Sales.Services;
 
 /// <summary>
-/// Dịch vụ quản lý Khách hàng, tiền sử dị ứng (BR07) và hạng điểm tích lũy (BR10).
+/// Dịch vụ quản lý Khách hàng và hạng điểm tích lũy (BR10).
 /// Kiểm soát RBAC tại tầng Service: WarehouseManager chỉ được xem; Admin/Pharmacist được tạo và cập nhật.
 /// </summary>
 public sealed class CustomerService
@@ -51,8 +51,7 @@ public sealed class CustomerService
         string? phoneNumber = null,
         string? email = null,
         string? address = null,
-        DateTime? dateOfBirth = null,
-        string? allergyHistory = null)
+        DateTime? dateOfBirth = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -68,7 +67,6 @@ public sealed class CustomerService
             email: email,
             address: address,
             dateOfBirth: dateOfBirth,
-            allergyHistory: allergyHistory,
             loyaltyPoints: 0,
             isActive: true,
             createdAt: DateTime.Now);
@@ -83,8 +81,7 @@ public sealed class CustomerService
         string? phoneNumber = null,
         string? email = null,
         string? address = null,
-        DateTime? dateOfBirth = null,
-        string? allergyHistory = null)
+        DateTime? dateOfBirth = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -93,7 +90,7 @@ public sealed class CustomerService
 
         DateTime now = DateTime.Now;
         customer.UpdateContactInfo(fullName, phoneNumber, email, address, now);
-        customer.UpdateMedicalProfile(dateOfBirth, allergyHistory, now);
+        customer.UpdateMedicalProfile(dateOfBirth, now);
 
         _customerRepo.Update(customer);
         return customer;

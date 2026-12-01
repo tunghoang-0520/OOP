@@ -44,8 +44,14 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface flex items-center justify-center p-4">
-      <div className="w-full max-w-[920px] bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical-lg overflow-hidden grid grid-cols-1 md:grid-cols-12">
+    <div
+      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
+      style={{
+        background:
+          'radial-gradient(circle at 12% 18%, rgba(0, 104, 95, 0.12) 0%, transparent 45%), radial-gradient(circle at 88% 82%, rgba(109, 245, 225, 0.22) 0%, transparent 45%), #f8f9ff',
+      }}
+    >
+      <div className="w-full max-w-[940px] bg-surface-lowest rounded-3xl border border-border-hairline/90 shadow-clinical-lg overflow-hidden grid grid-cols-1 md:grid-cols-12 animate-fade-slide-in">
         {/* Left Hero Brand Panel */}
         <div
           className="md:col-span-5 p-7 text-white flex flex-col justify-between relative overflow-hidden"
@@ -82,8 +88,8 @@ export function LoginPage() {
               />
               <FeatureBadge
                 icon={<Pill className="w-4 h-4 text-secondary-fixed" />}
-                title="Cảnh báo Dị ứng & Đơn Rx"
-                subtitle="Đối chiếu dị ứng chéo nhóm dược lý"
+                title="An toàn lâm sàng"
+                subtitle="Kiểm tra trùng hoạt chất & tương tác thuốc"
               />
               <FeatureBadge
                 icon={<Settings2 className="w-4 h-4 text-secondary-fixed" />}
@@ -162,17 +168,35 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full h-10 rounded-md bg-primary hover:bg-primary-container text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60 shadow-sm mt-2"
+              className="w-full h-11 rounded-xl btn-primary-gradient text-white font-semibold text-sm cursor-pointer disabled:opacity-60 mt-2"
             >
               {submitting ? 'Đang xác thực PBKDF2...' : 'Đăng nhập vào hệ thống'}
             </button>
           </form>
 
-          <div className="mt-6 pt-4 border-t border-surface-container text-[11px] text-outline flex flex-wrap gap-x-4 gap-y-1">
-            <span>Tài khoản mẫu:</span>
-            <span className="font-mono-data text-on-surface-variant">admin / Admin@123</span>
-            <span className="font-mono-data text-on-surface-variant">kho01 / Kho@123</span>
-            <span className="font-mono-data text-on-surface-variant">banhang01 / BanHang@123</span>
+          <div className="mt-6 pt-4 border-t border-surface-container">
+            <div className="text-[11px] font-medium text-outline mb-2">Điền nhanh tài khoản mẫu (1-click):</div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Admin', u: 'admin', p: 'Admin@123' },
+                { label: 'Thủ kho', u: 'kho01', p: 'Kho@123' },
+                { label: 'Dược sĩ POS', u: 'banhang01', p: 'BanHang@123' },
+              ].map((acc) => (
+                <button
+                  key={acc.u}
+                  type="button"
+                  onClick={() => {
+                    setUsername(acc.u);
+                    setPassword(acc.p);
+                    setError(null);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-border-hairline bg-surface-low/70 hover:bg-secondary-fixed/50 hover:border-primary/40 text-[11px] font-medium text-on-surface-variant transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <span className="font-semibold text-primary">{acc.label}:</span>
+                  <span className="font-mono-data">{acc.u}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

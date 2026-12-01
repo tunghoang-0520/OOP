@@ -27,22 +27,21 @@ public sealed class ConsolidatedReportService
     }
 
     /// <summary>
-    /// BC03: Doanh thu theo kỳ, nhân viên và phân loại OTC vs Rx (đã loại trừ đơn Cancelled/Draft).
+    /// BC03: Doanh thu theo kỳ và nhân viên (đã loại trừ đơn Cancelled/Draft).
     /// </summary>
     public IReadOnlyList<RevenueReportRow> GetRevenueReport(
         DateTime fromDate,
         DateTime toDate,
-        int? createdByUserId = null,
-        bool? isPrescriptionOnly = null)
+        int? createdByUserId = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
         ValidateDateRange(fromDate, toDate);
 
-        return _reportRepo.GetRevenueReport(fromDate, toDate, createdByUserId, isPrescriptionOnly);
+        return _reportRepo.GetRevenueReport(fromDate, toDate, createdByUserId);
     }
 
     /// <summary>
-    /// BC04: Thống kê Khách hàng &amp; tình hình tiêu thụ Đơn thuốc Rx.
+    /// BC04: Thống kê Khách hàng &amp; chi tiêu.
     /// </summary>
     public IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
         DateTime? fromDate = null,
@@ -81,7 +80,7 @@ public sealed class ConsolidatedReportService
 
         var headers = new[]
         {
-            "Ngày", "Mã NV", "Nhân viên", "Phân loại", "Số HĐ",
+            "Ngày", "Mã NV", "Nhân viên", "Số HĐ",
             "Tạm tính (VNĐ)", "Giảm giá (VNĐ)", "Tiền hoàn đổi trả (VNĐ)",
             "Doanh thu thuần sau đổi trả (VNĐ)", "Giá vốn COGS (VNĐ)", "Lợi nhuận gộp (VNĐ)"
         };
@@ -91,7 +90,6 @@ public sealed class ConsolidatedReportService
             r.Date.ToString("dd/MM/yyyy"),
             r.UserCode,
             r.StaffName,
-            r.IsPrescriptionSale ? "Rx (Kê đơn)" : "OTC (Không kê đơn)",
             r.InvoiceCount.ToString("#,##0"),
             r.TotalSubtotal.ToString("#,##0"),
             r.TotalDiscount.ToString("#,##0"),
@@ -111,7 +109,7 @@ public sealed class ConsolidatedReportService
         };
 
         return new ReportExportRequest(
-            ReportTitle: "BÁO CÁO DOANH THU THEO KỲ / NHÂN VIÊN / OTC-RX (BC03)",
+            ReportTitle: "BÁO CÁO DOANH THU THEO KỲ / NHÂN VIÊN (BC03)",
             Subtitle: $"Giai đoạn: {fromDate:dd/MM/yyyy} – {toDate:dd/MM/yyyy} (Loại trừ 100% đơn Cancelled)",
             GeneratedAt: DateTime.Now,
             GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
@@ -130,8 +128,8 @@ public sealed class ConsolidatedReportService
 
         var headers = new[]
         {
-            "Mã KH", "Họ tên", "SĐT", "Hạng", "Điểm", "Tiền sử dị ứng",
-            "Tổng đơn Rx", "Đã cấp phát", "Chờ cấp phát", "Hết hạn", "Số HĐ", "Tổng chi tiêu (VNĐ)"
+            "Mã KH", "Họ tên", "SĐT", "Hạng", "Điểm",
+            "Số HĐ", "Tổng chi tiêu (VNĐ)"
         };
 
         var tableRows = rows.Select(r => (IReadOnlyList<string>)new[]
@@ -141,11 +139,6 @@ public sealed class ConsolidatedReportService
             r.PhoneNumber ?? string.Empty,
             r.MemberTier.ToString(),
             r.LoyaltyPoints.ToString("#,##0"),
-            r.AllergyHistory ?? "Không",
-            r.TotalPrescriptions.ToString("#,##0"),
-            r.FulfilledPrescriptions.ToString("#,##0"),
-            r.PendingPrescriptions.ToString("#,##0"),
-            r.ExpiredPrescriptions.ToString("#,##0"),
             r.CompletedInvoices.ToString("#,##0"),
             r.TotalSpent.ToString("#,##0")
         }).ToList();
@@ -157,12 +150,11 @@ public sealed class ConsolidatedReportService
         var totals = new Dictionary<string, string>
         {
             ["Tổng số khách hàng"] = rows.Count.ToString("#,##0"),
-            ["Tổng đơn thuốc Rx"] = rows.Sum(r => r.TotalPrescriptions).ToString("#,##0"),
             ["Tổng chi tiêu hoàn tất"] = $"{rows.Sum(r => r.TotalSpent):#,##0} VNĐ"
         };
 
         return new ReportExportRequest(
-            ReportTitle: "BÁO CÁO KHÁCH HÀNG & TIÊU THỤ ĐƠN THUỐC RX (BC04)",
+            ReportTitle: "BÁO CÁO THỐNG KÊ KHÁCH HÀNG (BC04)",
             Subtitle: periodText,
             GeneratedAt: DateTime.Now,
             GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
@@ -178,7 +170,7 @@ public sealed class ConsolidatedReportService
 
         var headers = new[]
         {
-            "Mã thuốc", "Tên thuốc", "ĐVT", "Loại",
+            "Mã thuốc", "Tên thuốc", "ĐVT",
             "SL Nhập", "Giá trị Nhập (VNĐ)", "SL Bán", "Tiền bán trước giảm (VNĐ)",
             "Giá vốn COGS (VNĐ)", "SL Xuất hủy", "Thiệt hại hủy (VNĐ)", "Tồn hiện tại"
         };
@@ -188,7 +180,6 @@ public sealed class ConsolidatedReportService
             r.DrugCode,
             r.DrugName,
             r.Unit,
-            r.IsPrescriptionOnly ? "Rx" : "OTC",
             r.TotalImportedQuantity.ToString("#,##0"),
             r.TotalImportValue.ToString("#,##0"),
             r.TotalSoldQuantity.ToString("#,##0"),

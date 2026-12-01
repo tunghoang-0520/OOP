@@ -3,7 +3,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Sales.Repositories;
 
 /// <summary>
-/// Dữ liệu báo cáo BC03: Doanh thu theo ngày, nhân viên và phân loại OTC vs Rx
+/// Dữ liệu báo cáo BC03: Doanh thu theo ngày và nhân viên
 /// (đã loại trừ đơn Cancelled/Draft và trừ phần tiền hoàn đổi trả Completed — BR15).
 /// </summary>
 public sealed record RevenueReportRow(
@@ -11,7 +11,6 @@ public sealed record RevenueReportRow(
     int CreatedByUserId,
     string UserCode,
     string StaffName,
-    bool IsPrescriptionSale,
     int InvoiceCount,
     decimal TotalSubtotal,
     decimal TotalDiscount,
@@ -21,7 +20,7 @@ public sealed record RevenueReportRow(
     decimal TotalReturnRefund = 0m);
 
 /// <summary>
-/// Dữ liệu báo cáo BC04: Thống kê Khách hàng &amp; tình hình tiêu thụ Đơn thuốc bác sĩ (Rx).
+/// Dữ liệu báo cáo BC04: Thống kê Khách hàng &amp; chi tiêu.
 /// </summary>
 public sealed record CustomerPrescriptionReportRow(
     int CustomerId,
@@ -30,11 +29,6 @@ public sealed record CustomerPrescriptionReportRow(
     string? PhoneNumber,
     CustomerTier MemberTier,
     int LoyaltyPoints,
-    string? AllergyHistory,
-    int TotalPrescriptions,
-    int FulfilledPrescriptions,
-    int PendingPrescriptions,
-    int ExpiredPrescriptions,
     int CompletedInvoices,
     decimal TotalSpent);
 
@@ -46,7 +40,6 @@ public sealed record ConsolidatedInventoryProfitRow(
     string DrugCode,
     string DrugName,
     string Unit,
-    bool IsPrescriptionOnly,
     int TotalImportedQuantity,
     decimal TotalImportValue,
     int TotalSoldQuantity,

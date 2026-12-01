@@ -100,16 +100,15 @@ public sealed class SalesAcidRollbackIntegrationTests
     [Fact]
     public void IT04_CompleteSale_WhenFaultInjectedAtLoyaltyStep_RollsBackTv1StockAndLeavesZeroOrphanRecords()
     {
-        // Arrange — Nạp sạch Seed Data; dùng Đơn thuốc Rx Pending #4 (DT-202611-002, KH008 = 740đ Gold)
-        // kê TH007 (SL 6 -> trừ Lô #15 tồn 48) và TH008 (SL 4 -> trừ Lô #11 tồn 25).
-        // Tiêm FaultInjectingCustomerRepository nổ ở bước cuối UpdateLoyalty sau khi TV1 đã trừ kho & TV2 đã ghi HĐ + Prescription.
+        // Arrange — Nạp sạch Seed Data; bán cho KH008 (740đ Gold)
+        // TH007 (SL 6 -> trừ Lô #15 tồn 48) và TH008 (SL 4 -> trừ Lô #11 tồn 25).
+        // Tiêm FaultInjectingCustomerRepository nổ ở bước cuối UpdateLoyalty sau khi TV1 đã trừ kho & TV2 đã ghi HĐ.
         _db.ResetToCleanSeed();
 
         Assert.Equal(48, _db.GetBatchSnapshot(15).QuantityOnHand);
         Assert.Equal(25, _db.GetBatchSnapshot(11).QuantityOnHand);
         Assert.Equal(18, _db.GetInvoiceCount());
         Assert.Equal(36, _db.GetInvoiceLineCount());
-        Assert.Equal(PrescriptionStatus.Pending, _db.GetPrescriptionStatus(4));
         Assert.Equal(740, _db.GetCustomerSnapshot(8).LoyaltyPoints);
 
         FaultInjectingCustomerRepository? faultDecorator = null;
@@ -138,7 +137,6 @@ public sealed class SalesAcidRollbackIntegrationTests
                         new SaleItemRequest(DrugId: 8, Quantity: 4)
                     ],
                     CustomerId: 8,
-                    PrescriptionId: 4,
                     DiscountStrategyCode: MemberTierDiscountStrategy.StrategyCode,
                     PaymentMethod: PaymentMethod.Cash,
                     Notes: "Kiểm chứng ACID Rollback xuyên phân hệ IT04",
@@ -155,13 +153,12 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.Equal(1, faultDecorator.InjectedFailureCount);
         Assert.False(scope.UnitOfWork.HasActiveTransaction);
 
-        // Kiểm tra trực tiếp trên kết nối SQL độc lập: 0 dòng mồ côi, tồn TV1 & Prescription & Customer giữ nguyên 100%
+        // Kiểm tra trực tiếp trên kết nối SQL độc lập: 0 dòng mồ côi, tồn TV1 & Customer giữ nguyên 100%
         Assert.Equal(48, _db.GetBatchSnapshot(15).QuantityOnHand);
         Assert.Equal(25, _db.GetBatchSnapshot(11).QuantityOnHand);
         Assert.Equal(18, _db.GetInvoiceCount());
         Assert.Equal(36, _db.GetInvoiceLineCount());
         Assert.False(_db.InvoiceCodeExists("HD-IT04-ROLLBACK"));
-        Assert.Equal(PrescriptionStatus.Pending, _db.GetPrescriptionStatus(4));
 
         DbCustomerSnapshot customerAfter = _db.GetCustomerSnapshot(8);
         Assert.Equal(740, customerAfter.LoyaltyPoints);

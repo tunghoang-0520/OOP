@@ -5,7 +5,8 @@ namespace Pharmacy.Inventory.Services;
 public sealed record DocumentTypeBreakdown(
     string DocumentTypeCode,
     int Count,
-    decimal TotalAmount);
+    decimal TotalAmount,
+    decimal CompletedAmount = 0m);
 
 public sealed record DocumentAuditReport(
     int TotalDocumentCount,
@@ -18,7 +19,7 @@ public sealed record DocumentAuditReport(
 
 /// <summary>
 /// Động cơ kiểm toán chứng từ đa hình xuyên phân hệ (Cross-Module LSP — Tiêu chí 4.4).
-/// Nhận cả ImportReceipt/DisposalReceipt/SupplierDebtPayment (TV1) và Invoice/Prescription/ReturnReceipt (TV2) qua BaseDocument với 0 cast.
+/// Nhận cả ImportReceipt/DisposalReceipt/SupplierDebtPayment (TV1) và Invoice/ReturnReceipt (TV2) qua BaseDocument với 0 cast.
 /// </summary>
 public sealed class DocumentAuditEngine
 {
@@ -27,7 +28,7 @@ public sealed class DocumentAuditEngine
         ArgumentNullException.ThrowIfNull(documents);
 
         var summaries = new List<DocumentLedgerSummary>();
-        var groupedByType = new Dictionary<string, (int Count, decimal Total)>(StringComparer.OrdinalIgnoreCase);
+        var groupedByType = new Dictionary<string, (int Count, decimal Total, decimal Completed)>(StringComparer.OrdinalIgnoreCase);
 
         int completedCount = 0;
         int draftCount = 0;
@@ -44,11 +45,13 @@ public sealed class DocumentAuditEngine
 
             summaries.Add(summary);
 
+            decimal completedDelta = 0m;
             switch (summary.Status)
             {
                 case DocumentStatus.Completed:
                     completedCount++;
                     completedTotalAmount += amount;
+                    completedDelta = amount;
                     break;
                 case DocumentStatus.Draft:
                     draftCount++;
@@ -60,17 +63,17 @@ public sealed class DocumentAuditEngine
 
             if (groupedByType.TryGetValue(summary.DocumentTypeCode, out var current))
             {
-                groupedByType[summary.DocumentTypeCode] = (current.Count + 1, current.Total + amount);
+                groupedByType[summary.DocumentTypeCode] = (current.Count + 1, current.Total + amount, current.Completed + completedDelta);
             }
             else
             {
-                groupedByType[summary.DocumentTypeCode] = (1, amount);
+                groupedByType[summary.DocumentTypeCode] = (1, amount, completedDelta);
             }
         }
 
         var breakdowns = groupedByType
             .OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(kvp => new DocumentTypeBreakdown(kvp.Key, kvp.Value.Count, kvp.Value.Total))
+            .Select(kvp => new DocumentTypeBreakdown(kvp.Key, kvp.Value.Count, kvp.Value.Total, kvp.Value.Completed))
             .ToList()
             .AsReadOnly();
 

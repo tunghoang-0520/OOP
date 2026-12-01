@@ -5,7 +5,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Sales.Repositories;
 
 /// <summary>
-/// Hợp đồng truy xuất dữ liệu Khách hàng (hỗ trợ BR07 dị ứng &amp; BR10 tích điểm/thăng hạng).
+/// Hợp đồng truy xuất dữ liệu Khách hàng (hỗ trợ BR10 tích điểm/thăng hạng).
 /// </summary>
 public interface ICustomerRepository
 {

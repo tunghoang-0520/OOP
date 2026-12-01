@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
@@ -17,6 +18,7 @@ public sealed class User : PersonBase
 
     public string UserCode => Code;
     public string Username { get; private set; }
+    [JsonIgnore]
     public string PasswordHash { get; private set; }
     public UserRole Role { get; private set; }
 

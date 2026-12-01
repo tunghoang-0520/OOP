@@ -64,16 +64,6 @@ public sealed class DomainExceptionMiddleware
                 };
                 break;
 
-            case AllergyConflictException allergyEx:
-                statusCode = StatusCodes.Status409Conflict;
-                errorCode = allergyEx.ErrorCode;
-                details = new
-                {
-                    customerId = allergyEx.CustomerId,
-                    activeIngredient = allergyEx.ActiveIngredient
-                };
-                break;
-
             case InvalidStateTransitionException stateEx:
                 statusCode = StatusCodes.Status422UnprocessableEntity;
                 errorCode = stateEx.ErrorCode;
@@ -93,6 +83,7 @@ public sealed class DomainExceptionMiddleware
                 _logger.LogError(daEx, "Lỗi truy cập dữ liệu: {Message}", daEx.Message);
                 statusCode = StatusCodes.Status500InternalServerError;
                 errorCode = daEx.ErrorCode;
+                message = "Lỗi truy cập cơ sở dữ liệu. Vui lòng thử lại hoặc liên hệ quản trị viên.";
                 break;
 
             default:

@@ -12,59 +12,17 @@ using Pharmacy.Shared.Security;
 namespace Pharmacy.UnitTests.Sales;
 
 /// <summary>
-/// Bộ Unit Tests AAA (100% độc lập SQL Server) kiểm chứng 3 tính năng mở rộng đặc sắc:
-/// - UT21: BR07+ Dị ứng chéo theo nhóm dược lý (Beta-lactam &amp; NSAID).
-/// - UT22: BR11 Trợ lý An toàn Lâm sàng (Dị ứng chéo, trùng hoạt chất Paracetamol, tương tác Diosmectite ↔ Amoxicillin).
+/// Bộ Unit Tests AAA (100% độc lập SQL Server) kiểm chứng các tính năng mở rộng:
+/// - UT22: BR11 Trợ lý An toàn Lâm sàng (trùng hoạt chất Paracetamol, tương tác Diosmectite ↔ Amoxicillin).
 /// - UT23: BR12 GoF Strategy #4 NearExpiryClearanceStrategy (BVA biên 99,999 vs 100,000, trần 150,000 &amp; OCP Resolver 4 chiến lược).
 /// - UT24: F2.4.2 Dự báo Nhập hàng Thông minh (AvgDailySales, DaysOfSupply, SuggestedReorderQty &amp; RBAC chặn Pharmacist).
 /// </summary>
 public sealed class ClinicalSafetyAndForecastTests
 {
     [Fact]
-    public void UT21_KhachHang_CrossReactivityAllergy_BlocksSamePharmacologicalFamily()
+    public void UT22_ClinicalSafetyAdvisor_DetectsDuplicateIngredientAndInteraction()
     {
         // Arrange
-        var penicillinCustomer = new Customer(
-            customerCode: "KH003",
-            fullName: "Lê Minh Cường",
-            allergyHistory: "Penicillin",
-            loyaltyPoints: 60,
-            id: 3);
-
-        var aspirinCustomer = new Customer(
-            customerCode: "KH-NSAID",
-            fullName: "Nguyễn Thị Lan",
-            allergyHistory: "Aspirin",
-            loyaltyPoints: 120,
-            id: 9);
-
-        // Act & Assert 1 — Dị ứng chéo họ Beta-lactam: Penicillin chặn Amoxicillin & Augmentin
-        Assert.True(penicillinCustomer.HasAllergyConflict("Amoxicillin 500mg"));
-        Assert.True(penicillinCustomer.HasAllergyConflict("Amoxicillin 875mg + Clavulanic Acid 125mg"));
-        Assert.True(penicillinCustomer.HasAllergyConflict("Augmentin 1g"));
-        Assert.False(penicillinCustomer.HasAllergyConflict("Paracetamol 500mg"));
-
-        AllergyConflictException ex = Assert.Throws<AllergyConflictException>(() =>
-            penicillinCustomer.EnsureNoAllergyConflict("Amoxicillin 500mg"));
-        Assert.Equal(3, ex.CustomerId);
-        Assert.Equal("Amoxicillin 500mg", ex.ActiveIngredient);
-
-        // Act & Assert 2 — Dị ứng chéo họ NSAID: Aspirin chặn Ibuprofen & Diclofenac, cho phép Diosmectite
-        Assert.True(aspirinCustomer.HasAllergyConflict("Ibuprofen 400mg"));
-        Assert.True(aspirinCustomer.HasAllergyConflict("Diclofenac Sodium 50mg"));
-        Assert.False(aspirinCustomer.HasAllergyConflict("Diosmectite 3g"));
-    }
-
-    [Fact]
-    public void UT22_ClinicalSafetyAdvisor_DetectsCrossAllergyDuplicateIngredientAndInteraction()
-    {
-        // Arrange
-        var customer = new Customer(
-            customerCode: "KH003",
-            fullName: "Lê Minh Cường",
-            allergyHistory: "Penicillin",
-            id: 3);
-
         var panadol = CreateDrug(1, "TH001", "Panadol Extra", "Paracetamol 500mg, Caffeine 65mg", false);
         var efferalgan = CreateDrug(2, "TH002", "Efferalgan 500mg", "Paracetamol 500mg", false);
         var amoxicillin = CreateDrug(4, "TH004", "Amoxicillin 500mg", "Amoxicillin", true);
@@ -76,32 +34,27 @@ public sealed class ClinicalSafetyAndForecastTests
         inventoryQueryMock.Setup(s => s.GetDrugInfo(4)).Returns(amoxicillin);
         inventoryQueryMock.Setup(s => s.GetDrugInfo(10)).Returns(smecta);
 
-        var customerRepoMock = new Mock<ICustomerRepository>(MockBehavior.Strict);
-        customerRepoMock.Setup(r => r.GetById(3, null)).Returns(customer);
-
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(3, "duocsi01", "Dược sĩ An", UserRole.Pharmacist);
 
-        var advisor = new ClinicalSafetyAdvisor(inventoryQueryMock.Object, customerRepoMock.Object, userContext);
+        var advisor = new ClinicalSafetyAdvisor(inventoryQueryMock.Object, userContext);
 
-        // Act 1 — Giỏ hàng kích hoạt đồng thời cả 3 nhóm cảnh báo: Dị ứng chéo + Trùng Paracetamol + Tương tác Smecta↔Amoxicillin
-        ClinicalSafetyReport riskyReport = advisor.EvaluateCart([1, 2, 4, 10], customerId: 3);
+        // Act 1 — Giỏ hàng kích hoạt đồng thời 2 nhóm cảnh báo: Trùng Paracetamol + Tương tác Smecta↔Amoxicillin
+        ClinicalSafetyReport riskyReport = advisor.EvaluateCart([1, 2, 4, 10]);
 
         // Assert 1 — Thứ tự giảm dần theo Severity: Critical trước Warning
         Assert.True(riskyReport.HasCritical);
-        Assert.Equal(3, riskyReport.Warnings.Count);
+        Assert.Equal(2, riskyReport.Warnings.Count);
         Assert.Equal(ClinicalWarningSeverity.Critical, riskyReport.Warnings[0].Severity);
-        Assert.Equal(ClinicalWarningSeverity.Critical, riskyReport.Warnings[1].Severity);
-        Assert.Equal(ClinicalWarningSeverity.Warning, riskyReport.Warnings[2].Severity);
-        Assert.Contains(riskyReport.Warnings, w => w.Category.Contains("BR07+", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(ClinicalWarningSeverity.Warning, riskyReport.Warnings[1].Severity);
         Assert.Contains(riskyReport.Warnings, w => w.Category.Contains("Trùng hoạt chất", StringComparison.OrdinalIgnoreCase)
             && w.Title.Contains("Paracetamol", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(riskyReport.Warnings, w => w.Category.Contains("Tương tác thuốc", StringComparison.OrdinalIgnoreCase)
             && w.Detail.Contains("Smecta", StringComparison.OrdinalIgnoreCase)
             && w.Detail.Contains("Amoxicillin", StringComparison.OrdinalIgnoreCase));
 
-        // Act & Assert 2 — Giỏ an toàn (Panadol + Smecta, khách lẻ) trả về 0 cảnh báo
-        ClinicalSafetyReport safeReport = advisor.EvaluateCart([1, 10], customerId: null);
+        // Act & Assert 2 — Giỏ an toàn (Panadol + Smecta) trả về 0 cảnh báo
+        ClinicalSafetyReport safeReport = advisor.EvaluateCart([1, 10]);
         Assert.False(safeReport.HasWarnings);
         Assert.False(safeReport.HasCritical);
         Assert.Empty(safeReport.Warnings);
@@ -154,11 +107,11 @@ public sealed class ClinicalSafetyAndForecastTests
         var consolidatedRows = new List<ConsolidatedInventoryProfitRow>
         {
             // TH001: Tồn 15 <= Min 20, bán 60/30n = 2.00/ngày, DoS = 7.5 ngày, đề xuất = max(40, 60) - 15 = 45 -> Urgent
-            new(1, "TH001", "Panadol Extra", "Hộp", false, 100, 1_500_000m, 60, 1_500_000m, 900_000m, 0, 0m, 15),
+            new(1, "TH001", "Panadol Extra", "Hộp", 100, 1_500_000m, 60, 1_500_000m, 900_000m, 0, 0m, 15),
             // TH002: Tồn 40 > Min 10, bán 60/30n = 2.00/ngày, DoS = 20.0 ngày (< 30), đề xuất = 60 - 40 = 20 -> ReorderSoon
-            new(2, "TH002", "Efferalgan 500mg", "Hộp", false, 100, 1_600_000m, 60, 1_800_000m, 960_000m, 0, 0m, 40),
+            new(2, "TH002", "Efferalgan 500mg", "Hộp", 100, 1_600_000m, 60, 1_800_000m, 960_000m, 0, 0m, 40),
             // TH003: Tồn 100 > Min 10, bán 60/30n = 2.00/ngày, DoS = 50.0 ngày (>= 30), đề xuất = 0 -> Stable
-            new(3, "TH003", "Berocca", "Tuýp", false, 160, 3_200_000m, 60, 3_600_000m, 1_200_000m, 0, 0m, 100)
+            new(3, "TH003", "Berocca", "Tuýp", 160, 3_200_000m, 60, 3_600_000m, 1_200_000m, 0, 0m, 100)
         };
 
         var consolidatedSummary = new ConsolidatedProfitSummaryDto(
@@ -180,7 +133,7 @@ public sealed class ClinicalSafetyAndForecastTests
         reportRepoMock.Setup(r => r.GetConsolidatedProfitReport(fromDate, toDate, null)).Returns(consolidatedSummary);
 
         var inventoryQueryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
-        inventoryQueryMock.Setup(s => s.SearchAvailableDrugs(null, null, null)).Returns(activeDrugs);
+        inventoryQueryMock.Setup(s => s.SearchAvailableDrugs(null, null)).Returns(activeDrugs);
 
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(1, "admin", "Quản trị viên", UserRole.Admin);
@@ -255,7 +208,6 @@ public sealed class ClinicalSafetyAndForecastTests
             Unit: "Hộp",
             ListPrice: 25_000m,
             MinimumStockLevel: minStock,
-            IsPrescriptionOnly: isRx,
             TotalAvailableStock: availableStock,
             IsActive: true);
     }

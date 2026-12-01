@@ -55,17 +55,16 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
     }
 
     [Fact]
-    public async Task ClinicalSafety_CrossAllergyAndDuplicateParacetamol_ReturnsCriticalWarningsWithFullContract()
+    public async Task ClinicalSafety_DuplicateParacetamolAndInteraction_ReturnsWarningsWithFullContract()
     {
         using var client = CreateCookieClient();
         HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
         Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
 
-        // TH001 (1: Paracetamol+Caffeine), TH002 (2: Paracetamol), TH004 (4: Amoxicillin) cho KH003 (3: dị ứng Penicillin)
+        // TH001 (1: Paracetamol+Caffeine), TH002 (2: Paracetamol), TH004 (4: Amoxicillin), TH010 (10: Diosmectite)
         HttpResponseMessage res = await client.PostAsJsonAsync("/api/sales/clinical-safety", new
         {
-            drugIds = new[] { 1, 2, 4 },
-            customerId = 3
+            drugIds = new[] { 1, 2, 4, 10 }
         });
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
 
@@ -78,8 +77,8 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
         JsonElement warnings = root.GetProperty("warnings");
         Assert.True(warnings.GetArrayLength() >= 2);
 
-        bool foundCrossAllergy = false;
         bool foundDuplicateParacetamol = false;
+        bool foundInteraction = false;
 
         foreach (JsonElement warning in warnings.EnumerateArray())
         {
@@ -97,21 +96,20 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
 
             string combined = $"{category} {title} {detail}";
             if (severity == "Critical" &&
-                (combined.Contains("Penicillin", StringComparison.OrdinalIgnoreCase) ||
-                 combined.Contains("Amoxicillin", StringComparison.OrdinalIgnoreCase)))
-            {
-                foundCrossAllergy = true;
-            }
-
-            if (severity == "Critical" &&
                 combined.Contains("Paracetamol", StringComparison.OrdinalIgnoreCase))
             {
                 foundDuplicateParacetamol = true;
             }
+
+            if (combined.Contains("Diosmectite", StringComparison.OrdinalIgnoreCase) &&
+                combined.Contains("Amoxicillin", StringComparison.OrdinalIgnoreCase))
+            {
+                foundInteraction = true;
+            }
         }
 
-        Assert.True(foundCrossAllergy, "Phải phát hiện cảnh báo Critical dị ứng chéo Penicillin ↔ Amoxicillin (BR07+).");
         Assert.True(foundDuplicateParacetamol, "Phải phát hiện cảnh báo Critical trùng hoạt chất Paracetamol (BR11).");
+        Assert.True(foundInteraction, "Phải phát hiện cảnh báo tương tác Diosmectite ↔ Amoxicillin (BR11).");
     }
 
     [Fact]
@@ -234,6 +232,94 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
         }
     }
 
+    [Fact]
+    public async Task GetUsers_AsAdmin_DoesNotExposePasswordHash()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "admin", "Admin@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        HttpResponseMessage res = await client.GetAsync("/api/users");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        string json = await res.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("passwordHash", json, StringComparison.OrdinalIgnoreCase);
+
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(JsonValueKind.Array, doc.RootElement.ValueKind);
+        Assert.True(doc.RootElement.GetArrayLength() > 0);
+    }
+
+    [Fact]
+    public async Task GetCustomers_DefaultQuery_ReturnsActiveCustomers()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        HttpResponseMessage res = await client.GetAsync("/api/customers");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        JsonElement root = doc.RootElement;
+        Assert.Equal(JsonValueKind.Array, root.ValueKind);
+        Assert.True(root.GetArrayLength() >= 12);
+
+        foreach (JsonElement customer in root.EnumerateArray())
+        {
+            Assert.True(customer.GetProperty("isActive").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public async Task CreateImportAndDisposal_WithNullItems_Returns400Not500()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "kho01", "Kho@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        using var importPayload = new StringContent(
+            """
+            {
+              "importReceiptCode": "PN-TEST-NULL-ITEMS",
+              "documentDate": "2026-12-01T10:00:00",
+              "supplierId": 1,
+              "notes": "Test null items",
+              "items": null
+            }
+            """,
+            Encoding.UTF8,
+            "application/json");
+        HttpResponseMessage importRes = await client.PostAsync("/api/imports", importPayload);
+        Assert.Equal(HttpStatusCode.BadRequest, importRes.StatusCode);
+
+        using var disposalPayload = new StringContent(
+            """
+            {
+              "disposalReceiptCode": "PXH-TEST-NULL-ITEMS",
+              "documentDate": "2026-12-01T10:00:00",
+              "disposalReason": "Kiểm tra items null",
+              "notes": "Test null items",
+              "items": null
+            }
+            """,
+            Encoding.UTF8,
+            "application/json");
+        HttpResponseMessage disposalRes = await client.PostAsync("/api/disposals", disposalPayload);
+        Assert.Equal(HttpStatusCode.BadRequest, disposalRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task EventsMetrics_AsWarehouseManager_Returns403()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "kho01", "Kho@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        HttpResponseMessage res = await client.GetAsync("/api/events/metrics");
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
     private static async Task AssertDiscountPreviewAsync(
         HttpClient client,
         decimal subtotal,
@@ -257,5 +343,103 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
         Assert.Equal(expectedDiscount, root.GetProperty("discountAmount").GetDecimal());
         Assert.Equal(expectedTotal, root.GetProperty("totalAmount").GetDecimal());
         Assert.Equal(expectedPoints, root.GetProperty("estimatedPoints").GetInt32());
+    }
+
+    [Fact]
+    public async Task VietQrEndpoints_EnforceRbacAndGenerateDynamicPayload()
+    {
+        // Pharmacist cannot update VietQR settings
+        using (var pharmacistClient = CreateCookieClient())
+        {
+            HttpResponseMessage loginRes = await LoginAsync(pharmacistClient, "banhang01", "BanHang@123");
+            Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+            HttpResponseMessage putForbidden = await pharmacistClient.PutAsJsonAsync("/api/vietqr/settings", new
+            {
+                bankBin = "970422",
+                bankShortName = "MBBank",
+                accountNumber = "8888999900",
+                accountName = "NHA THUOC TEST",
+                transferPrefix = "TEST"
+            });
+            Assert.Equal(HttpStatusCode.Forbidden, putForbidden.StatusCode);
+        }
+
+        // Admin updates VietQR settings and Pharmacist generates dynamic QR
+        using var adminClient = CreateCookieClient();
+        HttpResponseMessage adminLogin = await LoginAsync(adminClient, "admin", "Admin@123");
+        Assert.Equal(HttpStatusCode.OK, adminLogin.StatusCode);
+
+        HttpResponseMessage putOk = await adminClient.PutAsJsonAsync("/api/vietqr/settings", new
+        {
+            bankBin = "970436",
+            bankShortName = "Vietcombank",
+            accountNumber = "0123456789",
+            accountName = "NHA THUOC PHARMCARE PRO",
+            transferPrefix = "PHARMCARE"
+        });
+        Assert.Equal(HttpStatusCode.OK, putOk.StatusCode);
+
+        HttpResponseMessage getRes = await adminClient.GetAsync("/api/vietqr/settings");
+        Assert.Equal(HttpStatusCode.OK, getRes.StatusCode);
+        using (var getDoc = JsonDocument.Parse(await getRes.Content.ReadAsStringAsync()))
+        {
+            Assert.True(getDoc.RootElement.GetProperty("configured").GetBoolean());
+            Assert.Equal("970436", getDoc.RootElement.GetProperty("setting").GetProperty("bankBin").GetString());
+        }
+
+        HttpResponseMessage genRes = await adminClient.PostAsJsonAsync("/api/vietqr/generate", new
+        {
+            invoiceCode = "HD-20261201",
+            amount = 245000
+        });
+        Assert.Equal(HttpStatusCode.OK, genRes.StatusCode);
+        using var genDoc = JsonDocument.Parse(await genRes.Content.ReadAsStringAsync());
+        JsonElement genRoot = genDoc.RootElement;
+        string qrPayload = genRoot.GetProperty("qrPayload").GetString()!;
+        Assert.StartsWith("000201010212", qrPayload);
+        Assert.Contains("245000", qrPayload);
+        Assert.Contains("PHARMCARE HD-20261201", qrPayload);
+        Assert.Equal("PHARMCARE HD-20261201", genRoot.GetProperty("transferContent").GetString());
+    }
+
+    [Fact]
+    public async Task SalesScanEndpoints_ParseQrAndScanImageDemoFallback_ReturnMatchedItems()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        string qrJson = """
+            {"bac_si":"BS. Test","co_so_kham_chua_benh":"BV Test","chan_doan":"Cảm cúm","thong_tin_don_thuoc":[{"ten_thuoc":"Paracetamol","ham_luong":"500mg","so_luong":2,"cach_dung":"Ngày 2 lần"}]}
+            """;
+
+        HttpResponseMessage qrRes = await client.PostAsJsonAsync("/api/sales/parse-prescription-qr", new
+        {
+            qrPayload = qrJson
+        });
+        Assert.Equal(HttpStatusCode.OK, qrRes.StatusCode);
+
+        using (var qrDoc = JsonDocument.Parse(await qrRes.Content.ReadAsStringAsync()))
+        {
+            JsonElement root = qrDoc.RootElement;
+            Assert.Equal("QrCode", root.GetProperty("sourceMode").GetString());
+            JsonElement items = root.GetProperty("items");
+            Assert.Equal(1, items.GetArrayLength());
+            Assert.True(items[0].GetProperty("matchedDrugId").GetInt32() > 0);
+        }
+
+        byte[] minimalPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        using var form = new MultipartFormDataContent();
+        using var fileContent = new ByteArrayContent(minimalPng);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "image", "rx.png");
+
+        HttpResponseMessage scanRes = await client.PostAsync("/api/sales/scan-prescription-image", form);
+        Assert.Equal(HttpStatusCode.OK, scanRes.StatusCode);
+
+        using var scanDoc = JsonDocument.Parse(await scanRes.Content.ReadAsStringAsync());
+        JsonElement scanRoot = scanDoc.RootElement;
+        Assert.True(scanRoot.GetProperty("items").GetArrayLength() >= 1);
     }
 }

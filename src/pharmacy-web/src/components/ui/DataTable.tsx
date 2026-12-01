@@ -46,16 +46,16 @@ export function DataTable<T>({
   const endIndex = Math.min(data.length, safePage * pageSize);
 
   return (
-    <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden flex flex-col">
+    <div className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden flex flex-col">
       <div className="overflow-x-auto w-full">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface-low text-outline text-[11px] font-semibold uppercase tracking-wider border-b border-border-hairline">
+            <tr className="bg-surface-low/90 text-outline text-[11px] font-bold uppercase tracking-wider border-b border-border-hairline">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   className={cn(
-                    'py-3 px-4 whitespace-nowrap',
+                    'py-3.5 px-4 whitespace-nowrap',
                     col.align === 'right' && 'text-right',
                     col.align === 'center' && 'text-center',
                     col.headerClassName
@@ -66,13 +66,17 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-container text-[13px] text-on-surface">
+          <tbody className="divide-y divide-surface-container/80 text-[13px] text-on-surface">
             {loading ? (
-              <tr>
-                <td colSpan={columns.length} className="py-10 text-center text-outline">
-                  Đang tải dữ liệu...
-                </td>
-              </tr>
+              Array.from({ length: 5 }).map((_, rowIdx) => (
+                <tr key={`skeleton-${rowIdx}`}>
+                  {columns.map((col) => (
+                    <td key={col.key} className="py-3.5 px-4">
+                      <div className="h-4 rounded-md skeleton-shimmer w-4/5" />
+                    </td>
+                  ))}
+                </tr>
+              ))
             ) : pagedRows.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="py-10 text-center text-outline">
