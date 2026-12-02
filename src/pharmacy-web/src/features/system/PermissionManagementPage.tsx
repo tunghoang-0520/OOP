@@ -1,13 +1,20 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Minus, Save, Search, ShieldCheck, Users } from 'lucide-react';
+import { CheckCircle2, Lock, RotateCcw, Save, Search, ShieldCheck, Undo2, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiGet, apiPut, ApiError } from '../../lib/apiClient';
-import { translateRole, type UserRole } from '../../lib/formatters';
+import { apiGet, apiPost, apiPut, ApiError } from '../../lib/apiClient';
+import { formatDateTime, translateRole, type UserRole } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import {
+  RBAC_MATRIX_QUERY_KEY,
+  useRbacMatrix,
+  type RbacMatrixEntryDto,
+  type RbacMatrixEntryUpdate,
+  type RbacMatrixSnapshotDto,
+} from './useRbacMatrix';
 
 interface UserPermissionDto {
   id: number;
@@ -19,165 +26,79 @@ interface UserPermissionDto {
 }
 
 type PermissionTab = 'assign' | 'matrix';
+type MatrixRoleField = 'adminAccess' | 'warehouseManagerAccess' | 'pharmacistAccess';
 
-interface MatrixRow {
-  group: string;
-  feature: string;
-  admin: string | null;
-  warehouseManager: string | null;
-  pharmacist: string | null;
-}
-
-const RBAC_MATRIX: MatrixRow[] = [
-  {
-    group: 'Quản trị Hệ thống',
-    feature: 'Quản lý Tài khoản (/users)',
-    admin: 'Toàn quyền',
-    warehouseManager: null,
-    pharmacist: null,
-  },
-  {
-    group: 'Quản trị Hệ thống',
-    feature: 'Phân quyền RBAC (/permissions)',
-    admin: 'Toàn quyền',
-    warehouseManager: null,
-    pharmacist: null,
-  },
-  {
-    group: 'Quản trị Hệ thống',
-    feature: 'Cấu hình Hệ thống & VietQR (/system-settings)',
-    admin: 'Toàn quyền',
-    warehouseManager: null,
-    pharmacist: null,
-  },
-  {
-    group: 'Quản trị Hệ thống',
-    feature: 'Sao lưu & Phục hồi (/backup-restore)',
-    admin: 'Toàn quyền',
-    warehouseManager: null,
-    pharmacist: null,
-  },
-  {
-    group: 'Quản trị Hệ thống',
-    feature: 'Hồ sơ cá nhân & Đổi mật khẩu',
-    admin: 'Có',
-    warehouseManager: 'Có',
-    pharmacist: 'Có',
-  },
-  {
-    group: 'Danh mục',
-    feature: 'Danh mục Thuốc (/drugs)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Toàn quyền',
-    pharmacist: 'Xem & Tra cứu',
-  },
-  {
-    group: 'Danh mục',
-    feature: 'Nhà cung cấp (/suppliers)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Toàn quyền',
-    pharmacist: null,
-  },
-  {
-    group: 'Danh mục',
-    feature: 'Khách hàng (/customers)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Xem & Tra cứu',
-    pharmacist: 'Toàn quyền',
-  },
-  {
-    group: 'Danh mục',
-    feature: 'Khuyến mãi (/promotions)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Xem',
-    pharmacist: 'Xem & Áp dụng POS',
-  },
-  {
-    group: 'Kho thuốc',
-    feature: 'Quản lý Nhập kho (/imports)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Toàn quyền',
-    pharmacist: null,
-  },
-  {
-    group: 'Kho thuốc',
-    feature: 'Quản lý Lô thuốc FEFO (/batches)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Toàn quyền',
-    pharmacist: 'Xem tồn kho',
-  },
-  {
-    group: 'Kho thuốc',
-    feature: 'Kiểm kê & Xuất hủy (/disposals)',
-    admin: 'Duyệt xuất hủy',
-    warehouseManager: 'Kiểm kê & Lập phiếu',
-    pharmacist: null,
-  },
-  {
-    group: 'Kho thuốc',
-    feature: 'Thanh toán Công nợ NCC (/debt-payments)',
-    admin: 'Toàn quyền & Hủy phiếu',
-    warehouseManager: 'Lập & Hoàn tất',
-    pharmacist: null,
-  },
-  {
-    group: 'Bán thuốc',
-    feature: 'Bán thuốc POS (/pos)',
-    admin: 'Toàn quyền',
-    warehouseManager: null,
-    pharmacist: 'Toàn quyền',
-  },
-  {
-    group: 'Bán thuốc',
-    feature: 'Đổi trả hàng (/returns)',
-    admin: 'Toàn quyền',
-    warehouseManager: null,
-    pharmacist: 'Toàn quyền',
-  },
-  {
-    group: 'Báo cáo & Thống kê',
-    feature: 'BC Doanh thu & Lợi nhuận (/reports/revenue)',
-    admin: 'Toàn quyền & Đối soát',
-    warehouseManager: null,
-    pharmacist: 'Xem báo cáo',
-  },
-  {
-    group: 'Báo cáo & Thống kê',
-    feature: 'BC Tồn kho & Cận date (/reports/inventory)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Toàn quyền',
-    pharmacist: null,
-  },
-  {
-    group: 'Báo cáo & Thống kê',
-    feature: 'BC Nhập hàng & Công nợ (/reports/procurement)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Toàn quyền',
-    pharmacist: null,
-  },
-  {
-    group: 'Báo cáo & Thống kê',
-    feature: 'Dự báo nhập hàng, xả kho (/reports/forecast)',
-    admin: 'Toàn quyền',
-    warehouseManager: 'Toàn quyền',
-    pharmacist: null,
-  },
+const ACCESS_LEVEL_OPTIONS: string[] = [
+  'Toàn quyền',
+  'Xem & Tra cứu',
+  'Xem',
+  'Có',
+  'Xem báo cáo',
+  'Xem tồn kho',
+  'Xem & Áp dụng POS',
+  'Kiểm kê & Lập phiếu',
+  'Duyệt xuất hủy',
+  'Lập & Hoàn tất',
+  'Toàn quyền & Hủy phiếu',
+  'Toàn quyền & Đối soát',
 ];
 
-function MatrixCell({ value }: { value: string | null }) {
-  if (!value) {
+function MatrixEditableCell({
+  value,
+  savedValue,
+  locked,
+  disabled,
+  onChange,
+}: {
+  value: string | null;
+  savedValue: string | null;
+  locked?: boolean;
+  disabled?: boolean;
+  onChange: (nextValue: string | null) => void;
+}) {
+  const normalizedValue = value?.trim() || '';
+  const normalizedSaved = savedValue?.trim() || '';
+  const isChanged = normalizedValue !== normalizedSaved;
+
+  if (locked) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-outline">
-        <Minus className="w-3.5 h-3.5" />
-        <span>Không</span>
+      <span
+        title="Quyền Quản trị viên (Admin) được khóa để tránh tự khóa tài khoản quản trị."
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold"
+      >
+        <Lock className="w-3 h-3 shrink-0" />
+        <span>{normalizedValue || 'Toàn quyền'}</span>
       </span>
     );
   }
+
+  const options = ACCESS_LEVEL_OPTIONS.includes(normalizedValue) || !normalizedValue
+    ? ACCESS_LEVEL_OPTIONS
+    : [normalizedValue, ...ACCESS_LEVEL_OPTIONS];
+
   return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium">
-      <CheckCircle2 className="w-3 h-3 shrink-0" />
-      <span>{value}</span>
-    </span>
+    <select
+      value={normalizedValue}
+      disabled={disabled}
+      onChange={(e) => {
+        const next = e.target.value.trim();
+        onChange(next.length > 0 ? next : null);
+      }}
+      className={`h-8 w-full min-w-[155px] px-2 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+        isChanged
+          ? 'border-amber-400 bg-amber-50/70 text-amber-900 ring-1 ring-amber-300'
+          : normalizedValue
+            ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
+            : 'border-border-hairline bg-surface-low text-outline'
+      }`}
+    >
+      <option value="">— Không (Chặn truy cập)</option>
+      {options.map((opt) => (
+        <option key={opt} value={opt}>
+          {opt}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -191,6 +112,9 @@ export function PermissionManagementPage() {
   const [savingUserId, setSavingUserId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [matrixDraft, setMatrixDraft] = useState<Record<string, Partial<Pick<RbacMatrixEntryDto, MatrixRoleField>>>>({});
+  const [matrixError, setMatrixError] = useState<string | null>(null);
+
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['users', 'permissions', keyword, roleFilter],
     queryFn: () => {
@@ -200,6 +124,8 @@ export function PermissionManagementPage() {
       return apiGet<UserPermissionDto[]>(`/api/users?${p.toString()}`);
     },
   });
+
+  const { data: matrixSnapshot, isLoading: isMatrixLoading } = useRbacMatrix();
 
   const employees = useMemo(() => users.filter((u) => u.role !== 'Admin'), [users]);
 
@@ -212,6 +138,34 @@ export function PermissionManagementPage() {
       pharmacistCount,
     };
   }, [employees]);
+
+  const matrixRows = matrixSnapshot?.entries ?? [];
+
+  const effectiveMatrixRows = useMemo(() => {
+    return matrixRows.map((row) => {
+      const patch = matrixDraft[row.featureKey];
+      if (!patch) return row;
+      return {
+        ...row,
+        adminAccess: patch.adminAccess !== undefined ? patch.adminAccess : row.adminAccess,
+        warehouseManagerAccess:
+          patch.warehouseManagerAccess !== undefined ? patch.warehouseManagerAccess : row.warehouseManagerAccess,
+        pharmacistAccess: patch.pharmacistAccess !== undefined ? patch.pharmacistAccess : row.pharmacistAccess,
+      };
+    });
+  }, [matrixRows, matrixDraft]);
+
+  const dirtyRowCount = useMemo(() => {
+    return effectiveMatrixRows.filter((row, idx) => {
+      const orig = matrixRows[idx];
+      if (!orig) return false;
+      return (
+        (row.adminAccess ?? '') !== (orig.adminAccess ?? '') ||
+        (row.warehouseManagerAccess ?? '') !== (orig.warehouseManagerAccess ?? '') ||
+        (row.pharmacistAccess ?? '') !== (orig.pharmacistAccess ?? '')
+      );
+    }).length;
+  }, [effectiveMatrixRows, matrixRows]);
 
   const changeRoleMutation = useMutation({
     mutationFn: async ({ userId, role }: { userId: number; role: UserRole }) => {
@@ -237,6 +191,67 @@ export function PermissionManagementPage() {
       setSavingUserId(null);
     },
   });
+
+  const saveMatrixMutation = useMutation({
+    mutationFn: async (entries: RbacMatrixEntryUpdate[]) => {
+      setMatrixError(null);
+      return apiPut<RbacMatrixSnapshotDto>('/api/rbac-matrix', { entries });
+    },
+    onSuccess: (snapshot) => {
+      qc.setQueryData(RBAC_MATRIX_QUERY_KEY, snapshot);
+      setMatrixDraft({});
+      toast.success('Đã lưu ma trận phân quyền RBAC và áp dụng ngay cho toàn hệ thống.');
+    },
+    onError: (e) => {
+      const msg = e instanceof ApiError || e instanceof Error ? e.message : 'Không thể lưu ma trận phân quyền.';
+      setMatrixError(msg);
+      toast.error(msg);
+    },
+  });
+
+  const resetMatrixMutation = useMutation({
+    mutationFn: async () => {
+      setMatrixError(null);
+      return apiPost<RbacMatrixSnapshotDto>('/api/rbac-matrix/reset', {});
+    },
+    onSuccess: (snapshot) => {
+      qc.setQueryData(RBAC_MATRIX_QUERY_KEY, snapshot);
+      setMatrixDraft({});
+      toast.success('Đã khôi phục ma trận phân quyền RBAC về mặc định.');
+    },
+    onError: (e) => {
+      const msg = e instanceof ApiError || e instanceof Error ? e.message : 'Không thể khôi phục ma trận phân quyền.';
+      setMatrixError(msg);
+      toast.error(msg);
+    },
+  });
+
+  const handleCellChange = (featureKey: string, field: MatrixRoleField, nextValue: string | null) => {
+    setMatrixDraft((prev) => ({
+      ...prev,
+      [featureKey]: {
+        ...prev[featureKey],
+        [field]: nextValue,
+      },
+    }));
+  };
+
+  const handleSaveMatrix = () => {
+    const payload: RbacMatrixEntryUpdate[] = effectiveMatrixRows.map((r) => ({
+      featureKey: r.featureKey,
+      adminAccess: r.adminAccess,
+      warehouseManagerAccess: r.warehouseManagerAccess,
+      pharmacistAccess: r.pharmacistAccess,
+    }));
+    saveMatrixMutation.mutate(payload);
+  };
+
+  const handleResetMatrix = () => {
+    if (!window.confirm('Khôi phục toàn bộ ma trận phân quyền RBAC về cấu hình mặc định ban đầu?')) {
+      return;
+    }
+    resetMatrixMutation.mutate();
+  };
 
   const columns: DataTableColumn<UserPermissionDto>[] = [
     {
@@ -306,13 +321,15 @@ export function PermissionManagementPage() {
     },
   ];
 
+  const isMatrixBusy = saveMatrixMutation.isPending || resetMatrixMutation.isPending;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Phân quyền</h2>
           <p className="text-xs text-on-surface-variant mt-0.5">
-            Gán vai trò RBAC cho nhân viên và tra cứu ma trận quyền truy cập theo từng phân hệ.
+            Gán vai trò RBAC cho nhân viên và cấu hình ma trận quyền truy cập theo từng phân hệ.
           </p>
         </div>
         <Link
@@ -400,38 +417,128 @@ export function PermissionManagementPage() {
           />
         </div>
       ) : (
-        <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
-          <div className="px-4 py-3 border-b border-border-hairline bg-surface-low/60 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-headline text-sm font-bold text-on-surface">Ma trận phân quyền RBAC theo vai trò</h3>
-              <p className="text-[11px] text-on-surface-variant">
-                Đồng bộ trực tiếp với cổng kiểm tra quyền RoleGuard (Backend) và RoleRouteGuard (Frontend).
-              </p>
+        <div className="space-y-3">
+          <FormErrorBanner message={matrixError} />
+
+          <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
+            <div className="px-4 py-3 border-b border-border-hairline bg-surface-low/60 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-headline text-sm font-bold text-on-surface">
+                  Ma trận phân quyền RBAC theo vai trò
+                </h3>
+                <p className="text-[11px] text-on-surface-variant">
+                  Admin có thể chỉnh sửa trực tiếp quyền truy cập từng chức năng. Thay đổi được đồng bộ với API Backend (RoleGuard) và điều hướng Frontend (RoleRouteGuard).
+                </p>
+                {matrixSnapshot?.lastUpdatedAt && (
+                  <p className="text-[11px] text-outline mt-0.5">
+                    Cập nhật gần nhất: {formatDateTime(matrixSnapshot.lastUpdatedAt)}
+                    {matrixSnapshot.lastUpdatedByName ? ` bởi ${matrixSnapshot.lastUpdatedByName}` : ''}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {dirtyRowCount > 0 && (
+                  <>
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
+                      {dirtyRowCount} dòng chưa lưu
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isMatrixBusy}
+                      onClick={() => {
+                        setMatrixDraft({});
+                        setMatrixError(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border-hairline bg-surface-lowest hover:bg-surface-low text-xs font-semibold text-on-surface-variant cursor-pointer"
+                    >
+                      <Undo2 className="w-3.5 h-3.5" />
+                      <span>Hủy thay đổi</span>
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  disabled={isMatrixBusy || isMatrixLoading}
+                  onClick={handleResetMatrix}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border-hairline bg-surface-lowest hover:border-amber-400 hover:text-amber-700 disabled:opacity-50 text-xs font-semibold text-on-surface-variant cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{resetMatrixMutation.isPending ? 'Đang khôi phục...' : 'Khôi phục mặc định'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={dirtyRowCount === 0 || isMatrixBusy || isMatrixLoading}
+                  onClick={handleSaveMatrix}
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-primary hover:bg-primary-container disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saveMatrixMutation.isPending ? 'Đang lưu...' : 'Lưu ma trận'}</span>
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border-hairline bg-surface-low text-[11px] font-bold uppercase text-on-surface-variant">
-                  <th className="py-2.5 px-4">Nhóm chức năng</th>
-                  <th className="py-2.5 px-4">Chức năng / Màn hình</th>
-                  <th className="py-2.5 px-4">Quản trị viên (Admin)</th>
-                  <th className="py-2.5 px-4">Thủ kho (WarehouseManager)</th>
-                  <th className="py-2.5 px-4">Dược sĩ (Pharmacist)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-hairline text-xs">
-                {RBAC_MATRIX.map((row) => (
-                  <tr key={`${row.group}-${row.feature}`} className="hover:bg-surface-low/40">
-                    <td className="py-2.5 px-4 font-semibold text-on-surface-variant">{row.group}</td>
-                    <td className="py-2.5 px-4 font-medium text-on-surface">{row.feature}</td>
-                    <td className="py-2.5 px-4"><MatrixCell value={row.admin} /></td>
-                    <td className="py-2.5 px-4"><MatrixCell value={row.warehouseManager} /></td>
-                    <td className="py-2.5 px-4"><MatrixCell value={row.pharmacist} /></td>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-border-hairline bg-surface-low text-[11px] font-bold uppercase text-on-surface-variant">
+                    <th className="py-2.5 px-4">Nhóm chức năng</th>
+                    <th className="py-2.5 px-4">Chức năng / Màn hình</th>
+                    <th className="py-2.5 px-4">Quản trị viên (Admin)</th>
+                    <th className="py-2.5 px-4">Thủ kho (WarehouseManager)</th>
+                    <th className="py-2.5 px-4">Dược sĩ (Pharmacist)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border-hairline text-xs">
+                  {isMatrixLoading ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-outline">
+                        Đang tải ma trận phân quyền RBAC...
+                      </td>
+                    </tr>
+                  ) : (
+                    effectiveMatrixRows.map((row, idx) => {
+                      const orig = matrixRows[idx];
+                      return (
+                        <tr key={row.featureKey} className="hover:bg-surface-low/40">
+                          <td className="py-2.5 px-4 font-semibold text-on-surface-variant whitespace-nowrap">
+                            {row.group}
+                          </td>
+                          <td className="py-2.5 px-4 font-medium text-on-surface">{row.featureName}</td>
+                          <td className="py-2 px-4">
+                            <MatrixEditableCell
+                              value={row.adminAccess}
+                              savedValue={orig?.adminAccess ?? null}
+                              locked={row.isAdminLocked}
+                              disabled={isMatrixBusy}
+                              onChange={(val) => handleCellChange(row.featureKey, 'adminAccess', val)}
+                            />
+                          </td>
+                          <td className="py-2 px-4">
+                            <MatrixEditableCell
+                              value={row.warehouseManagerAccess}
+                              savedValue={orig?.warehouseManagerAccess ?? null}
+                              disabled={isMatrixBusy}
+                              onChange={(val) => handleCellChange(row.featureKey, 'warehouseManagerAccess', val)}
+                            />
+                          </td>
+                          <td className="py-2 px-4">
+                            <MatrixEditableCell
+                              value={row.pharmacistAccess}
+                              savedValue={orig?.pharmacistAccess ?? null}
+                              disabled={isMatrixBusy}
+                              onChange={(val) => handleCellChange(row.featureKey, 'pharmacistAccess', val)}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

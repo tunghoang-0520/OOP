@@ -4,9 +4,12 @@ using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Shared.Domain;
 
+using Pharmacy.WebApi.Middleware;
+
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("debt-payments")]
 [ApiController]
 [Route("api/debt-payments")]
 public sealed class DebtPaymentsController : ControllerBase

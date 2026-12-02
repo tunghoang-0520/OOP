@@ -5,9 +5,12 @@ using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
+using Pharmacy.WebApi.Middleware;
+
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("users")]
 [ApiController]
 [Route("api/users")]
 public sealed class UsersController : ControllerBase

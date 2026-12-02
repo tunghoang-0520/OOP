@@ -35,10 +35,12 @@ import { translateRole, type UserRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { AccountSettingsModal, type AccountSettingsTab } from '../auth/AccountSettingsModal';
 import { usePharmacyProfile, type PharmacyProfileDto } from '../system/usePharmacyProfile';
+import { getAllowedRolesFromMatrix, useRbacMatrix } from '../system/useRbacMatrix';
 
 type GroupCode = 'SAL' | 'INV' | 'CAT' | 'RPT' | 'SYS';
 
 interface NavSpec {
+  featureKey: string;
   to: string;
   label: string;
   group: GroupCode;
@@ -56,34 +58,34 @@ interface SectionSpec {
 
 const NAV_ITEMS: NavSpec[] = [
   // 4. Quản lý bán thuốc (BFD)
-  { to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { to: '/returns', label: 'Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'pos', to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'invoices', to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'returns', to: '/returns', label: 'Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'shifts', to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
-  { to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { to: '/batches', label: 'Quản lý Lô thuốc', group: 'INV', icon: <Boxes className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
-  { to: '/disposals', label: 'Kiểm kê & Xuất hủy', group: 'INV', icon: <Trash2 className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { to: '/debt-payments', label: 'Thanh toán Công nợ NCC', group: 'INV', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'imports', to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'batches', to: '/batches', label: 'Quản lý Lô thuốc', group: 'INV', icon: <Boxes className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
+  { featureKey: 'disposals', to: '/disposals', label: 'Kiểm kê & Xuất hủy', group: 'INV', icon: <Trash2 className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'debt-payments', to: '/debt-payments', label: 'Thanh toán Công nợ NCC', group: 'INV', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 2. Quản lý thông tin danh mục (BFD)
-  { to: '/drugs', label: 'Danh mục Thuốc', group: 'CAT', icon: <Pill className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
-  { to: '/suppliers', label: 'Nhà cung cấp', group: 'CAT', icon: <Truck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { to: '/customers', label: 'Khách hàng', group: 'CAT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
-  { to: '/promotions', label: 'Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
+  { featureKey: 'drugs', to: '/drugs', label: 'Danh mục Thuốc', group: 'CAT', icon: <Pill className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
+  { featureKey: 'suppliers', to: '/suppliers', label: 'Nhà cung cấp', group: 'CAT', icon: <Truck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'customers', to: '/customers', label: 'Khách hàng', group: 'CAT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
+  { featureKey: 'promotions', to: '/promotions', label: 'Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
   // 5. Báo cáo thống kê (BFD)
-  { to: '/reports/revenue', label: 'BC Doanh thu & Lợi nhuận', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { to: '/reports/inventory', label: 'BC Tồn kho & Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { to: '/reports/procurement', label: 'BC Nhập hàng & Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { to: '/reports/forecast', label: 'Dự báo nhập hàng, xả kho', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'BC Doanh thu & Lợi nhuận', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'BC Tồn kho & Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'BC Nhập hàng & Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-forecast', to: '/reports/forecast', label: 'Dự báo nhập hàng, xả kho', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 1. Quản trị hệ thống (BFD)
-  { to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
-  { to: '/permissions', label: 'Phân quyền', group: 'SYS', icon: <ShieldCheck className="w-4 h-4" />, roles: ['Admin'] },
-  { to: '/system-settings', label: 'Quản lý Cấu hình', group: 'SYS', icon: <SlidersHorizontal className="w-4 h-4" />, roles: ['Admin'] },
-  { to: '/backup-restore', label: 'Sao lưu và Phục hồi', group: 'SYS', icon: <DatabaseBackup className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'users', to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'permissions', to: '/permissions', label: 'Phân quyền', group: 'SYS', icon: <ShieldCheck className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'system-settings', to: '/system-settings', label: 'Quản lý Cấu hình', group: 'SYS', icon: <SlidersHorizontal className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'backup-restore', to: '/backup-restore', label: 'Sao lưu và Phục hồi', group: 'SYS', icon: <DatabaseBackup className="w-4 h-4" />, roles: ['Admin'] },
 ];
 
 const SECTIONS: SectionSpec[] = [
@@ -98,6 +100,7 @@ export function MainShellLayout() {
   const { user, avatarUrl, logout } = useAuth();
   const { alerts } = useAlertStream();
   const { profile: pharmacyProfile } = usePharmacyProfile();
+  const { data: rbacMatrix } = useRbacMatrix();
   const navigate = useNavigate();
   const location = useLocation();
   const navRef = useRef<HTMLDivElement>(null);
@@ -170,7 +173,11 @@ export function MainShellLayout() {
   };
 
   const renderTopSection = (sec: SectionSpec) => {
-    const items = NAV_ITEMS.filter((i) => i.group === sec.code && user && i.roles.includes(user.role));
+    const items = NAV_ITEMS.filter((i) => {
+      if (i.group !== sec.code || !user) return false;
+      const allowedRoles = getAllowedRolesFromMatrix(rbacMatrix?.entries, i.featureKey, i.roles) ?? i.roles;
+      return allowedRoles.includes(user.role);
+    });
     if (items.length === 0) return null;
 
     const hasActiveChild = items.some((i) => location.pathname.startsWith(i.to));

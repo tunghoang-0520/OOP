@@ -3,9 +3,12 @@ using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Services;
 
+using Pharmacy.WebApi.Middleware;
+
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("promotions")]
 [ApiController]
 [Route("api/promotions")]
 public sealed class PromotionsController : ControllerBase

@@ -6,6 +6,7 @@ using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
+using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
@@ -69,18 +70,21 @@ public sealed class SystemSettingsController : ControllerBase
         return Ok(_systemSettingService.GetPrintPeripheralsConfig());
     }
 
+    [RbacFeature("system-settings")]
     [HttpGet]
     public ActionResult<SystemSettingsSnapshotDto> GetSettings()
     {
         return Ok(_systemSettingService.GetSettings());
     }
 
+    [RbacFeature("system-settings")]
     [HttpPut]
     public ActionResult<SystemSettingsSnapshotDto> UpdateSettings([FromBody] UpdateSystemSettingsRequest request)
     {
         return Ok(_systemSettingService.UpdateSettings(request));
     }
 
+    [RbacFeature("system-settings")]
     [HttpPost("pharmacy-logo")]
     [RequestSizeLimit(MaxLogoFileSizeBytes)]
     public async Task<ActionResult<PharmacyProfileDto>> UploadPharmacyLogo(IFormFile? file, CancellationToken cancellationToken)
@@ -124,6 +128,7 @@ public sealed class SystemSettingsController : ControllerBase
         return Ok(_systemSettingService.UpdatePharmacyLogo(relativeUrl));
     }
 
+    [RbacFeature("system-settings")]
     [HttpPost("reset")]
     public ActionResult<SystemSettingsSnapshotDto> ResetToDefaults()
     {
@@ -144,12 +149,14 @@ public sealed class SystemSettingsController : ControllerBase
         return Ok(_auditLogService.PurgeExpiredLogs());
     }
 
+    [RbacFeature("backup-restore")]
     [HttpGet("backups")]
     public async Task<ActionResult<BackupSnapshotListDto>> ListBackups(CancellationToken cancellationToken)
     {
         return Ok(await _backupRestoreService.ListBackupsAsync(cancellationToken));
     }
 
+    [RbacFeature("backup-restore")]
     [HttpPost("backups")]
     public async Task<ActionResult<BackupExecutionResultDto>> CreateBackup(
         [FromBody] CreateBackupRequest? request,
@@ -161,6 +168,7 @@ public sealed class SystemSettingsController : ControllerBase
             cancellationToken));
     }
 
+    [RbacFeature("backup-restore")]
     [HttpPost("backups/restore")]
     public async Task<ActionResult<RestoreExecutionResultDto>> RestoreBackup(
         [FromBody] RestoreBackupRequest request,
@@ -174,6 +182,7 @@ public sealed class SystemSettingsController : ControllerBase
             cancellationToken));
     }
 
+    [RbacFeature("backup-restore")]
     [HttpGet("backups/download")]
     public async Task<IActionResult> DownloadBackup(
         [FromQuery] string fileName,
@@ -209,6 +218,7 @@ public sealed class SystemSettingsController : ControllerBase
         return File(payload.Stream, payload.ContentType, payload.FileName);
     }
 
+    [RbacFeature("backup-restore")]
     [HttpPost("backups/upload")]
     [RequestSizeLimit(MaxBackupUploadBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxBackupUploadBytes)]
@@ -226,6 +236,7 @@ public sealed class SystemSettingsController : ControllerBase
         return Ok(created);
     }
 
+    [RbacFeature("backup-restore")]
     [HttpDelete("backups")]
     public async Task<ActionResult<DeleteBackupResultDto>> DeleteBackup(
         [FromQuery] string fileName,

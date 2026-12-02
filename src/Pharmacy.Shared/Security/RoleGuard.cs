@@ -8,6 +8,20 @@ namespace Pharmacy.Shared.Security;
 /// </summary>
 public static class RoleGuard
 {
+    private static readonly AsyncLocal<IReadOnlySet<UserRole>?> DynamicFeatureAllowedRoles = new();
+
+    /// <summary>
+    /// Mở phạm vi kiểm tra phân quyền động theo ma trận RBAC cho luồng xử lý hiện tại.
+    /// Khi giải phóng (Dispose), phạm vi trở về kiểm tra tĩnh mặc định.
+    /// </summary>
+    public static IDisposable BeginDynamicFeatureScope(IEnumerable<UserRole> allowedRoles)
+    {
+        ArgumentNullException.ThrowIfNull(allowedRoles);
+        IReadOnlySet<UserRole>? previous = DynamicFeatureAllowedRoles.Value;
+        DynamicFeatureAllowedRoles.Value = new HashSet<UserRole>(allowedRoles);
+        return new DynamicScopeHandle(previous);
+    }
+
     public static void RequireAuthenticated(ICurrentUserContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -30,9 +44,17 @@ public static class RoleGuard
             throw new ArgumentException("Phải chỉ định ít nhất một vai trò hợp lệ.", nameof(allowedRoles));
         }
 
-        if (!allowedRoles.Contains(context.Role!.Value))
+        IReadOnlySet<UserRole>? dynamicRoles = DynamicFeatureAllowedRoles.Value;
+        bool isAllowed = dynamicRoles is not null
+            ? dynamicRoles.Contains(context.Role!.Value)
+            : allowedRoles.Contains(context.Role!.Value);
+
+        if (!isAllowed)
         {
-            throw new UnauthorizedAccessDomainException(allowedRoles, context.Role);
+            UserRole[] effectiveExpected = dynamicRoles is not null
+                ? dynamicRoles.ToArray()
+                : allowedRoles;
+            throw new UnauthorizedAccessDomainException(effectiveExpected, context.Role);
         }
     }
 
@@ -55,6 +77,27 @@ public static class RoleGuard
             return false;
         }
 
-        return allowedRoles.Contains(context.Role.Value);
+        IReadOnlySet<UserRole>? dynamicRoles = DynamicFeatureAllowedRoles.Value;
+        return dynamicRoles is not null
+            ? dynamicRoles.Contains(context.Role.Value)
+            : allowedRoles.Contains(context.Role.Value);
+    }
+
+    private sealed class DynamicScopeHandle : IDisposable
+    {
+        private readonly IReadOnlySet<UserRole>? _previous;
+        private bool _disposed;
+
+        public DynamicScopeHandle(IReadOnlySet<UserRole>? previous)
+        {
+            _previous = previous;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            DynamicFeatureAllowedRoles.Value = _previous;
+        }
     }
 }

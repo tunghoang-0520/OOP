@@ -1,364 +1,384 @@
-import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Calendar,
-  CreditCard,
-  FileCheck,
+  Award,
+  BarChart3,
+  Boxes,
+  Building2,
+  CheckCircle2,
+  Clock,
+  FileBadge2,
+  HeartPulse,
+  Mail,
+  MapPin,
+  Phone,
   Pill,
-  Receipt,
+  Settings,
   ShieldCheck,
-  Wallet,
+  ShoppingCart,
+  Sparkles,
+  Stethoscope,
+  UserCheck,
 } from 'lucide-react';
-import { apiGet, ApiError } from '../../lib/apiClient';
-import { formatDate, formatNumber, formatVnd } from '../../lib/formatters';
-import { KpiCard, type KpiTone } from '../../components/ui/KpiCard';
-import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
-import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { useAuth } from '../../context/AuthContext';
+import { translateRole, type UserRole } from '../../lib/formatters';
+import { usePharmacyProfile } from '../system/usePharmacyProfile';
 import { cn } from '../../lib/cn';
 
-interface DashboardResponse {
-  bannerTitle: string;
-  bannerSubtitle: string;
-  updatedAtText: string;
-  kpis: {
-    title: string;
-    valueText: string;
-    unitText: string;
-    badgeText: string;
-    subText: string;
-    tone: string;
-    progressRatio: number;
-    targetRoute: string;
-  }[];
-  gridTitle: string;
-  gridCountBadge: string;
-  batches: {
-    batchId: number;
-    batchNumber: string;
-    drugName: string;
-    subtitle: string;
-    supplierName: string;
-    quantityOnHand: number;
-    unit: string;
-    manufactureDate: string;
-    expiryDate: string;
-    daysRemaining: number;
-    historicalCostPrice: number;
-    listPrice: number;
-    statusBadge: string;
-    severity: 'safe' | 'warning' | 'danger' | 'neutral';
-  }[];
-  leftFeedTitle: string;
-  leftFeedActionLabel: string;
-  leftFeedRoute: string;
-  recentDocs: {
-    code: string;
-    statusText: string;
-    subtitle: string;
-    metaText: string;
-    amountText: string;
-    actionLabel: string;
-    targetRoute: string;
-  }[];
-  rightFeedTitle: string;
-  rightFeedBadge: string;
-  scheduleItems: {
-    title: string;
-    subtitle: string;
-    amountText: string;
-    actionLabel: string;
-    isUrgent: boolean;
-    targetRoute: string;
-  }[];
-  rightFooterLabel: string;
-  rightFooterValue: string;
+interface QuickLinkItem {
+  title: string;
+  description: string;
+  to: string;
+  icon: ReactNode;
+  roles: UserRole[];
 }
 
-const KPI_ICONS = [
-  <Wallet className="w-4 h-4" />,
-  <Pill className="w-4 h-4" />,
-  <Calendar className="w-4 h-4" />,
-  <Receipt className="w-4 h-4" />,
+const QUICK_LINKS: QuickLinkItem[] = [
+  {
+    title: 'Bán thuốc (POS)',
+    description: 'Lập hóa đơn, quét mã vạch, thanh toán tiền mặt & VietQR',
+    to: '/pos',
+    icon: <ShoppingCart className="w-4 h-4" />,
+    roles: ['Admin', 'Pharmacist'],
+  },
+  {
+    title: 'Quản lý Lô thuốc',
+    description: 'Theo dõi tồn kho theo lô, hạn dùng FEFO & cảnh báo cận date',
+    to: '/batches',
+    icon: <Boxes className="w-4 h-4" />,
+    roles: ['Admin', 'WarehouseManager', 'Pharmacist'],
+  },
+  {
+    title: 'Danh mục Thuốc',
+    description: 'Tra cứu biệt dược, hoạt chất, đơn vị quy đổi & giá niêm yết',
+    to: '/drugs',
+    icon: <Pill className="w-4 h-4" />,
+    roles: ['Admin', 'WarehouseManager', 'Pharmacist'],
+  },
+  {
+    title: 'Báo cáo Doanh thu & Lợi nhuận',
+    description: 'Thống kê doanh thu, lợi nhuận gộp & hiệu quả kinh doanh',
+    to: '/reports/revenue',
+    icon: <BarChart3 className="w-4 h-4" />,
+    roles: ['Admin', 'Pharmacist'],
+  },
+  {
+    title: 'Báo cáo Tồn kho & Cận date',
+    description: 'Kiểm soát giá trị tồn kho, định mức an toàn & hàng sắp hết hạn',
+    to: '/reports/inventory',
+    icon: <CheckCircle2 className="w-4 h-4" />,
+    roles: ['Admin', 'WarehouseManager'],
+  },
+  {
+    title: 'Cấu hình Thông tin Nhà thuốc',
+    description: 'Cập nhật tên, địa chỉ, hotline, giấy phép GPP & dược sĩ phụ trách',
+    to: '/system-settings',
+    icon: <Settings className="w-4 h-4" />,
+    roles: ['Admin'],
+  },
+];
+
+const CORE_PILLARS = [
+  {
+    title: 'Thuốc chính hãng 100%',
+    description: 'Nguồn gốc minh bạch từ các công ty dược phẩm uy tín, đầy đủ hóa đơn và chứng từ kiểm định chất lượng.',
+    icon: <ShieldCheck className="w-5 h-5 text-primary" />,
+    bg: 'bg-primary/10',
+  },
+  {
+    title: 'Kiểm soát lô & hạn dùng FEFO',
+    description: 'Quản lý chặt chẽ từng lô nhập, ưu tiên xuất trước các lô có hạn sử dụng gần hơn nhằm đảm bảo an toàn.',
+    icon: <Boxes className="w-5 h-5 text-tertiary" />,
+    bg: 'bg-tertiary/10',
+  },
+  {
+    title: 'Bảo quản đạt chuẩn GSP / GPP',
+    description: 'Theo dõi điều kiện nhiệt độ, độ ẩm tiêu chuẩn giúp giữ nguyên vẹn chất lượng và hoạt lực của thuốc.',
+    icon: <HeartPulse className="w-5 h-5 text-primary" />,
+    bg: 'bg-secondary-fixed/50',
+  },
+  {
+    title: 'Tư vấn dược lâm sàng tận tâm',
+    description: 'Đội ngũ dược sĩ chuyên môn cao hỗ trợ tra cứu tương tác thuốc, hướng dẫn sử dụng đúng liều, an toàn.',
+    icon: <Stethoscope className="w-5 h-5 text-primary" />,
+    bg: 'bg-surface-container',
+  },
 ];
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['dashboard'],
-    queryFn: () => apiGet<DashboardResponse>('/api/dashboard'),
-  });
+  const { user } = useAuth();
+  const { profile, isLoading } = usePharmacyProfile();
 
-  const errorMessage = isError
-    ? error instanceof ApiError
-      ? error.message
-      : 'Không thể tải dữ liệu bảng điều khiển. Vui lòng thử lại sau.'
-    : null;
+  const isAdmin = user?.role === 'Admin';
+  const visibleQuickLinks = QUICK_LINKS.filter(
+    (item) => !user?.role || item.roles.includes(user.role)
+  ).slice(0, 5);
 
-  if (isError && !data) {
-    return (
-      <div className="space-y-4">
-        <FormErrorBanner message={errorMessage} />
-      </div>
-    );
-  }
-
-  if (isLoading || !data) {
-    return (
-      <div className="space-y-4">
-        <div className="h-20 rounded-xl bg-surface-low animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-36 rounded-xl bg-surface-lowest border border-border-hairline animate-pulse" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const primaryAction =
+    user?.role === 'WarehouseManager'
+      ? { label: 'Quản lý Lô thuốc', to: '/batches' }
+      : { label: 'Mở quầy Bán thuốc (POS)', to: '/pos' };
 
   return (
     <div className="space-y-5 animate-fade-slide-in">
-      <FormErrorBanner message={errorMessage} />
-      {/* Top GSP Operational Banner */}
-      <div
-        className="rounded-2xl p-5 border border-border-hairline flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-clinical relative overflow-hidden"
-        style={{ background: 'linear-gradient(135deg, #eff4ff 0%, #e5eeff 55%, #d9f9f1 100%)' }}
+      {/* Hero Intro Banner */}
+      <section
+        className="rounded-2xl p-6 border border-border-hairline shadow-clinical relative overflow-hidden"
+        style={{ background: 'linear-gradient(135deg, #eff4ff 0%, #e5eeff 52%, #d9f9f1 100%)' }}
       >
-        <div className="flex items-center gap-3.5 relative">
-          <div className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-sm">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="font-headline text-base font-bold text-on-surface">{data.bannerTitle}</p>
-            <p className="text-xs text-on-surface-variant mt-0.5">{data.bannerSubtitle}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-lowest text-primary font-mono-data text-[11px] font-semibold border border-border-hairline">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            GSP-TEMP: 21.4°C / 58% RH
-          </span>
-          <span className="font-mono-data text-[11px] text-on-surface-variant bg-surface-container px-2.5 py-1 rounded-lg">
-            {data.updatedAtText}
-          </span>
-        </div>
-      </div>
-
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {data.kpis.map((kpi, idx) => (
-          <KpiCard
-            key={kpi.title}
-            title={kpi.title}
-            valueText={kpi.valueText}
-            unitText={kpi.unitText}
-            badgeText={kpi.badgeText}
-            subText={kpi.subText}
-            tone={(kpi.tone as KpiTone) || 'primary'}
-            progressRatio={kpi.progressRatio}
-            icon={KPI_ICONS[idx % KPI_ICONS.length]}
-            onClick={() => navigate(kpi.targetRoute)}
-          />
-        ))}
-      </div>
-
-      {/* Bảng Danh Mục Lô Thuốc Hiện Hành (FEFO) */}
-      <div className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden">
-        <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-container">
-          <div className="flex items-center gap-2.5">
-            <h3 className="font-headline text-sm font-bold text-on-surface">{data.gridTitle}</h3>
-            <span className="font-mono-data text-[11px] font-semibold text-primary bg-secondary-fixed/60 px-2.5 py-0.5 rounded-full">
-              {data.gridCountBadge}
-            </span>
-          </div>
-          <div className="flex items-center gap-4 text-[11px] font-medium text-on-surface-variant">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-tertiary" /> &gt; 30 Ngày
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-warning" /> Cận date (≤ 30n)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-error" /> Hết hạn
-            </span>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-low text-outline text-[11px] font-semibold uppercase tracking-wider border-b border-border-hairline">
-                <th className="py-3 px-4">Mã Lô</th>
-                <th className="py-3 px-4">Tên Biệt Dược &amp; Hoạt Chất</th>
-                <th className="py-3 px-4">Nhà Cung Cấp</th>
-                <th className="py-3 px-4 text-right">Tồn Kho</th>
-                <th className="py-3 px-4">ĐVT</th>
-                <th className="py-3 px-4">NSX</th>
-                <th className="py-3 px-4">Hạn Sử Dụng (EXP)</th>
-                <th className="py-3 px-4 text-right">Giá Nhập</th>
-                <th className="py-3 px-4 text-right">Giá Lẻ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container text-[13px]">
-              {data.batches.map((b) => (
-                <tr
-                  key={b.batchId}
-                  onClick={() => navigate('/batches')}
-                  className={cn(
-                    'cursor-pointer transition-colors hover:bg-surface-low/60',
-                    b.severity === 'danger' && 'bg-rose-50/40',
-                    b.severity === 'warning' && 'bg-amber-50/40'
-                  )}
-                >
-                  <td className="py-3 px-4 font-mono-data font-bold text-primary whitespace-nowrap">
-                    {b.batchNumber}
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-on-surface">{b.drugName}</div>
-                  </td>
-                  <td className="py-3 px-4 text-on-surface-variant">{b.supplierName}</td>
-                  <td className="py-3 px-4 text-right font-mono-data font-bold">{formatNumber(b.quantityOnHand)}</td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded bg-surface-container text-[11px] font-medium">
-                      {b.unit}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 font-mono-data text-outline text-xs">{formatDate(b.manufactureDate)}</td>
-                  <td className="py-3 px-4">
-                    <div className="flex flex-col gap-1 items-start">
-                      <span className="font-mono-data font-semibold text-xs">{formatDate(b.expiryDate)}</span>
-                      <StatusBadge
-                        label={b.statusBadge}
-                        tone={b.severity as BadgeTone}
-                        dot
-                        pulse={b.severity === 'danger'}
-                      />
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono-data text-outline">{formatVnd(b.historicalCostPrice)}</td>
-                  <td className="py-3 px-4 text-right font-mono-data font-bold text-primary">{formatVnd(b.listPrice)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Bottom 12-Col Feed Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Feed (7 cols) */}
-        <div className="lg:col-span-7 bg-surface-lowest rounded-xl p-5 border border-border-hairline shadow-clinical flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3">
-              <div className="flex items-center gap-2">
-                <FileCheck className="w-5 h-5 text-primary" />
-                <h4 className="font-headline text-sm font-bold text-on-surface">{data.leftFeedTitle}</h4>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative">
+          <div className="flex items-start gap-4 max-w-3xl">
+            {profile.pharmacyLogoUrl ? (
+              <img
+                src={profile.pharmacyLogoUrl}
+                alt={profile.pharmacyName}
+                className="w-16 h-16 rounded-2xl object-contain bg-white border border-border-hairline p-1.5 shadow-sm shrink-0"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-2xl bg-primary text-white flex items-center justify-center shrink-0 shadow-sm">
+                <ShieldCheck className="w-8 h-8" />
               </div>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary text-white text-[11px] font-semibold tracking-wide">
+                  <Sparkles className="w-3 h-3" />
+                  GIỚI THIỆU NHÀ THUỐC
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-lowest text-primary border border-border-hairline font-mono-data text-[11px] font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-tertiary" />
+                  Đạt chuẩn Thực hành tốt Nhà thuốc (GPP)
+                </span>
+              </div>
+
+              <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface tracking-tight">
+                {profile.pharmacyName}
+              </h1>
+
+              <p className="text-sm text-on-surface-variant leading-relaxed">
+                Hệ thống nhà thuốc chuyên nghiệp cam kết cung ứng thuốc chính hãng, nguồn gốc minh bạch,
+                bảo quản theo tiêu chuẩn GSP và tư vấn sử dụng thuốc an toàn, hiệu quả cho cộng đồng.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
+            {user && (
+              <div className="px-3.5 py-2 rounded-xl bg-surface-lowest/90 border border-border-hairline text-left lg:text-right">
+                <div className="text-[11px] text-outline font-medium">
+                  Xin chào, <span className="font-semibold text-on-surface">{user.fullName}</span>
+                </div>
+                <div className="text-[11px] font-mono-data font-semibold text-primary">
+                  Vai trò: {translateRole(user.role)}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => navigate(data.leftFeedRoute)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                onClick={() => navigate(primaryAction.to)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs cursor-pointer"
               >
-                <span>{data.leftFeedActionLabel}</span>
+                <span>{primaryAction.label}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
-            </div>
-
-            <div className="space-y-2.5 mt-1">
-              {data.recentDocs.length === 0 ? (
-                <div className="py-8 text-center text-xs text-outline bg-surface-low rounded-xl">
-                  Chưa có chứng từ phát sinh gần đây.
-                </div>
-              ) : (
-                data.recentDocs.map((doc) => (
-                  <div
-                    key={doc.code}
-                    className="p-3.5 rounded-xl bg-surface-low hover:bg-surface-container/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-data text-sm font-bold text-on-surface">{doc.code}</span>
-                        <StatusBadge
-                          label={doc.statusText}
-                          tone={doc.statusText.toLowerCase().includes('hủy') ? 'danger' : doc.statusText.includes('Nháp') || doc.statusText.includes('kiểm') ? 'mint' : 'safe'}
-                        />
-                      </div>
-                      <p className="font-mono-data text-[11px] text-outline">{doc.metaText}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-mono-data text-sm font-bold text-on-surface">{doc.amountText}</div>
-                      <button
-                        type="button"
-                        onClick={() => navigate(doc.targetRoute)}
-                        className="mt-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
-                      >
-                        {doc.actionLabel}
-                      </button>
-                    </div>
-                  </div>
-                ))
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/system-settings')}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-lowest text-on-surface border border-border-hairline text-xs font-semibold hover:bg-surface-low transition-colors cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5 text-primary" />
+                  <span>Cập nhật thông tin</span>
+                </button>
               )}
             </div>
           </div>
         </div>
+      </section>
 
-        {/* Right Feed (5 cols) */}
-        <div className="lg:col-span-5 bg-surface-lowest rounded-xl p-5 border border-border-hairline shadow-clinical flex flex-col justify-between">
+      {/* 4 Pharmacy Info Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Chief Pharmacist */}
+        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+              Dược sĩ phụ trách
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
+            </div>
+          </div>
           <div>
-            <div className="flex items-center justify-between pb-3">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-primary" />
-                <h4 className="font-headline text-sm font-bold text-on-surface">{data.rightFeedTitle}</h4>
+            <div className={cn('font-headline text-base font-bold text-on-surface', isLoading && 'animate-pulse')}>
+              {profile.chiefPharmacistName || 'Chưa cập nhật'}
+            </div>
+            <p className="text-xs text-on-surface-variant mt-1">
+              Chịu trách nhiệm chuyên môn dược &amp; tư vấn lâm sàng
+            </p>
+          </div>
+          <div className="pt-2 border-t border-surface-container flex items-center gap-1.5 text-[11px] font-medium text-primary">
+            <Award className="w-3.5 h-3.5 shrink-0" />
+            <span>Dược sĩ Đại học phụ trách chuyên môn</span>
+          </div>
+        </div>
+
+        {/* Card 2: GPP & Business License */}
+        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+              Pháp lý &amp; Chứng nhận
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center">
+              <FileBadge2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div className="font-mono-data text-sm font-bold text-on-surface">
+              {profile.gppCertificateNumber || 'Đạt chuẩn GPP'}
+            </div>
+            <p className="text-xs text-on-surface-variant">
+              Số GCN GPP: <span className="font-mono-data font-semibold">{profile.gppCertificateNumber || 'Chưa cập nhật'}</span>
+            </p>
+          </div>
+          <div className="pt-2 border-t border-surface-container flex items-center gap-1.5 text-[11px] font-medium text-on-surface-variant">
+            <Building2 className="w-3.5 h-3.5 text-outline shrink-0" />
+            <span className="truncate">
+              GPKD: <span className="font-mono-data font-semibold text-on-surface">{profile.businessLicenseNumber || 'Chưa cập nhật'}</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Card 3: Address & Opening Hours */}
+        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+              Địa chỉ cơ sở
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-surface-container text-primary flex items-center justify-center">
+              <MapPin className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="text-sm font-bold text-on-surface leading-snug">
+              {profile.pharmacyAddress || 'Chưa cập nhật địa chỉ'}
+            </div>
+          </div>
+          <div className="pt-2 border-t border-surface-container flex items-center gap-1.5 text-[11px] font-medium text-on-surface-variant">
+            <Clock className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>Mở cửa: 07:00 – 22:00 (Thứ 2 – Chủ nhật)</span>
+          </div>
+        </div>
+
+        {/* Card 4: Contact & Tax Code */}
+        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+              Liên hệ &amp; Mã số thuế
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-secondary-fixed/60 text-primary flex items-center justify-center">
+              <Phone className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div className="font-mono-data text-base font-bold text-primary">
+              {profile.pharmacyHotline || 'Chưa cập nhật'}
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant truncate">
+              <Mail className="w-3.5 h-3.5 text-outline shrink-0" />
+              <span className="truncate">{profile.pharmacyEmail || 'Chưa cập nhật email'}</span>
+            </div>
+          </div>
+          <div className="pt-2 border-t border-surface-container flex items-center justify-between text-[11px] font-medium text-on-surface-variant">
+            <span>Mã số thuế:</span>
+            <span className="font-mono-data font-semibold text-on-surface">
+              {profile.pharmacyTaxCode || 'Chưa cập nhật'}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* About & Quick Access Grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Core Values & Commitments (7 cols) */}
+        <div className="lg:col-span-7 bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical space-y-4">
+          <div className="flex items-center justify-between border-b border-surface-container pb-3">
+            <div>
+              <h2 className="font-headline text-sm font-bold text-on-surface">
+                Giá trị cốt lõi &amp; Tiêu chuẩn hoạt động
+              </h2>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Quy trình vận hành chuẩn hóa giúp đảm bảo an toàn thuốc và trải nghiệm khách hàng
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {CORE_PILLARS.map((pillar) => (
+              <div
+                key={pillar.title}
+                className="p-4 rounded-xl bg-surface-low/70 border border-border-hairline/70 space-y-2"
+              >
+                <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center', pillar.bg)}>
+                  {pillar.icon}
+                </div>
+                <h3 className="font-headline text-sm font-bold text-on-surface">{pillar.title}</h3>
+                <p className="text-xs text-on-surface-variant leading-relaxed">{pillar.description}</p>
               </div>
-              <StatusBadge label={data.rightFeedBadge} tone="warning" />
+            ))}
+          </div>
+        </div>
+
+        {/* Right: Quick Access Navigation (5 cols) */}
+        <div className="lg:col-span-5 bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="border-b border-surface-container pb-3">
+              <h2 className="font-headline text-sm font-bold text-on-surface">
+                Truy cập nhanh chức năng
+              </h2>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Các phân hệ nghiệp vụ chính dành cho tài khoản của bạn
+              </p>
             </div>
 
-            <div className="space-y-2.5 mt-1">
-              {data.scheduleItems.length === 0 ? (
-                <div className="py-8 text-center text-xs text-outline bg-surface-low rounded-xl">
-                  Không có khoản cần xử lý.
-                </div>
-              ) : (
-                data.scheduleItems.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(
-                      'p-3.5 rounded-xl flex items-center justify-between gap-3',
-                      item.isUrgent ? 'bg-error-container/35' : 'bg-surface-low'
-                    )}
-                  >
+            <div className="space-y-2">
+              {visibleQuickLinks.map((item) => (
+                <button
+                  key={item.to}
+                  type="button"
+                  onClick={() => navigate(item.to)}
+                  className="w-full text-left p-3 rounded-xl bg-surface-low hover:bg-surface-container/70 border border-transparent hover:border-border-hairline transition-all flex items-center justify-between gap-3 cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-surface-lowest border border-border-hairline text-primary flex items-center justify-center shrink-0">
+                      {item.icon}
+                    </div>
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-on-surface truncate">{item.title}</div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className={cn('font-mono-data text-xs font-bold', item.isUrgent ? 'text-error' : 'text-on-surface')}>
-                        {item.amountText}
+                      <div className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                        {item.description}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => navigate(item.targetRoute)}
-                        className={cn(
-                          'mt-1 px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer',
-                          item.isUrgent
-                            ? 'bg-primary text-white hover:bg-primary-container'
-                            : 'bg-surface-high text-on-surface hover:bg-surface-container'
-                        )}
-                      >
-                        {item.actionLabel}
-                      </button>
                     </div>
                   </div>
-                ))
-              )}
+                  <ArrowRight className="w-4 h-4 text-outline group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="mt-4 p-2.5 bg-surface-low rounded-lg flex items-center justify-between border border-border-hairline">
-            <span className="text-xs font-medium text-on-surface-variant">{data.rightFooterLabel}</span>
-            <span className="font-mono-data text-xs font-bold text-primary">{data.rightFooterValue}</span>
+          <div className="p-3 rounded-xl bg-surface-low border border-border-hairline flex items-center justify-between text-xs">
+            <span className="text-on-surface-variant font-medium">Trạng thái hệ thống</span>
+            <span className="inline-flex items-center gap-1.5 font-mono-data font-semibold text-primary">
+              <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse" />
+              Sẵn sàng phục vụ
+            </span>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

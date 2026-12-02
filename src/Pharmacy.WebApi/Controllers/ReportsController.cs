@@ -11,6 +11,8 @@ using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Security;
 using Pharmacy.WebApi.Services;
 
+using Pharmacy.WebApi.Middleware;
+
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
@@ -88,6 +90,7 @@ public sealed class ReportsController : ControllerBase
         return Ok(_exporterFactory.GetSupportedFormats());
     }
 
+    [RbacFeature("reports-inventory")]
     [HttpGet("bc01")]
     public ActionResult<StockExpiryReportResult> GetBc01(
         [FromQuery] DateTime? referenceDate = null,
@@ -106,6 +109,7 @@ public sealed class ReportsController : ControllerBase
             onlyNearExpiryOrExpired: onlyNearOrExpired));
     }
 
+    [RbacFeature("reports-procurement")]
     [HttpGet("bc02")]
     public ActionResult<ProcurementDebtReportResult> GetBc02(
         [FromQuery] DateTime? fromDate = null,
@@ -117,6 +121,7 @@ public sealed class ReportsController : ControllerBase
         return Ok(_inventoryReportService.GetProcurementAndDebtReport(from, to, supplierId));
     }
 
+    [RbacFeature("reports-revenue")]
     [HttpGet("bc03")]
     public ActionResult<IReadOnlyList<RevenueReportRow>> GetBc03(
         [FromQuery] DateTime? fromDate = null,
@@ -128,6 +133,7 @@ public sealed class ReportsController : ControllerBase
         return Ok(_consolidatedReportService.GetRevenueReport(from, to, staffUserId));
     }
 
+    [RbacFeature("reports-revenue")]
     [HttpGet("bc04")]
     public ActionResult<IReadOnlyList<CustomerPrescriptionReportRow>> GetBc04(
         [FromQuery] DateTime? fromDate = null,
@@ -170,6 +176,7 @@ public sealed class ReportsController : ControllerBase
         return Ok(_auditEngine.GenerateAuditSummary(documents));
     }
 
+    [RbacFeature("reports-forecast")]
     [HttpGet("forecast")]
     public ActionResult<SmartForecastSummary> GetForecast(
         [FromQuery] DateTime? fromDate = null,
@@ -181,6 +188,7 @@ public sealed class ReportsController : ControllerBase
         return Ok(_forecastService.GenerateReorderForecast(from, to, targetCoverDays));
     }
 
+    [RbacFeature("reports-forecast")]
     [HttpGet("clearance")]
     public ActionResult<ClearanceReportDto> GetClearance(
         [FromQuery] DateTime? referenceDate = null,

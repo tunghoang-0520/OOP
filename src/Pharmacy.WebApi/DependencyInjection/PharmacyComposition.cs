@@ -44,6 +44,14 @@ public static class PharmacyComposition
             SystemBusinessConfig initial = SystemConfigProvider.BuildInitialConfig(config, dbSettings);
             return new SystemConfigProvider(initial);
         });
+        services.AddSingleton<IRbacMatrixRepository, SqlRbacMatrixRepository>();
+        services.AddSingleton<IRbacMatrixProvider>(sp =>
+        {
+            IRbacMatrixRepository repo = sp.GetRequiredService<IRbacMatrixRepository>();
+            IReadOnlyList<RbacMatrixEntry> dbEntries = repo.GetAll(out DateTime? lastUpdatedAt, out string? lastUpdatedByName);
+            IReadOnlyList<RbacMatrixEntry> initial = RbacMatrixProvider.BuildInitialEntries(RbacMatrixService.DefaultEntries, dbEntries);
+            return new RbacMatrixProvider(initial, lastUpdatedAt, lastUpdatedByName);
+        });
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IPharmacyEventBus, PharmacyEventBus>();
         services.AddSingleton<DocumentAuditEngine>();
@@ -152,6 +160,7 @@ public static class PharmacyComposition
         services.AddSingleton<IAuditLogService>(sp => sp.GetRequiredService<AuditLogService>());
         services.AddSingleton<IGoogleDriveBackupStorage, GoogleDriveBackupStorage>();
         services.AddScoped<SystemSettingService>();
+        services.AddScoped<RbacMatrixService>();
         services.AddScoped<BackupRestoreService>();
 
         return services;

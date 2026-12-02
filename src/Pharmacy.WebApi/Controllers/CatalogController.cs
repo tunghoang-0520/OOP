@@ -7,9 +7,12 @@ using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Security;
 
+using Pharmacy.WebApi.Middleware;
+
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("drugs")]
 [ApiController]
 [Route("api/catalog")]
 public sealed class CatalogController : ControllerBase
@@ -233,6 +236,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(_catalogService.SaveDrugUnitConversions(id, items));
     }
 
+    [RbacFeature("suppliers")]
     [HttpGet("suppliers")]
     public ActionResult<IReadOnlyList<Supplier>> GetSuppliers(
         [FromQuery] string? keyword = null,
@@ -241,6 +245,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(_catalogService.GetSuppliers(keyword, includeInactive));
     }
 
+    [RbacFeature("suppliers")]
     [HttpPost("suppliers")]
     public IActionResult CreateSupplier([FromBody] CreateSupplierRequest request)
     {
@@ -256,6 +261,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(new { id });
     }
 
+    [RbacFeature("suppliers")]
     [HttpPut("suppliers/{id:int}")]
     public IActionResult UpdateSupplier(int id, [FromBody] UpdateSupplierRequest request)
     {
@@ -270,6 +276,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(new { message = "Cập nhật nhà cung cấp thành công." });
     }
 
+    [RbacFeature("suppliers")]
     [HttpPatch("suppliers/{id:int}/active")]
     public IActionResult SetSupplierActive(int id, [FromBody] SetActiveRequest request)
     {

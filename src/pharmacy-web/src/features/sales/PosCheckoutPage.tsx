@@ -744,7 +744,7 @@ export function PosCheckoutPage() {
 
       {tab === 'pos' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Drug Picker & Cart */}
+          {/* Left: Drug Picker */}
           <div className="lg:col-span-7 space-y-4">
             <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 space-y-3">
               {/* 3 chế độ thêm sản phẩm vào hóa đơn */}
@@ -813,7 +813,7 @@ export function PosCheckoutPage() {
                       className="w-full h-10 pl-9 pr-3.5 rounded-lg border border-input-border bg-surface-low/40 text-sm outline-none focus:border-primary focus:bg-surface-lowest"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[480px] overflow-y-auto pr-1">
                     {filteredDrugs.map((d) => (
                       <button
                         key={d.drugId}
@@ -862,7 +862,10 @@ export function PosCheckoutPage() {
                 </div>
               )}
             </div>
+          </div>
 
+          {/* Right: Cart & Billing Panel */}
+          <div className="lg:col-span-5 space-y-4">
             {/* Cart Table */}
             <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
               <div className="px-4 py-3 border-b border-surface-container flex items-center justify-between">
@@ -873,120 +876,121 @@ export function PosCheckoutPage() {
                   </button>
                 )}
               </div>
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-surface-low text-outline uppercase text-[10px] border-b border-border-hairline">
-                    <th className="py-2.5 px-3">Thuốc</th>
-                    <th className="py-2.5 px-3 text-right">Đơn giá</th>
-                    <th className="py-2.5 px-3 text-center">Số lượng</th>
-                    <th className="py-2.5 px-3 text-right">Thành tiền</th>
-                    <th className="py-2.5 px-2" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-surface-container">
-                  {cart.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-outline">
-                        Chọn thuốc từ danh sách phía trên để thêm vào giỏ hàng.
-                      </td>
+              <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-surface-low text-outline uppercase text-[10px] border-b border-border-hairline sticky top-0 z-10">
+                      <th className="py-2.5 px-2.5">Thuốc</th>
+                      <th className="py-2.5 px-2 text-right">Đơn giá</th>
+                      <th className="py-2.5 px-2 text-center">Số lượng</th>
+                      <th className="py-2.5 px-2.5 text-right">Thành tiền</th>
+                      <th className="py-2.5 px-1.5" />
                     </tr>
-                  ) : (
-                    cart.map((c) => {
-                      const conversions = unitConversionsByDrug[c.drugId] ?? [];
-                      return (
-                      <tr key={c.drugId}>
-                        <td className="py-2.5 px-3">
-                          <div className="font-semibold text-on-surface">{c.drugName}</div>
-                          <div className="text-[10px] text-outline">{c.activeIngredient} • Tồn: {c.maxStock}</div>
-                          {conversions.length > 0 && (
-                            <div className="mt-1 flex flex-wrap items-center gap-1">
-                              {conversions.map((u) => (
-                                <button
-                                  key={u.id}
-                                  type="button"
-                                  onClick={() => {
-                                    const rawDose = window.prompt(
-                                      `Nhập số lượng theo đơn vị "${u.unitName}" (1 ${u.unitName} = ${u.conversionFactor} đơn vị cơ bản, quy tắc làm tròn: ${inventoryRules.doseRoundingMode}):`,
-                                      '1'
-                                    );
-                                    if (!rawDose) return;
-                                    const parsedDose = Number(rawDose);
-                                    if (Number.isNaN(parsedDose) || parsedDose <= 0) return;
-                                    const baseQty = roundDoseToBaseUnits(
-                                      parsedDose * u.conversionFactor,
-                                      inventoryRules.doseRoundingMode
-                                    );
-                                    setCart((p) =>
-                                      p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: baseQty } : x))
-                                    );
-                                  }}
-                                  className="px-1.5 py-0.5 rounded bg-surface-container hover:bg-primary/10 text-[10px] font-semibold text-primary border border-border-hairline cursor-pointer"
-                                  title={`1 ${u.unitName} = ${u.conversionFactor} đv cơ bản (${formatVnd(u.sellingPrice)})`}
-                                >
-                                  +{u.unitName} (×{u.conversionFactor})
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono-data">{formatVnd(c.unitPrice)}</td>
-                        <td className="py-2.5 px-3">
-                          <div className="inline-flex items-center justify-center gap-1 w-full">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCart((p) =>
-                                  p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))
-                                )
-                              }
-                              className="w-6 h-6 rounded border border-input-border flex items-center justify-center hover:bg-surface-low cursor-pointer"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <input
-                              type="number"
-                              min={1}
-                              value={c.quantity}
-                              onChange={(e) => {
-                                const q = Math.max(1, Number(e.target.value));
-                                setCart((p) => p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: q } : x)));
-                              }}
-                              className="w-12 h-6 text-center rounded border border-input-border font-mono-data font-bold"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCart((p) => p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: x.quantity + 1 } : x)))
-                              }
-                              className="w-6 h-6 rounded border border-input-border flex items-center justify-center hover:bg-surface-low cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono-data font-bold text-primary">
-                          {formatVnd(c.quantity * c.unitPrice)}
-                        </td>
-                        <td className="py-2.5 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setCart((p) => p.filter((x) => x.drugId !== c.drugId))}
-                            className="p-1 text-error hover:bg-rose-50 rounded cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container">
+                    {cart.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-10 text-center text-outline">
+                          Chọn thuốc từ danh sách bên trái để thêm vào giỏ hàng.
                         </td>
                       </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      cart.map((c) => {
+                        const conversions = unitConversionsByDrug[c.drugId] ?? [];
+                        return (
+                        <tr key={c.drugId}>
+                          <td className="py-2.5 px-2.5">
+                            <div className="font-semibold text-on-surface">{c.drugName}</div>
+                            <div className="text-[10px] text-outline">{c.activeIngredient} • Tồn: {c.maxStock}</div>
+                            {conversions.length > 0 && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1">
+                                {conversions.map((u) => (
+                                  <button
+                                    key={u.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const rawDose = window.prompt(
+                                        `Nhập số lượng theo đơn vị "${u.unitName}" (1 ${u.unitName} = ${u.conversionFactor} đơn vị cơ bản, quy tắc làm tròn: ${inventoryRules.doseRoundingMode}):`,
+                                        '1'
+                                      );
+                                      if (!rawDose) return;
+                                      const parsedDose = Number(rawDose);
+                                      if (Number.isNaN(parsedDose) || parsedDose <= 0) return;
+                                      const baseQty = roundDoseToBaseUnits(
+                                        parsedDose * u.conversionFactor,
+                                        inventoryRules.doseRoundingMode
+                                      );
+                                      setCart((p) =>
+                                        p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: baseQty } : x))
+                                      );
+                                    }}
+                                    className="px-1.5 py-0.5 rounded bg-surface-container hover:bg-primary/10 text-[10px] font-semibold text-primary border border-border-hairline cursor-pointer"
+                                    title={`1 ${u.unitName} = ${u.conversionFactor} đv cơ bản (${formatVnd(u.sellingPrice)})`}
+                                  >
+                                    +{u.unitName} (×{u.conversionFactor})
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-data whitespace-nowrap">{formatVnd(c.unitPrice)}</td>
+                          <td className="py-2.5 px-2">
+                            <div className="inline-flex items-center justify-center gap-1 w-full">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCart((p) =>
+                                    p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))
+                                  )
+                                }
+                                className="w-6 h-6 rounded border border-input-border flex items-center justify-center hover:bg-surface-low cursor-pointer shrink-0"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <input
+                                type="number"
+                                min={1}
+                                value={c.quantity}
+                                onChange={(e) => {
+                                  const q = Math.max(1, Number(e.target.value));
+                                  setCart((p) => p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: q } : x)));
+                                }}
+                                className="w-10 h-6 text-center rounded border border-input-border font-mono-data font-bold"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCart((p) => p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: x.quantity + 1 } : x)))
+                                }
+                                className="w-6 h-6 rounded border border-input-border flex items-center justify-center hover:bg-surface-low cursor-pointer shrink-0"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2.5 text-right font-mono-data font-bold text-primary whitespace-nowrap">
+                            {formatVnd(c.quantity * c.unitPrice)}
+                          </td>
+                          <td className="py-2.5 px-1.5 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setCart((p) => p.filter((x) => x.drugId !== c.drugId))}
+                              className="p-1 text-error hover:bg-rose-50 rounded cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
 
-          {/* Right: Sticky Billing & Clinical Safety Panel */}
-          <div className="lg:col-span-5 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5 sticky top-20">
+            {/* Billing & Clinical Safety Panel */}
+            <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5 lg:sticky lg:top-20">
             <FormErrorBanner message={error} />
 
             {/* Clinical Safety Advisor Realtime Banner */}
@@ -1398,6 +1402,7 @@ export function PosCheckoutPage() {
                     ? 'Xác nhận đã nhận tiền & Xuất kho FEFO'
                     : 'Thanh toán & Xuất kho FEFO'}
             </button>
+            </div>
           </div>
         </div>
       ) : (

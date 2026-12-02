@@ -6,9 +6,12 @@ using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
+using Pharmacy.WebApi.Middleware;
+
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("imports")]
 [ApiController]
 [Route("api/imports")]
 public sealed class ImportsController : ControllerBase
