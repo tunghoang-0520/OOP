@@ -285,6 +285,33 @@ public sealed class DrugBatch : BaseEntity
         MarkUpdated(now);
     }
 
+    /// <summary>
+    /// Điều chỉnh tồn kho thực tế sau kiểm kê (BFD 3.3).
+    /// </summary>
+    public void AdjustStockQuantity(int actualQuantity, DateTime? now = null)
+    {
+        if (actualQuantity < 0)
+        {
+            throw new ValidationDomainException("Số lượng tồn thực tế sau kiểm kê không được âm.");
+        }
+
+        if (Status == BatchStatus.Disposed)
+        {
+            throw new InvalidStateTransitionException(
+                Status.ToString(),
+                "AdjustStockQuantity",
+                $"Lô thuốc {BatchNumber} đã xuất hủy (Disposed), không thể cân bằng tồn kho.");
+        }
+
+        QuantityOnHand = actualQuantity;
+        if (Status != BatchStatus.Expired)
+        {
+            Status = actualQuantity == 0 ? BatchStatus.Depleted : BatchStatus.Active;
+        }
+
+        MarkUpdated(now);
+    }
+
     internal void MarkCancelledByImport(DateTime? now = null)
     {
         if (!CanCancelImport())

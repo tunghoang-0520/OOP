@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Pharmacy.Infrastructure.Export;
 using Pharmacy.Inventory.Domain;
+using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
@@ -26,16 +28,25 @@ public sealed class ImportsController : ControllerBase
         DateTime DocumentDate,
         int SupplierId,
         string? Notes,
-        IReadOnlyList<ImportLineInput> Items);
+        IReadOnlyList<ImportLineInput> Items,
+        decimal DiscountAmount = 0m,
+        decimal VatPercent = 0m,
+        decimal PaidAmount = 0m,
+        int? PurchaseOrderId = null);
 
     public sealed record CancelImportRequest(string? Reason);
 
     private readonly ProcurementService _procurementService;
+    private readonly IDrugRepository _drugRepository;
     private readonly ICurrentUserContext _userContext;
 
-    public ImportsController(ProcurementService procurementService, ICurrentUserContext userContext)
+    public ImportsController(
+        ProcurementService procurementService,
+        IDrugRepository drugRepository,
+        ICurrentUserContext userContext)
     {
         _procurementService = procurementService;
+        _drugRepository = drugRepository;
         _userContext = userContext;
     }
 
@@ -72,7 +83,8 @@ public sealed class ImportsController : ControllerBase
             supplierId: request.SupplierId,
             createdByUserId: userId,
             status: DocumentStatus.Draft,
-            notes: request.Notes);
+            notes: request.Notes,
+            purchaseOrderId: request.PurchaseOrderId);
 
         foreach (ImportLineInput item in request.Items)
         {
@@ -84,6 +96,8 @@ public sealed class ImportsController : ControllerBase
                 item.Quantity,
                 item.UnitImportPrice);
         }
+
+        receipt.SetFinancialTerms(request.DiscountAmount, request.VatPercent, request.PaidAmount);
 
         int id = _procurementService.CreateDraft(receipt);
         return Ok(new { id });
@@ -106,7 +120,8 @@ public sealed class ImportsController : ControllerBase
             createdByUserId: userId,
             status: DocumentStatus.Draft,
             notes: request.Notes,
-            id: id);
+            id: id,
+            purchaseOrderId: request.PurchaseOrderId);
 
         foreach (ImportLineInput item in request.Items)
         {
@@ -119,8 +134,64 @@ public sealed class ImportsController : ControllerBase
                 item.UnitImportPrice);
         }
 
+        receipt.SetFinancialTerms(request.DiscountAmount, request.VatPercent, request.PaidAmount);
+
         _procurementService.UpdateDraft(receipt);
         return Ok(new { message = "Cập nhật phiếu nhập nháp thành công." });
+    }
+
+    [HttpPost("import-excel")]
+    public IActionResult ImportExcel(IFormFile? file)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+
+        if (file is null || file.Length == 0)
+        {
+            throw new ValidationDomainException("Vui lòng chọn tệp .xlsx hoặc .csv để nhập chi tiết phiếu nhập.");
+        }
+
+        using Stream stream = file.OpenReadStream();
+        IReadOnlyList<ImportLineImportRow> rows = ImportReceiptFileService.ParseImportFile(stream, file.FileName);
+
+        var items = new List<object>();
+        var errors = new List<object>();
+
+        foreach (ImportLineImportRow row in rows)
+        {
+            if (!string.IsNullOrWhiteSpace(row.ValidationError))
+            {
+                errors.Add(new { rowNumber = row.RowNumber, drugCode = row.DrugCode, message = row.ValidationError });
+                continue;
+            }
+
+            Drug? drug = _drugRepository.GetByCode(row.DrugCode);
+            if (drug is null)
+            {
+                errors.Add(new { rowNumber = row.RowNumber, drugCode = row.DrugCode, message = $"Không tìm thấy thuốc có mã '{row.DrugCode}'." });
+                continue;
+            }
+
+            if (!drug.IsActive)
+            {
+                errors.Add(new { rowNumber = row.RowNumber, drugCode = row.DrugCode, message = $"Thuốc '{drug.DrugName}' đã ngừng kinh doanh." });
+                continue;
+            }
+
+            items.Add(new
+            {
+                drugId = drug.Id,
+                drugCode = drug.DrugCode,
+                drugName = drug.DrugName,
+                unit = drug.Unit,
+                batchNumber = row.BatchNumber,
+                manufactureDate = row.ManufactureDate,
+                expiryDate = row.ExpiryDate,
+                quantity = row.Quantity,
+                unitImportPrice = row.UnitImportPrice
+            });
+        }
+
+        return Ok(new { items, errors });
     }
 
     [HttpPost("{id:int}/approve")]

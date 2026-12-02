@@ -20,6 +20,7 @@ public sealed class ProcurementService
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
+    private readonly IPurchaseOrderRepository? _purchaseOrderRepo;
 
     public ProcurementService(
         IImportReceiptRepository importReceiptRepo,
@@ -28,7 +29,8 @@ public sealed class ProcurementService
         IDrugRepository drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
-        IPharmacyEventBus eventBus)
+        IPharmacyEventBus eventBus,
+        IPurchaseOrderRepository? purchaseOrderRepo = null)
     {
         ArgumentNullException.ThrowIfNull(importReceiptRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -45,6 +47,7 @@ public sealed class ProcurementService
         _uow = uow;
         _userContext = userContext;
         _eventBus = eventBus;
+        _purchaseOrderRepo = purchaseOrderRepo;
     }
 
     public IReadOnlyList<ImportReceipt> GetImports(
@@ -152,8 +155,30 @@ public sealed class ProcurementService
                 _batchRepo.Add(batch, _uow);
             }
 
-            supplier.IncreaseDebt(importDoc.CalculateTotalAmount(), effectiveNow);
-            _supplierRepo.Update(supplier, _uow);
+            decimal debtDelta = importDoc.DebtIncreaseAmount;
+            if (debtDelta > 0m)
+            {
+                supplier.IncreaseDebt(debtDelta, effectiveNow);
+                _supplierRepo.Update(supplier, _uow);
+            }
+
+            if (importDoc.PurchaseOrderId is int poId && _purchaseOrderRepo is not null)
+            {
+                PurchaseOrder? po = _purchaseOrderRepo.GetById(poId, _uow);
+                if (po is not null)
+                {
+                    var poDrugIds = po.Items.Select(i => i.DrugId).ToHashSet();
+                    foreach (ImportReceiptItem item in importDoc.Items)
+                    {
+                        if (poDrugIds.Contains(item.DrugId))
+                        {
+                            po.RecordReceipt(item.DrugId, item.Quantity, effectiveNow);
+                        }
+                    }
+
+                    _purchaseOrderRepo.Update(po, _uow);
+                }
+            }
 
             _uow.Commit();
         }
@@ -203,11 +228,15 @@ public sealed class ProcurementService
                     touchedDrugIds.Add(batch.DrugId);
                 }
 
-                Supplier supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
-                    ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.SupplierId}.");
+                decimal debtDelta = importDoc.DebtIncreaseAmount;
+                if (debtDelta > 0m)
+                {
+                    Supplier supplier = _supplierRepo.GetById(importDoc.SupplierId, _uow)
+                        ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{importDoc.SupplierId}.");
 
-                supplier.DecreaseDebt(importDoc.CalculateTotalAmount(), effectiveNow);
-                _supplierRepo.Update(supplier, _uow);
+                    supplier.DecreaseDebt(debtDelta, effectiveNow);
+                    _supplierRepo.Update(supplier, _uow);
+                }
             }
             else
             {

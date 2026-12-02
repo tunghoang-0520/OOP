@@ -1,8 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle, Plus, Save, Trash2, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle,
+  ClipboardList,
+  Copy,
+  FileSpreadsheet,
+  Plus,
+  Printer,
+  Save,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPut, ApiError } from '../../lib/apiClient';
+import { apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../lib/apiClient';
 import {
   addDays,
   formatDate,
@@ -45,10 +58,35 @@ interface ImportReceiptDto {
   importReceiptCode: string;
   documentDate: string;
   supplierId: number;
+  purchaseOrderId?: number | null;
+  purchaseOrderCode?: string | null;
   status: DocumentStatus;
   notes: string | null;
+  discountAmount?: number;
+  vatPercent?: number;
+  vatAmount?: number;
+  paidAmount?: number;
+  totalImportAmount?: number;
   items: ImportReceiptItemDto[];
 }
+
+interface FromPurchaseOrderItem {
+  drugId: number;
+  remainingQuantity: number;
+  estimatedUnitPrice: number;
+}
+
+interface FromPurchaseOrderState {
+  purchaseOrderId: number;
+  orderCode: string;
+  supplierId: number;
+  notes?: string | null;
+  items: FromPurchaseOrderItem[];
+}
+
+type ImportExcelResponse =
+  | ImportReceiptItemDto[]
+  | { items?: ImportReceiptItemDto[]; message?: string };
 
 interface WorkingImportLine {
   drugId: number;
@@ -59,8 +97,18 @@ interface WorkingImportLine {
   unitImportPrice: number;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function ImportReceiptPage() {
   const qc = useQueryClient();
+  const location = useLocation();
 
   const [filterFrom, setFilterFrom] = useState(toIsoDateInput(addDays(new Date(), -90)));
   const [filterTo, setFilterTo] = useState(toIsoDateInput(new Date()));
@@ -71,9 +119,15 @@ export function ImportReceiptPage() {
   const [receiptCode, setReceiptCode] = useState(`PNK-${Date.now().toString().slice(-6)}`);
   const [documentDate, setDocumentDate] = useState(toIsoDateInput(new Date()));
   const [supplierId, setSupplierId] = useState<number>(0);
+  const [purchaseOrderId, setPurchaseOrderId] = useState<number | null>(null);
+  const [linkedOrderCode, setLinkedOrderCode] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [vatPercent, setVatPercent] = useState<number>(0);
+  const [paidAmount, setPaidAmount] = useState<number>(0);
   const [lines, setLines] = useState<WorkingImportLine[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
 
   // Line input states
   const [lineDrugId, setLineDrugId] = useState<number>(0);
@@ -116,10 +170,22 @@ export function ImportReceiptPage() {
   const supplierMap = useMemo(() => new Map(suppliers.map((s) => [s.id, s.supplierName])), [suppliers]);
 
   const isEditable = currentStatus === 'Draft';
-  const totalAmount = useMemo(
+  const subtotal = useMemo(
     () => lines.reduce((sum, l) => sum + l.quantity * l.unitImportPrice, 0),
     [lines]
   );
+  const effectiveDiscount = Math.max(0, Number(discountAmount) || 0);
+  const effectiveVatPercent = Math.max(0, Number(vatPercent) || 0);
+  const effectivePaid = Math.max(0, Number(paidAmount) || 0);
+  const vatAmount = useMemo(
+    () => Math.round(Math.max(0, subtotal - effectiveDiscount) * (effectiveVatPercent / 100)),
+    [subtotal, effectiveDiscount, effectiveVatPercent]
+  );
+  const totalImportAmount = useMemo(
+    () => Math.max(0, subtotal - effectiveDiscount) + vatAmount,
+    [subtotal, effectiveDiscount, vatAmount]
+  );
+  const debtAdded = Math.max(0, totalImportAmount - effectivePaid);
 
   // BR01 shelf-life warning check (> 30 days from importDate)
   const shelfLifeWarning = useMemo(() => {
@@ -138,10 +204,49 @@ export function ImportReceiptPage() {
     setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
     setDocumentDate(toIsoDateInput(new Date()));
     setSupplierId(suppliers[0]?.id || 0);
+    setPurchaseOrderId(null);
+    setLinkedOrderCode(null);
     setNotes('');
+    setDiscountAmount(0);
+    setVatPercent(0);
+    setPaidAmount(0);
     setLines([]);
     setError(null);
   };
+
+  useEffect(() => {
+    const state = location.state as { fromPurchaseOrder?: FromPurchaseOrderState } | null;
+    const po = state?.fromPurchaseOrder;
+    if (!po) return;
+
+    const today = toIsoDateInput(new Date());
+    const nextYear = toIsoDateInput(addDays(new Date(), 365));
+    const tsSuffix = Date.now().toString().slice(-4);
+
+    setSelectedId(null);
+    setCurrentStatus('Draft');
+    setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
+    setDocumentDate(today);
+    setPurchaseOrderId(po.purchaseOrderId);
+    setLinkedOrderCode(po.orderCode);
+    setSupplierId(po.supplierId);
+    setNotes(`Nhập theo đơn đặt ${po.orderCode}`);
+    setDiscountAmount(0);
+    setVatPercent(0);
+    setPaidAmount(0);
+    setLines(
+      po.items.map((item) => ({
+        drugId: item.drugId,
+        batchNumber: `LOT-${item.drugId}-${tsSuffix}`,
+        manufactureDate: today,
+        expiryDate: nextYear,
+        quantity: item.remainingQuantity,
+        unitImportPrice: item.estimatedUnitPrice,
+      }))
+    );
+    setError(null);
+    window.history.replaceState({}, document.title);
+  }, [location.state]);
 
   const selectReceipt = (r: ImportReceiptDto) => {
     setSelectedId(r.id);
@@ -149,7 +254,14 @@ export function ImportReceiptPage() {
     setReceiptCode(r.importReceiptCode);
     setDocumentDate(toIsoDateInput(new Date(r.documentDate)));
     setSupplierId(r.supplierId);
+    setPurchaseOrderId(r.purchaseOrderId ?? null);
+    setLinkedOrderCode(
+      r.purchaseOrderCode ?? (r.purchaseOrderId ? `#${r.purchaseOrderId}` : null)
+    );
     setNotes(r.notes || '');
+    setDiscountAmount(r.discountAmount ?? 0);
+    setVatPercent(r.vatPercent ?? 0);
+    setPaidAmount(r.paidAmount ?? 0);
     setLines(
       r.items.map((i) => ({
         drugId: i.drugId,
@@ -161,6 +273,135 @@ export function ImportReceiptPage() {
       }))
     );
     setError(null);
+  };
+
+  const handleCopyReceipt = () => {
+    const source = selectedId ? receipts.find((r) => r.id === selectedId) : undefined;
+    const copiedLines: WorkingImportLine[] = source
+      ? source.items.map((i) => ({
+          drugId: i.drugId,
+          batchNumber: i.batchNumber,
+          manufactureDate: toIsoDateInput(new Date(i.manufactureDate)),
+          expiryDate: toIsoDateInput(new Date(i.expiryDate)),
+          quantity: i.quantity,
+          unitImportPrice: i.unitImportPrice,
+        }))
+      : lines.map((l) => ({ ...l }));
+
+    setSelectedId(null);
+    setCurrentStatus('Draft');
+    setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
+    setDocumentDate(toIsoDateInput(new Date()));
+    setSupplierId(source ? source.supplierId : supplierId);
+    setPurchaseOrderId(null);
+    setLinkedOrderCode(null);
+    setNotes(source ? source.notes || '' : notes);
+    setDiscountAmount(source ? (source.discountAmount ?? 0) : effectiveDiscount);
+    setVatPercent(source ? (source.vatPercent ?? 0) : effectiveVatPercent);
+    setPaidAmount(source ? (source.paidAmount ?? 0) : effectivePaid);
+    setLines(copiedLines);
+    setError(null);
+    toast.success('Đã sao chép phiếu nhập sang bản nháp mới.');
+  };
+
+  const handlePrintReceipt = () => {
+    if (lines.length === 0) {
+      toast.error('Phiếu nhập chưa có dòng thuốc để in.');
+      return;
+    }
+
+    const win = window.open('', '_blank', 'width=920,height=720');
+    if (!win) {
+      toast.error('Trình duyệt đã chặn cửa sổ in. Vui lòng cho phép popup.');
+      return;
+    }
+
+    const supplierName = supplierMap.get(supplierId) || `NCC #${supplierId}`;
+    const rowsHtml = lines
+      .map((l, idx) => {
+        const drug = drugMap.get(l.drugId);
+        const drugLabel = drug ? `${drug.drugCode} - ${drug.drugName}` : `Thuốc #${l.drugId}`;
+        const lineTotal = l.quantity * l.unitImportPrice;
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${escapeHtml(drugLabel)}</td>
+            <td style="font-family:monospace;">${escapeHtml(l.batchNumber)}</td>
+            <td style="text-align:center;">${escapeHtml(formatDate(l.manufactureDate))}</td>
+            <td style="text-align:center;">${escapeHtml(formatDate(l.expiryDate))}</td>
+            <td style="text-align:right;">${escapeHtml(formatNumber(l.quantity))}</td>
+            <td style="text-align:right;">${escapeHtml(formatVnd(l.unitImportPrice))}</td>
+            <td style="text-align:right;font-weight:600;">${escapeHtml(formatVnd(lineTotal))}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Phiếu nhập kho - ${escapeHtml(receiptCode)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #111827; margin: 24px; font-size: 13px; }
+    h1 { text-align: center; margin: 0 0 4px; font-size: 20px; letter-spacing: 0.5px; }
+    .subtitle { text-align: center; color: #4b5563; margin-bottom: 18px; font-size: 12px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 16px; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; }
+    .meta div span { color: #4b5563; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    th, td { border: 1px solid #d1d5db; padding: 6px 8px; }
+    th { background: #f3f4f6; text-align: left; font-size: 11px; text-transform: uppercase; }
+    .summary { width: 340px; margin-left: auto; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px 14px; }
+    .summary-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .summary-total { border-top: 1px solid #9ca3af; margin-top: 6px; padding-top: 6px; font-weight: 700; font-size: 14px; }
+    .signatures { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 36px; }
+    .signatures div p { margin-bottom: 56px; font-weight: 600; }
+    @media print { body { margin: 12px; } }
+  </style>
+</head>
+<body>
+  <h1>PHIẾU NHẬP KHO</h1>
+  <div class="subtitle">Trạng thái: ${escapeHtml(translateDocumentStatus(currentStatus))}</div>
+  <div class="meta">
+    <div><span>Mã phiếu:</span> <strong>${escapeHtml(receiptCode)}</strong></div>
+    <div><span>Ngày nhập:</span> <strong>${escapeHtml(formatDate(documentDate))}</strong></div>
+    <div><span>Nhà cung cấp:</span> <strong>${escapeHtml(supplierName)}</strong></div>
+    <div><span>Ghi chú:</span> ${escapeHtml(notes || '—')}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:center;width:40px;">STT</th>
+        <th>Thuốc</th>
+        <th>Số lô</th>
+        <th style="text-align:center;">NSX</th>
+        <th style="text-align:center;">HSD</th>
+        <th style="text-align:right;">SL</th>
+        <th style="text-align:right;">Đơn giá</th>
+        <th style="text-align:right;">Thành tiền</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="summary">
+    <div class="summary-row"><span>Tạm tính:</span><span>${escapeHtml(formatVnd(subtotal))}</span></div>
+    <div class="summary-row"><span>Chiết khấu:</span><span>-${escapeHtml(formatVnd(effectiveDiscount))}</span></div>
+    <div class="summary-row"><span>VAT (${effectiveVatPercent}%):</span><span>${escapeHtml(formatVnd(vatAmount))}</span></div>
+    <div class="summary-row summary-total"><span>Tổng thanh toán:</span><span>${escapeHtml(formatVnd(totalImportAmount))}</span></div>
+    <div class="summary-row"><span>Tiền trả ngay NCC:</span><span>${escapeHtml(formatVnd(effectivePaid))}</span></div>
+    <div class="summary-row"><span>Cộng vào công nợ NCC:</span><strong>${escapeHtml(formatVnd(debtAdded))}</strong></div>
+  </div>
+  <div class="signatures">
+    <div><p>Người lập phiếu</p><span>(Ký, họ tên)</span></div>
+    <div><p>Thủ kho GPP</p><span>(Ký, họ tên)</span></div>
+    <div><p>Đại diện NCC</p><span>(Ký, họ tên)</span></div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
+
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   };
 
   const addLine = () => {
@@ -211,7 +452,11 @@ export function ImportReceiptPage() {
         importReceiptCode: receiptCode.trim(),
         documentDate,
         supplierId,
+        purchaseOrderId: purchaseOrderId ?? null,
         notes: notes.trim() || null,
+        discountAmount: effectiveDiscount,
+        vatPercent: effectiveVatPercent,
+        paidAmount: effectivePaid,
         items: lines,
       };
 
@@ -242,6 +487,9 @@ export function ImportReceiptPage() {
       qc.invalidateQueries({ queryKey: ['imports'] });
       qc.invalidateQueries({ queryKey: ['batches'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: ['purchase-orders'] });
+      qc.invalidateQueries({ queryKey: ['catalog-drugs'] });
+      qc.invalidateQueries({ queryKey: ['catalog-drugs-all'] });
     },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi duyệt nhập kho.'),
   });
@@ -258,6 +506,56 @@ export function ImportReceiptPage() {
       qc.invalidateQueries({ queryKey: ['imports'] });
     },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể hủy phiếu nhập.'),
+  });
+
+  const excelImportMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return apiPostForm<ImportExcelResponse>('/api/imports/import-excel', formData);
+    },
+    onSuccess: (res) => {
+      const rawItems = Array.isArray(res) ? res : res?.items ?? [];
+      if (rawItems.length === 0) {
+        toast.warning('File không có dòng dữ liệu hợp lệ nào.');
+        return;
+      }
+
+      const importedLines: WorkingImportLine[] = rawItems.map((i) => ({
+        drugId: Number(i.drugId),
+        batchNumber: String(i.batchNumber || '').trim(),
+        manufactureDate: i.manufactureDate
+          ? toIsoDateInput(new Date(i.manufactureDate))
+          : toIsoDateInput(addDays(new Date(), -30)),
+        expiryDate: i.expiryDate
+          ? toIsoDateInput(new Date(i.expiryDate))
+          : toIsoDateInput(addDays(new Date(), 365)),
+        quantity: Number(i.quantity) || 1,
+        unitImportPrice: Number(i.unitImportPrice) || 0,
+      }));
+
+      let addedCount = 0;
+      setLines((prev) => {
+        if (prev.length === 0) {
+          addedCount = importedLines.length;
+          return importedLines;
+        }
+        const existingKeys = new Set(prev.map((l) => `${l.drugId}::${l.batchNumber.toLowerCase()}`));
+        const uniqueNew = importedLines.filter(
+          (l) => !existingKeys.has(`${l.drugId}::${l.batchNumber.toLowerCase()}`)
+        );
+        addedCount = uniqueNew.length;
+        return [...prev, ...uniqueNew];
+      });
+      setError(null);
+      toast.success(
+        addedCount > 0
+          ? `Đã nhập ${addedCount} dòng thuốc từ Excel/CSV.`
+          : 'Các dòng trong file đều đã tồn tại trong phiếu.'
+      );
+    },
+    onError: (e) =>
+      setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi đọc file Excel/CSV.'),
   });
 
   const columns: DataTableColumn<ImportReceiptDto>[] = [
@@ -282,7 +580,9 @@ export function ImportReceiptPage() {
       align: 'right',
       render: (r) => (
         <span className="font-mono-data font-bold">
-          {formatVnd(r.items.reduce((sum, i) => sum + i.quantity * i.unitImportPrice, 0))}
+          {formatVnd(
+            r.totalImportAmount ?? r.items.reduce((sum, i) => sum + i.quantity * i.unitImportPrice, 0)
+          )}
         </span>
       ),
     },
@@ -356,7 +656,7 @@ export function ImportReceiptPage() {
 
         {/* Detail Editor */}
         <div className="lg:col-span-7 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-surface-container pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container pb-3">
             <div className="flex items-center gap-2">
               <h3 className="font-headline text-sm font-bold text-on-surface">
                 {selectedId ? `Phiếu nhập #${selectedId}` : 'Soạn phiếu nhập mới'}
@@ -367,11 +667,83 @@ export function ImportReceiptPage() {
               />
             </div>
             <div className="font-mono-data text-base font-bold text-primary">
-              Tổng: {formatVnd(totalAmount)}
+              Tổng: {formatVnd(totalImportAmount)}
             </div>
           </div>
 
+          {/* Toolbar actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,.csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  excelImportMutation.mutate(file);
+                }
+                e.target.value = '';
+              }}
+            />
+            {isEditable && (
+              <button
+                type="button"
+                disabled={excelImportMutation.isPending}
+                onClick={() => excelInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-input-border bg-surface-low text-xs font-semibold hover:bg-surface-container cursor-pointer disabled:opacity-50"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-primary" />
+                <span>{excelImportMutation.isPending ? 'Đang nhập file...' : 'Nhập từ Excel/CSV'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!selectedId}
+              onClick={handleCopyReceipt}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Copy className="w-3.5 h-3.5 text-primary" />
+              <span>Sao chép phiếu</span>
+            </button>
+            <button
+              type="button"
+              disabled={lines.length === 0}
+              onClick={handlePrintReceipt}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Printer className="w-3.5 h-3.5 text-primary" />
+              <span>In phiếu nhập kho</span>
+            </button>
+          </div>
+
           <FormErrorBanner message={error} />
+
+          {purchaseOrderId && (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-secondary-fixed/40 border border-teal-200 text-xs">
+              <div className="flex items-center gap-2 text-on-secondary-fixed">
+                <ClipboardList className="w-4 h-4 text-primary shrink-0" />
+                <span>
+                  Đang liên kết với Đơn đặt hàng:{' '}
+                  <strong className="font-mono-data">
+                    {linkedOrderCode || `#${purchaseOrderId}`}
+                  </strong>
+                </span>
+              </div>
+              {isEditable && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPurchaseOrderId(null);
+                    setLinkedOrderCode(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-lowest border border-input-border text-[11px] font-medium text-outline hover:text-error cursor-pointer"
+                >
+                  <X className="w-3 h-3" /> Gỡ liên kết
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -585,6 +957,70 @@ export function ImportReceiptPage() {
               onChange={(e) => setNotes(e.target.value)}
               className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs disabled:bg-surface-low"
             />
+          </div>
+
+          {/* Financial inputs & summary card */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+            <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Chiết khấu (VNĐ)</label>
+                <input
+                  type="number"
+                  min={0}
+                  disabled={!isEditable}
+                  value={discountAmount}
+                  onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">VAT (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.5"
+                  disabled={!isEditable}
+                  value={vatPercent}
+                  onChange={(e) => setVatPercent(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Tiền trả ngay NCC (VNĐ)</label>
+                <input
+                  type="number"
+                  min={0}
+                  disabled={!isEditable}
+                  value={paidAmount}
+                  onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                />
+              </div>
+            </div>
+
+            <div className="md:col-span-5 rounded-xl bg-surface-low border border-border-hairline p-3 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-outline">Tạm tính:</span>
+                <span className="font-mono-data font-medium">{formatVnd(subtotal)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-outline">Tiền VAT ({effectiveVatPercent}%):</span>
+                <span className="font-mono-data font-medium">{formatVnd(vatAmount)}</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-surface-container pt-1.5">
+                <span className="font-semibold text-on-surface">Tổng thanh toán:</span>
+                <span className="font-mono-data font-bold text-primary text-sm">
+                  {formatVnd(totalImportAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-outline">Cộng vào công nợ NCC:</span>
+                <span className="font-mono-data font-bold text-warning-text">
+                  {formatVnd(debtAdded)}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2 pt-1">

@@ -11,6 +11,12 @@ public sealed class ImportReceipt : BaseDocument
     private readonly List<ImportReceiptItem> _items = new();
 
     public int SupplierId { get; private set; }
+    public int? PurchaseOrderId { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal VatPercent { get; private set; }
+    public decimal VatAmount { get; private set; }
+    public decimal PaidAmount { get; private set; }
+    public decimal DebtIncreaseAmount => Math.Max(0m, CalculateTotalAmount() - PaidAmount);
     public string ImportReceiptCode => DocumentCode;
     public IReadOnlyList<ImportReceiptItem> Items => _items.AsReadOnly();
     public override string DocumentTypeCode => "PN";
@@ -24,7 +30,12 @@ public sealed class ImportReceipt : BaseDocument
         string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null)
+        DateTime? updatedAt = null,
+        decimal discountAmount = 0m,
+        decimal vatPercent = 0m,
+        decimal vatAmount = 0m,
+        decimal paidAmount = 0m,
+        int? purchaseOrderId = null)
         : base(importReceiptCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
         if (supplierId <= 0)
@@ -32,7 +43,66 @@ public sealed class ImportReceipt : BaseDocument
             throw new ValidationDomainException("Nhà cung cấp của phiếu nhập phải lớn hơn 0.");
         }
 
+        if (purchaseOrderId is <= 0)
+        {
+            throw new ValidationDomainException("Mã đơn đặt hàng liên kết phải lớn hơn 0.");
+        }
+
+        if (discountAmount < 0m)
+        {
+            throw new ValidationDomainException("Chiết khấu phiếu nhập không được âm.");
+        }
+
+        if (vatPercent < 0m || vatPercent > 100m)
+        {
+            throw new ValidationDomainException("Thuế suất VAT phải nằm trong khoảng 0% đến 100%.");
+        }
+
+        if (vatAmount < 0m)
+        {
+            throw new ValidationDomainException("Tiền thuế VAT không được âm.");
+        }
+
+        if (paidAmount < 0m)
+        {
+            throw new ValidationDomainException("Số tiền đã thanh toán không được âm.");
+        }
+
         SupplierId = supplierId;
+        PurchaseOrderId = purchaseOrderId;
+        DiscountAmount = discountAmount;
+        VatPercent = vatPercent;
+        VatAmount = vatAmount;
+        PaidAmount = paidAmount;
+    }
+
+    public void SetFinancialTerms(decimal discountAmount, decimal vatPercent, decimal paidAmount, DateTime? now = null)
+    {
+        EnsureStatus(DocumentStatus.Draft, "cập nhật thông tin tài chính phiếu nhập");
+
+        if (discountAmount < 0m)
+        {
+            throw new ValidationDomainException("Chiết khấu phiếu nhập không được âm.");
+        }
+
+        if (vatPercent < 0m || vatPercent > 100m)
+        {
+            throw new ValidationDomainException("Thuế suất VAT phải nằm trong khoảng 0% đến 100%.");
+        }
+
+        if (paidAmount < 0m)
+        {
+            throw new ValidationDomainException("Số tiền đã thanh toán không được âm.");
+        }
+
+        DiscountAmount = discountAmount;
+        VatPercent = vatPercent;
+        decimal afterDiscount = Math.Max(0m, CalculateSubtotal() - discountAmount);
+        VatAmount = vatPercent > 0m
+            ? Math.Round(afterDiscount * (vatPercent / 100m), 0, MidpointRounding.AwayFromZero)
+            : 0m;
+        PaidAmount = paidAmount;
+        MarkUpdated(now);
     }
 
     public void ChangeSupplier(int supplierId, DateTime? now = null)
@@ -186,15 +256,25 @@ public sealed class ImportReceipt : BaseDocument
         MarkUpdated(now);
     }
 
-    public override decimal CalculateTotalAmount()
+    public decimal CalculateSubtotal()
     {
-        decimal total = 0m;
+        decimal subtotal = 0m;
         foreach (var item in _items)
         {
-            total += item.LineTotal;
+            subtotal += item.LineTotal;
         }
 
-        return total;
+        return subtotal;
+    }
+
+    public override decimal CalculateTotalAmount()
+    {
+        decimal subtotal = CalculateSubtotal();
+        decimal afterDiscount = Math.Max(0m, subtotal - DiscountAmount);
+        decimal effectiveVatAmount = VatPercent > 0m
+            ? Math.Round(afterDiscount * (VatPercent / 100m), 0, MidpointRounding.AwayFromZero)
+            : VatAmount;
+        return Math.Round(afterDiscount + effectiveVatAmount, 0, MidpointRounding.AwayFromZero);
     }
 
     public override void ValidateBusinessInvariants()
@@ -212,6 +292,23 @@ public sealed class ImportReceipt : BaseDocument
         foreach (var line in _items)
         {
             line.ValidateShelfLifeForImport(DocumentDate);
+        }
+
+        decimal subtotal = CalculateSubtotal();
+        if (DiscountAmount < 0m || DiscountAmount > subtotal)
+        {
+            throw new BusinessRuleException("Chiết khấu phiếu nhập không được âm và không được vượt quá tạm tính.");
+        }
+
+        if (VatPercent < 0m || VatPercent > 100m)
+        {
+            throw new ValidationDomainException("Thuế suất VAT phải nằm trong khoảng 0% đến 100%.");
+        }
+
+        decimal totalAmount = CalculateTotalAmount();
+        if (PaidAmount < 0m || PaidAmount > totalAmount)
+        {
+            throw new BusinessRuleException("Số tiền đã thanh toán không được âm và không được vượt quá tổng tiền phiếu nhập.");
         }
     }
 

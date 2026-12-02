@@ -27,7 +27,7 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         {
             const string headerSql = """
                 SELECT DisposalReceiptId, DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, ApprovedAt,
-                       DisposalReason, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt
+                       DisposalReason, DisposalType, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt
                 FROM dbo.DisposalReceipt
                 WHERE DisposalReceiptId = @DisposalReceiptId;
                 """;
@@ -76,7 +76,7 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         {
             const string headerSql = """
                 SELECT DisposalReceiptId, DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, ApprovedAt,
-                       DisposalReason, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt
+                       DisposalReason, DisposalType, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt
                 FROM dbo.DisposalReceipt
                 WHERE (@FromDate IS NULL OR DocumentDate >= @FromDate)
                   AND (@ToDate IS NULL OR DocumentDate <= @ToDate)
@@ -141,11 +141,11 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
             const string insertHeaderSql = """
                 INSERT INTO dbo.DisposalReceipt
                     (DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, ApprovedAt, DisposalReason,
-                     Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt)
+                     DisposalType, Status, TotalLossAmount, Notes, CreatedAt, UpdatedAt)
                 OUTPUT INSERTED.DisposalReceiptId
                 VALUES
                     (@DisposalReceiptCode, @DocumentDate, @CreatedByUserId, @ApprovedByUserId, @ApprovedAt, @DisposalReason,
-                     @Status, @TotalLossAmount, @Notes, @CreatedAt, @UpdatedAt);
+                     @DisposalType, @Status, @TotalLossAmount, @Notes, @CreatedAt, @UpdatedAt);
                 """;
 
             int newId;
@@ -157,6 +157,7 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
                 SqlRepositoryHelper.AddParam(cmd, "@ApprovedByUserId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
                 SqlRepositoryHelper.AddParam(cmd, "@ApprovedAt", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@DisposalReason", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
+                SqlRepositoryHelper.AddParam(cmd, "@DisposalType", SqlDbType.TinyInt, (byte)disposalReceipt.DisposalType);
                 SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
                 SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalLossAmount", disposalReceipt.CalculateTotalAmount());
                 SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, disposalReceipt.Notes);
@@ -183,6 +184,7 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
                 SET ApprovedByUserId = @ApprovedByUserId,
                     ApprovedAt = @ApprovedAt,
                     DisposalReason = @DisposalReason,
+                    DisposalType = @DisposalType,
                     Status = @Status,
                     TotalLossAmount = @TotalLossAmount,
                     Notes = @Notes,
@@ -196,6 +198,7 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
                 SqlRepositoryHelper.AddParam(cmd, "@ApprovedByUserId", SqlDbType.Int, disposalReceipt.ApprovedByUserId);
                 SqlRepositoryHelper.AddParam(cmd, "@ApprovedAt", SqlDbType.DateTime2, disposalReceipt.ApprovedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@DisposalReason", SqlDbType.NVarChar, disposalReceipt.DisposalReason);
+                SqlRepositoryHelper.AddParam(cmd, "@DisposalType", SqlDbType.TinyInt, (byte)disposalReceipt.DisposalType);
                 SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)disposalReceipt.Status);
                 SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalLossAmount", disposalReceipt.CalculateTotalAmount());
                 SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, disposalReceipt.Notes);
@@ -267,7 +270,8 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
             notes: reader.IsDBNull(reader.GetOrdinal("Notes")) ? null : reader.GetString(reader.GetOrdinal("Notes")),
             id: reader.GetInt32(reader.GetOrdinal("DisposalReceiptId")),
             createdAt: reader.GetDateTime(reader.GetOrdinal("CreatedAt")),
-            updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")));
+            updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")),
+            disposalType: (DisposalType)reader.GetByte(reader.GetOrdinal("DisposalType")));
     }
 
     private static DisposalReceiptItem MapLine(SqlDataReader reader)

@@ -169,8 +169,13 @@ CREATE TABLE dbo.ImportReceipt
     ImportReceiptCode  NVARCHAR(30)      NOT NULL,
     DocumentDate       DATETIME2(0)      NOT NULL CONSTRAINT DF_ImportReceipt_DocumentDate DEFAULT (SYSDATETIME()),
     SupplierId         INT               NOT NULL,
+    PurchaseOrderId    INT               NULL,
     CreatedByUserId    INT               NOT NULL,
     Status             TINYINT           NOT NULL CONSTRAINT DF_ImportReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
+    DiscountAmount     DECIMAL(18,2)     NOT NULL CONSTRAINT DF_ImportReceipt_DiscountAmount DEFAULT (0),
+    VatPercent         DECIMAL(5,2)      NOT NULL CONSTRAINT DF_ImportReceipt_VatPercent DEFAULT (0),
+    VatAmount          DECIMAL(18,2)     NOT NULL CONSTRAINT DF_ImportReceipt_VatAmount DEFAULT (0),
+    PaidAmount         DECIMAL(18,2)     NOT NULL CONSTRAINT DF_ImportReceipt_PaidAmount DEFAULT (0),
     TotalImportAmount  DECIMAL(18,2)     NOT NULL CONSTRAINT DF_ImportReceipt_TotalImportAmount DEFAULT (0),
     Notes              NVARCHAR(400)     NULL,
     CreatedAt          DATETIME2(0)      NOT NULL CONSTRAINT DF_ImportReceipt_CreatedAt DEFAULT (SYSDATETIME()),
@@ -183,6 +188,10 @@ CREATE TABLE dbo.ImportReceipt
     CONSTRAINT FK_ImportReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT CK_ImportReceipt_Status CHECK (Status IN (1, 2, 3)),
+    CONSTRAINT CK_ImportReceipt_DiscountAmount CHECK (DiscountAmount >= 0),
+    CONSTRAINT CK_ImportReceipt_VatPercent CHECK (VatPercent >= 0 AND VatPercent <= 100),
+    CONSTRAINT CK_ImportReceipt_VatAmount CHECK (VatAmount >= 0),
+    CONSTRAINT CK_ImportReceipt_PaidAmount CHECK (PaidAmount >= 0),
     CONSTRAINT CK_ImportReceipt_TotalImportAmount CHECK (TotalImportAmount >= 0)
 );
 GO
@@ -251,6 +260,7 @@ CREATE TABLE dbo.DisposalReceipt
     CreatedByUserId      INT               NOT NULL,
     ApprovedByUserId     INT               NULL,
     ApprovedAt           DATETIME2(0)      NULL,
+    DisposalType         TINYINT           NOT NULL CONSTRAINT DF_DisposalReceipt_DisposalType DEFAULT (1), -- 1=ExpiredOrDamaged, 2=MinistryRecall, 3=InternalUse
     DisposalReason       NVARCHAR(300)     NOT NULL,
     Status               TINYINT           NOT NULL CONSTRAINT DF_DisposalReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
     TotalLossAmount      DECIMAL(18,2)     NOT NULL CONSTRAINT DF_DisposalReceipt_TotalLossAmount DEFAULT (0),
@@ -264,6 +274,7 @@ CREATE TABLE dbo.DisposalReceipt
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT FK_DisposalReceipt_ApprovedByUser FOREIGN KEY (ApprovedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT CK_DisposalReceipt_DisposalType CHECK (DisposalType IN (1, 2, 3)),
     CONSTRAINT CK_DisposalReceipt_Status CHECK (Status IN (1, 2, 3)),
     CONSTRAINT CK_DisposalReceipt_TotalLossAmount CHECK (TotalLossAmount >= 0)
 );
@@ -938,4 +949,191 @@ GO
 CREATE NONCLUSTERED INDEX IX_CustomerDebtPayment_Customer_PaymentDate
     ON dbo.CustomerDebtPayment (CustomerId, PaymentDate)
     INCLUDE (Status, PaymentAmount);
+GO
+
+-- ==============================================================================
+-- 25 & 26. SupplierReturnReceipt & SupplierReturnReceiptItem (Branch 3 Inventory)
+-- ==============================================================================
+CREATE TABLE dbo.SupplierReturnReceipt
+(
+    SupplierReturnReceiptId  INT IDENTITY(1,1) NOT NULL,
+    ReturnCode               NVARCHAR(30)      NOT NULL,
+    DocumentDate             DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierReturnReceipt_DocumentDate DEFAULT (SYSDATETIME()),
+    SupplierId               INT               NOT NULL,
+    CreatedByUserId          INT               NOT NULL,
+    Status                   TINYINT           NOT NULL CONSTRAINT DF_SupplierReturnReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
+    TotalReturnAmount        DECIMAL(18,2)     NOT NULL CONSTRAINT DF_SupplierReturnReceipt_TotalReturnAmount DEFAULT (0),
+    Reason                   NVARCHAR(300)     NOT NULL,
+    CancelledByUserId        INT               NULL,
+    CancelledAt              DATETIME2(0)      NULL,
+    Notes                    NVARCHAR(400)     NULL,
+    CreatedAt                DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierReturnReceipt_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt                DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_SupplierReturnReceipt PRIMARY KEY CLUSTERED (SupplierReturnReceiptId),
+    CONSTRAINT UQ_SupplierReturnReceipt_ReturnCode UNIQUE (ReturnCode),
+    CONSTRAINT FK_SupplierReturnReceipt_Supplier FOREIGN KEY (SupplierId)
+        REFERENCES dbo.Supplier(SupplierId) ON DELETE NO ACTION,
+    CONSTRAINT FK_SupplierReturnReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT FK_SupplierReturnReceipt_CancelledByUser FOREIGN KEY (CancelledByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT CK_SupplierReturnReceipt_Status CHECK (Status IN (1, 2, 3)),
+    CONSTRAINT CK_SupplierReturnReceipt_TotalReturnAmount CHECK (TotalReturnAmount >= 0),
+    CONSTRAINT CK_SupplierReturnReceipt_CancelledAt CHECK (CancelledAt IS NULL OR CancelledAt >= DocumentDate)
+);
+GO
+
+CREATE TABLE dbo.SupplierReturnReceiptItem
+(
+    SupplierReturnReceiptItemId  INT IDENTITY(1,1) NOT NULL,
+    SupplierReturnReceiptId      INT               NOT NULL,
+    DrugId                       INT               NOT NULL,
+    DrugBatchId                  INT               NOT NULL,
+    Quantity                     INT               NOT NULL,
+    UnitReturnPrice              DECIMAL(18,2)     NOT NULL,
+
+    CONSTRAINT PK_SupplierReturnReceiptItem PRIMARY KEY CLUSTERED (SupplierReturnReceiptItemId),
+    CONSTRAINT FK_SupplierReturnReceiptItem_Receipt FOREIGN KEY (SupplierReturnReceiptId)
+        REFERENCES dbo.SupplierReturnReceipt(SupplierReturnReceiptId) ON DELETE NO ACTION,
+    CONSTRAINT FK_SupplierReturnReceiptItem_Drug FOREIGN KEY (DrugId)
+        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
+    CONSTRAINT FK_SupplierReturnReceiptItem_DrugBatch FOREIGN KEY (DrugBatchId)
+        REFERENCES dbo.DrugBatch(DrugBatchId) ON DELETE NO ACTION,
+    CONSTRAINT CK_SupplierReturnReceiptItem_Quantity CHECK (Quantity > 0),
+    CONSTRAINT CK_SupplierReturnReceiptItem_UnitReturnPrice CHECK (UnitReturnPrice > 0),
+    CONSTRAINT UQ_SupplierReturnReceiptItem_Receipt_DrugBatch UNIQUE (SupplierReturnReceiptId, DrugBatchId)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_SupplierReturnReceipt_Supplier_Date
+    ON dbo.SupplierReturnReceipt (SupplierId, DocumentDate)
+    INCLUDE (Status, TotalReturnAmount);
+GO
+
+CREATE NONCLUSTERED INDEX IX_SupplierReturnReceiptItem_ReceiptId
+    ON dbo.SupplierReturnReceiptItem (SupplierReturnReceiptId)
+    INCLUDE (DrugId, DrugBatchId, Quantity, UnitReturnPrice);
+GO
+
+-- ==============================================================================
+-- 27 & 28. StockAdjustmentReceipt & StockAdjustmentItem (Branch 3 Stock Count Balance)
+-- ==============================================================================
+CREATE TABLE dbo.StockAdjustmentReceipt
+(
+    StockAdjustmentReceiptId  INT IDENTITY(1,1) NOT NULL,
+    AdjustmentCode            NVARCHAR(30)      NOT NULL,
+    DocumentDate              DATETIME2(0)      NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_DocumentDate DEFAULT (SYSDATETIME()),
+    CreatedByUserId           INT               NOT NULL,
+    Reason                    NVARCHAR(300)     NOT NULL,
+    Status                    TINYINT           NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
+    Notes                     NVARCHAR(400)     NULL,
+    CreatedAt                 DATETIME2(0)      NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt                 DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_StockAdjustmentReceipt PRIMARY KEY CLUSTERED (StockAdjustmentReceiptId),
+    CONSTRAINT UQ_StockAdjustmentReceipt_AdjustmentCode UNIQUE (AdjustmentCode),
+    CONSTRAINT FK_StockAdjustmentReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT CK_StockAdjustmentReceipt_Status CHECK (Status IN (1, 2, 3))
+);
+GO
+
+CREATE TABLE dbo.StockAdjustmentItem
+(
+    StockAdjustmentItemId     INT IDENTITY(1,1) NOT NULL,
+    StockAdjustmentReceiptId  INT               NOT NULL,
+    DrugId                    INT               NOT NULL,
+    DrugBatchId               INT               NOT NULL,
+    SystemQuantity            INT               NOT NULL,
+    ActualQuantity            INT               NOT NULL,
+    QuantityDelta             INT               NOT NULL,
+    UnitCostPrice             DECIMAL(18,2)     NOT NULL,
+
+    CONSTRAINT PK_StockAdjustmentItem PRIMARY KEY CLUSTERED (StockAdjustmentItemId),
+    CONSTRAINT FK_StockAdjustmentItem_Receipt FOREIGN KEY (StockAdjustmentReceiptId)
+        REFERENCES dbo.StockAdjustmentReceipt(StockAdjustmentReceiptId) ON DELETE NO ACTION,
+    CONSTRAINT FK_StockAdjustmentItem_Drug FOREIGN KEY (DrugId)
+        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
+    CONSTRAINT FK_StockAdjustmentItem_DrugBatch FOREIGN KEY (DrugBatchId)
+        REFERENCES dbo.DrugBatch(DrugBatchId) ON DELETE NO ACTION,
+    CONSTRAINT CK_StockAdjustmentItem_SystemQuantity CHECK (SystemQuantity >= 0),
+    CONSTRAINT CK_StockAdjustmentItem_ActualQuantity CHECK (ActualQuantity >= 0),
+    CONSTRAINT CK_StockAdjustmentItem_QuantityDelta CHECK (QuantityDelta <> 0),
+    CONSTRAINT CK_StockAdjustmentItem_UnitCostPrice CHECK (UnitCostPrice >= 0),
+    CONSTRAINT UQ_StockAdjustmentItem_Receipt_DrugBatch UNIQUE (StockAdjustmentReceiptId, DrugBatchId)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_StockAdjustmentItem_ReceiptId
+    ON dbo.StockAdjustmentItem (StockAdjustmentReceiptId)
+    INCLUDE (DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice);
+GO
+
+-- ==============================================================================
+-- 29 & 30. PurchaseOrder & PurchaseOrderItem (Branch 3 Supplier Procurement)
+-- ==============================================================================
+CREATE TABLE dbo.PurchaseOrder
+(
+    PurchaseOrderId       INT IDENTITY(1,1) NOT NULL,
+    OrderCode             NVARCHAR(30)      NOT NULL,
+    DocumentDate          DATETIME2(0)      NOT NULL CONSTRAINT DF_PurchaseOrder_DocumentDate DEFAULT (SYSDATETIME()),
+    ExpectedDeliveryDate  DATE              NULL,
+    SupplierId            INT               NOT NULL,
+    CreatedByUserId       INT               NOT NULL,
+    ApprovedByUserId      INT               NULL,
+    ApprovedAt            DATETIME2(0)      NULL,
+    Status                TINYINT           NOT NULL CONSTRAINT DF_PurchaseOrder_Status DEFAULT (1), -- 1=Draft, 2=Approved, 3=PartiallyReceived, 4=Completed, 5=Cancelled
+    TotalEstimatedAmount  DECIMAL(18,2)     NOT NULL CONSTRAINT DF_PurchaseOrder_TotalEstimatedAmount DEFAULT (0),
+    Notes                 NVARCHAR(400)     NULL,
+    CreatedAt             DATETIME2(0)      NOT NULL CONSTRAINT DF_PurchaseOrder_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt             DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_PurchaseOrder PRIMARY KEY CLUSTERED (PurchaseOrderId),
+    CONSTRAINT UQ_PurchaseOrder_OrderCode UNIQUE (OrderCode),
+    CONSTRAINT FK_PurchaseOrder_Supplier FOREIGN KEY (SupplierId)
+        REFERENCES dbo.Supplier(SupplierId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PurchaseOrder_CreatedByUser FOREIGN KEY (CreatedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PurchaseOrder_ApprovedByUser FOREIGN KEY (ApprovedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT CK_PurchaseOrder_Status CHECK (Status IN (1, 2, 3, 4, 5)),
+    CONSTRAINT CK_PurchaseOrder_TotalEstimatedAmount CHECK (TotalEstimatedAmount >= 0)
+);
+GO
+
+CREATE TABLE dbo.PurchaseOrderItem
+(
+    PurchaseOrderItemId  INT IDENTITY(1,1) NOT NULL,
+    PurchaseOrderId      INT               NOT NULL,
+    DrugId               INT               NOT NULL,
+    OrderedQuantity      INT               NOT NULL,
+    ReceivedQuantity     INT               NOT NULL CONSTRAINT DF_PurchaseOrderItem_ReceivedQuantity DEFAULT (0),
+    EstimatedUnitPrice   DECIMAL(18,2)     NOT NULL,
+
+    CONSTRAINT PK_PurchaseOrderItem PRIMARY KEY CLUSTERED (PurchaseOrderItemId),
+    CONSTRAINT FK_PurchaseOrderItem_PurchaseOrder FOREIGN KEY (PurchaseOrderId)
+        REFERENCES dbo.PurchaseOrder(PurchaseOrderId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PurchaseOrderItem_Drug FOREIGN KEY (DrugId)
+        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
+    CONSTRAINT CK_PurchaseOrderItem_OrderedQuantity CHECK (OrderedQuantity > 0),
+    CONSTRAINT CK_PurchaseOrderItem_ReceivedQuantity CHECK (ReceivedQuantity >= 0 AND ReceivedQuantity <= OrderedQuantity),
+    CONSTRAINT CK_PurchaseOrderItem_EstimatedUnitPrice CHECK (EstimatedUnitPrice >= 0),
+    CONSTRAINT UQ_PurchaseOrderItem_PO_Drug UNIQUE (PurchaseOrderId, DrugId)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PurchaseOrder_Supplier_Date
+    ON dbo.PurchaseOrder (SupplierId, DocumentDate)
+    INCLUDE (Status, TotalEstimatedAmount);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PurchaseOrderItem_DrugId
+    ON dbo.PurchaseOrderItem (DrugId)
+    INCLUDE (PurchaseOrderId, OrderedQuantity, ReceivedQuantity);
+GO
+
+ALTER TABLE dbo.ImportReceipt
+    ADD CONSTRAINT FK_ImportReceipt_PurchaseOrder FOREIGN KEY (PurchaseOrderId)
+        REFERENCES dbo.PurchaseOrder(PurchaseOrderId) ON DELETE NO ACTION;
 GO

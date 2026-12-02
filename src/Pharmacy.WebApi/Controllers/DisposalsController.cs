@@ -21,11 +21,19 @@ public sealed class DisposalsController : ControllerBase
         DateTime DocumentDate,
         string DisposalReason,
         string? Notes,
-        IReadOnlyList<DisposalLineInput> Items);
+        IReadOnlyList<DisposalLineInput> Items,
+        DisposalType DisposalType = DisposalType.ExpiredOrDamaged);
 
     public sealed record EvaluateStockCountRequest(
         DateTime? ReferenceDate,
         IReadOnlyList<StockCountLineInput> Lines);
+
+    public sealed record CreateStockAdjustmentRequest(
+        string? AdjustmentCode,
+        DateTime? DocumentDate,
+        string Reason,
+        string? Notes,
+        IReadOnlyList<StockAdjustmentLineInput> Items);
 
     public sealed record CancelDisposalRequest(string? Reason);
 
@@ -48,6 +56,29 @@ public sealed class DisposalsController : ControllerBase
     public ActionResult<StockCountEvaluationResult> EvaluateStockCount([FromBody] EvaluateStockCountRequest request)
     {
         return Ok(_disposalService.EvaluateStockCount(request.Lines, request.ReferenceDate));
+    }
+
+    [HttpGet("stock-adjustments")]
+    public ActionResult<IReadOnlyList<StockAdjustmentReceipt>> GetStockAdjustments(
+        [FromQuery] DateTime? fromDate = null,
+        [FromQuery] DateTime? toDate = null,
+        [FromQuery] DocumentStatus? status = null)
+    {
+        return Ok(_disposalService.GetStockAdjustments(fromDate, toDate, status));
+    }
+
+    [HttpPost("stock-adjustments")]
+    public ActionResult<StockAdjustmentReceipt> CreateStockAdjustment([FromBody] CreateStockAdjustmentRequest request)
+    {
+        var command = new CreateStockAdjustmentCommand(
+            AdjustmentCode: request.AdjustmentCode,
+            DocumentDate: request.DocumentDate,
+            Reason: request.Reason,
+            Notes: request.Notes,
+            Items: request.Items);
+
+        StockAdjustmentReceipt receipt = _disposalService.BalanceStockCount(command, DateTime.Now);
+        return Ok(receipt);
     }
 
     [HttpGet]
@@ -82,7 +113,8 @@ public sealed class DisposalsController : ControllerBase
             createdByUserId: userId,
             disposalReason: request.DisposalReason,
             status: DocumentStatus.Draft,
-            notes: request.Notes);
+            notes: request.Notes,
+            disposalType: request.DisposalType);
 
         foreach (DisposalLineInput item in request.Items)
         {
@@ -110,7 +142,8 @@ public sealed class DisposalsController : ControllerBase
             disposalReason: request.DisposalReason,
             status: DocumentStatus.Draft,
             notes: request.Notes,
-            id: id);
+            id: id,
+            disposalType: request.DisposalType);
 
         foreach (DisposalLineInput item in request.Items)
         {
