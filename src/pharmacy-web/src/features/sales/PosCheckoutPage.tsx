@@ -28,7 +28,9 @@ import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
 import { usePrintSettings } from '../system/usePrintSettings';
-import { useInventoryRules, type DrugUnitConversionDto } from '../inventory/useInventoryRules';
+import { printPharmacyReceipt, type PrintableReceiptPayload } from './printPharmacyReceipt';
+import { KiotVietReceiptPreview } from './KiotVietReceiptPreview';
+import { formatMultiLevelStock, useInventoryRules, type DrugUnitConversionDto } from '../inventory/useInventoryRules';
 import {
   addDays,
   formatDateTime,
@@ -232,6 +234,42 @@ export function PosCheckoutPage() {
     queryKey: ['current-shift'],
     queryFn: () => apiGet<CurrentWorkShiftResponse>('/api/shifts/current'),
   });
+
+  const todayIso = toIsoDateInput(new Date());
+  const { data: todayClosedShifts = [] } = useQuery({
+    queryKey: ['shifts-closed-today', todayIso],
+    queryFn: () =>
+      apiGet<WorkShiftDetailDto[]>(
+        `/api/shifts?fromDate=${todayIso}&toDate=${todayIso}&status=Closed`
+      ),
+    enabled: quickOpenShiftModal,
+  });
+
+  const latestClosedShiftToday = useMemo(() => {
+    if (todayClosedShifts.length === 0) return null;
+    return todayClosedShifts[0];
+  }, [todayClosedShifts]);
+
+  useEffect(() => {
+    if (
+      quickOpenShiftModal &&
+      latestClosedShiftToday &&
+      latestClosedShiftToday.actualClosingCash !== null
+    ) {
+      setQuickOpeningCash(String(latestClosedShiftToday.actualClosingCash));
+    }
+  }, [quickOpenShiftModal, latestClosedShiftToday]);
+
+  const quickShiftHandoverDiff = useMemo(() => {
+    if (!latestClosedShiftToday || latestClosedShiftToday.actualClosingCash === null) {
+      return null;
+    }
+    const val = Number(quickOpeningCash);
+    if (Number.isNaN(val) || val === latestClosedShiftToday.actualClosingCash) {
+      return null;
+    }
+    return val - latestClosedShiftToday.actualClosingCash;
+  }, [latestClosedShiftToday, quickOpeningCash]);
 
   const hasOpenShift = Boolean(currentShiftData?.hasOpenShift && currentShiftData.shift);
   const activeShift = currentShiftData?.shift ?? null;
@@ -964,7 +1002,11 @@ export function PosCheckoutPage() {
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-outline truncate">{d.activeIngredient} • Tồn: {d.totalAvailableStock} {d.unit}</div>
+                          <div className="text-[11px] text-outline truncate">
+                          {d.activeIngredient} • Tồn:{' '}
+                          {formatMultiLevelStock(d.totalAvailableStock, d.unit, unitConversionsByDrug[d.drugId]) ??
+                            `${formatNumber(d.totalAvailableStock)} ${d.unit}`}
+                        </div>
                         </div>
                         <span className="font-mono-data text-xs font-bold text-primary shrink-0">{formatVnd(d.listPrice)}</span>
                       </button>
@@ -1037,7 +1079,9 @@ export function PosCheckoutPage() {
                           <td className="py-2.5 px-2.5">
                             <div className="font-semibold text-on-surface">{c.drugName}</div>
                             <div className="text-[10px] text-outline">
-                              {c.activeIngredient} • Tồn: {c.maxStock} {c.baseUnit || c.unit}
+                              {c.activeIngredient} • Tồn:{' '}
+                              {formatMultiLevelStock(c.maxStock, c.baseUnit || c.unit, conversions) ??
+                                `${formatNumber(c.maxStock)} ${c.baseUnit || c.unit}`}
                             </div>
                             {conversions.length > 0 && (
                               <div className="mt-1 flex items-center gap-1.5">
@@ -1104,12 +1148,16 @@ export function PosCheckoutPage() {
                                   }}
                                   className="h-6 px-1.5 rounded border border-input-border bg-surface-lowest text-[11px] font-semibold text-primary cursor-pointer"
                                 >
-                                  <option value="">{c.baseUnit || drugMap.get(c.drugId)?.unit || c.unit} (×1)</option>
-                                  {conversions.map((u) => (
-                                    <option key={u.id} value={u.id}>
-                                      {u.unitName} (×{u.conversionFactor} — {formatVnd(u.sellingPrice)})
-                                    </option>
-                                  ))}
+                                  <option value="">
+                                    {c.baseUnit || drugMap.get(c.drugId)?.unit || c.unit} (×1 — {formatVnd(c.basePrice ?? drugMap.get(c.drugId)?.listPrice ?? c.unitPrice)})
+                                  </option>
+                                  {conversions
+                                    .filter((u) => !u.isBaseUnit && u.conversionFactor > 1)
+                                    .map((u) => (
+                                      <option key={u.id} value={u.id}>
+                                        {u.unitName} (×{u.conversionFactor} — {formatVnd(u.sellingPrice)})
+                                      </option>
+                                    ))}
                                 </select>
                               </div>
                             )}
@@ -1661,176 +1709,73 @@ export function PosCheckoutPage() {
         subtitle={`Đã hoàn tất xuất kho FEFO • Khổ in: ${printSettings.receiptPaperSize} (${printSettings.receiptPrinterPort})`}
         maxWidthClass={printSettings.receiptPaperSize === 'A5' ? 'max-w-2xl' : 'max-w-lg'}
       >
-        {completedReceipt && (
-          <div className="space-y-4">
-            <div
-              id="pos-print-receipt"
-              className={`p-4 border border-border-hairline rounded-lg space-y-3 bg-white ${
-                printSettings.receiptPaperSize === 'K58'
-                  ? 'max-w-[260px] mx-auto text-[11px]'
-                  : printSettings.receiptPaperSize === 'A5'
-                    ? 'w-full text-xs'
-                    : 'max-w-[350px] mx-auto text-xs'
-              }`}
-            >
-              <div className="text-center border-b border-dashed border-outline-variant pb-2 space-y-0.5">
-                {pharmacyProfile.pharmacyLogoUrl && (
-                  <img
-                    src={pharmacyProfile.pharmacyLogoUrl}
-                    alt={pharmacyProfile.pharmacyName}
-                    className="h-10 mx-auto object-contain mb-1"
-                  />
-                )}
-                <div className="font-headline text-base font-bold text-primary uppercase">
-                  {pharmacyProfile.pharmacyName}
-                </div>
-                {pharmacyProfile.pharmacyAddress && (
-                  <div className="text-[11px] text-outline">{pharmacyProfile.pharmacyAddress}</div>
-                )}
-                {(pharmacyProfile.pharmacyHotline || pharmacyProfile.pharmacyEmail) && (
-                  <div className="text-[10px] text-outline">
-                    {[
-                      pharmacyProfile.pharmacyHotline ? `Hotline: ${pharmacyProfile.pharmacyHotline}` : '',
-                      pharmacyProfile.pharmacyEmail ? `Email: ${pharmacyProfile.pharmacyEmail}` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' • ')}
-                  </div>
-                )}
-                {(pharmacyProfile.pharmacyTaxCode ||
-                  pharmacyProfile.businessLicenseNumber ||
-                  pharmacyProfile.gppCertificateNumber) && (
-                  <div className="text-[10px] text-outline">
-                    {[
-                      pharmacyProfile.pharmacyTaxCode ? `MST: ${pharmacyProfile.pharmacyTaxCode}` : '',
-                      pharmacyProfile.businessLicenseNumber ? `ĐKKD: ${pharmacyProfile.businessLicenseNumber}` : '',
-                      pharmacyProfile.gppCertificateNumber ? `GPP: ${pharmacyProfile.gppCertificateNumber}` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' | ')}
-                  </div>
-                )}
-                {pharmacyProfile.chiefPharmacistName && (
-                  <div className="text-[10px] text-outline">
-                    Dược sĩ phụ trách: {pharmacyProfile.chiefPharmacistName}
-                  </div>
-                )}
-                <div className="font-mono-data font-bold mt-1">HÓA ĐƠN: {completedReceipt.invoice.invoiceCode}</div>
-                <div className="text-[11px] text-outline">{formatDateTime(completedReceipt.invoice.documentDate)}</div>
+        {completedReceipt && (() => {
+          const inv = completedReceipt.invoice;
+          const invSubtotal = inv.subtotal || 0;
+          const ratio = invSubtotal > 0 ? inv.totalAmount / invSubtotal : 1;
+          const drugVat = salesRules?.drugVatRatePercent ?? 5;
+          const supplyVat = salesRules?.medicalSupplyCosmeticVatRatePercent ?? 8;
+          const vatSum = inv.items.reduce((s, it) => {
+            const d = drugMap.get(it.drugId);
+            const rate = d?.drugGroupId && medicalSupplyCategoryIds.has(d.drugGroupId) ? supplyVat : drugVat;
+            const linePayable = it.quantity * it.historicalUnitPrice * ratio;
+            return s + (linePayable * rate) / (100 + rate);
+          }, 0);
+          const receiptPayload: PrintableReceiptPayload = {
+            invoiceCode: inv.invoiceCode,
+            documentDate: inv.documentDate,
+            pharmacyName: pharmacyProfile.pharmacyName,
+            pharmacyAddress: pharmacyProfile.pharmacyAddress,
+            pharmacyHotline: pharmacyProfile.pharmacyHotline,
+            pharmacyTaxCode: pharmacyProfile.pharmacyTaxCode,
+            gppCertificateNumber: pharmacyProfile.gppCertificateNumber,
+            chiefPharmacistName: pharmacyProfile.chiefPharmacistName,
+            customerName: matchedCustomer?.fullName || 'Khách lẻ',
+            customerPhone: matchedCustomer?.phoneNumber || undefined,
+            paymentMethod: inv.paymentMethod,
+            subtotal: inv.subtotal,
+            discountAmount: inv.discountAmount,
+            vatAmount: vatSum,
+            totalAmount: inv.totalAmount,
+            usageNote: printSettings.receiptUsageNote,
+            greetingMessage: printSettings.receiptGreetingMessage,
+            paperSize: printSettings.receiptPaperSize,
+            items: inv.items.map((it) => {
+              const drug = drugMap.get(it.drugId);
+              return {
+                drugName: drug?.drugName || `Thuốc #${it.drugId}`,
+                batchInfo: `Lô #${it.batchId}`,
+                unit: drug?.unit || '—',
+                quantity: it.quantity,
+                unitPrice: it.historicalUnitPrice,
+                lineTotal: it.quantity * it.historicalUnitPrice,
+              };
+            }),
+          };
+
+          return (
+            <div className="space-y-4">
+              <KiotVietReceiptPreview data={receiptPayload} />
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => printPharmacyReceipt(receiptPayload)}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" /> In hóa đơn
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompletedReceipt(null)}
+                  className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold cursor-pointer"
+                >
+                  Đóng
+                </button>
               </div>
-
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-surface-container text-outline">
-                    <th className="py-1">Thuốc / Lô FEFO</th>
-                    <th className="py-1 text-right">SL</th>
-                    <th className="py-1 text-right">Thành tiền</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-surface-container">
-                  {completedReceipt.invoice.items.map((it, idx) => (
-                    <tr key={idx}>
-                      <td className="py-1.5">
-                        <div className="font-semibold">{drugMap.get(it.drugId)?.drugName || `Thuốc #${it.drugId}`}</div>
-                        <div className="font-mono-data text-[10px] text-outline">Lô #{it.batchId} • {formatVnd(it.historicalUnitPrice)}</div>
-                      </td>
-                      <td className="py-1.5 text-right font-mono-data">{formatNumber(it.quantity)}</td>
-                      <td className="py-1.5 text-right font-mono-data font-bold">
-                        {formatVnd(it.quantity * it.historicalUnitPrice)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="border-t border-dashed border-outline-variant pt-2 space-y-1">
-                <div className="flex justify-between">
-                  <span>Tạm tính:</span>
-                  <span className="font-mono-data">{formatVnd(completedReceipt.invoice.subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-tertiary">
-                  <span>Chiết khấu:</span>
-                  <span className="font-mono-data">-{formatVnd(completedReceipt.invoice.discountAmount)}</span>
-                </div>
-                {(() => {
-                  const inv = completedReceipt.invoice;
-                  const invSubtotal = inv.subtotal || 0;
-                  const ratio = invSubtotal > 0 ? inv.totalAmount / invSubtotal : 1;
-                  const drugVat = salesRules?.drugVatRatePercent ?? 5;
-                  const supplyVat = salesRules?.medicalSupplyCosmeticVatRatePercent ?? 8;
-                  const vatSum = inv.items.reduce((s, it) => {
-                    const d = drugMap.get(it.drugId);
-                    const rate = d?.drugGroupId && medicalSupplyCategoryIds.has(d.drugGroupId) ? supplyVat : drugVat;
-                    const linePayable = it.quantity * it.historicalUnitPrice * ratio;
-                    return s + (linePayable * rate) / (100 + rate);
-                  }, 0);
-                  return vatSum > 0 ? (
-                    <div className="flex justify-between text-[11px] text-outline">
-                      <span>Trong đó VAT (đã bao gồm):</span>
-                      <span className="font-mono-data">{formatVnd(Math.round(vatSum))}</span>
-                    </div>
-                  ) : null;
-                })()}
-                <div className="flex justify-between font-bold text-sm">
-                  <span>TỔNG CỘNG:</span>
-                  <span className="font-mono-data text-primary">{formatVnd(completedReceipt.invoice.totalAmount)}</span>
-                </div>
-                <div className="flex justify-between text-[11px] text-outline">
-                  <span>Phương thức thanh toán:</span>
-                  <span className="font-semibold text-on-surface">{translatePaymentMethod(completedReceipt.invoice.paymentMethod)}</span>
-                </div>
-                {completedReceipt.pointsEarned > 0 && (
-                  <div className="text-[11px] text-primary pt-1 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Khách hàng được cộng +{completedReceipt.pointsEarned} điểm (Hạng: {completedReceipt.currentTier})</span>
-                  </div>
-                )}
-              </div>
-
-              {printSettings.showPaymentQrOnReceipt && (
-                <div className="border-t border-dashed border-outline-variant pt-2.5 flex flex-col items-center gap-1 text-center">
-                  <QRCodeSVG
-                    value={`PHARMACY|${completedReceipt.invoice.invoiceCode}|${Math.round(completedReceipt.invoice.totalAmount)}`}
-                    size={printSettings.receiptPaperSize === 'K58' ? 76 : 92}
-                    level="M"
-                  />
-                  <div className="text-[10px] text-outline">
-                    Quét mã QR thanh toán / đối chiếu ({completedReceipt.invoice.invoiceCode})
-                  </div>
-                </div>
-              )}
-
-              {printSettings.receiptUsageNote.trim() && (
-                <div className="border-t border-dashed border-outline-variant pt-2 text-[10px] text-amber-900 bg-amber-50/70 rounded px-2.5 py-1.5 leading-snug">
-                  <strong>Lưu ý HDSD thuốc:</strong> {printSettings.receiptUsageNote}
-                </div>
-              )}
-
-              {printSettings.receiptGreetingMessage.trim() && (
-                <div className="border-t border-dashed border-outline-variant pt-2 text-center text-[11px] italic text-outline">
-                  {printSettings.receiptGreetingMessage}
-                </div>
-              )}
             </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-xs font-semibold cursor-pointer"
-              >
-                <Printer className="w-4 h-4" /> In hóa đơn
-              </button>
-              <button
-                type="button"
-                onClick={() => setCompletedReceipt(null)}
-                className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
 
       <VietQrPaymentModal
@@ -1859,6 +1804,20 @@ export function PosCheckoutPage() {
       >
         <div className="space-y-4">
           {quickOpenError && <FormErrorBanner message={quickOpenError} />}
+          {quickShiftHandoverDiff !== null && latestClosedShiftToday && (
+            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <strong>Cảnh báo bàn giao cùng ngày:</strong> Ca trước ({latestClosedShiftToday.shiftCode}) chốt két{' '}
+                <strong className="font-mono-data">{formatVnd(latestClosedShiftToday.actualClosingCash ?? 0)}</strong>, tiền đầu ca đang lệch{' '}
+                <strong className="font-mono-data">
+                  {quickShiftHandoverDiff > 0 ? '+' : ''}
+                  {formatVnd(quickShiftHandoverDiff)}
+                </strong>
+                . Vui lòng kiểm tra lại hoặc ghi chú lý do.
+              </div>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold mb-1">Tiền mặt đầu ca (VNĐ) *</label>
             <input
@@ -1866,7 +1825,8 @@ export function PosCheckoutPage() {
               min={0}
               step={1000}
               value={quickOpeningCash}
-              onChange={(e) => setQuickOpeningCash(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setQuickOpeningCash(e.target.value.replace(/^0+(?=\d)/, ''))}
               className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
               placeholder="Ví dụ: 1000000"
             />

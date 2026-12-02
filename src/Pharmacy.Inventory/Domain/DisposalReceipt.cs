@@ -4,6 +4,16 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Inventory.Domain;
 
 /// <summary>
+/// Phân loại xuất hủy lô thuốc (BFD 3.3).
+/// </summary>
+public enum DisposalType : byte
+{
+    ExpiredOrDamaged = 1,
+    MinistryRecall = 2,
+    InternalUse = 3
+}
+
+/// <summary>
 /// Chứng từ Phiếu xuất hủy lô thuốc kế thừa BaseDocument (cây LSP #1), cài đặt BR04.
 /// </summary>
 public sealed class DisposalReceipt : BaseDocument
@@ -12,6 +22,7 @@ public sealed class DisposalReceipt : BaseDocument
 
     public string DisposalReceiptCode => DocumentCode;
     public string DisposalReason { get; private set; }
+    public DisposalType DisposalType { get; private set; }
     public int? ApprovedByUserId { get; private set; }
     public DateTime? ApprovedAt { get; private set; }
     public IReadOnlyList<DisposalReceiptItem> Items => _items.AsReadOnly();
@@ -28,10 +39,12 @@ public sealed class DisposalReceipt : BaseDocument
         string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null)
+        DateTime? updatedAt = null,
+        DisposalType disposalType = DisposalType.ExpiredOrDamaged)
         : base(disposalReceiptCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
         DisposalReason = ValidateReason(disposalReason);
+        DisposalType = ValidateDisposalType(disposalType);
         ApprovedByUserId = approvedByUserId;
         ApprovedAt = approvedAt;
     }
@@ -40,6 +53,13 @@ public sealed class DisposalReceipt : BaseDocument
     {
         EnsureStatus(DocumentStatus.Draft, "cập nhật lý do xuất hủy");
         DisposalReason = ValidateReason(disposalReason);
+        MarkUpdated(now);
+    }
+
+    public void UpdateDisposalType(DisposalType disposalType, DateTime? now = null)
+    {
+        EnsureStatus(DocumentStatus.Draft, "cập nhật loại xuất hủy");
+        DisposalType = ValidateDisposalType(disposalType);
         MarkUpdated(now);
     }
 
@@ -174,5 +194,15 @@ public sealed class DisposalReceipt : BaseDocument
         }
 
         return disposalReason.Trim();
+    }
+
+    private static DisposalType ValidateDisposalType(DisposalType disposalType)
+    {
+        if (!Enum.IsDefined(typeof(DisposalType), disposalType))
+        {
+            throw new ValidationDomainException($"Loại xuất hủy '{disposalType}' không hợp lệ.");
+        }
+
+        return disposalType;
     }
 }

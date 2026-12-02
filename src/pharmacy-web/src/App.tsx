@@ -10,9 +10,11 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DrugCatalogPage } from './features/inventory/DrugCatalogPage';
 import { SupplierCatalogPage } from './features/inventory/SupplierCatalogPage';
 import { ImportReceiptPage } from './features/inventory/ImportReceiptPage';
+import { PurchaseOrderPage } from './features/inventory/PurchaseOrderPage';
 import { DrugBatchManagementPage } from './features/inventory/DrugBatchManagementPage';
 import { StockDisposalPage } from './features/inventory/StockDisposalPage';
 import { SupplierDebtPaymentPage } from './features/inventory/SupplierDebtPaymentPage';
+import { SupplierReturnPage } from './features/inventory/SupplierReturnPage';
 import { InventoryReportsPage } from './features/inventory/InventoryReportsPage';
 import { UserManagementPage } from './features/sales/UserManagementPage';
 import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
@@ -129,6 +131,14 @@ export function App() {
 
                 {/* 3. Kho thuốc (TV1) */}
                 <Route
+                  path="purchase-orders"
+                  element={
+                    <RoleRouteGuard featureKey="purchase-orders" allowedRoles={['Admin', 'WarehouseManager']}>
+                      <PurchaseOrderPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
                   path="imports"
                   element={
                     <RoleRouteGuard featureKey="imports" allowedRoles={['Admin', 'WarehouseManager']}>
@@ -157,6 +167,14 @@ export function App() {
                   element={
                     <RoleRouteGuard featureKey="debt-payments" allowedRoles={['Admin', 'WarehouseManager']}>
                       <SupplierDebtPaymentPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="supplier-returns"
+                  element={
+                    <RoleRouteGuard featureKey="supplier-returns" allowedRoles={['Admin', 'WarehouseManager']}>
+                      <SupplierReturnPage />
                     </RoleRouteGuard>
                   }
                 />

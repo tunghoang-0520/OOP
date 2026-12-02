@@ -13,6 +13,17 @@ public sealed record StockCountLineInput(
     int ActualQuantity,
     string? Note = null);
 
+public sealed record StockAdjustmentLineInput(
+    int BatchId,
+    int ActualQuantity);
+
+public sealed record CreateStockAdjustmentCommand(
+    string? AdjustmentCode,
+    DateTime? DocumentDate,
+    string Reason,
+    string? Notes,
+    IReadOnlyList<StockAdjustmentLineInput> Items);
+
 public sealed record StockCountDiscrepancyItem(
     int BatchId,
     string DrugCode,
@@ -51,6 +62,7 @@ public sealed class StockDisposalService
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
+    private readonly IStockAdjustmentRepository? _stockAdjustmentRepo;
 
     public StockDisposalService(
         IDisposalReceiptRepository disposalReceiptRepo,
@@ -58,7 +70,8 @@ public sealed class StockDisposalService
         IDrugRepository drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
-        IPharmacyEventBus eventBus)
+        IPharmacyEventBus eventBus,
+        IStockAdjustmentRepository? stockAdjustmentRepo = null)
     {
         ArgumentNullException.ThrowIfNull(disposalReceiptRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -73,6 +86,7 @@ public sealed class StockDisposalService
         _uow = uow;
         _userContext = userContext;
         _eventBus = eventBus;
+        _stockAdjustmentRepo = stockAdjustmentRepo;
     }
 
     public IReadOnlyList<DisposalReceipt> GetDisposals(
@@ -361,5 +375,135 @@ public sealed class StockDisposalService
                 OccurredAt: effectiveNow,
                 NearestExpiryDate: nearestExpiry));
         }
+    }
+
+    public IReadOnlyList<StockAdjustmentReceipt> GetStockAdjustments(
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        DocumentStatus? status = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        if (_stockAdjustmentRepo is null)
+        {
+            throw new InvalidOperationException("IStockAdjustmentRepository chưa được cấu hình.");
+        }
+
+        return _stockAdjustmentRepo.GetAll(fromDate, toDate, status);
+    }
+
+    /// <summary>
+    /// Cân bằng kho theo số liệu kiểm kê thực tế (BFD 3.3).
+    /// Cho phép Admin hoặc WarehouseManager thực hiện trong 1 ACID Transaction.
+    /// </summary>
+    public StockAdjustmentReceipt BalanceStockCount(
+        CreateStockAdjustmentCommand command,
+        DateTime? now = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (_stockAdjustmentRepo is null)
+        {
+            throw new InvalidOperationException("IStockAdjustmentRepository chưa được cấu hình.");
+        }
+
+        if (command.Items is null || command.Items.Count == 0)
+        {
+            throw new ValidationDomainException("Danh sách lô cân bằng kho không được để trống.");
+        }
+
+        int userId = RoleGuard.RequireAuthenticatedUserId(_userContext);
+        DateTime effectiveNow = now ?? DateTime.Now;
+        string code = string.IsNullOrWhiteSpace(command.AdjustmentCode)
+            ? $"KKDC-{effectiveNow:yyyyMMddHHmmss}"
+            : command.AdjustmentCode.Trim();
+
+        var receipt = new StockAdjustmentReceipt(
+            adjustmentCode: code,
+            documentDate: command.DocumentDate ?? effectiveNow,
+            createdByUserId: userId,
+            reason: command.Reason,
+            status: DocumentStatus.Draft,
+            notes: command.Notes,
+            createdAt: effectiveNow);
+
+        var seenBatchIds = new HashSet<int>();
+        var touchedDrugIds = new HashSet<int>();
+
+        _uow.BeginTransaction();
+        try
+        {
+            foreach (StockAdjustmentLineInput item in command.Items)
+            {
+                if (item.BatchId <= 0)
+                {
+                    throw new ValidationDomainException("Mã lô thuốc cân bằng kho phải lớn hơn 0.");
+                }
+
+                if (item.ActualQuantity < 0)
+                {
+                    throw new ValidationDomainException($"Số lượng thực tế của lô #{item.BatchId} không được âm.");
+                }
+
+                if (!seenBatchIds.Add(item.BatchId))
+                {
+                    throw new ValidationDomainException($"Lô thuốc #{item.BatchId} bị trùng lặp trong phiếu cân bằng kho.");
+                }
+
+                DrugBatch batch = _batchRepo.GetById(item.BatchId, _uow)
+                    ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.BatchId}.");
+
+                if (item.ActualQuantity == batch.QuantityOnHand)
+                {
+                    throw new BusinessRuleException(
+                        $"Lô thuốc '{batch.BatchNumber}' không có chênh lệch tồn kho ({batch.QuantityOnHand}), không cần cân bằng.");
+                }
+
+                receipt.AddLineItem(
+                    drugId: batch.DrugId,
+                    drugBatchId: batch.Id,
+                    systemQuantity: batch.QuantityOnHand,
+                    actualQuantity: item.ActualQuantity,
+                    unitCostPrice: batch.HistoricalCostPrice,
+                    now: effectiveNow);
+
+                batch.AdjustStockQuantity(item.ActualQuantity, effectiveNow);
+                _batchRepo.Update(batch, _uow);
+                touchedDrugIds.Add(batch.DrugId);
+            }
+
+            receipt.Complete(effectiveNow);
+            _stockAdjustmentRepo.Add(receipt, _uow);
+            _uow.Commit();
+        }
+        catch
+        {
+            _uow.Rollback();
+            throw;
+        }
+
+        foreach (int drugId in touchedDrugIds)
+        {
+            Drug? drug = _drugRepo.GetById(drugId);
+            if (drug is null)
+            {
+                continue;
+            }
+
+            IReadOnlyList<DrugBatch> sellable = _batchRepo.GetSellableBatchesByDrugId(drugId, effectiveNow);
+            int remainingStock = sellable.Sum(b => b.QuantityOnHand);
+            DateTime? nearestExpiry = sellable.Select(b => (DateTime?)b.ExpiryDate).Min();
+
+            _eventBus.Publish(new StockChangedEvent(
+                DrugId: drug.Id,
+                DrugName: drug.DrugName,
+                CurrentStockQuantity: remainingStock,
+                MinimumStockLevel: drug.MinimumStockLevel,
+                Reason: $"Cân bằng kiểm kê {receipt.AdjustmentCode}",
+                OccurredAt: effectiveNow,
+                NearestExpiryDate: nearestExpiry));
+        }
+
+        return receipt;
     }
 }

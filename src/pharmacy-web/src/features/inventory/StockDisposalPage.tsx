@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CheckCircle, ClipboardCheck, Plus, Save, ShieldAlert, Trash2, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle, ClipboardCheck, Plus, Printer, Save, Scale, ShieldAlert, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, apiPut, ApiError } from '../../lib/apiClient';
 import { formatDate, formatNumber, formatVnd, toIsoDateInput, translateDocumentStatus, type DocumentStatus } from '../../lib/formatters';
@@ -9,6 +9,42 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
+
+type DisposalType = 'ExpiredOrDamaged' | 'MinistryRecall' | 'InternalUse';
+
+const DISPOSAL_TYPE_OPTIONS: { value: DisposalType; code: number; label: string; tone: 'danger' | 'warning' | 'mint' }[] = [
+  { value: 'ExpiredOrDamaged', code: 1, label: 'Xuất hủy hỏng/hết hạn', tone: 'danger' },
+  { value: 'MinistryRecall', code: 2, label: 'Thu hồi theo BYT', tone: 'warning' },
+  { value: 'InternalUse', code: 3, label: 'Xuất dùng nội bộ', tone: 'mint' },
+];
+
+function normalizeDisposalType(value?: DisposalType | number | string | null): DisposalType {
+  if (value === 2 || value === '2' || value === 'MinistryRecall') return 'MinistryRecall';
+  if (value === 3 || value === '3' || value === 'InternalUse') return 'InternalUse';
+  return 'ExpiredOrDamaged';
+}
+
+function getDisposalTypeMeta(value?: DisposalType | number | string | null) {
+  const normalized = normalizeDisposalType(value);
+  return DISPOSAL_TYPE_OPTIONS.find((o) => o.value === normalized) ?? DISPOSAL_TYPE_OPTIONS[0];
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function generateAdjustmentCode(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `KKDC-${datePart}-${timePart}`;
+}
 
 interface DisposableBatchDto {
   batchId: number;
@@ -62,9 +98,12 @@ interface DisposalReceiptDto {
   id: number;
   disposalReceiptCode: string;
   documentDate: string;
+  disposalType?: DisposalType | number;
   disposalReason: string;
   status: DocumentStatus;
   notes: string | null;
+  createdByUserName?: string | null;
+  approvedByUserName?: string | null;
   items: {
     batchId: number;
     disposedQuantity: number;
@@ -73,7 +112,7 @@ interface DisposalReceiptDto {
 }
 
 export function StockDisposalPage() {
-  const { hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
   const isAdmin = hasRole('Admin');
   const qc = useQueryClient();
 
@@ -83,12 +122,18 @@ export function StockDisposalPage() {
   const [countRefDate, setCountRefDate] = useState(toIsoDateInput(new Date()));
   const [countRows, setCountRows] = useState<StockCountRow[]>([]);
   const [evalResult, setEvalResult] = useState<StockCountEvaluationDto | null>(null);
+  const [showAdjustModal, setShowAdjustModal] = useState(false);
+  const [adjCode, setAdjCode] = useState(generateAdjustmentCode());
+  const [adjDate, setAdjDate] = useState(toIsoDateInput(new Date()));
+  const [adjReason, setAdjReason] = useState('Điều chỉnh tồn kho theo kết quả kiểm kê thực tế');
+  const [adjNotes, setAdjNotes] = useState('');
 
   // Tab 2: Disposal Master-Detail
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [currentStatus, setCurrentStatus] = useState<DocumentStatus>('Draft');
   const [disposalCode, setDisposalCode] = useState(`PXH-${Date.now().toString().slice(-6)}`);
   const [documentDate, setDocumentDate] = useState(toIsoDateInput(new Date()));
+  const [disposalType, setDisposalType] = useState<DisposalType>('ExpiredOrDamaged');
   const [reason, setReason] = useState('Thuốc hết hạn / hư hỏng theo kiểm kê');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<{ batchId: number; disposedQuantity: number; historicalCostPrice: number }[]>([]);
@@ -125,6 +170,10 @@ export function StockDisposalPage() {
   }, [batches, countRows.length]);
 
   const batchMap = useMemo(() => new Map(batches.map((b) => [b.batchId, b])), [batches]);
+  const varianceRows = useMemo(
+    () => countRows.filter((r) => r.actualQuantity !== r.bookQuantity),
+    [countRows]
+  );
   const totalLoss = useMemo(
     () => lines.reduce((sum, l) => sum + l.disposedQuantity * l.historicalCostPrice, 0),
     [lines]
@@ -148,6 +197,165 @@ export function StockDisposalPage() {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Lỗi đối chiếu kiểm kê.'),
   });
 
+  const adjustStockMutation = useMutation({
+    mutationFn: async () => {
+      if (!adjCode.trim()) throw new Error('Mã phiếu điều chỉnh không được để trống.');
+      if (!adjReason.trim()) throw new Error('Lý do cân bằng kho không được để trống.');
+      if (varianceRows.length === 0) throw new Error('Không có lô nào có chênh lệch để cân bằng.');
+
+      return apiPost('/api/disposals/stock-adjustments', {
+        adjustmentCode: adjCode.trim(),
+        documentDate: adjDate,
+        reason: adjReason.trim(),
+        notes: adjNotes.trim() || null,
+        items: varianceRows.map((r) => ({
+          batchId: r.batchId,
+          actualQuantity: r.actualQuantity,
+        })),
+      });
+    },
+    onSuccess: () => {
+      toast.success(`Đã cân bằng kho theo thực tế cho ${varianceRows.length} lô có chênh lệch.`);
+      setCountRows((prev) => prev.map((r) => ({ ...r, bookQuantity: r.actualQuantity })));
+      setEvalResult(null);
+      setShowAdjustModal(false);
+      qc.invalidateQueries({ queryKey: ['disposable-batches'] });
+      qc.invalidateQueries({ queryKey: ['batches'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (e) => toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi cân bằng kho theo thực tế.'),
+  });
+
+  const openAdjustModal = () => {
+    if (varianceRows.length === 0) {
+      toast.info('Tất cả lô đang khớp với tồn sổ sách, không cần cân bằng.');
+      return;
+    }
+    setAdjCode(generateAdjustmentCode());
+    setAdjDate(countRefDate);
+    setAdjReason('Điều chỉnh tồn kho theo kết quả kiểm kê thực tế');
+    setAdjNotes('');
+    setShowAdjustModal(true);
+  };
+
+  const handlePrintStockCount = () => {
+    if (countRows.length === 0) {
+      toast.info('Không có dữ liệu lô thuốc để in biên bản kiểm kê.');
+      return;
+    }
+    const win = window.open('', '_blank', 'width=1020,height=720');
+    if (!win) {
+      toast.error('Trình duyệt đã chặn cửa sổ in. Vui lòng cho phép popup.');
+      return;
+    }
+
+    const inspectorName = user?.fullName || user?.username || 'Nhân viên kho';
+    const matchedCount = countRows.filter((r) => r.actualQuantity === r.bookQuantity).length;
+    const varianceCount = countRows.length - matchedCount;
+    const totalVarianceValue = countRows.reduce(
+      (sum, r) => sum + (r.actualQuantity - r.bookQuantity) * r.historicalCostPrice,
+      0
+    );
+
+    const rowsHtml = countRows
+      .map((r, idx) => {
+        const diff = r.actualQuantity - r.bookQuantity;
+        const diffValue = diff * r.historicalCostPrice;
+        const diffText = diff > 0 ? `+${formatNumber(diff)}` : formatNumber(diff);
+        const diffColor = diff < 0 ? '#dc2626' : diff > 0 ? '#059669' : '#374151';
+
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td style="font-family:monospace;">${escapeHtml(r.drugCode)}</td>
+            <td>${escapeHtml(r.drugName)}</td>
+            <td style="font-family:monospace;font-weight:600;">${escapeHtml(r.batchNumber)}</td>
+            <td style="font-family:monospace;text-align:center;">${escapeHtml(formatDate(r.expiryDate))}</td>
+            <td style="text-align:right;font-family:monospace;">${escapeHtml(formatNumber(r.bookQuantity))}</td>
+            <td style="text-align:right;font-family:monospace;font-weight:600;">${escapeHtml(formatNumber(r.actualQuantity))}</td>
+            <td style="text-align:right;font-family:monospace;font-weight:700;color:${diffColor};">${escapeHtml(diffText)}</td>
+            <td style="text-align:right;font-family:monospace;">${escapeHtml(formatVnd(r.historicalCostPrice))}</td>
+            <td style="text-align:right;font-family:monospace;font-weight:600;color:${diffColor};">${escapeHtml(formatVnd(diffValue))}</td>
+            <td>${escapeHtml(r.note || '—')}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Biên bản kiểm kê tồn kho - ${escapeHtml(formatDate(countRefDate))}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #111827; margin: 24px; font-size: 12px; }
+    .header { text-align: center; margin-bottom: 16px; }
+    .pharmacy { font-size: 13px; font-weight: 700; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px; }
+    h1 { margin: 4px 0; font-size: 19px; letter-spacing: 0.4px; }
+    .subtitle { color: #4b5563; font-size: 12px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-bottom: 14px; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 6px; }
+    .meta div span { color: #4b5563; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+    th, td { border: 1px solid #d1d5db; padding: 5px 7px; }
+    th { background: #f3f4f6; text-align: left; font-size: 10px; text-transform: uppercase; }
+    .summary { width: 380px; margin-left: auto; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 12px; }
+    .summary-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .summary-total { border-top: 1px solid #9ca3af; margin-top: 4px; padding-top: 6px; font-weight: 700; font-size: 13px; }
+    .signatures { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 32px; }
+    .signatures div p { margin-bottom: 56px; font-weight: 600; }
+    @media print { body { margin: 10px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="pharmacy">NHÀ THUỐC GPP PHARMCARE</div>
+    <h1>BIÊN BẢN KIỂM KÊ TỒN KHO THEO LÔ</h1>
+    <div class="subtitle">Ngày kiểm kê: ${escapeHtml(formatDate(countRefDate))}</div>
+  </div>
+  <div class="meta">
+    <div><span>Người kiểm kê:</span> <strong>${escapeHtml(inspectorName)}</strong></div>
+    <div><span>Tổng số lô kiểm kê:</span> <strong>${escapeHtml(formatNumber(countRows.length))} lô</strong></div>
+    <div><span>Số lô khớp sổ sách:</span> <strong>${escapeHtml(formatNumber(matchedCount))} lô</strong></div>
+    <div><span>Số lô có chênh lệch:</span> <strong>${escapeHtml(formatNumber(varianceCount))} lô</strong></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:center;width:34px;">STT</th>
+        <th>Mã thuốc</th>
+        <th>Tên thuốc</th>
+        <th>Số lô</th>
+        <th style="text-align:center;">HSD</th>
+        <th style="text-align:right;">Tồn sổ sách</th>
+        <th style="text-align:right;">SL thực tế</th>
+        <th style="text-align:right;">Chênh lệch</th>
+        <th style="text-align:right;">Đơn giá vốn</th>
+        <th style="text-align:right;">Giá trị lệch</th>
+        <th>Ghi chú</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="summary">
+    <div class="summary-row summary-total">
+      <span>Tổng giá trị chênh lệch:</span>
+      <span>${escapeHtml(formatVnd(totalVarianceValue))}</span>
+    </div>
+  </div>
+  <div class="signatures">
+    <div><p>Người kiểm kê</p><span>(Ký, họ tên)</span></div>
+    <div><p>Thủ kho GPP</p><span>(Ký, họ tên)</span></div>
+    <div><p>Quản lý nhà thuốc</p><span>(Ký, họ tên)</span></div>
+  </div>
+</body>
+</html>`;
+
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 250);
+  };
+
   const transferToDisposal = () => {
     if (!evalResult) {
       toast.warning('Vui lòng bấm "Đối chiếu chênh lệch" trước khi chuyển sang biên bản xuất hủy.');
@@ -161,6 +369,7 @@ export function StockDisposalPage() {
     setSelectedId(null);
     setCurrentStatus('Draft');
     setDisposalCode(`PXH-${Date.now().toString().slice(-6)}`);
+    setDisposalType('ExpiredOrDamaged');
     setReason(`Xuất hủy theo kết quả kiểm kê ngày ${formatDate(countRefDate)}`);
     setLines(
       candidates.map((c) => ({
@@ -178,6 +387,7 @@ export function StockDisposalPage() {
     setCurrentStatus('Draft');
     setDisposalCode(`PXH-${Date.now().toString().slice(-6)}`);
     setDocumentDate(toIsoDateInput(new Date()));
+    setDisposalType('ExpiredOrDamaged');
     setReason('Thuốc hết hạn / hư hỏng');
     setNotes('');
     setLines([]);
@@ -189,10 +399,125 @@ export function StockDisposalPage() {
     setCurrentStatus(d.status);
     setDisposalCode(d.disposalReceiptCode);
     setDocumentDate(toIsoDateInput(new Date(d.documentDate)));
+    setDisposalType(normalizeDisposalType(d.disposalType));
     setReason(d.disposalReason);
     setNotes(d.notes || '');
     setLines(d.items.map((i) => ({ ...i })));
     setError(null);
+  };
+
+  const selectedDisposalRecord = useMemo(
+    () => (selectedId ? disposals.find((d) => d.id === selectedId) ?? null : null),
+    [disposals, selectedId]
+  );
+
+  const handlePrintDisposal = () => {
+    if (lines.length === 0) {
+      toast.info('Biên bản chưa có lô thuốc nào để in.');
+      return;
+    }
+    const win = window.open('', '_blank', 'width=960,height=720');
+    if (!win) {
+      toast.error('Trình duyệt đã chặn cửa sổ in. Vui lòng cho phép popup.');
+      return;
+    }
+
+    const typeMeta = getDisposalTypeMeta(disposalType);
+    const creatorName = selectedDisposalRecord?.createdByUserName || user?.fullName || user?.username || 'Thủ kho';
+    const approverName =
+      selectedDisposalRecord?.approvedByUserName ||
+      (currentStatus === 'Completed' ? 'Admin' : 'Chưa duyệt');
+
+    const rowsHtml = lines
+      .map((l, idx) => {
+        const b = batchMap.get(l.batchId);
+        const lineValue = l.disposedQuantity * l.historicalCostPrice;
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td style="font-family:monospace;">${escapeHtml(b?.drugCode || '—')}</td>
+            <td>${escapeHtml(b?.drugName || `Lô #${l.batchId}`)}</td>
+            <td style="font-family:monospace;font-weight:600;">${escapeHtml(b?.batchNumber || `#${l.batchId}`)}</td>
+            <td style="font-family:monospace;text-align:center;">${escapeHtml(b?.expiryDate ? formatDate(b.expiryDate) : '—')}</td>
+            <td style="text-align:right;font-family:monospace;font-weight:600;">${escapeHtml(formatNumber(l.disposedQuantity))}</td>
+            <td style="text-align:right;font-family:monospace;">${escapeHtml(formatVnd(l.historicalCostPrice))}</td>
+            <td style="text-align:right;font-family:monospace;font-weight:700;">${escapeHtml(formatVnd(lineValue))}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Biên bản xuất kho / hủy thuốc - ${escapeHtml(disposalCode)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #111827; margin: 24px; font-size: 13px; }
+    .header { text-align: center; margin-bottom: 16px; }
+    .pharmacy { font-size: 13px; font-weight: 700; text-transform: uppercase; color: #0f766e; letter-spacing: 0.5px; }
+    h1 { margin: 4px 0; font-size: 20px; letter-spacing: 0.4px; }
+    .subtitle { color: #4b5563; font-size: 12px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 16px; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; }
+    .meta div span { color: #4b5563; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    th, td { border: 1px solid #d1d5db; padding: 6px 8px; }
+    th { background: #f3f4f6; text-align: left; font-size: 11px; text-transform: uppercase; }
+    .summary { width: 340px; margin-left: auto; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px 14px; }
+    .summary-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .summary-total { border-top: 1px solid #9ca3af; margin-top: 6px; padding-top: 6px; font-weight: 700; font-size: 14px; }
+    .signatures { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 36px; }
+    .signatures div p { margin-bottom: 56px; font-weight: 600; }
+    @media print { body { margin: 12px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="pharmacy">NHÀ THUỐC GPP PHARMCARE</div>
+    <h1>BIÊN BẢN XUẤT HỦY / XUẤT KHÁC</h1>
+    <div class="subtitle">Trạng thái: ${escapeHtml(translateDocumentStatus(currentStatus))}</div>
+  </div>
+  <div class="meta">
+    <div><span>Mã biên bản:</span> <strong>${escapeHtml(disposalCode)}</strong></div>
+    <div><span>Ngày lập:</span> <strong>${escapeHtml(formatDate(documentDate))}</strong></div>
+    <div><span>Loại xuất:</span> <strong>${escapeHtml(typeMeta.label)}</strong></div>
+    <div><span>Người lập / Người duyệt:</span> <strong>${escapeHtml(creatorName)} / ${escapeHtml(approverName)}</strong></div>
+    <div><span>Lý do:</span> <strong>${escapeHtml(reason)}</strong></div>
+    <div><span>Ghi chú:</span> ${escapeHtml(notes || '—')}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:center;width:36px;">STT</th>
+        <th>Mã thuốc</th>
+        <th>Tên thuốc</th>
+        <th>Số lô</th>
+        <th style="text-align:center;">HSD</th>
+        <th style="text-align:right;">SL xuất</th>
+        <th style="text-align:right;">Giá vốn</th>
+        <th style="text-align:right;">Thành tiền</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="summary">
+    <div class="summary-row summary-total">
+      <span>Tổng giá trị xuất / thiệt hại:</span>
+      <span>${escapeHtml(formatVnd(totalLoss))}</span>
+    </div>
+  </div>
+  <div class="signatures">
+    <div><p>Người lập phiếu</p><span>(Ký, họ tên)</span></div>
+    <div><p>Thủ kho GPP</p><span>(Ký, họ tên)</span></div>
+    <div><p>Người duyệt / Hội đồng</p><span>(Ký, họ tên)</span></div>
+  </div>
+</body>
+</html>`;
+
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 250);
   };
 
   const saveDraftMutation = useMutation({
@@ -204,6 +529,7 @@ export function StockDisposalPage() {
       const payload = {
         disposalReceiptCode: disposalCode.trim(),
         documentDate,
+        disposalType,
         disposalReason: reason.trim(),
         notes: notes.trim() || null,
         items: lines,
@@ -257,6 +583,14 @@ export function StockDisposalPage() {
       key: 'code',
       header: 'Mã Biên Bản',
       render: (r) => <span className="font-mono-data font-bold text-primary">{r.disposalReceiptCode}</span>,
+    },
+    {
+      key: 'type',
+      header: 'Loại xuất',
+      render: (r) => {
+        const meta = getDisposalTypeMeta(r.disposalType);
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
     },
     {
       key: 'date',
@@ -331,15 +665,24 @@ export function StockDisposalPage() {
                 className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={evaluateMutation.isPending}
                 onClick={() => evaluateMutation.mutate()}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer disabled:opacity-50"
               >
                 <ClipboardCheck className="w-4 h-4" />
                 <span>Đối chiếu chênh lệch</span>
+              </button>
+              <button
+                type="button"
+                disabled={varianceRows.length === 0 || adjustStockMutation.isPending}
+                onClick={openAdjustModal}
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Scale className="w-4 h-4" />
+                <span>Cân bằng kho theo thực tế{varianceRows.length > 0 ? ` (${varianceRows.length})` : ''}</span>
               </button>
               <button
                 type="button"
@@ -348,6 +691,14 @@ export function StockDisposalPage() {
               >
                 <span>Chuyển sang Biên bản Xuất hủy</span>
                 <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintStockCount}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-container cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-primary" />
+                <span>In biên bản kiểm kê</span>
               </button>
             </div>
           </div>
@@ -441,13 +792,17 @@ export function StockDisposalPage() {
 
           <div className="lg:col-span-7 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-surface-container pb-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-headline text-sm font-bold">
                   {selectedId ? `Biên bản #${selectedId}` : 'Biên bản xuất hủy mới'}
                 </h3>
                 <StatusBadge
                   label={translateDocumentStatus(currentStatus)}
                   tone={currentStatus === 'Completed' ? 'safe' : currentStatus === 'Cancelled' ? 'danger' : 'mint'}
+                />
+                <StatusBadge
+                  label={getDisposalTypeMeta(disposalType).label}
+                  tone={getDisposalTypeMeta(disposalType).tone}
                 />
               </div>
               <span className="font-mono-data text-base font-bold text-error">
@@ -464,7 +819,7 @@ export function StockDisposalPage() {
 
             <FormErrorBanner message={error} />
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold mb-1">Mã biên bản *</label>
                 <input
@@ -485,17 +840,45 @@ export function StockDisposalPage() {
                   className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
                 />
               </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Loại xuất *</label>
+                <select
+                  disabled={!isEditable}
+                  value={disposalType}
+                  onChange={(e) => setDisposalType(e.target.value as DisposalType)}
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs disabled:bg-surface-low"
+                >
+                  {DISPOSAL_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Lý do xuất hủy *</label>
-              <input
-                type="text"
-                disabled={!isEditable}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs disabled:bg-surface-low"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Lý do xuất hủy *</label>
+                <input
+                  type="text"
+                  disabled={!isEditable}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs disabled:bg-surface-low"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Ghi chú</label>
+                <input
+                  type="text"
+                  disabled={!isEditable}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ghi chú thêm (tùy chọn)..."
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs disabled:bg-surface-low"
+                />
+              </div>
             </div>
 
             {isEditable && (
@@ -621,6 +1004,131 @@ export function StockDisposalPage() {
                   )}
                 </>
               )}
+              {(selectedId !== null || lines.length > 0) && (
+                <button
+                  type="button"
+                  onClick={handlePrintDisposal}
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer ml-auto"
+                >
+                  <Printer className="w-3.5 h-3.5 text-primary" />
+                  <span>In biên bản xuất</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAdjustModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-2xl rounded-xl bg-surface-lowest border border-border-hairline shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-surface-container bg-surface-low">
+              <div className="flex items-center gap-2">
+                <Scale className="w-4 h-4 text-amber-600" />
+                <h3 className="font-headline text-sm font-bold text-on-surface">
+                  Xác nhận Cân bằng kho theo thực tế ({varianceRows.length} lô lệch)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdjustModal(false)}
+                className="p-1 rounded hover:bg-surface-container text-on-surface-variant cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">Mã phiếu điều chỉnh *</label>
+                  <input
+                    type="text"
+                    value={adjCode}
+                    onChange={(e) => setAdjCode(e.target.value)}
+                    className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">Ngày điều chỉnh *</label>
+                  <input
+                    type="date"
+                    value={adjDate}
+                    onChange={(e) => setAdjDate(e.target.value)}
+                    className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Lý do cân bằng kho *</label>
+                <input
+                  type="text"
+                  value={adjReason}
+                  onChange={(e) => setAdjReason(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Ghi chú</label>
+                <input
+                  type="text"
+                  value={adjNotes}
+                  onChange={(e) => setAdjNotes(e.target.value)}
+                  placeholder="Ghi chú thêm (tùy chọn)..."
+                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs"
+                />
+              </div>
+
+              <div className="border border-border-hairline rounded-lg overflow-hidden">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-surface-low text-outline uppercase text-[10px]">
+                      <th className="py-2 px-3">Mã lô</th>
+                      <th className="py-2 px-3">Tên thuốc</th>
+                      <th className="py-2 px-3 text-right">Sổ sách</th>
+                      <th className="py-2 px-3 text-right">Thực tế</th>
+                      <th className="py-2 px-3 text-right">Chênh lệch</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container">
+                    {varianceRows.map((r) => {
+                      const diff = r.actualQuantity - r.bookQuantity;
+                      return (
+                        <tr key={r.batchId}>
+                          <td className="py-2 px-3 font-mono-data font-bold text-primary">{r.batchNumber}</td>
+                          <td className="py-2 px-3">{r.drugName}</td>
+                          <td className="py-2 px-3 text-right font-mono-data">{formatNumber(r.bookQuantity)}</td>
+                          <td className="py-2 px-3 text-right font-mono-data font-bold">{formatNumber(r.actualQuantity)}</td>
+                          <td className={cn('py-2 px-3 text-right font-mono-data font-bold', diff < 0 ? 'text-error' : 'text-tertiary')}>
+                            {diff > 0 ? `+${formatNumber(diff)}` : formatNumber(diff)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-surface-container bg-surface-low">
+              <button
+                type="button"
+                onClick={() => setShowAdjustModal(false)}
+                className="h-9 px-4 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-container cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={adjustStockMutation.isPending}
+                onClick={() => adjustStockMutation.mutate()}
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <Scale className="w-3.5 h-3.5" />
+                <span>{adjustStockMutation.isPending ? 'Đang cân bằng...' : 'Xác nhận cân bằng kho'}</span>
+              </button>
             </div>
           </div>
         </div>

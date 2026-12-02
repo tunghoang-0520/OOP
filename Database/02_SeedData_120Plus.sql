@@ -532,5 +532,50 @@ SET IDENTITY_INSERT dbo.PriceBookItem OFF;
 
 UPDATE dbo.Customer SET CurrentDebt = 250000.00 WHERE CustomerId = 10;
 
+-- 17. BRANCH 3 INVENTORY UPGRADES (Sample Draft SupplierReturn & StockAdjustment)
+SET IDENTITY_INSERT dbo.SupplierReturnReceipt ON;
+INSERT INTO dbo.SupplierReturnReceipt
+    (SupplierReturnReceiptId, ReturnCode, DocumentDate, SupplierId, CreatedByUserId, Status, TotalReturnAmount, Reason, Notes, CreatedAt)
+VALUES
+    (1, N'THNCC-202612-001', '2026-12-01 10:00:00', 1, 2, 1, 300000.00, N'Hàng móp vỏ hộp ngoài khi giao nhận', N'Phiếu nháp mẫu chờ kiểm tra trả NCC', '2026-12-01 10:00:00');
+SET IDENTITY_INSERT dbo.SupplierReturnReceipt OFF;
+
+SET IDENTITY_INSERT dbo.SupplierReturnReceiptItem ON;
+INSERT INTO dbo.SupplierReturnReceiptItem
+    (SupplierReturnReceiptItemId, SupplierReturnReceiptId, DrugId, DrugBatchId, Quantity, UnitReturnPrice)
+VALUES
+    (1, 1, 1, 1, 20, 15000.00);
+SET IDENTITY_INSERT dbo.SupplierReturnReceiptItem OFF;
+
+SET IDENTITY_INSERT dbo.StockAdjustmentReceipt ON;
+INSERT INTO dbo.StockAdjustmentReceipt
+    (StockAdjustmentReceiptId, AdjustmentCode, DocumentDate, CreatedByUserId, Reason, Status, Notes, CreatedAt)
+VALUES
+    (1, N'KKDC-202612-001', '2026-12-01 11:00:00', 2, N'Kiểm kê định kỳ đầu tháng 12/2026', 1, N'Phiếu nháp cân bằng kiểm kê mẫu', '2026-12-01 11:00:00');
+SET IDENTITY_INSERT dbo.StockAdjustmentReceipt OFF;
+
+SET IDENTITY_INSERT dbo.StockAdjustmentItem ON;
+INSERT INTO dbo.StockAdjustmentItem
+    (StockAdjustmentItemId, StockAdjustmentReceiptId, DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice)
+VALUES
+    (1, 1, 5, 5, 100, 102, 2, 28000.00);
+SET IDENTITY_INSERT dbo.StockAdjustmentItem OFF;
+
+-- 18. SAMPLE PURCHASE ORDER (Approved — Hàng đang về)
+SET IDENTITY_INSERT dbo.PurchaseOrder ON;
+INSERT INTO dbo.PurchaseOrder
+    (PurchaseOrderId, OrderCode, DocumentDate, ExpectedDeliveryDate, SupplierId, CreatedByUserId, ApprovedByUserId, ApprovedAt, Status, TotalEstimatedAmount, Notes, CreatedAt)
+VALUES
+    (1, N'DDH-202612-001', '2026-12-02 09:00:00', '2026-12-05', 1, 2, 1, '2026-12-02 09:30:00', 2, 1750000.00, N'Đơn đặt bổ sung tồn kho tháng 12/2026', '2026-12-02 09:00:00');
+SET IDENTITY_INSERT dbo.PurchaseOrder OFF;
+
+SET IDENTITY_INSERT dbo.PurchaseOrderItem ON;
+INSERT INTO dbo.PurchaseOrderItem
+    (PurchaseOrderItemId, PurchaseOrderId, DrugId, OrderedQuantity, ReceivedQuantity, EstimatedUnitPrice)
+VALUES
+    (1, 1, 1, 50, 0, 25000.00),
+    (2, 1, 5, 20, 0, 25000.00);
+SET IDENTITY_INSERT dbo.PurchaseOrderItem OFF;
+
 COMMIT TRANSACTION;
 GO
