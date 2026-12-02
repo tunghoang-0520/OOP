@@ -21,10 +21,10 @@
 
 | Tài liệu | Phạm vi | Nội dung chính |
 | :--- | :---: | :--- |
-| [`BFD_Analysis_And_Task_Allocation.md`](01_Analysis_And_Allocation/BFD_Analysis_And_Task_Allocation.md) | Chung | Đối chiếu **18/18 chức năng lá DONE** của [`BFD.pdf`](Diagrams/BFD.pdf) với mã nguồn (`18` bảng 3NF, `17` màn hình React Clinical Clarity + `15` Controllers, `15` quy tắc `BR01–BR15`) và phân công dọc **50/50** cho TV1 & TV2 |
+| [`BFD_Analysis_And_Task_Allocation.md`](01_Analysis_And_Allocation/BFD_Analysis_And_Task_Allocation.md) | Chung | Đối chiếu **18/18 chức năng lá DONE** của [`BFD.pdf`](Diagrams/BFD.pdf) với mã nguồn (`18` bảng nền tảng 3NF + `3` bảng mở rộng từ migration `03–10`, `22` màn hình React Clinical Clarity + `17` Controllers, `15` quy tắc `BR01–BR15`) và phân công dọc **50/50** cho TV1 & TV2 |
 | [`System_Survey_And_Extensions.md`](01_Analysis_And_Allocation/System_Survey_And_Extensions.md) | Chung | Khảo sát `4W+1H`, 4 Output, đối sánh **5 hệ thống nhà thuốc (`P1–P5`)**, tỷ trọng **Admin 60% / User 40%** và 3 tính năng đột phá (`BR07+`, `BR11`, `BR12`, `DaysOfSupply`) |
 | [`Business_Analysis_And_Forms.md`](01_Analysis_And_Allocation/Business_Analysis_And_Forms.md) | TV1 + TV2 | Mô phỏng & ánh xạ **4 biểu mẫu gốc (`BM01–BM04`)** cùng `BM05–BM06`, đặc tả `UC01–UC14`, luồng liên phân hệ `UC07–UC08`, ma trận truy vết `A ↔ B` và 4 câu hỏi `Δ` |
-| [`Database_UI_Design_And_Conventions.md`](01_Analysis_And_Allocation/Database_UI_Design_And_Conventions.md) | Chung | Thiết kế CSDL 3NF (`18` bảng, 4 điểm đánh đổi 3NF), điều hướng & ánh xạ `17` màn hình React (`5` M-D), chuẩn Naming Convention & tiến độ `T1–T5` |
+| [`Database_UI_Design_And_Conventions.md`](01_Analysis_And_Allocation/Database_UI_Design_And_Conventions.md) | Chung | Thiết kế CSDL 3NF (`18` bảng nền tảng + migration `03–10` thành `21` bảng, 4 điểm đánh đổi 3NF), điều hướng & ánh xạ màn hình React, chuẩn Naming Convention & tiến độ `T1–T5` |
 
 ---
 

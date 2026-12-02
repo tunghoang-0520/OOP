@@ -39,7 +39,7 @@ function Invoke-SqlCmdChecked {
         [string]$InputFile
     )
 
-    $args = @("-S", $ServerInstance, "-d", $Database, "-b") + $authArgs
+    $args = @("-S", $ServerInstance, "-d", $Database, "-I", "-b") + $authArgs
     if (-not [string]::IsNullOrWhiteSpace($InputFile)) {
         $args += @("-f", "65001", "-i", $InputFile)
     }
@@ -80,7 +80,30 @@ else {
     Write-Host "[3/4] Đã bật -SkipSeed — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
 }
 
-Write-Host "[4/4] Kiểm tra thống kê bảng đã tạo trong '$DatabaseName':" -ForegroundColor Green
+Write-Host "[4/5] Áp dụng các script migration bổ sung (03–10)..." -ForegroundColor Cyan
+$migrationFiles = @(
+    "03_AddVietQrSetting.sql",
+    "04_AddDrugBarcode.sql",
+    "04_AddUserDegree.sql",
+    "05_AddSystemSetting.sql",
+    "06_AddPharmacyProfileSettings.sql",
+    "07_AddInventoryRulesAndUnitConversions.sql",
+    "07_AddUserDegreeDetails.sql",
+    "08_AddPrintAndPeripheralSettings.sql",
+    "08_AddSalesPricingTaxSettings.sql",
+    "09_AddSecurityAuditBackupSettings.sql",
+    "10_AddGoogleDriveBackupSettings.sql",
+    "10_AddWorkShiftManagement.sql"
+)
+foreach ($migration in $migrationFiles) {
+    $migrationPath = Join-Path $PSScriptRoot $migration
+    if (Test-Path $migrationPath) {
+        Write-Host "  -> Đang chạy $migration..." -ForegroundColor DarkCyan
+        Invoke-SqlCmdChecked -Database $DatabaseName -InputFile $migrationPath
+    }
+}
+
+Write-Host "[5/5] Kiểm tra thống kê bảng đã tạo trong '$DatabaseName':" -ForegroundColor Green
 $verifySql = @"
 SET NOCOUNT ON;
 SELECT COUNT(*) AS TotalTables FROM sys.tables;

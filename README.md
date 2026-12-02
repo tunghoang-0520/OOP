@@ -10,9 +10,9 @@
 | :--- | :--- |
 | **Mức độ hoàn thiện (`BFD.pdf`)** | **18 / 18** chức năng lá (`100% DONE`), **15** quy tắc nghiệp vụ (`BR01–BR15`) |
 | **Kiến trúc & Mẫu thiết kế** | **3-Layer + Modular Monolith**, **4 GoF Patterns** đủ 3 nhóm (*Factory Method*, *Facade*, *Strategy*, *Observer*) + Cross-Module LSP |
-| **Backend & API** | **.NET 8**, `15` Controllers (Cookie Auth PBKDF2, RBAC 3 vai trò, SSE Realtime), Build Debug & Release **0 Warning / 0 Error** |
-| **Frontend SPA** | **React 19 + TypeScript + Tailwind CSS v4** (*Stitch Clinical Clarity*, **17 màn hình** gồm **5 Master–Detail**, 100% Offline `@fontsource` + `lucide-react`) |
-| **Cơ sở dữ liệu** | **SQL Server 3NF**: **18 bảng** (`5` bảng `n–n`, `31` FK gồm `5` FK nối `TV2 → TV1`), **190 dòng** dữ liệu mẫu (`BC01–BC05`) |
+| **Backend & API** | **.NET 8**, `17` Controllers (Cookie Auth PBKDF2, RBAC 3 vai trò, SSE Realtime, Ca làm việc & Cấu hình hệ thống), Build Debug & Release **0 Warning / 0 Error** |
+| **Frontend SPA** | **React 19 + TypeScript + Tailwind CSS v4** (*Stitch Clinical Clarity*, **22 màn hình**, 100% Offline `@fontsource` + `lucide-react`) |
+| **Cơ sở dữ liệu** | **SQL Server 3NF**: **18 bảng nền tảng** (`01_CreateSchema_3NF.sql`, `31` FK) + **3 bảng mở rộng** từ migration `03–10` (`DrugUnitConversion`, `SystemSetting`, `SystemAuditLog` — tổng **21 bảng**), **190 dòng** dữ liệu mẫu (`BC01–BC05`) |
 | **Kiểm thử tự động** | **69 / 69 PASS (`100%`)** — `49` Unit (`UT01–UT36`) + `15` Integration (`IT01–IT15`) + `5` WebApi Integration Tests (`WT01–WT05`) |
 | **Tài liệu dự án** | Chuẩn hóa tại [`docs/README.md`](docs/README.md) & Slide bảo vệ [`docs/slide/main.pdf`](docs/slide/main.pdf) |
 
@@ -37,10 +37,10 @@ Hệ thống tổ chức theo mô hình **3 tầng (UI / BLL / DAL)** kết hợ
 | Phân hệ / Thành viên | Project chính | Phạm vi nghiệp vụ & Mẫu thiết kế |
 | :--- | :--- | :--- |
 | **Lõi dùng chung (Core Contracts)** | [`Pharmacy.Shared`](src/Pharmacy.Shared) | • **Domain Base**: `BaseEntity`, `BaseDocument`, `PersonBase`, `User`, `Drug`, `DomainException`, `RoleGuard`<br>• **Contracts & Events**: `IUnitOfWork`, `IInventoryService`, `IInventoryQueryService`, `IPharmacyEventBus` (*Observer*) |
-| **Hạ tầng & CSDL (DAL / Config / Export)** | [`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure) | • **DB & Security**: `SqlConnectionFactory`, `SqlUnitOfWork`, `Pbkdf2PasswordHasher`, `AppConfigLoader`<br>• **DAL & Export**: **13 SQL Repositories** (6 TV1 + 7 TV2, 100% ADO.NET `SqlParameter`), `ExcelReportExporter`, `PdfReportExporter` |
+| **Hạ tầng & CSDL (DAL / Config / Export)** | [`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure) | • **DB & Security**: `SqlConnectionFactory`, `SqlUnitOfWork`, `Pbkdf2PasswordHasher`, `AppConfigLoader`, `SystemConfigProvider`, `SystemSettingService`, `AuditLogService`, `BackupRestoreService`<br>• **DAL & Export**: **16 SQL Repositories** (100% ADO.NET `SqlParameter`), `ExcelReportExporter`, `PdfReportExporter` |
 | **TV1 — Kho thuốc, Lô FEFO, Nhập/Hủy & Công nợ** | [`Pharmacy.Inventory`](src/Pharmacy.Inventory) | • **Danh mục & Kho**: Thuốc, Nhóm thuốc (Thêm/Sửa/Khóa), NCC · Nhập kho & Sinh lô (`BR01–BR02`) · **FEFO Allocator** ưu tiên HSD gần nhất (`BR03`)<br>• **Kiểm kê, Hủy & Công nợ**: Quản lý lô & Quét hết hạn · Kiểm kê chênh lệch theo lô & Xuất hủy Admin duyệt (`BR04`) · Hoàn kho & Trừ ngược lô (`BR05`, `DeductSpecificBatchStock`) · Trả nợ NCC (`BR13`)<br>• **Báo cáo & GoF**: `BC01–BC02`, `DocumentAuditEngine` (LSP nối `RevenueProfitReportPage`), *Factory Method* (`ReportExporterFactory`), *Observer* (`LowStockAlertObserver`, `NearExpiryAlertObserver`) |
 | **TV2 — Bán thuốc POS, KM, Đổi trả & Tổng hợp** | [`Pharmacy.Sales`](src/Pharmacy.Sales) | • **Xác thực & Danh mục**: Đăng nhập PBKDF2, Xem/Cập nhật hồ sơ & Đổi MK cá nhân (`GET/PUT /api/auth/profile`), Đăng xuất (`AuthUserService`) & RBAC 3 vai trò · Khách hàng, dị ứng chéo nhóm dược lý (`BR07+`), 4 hạng thẻ (`BR10`) · Khuyến mãi (`BR14`)<br>• **POS, Rx & Đổi trả**: Đơn thuốc Rx 5 ngày (`BR06`, sửa đơn `Pending`) · POS xuyên phân hệ (`PharmacyCheckoutFacade`, `BR08`, `ClinicalSafetyAdvisor` `BR11`) · Hủy HĐ 24h (`BR09`) · Đổi trả hoàn kho & hoàn ngược tồn khi hủy + chuyển POS (`BR15`)<br>• **Dự báo, Báo cáo & GoF**: `DaysOfSupply` & Xả kho cận date (`BR12`, 2 tab `5.4`) · `BC03–BC05` (trừ đổi trả, `BC04` phụ trợ `5.1`) · *Facade*, *Strategy* (4 Concrete + `CatalogPromotionDiscountStrategy`, `DiscountStrategyResolver`), *Observer* (`DashboardMetricsObserver`) |
-| **Giao diện Web & API (UI)** | [`Pharmacy.WebApi`](src/Pharmacy.WebApi) + [`pharmacy-web`](src/pharmacy-web) | • **Web API**: ASP.NET Core (`15` Controllers + Cookie RBAC + SSE Realtime), [`PharmacyComposition.cs`](src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs)<br>• **Frontend**: React 19 + TypeScript + Tailwind CSS v4 (*Clinical Clarity*, **17 màn hình**, **5 M-D**, Avatar Dropdown Menu & `AccountSettingsModal` 2 tab, 100% Offline `@fontsource` + `lucide-react`) |
+| **Giao diện Web & API (UI)** | [`Pharmacy.WebApi`](src/Pharmacy.WebApi) + [`pharmacy-web`](src/pharmacy-web) | • **Web API**: ASP.NET Core (`17` Controllers + Cookie RBAC + SSE Realtime), [`PharmacyComposition.cs`](src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs)<br>• **Frontend**: React 19 + TypeScript + Tailwind CSS v4 (*Clinical Clarity*, **22 màn hình**, Avatar Dropdown Menu & `AccountSettingsModal`, 100% Offline `@fontsource` + `lucide-react`) |
 
 > **4 Mẫu thiết kế GoF thuộc đủ 3 nhóm**: *Factory Method* (Creational), *Facade* (Structural), *Strategy* & *Observer* (Behavioral).
 
@@ -53,11 +53,11 @@ Hệ thống tổ chức theo mô hình **3 tầng (UI / BLL / DAL)** kết hợ
 - **SQL Server** (Express / Developer / LocalDB) và công cụ dòng lệnh `sqlcmd`.
 
 ### Quy trình 3 bước
-1. **Khởi tạo CSDL 3NF (18 bảng) & 190 dòng Seed Data (`BC01–BC05`)**:
+1. **Khởi tạo CSDL 3NF (21 bảng gồm 18 bảng nền tảng + migration `03–10`) & 190 dòng Seed Data (`BC01–BC05`)**:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\Database\ResetDatabase.ps1
    ```
-   *(Mặc định trỏ `.\SQLEXPRESS`, DB `PharmacyManagementDB`, Windows Auth. Có thể truyền `-ServerInstance "..." -Username "..." -Password "..."` nếu dùng SQL Login.)*
+   *(Mặc định trỏ `.\SQLEXPRESS`, DB `PharmacyManagementDB`, Windows Auth. Script tự động chạy `01_CreateSchema_3NF.sql`, `02_SeedData_120Plus.sql` và toàn bộ các script migration `03–10` với `sqlcmd -I`. Có thể truyền `-ServerInstance "..." -Username "..." -Password "..."` nếu dùng SQL Login.)*
 
 2. **Tạo cấu hình cục bộ & Build giao diện React** *(bỏ qua copy nếu `appsettings.json` đã tồn tại)*:
    ```powershell
@@ -124,9 +124,10 @@ PharmacyManagement/
 ├── PharmacyManagement.sln              # Solution .NET 8 (8 projects: 5 src + 3 tests) + 1 React SPA
 ├── README.md                           # Tài liệu tổng quan & hướng dẫn chạy nhanh
 ├── Database/                           # SQL Server 3NF & công cụ cài đặt
-│   ├── 01_CreateSchema_3NF.sql         # 18 bảng chuẩn 3NF, 31 FK (5 n-n, 5 FK TV2->TV1)
+│   ├── 01_CreateSchema_3NF.sql         # 18 bảng nền tảng 3NF, 31 FK (5 n-n, 5 FK TV2->TV1)
 │   ├── 02_SeedData_120Plus.sql         # 190 dòng dữ liệu mẫu khớp tay BC01–BC05
-│   └── ResetDatabase.ps1               # Script tạo mới / reset DB tự động
+│   ├── 03..10_*.sql                    # Các script migration bổ sung (SystemSetting, SystemAuditLog, DrugUnitConversion, WorkShift...)
+│   └── ResetDatabase.ps1               # Script tạo mới / reset DB & tự chạy migration 03–10
 ├── Resource/                           # Tài nguyên dùng chung (font Arial Unicode xuất PDF)
 │   └── Fonts/
 ├── docs/                               # Hồ sơ Phân tích, Thiết kế, Kiểm thử & Bảo vệ
@@ -141,8 +142,8 @@ PharmacyManagement/
 │   ├── Pharmacy.Infrastructure/
 │   ├── Pharmacy.Inventory/
 │   ├── Pharmacy.Sales/
-│   ├── Pharmacy.WebApi/                # ASP.NET Core Web API (15 Controllers + Cookie RBAC + SSE)
-│   └── pharmacy-web/                   # React 19 + TS + Tailwind v4 (17 màn hình Clinical Clarity)
+│   ├── Pharmacy.WebApi/                # ASP.NET Core Web API (17 Controllers + Cookie RBAC + SSE)
+│   └── pharmacy-web/                   # React 19 + TS + Tailwind v4 (22 màn hình Clinical Clarity)
 └── tests/                              # Kiểm thử tự động xUnit (69/69 PASS)
     ├── Pharmacy.UnitTests/
     ├── Pharmacy.IntegrationTests/

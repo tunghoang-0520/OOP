@@ -51,7 +51,7 @@ export function addDays(date: Date, days: number): Date {
 export function translateRole(role?: UserRole | null): string {
   switch (role) {
     case 'Admin':
-      return 'Quản trị viên (Admin)';
+      return 'Admin';
     case 'WarehouseManager':
       return 'Thủ kho GPP';
     case 'Pharmacist':

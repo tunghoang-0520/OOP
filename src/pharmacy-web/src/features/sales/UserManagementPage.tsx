@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, Image as ImageIcon, KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock, Upload } from 'lucide-react';
+import { Award, Eye, EyeOff, Image as ImageIcon, KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock, Upload, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../lib/apiClient';
 import { translateRole, type UserRole } from '../../lib/formatters';
@@ -47,9 +47,10 @@ export function UserManagementPage() {
 
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [userCode, setUserCode] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [role, setRole] = useState<UserRole>('Pharmacist');
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
@@ -77,9 +78,10 @@ export function UserManagementPage() {
 
   const startNew = () => {
     setSelectedId(null);
-    setUserCode('');
     setUsername('');
     setPassword('');
+    setShowPassword(false);
+    setRole('Pharmacist');
     setFullName('');
     setPhoneNumber('');
     setEmail('');
@@ -94,9 +96,10 @@ export function UserManagementPage() {
 
   const selectUser = (u: UserDto) => {
     setSelectedId(u.id);
-    setUserCode(u.userCode);
     setUsername(u.username);
     setPassword('');
+    setShowPassword(false);
+    setRole(u.role);
     setFullName(u.fullName);
     setPhoneNumber(u.phoneNumber || '');
     setEmail(u.email || '');
@@ -155,20 +158,21 @@ export function UserManagementPage() {
       if (selectedId) {
         await apiPut(`/api/users/${selectedId}`, {
           fullName: fullName.trim(),
+          role: role !== 'Admin' ? role : undefined,
           phoneNumber: phoneNumber.trim() || null,
           email: email.trim() || null,
           address: address.trim() || null,
           ...payloadDegree,
         });
       } else {
-        if (!userCode.trim() || !username.trim() || password.length < 6) {
-          throw new Error('Mã NV, Tên đăng nhập và Mật khẩu (≥ 6 ký tự) là bắt buộc.');
+        if (!username.trim() || password.length < 6) {
+          throw new Error('Username và Mật khẩu (≥ 6 ký tự) là bắt buộc.');
         }
         await apiPost('/api/users', {
-          userCode: userCode.trim(),
           username: username.trim(),
           password,
           fullName: fullName.trim(),
+          role,
           phoneNumber: phoneNumber.trim() || null,
           email: email.trim() || null,
           address: address.trim() || null,
@@ -358,46 +362,67 @@ export function UserManagementPage() {
 
           <FormErrorBanner message={error} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Mã NV *</label>
-              <input type="text" disabled={Boolean(selectedId)} value={userCode} onChange={(e) => setUserCode(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data disabled:bg-surface-low" />
+          <div className="rounded-lg border border-border-hairline bg-surface-low/40 p-3 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+              <User className="w-3.5 h-3.5 text-primary" />
+              <span>Thông tin cá nhân</span>
             </div>
+
             <div>
               <label className="block text-[11px] font-semibold mb-1">Username *</label>
-              <input type="text" disabled={Boolean(selectedId)} value={username} onChange={(e) => setUsername(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data disabled:bg-surface-low" />
+              <input type="text" disabled={Boolean(selectedId)} value={username} onChange={(e) => setUsername(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs font-mono-data disabled:bg-surface-low" />
             </div>
-          </div>
 
-          {!selectedId && (
+            {!selectedId && (
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Mật khẩu khởi tạo (≥ 6 ký tự) *</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full h-9 pl-2.5 pr-9 rounded border border-input-border bg-surface-lowest text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    title={showPassword ? 'Ẩn mật khẩu' : 'Xem mật khẩu'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Mật khẩu khởi tạo (≥ 6 ký tự) *</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
+              <label className="block text-[11px] font-semibold mb-1">Họ tên *</label>
+              <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs" />
             </div>
-          )}
 
-          <div>
-            <label className="block text-[11px] font-semibold mb-1">Họ tên *</label>
-            <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
-          </div>
-
-          <div className="rounded-lg border border-border-hairline bg-surface-low/60 px-3 py-2 text-[11px] text-on-surface-variant flex items-start gap-2">
-            <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-            <span>
-              {selectedId
-                ? 'Thay đổi vai trò RBAC của tài khoản được thực hiện tại mục Phân quyền.'
-                : 'Tài khoản mới được gán mặc định vai trò Dược sĩ bán hàng (Pharmacist). Để đổi vai trò, vui lòng vào mục Phân quyền.'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Số điện thoại</label>
-              <input type="text" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
+              <label className="block text-[11px] font-semibold mb-1">Vai trò *</label>
+              <select
+                value={role}
+                disabled={role === 'Admin'}
+                onChange={(e) => setRole(e.target.value as UserRole)}
+                className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs disabled:bg-surface-low"
+              >
+                {role === 'Admin' && <option value="Admin">Admin</option>}
+                <option value="Pharmacist">Dược sĩ bán hàng</option>
+                <option value="WarehouseManager">Thủ kho GPP</option>
+              </select>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Số điện thoại</label>
+                <input type="text" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Email</label>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs" />
+              </div>
             </div>
           </div>
 
@@ -455,7 +480,7 @@ export function UserManagementPage() {
                 type="text"
                 value={degreeIssuedBy}
                 onChange={(e) => setDegreeIssuedBy(e.target.value)}
-                placeholder="VD: Sở Y tế Hà Nội / ĐH Dược Hà Nội"
+                placeholder="VD: Sở Y tế Hà Nội"
                 className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
               />
             </div>

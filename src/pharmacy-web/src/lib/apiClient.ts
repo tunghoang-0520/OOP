@@ -41,10 +41,16 @@ async function handleResponse<T>(res: Response): Promise<T> {
   try {
     const raw = await res.text();
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ApiErrorPayload>;
+      const parsed = JSON.parse(raw) as Partial<ApiErrorPayload> & {
+        title?: string;
+        errors?: Record<string, string[]>;
+      };
+      const firstValidationMsg = parsed.errors
+        ? Object.values(parsed.errors).flat().find((m) => Boolean(m))
+        : undefined;
       payload = {
         errorCode: parsed.errorCode || 'HTTP_ERROR',
-        message: parsed.message || payload.message,
+        message: parsed.message || firstValidationMsg || parsed.title || payload.message,
         details: parsed.details,
       };
     }

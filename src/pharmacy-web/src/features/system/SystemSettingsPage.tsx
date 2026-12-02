@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -289,6 +289,8 @@ export function SystemSettingsPage() {
   const [activeGroup, setActiveGroup] = useState<ActiveGroup>(() => resolveActiveGroup(searchParams.get('category')));
   const [error, setError] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const initializedRef = useRef(false);
+  const lastSavedSecretInputsRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     const param = searchParams.get('category');
@@ -322,7 +324,7 @@ export function SystemSettingsPage() {
   });
 
   useEffect(() => {
-    if (!snapshot?.items) return;
+    if (!snapshot?.items || initializedRef.current) return;
     const next: ConfigFormState = {};
     for (const item of snapshot.items) {
       // Secret fields start empty on input so user only types if replacing
@@ -330,6 +332,7 @@ export function SystemSettingsPage() {
     }
     setFormValues(next);
     setClearSecretKeys({});
+    initializedRef.current = true;
   }, [snapshot]);
 
   const hasChanges = useMemo(() => {
@@ -344,8 +347,10 @@ export function SystemSettingsPage() {
     });
   }, [snapshot, formValues, clearSecretKeys]);
 
-  const invalidateRelatedQueries = () => {
-    qc.invalidateQueries({ queryKey: ['system-settings'] });
+  const invalidateRelatedQueries = (includeSystemSettings = false) => {
+    if (includeSystemSettings) {
+      qc.invalidateQueries({ queryKey: ['system-settings'] });
+    }
     qc.invalidateQueries({ queryKey: ['pharmacy-profile'] });
     qc.invalidateQueries({ queryKey: ['print-peripherals'] });
     qc.invalidateQueries({ queryKey: ['inventory-rules'] });
@@ -356,58 +361,76 @@ export function SystemSettingsPage() {
     qc.invalidateQueries({ queryKey: ['reports'] });
   };
 
-  const saveMutation = useMutation({
-    mutationFn: () => {
-      if (!snapshot?.items) {
-        throw new Error('Chưa tải được danh sách cấu hình.');
-      }
+  const buildPayload = (): { payload: Record<string, unknown> | null; validationError: string | null } => {
+    if (!snapshot?.items) {
+      return { payload: null, validationError: 'Chưa tải được danh sách cấu hình.' };
+    }
 
-      const payload: Record<string, unknown> = {
-        clearGeminiApiKey: Boolean(clearSecretKeys['GeminiApiKey']),
-        clearSmtpPassword: Boolean(clearSecretKeys['SmtpPassword']),
-        clearBackupEncryptionPassword: Boolean(clearSecretKeys['BackupEncryptionPassword']),
-      };
+    const payload: Record<string, unknown> = {
+      clearGeminiApiKey: Boolean(clearSecretKeys['GeminiApiKey']),
+      clearSmtpPassword: Boolean(clearSecretKeys['SmtpPassword']),
+      clearBackupEncryptionPassword: Boolean(clearSecretKeys['BackupEncryptionPassword']),
+    };
 
-      for (const item of snapshot.items) {
-        const raw = (formValues[item.key] ?? '').trim();
-        const camelKey = item.key.charAt(0).toLowerCase() + item.key.slice(1);
+    for (const item of snapshot.items) {
+      const raw = (formValues[item.key] ?? '').trim();
+      const camelKey = item.key.charAt(0).toLowerCase() + item.key.slice(1);
 
-        if (item.valueType === 'number') {
-          const parsed = Number(raw);
-          if (!raw || !Number.isInteger(parsed)) {
-            throw new Error(`"${item.label}" phải là số nguyên hợp lệ.`);
-          }
-          if (item.minValue !== null && item.maxValue !== null && (parsed < item.minValue || parsed > item.maxValue)) {
-            throw new Error(`"${item.label}" phải nằm trong khoảng từ ${item.minValue.toLocaleString('vi-VN')} đến ${item.maxValue.toLocaleString('vi-VN')} ${item.unit}.`);
-          }
-          payload[camelKey] = parsed;
-        } else if (item.valueType === 'boolean') {
-          payload[camelKey] = raw === 'true';
-        } else if (item.valueType === 'secret') {
-          if (raw.length > 0) {
-            payload[camelKey] = raw;
-          }
-        } else {
-          const allowEmpty =
-            item.category === 'EMAIL_SMTP' ||
-            (item.category === 'PHARMACY_PROFILE' && item.key !== 'PharmacyName') ||
-            item.key === 'ReceiptGreetingMessage' ||
-            item.key === 'ReceiptUsageNote' ||
-            item.key === 'AnomalyAlertRecipient' ||
-            (item.key === 'AllowedCounterIpsOrDevices' && formValues['RestrictCashierByIpOrDevice'] !== 'true');
-          if (!raw && !allowEmpty) {
-            throw new Error(`"${item.label}" không được để trống.`);
-          }
+      if (item.valueType === 'number') {
+        const parsed = Number(raw);
+        if (!raw || !Number.isInteger(parsed)) {
+          return { payload: null, validationError: `"${item.label}" phải là số nguyên hợp lệ.` };
+        }
+        if (item.minValue !== null && item.maxValue !== null && (parsed < item.minValue || parsed > item.maxValue)) {
+          return {
+            payload: null,
+            validationError: `"${item.label}" phải nằm trong khoảng từ ${item.minValue.toLocaleString('vi-VN')} đến ${item.maxValue.toLocaleString('vi-VN')} ${item.unit}.`,
+          };
+        }
+        payload[camelKey] = parsed;
+      } else if (item.valueType === 'boolean') {
+        payload[camelKey] = raw === 'true';
+      } else if (item.valueType === 'secret') {
+        if (raw.length > 0) {
           payload[camelKey] = raw;
         }
+      } else {
+        const allowEmpty =
+          item.category === 'EMAIL_SMTP' ||
+          (item.category === 'PHARMACY_PROFILE' && item.key !== 'PharmacyName') ||
+          item.key === 'ReceiptGreetingMessage' ||
+          item.key === 'ReceiptUsageNote' ||
+          item.key === 'AnomalyAlertRecipient' ||
+          (item.key === 'AllowedCounterIpsOrDevices' && formValues['RestrictCashierByIpOrDevice'] !== 'true');
+        if (!raw && !allowEmpty) {
+          return { payload: null, validationError: `"${item.label}" không được để trống.` };
+        }
+        payload[camelKey] = raw;
       }
+    }
 
-      return apiPut<SystemSettingsSnapshotDto>('/api/system-settings', payload);
-    },
-    onSuccess: () => {
+    return { payload, validationError: null };
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiPut<SystemSettingsSnapshotDto>('/api/system-settings', payload),
+    onSuccess: (updatedSnapshot) => {
       setError(null);
-      toast.success('Đã lưu toàn bộ cấu hình hệ thống. Thay đổi có hiệu lực ngay lập tức.');
-      invalidateRelatedQueries();
+      qc.setQueryData(['system-settings'], updatedSnapshot);
+      // Clear secret inputs only if they haven't been modified further since the request started
+      setFormValues((prev) => {
+        const next = { ...prev };
+        for (const [key, sentValue] of Object.entries(lastSavedSecretInputsRef.current)) {
+          if ((next[key] ?? '').trim() === sentValue) {
+            next[key] = '';
+          }
+        }
+        return next;
+      });
+      setClearSecretKeys({});
+      toast.success('Đã lưu toàn bộ cấu hình hệ thống. Thay đổi có hiệu lực ngay lập tức.', { id: 'save-settings' });
+      invalidateRelatedQueries(false);
     },
     onError: (e) => {
       setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể lưu cấu hình hệ thống.');
@@ -416,17 +439,37 @@ export function SystemSettingsPage() {
 
   const resetMutation = useMutation({
     mutationFn: () => apiPost<SystemSettingsSnapshotDto>('/api/system-settings/reset', {}),
-    onSuccess: () => {
+    onSuccess: (defaultSnapshot) => {
       setError(null);
       setConfirmResetOpen(false);
+      initializedRef.current = false;
+      qc.setQueryData(['system-settings'], defaultSnapshot);
       toast.success('Đã khôi phục toàn bộ cấu hình về giá trị mặc định.');
-      invalidateRelatedQueries();
+      invalidateRelatedQueries(false);
     },
     onError: (e) => {
       setConfirmResetOpen(false);
       setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể khôi phục cấu hình mặc định.');
     },
   });
+
+  const triggerSave = () => {
+    const { payload, validationError } = buildPayload();
+    if (validationError || !payload) {
+      if (validationError) setError(validationError);
+      return;
+    }
+    const secretSnapshot: Record<string, string> = {};
+    for (const item of snapshot?.items ?? []) {
+      if (item.valueType === 'secret') {
+        const val = (formValues[item.key] ?? '').trim();
+        if (val.length > 0) secretSnapshot[item.key] = val;
+      }
+    }
+    lastSavedSecretInputsRef.current = secretSnapshot;
+    setError(null);
+    saveMutation.mutate(payload);
+  };
 
   const modifiedCount = useMemo(() => {
     if (!snapshot?.items) return 0;
@@ -518,7 +561,7 @@ export function SystemSettingsPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            saveMutation.mutate();
+            triggerSave();
           }}
           className="space-y-6"
         >

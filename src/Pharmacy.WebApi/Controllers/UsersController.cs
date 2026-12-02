@@ -20,7 +20,7 @@ public sealed class UsersController : ControllerBase
     private const long MaxDegreeImageSizeBytes = 5 * 1024 * 1024;
 
     public sealed record CreateUserRequest(
-        string UserCode,
+        string? UserCode,
         string Username,
         string Password,
         string FullName,
@@ -77,7 +77,7 @@ public sealed class UsersController : ControllerBase
     public ActionResult<User> Create([FromBody] CreateUserRequest request)
     {
         User user = _authUserService.CreateUser(
-            request.UserCode,
+            request.UserCode ?? string.Empty,
             request.Username,
             request.Password,
             request.FullName,

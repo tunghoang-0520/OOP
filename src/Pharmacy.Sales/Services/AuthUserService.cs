@@ -306,6 +306,29 @@ public sealed class AuthUserService
             .ToList();
     }
 
+    private string GenerateNextUserCode()
+    {
+        var existing = _userRepo.Search();
+        int maxNumber = 0;
+        foreach (User existingUser in existing)
+        {
+            if (existingUser.UserCode.StartsWith("ND", StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(existingUser.UserCode.AsSpan(2), out int num) &&
+                num > maxNumber)
+            {
+                maxNumber = num;
+            }
+        }
+
+        int next = maxNumber + 1;
+        while (_userRepo.GetByCode($"ND{next:D3}") is not null)
+        {
+            next++;
+        }
+
+        return $"ND{next:D3}";
+    }
+
     public User CreateUser(
         string userCode,
         string username,
@@ -328,9 +351,13 @@ public sealed class AuthUserService
             throw new BusinessRuleException("Không thể tạo tài khoản Quản trị viên (Admin) tại màn hình quản lý nhân viên.");
         }
 
-        if (!string.IsNullOrWhiteSpace(userCode) && _userRepo.GetByCode(userCode.Trim()) is not null)
+        string effectiveUserCode = string.IsNullOrWhiteSpace(userCode)
+            ? GenerateNextUserCode()
+            : userCode.Trim();
+
+        if (_userRepo.GetByCode(effectiveUserCode) is not null)
         {
-            throw new BusinessRuleException($"Mã người dùng '{userCode.Trim()}' đã tồn tại.");
+            throw new BusinessRuleException($"Mã người dùng '{effectiveUserCode}' đã tồn tại.");
         }
 
         if (!string.IsNullOrWhiteSpace(username) && _userRepo.GetByUsername(username.Trim()) is not null)
@@ -344,7 +371,7 @@ public sealed class AuthUserService
         }
 
         User user = User.CreateWithPlainPassword(
-            userCode: userCode,
+            userCode: effectiveUserCode,
             username: username,
             plainPassword: plainPassword,
             fullName: fullName,
