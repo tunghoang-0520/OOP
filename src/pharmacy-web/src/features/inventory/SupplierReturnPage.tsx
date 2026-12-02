@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Plus, Printer, RotateCcw, Send, Trash2 } from 'lucide-react';
+import { Ban, CheckCircle, Plus, Printer, RotateCcw, Search, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
 import {
@@ -13,8 +13,11 @@ import {
   type DocumentStatus,
 } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
+import { NumberInput } from '../../components/ui/NumberInput';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
 
@@ -51,7 +54,8 @@ interface BatchManagementResultDto {
 
 interface SupplierReturnItemDto {
   id?: number;
-  batchId: number;
+  drugBatchId?: number;
+  batchId?: number;
   batchNumber?: string;
   drugCode?: string;
   drugName?: string;
@@ -99,8 +103,10 @@ export function SupplierReturnPage() {
   const qc = useQueryClient();
 
   // Filters for Master list
+  const [filterKeyword, setFilterKeyword] = useState<string>('');
   const [filterSupplierId, setFilterSupplierId] = useState<number>(0);
   const [filterStatus, setFilterStatus] = useState<string>('');
+  const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false);
 
   // Selected receipt (null = create new mode)
   const [selectedReceipt, setSelectedReceipt] = useState<SupplierReturnReceiptDto | null>(null);
@@ -142,13 +148,30 @@ export function SupplierReturnPage() {
   const supplierMap = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
   const batchMap = useMemo(() => new Map(inStockBatches.map((b) => [b.row.batchId, b.row])), [inStockBatches]);
 
+  const selectedSupplier = useMemo(
+    () => (supplierId > 0 ? supplierMap.get(supplierId) ?? null : null),
+    [supplierId, supplierMap]
+  );
+
+  const supplierBatches = useMemo(() => {
+    if (!selectedSupplier) return [];
+    return inStockBatches.filter(
+      (b) =>
+        (b.row.supplierCode && b.row.supplierCode === selectedSupplier.supplierCode) ||
+        b.row.supplierName === selectedSupplier.supplierName
+    );
+  }, [inStockBatches, selectedSupplier]);
+
   const filteredReceipts = useMemo(() => {
+    const q = filterKeyword.trim().toLowerCase();
     return receipts.filter((r) => {
       if (filterSupplierId > 0 && r.supplierId !== filterSupplierId) return false;
       if (filterStatus && r.status !== filterStatus) return false;
-      return true;
+      if (!q) return true;
+      const supName = (supplierMap.get(r.supplierId)?.supplierName || r.supplierName || '').toLowerCase();
+      return r.returnCode.toLowerCase().includes(q) || supName.includes(q);
     });
-  }, [receipts, filterSupplierId, filterStatus]);
+  }, [receipts, filterKeyword, filterSupplierId, filterStatus, supplierMap]);
 
   const draftTotalAmount = useMemo(
     () => lines.reduce((sum, l) => sum + l.quantity * l.unitReturnPrice, 0),
@@ -167,6 +190,7 @@ export function SupplierReturnPage() {
     setAddQty(1);
     setAddUnitPrice(0);
     setError(null);
+    setDetailModalOpen(true);
   };
 
   const handleSelectBatchToAdd = (batchId: number) => {
@@ -182,9 +206,20 @@ export function SupplierReturnPage() {
 
   const handleAddLine = () => {
     setError(null);
+    if (!selectedSupplier) {
+      setError('Vui lòng chọn nhà cung cấp trước khi chọn lô thuốc xuất trả.');
+      return;
+    }
     const b = batchMap.get(addBatchId);
     if (!b) {
       setError('Vui lòng chọn lô thuốc cần xuất trả.');
+      return;
+    }
+    const belongsToSupplier =
+      (b.supplierCode && b.supplierCode === selectedSupplier.supplierCode) ||
+      b.supplierName === selectedSupplier.supplierName;
+    if (!belongsToSupplier) {
+      setError(`Lô ${b.batchNumber} không thuộc nhà cung cấp ${selectedSupplier.supplierName}.`);
       return;
     }
     if (lines.some((l) => l.batchId === b.batchId)) {
@@ -230,7 +265,11 @@ export function SupplierReturnPage() {
         supplierId,
         reason: reason.trim(),
         notes: notes.trim() || null,
-        items: lines,
+        items: lines.map((l) => ({
+          drugBatchId: l.batchId,
+          quantity: l.quantity,
+          unitReturnPrice: l.unitReturnPrice,
+        })),
       });
     },
     onSuccess: (created) => {
@@ -243,6 +282,20 @@ export function SupplierReturnPage() {
       qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => setError(err instanceof ApiError || err instanceof Error ? err.message : 'Lỗi lập phiếu xuất trả NCC.'),
+  });
+
+  const completeMutation = useMutation({
+    mutationFn: (id: number) => apiPost<SupplierReturnReceiptDto>(`/api/supplier-returns/${id}/complete`, {}),
+    onSuccess: (updated) => {
+      toast.success(`Đã hoàn tất phiếu xuất trả ${updated.returnCode} và trừ tồn kho / công nợ NCC.`);
+      setSelectedReceipt(updated);
+      setError(null);
+      qc.invalidateQueries({ queryKey: ['supplier-returns'] });
+      qc.invalidateQueries({ queryKey: ['batches'] });
+      qc.invalidateQueries({ queryKey: ['catalog-suppliers'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (err) => setError(err instanceof ApiError || err instanceof Error ? err.message : 'Không thể hoàn tất phiếu xuất trả.'),
   });
 
   const cancelMutation = useMutation({
@@ -285,14 +338,15 @@ export function SupplierReturnPage() {
 
     const rowsHtml = receipt.items
       .map((item, idx) => {
-        const b = batchMap.get(item.batchId);
+        const resolvedBatchId = item.drugBatchId ?? item.batchId ?? 0;
+        const b = batchMap.get(resolvedBatchId);
         const drugLabel =
           item.drugCode && item.drugName
             ? `${item.drugCode} - ${item.drugName}`
             : b
               ? `${b.drugCode} - ${b.drugName}`
-              : `Lô #${item.batchId}`;
-        const batchNumber = item.batchNumber || b?.batchNumber || `#${item.batchId}`;
+              : `Lô #${resolvedBatchId}`;
+        const batchNumber = item.batchNumber || b?.batchNumber || `#${resolvedBatchId}`;
         const lineTotal = item.lineTotal ?? item.quantity * item.unitReturnPrice;
 
         return `
@@ -378,16 +432,22 @@ export function SupplierReturnPage() {
     {
       key: 'returnCode',
       header: 'Mã Phiếu Trả',
-      render: (r) => <span className="font-mono-data font-bold text-primary">{r.returnCode}</span>,
+      filterValue: (r) => r.returnCode,
+      filterPlaceholder: 'Tìm mã phiếu trả...',
+      render: (r) => <span className="font-mono-data font-bold text-primary whitespace-nowrap">{r.returnCode}</span>,
     },
     {
       key: 'documentDate',
       header: 'Ngày lập',
-      render: (r) => <span className="font-mono-data text-xs">{formatDate(r.documentDate)}</span>,
+      filterValue: (r) => formatDate(r.documentDate),
+      filterPlaceholder: 'Tìm ngày (dd/MM/yyyy)...',
+      render: (r) => <span className="font-mono-data text-xs whitespace-nowrap">{formatDate(r.documentDate)}</span>,
     },
     {
       key: 'supplierId',
       header: 'Nhà cung cấp',
+      filterValue: (r) => supplierMap.get(r.supplierId)?.supplierName || r.supplierName || `NCC #${r.supplierId}`,
+      filterPlaceholder: 'Tìm nhà cung cấp...',
       render: (r) => {
         const sup = supplierMap.get(r.supplierId);
         return <span className="font-medium text-xs">{sup?.supplierName || r.supplierName || `NCC #${r.supplierId}`}</span>;
@@ -395,13 +455,15 @@ export function SupplierReturnPage() {
     },
     {
       key: 'totalReturnAmount',
-      header: 'Tổng tiền trả',
+      header: 'Tổng tiền trả (VNĐ)',
       align: 'right',
-      render: (r) => <span className="font-mono-data font-bold text-on-surface">{formatVnd(r.totalReturnAmount)}</span>,
+      render: (r) => <span className="font-mono-data font-bold text-on-surface whitespace-nowrap">{formatNumber(r.totalReturnAmount)}</span>,
     },
     {
       key: 'status',
       header: 'Trạng thái',
+      filterValue: (r) => translateDocumentStatus(r.status),
+      filterPlaceholder: 'Tìm trạng thái...',
       render: (r) => (
         <StatusBadge
           label={translateDocumentStatus(r.status)}
@@ -429,61 +491,86 @@ export function SupplierReturnPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left: Master list + Filters */}
-        <div className="lg:col-span-6 space-y-3">
-          <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Lọc theo Nhà cung cấp</label>
-              <select
-                value={filterSupplierId}
-                onChange={(e) => setFilterSupplierId(Number(e.target.value))}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs bg-surface-lowest"
-              >
-                <option value={0}>-- Tất cả nhà cung cấp --</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.supplierName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Trạng thái</label>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs bg-surface-lowest"
-              >
-                <option value="">-- Tất cả trạng thái --</option>
-                <option value="Completed">Hoàn tất</option>
-                <option value="Cancelled">Đã hủy</option>
-                <option value="Draft">Nháp</option>
-              </select>
-            </div>
-          </div>
-
-          <DataTable
-            columns={columns}
-            data={filteredReceipts}
-            rowKey={(r) => r.id}
-            loading={loadingReceipts}
-            onRowClick={(r) => {
-              setSelectedReceipt(r);
-              setError(null);
-            }}
-            rowClassName={(r) =>
-              cn(
-                'cursor-pointer',
-                selectedReceipt?.id === r.id ? 'bg-primary-fixed/40' : ''
-              )
-            }
-            emptyText="Chưa có phiếu xuất trả nhà cung cấp nào."
+      <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={filterKeyword}
+            onChange={(e) => setFilterKeyword(e.target.value)}
+            placeholder="Tìm mã phiếu trả, tên NCC..."
+            className="h-9 pl-8 pr-3 w-56 rounded-md border border-input-border bg-surface-lowest text-xs"
           />
         </div>
+        <select
+          value={filterSupplierId}
+          onChange={(e) => setFilterSupplierId(Number(e.target.value))}
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[220px]"
+        >
+          <option value={0}>-- Tất cả nhà cung cấp --</option>
+          {suppliers.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.supplierName}
+            </option>
+          ))}
+        </select>
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value)}
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs"
+        >
+          <option value="">-- Tất cả trạng thái --</option>
+          <option value="Completed">Hoàn tất</option>
+          <option value="Cancelled">Đã hủy</option>
+          <option value="Draft">Nháp</option>
+        </select>
+        <span className="text-[11px] text-outline ml-auto">
+          Nhấp vào một phiếu để xem chi tiết
+        </span>
+      </div>
 
-        {/* Right: Detail / Create Form */}
-        <div className="lg:col-span-6 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-4">
+      <DataTable
+        columns={columns}
+        data={filteredReceipts}
+        rowKey={(r) => r.id}
+        loading={loadingReceipts}
+        onRowClick={(r) => {
+          setSelectedReceipt(r);
+          setError(null);
+          setDetailModalOpen(true);
+        }}
+        rowClassName={(r) =>
+          cn(
+            'cursor-pointer',
+            selectedReceipt?.id === r.id && detailModalOpen ? 'bg-primary-fixed/40' : ''
+          )
+        }
+        pageSize={12}
+        emptyText="Chưa có phiếu xuất trả nhà cung cấp nào."
+        renderFooter={(rows) => {
+          const completed = rows.filter((r) => r.status === 'Completed');
+          const total = completed.reduce((sum, r) => sum + r.totalReturnAmount, 0);
+          return (
+            <tr>
+              <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">
+                Tổng tiền trả (Trạng thái Hoàn tất: {completed.length} phiếu)
+              </td>
+              <td className="py-3 px-4 text-right font-mono-data font-bold text-primary whitespace-nowrap">
+                {formatNumber(total)}
+              </td>
+              <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
+            </tr>
+          );
+        }}
+      />
+
+      <Modal
+        open={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        title={isViewMode ? `Chi tiết phiếu: ${selectedReceipt.returnCode}` : 'Lập phiếu xuất trả NCC'}
+        maxWidthClass="max-w-4xl"
+      >
+        <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-surface-container pb-3">
             <div className="flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-primary" />
@@ -550,12 +637,13 @@ export function SupplierReturnPage() {
                   </thead>
                   <tbody className="divide-y divide-surface-container">
                     {selectedReceipt.items.map((item, idx) => {
-                      const b = batchMap.get(item.batchId);
-                      const batchNo = item.batchNumber || b?.batchNumber || `#${item.batchId}`;
+                      const resolvedBatchId = item.drugBatchId ?? item.batchId ?? 0;
+                      const b = batchMap.get(resolvedBatchId);
+                      const batchNo = item.batchNumber || b?.batchNumber || `#${resolvedBatchId}`;
                       const drugName = item.drugName || b?.drugName || '';
                       const lineTotal = item.lineTotal ?? item.quantity * item.unitReturnPrice;
                       return (
-                        <tr key={`${item.batchId}-${idx}`}>
+                        <tr key={`${resolvedBatchId}-${idx}`}>
                           <td className="py-2 px-3">
                             <span className="font-mono-data font-bold text-primary mr-1.5">{batchNo}</span>
                             <span>{drugName}</span>
@@ -583,8 +671,19 @@ export function SupplierReturnPage() {
                 </span>
               </div>
 
-              {selectedReceipt.status === 'Completed' && (
+              {(selectedReceipt.status === 'Draft' || selectedReceipt.status === 'Completed') && (
                 <div className="flex flex-wrap gap-2 pt-1">
+                  {selectedReceipt.status === 'Draft' && (
+                    <button
+                      type="button"
+                      disabled={completeMutation.isPending}
+                      onClick={() => completeMutation.mutate(selectedReceipt.id)}
+                      className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>{completeMutation.isPending ? 'Đang hoàn tất...' : 'Hoàn tất xuất trả'}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handlePrintReceipt(selectedReceipt)}
@@ -621,11 +720,10 @@ export function SupplierReturnPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Ngày chứng từ</label>
-                  <input
-                    type="date"
+                  <DateInputVi
                     value={documentDate}
-                    onChange={(e) => setDocumentDate(e.target.value)}
-                    className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data"
+                    onChange={setDocumentDate}
+                    className="w-full"
                   />
                 </div>
               </div>
@@ -634,7 +732,14 @@ export function SupplierReturnPage() {
                 <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Nhà cung cấp *</label>
                 <select
                   value={supplierId}
-                  onChange={(e) => setSupplierId(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextSupplierId = Number(e.target.value);
+                    setSupplierId(nextSupplierId);
+                    setAddBatchId(0);
+                    setAddUnitPrice(0);
+                    setLines([]);
+                    setError(null);
+                  }}
                   className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs bg-surface-lowest"
                 >
                   <option value={0}>-- Chọn nhà cung cấp --</option>
@@ -669,14 +774,23 @@ export function SupplierReturnPage() {
 
               {/* Add batch line */}
               <div className="p-3 rounded-lg bg-surface-low border border-border-hairline space-y-2">
-                <div className="text-[11px] font-semibold text-on-surface-variant">Thêm lô thuốc xuất trả (Tồn &gt; 0)</div>
+                <div className="text-[11px] font-semibold text-on-surface-variant">
+                  Thêm lô thuốc xuất trả {selectedSupplier ? `của ${selectedSupplier.supplierName}` : '(chọn NCC trước)'}
+                </div>
                 <select
+                  disabled={supplierId === 0}
                   value={addBatchId}
                   onChange={(e) => handleSelectBatchToAdd(Number(e.target.value))}
-                  className="w-full h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs"
+                  className="w-full h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs disabled:bg-surface-container/60 disabled:text-outline"
                 >
-                  <option value={0}>-- Chọn lô thuốc --</option>
-                  {inStockBatches.map((b) => (
+                  <option value={0}>
+                    {supplierId === 0
+                      ? '-- Vui lòng chọn Nhà cung cấp trước --'
+                      : supplierBatches.length === 0
+                        ? '-- Nhà cung cấp này chưa có lô thuốc còn tồn --'
+                        : '-- Chọn lô thuốc thuộc NCC đã chọn --'}
+                  </option>
+                  {supplierBatches.map((b) => (
                     <option key={b.row.batchId} value={b.row.batchId}>
                       {b.row.batchNumber} — {b.row.drugName} (Tồn: {b.row.quantityOnHand} | HSD: {formatDate(b.row.expiryDate)})
                     </option>
@@ -685,21 +799,20 @@ export function SupplierReturnPage() {
                 <div className="grid grid-cols-12 gap-2 items-end">
                   <div className="col-span-4">
                     <label className="block text-[10px] font-semibold text-on-surface-variant mb-0.5">Số lượng trả</label>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={1}
+                      fallbackValue={1}
                       value={addQty}
-                      onChange={(e) => setAddQty(Math.max(1, Number(e.target.value)))}
+                      onValueChange={(val) => setAddQty(Math.max(1, val))}
                       className="w-full h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                     />
                   </div>
                   <div className="col-span-5">
                     <label className="block text-[10px] font-semibold text-on-surface-variant mb-0.5">Đơn giá trả (đ)</label>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
                       value={addUnitPrice}
-                      onChange={(e) => setAddUnitPrice(Math.max(0, Number(e.target.value)))}
+                      onValueChange={(val) => setAddUnitPrice(Math.max(0, val))}
                       className="w-full h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                     />
                   </div>
@@ -786,7 +899,7 @@ export function SupplierReturnPage() {
             </div>
           )}
         </div>
-      </div>
+      </Modal>
     </div>
   );
 }

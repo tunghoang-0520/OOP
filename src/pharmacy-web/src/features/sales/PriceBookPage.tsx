@@ -6,6 +6,7 @@ import { apiGet, apiPatch, apiPost, apiPut, ApiError } from '../../lib/apiClient
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useAuth } from '../../context/AuthContext';
 
 interface DrugOptionDto {
@@ -390,21 +391,19 @@ export function PriceBookPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold mb-1">Ngày bắt đầu</label>
-              <input
-                type="date"
+              <DateInputVi
                 disabled={!canEdit}
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(v) => setStartDate(v)}
                 className="w-full h-9 px-2.5 rounded border border-input-border text-xs disabled:bg-surface-low"
               />
             </div>
             <div>
               <label className="block text-[11px] font-semibold mb-1">Ngày kết thúc</label>
-              <input
-                type="date"
+              <DateInputVi
                 disabled={!canEdit}
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={(v) => setEndDate(v)}
                 className="w-full h-9 px-2.5 rounded border border-input-border text-xs disabled:bg-surface-low"
               />
             </div>

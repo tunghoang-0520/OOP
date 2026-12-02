@@ -200,7 +200,9 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
                        OR d.DrugCode LIKE N'%' + @Keyword + N'%'
                        OR d.DrugName LIKE N'%' + @Keyword + N'%'
                        OR d.ActiveIngredient LIKE N'%' + @Keyword + N'%'
-                       OR ir.ImportReceiptCode LIKE N'%' + @Keyword + N'%')
+                       OR ir.ImportReceiptCode LIKE N'%' + @Keyword + N'%'
+                       OR s.SupplierCode LIKE N'%' + @Keyword + N'%'
+                       OR s.SupplierName LIKE N'%' + @Keyword + N'%')
                   AND (@DrugId IS NULL OR db.DrugId = @DrugId)
                   AND (@DrugCategoryId IS NULL OR d.DrugCategoryId = @DrugCategoryId)
                   AND (@Status IS NULL OR db.Status = @Status)

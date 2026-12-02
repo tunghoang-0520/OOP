@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CheckCircle, ClipboardCheck, Plus, Printer, Save, Scale, ShieldAlert, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle, ClipboardCheck, Plus, Printer, Save, Scale, Search, ShieldAlert, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, apiPut, ApiError } from '../../lib/apiClient';
 import { formatDate, formatNumber, formatVnd, toIsoDateInput, translateDocumentStatus, type DocumentStatus } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
+import { NumberInput } from '../../components/ui/NumberInput';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
 
@@ -170,10 +173,58 @@ export function StockDisposalPage() {
   }, [batches, countRows.length]);
 
   const batchMap = useMemo(() => new Map(batches.map((b) => [b.batchId, b])), [batches]);
+  const [countSearch, setCountSearch] = useState('');
+  const [countFilter, setCountFilter] = useState<'all' | 'variance' | 'expired'>('all');
+  const [batchSearch, setBatchSearch] = useState('');
+  const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
+
   const varianceRows = useMemo(
     () => countRows.filter((r) => r.actualQuantity !== r.bookQuantity),
     [countRows]
   );
+
+  const filteredCountRows = useMemo(() => {
+    const q = countSearch.trim().toLowerCase();
+    const refTime = new Date(countRefDate).setHours(23, 59, 59, 999);
+    return countRows.filter((r) => {
+      if (countFilter === 'variance' && r.actualQuantity === r.bookQuantity) return false;
+      if (countFilter === 'expired' && new Date(r.expiryDate).getTime() > refTime) return false;
+      if (!q) return true;
+      return (
+        r.batchNumber.toLowerCase().includes(q) ||
+        r.drugName.toLowerCase().includes(q)
+      );
+    });
+  }, [countRows, countSearch, countFilter, countRefDate]);
+
+  const [disposalModalOpen, setDisposalModalOpen] = useState(false);
+  const [disposalSearch, setDisposalSearch] = useState('');
+
+  const expiredSuggestedBatches = useMemo(() => {
+    const todayEnd = new Date().setHours(23, 59, 59, 999);
+    const usedIds = new Set(lines.map((l) => l.batchId));
+    return batches.filter(
+      (b) =>
+        b.quantityOnHand > 0 &&
+        new Date(b.expiryDate).getTime() <= todayEnd &&
+        !usedIds.has(b.batchId)
+    );
+  }, [batches, lines]);
+
+  const filteredDisposalBatches = useMemo(() => {
+    const q = batchSearch.trim().toLowerCase();
+    const usedIds = new Set(lines.map((l) => l.batchId));
+    return batches
+      .filter((b) => !usedIds.has(b.batchId))
+      .filter((b) => {
+        if (!q) return true;
+        return (
+          b.batchNumber.toLowerCase().includes(q) ||
+          b.drugName.toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 30);
+  }, [batches, batchSearch, lines]);
   const totalLoss = useMemo(
     () => lines.reduce((sum, l) => sum + l.disposedQuantity * l.historicalCostPrice, 0),
     [lines]
@@ -379,6 +430,7 @@ export function StockDisposalPage() {
       }))
     );
     setActiveTab('disposal');
+    setDisposalModalOpen(true);
     toast.success(`Đã nạp ${candidates.length} lô cần hủy sang Tab Biên bản Xuất hủy.`);
   };
 
@@ -392,6 +444,7 @@ export function StockDisposalPage() {
     setNotes('');
     setLines([]);
     setError(null);
+    setDisposalModalOpen(true);
   };
 
   const selectDisposal = (d: DisposalReceiptDto) => {
@@ -404,6 +457,7 @@ export function StockDisposalPage() {
     setNotes(d.notes || '');
     setLines(d.items.map((i) => ({ ...i })));
     setError(null);
+    setDisposalModalOpen(true);
   };
 
   const selectedDisposalRecord = useMemo(
@@ -578,15 +632,30 @@ export function StockDisposalPage() {
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể hủy nháp.'),
   });
 
+  const filteredDisposals = useMemo(() => {
+    const q = disposalSearch.trim().toLowerCase();
+    if (!q) return disposals;
+    return disposals.filter(
+      (r) =>
+        r.disposalReceiptCode.toLowerCase().includes(q) ||
+        r.disposalReason.toLowerCase().includes(q) ||
+        getDisposalTypeMeta(r.disposalType).label.toLowerCase().includes(q)
+    );
+  }, [disposals, disposalSearch]);
+
   const disposalColumns: DataTableColumn<DisposalReceiptDto>[] = [
     {
       key: 'code',
       header: 'Mã Biên Bản',
-      render: (r) => <span className="font-mono-data font-bold text-primary">{r.disposalReceiptCode}</span>,
+      filterValue: (r) => r.disposalReceiptCode,
+      filterPlaceholder: 'Tìm mã biên bản...',
+      render: (r) => <span className="font-mono-data font-bold text-primary whitespace-nowrap">{r.disposalReceiptCode}</span>,
     },
     {
       key: 'type',
       header: 'Loại xuất',
+      filterValue: (r) => getDisposalTypeMeta(r.disposalType).label,
+      filterPlaceholder: 'Tìm loại xuất...',
       render: (r) => {
         const meta = getDisposalTypeMeta(r.disposalType);
         return <StatusBadge label={meta.label} tone={meta.tone} />;
@@ -595,21 +664,25 @@ export function StockDisposalPage() {
     {
       key: 'date',
       header: 'Ngày lập',
-      render: (r) => <span className="font-mono-data text-xs">{formatDate(r.documentDate)}</span>,
+      filterValue: (r) => formatDate(r.documentDate),
+      filterPlaceholder: 'Tìm ngày (dd/MM/yyyy)...',
+      render: (r) => <span className="font-mono-data text-xs whitespace-nowrap">{formatDate(r.documentDate)}</span>,
     },
     {
       key: 'loss',
-      header: 'Thiệt hại',
+      header: 'Thiệt hại (VNĐ)',
       align: 'right',
       render: (r) => (
-        <span className="font-mono-data font-bold text-error">
-          {formatVnd(r.items.reduce((sum, i) => sum + i.disposedQuantity * i.historicalCostPrice, 0))}
+        <span className="font-mono-data font-bold text-error whitespace-nowrap">
+          {formatNumber(r.items.reduce((sum, i) => sum + i.disposedQuantity * i.historicalCostPrice, 0))}
         </span>
       ),
     },
     {
       key: 'status',
       header: 'Trạng thái',
+      filterValue: (r) => translateDocumentStatus(r.status),
+      filterPlaceholder: 'Tìm trạng thái...',
       render: (r) => (
         <StatusBadge
           label={translateDocumentStatus(r.status)}
@@ -654,16 +727,33 @@ export function StockDisposalPage() {
       </div>
 
       {activeTab === 'count' ? (
-        <div className="space-y-4">
+        <div key="count" className="space-y-4 animate-tab-transition">
           <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold">Ngày đối chiếu:</span>
-              <input
-                type="date"
+              <DateInputVi
                 value={countRefDate}
-                onChange={(e) => setCountRefDate(e.target.value)}
-                className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data"
+                onChange={setCountRefDate}
               />
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={countSearch}
+                  onChange={(e) => setCountSearch(e.target.value)}
+                  placeholder="Tìm mã lô hoặc tên thuốc..."
+                  className="h-9 pl-8 pr-3 w-56 rounded-lg border border-input-border bg-surface-lowest text-xs"
+                />
+              </div>
+              <select
+                value={countFilter}
+                onChange={(e) => setCountFilter(e.target.value as 'all' | 'variance' | 'expired')}
+                className="h-9 px-2.5 rounded-lg border border-input-border bg-surface-lowest text-xs"
+              >
+                <option value="all">Tất cả lô ({countRows.length})</option>
+                <option value="variance">Có chênh lệch ({varianceRows.length})</option>
+                <option value="expired">Đã hết hạn</option>
+              </select>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -726,71 +816,126 @@ export function StockDisposalPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
-                {countRows.map((row, idx) => {
-                  const diff = row.actualQuantity - row.bookQuantity;
-                  return (
-                    <tr key={row.batchId} className={cn(diff < 0 && 'bg-rose-50/40')}>
-                      <td className="py-2.5 px-4 font-mono-data font-bold text-primary">{row.batchNumber}</td>
-                      <td className="py-2.5 px-4 font-medium">{row.drugName}</td>
-                      <td className="py-2.5 px-4 font-mono-data">{formatDate(row.expiryDate)}</td>
-                      <td className="py-2.5 px-4 text-right font-mono-data font-bold">{formatNumber(row.bookQuantity)}</td>
-                      <td className="py-2.5 px-4 text-right">
-                        <input
-                          type="number"
-                          min={0}
-                          value={row.actualQuantity}
-                          onChange={(e) => {
-                            const val = Math.max(0, Number(e.target.value));
-                            setCountRows((prev) => prev.map((r, i) => (i === idx ? { ...r, actualQuantity: val } : r)));
-                          }}
-                          className="w-24 h-8 px-2 text-right rounded border border-input-border font-mono-data"
-                        />
-                      </td>
-                      <td className={cn('py-2.5 px-4 text-right font-mono-data font-bold', diff < 0 ? 'text-error' : diff > 0 ? 'text-tertiary' : 'text-outline')}>
-                        {diff > 0 ? `+${diff}` : diff}
-                      </td>
-                      <td className="py-2.5 px-4">
-                        <input
-                          type="text"
-                          value={row.note}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setCountRows((prev) => prev.map((r, i) => (i === idx ? { ...r, note: val } : r)));
-                          }}
-                          placeholder="Ghi chú..."
-                          className="w-full h-8 px-2 rounded border border-input-border"
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
+                {filteredCountRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-outline">
+                      Không tìm thấy lô thuốc phù hợp với điều kiện lọc.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredCountRows.map((row) => {
+                    const diff = row.actualQuantity - row.bookQuantity;
+                    const isExpiredRow = new Date(row.expiryDate).getTime() <= new Date(countRefDate).setHours(23, 59, 59, 999);
+                    return (
+                      <tr key={row.batchId} className={cn(diff < 0 && 'bg-rose-50/40', isExpiredRow && diff === 0 && 'bg-amber-50/35')}>
+                        <td className="py-2.5 px-4 font-mono-data font-bold text-primary whitespace-nowrap">{row.batchNumber}</td>
+                        <td className="py-2.5 px-4 font-medium">{row.drugName}</td>
+                        <td className="py-2.5 px-4 font-mono-data whitespace-nowrap">
+                          <span>{formatDate(row.expiryDate)}</span>
+                          {isExpiredRow && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
+                              Hết hạn
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-data font-bold">{formatNumber(row.bookQuantity)}</td>
+                        <td className="py-2.5 px-4 text-right">
+                          <NumberInput
+                            min={0}
+                            value={row.actualQuantity}
+                            onValueChange={(val) => {
+                              const safeVal = Math.max(0, val);
+                              setCountRows((prev) => prev.map((r) => (r.batchId === row.batchId ? { ...r, actualQuantity: safeVal } : r)));
+                            }}
+                            className="w-24 h-8 px-2 text-right rounded border border-input-border font-mono-data"
+                          />
+                        </td>
+                        <td className={cn('py-2.5 px-4 text-right font-mono-data font-bold', diff < 0 ? 'text-error' : diff > 0 ? 'text-tertiary' : 'text-outline')}>
+                          {diff > 0 ? `+${diff}` : diff}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <input
+                            type="text"
+                            value={row.note}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCountRows((prev) => prev.map((r) => (r.batchId === row.batchId ? { ...r, note: val } : r)));
+                            }}
+                            placeholder="Ghi chú..."
+                            className="w-full h-8 px-2 rounded border border-input-border"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-5 space-y-3">
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={startNewDisposal}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-primary text-white text-xs font-semibold cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Lập biên bản mới
-              </button>
+        <div key="disposal" className="space-y-4 animate-tab-transition">
+          <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={disposalSearch}
+                  onChange={(e) => setDisposalSearch(e.target.value)}
+                  placeholder="Tìm mã biên bản, lý do..."
+                  className="h-9 pl-8 pr-3 w-60 rounded-md border border-input-border bg-surface-lowest text-xs"
+                />
+              </div>
+              <span className="text-[11px] text-outline">
+                Nhấp vào một biên bản để xem chi tiết hoặc duyệt xuất hủy
+              </span>
             </div>
-            <DataTable
-              columns={disposalColumns}
-              data={disposals}
-              rowKey={(r) => r.id}
-              loading={loadingDisposals}
-              onRowClick={selectDisposal}
-              rowClassName={(r) => (selectedId === r.id ? 'bg-secondary-fixed/25' : '')}
-            />
+            <button
+              type="button"
+              onClick={startNewDisposal}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Lập biên bản mới
+            </button>
           </div>
 
-          <div className="lg:col-span-7 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-4">
+          <DataTable
+            columns={disposalColumns}
+            data={filteredDisposals}
+            rowKey={(r) => r.id}
+            loading={loadingDisposals}
+            onRowClick={selectDisposal}
+            rowClassName={(r) => (selectedId === r.id && disposalModalOpen ? 'bg-secondary-fixed/25' : '')}
+            pageSize={12}
+            renderFooter={(rows) => {
+              const completed = rows.filter((r) => r.status === 'Completed');
+              const total = completed.reduce(
+                (sum, r) =>
+                  sum + r.items.reduce((s, i) => s + i.disposedQuantity * i.historicalCostPrice, 0),
+                0
+              );
+              return (
+                <tr>
+                  <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">
+                    Tổng thiệt hại (Trạng thái Hoàn tất: {completed.length} biên bản)
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono-data font-bold text-error whitespace-nowrap">
+                    {formatNumber(total)}
+                  </td>
+                  <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
+                </tr>
+              );
+            }}
+          />
+
+          <Modal
+            open={disposalModalOpen}
+            onClose={() => setDisposalModalOpen(false)}
+            title={selectedId ? `Chi tiết Biên bản ${disposalCode}` : 'Lập Biên bản Xuất hủy mới'}
+            maxWidthClass="max-w-4xl"
+          >
+            <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-surface-container pb-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-headline text-sm font-bold">
@@ -832,12 +977,11 @@ export function StockDisposalPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1">Ngày lập</label>
-                <input
-                  type="date"
+                <DateInputVi
                   disabled={!isEditable}
                   value={documentDate}
-                  onChange={(e) => setDocumentDate(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                  onChange={setDocumentDate}
+                  className="w-full"
                 />
               </div>
               <div>
@@ -881,37 +1025,137 @@ export function StockDisposalPage() {
               </div>
             </div>
 
+            {isEditable && expiredSuggestedBatches.length > 0 && (
+              <div className="p-3 rounded-lg bg-rose-50/80 border border-rose-200 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-800">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>Đề xuất xuất hủy: phát hiện {expiredSuggestedBatches.length} lô đã hết hạn còn tồn kho</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLines((prev) => [
+                        ...prev,
+                        ...expiredSuggestedBatches.map((b) => ({
+                          batchId: b.batchId,
+                          disposedQuantity: b.quantityOnHand,
+                          historicalCostPrice: b.historicalCostPrice,
+                        })),
+                      ]);
+                      toast.success(`Đã thêm ${expiredSuggestedBatches.length} lô hết hạn vào biên bản.`);
+                    }}
+                    className="h-7 px-2.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    + Thêm tất cả ({expiredSuggestedBatches.length} lô)
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {expiredSuggestedBatches.slice(0, 8).map((b) => (
+                    <button
+                      key={b.batchId}
+                      type="button"
+                      onClick={() =>
+                        setLines((prev) => [
+                          ...prev,
+                          {
+                            batchId: b.batchId,
+                            disposedQuantity: b.quantityOnHand,
+                            historicalCostPrice: b.historicalCostPrice,
+                          },
+                        ])
+                      }
+                      className="px-2 py-1 rounded bg-white border border-rose-200 hover:border-rose-400 text-[11px] text-rose-900 font-medium cursor-pointer"
+                    >
+                      <span className="font-mono-data font-bold">{b.batchNumber}</span> • {b.drugName} (HSD: {formatDate(b.expiryDate)}, Tồn: {formatNumber(b.quantityOnHand)}) +
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {isEditable && (
               <div className="grid grid-cols-12 gap-2 p-3 rounded-lg bg-surface-low border border-border-hairline items-center">
-                <select
-                  value={addBatchId}
-                  onChange={(e) => setAddBatchId(Number(e.target.value))}
-                  className="col-span-7 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs"
-                >
-                  <option value={0}>-- Chọn lô thuốc cần hủy --</option>
-                  {batches.map((b) => (
-                    <option key={b.batchId} value={b.batchId}>
-                      {b.batchNumber} — {b.drugName} (Tồn: {b.quantityOnHand})
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
+                <div className="col-span-7 relative">
+                  <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={batchSearch}
+                    onFocus={() => setBatchDropdownOpen(true)}
+                    onBlur={() => setTimeout(() => setBatchDropdownOpen(false), 180)}
+                    onChange={(e) => {
+                      setBatchSearch(e.target.value);
+                      setAddBatchId(0);
+                      setBatchDropdownOpen(true);
+                    }}
+                    placeholder="Gõ mã lô hoặc tên thuốc để tìm & chọn..."
+                    className="w-full h-8 pl-8 pr-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+                  />
+                  {batchDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-9 z-30 max-h-56 overflow-y-auto rounded-lg border border-border-hairline bg-surface-lowest shadow-clinical-lg divide-y divide-surface-container">
+                      {filteredDisposalBatches.length === 0 ? (
+                        <div className="p-2.5 text-xs text-outline text-center">Không tìm thấy lô thuốc phù hợp.</div>
+                      ) : (
+                        filteredDisposalBatches.map((b) => {
+                          const isExp = new Date(b.expiryDate).getTime() <= new Date().setHours(23, 59, 59, 999);
+                          return (
+                            <button
+                              key={b.batchId}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setAddBatchId(b.batchId);
+                                setBatchSearch(`${b.batchNumber} — ${b.drugName} (Tồn: ${b.quantityOnHand})`);
+                                setAddQty(isExp ? b.quantityOnHand : 1);
+                                setBatchDropdownOpen(false);
+                              }}
+                              className="w-full text-left px-3 py-2 hover:bg-surface-low text-xs flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <div className="truncate">
+                                <span className="font-mono-data font-bold text-primary">{b.batchNumber}</span> — {b.drugName}
+                              </div>
+                              <div className="shrink-0 text-[11px] font-mono-data text-outline">
+                                Tồn: <strong>{b.quantityOnHand}</strong> • HSD: {formatDate(b.expiryDate)}
+                                {isExp && <span className="ml-1 text-rose-600 font-bold">(Hết hạn)</span>}
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+                <NumberInput
                   min={1}
+                  fallbackValue={1}
                   value={addQty}
-                  onChange={(e) => setAddQty(Math.max(1, Number(e.target.value)))}
+                  onValueChange={(val) => setAddQty(Math.max(1, val))}
                   className="col-span-2 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                 />
                 <button
                   type="button"
                   onClick={() => {
-                    const b = batchMap.get(addBatchId);
-                    if (!b) return;
-                    if (lines.some((l) => l.batchId === b.batchId)) return;
+                    let target = batchMap.get(addBatchId);
+                    if (!target && batchSearch.trim()) {
+                      const q = batchSearch.trim().toLowerCase();
+                      target = batches.find(
+                        (b) =>
+                          b.batchNumber.toLowerCase() === q ||
+                          `${b.batchNumber} — ${b.drugName}`.toLowerCase().startsWith(q)
+                      );
+                    }
+                    if (!target) {
+                      toast.warning('Vui lòng chọn hoặc gõ đúng mã lô thuốc cần hủy.');
+                      return;
+                    }
+                    if (lines.some((l) => l.batchId === target!.batchId)) return;
                     setLines((prev) => [
                       ...prev,
-                      { batchId: b.batchId, disposedQuantity: addQty, historicalCostPrice: b.historicalCostPrice },
+                      { batchId: target!.batchId, disposedQuantity: addQty, historicalCostPrice: target!.historicalCostPrice },
                     ]);
+                    setAddBatchId(0);
+                    setBatchSearch('');
+                    setAddQty(1);
                   }}
                   className="col-span-3 h-8 rounded bg-primary text-white text-xs font-semibold cursor-pointer"
                 >
@@ -1015,7 +1259,8 @@ export function StockDisposalPage() {
                 </button>
               )}
             </div>
-          </div>
+            </div>
+          </Modal>
         </div>
       )}
 
@@ -1051,11 +1296,10 @@ export function StockDisposalPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold mb-1">Ngày điều chỉnh *</label>
-                  <input
-                    type="date"
+                  <DateInputVi
                     value={adjDate}
-                    onChange={(e) => setAdjDate(e.target.value)}
-                    className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data"
+                    onChange={setAdjDate}
+                    className="w-full"
                   />
                 </div>
               </div>

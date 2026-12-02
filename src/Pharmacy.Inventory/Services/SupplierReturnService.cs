@@ -21,6 +21,7 @@ public sealed class SupplierReturnService
     private readonly ISupplierReturnRepository _returnRepo;
     private readonly ISupplierRepository _supplierRepo;
     private readonly IDrugBatchRepository _batchRepo;
+    private readonly IImportReceiptRepository? _importReceiptRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
 
@@ -29,7 +30,8 @@ public sealed class SupplierReturnService
         ISupplierRepository supplierRepo,
         IDrugBatchRepository batchRepo,
         IUnitOfWork uow,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        IImportReceiptRepository? importReceiptRepo = null)
     {
         ArgumentNullException.ThrowIfNull(returnRepo);
         ArgumentNullException.ThrowIfNull(supplierRepo);
@@ -40,6 +42,7 @@ public sealed class SupplierReturnService
         _returnRepo = returnRepo;
         _supplierRepo = supplierRepo;
         _batchRepo = batchRepo;
+        _importReceiptRepo = importReceiptRepo;
         _uow = uow;
         _userContext = userContext;
     }
@@ -136,6 +139,16 @@ public sealed class SupplierReturnService
                 DrugBatch batch = _batchRepo.GetById(item.DrugBatchId, _uow)
                     ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.DrugBatchId}.");
 
+                if (_importReceiptRepo is not null && batch.ImportReceiptId > 0)
+                {
+                    ImportReceipt? importReceipt = _importReceiptRepo.GetById(batch.ImportReceiptId, _uow);
+                    if (importReceipt is not null && importReceipt.SupplierId != supplierId)
+                    {
+                        throw new BusinessRuleException(
+                            $"Lô thuốc {batch.BatchNumber} không thuộc nhà cung cấp '{supplier.SupplierName}' đã chọn.");
+                    }
+                }
+
                 if (batch.QuantityOnHand < item.Quantity)
                 {
                     throw new InsufficientStockException(
@@ -163,6 +176,86 @@ public sealed class SupplierReturnService
             _supplierRepo.Update(supplier, _uow);
 
             _returnRepo.Insert(receipt, _uow);
+            _uow.Commit();
+            return receipt;
+        }
+        catch
+        {
+            _uow.Rollback();
+            throw;
+        }
+    }
+
+    public SupplierReturnReceipt CompleteDraft(int id, DateTime? completeTime = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+
+        if (id <= 0)
+        {
+            throw new ValidationDomainException("Mã phiếu xuất trả cần hoàn tất phải lớn hơn 0.");
+        }
+
+        DateTime effectiveNow = completeTime ?? DateTime.Now;
+
+        _uow.BeginTransaction();
+        try
+        {
+            SupplierReturnReceipt receipt = _returnRepo.GetById(id, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất trả nhà cung cấp #{id}.");
+
+            if (receipt.Status != DocumentStatus.Draft)
+            {
+                throw new BusinessRuleException($"Phiếu xuất trả '{receipt.ReturnCode}' không ở trạng thái Nháp.");
+            }
+
+            Supplier supplier = _supplierRepo.GetById(receipt.SupplierId, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{receipt.SupplierId}.");
+
+            if (!supplier.IsActive)
+            {
+                throw new BusinessRuleException($"Nhà cung cấp '{supplier.SupplierName}' đã ngừng hợp tác.");
+            }
+
+            foreach (SupplierReturnReceiptItem item in receipt.Items)
+            {
+                DrugBatch batch = _batchRepo.GetById(item.DrugBatchId, _uow)
+                    ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{item.DrugBatchId}.");
+
+                if (_importReceiptRepo is not null && batch.ImportReceiptId > 0)
+                {
+                    ImportReceipt? importReceipt = _importReceiptRepo.GetById(batch.ImportReceiptId, _uow);
+                    if (importReceipt is not null && importReceipt.SupplierId != receipt.SupplierId)
+                    {
+                        throw new BusinessRuleException(
+                            $"Lô thuốc {batch.BatchNumber} không thuộc nhà cung cấp '{supplier.SupplierName}'.");
+                    }
+                }
+
+                if (batch.QuantityOnHand < item.Quantity)
+                {
+                    throw new InsufficientStockException(
+                        batch.DrugId,
+                        item.Quantity,
+                        batch.QuantityOnHand,
+                        $"Lô thuốc {batch.BatchNumber} chỉ còn tồn {batch.QuantityOnHand}, không đủ để xuất trả {item.Quantity}.");
+                }
+
+                batch.DisposeStock(item.Quantity, effectiveNow);
+                _batchRepo.Update(batch, _uow);
+            }
+
+            receipt.Complete(effectiveNow);
+
+            if (receipt.TotalReturnAmount > supplier.CurrentDebt)
+            {
+                throw new BusinessRuleException(
+                    $"Tổng tiền xuất trả ({receipt.TotalReturnAmount:#,##0} VNĐ) vượt quá công nợ hiện tại ({supplier.CurrentDebt:#,##0} VNĐ) của nhà cung cấp '{supplier.SupplierName}'.");
+            }
+
+            supplier.DecreaseDebt(receipt.TotalReturnAmount, effectiveNow);
+            _supplierRepo.Update(supplier, _uow);
+
+            _returnRepo.Update(receipt, _uow);
             _uow.Commit();
             return receipt;
         }

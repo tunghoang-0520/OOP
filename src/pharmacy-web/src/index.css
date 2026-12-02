@@ -102,6 +102,44 @@
   animation: fadeSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes pageTransitionIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-transition {
+  animation: pageTransitionIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes tabTransitionIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-tab-transition {
+  animation: tabTransitionIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-slide-in,
+  .animate-page-transition,
+  .animate-tab-transition {
+    animation: none;
+  }
+}
+
 @keyframes floatSlow {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);

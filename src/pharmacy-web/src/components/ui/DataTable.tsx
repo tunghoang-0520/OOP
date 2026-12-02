@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Filter, Search, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
 export interface DataTableColumn<T> {
@@ -8,7 +8,14 @@ export interface DataTableColumn<T> {
   align?: 'left' | 'right' | 'center';
   className?: string;
   headerClassName?: string;
+  filterValue?: (row: T) => string | number | null | undefined;
+  filterPlaceholder?: string;
   render: (row: T, index: number) => React.ReactNode;
+}
+
+interface ColumnFilterState {
+  text: string;
+  selected: string[];
 }
 
 interface DataTableProps<T> {
@@ -20,6 +27,7 @@ interface DataTableProps<T> {
   emptyText?: string;
   pageSize?: number;
   loading?: boolean;
+  renderFooter?: (filteredRows: T[]) => React.ReactNode;
 }
 
 export function DataTable<T>({
@@ -31,19 +39,116 @@ export function DataTable<T>({
   emptyText = 'Không có dữ liệu phù hợp.',
   pageSize = 15,
   loading = false,
+  renderFooter,
 }: DataTableProps<T>) {
   const [page, setPage] = useState(1);
+  const [columnFilters, setColumnFilters] = useState<Record<string, ColumnFilterState>>({});
+  const [openFilterKey, setOpenFilterKey] = useState<string | null>(null);
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
-  const totalPages = Math.max(1, Math.ceil(data.length / pageSize));
+  useEffect(() => {
+    if (!openFilterKey) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (popoverRef.current?.contains(target)) return;
+      if (target?.closest('[data-column-filter-trigger]')) return;
+      setOpenFilterKey(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenFilterKey(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openFilterKey]);
+
+  const activeFilterCount = useMemo(
+    () =>
+      Object.values(columnFilters).filter(
+        (f) => f.text.trim().length > 0 || f.selected.length > 0
+      ).length,
+    [columnFilters]
+  );
+
+  const filteredData = useMemo(() => {
+    const activeEntries = columns
+      .filter((col) => col.filterValue && columnFilters[col.key])
+      .map((col) => ({ col, filter: columnFilters[col.key] }))
+      .filter(({ filter }) => filter.text.trim().length > 0 || filter.selected.length > 0);
+
+    if (activeEntries.length === 0) return data;
+
+    return data.filter((row) =>
+      activeEntries.every(({ col, filter }) => {
+        const raw = col.filterValue?.(row);
+        const textVal = raw == null ? '' : String(raw).trim();
+        const lowerVal = textVal.toLowerCase();
+        const query = filter.text.trim().toLowerCase();
+        if (query && !lowerVal.includes(query)) return false;
+        if (filter.selected.length > 0 && !filter.selected.includes(textVal)) return false;
+        return true;
+      })
+    );
+  }, [data, columns, columnFilters]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
   const safePage = Math.min(page, totalPages);
 
   const pagedRows = useMemo(() => {
     const start = (safePage - 1) * pageSize;
-    return data.slice(start, start + pageSize);
-  }, [data, safePage, pageSize]);
+    return filteredData.slice(start, start + pageSize);
+  }, [filteredData, safePage, pageSize]);
 
-  const startIndex = data.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const endIndex = Math.min(data.length, safePage * pageSize);
+  const startIndex = filteredData.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endIndex = Math.min(filteredData.length, safePage * pageSize);
+
+  const openColumn = useMemo(
+    () => columns.find((c) => c.key === openFilterKey) ?? null,
+    [columns, openFilterKey]
+  );
+
+  const openColumnUniqueValues = useMemo(() => {
+    if (!openColumn?.filterValue) return [];
+    const set = new Set<string>();
+    for (const row of data) {
+      const raw = openColumn.filterValue(row);
+      const val = raw == null ? '' : String(raw).trim();
+      if (val) set.add(val);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [data, openColumn]);
+
+  const updateColumnFilter = (key: string, updater: (prev: ColumnFilterState) => ColumnFilterState) => {
+    setPage(1);
+    setColumnFilters((prev) => {
+      const current = prev[key] ?? { text: '', selected: [] };
+      const next = updater(current);
+      if (!next.text.trim() && next.selected.length === 0) {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      }
+      return { ...prev, [key]: next };
+    });
+  };
+
+  const handleToggleFilter = (colKey: string, event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (openFilterKey === colKey) {
+      setOpenFilterKey(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const popoverWidth = 264;
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - popoverWidth - 12));
+    const top = Math.min(rect.bottom + 6, window.innerHeight - 320);
+    setPopoverPos({ top, left });
+    setOpenFilterKey(colKey);
+  };
 
   return (
     <div className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden flex flex-col">
@@ -51,19 +156,45 @@ export function DataTable<T>({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-surface-low/90 text-outline text-[11px] font-bold uppercase tracking-wider border-b border-border-hairline">
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  className={cn(
-                    'py-3.5 px-4 whitespace-nowrap',
-                    col.align === 'right' && 'text-right',
-                    col.align === 'center' && 'text-center',
-                    col.headerClassName
-                  )}
-                >
-                  {col.header}
-                </th>
-              ))}
+              {columns.map((col) => {
+                const filterState = columnFilters[col.key];
+                const isFiltered = Boolean(
+                  filterState && (filterState.text.trim().length > 0 || filterState.selected.length > 0)
+                );
+                return (
+                  <th
+                    key={col.key}
+                    className={cn(
+                      'py-3.5 px-4 whitespace-nowrap',
+                      col.align === 'right' && 'text-right',
+                      col.align === 'center' && 'text-center',
+                      col.headerClassName
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>{col.header}</span>
+                      {col.filterValue && (
+                        <button
+                          type="button"
+                          data-column-filter-trigger="true"
+                          onClick={(e) => handleToggleFilter(col.key, e)}
+                          title={`Lọc theo ${col.header}`}
+                          className={cn(
+                            'p-1 rounded-md transition-colors cursor-pointer',
+                            isFiltered
+                              ? 'bg-primary text-white shadow-xs'
+                              : openFilterKey === col.key
+                                ? 'bg-primary/15 text-primary'
+                                : 'text-outline/70 hover:text-primary hover:bg-surface-container'
+                          )}
+                        >
+                          <Filter className="w-3 h-3" />
+                        </button>
+                      )}
+                    </span>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-container/80 text-[13px] text-on-surface">
@@ -114,15 +245,37 @@ export function DataTable<T>({
               })
             )}
           </tbody>
+          {renderFooter && filteredData.length > 0 && (
+            <tfoot className="bg-surface-low/95 border-t-2 border-border-hairline text-xs">
+              {renderFooter(filteredData)}
+            </tfoot>
+          )}
         </table>
       </div>
 
-      {data.length > 0 && (
+      {(filteredData.length > 0 || activeFilterCount > 0) && (
         <div className="px-4 py-3 border-t border-surface-container flex flex-col sm:flex-row items-center justify-between gap-2 bg-surface-lowest">
-          <span className="text-xs text-outline">
-            Hiển thị <strong className="text-on-surface">{startIndex} - {endIndex}</strong> trên tổng số{' '}
-            <strong className="text-on-surface">{data.length.toLocaleString('vi-VN')}</strong> bản ghi
-          </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-outline">
+            <span>
+              Hiển thị <strong className="text-on-surface">{startIndex} - {endIndex}</strong> trên tổng số{' '}
+              <strong className="text-on-surface">{filteredData.length.toLocaleString('vi-VN')}</strong> bản ghi
+              {activeFilterCount > 0 && data.length !== filteredData.length && (
+                <span> (lọc từ {data.length.toLocaleString('vi-VN')})</span>
+              )}
+            </span>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setColumnFilters({});
+                  setPage(1);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold hover:bg-primary/20 cursor-pointer"
+              >
+                <X className="w-3 h-3" /> Xóa {activeFilterCount} bộ lọc cột
+              </button>
+            )}
+          </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-1">
               <button
@@ -146,6 +299,114 @@ export function DataTable<T>({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {openColumn && popoverPos && (
+        <div
+          ref={popoverRef}
+          style={{ top: popoverPos.top, left: popoverPos.left }}
+          className="fixed z-50 w-[264px] bg-surface-lowest rounded-xl border border-border-hairline shadow-2xl p-3 text-left normal-case tracking-normal"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-on-surface truncate">
+              Lọc: {openColumn.header}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOpenFilterKey(null)}
+              className="p-0.5 rounded text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="relative mb-2">
+            <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              autoFocus
+              value={columnFilters[openColumn.key]?.text ?? ''}
+              onChange={(e) =>
+                updateColumnFilter(openColumn.key, (prev) => ({
+                  ...prev,
+                  text: e.target.value,
+                }))
+              }
+              placeholder={openColumn.filterPlaceholder ?? 'Tìm trong cột...'}
+              className="w-full h-8 pl-8 pr-7 rounded-lg bg-surface-low border border-border-hairline text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            {(columnFilters[openColumn.key]?.text ?? '').length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateColumnFilter(openColumn.key, (prev) => ({
+                    ...prev,
+                    text: '',
+                  }))
+                }
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {openColumnUniqueValues.length > 0 && (
+            <div className="max-h-44 overflow-y-auto border border-border-hairline rounded-lg divide-y divide-border-hairline/50 mb-2 bg-surface-low/40">
+              {openColumnUniqueValues
+                .filter((val) => {
+                  const q = (columnFilters[openColumn.key]?.text ?? '').trim().toLowerCase();
+                  return !q || val.toLowerCase().includes(q);
+                })
+                .slice(0, 60)
+                .map((val) => {
+                  const checked = columnFilters[openColumn.key]?.selected.includes(val) ?? false;
+                  return (
+                    <label
+                      key={val}
+                      className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-on-surface hover:bg-surface-container/60 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          updateColumnFilter(openColumn.key, (prev) => ({
+                            ...prev,
+                            selected: prev.selected.includes(val)
+                              ? prev.selected.filter((item) => item !== val)
+                              : [...prev.selected, val],
+                          }))
+                        }
+                        className="rounded border-border-hairline text-primary focus:ring-primary/30"
+                      />
+                      <span className="truncate" title={val}>
+                        {val}
+                      </span>
+                    </label>
+                  );
+                })}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                updateColumnFilter(openColumn.key, () => ({ text: '', selected: [] }))
+              }
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-outline hover:text-on-surface hover:bg-surface-container cursor-pointer"
+            >
+              Xóa lọc
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpenFilterKey(null)}
+              className="px-3 py-1 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary-dark cursor-pointer"
+            >
+              Áp dụng
+            </button>
+          </div>
         </div>
       )}
     </div>

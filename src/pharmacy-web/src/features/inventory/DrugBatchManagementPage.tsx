@@ -9,6 +9,7 @@ import { KpiCard } from '../../components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
 import { formatMultiLevelStock, type DrugUnitConversionDto } from './useInventoryRules';
@@ -114,6 +115,8 @@ export function DrugBatchManagementPage() {
     {
       key: 'batch',
       header: 'Mã Lô',
+      filterValue: (item) => `${item.row.batchNumber} ${item.row.importReceiptCode ?? ''}`.trim(),
+      filterPlaceholder: 'Tìm mã lô, mã phiếu...',
       render: (item) => (
         <div>
           <span className="font-mono-data font-bold text-primary">{item.row.batchNumber}</span>
@@ -124,6 +127,9 @@ export function DrugBatchManagementPage() {
     {
       key: 'drug',
       header: 'Tên Biệt Dược & Hoạt Chất',
+      filterValue: (item) =>
+        `${item.row.drugName} (${item.row.activeIngredient}${item.row.groupName ? ` • ${item.row.groupName}` : ''})`,
+      filterPlaceholder: 'Tìm tên thuốc, hoạt chất...',
       render: (item) => (
         <div>
           <div className="font-semibold text-on-surface">{item.row.drugName}</div>
@@ -136,6 +142,8 @@ export function DrugBatchManagementPage() {
     {
       key: 'supplier',
       header: 'Nhà Cung Cấp',
+      filterValue: (item) => item.row.supplierName,
+      filterPlaceholder: 'Tìm nhà cung cấp...',
       render: (item) => <span className="text-xs text-on-surface-variant">{item.row.supplierName}</span>,
     },
     {
@@ -166,6 +174,8 @@ export function DrugBatchManagementPage() {
     {
       key: 'exp',
       header: 'Hạn Sử Dụng (EXP)',
+      filterValue: (item) => formatDate(item.row.expiryDate),
+      filterPlaceholder: 'Tìm ngày hết hạn (dd/MM/yyyy)...',
       render: (item) => {
         let label = translateBatchStatus(item.row.status);
         let tone: BadgeTone = 'safe';
@@ -276,11 +286,10 @@ export function DrugBatchManagementPage() {
           />
         </div>
         <div className="md:col-span-2">
-          <input
-            type="date"
+          <DateInputVi
             value={referenceDate}
-            onChange={(e) => setReferenceDate(e.target.value)}
-            className="w-full h-9 px-2.5 bg-surface-lowest border border-input-border rounded-md text-xs font-mono-data"
+            onChange={setReferenceDate}
+            className="w-full"
           />
         </div>
         <select

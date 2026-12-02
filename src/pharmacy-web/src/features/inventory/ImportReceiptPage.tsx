@@ -10,6 +10,7 @@ import {
   Plus,
   Printer,
   Save,
+  Search,
   Trash2,
   X,
   XCircle,
@@ -26,8 +27,11 @@ import {
   type DocumentStatus,
 } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
+import { NumberInput } from '../../components/ui/NumberInput';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { cn } from '../../lib/cn';
 import { type DrugUnitConversionDto } from './useInventoryRules';
 
@@ -110,9 +114,12 @@ export function ImportReceiptPage() {
   const qc = useQueryClient();
   const location = useLocation();
 
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [filterFrom, setFilterFrom] = useState(toIsoDateInput(addDays(new Date(), -90)));
   const [filterTo, setFilterTo] = useState(toIsoDateInput(new Date()));
   const [filterStatus, setFilterStatus] = useState<string>('');
+  const [filterSupplierId, setFilterSupplierId] = useState<string>('');
+  const [filterKeyword, setFilterKeyword] = useState<string>('');
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [currentStatus, setCurrentStatus] = useState<DocumentStatus>('Draft');
@@ -168,6 +175,19 @@ export function ImportReceiptPage() {
 
   const drugMap = useMemo(() => new Map(drugs.map((d) => [d.drugId, d])), [drugs]);
   const supplierMap = useMemo(() => new Map(suppliers.map((s) => [s.id, s.supplierName])), [suppliers]);
+
+  const filteredReceipts = useMemo(() => {
+    const q = filterKeyword.trim().toLowerCase();
+    return receipts.filter((r) => {
+      if (filterSupplierId && r.supplierId !== Number(filterSupplierId)) return false;
+      if (!q) return true;
+      const supName = (supplierMap.get(r.supplierId) || '').toLowerCase();
+      return (
+        r.importReceiptCode.toLowerCase().includes(q) ||
+        supName.includes(q)
+      );
+    });
+  }, [receipts, filterSupplierId, filterKeyword, supplierMap]);
 
   const isEditable = currentStatus === 'Draft';
   const subtotal = useMemo(
@@ -245,6 +265,7 @@ export function ImportReceiptPage() {
       }))
     );
     setError(null);
+    setDetailModalOpen(true);
     window.history.replaceState({}, document.title);
   }, [location.state]);
 
@@ -273,6 +294,7 @@ export function ImportReceiptPage() {
       }))
     );
     setError(null);
+    setDetailModalOpen(true);
   };
 
   const handleCopyReceipt = () => {
@@ -562,25 +584,41 @@ export function ImportReceiptPage() {
     {
       key: 'code',
       header: 'Mã Phiếu',
-      render: (r) => <span className="font-mono-data font-bold text-primary">{r.importReceiptCode}</span>,
+      filterValue: (r) => r.importReceiptCode,
+      filterPlaceholder: 'Tìm mã phiếu...',
+      render: (r) => (
+        <span className="font-mono-data font-bold text-primary whitespace-nowrap">
+          {r.importReceiptCode}
+        </span>
+      ),
     },
     {
       key: 'supplier',
       header: 'Nhà cung cấp',
-      render: (r) => <span className="text-xs font-medium">{supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`}</span>,
+      filterValue: (r) => supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`,
+      filterPlaceholder: 'Tìm nhà cung cấp...',
+      render: (r) => (
+        <span className="text-xs font-medium">
+          {supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`}
+        </span>
+      ),
     },
     {
       key: 'date',
       header: 'Ngày lập',
-      render: (r) => <span className="font-mono-data text-xs">{formatDate(r.documentDate)}</span>,
+      filterValue: (r) => formatDate(r.documentDate),
+      filterPlaceholder: 'Tìm ngày (dd/MM/yyyy)...',
+      render: (r) => (
+        <span className="font-mono-data text-xs whitespace-nowrap">{formatDate(r.documentDate)}</span>
+      ),
     },
     {
       key: 'total',
-      header: 'Tổng tiền',
+      header: 'Tổng tiền (VNĐ)',
       align: 'right',
       render: (r) => (
-        <span className="font-mono-data font-bold">
-          {formatVnd(
+        <span className="font-mono-data font-bold whitespace-nowrap">
+          {formatNumber(
             r.totalImportAmount ?? r.items.reduce((sum, i) => sum + i.quantity * i.unitImportPrice, 0)
           )}
         </span>
@@ -589,6 +627,8 @@ export function ImportReceiptPage() {
     {
       key: 'status',
       header: 'Trạng thái',
+      filterValue: (r) => translateDocumentStatus(r.status),
+      filterPlaceholder: 'Tìm trạng thái...',
       render: (r) => (
         <StatusBadge
           label={translateDocumentStatus(r.status)}
@@ -602,11 +642,14 @@ export function ImportReceiptPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Nhập kho [Master-Detail #1]</h2>
+          <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Nhập kho</h2>
         </div>
         <button
           type="button"
-          onClick={startNew}
+          onClick={() => {
+            startNew();
+            setDetailModalOpen(true);
+          }}
           className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Tạo phiếu nhập mới
@@ -615,19 +658,31 @@ export function ImportReceiptPage() {
 
       {/* Filter */}
       <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
-        <input
-          type="date"
-          value={filterFrom}
-          onChange={(e) => setFilterFrom(e.target.value)}
-          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs font-mono-data"
-        />
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={filterKeyword}
+            onChange={(e) => setFilterKeyword(e.target.value)}
+            placeholder="Tìm mã phiếu, tên NCC..."
+            className="h-9 pl-8 pr-3 w-52 rounded-md border border-input-border bg-surface-lowest text-xs"
+          />
+        </div>
+        <DateInputVi value={filterFrom} onChange={setFilterFrom} className="w-36" />
         <span className="text-xs text-outline">đến</span>
-        <input
-          type="date"
-          value={filterTo}
-          onChange={(e) => setFilterTo(e.target.value)}
-          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs font-mono-data"
-        />
+        <DateInputVi value={filterTo} onChange={setFilterTo} className="w-36" />
+        <select
+          value={filterSupplierId}
+          onChange={(e) => setFilterSupplierId(e.target.value)}
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[200px]"
+        >
+          <option value="">Tất cả nhà cung cấp</option>
+          {suppliers.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.supplierName}
+            </option>
+          ))}
+        </select>
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
@@ -638,24 +693,49 @@ export function ImportReceiptPage() {
           <option value="Completed">Hoàn tất</option>
           <option value="Cancelled">Đã hủy</option>
         </select>
+        <span className="text-[11px] text-outline ml-auto">
+          Nhấp vào một phiếu để xem chi tiết
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Master List */}
-        <div className="lg:col-span-5">
-          <DataTable
-            columns={columns}
-            data={receipts}
-            rowKey={(r) => r.id}
-            loading={isLoading}
-            onRowClick={selectReceipt}
-            rowClassName={(r) => (selectedId === r.id ? 'bg-secondary-fixed/25' : '')}
-            pageSize={10}
-          />
-        </div>
+      <DataTable
+        columns={columns}
+        data={filteredReceipts}
+        rowKey={(r) => r.id}
+        loading={isLoading}
+        onRowClick={selectReceipt}
+        rowClassName={(r) => (selectedId === r.id && detailModalOpen ? 'bg-secondary-fixed/25' : '')}
+        pageSize={12}
+        renderFooter={(rows) => {
+          const completed = rows.filter((r) => r.status === 'Completed');
+          const total = completed.reduce(
+            (sum, r) =>
+              sum +
+              (r.totalImportAmount ??
+                r.items.reduce((s, i) => s + i.quantity * i.unitImportPrice, 0)),
+            0
+          );
+          return (
+            <tr>
+              <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">
+                Tổng tiền (Trạng thái Hoàn tất: {completed.length} phiếu)
+              </td>
+              <td className="py-3 px-4 text-right font-mono-data font-bold text-primary whitespace-nowrap">
+                {formatNumber(total)}
+              </td>
+              <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
+            </tr>
+          );
+        }}
+      />
 
-        {/* Detail Editor */}
-        <div className="lg:col-span-7 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-4">
+      <Modal
+        open={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        title={selectedId ? `Chi tiết Phiếu nhập ${receiptCode}` : 'Soạn Phiếu nhập kho mới'}
+        maxWidthClass="max-w-5xl"
+      >
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container pb-3">
             <div className="flex items-center gap-2">
               <h3 className="font-headline text-sm font-bold text-on-surface">
@@ -758,12 +838,10 @@ export function ImportReceiptPage() {
             </div>
             <div>
               <label className="block text-[11px] font-semibold mb-1">Ngày nhập *</label>
-              <input
-                type="date"
-                disabled={!isEditable}
+              <DateInputVi
                 value={documentDate}
-                onChange={(e) => setDocumentDate(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                onChange={setDocumentDate}
+                disabled={!isEditable}
               />
             </div>
             <div>
@@ -809,19 +887,18 @@ export function ImportReceiptPage() {
                   placeholder="Số lô (VD: LO-2026)"
                   className="sm:col-span-3 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                 />
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
+                  fallbackValue={1}
                   value={lineQty}
-                  onChange={(e) => setLineQty(Number(e.target.value))}
+                  onValueChange={setLineQty}
                   placeholder="SL"
                   className="sm:col-span-2 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                 />
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
                   value={linePrice}
-                  onChange={(e) => setLinePrice(Number(e.target.value))}
+                  onValueChange={setLinePrice}
                   placeholder="Giá nhập"
                   className="sm:col-span-2 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                 />
@@ -857,20 +934,18 @@ export function ImportReceiptPage() {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <div className="sm:col-span-4 flex items-center gap-1.5 text-xs">
                   <span className="text-outline shrink-0">NSX:</span>
-                  <input
-                    type="date"
+                  <DateInputVi
                     value={lineMfgDate}
-                    onChange={(e) => setLineMfgDate(e.target.value)}
-                    className="flex-1 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
+                    onChange={setLineMfgDate}
+                    className="flex-1 h-8 px-2 rounded"
                   />
                 </div>
                 <div className="sm:col-span-5 flex items-center gap-1.5 text-xs">
                   <span className="text-outline shrink-0">HSD:</span>
-                  <input
-                    type="date"
+                  <DateInputVi
                     value={lineExpDate}
-                    onChange={(e) => setLineExpDate(e.target.value)}
-                    className="flex-1 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
+                    onChange={setLineExpDate}
+                    className="flex-1 h-8 px-2 rounded"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -920,13 +995,13 @@ export function ImportReceiptPage() {
                     return (
                       <tr key={`${l.drugId}-${l.batchNumber}-${idx}`}>
                         <td className="py-2 px-3 font-medium">{drug ? drug.drugName : `Thuốc #${l.drugId}`}</td>
-                        <td className="py-2 px-3 font-mono-data font-bold text-primary">{l.batchNumber}</td>
-                        <td className="py-2 px-3 font-mono-data text-[11px]">
+                        <td className="py-2 px-3 font-mono-data font-bold text-primary whitespace-nowrap">{l.batchNumber}</td>
+                        <td className="py-2 px-3 font-mono-data text-[11px] whitespace-nowrap">
                           {formatDate(l.manufactureDate)} → {formatDate(l.expiryDate)}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono-data font-bold">{formatNumber(l.quantity)}</td>
-                        <td className="py-2 px-3 text-right font-mono-data">{formatVnd(l.unitImportPrice)}</td>
-                        <td className="py-2 px-3 text-right font-mono-data font-bold">
+                        <td className="py-2 px-3 text-right font-mono-data font-bold whitespace-nowrap">{formatNumber(l.quantity)}</td>
+                        <td className="py-2 px-3 text-right font-mono-data whitespace-nowrap">{formatVnd(l.unitImportPrice)}</td>
+                        <td className="py-2 px-3 text-right font-mono-data font-bold whitespace-nowrap">
                           {formatVnd(l.quantity * l.unitImportPrice)}
                         </td>
                         {isEditable && (
@@ -964,36 +1039,33 @@ export function ImportReceiptPage() {
             <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold mb-1">Chiết khấu (VNĐ)</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   disabled={!isEditable}
                   value={discountAmount}
-                  onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value) || 0))}
+                  onValueChange={(val) => setDiscountAmount(Math.max(0, val))}
                   className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1">VAT (%)</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   max={100}
                   step="0.5"
                   disabled={!isEditable}
                   value={vatPercent}
-                  onChange={(e) => setVatPercent(Math.max(0, Number(e.target.value) || 0))}
+                  onValueChange={(val) => setVatPercent(Math.max(0, val))}
                   className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1">Tiền trả ngay NCC (VNĐ)</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   disabled={!isEditable}
                   value={paidAmount}
-                  onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
+                  onValueChange={(val) => setPaidAmount(Math.max(0, val))}
                   className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
                 />
               </div>
@@ -1060,9 +1132,16 @@ export function ImportReceiptPage() {
                 )}
               </>
             )}
+            <button
+              type="button"
+              onClick={() => setDetailModalOpen(false)}
+              className="ml-auto h-9 px-4 rounded-md border border-input-border text-xs font-semibold hover:bg-surface-low cursor-pointer"
+            >
+              Đóng
+            </button>
           </div>
         </div>
-      </div>
+      </Modal>
     </div>
   );
 }

@@ -30,6 +30,7 @@ import { KpiCard } from '../../components/ui/KpiCard';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useAuth } from '../../context/AuthContext';
 import { useAlertStream } from '../../context/AlertStreamContext';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
@@ -320,17 +321,15 @@ export function InvoiceManagementPage() {
       {/* Filter Bar & Table */}
       <div className="rounded-2xl bg-surface-lowest border border-border-hairline p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
+          <DateInputVi
             value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
+            onChange={(v) => setFromDate(v)}
             className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
           />
           <span className="text-xs text-outline">đến</span>
-          <input
-            type="date"
+          <DateInputVi
             value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
+            onChange={(v) => setToDate(v)}
             className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
           />
           <select

@@ -9,6 +9,7 @@ import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useAuth } from '../../context/AuthContext';
 
 interface UserDto {
@@ -465,10 +466,9 @@ export function UserManagementPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1">Ngày cấp</label>
-                <input
-                  type="date"
+                <DateInputVi
                   value={degreeIssuedDate}
-                  onChange={(e) => setDegreeIssuedDate(e.target.value)}
+                  onChange={(v) => setDegreeIssuedDate(v)}
                   className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
                 />
               </div>
