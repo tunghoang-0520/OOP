@@ -41,12 +41,24 @@ SELECT
     0
 FROM dbo.Drug d
 WHERE d.Unit = N'Hộp'
-  AND d.DosageForm LIKE N'Viên%'
+  AND (
+      d.DosageForm LIKE N'Viên%'
+      OR d.DrugName LIKE N'%[0-9]X[0-9]%'
+      OR d.DrugName LIKE N'%VIÊN%'
+  )
   AND d.DrugName NOT LIKE N'%ML%'
   AND d.DrugName NOT LIKE N'%10G%'
   AND d.DrugName NOT LIKE N'%15G%'
   AND d.DrugName NOT LIKE N'%20G%'
   AND d.DrugName NOT LIKE N'%30G%'
+  AND d.DrugName NOT LIKE N'%CREAM%'
+  AND d.DrugName NOT LIKE N'%GEL%'
+  AND d.DrugName NOT LIKE N'%DUNG DỊCH%'
+  AND d.DrugName NOT LIKE N'%SIRÔ%'
+  AND d.DrugName NOT LIKE N'%SIRO%'
+  AND d.DrugName NOT LIKE N'%NHỎ MẮT%'
+  AND d.DrugName NOT LIKE N'%XỊT%'
+  AND d.DrugName NOT LIKE N'%DÁN%'
   AND NOT EXISTS (
       SELECT 1 FROM dbo.DrugUnitConversion duc WHERE duc.DrugId = d.DrugId
   );
