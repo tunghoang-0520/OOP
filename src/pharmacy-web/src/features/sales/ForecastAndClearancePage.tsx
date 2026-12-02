@@ -9,6 +9,7 @@ import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { cn } from '../../lib/cn';
 
 interface SmartForecastSummaryDto {
@@ -147,9 +148,9 @@ export function ForecastAndClearancePage() {
         <div className="space-y-4">
           <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
             <span>Kỳ tiêu thụ:</span>
-            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+            <DateInputVi value={fromDate} onChange={(v) => setFromDate(v)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
             <span>→</span>
-            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+            <DateInputVi value={toDate} onChange={(v) => setToDate(v)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
             <span>Số ngày phủ hàng:</span>
             <input type="number" min={7} max={90} value={coverDays} onChange={(e) => setCoverDays(Number(e.target.value))} className="w-20 h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
           </div>
@@ -191,7 +192,7 @@ export function ForecastAndClearancePage() {
         <div className="space-y-4">
           <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
             <span>Mốc kiểm tra:</span>
-            <input type="date" value={refDate} onChange={(e) => setRefDate(e.target.value)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+            <DateInputVi value={refDate} onChange={(v) => setRefDate(v)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
             <span>Ngưỡng cận date (ngày):</span>
             <input type="number" min={1} max={180} value={warnDays} onChange={(e) => setWarnDays(Number(e.target.value))} className="w-20 h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
           </div>
