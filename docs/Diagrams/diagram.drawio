@@ -1,6 +1,6 @@
-<mxfile host="Electron">
+<mxfile host="Electron" pages="3">
   <diagram name="BFD" id="eUHTtKobK7FzxBBPVUwf">
-    <mxGraphModel dx="1502" dy="911" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="1807" dy="1096" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -48,6 +48,9 @@
         <mxCell id="1PGugGIyM7LE2bsGtxgS-2" edge="1" parent="1" source="s1Rh2wbMlPkcArKRbEdb-9" style="edgeStyle=orthogonalEdgeStyle;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=17;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;endArrow=none;endFill=0;" target="1PGugGIyM7LE2bsGtxgS-1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="S3EyWDYgNFiyFTc54uiB-7" edge="1" parent="1" source="s1Rh2wbMlPkcArKRbEdb-9" style="edgeStyle=orthogonalEdgeStyle;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;endArrow=none;endFill=0;" target="S3EyWDYgNFiyFTc54uiB-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
         <mxCell id="s1Rh2wbMlPkcArKRbEdb-9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=17;" value="Quản lý bán thuốc" vertex="1">
           <mxGeometry height="60" width="120" x="1260" y="1040" as="geometry" />
         </mxCell>
@@ -92,6 +95,12 @@
               <mxPoint x="711" y="1310" />
             </Array>
           </mxGeometry>
+        </mxCell>
+        <mxCell id="S3EyWDYgNFiyFTc54uiB-2" edge="1" parent="1" source="opALz9FBhKsaFgVRIlJl-4" style="edgeStyle=orthogonalEdgeStyle;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;endArrow=none;endFill=0;" target="S3EyWDYgNFiyFTc54uiB-1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="S3EyWDYgNFiyFTc54uiB-4" edge="1" parent="1" source="opALz9FBhKsaFgVRIlJl-4" style="edgeStyle=orthogonalEdgeStyle;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;endArrow=none;endFill=0;" target="S3EyWDYgNFiyFTc54uiB-3">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="opALz9FBhKsaFgVRIlJl-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=17;" value="Quản trị hệ thống" vertex="1">
           <mxGeometry height="60" width="120" x="651" y="1040" as="geometry" />
@@ -179,6 +188,15 @@
         </mxCell>
         <mxCell id="1PGugGIyM7LE2bsGtxgS-5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=17;" value="Báo cáo tồn kho và cận date" vertex="1">
           <mxGeometry height="60" width="120" x="1375" y="1200" as="geometry" />
+        </mxCell>
+        <mxCell id="S3EyWDYgNFiyFTc54uiB-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=17;" value="Quản lý cấu hình" vertex="1">
+          <mxGeometry height="60" width="120" x="566" y="1370" as="geometry" />
+        </mxCell>
+        <mxCell id="S3EyWDYgNFiyFTc54uiB-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=17;" value="Sao lưu, phục hồi dữ liệu" vertex="1">
+          <mxGeometry height="60" width="120" x="566" y="1460" as="geometry" />
+        </mxCell>
+        <mxCell id="S3EyWDYgNFiyFTc54uiB-6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=17;" value="Quản lý ca" vertex="1">
+          <mxGeometry height="60" width="120" x="1170" y="1370" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
