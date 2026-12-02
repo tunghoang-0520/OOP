@@ -17,6 +17,9 @@ import { InventoryReportsPage } from './features/inventory/InventoryReportsPage'
 import { UserManagementPage } from './features/sales/UserManagementPage';
 import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
 import { PromotionCatalogPage } from './features/sales/PromotionCatalogPage';
+import { PrescriptionTemplatePage } from './features/sales/PrescriptionTemplatePage';
+import { PriceBookPage } from './features/sales/PriceBookPage';
+import { CustomerDebtPaymentPage } from './features/sales/CustomerDebtPaymentPage';
 import { PosCheckoutPage } from './features/sales/PosCheckoutPage';
 import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
 import { ShiftManagementPage } from './features/sales/ShiftManagementPage';
@@ -105,6 +108,16 @@ export function App() {
                 />
                 <Route path="customers" element={<CustomerCatalogPage />} />
                 <Route path="promotions" element={<PromotionCatalogPage />} />
+                <Route path="prescription-templates" element={<PrescriptionTemplatePage />} />
+                <Route path="price-books" element={<PriceBookPage />} />
+                <Route
+                  path="customer-debt-payments"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <CustomerDebtPaymentPage />
+                    </RoleRouteGuard>
+                  }
+                />
 
                 {/* 3. Kho thuốc (TV1) */}
                 <Route

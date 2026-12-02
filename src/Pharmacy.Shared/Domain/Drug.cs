@@ -19,6 +19,15 @@ public sealed class Drug : BaseEntity
     public string StorageCondition { get; private set; }
     public bool IsReturnable { get; private set; }
     public bool IsActive { get; private set; }
+    public string? NationalDrugCode { get; private set; }
+    public string? RegistrationNumber { get; private set; }
+    public string? DosageForm { get; private set; }
+    public string? Concentration { get; private set; }
+    public string? Manufacturer { get; private set; }
+    public string? CountryOfOrigin { get; private set; }
+    public bool IsPrescriptionDrug { get; private set; }
+    public string? ShortName { get; private set; }
+    public string? StorageLocation { get; private set; }
 
     public Drug(
         string drugCode,
@@ -35,7 +44,16 @@ public sealed class Drug : BaseEntity
         string? storageCondition = null,
         bool isReturnable = true,
         string? barcode = null,
-        int? maximumStockLevel = null)
+        int? maximumStockLevel = null,
+        string? nationalDrugCode = null,
+        string? registrationNumber = null,
+        string? dosageForm = null,
+        string? concentration = null,
+        string? manufacturer = null,
+        string? countryOfOrigin = null,
+        bool isPrescriptionDrug = false,
+        string? shortName = null,
+        string? storageLocation = null)
         : base(id, createdAt, updatedAt)
     {
         DrugCode = RequireText(drugCode, "Mã thuốc");
@@ -50,6 +68,15 @@ public sealed class Drug : BaseEntity
         StorageCondition = string.IsNullOrWhiteSpace(storageCondition) ? "Thường" : storageCondition.Trim();
         IsReturnable = isReturnable;
         IsActive = isActive;
+        NationalDrugCode = NormalizeOptionalText(nationalDrugCode, 50, "Mã thuốc quốc gia");
+        RegistrationNumber = NormalizeOptionalText(registrationNumber, 50, "Số đăng ký");
+        DosageForm = NormalizeOptionalText(dosageForm, 100, "Dạng bào chế");
+        Concentration = NormalizeOptionalText(concentration, 100, "Hàm lượng");
+        Manufacturer = NormalizeOptionalText(manufacturer, 150, "Nhà sản xuất");
+        CountryOfOrigin = NormalizeOptionalText(countryOfOrigin, 80, "Nước sản xuất");
+        IsPrescriptionDrug = isPrescriptionDrug;
+        ShortName = NormalizeOptionalText(shortName, 50, "Tên viết tắt");
+        StorageLocation = NormalizeOptionalText(storageLocation, 100, "Vị trí lưu kho");
     }
 
     public void UpdateDetails(
@@ -60,7 +87,16 @@ public sealed class Drug : BaseEntity
         DateTime? now = null,
         string? storageCondition = null,
         bool? isReturnable = null,
-        string? barcode = null)
+        string? barcode = null,
+        string? nationalDrugCode = null,
+        string? registrationNumber = null,
+        string? dosageForm = null,
+        string? concentration = null,
+        string? manufacturer = null,
+        string? countryOfOrigin = null,
+        bool? isPrescriptionDrug = null,
+        string? shortName = null,
+        string? storageLocation = null)
     {
         DrugName = RequireText(drugName, "Tên thuốc");
         DrugGroupId = ValidateGroupId(drugGroupId);
@@ -77,6 +113,42 @@ public sealed class Drug : BaseEntity
         if (isReturnable.HasValue)
         {
             IsReturnable = isReturnable.Value;
+        }
+        if (nationalDrugCode is not null)
+        {
+            NationalDrugCode = NormalizeOptionalText(nationalDrugCode, 50, "Mã thuốc quốc gia");
+        }
+        if (registrationNumber is not null)
+        {
+            RegistrationNumber = NormalizeOptionalText(registrationNumber, 50, "Số đăng ký");
+        }
+        if (dosageForm is not null)
+        {
+            DosageForm = NormalizeOptionalText(dosageForm, 100, "Dạng bào chế");
+        }
+        if (concentration is not null)
+        {
+            Concentration = NormalizeOptionalText(concentration, 100, "Hàm lượng");
+        }
+        if (manufacturer is not null)
+        {
+            Manufacturer = NormalizeOptionalText(manufacturer, 150, "Nhà sản xuất");
+        }
+        if (countryOfOrigin is not null)
+        {
+            CountryOfOrigin = NormalizeOptionalText(countryOfOrigin, 80, "Nước sản xuất");
+        }
+        if (isPrescriptionDrug.HasValue)
+        {
+            IsPrescriptionDrug = isPrescriptionDrug.Value;
+        }
+        if (shortName is not null)
+        {
+            ShortName = NormalizeOptionalText(shortName, 50, "Tên viết tắt");
+        }
+        if (storageLocation is not null)
+        {
+            StorageLocation = NormalizeOptionalText(storageLocation, 100, "Vị trí lưu kho");
         }
         MarkUpdated(now);
     }
@@ -140,17 +212,20 @@ public sealed class Drug : BaseEntity
         MarkUpdated(now);
     }
 
-    private static string? NormalizeBarcode(string? barcode)
+    private static string? NormalizeBarcode(string? barcode) =>
+        NormalizeOptionalText(barcode, 50, "Mã vạch (Barcode)");
+
+    private static string? NormalizeOptionalText(string? value, int maxLength, string fieldName)
     {
-        if (string.IsNullOrWhiteSpace(barcode))
+        if (string.IsNullOrWhiteSpace(value))
         {
             return null;
         }
 
-        string trimmed = barcode.Trim();
-        if (trimmed.Length > 50)
+        string trimmed = value.Trim();
+        if (trimmed.Length > maxLength)
         {
-            throw new ValidationDomainException("Mã vạch (Barcode) không được vượt quá 50 ký tự.");
+            throw new ValidationDomainException($"{fieldName} không được vượt quá {maxLength} ký tự.");
         }
 
         return trimmed;

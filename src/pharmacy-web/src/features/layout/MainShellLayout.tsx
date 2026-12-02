@@ -59,6 +59,7 @@ const NAV_ITEMS: NavSpec[] = [
   { to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { to: '/returns', label: 'Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { to: '/customer-debt-payments', label: 'Thu nợ Khách hàng', group: 'SAL', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
@@ -72,6 +73,8 @@ const NAV_ITEMS: NavSpec[] = [
   { to: '/suppliers', label: 'Nhà cung cấp', group: 'CAT', icon: <Truck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { to: '/customers', label: 'Khách hàng', group: 'CAT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
   { to: '/promotions', label: 'Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
+  { to: '/prescription-templates', label: 'Đơn thuốc mẫu', group: 'CAT', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
+  { to: '/price-books', label: 'Bảng giá bán', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
   // 5. Báo cáo thống kê (BFD)
   { to: '/reports/revenue', label: 'BC Doanh thu & Lợi nhuận', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },

@@ -42,8 +42,21 @@ public sealed class FaultInjectingCustomerRepository : ICustomerRepository
         string? keyword = null,
         CustomerTier? memberTier = null,
         bool? isActive = null,
-        IUnitOfWork? uow = null)
-        => _inner.Search(keyword, memberTier, isActive, uow);
+        IUnitOfWork? uow = null,
+        int? customerGroupId = null)
+        => _inner.Search(keyword, memberTier, isActive, uow, customerGroupId);
+
+    public IReadOnlyList<CustomerGroup> GetAllGroups(bool? isActive = null, IUnitOfWork? uow = null)
+        => _inner.GetAllGroups(isActive, uow);
+
+    public CustomerGroup? GetGroupById(int customerGroupId, IUnitOfWork? uow = null)
+        => _inner.GetGroupById(customerGroupId, uow);
+
+    public int AddGroup(CustomerGroup group, IUnitOfWork? uow = null)
+        => _inner.AddGroup(group, uow);
+
+    public void UpdateGroup(CustomerGroup group, IUnitOfWork? uow = null)
+        => _inner.UpdateGroup(group, uow);
 
     public int Insert(Customer customer, IUnitOfWork? uow = null)
         => _inner.Insert(customer, uow);

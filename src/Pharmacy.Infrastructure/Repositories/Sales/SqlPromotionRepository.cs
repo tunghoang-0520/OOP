@@ -4,6 +4,8 @@ using Pharmacy.Infrastructure.Data;
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Shared.Contracts;
+using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
 
 namespace Pharmacy.Infrastructure.Repositories.Sales;
 
@@ -13,6 +15,13 @@ namespace Pharmacy.Infrastructure.Repositories.Sales;
 public sealed class SqlPromotionRepository : IPromotionRepository
 {
     private readonly SqlConnectionFactory _connectionFactory;
+
+    private const string SelectColumns = """
+        PromotionId, PromotionCode, ProgramName, DiscountType, DiscountValue,
+        MaxDiscountAmount, MinOrderAmount, StartDate, EndDate, IsActive, Description,
+        ApplicableScope, TargetCategoryId, TargetDrugId, MinMemberTier, UsageLimit, UsedCount,
+        CreatedAt, UpdatedAt
+        """;
 
     public SqlPromotionRepository(SqlConnectionFactory connectionFactory)
     {
@@ -24,9 +33,8 @@ public sealed class SqlPromotionRepository : IPromotionRepository
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
-            const string sql = """
-                SELECT PromotionId, PromotionCode, ProgramName, DiscountType, DiscountValue,
-                       MaxDiscountAmount, MinOrderAmount, StartDate, EndDate, IsActive, Description, CreatedAt, UpdatedAt
+            const string sql = $"""
+                SELECT {SelectColumns}
                 FROM dbo.Promotion
                 WHERE PromotionId = @PromotionId;
                 """;
@@ -43,9 +51,8 @@ public sealed class SqlPromotionRepository : IPromotionRepository
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
-            const string sql = """
-                SELECT PromotionId, PromotionCode, ProgramName, DiscountType, DiscountValue,
-                       MaxDiscountAmount, MinOrderAmount, StartDate, EndDate, IsActive, Description, CreatedAt, UpdatedAt
+            const string sql = $"""
+                SELECT {SelectColumns}
                 FROM dbo.Promotion
                 WHERE PromotionCode = @PromotionCode;
                 """;
@@ -67,9 +74,8 @@ public sealed class SqlPromotionRepository : IPromotionRepository
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
-            const string sql = """
-                SELECT PromotionId, PromotionCode, ProgramName, DiscountType, DiscountValue,
-                       MaxDiscountAmount, MinOrderAmount, StartDate, EndDate, IsActive, Description, CreatedAt, UpdatedAt
+            const string sql = $"""
+                SELECT {SelectColumns}
                 FROM dbo.Promotion
                 WHERE (@DiscountType IS NULL OR DiscountType = @DiscountType)
                   AND (@IsActive IS NULL OR IsActive = @IsActive)
@@ -111,10 +117,14 @@ public sealed class SqlPromotionRepository : IPromotionRepository
             const string sql = """
                 INSERT INTO dbo.Promotion
                     (PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount,
-                     MinOrderAmount, StartDate, EndDate, IsActive, Description, CreatedAt, UpdatedAt)
+                     MinOrderAmount, StartDate, EndDate, IsActive, Description,
+                     ApplicableScope, TargetCategoryId, TargetDrugId, MinMemberTier, UsageLimit, UsedCount,
+                     CreatedAt, UpdatedAt)
                 VALUES
                     (@PromotionCode, @ProgramName, @DiscountType, @DiscountValue, @MaxDiscountAmount,
-                     @MinOrderAmount, @StartDate, @EndDate, @IsActive, @Description, @CreatedAt, @UpdatedAt);
+                     @MinOrderAmount, @StartDate, @EndDate, @IsActive, @Description,
+                     @ApplicableScope, @TargetCategoryId, @TargetDrugId, @MinMemberTier, @UsageLimit, @UsedCount,
+                     @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
@@ -129,6 +139,12 @@ public sealed class SqlPromotionRepository : IPromotionRepository
             SqlRepositoryHelper.AddParam(cmd, "@EndDate", SqlDbType.Date, promotion.EndDate.Date);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, promotion.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, promotion.Description);
+            SqlRepositoryHelper.AddParam(cmd, "@ApplicableScope", SqlDbType.TinyInt, (byte)promotion.ApplicableScope);
+            SqlRepositoryHelper.AddParam(cmd, "@TargetCategoryId", SqlDbType.Int, promotion.TargetCategoryId);
+            SqlRepositoryHelper.AddParam(cmd, "@TargetDrugId", SqlDbType.Int, promotion.TargetDrugId);
+            SqlRepositoryHelper.AddParam(cmd, "@MinMemberTier", SqlDbType.TinyInt, promotion.MinMemberTier.HasValue ? (byte)promotion.MinMemberTier.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@UsageLimit", SqlDbType.Int, promotion.UsageLimit);
+            SqlRepositoryHelper.AddParam(cmd, "@UsedCount", SqlDbType.Int, promotion.UsedCount);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, promotion.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, promotion.UpdatedAt);
 
@@ -155,6 +171,12 @@ public sealed class SqlPromotionRepository : IPromotionRepository
                     EndDate           = @EndDate,
                     IsActive          = @IsActive,
                     Description       = @Description,
+                    ApplicableScope   = @ApplicableScope,
+                    TargetCategoryId  = @TargetCategoryId,
+                    TargetDrugId      = @TargetDrugId,
+                    MinMemberTier     = @MinMemberTier,
+                    UsageLimit        = @UsageLimit,
+                    UsedCount         = @UsedCount,
                     UpdatedAt         = @UpdatedAt
                 WHERE PromotionId = @PromotionId;
                 """;
@@ -170,7 +192,56 @@ public sealed class SqlPromotionRepository : IPromotionRepository
             SqlRepositoryHelper.AddParam(cmd, "@EndDate", SqlDbType.Date, promotion.EndDate.Date);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, promotion.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, promotion.Description);
+            SqlRepositoryHelper.AddParam(cmd, "@ApplicableScope", SqlDbType.TinyInt, (byte)promotion.ApplicableScope);
+            SqlRepositoryHelper.AddParam(cmd, "@TargetCategoryId", SqlDbType.Int, promotion.TargetCategoryId);
+            SqlRepositoryHelper.AddParam(cmd, "@TargetDrugId", SqlDbType.Int, promotion.TargetDrugId);
+            SqlRepositoryHelper.AddParam(cmd, "@MinMemberTier", SqlDbType.TinyInt, promotion.MinMemberTier.HasValue ? (byte)promotion.MinMemberTier.Value : null);
+            SqlRepositoryHelper.AddParam(cmd, "@UsageLimit", SqlDbType.Int, promotion.UsageLimit);
+            SqlRepositoryHelper.AddParam(cmd, "@UsedCount", SqlDbType.Int, promotion.UsedCount);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, promotion.UpdatedAt ?? DateTime.Now);
+
+            cmd.ExecuteNonQuery();
+        });
+    }
+
+    public void IncrementUsage(int promotionId, DateTime updatedAt, IUnitOfWork? uow = null)
+    {
+        SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
+        {
+            const string sql = """
+                UPDATE dbo.Promotion
+                SET UsedCount = UsedCount + 1,
+                    UpdatedAt = @UpdatedAt
+                WHERE PromotionId = @PromotionId
+                  AND (UsageLimit IS NULL OR UsedCount < UsageLimit);
+                """;
+
+            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
+            SqlRepositoryHelper.AddParam(cmd, "@PromotionId", SqlDbType.Int, promotionId);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, updatedAt);
+
+            int rowsAffected = cmd.ExecuteNonQuery();
+            if (rowsAffected == 0)
+            {
+                throw new BusinessRuleException($"Không thể tăng lượt sử dụng cho chương trình khuyến mãi #{promotionId} (không tồn tại hoặc đã đạt giới hạn).");
+            }
+        });
+    }
+
+    public void DecrementUsage(int promotionId, DateTime updatedAt, IUnitOfWork? uow = null)
+    {
+        SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
+        {
+            const string sql = """
+                UPDATE dbo.Promotion
+                SET UsedCount = CASE WHEN UsedCount > 0 THEN UsedCount - 1 ELSE 0 END,
+                    UpdatedAt = @UpdatedAt
+                WHERE PromotionId = @PromotionId;
+                """;
+
+            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
+            SqlRepositoryHelper.AddParam(cmd, "@PromotionId", SqlDbType.Int, promotionId);
+            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, updatedAt);
 
             cmd.ExecuteNonQuery();
         });
@@ -190,7 +261,13 @@ public sealed class SqlPromotionRepository : IPromotionRepository
             isActive: reader.GetBoolean(9),
             description: reader.IsDBNull(10) ? null : reader.GetString(10),
             id: reader.GetInt32(0),
-            createdAt: reader.GetDateTime(11),
-            updatedAt: reader.IsDBNull(12) ? null : reader.GetDateTime(12));
+            createdAt: reader.GetDateTime(17),
+            updatedAt: reader.IsDBNull(18) ? null : reader.GetDateTime(18),
+            applicableScope: (PromotionApplicableScope)reader.GetByte(11),
+            targetCategoryId: reader.IsDBNull(12) ? null : reader.GetInt32(12),
+            targetDrugId: reader.IsDBNull(13) ? null : reader.GetInt32(13),
+            minMemberTier: reader.IsDBNull(14) ? null : (CustomerTier)reader.GetByte(14),
+            usageLimit: reader.IsDBNull(15) ? null : reader.GetInt32(15),
+            usedCount: reader.GetInt32(16));
     }
 }

@@ -22,10 +22,13 @@ public sealed class SalesController : ControllerBase
         decimal Subtotal,
         string? StrategyCode,
         int? CustomerId,
-        DateTime? SaleDate);
+        DateTime? SaleDate,
+        IReadOnlyList<PreviewCartLine>? Items = null);
 
     public sealed record ClinicalSafetyRequest(
-        IReadOnlyList<int> DrugIds);
+        IReadOnlyList<int> DrugIds,
+        int? CustomerId = null,
+        string? AllergyNotes = null);
 
     public sealed record CancelInvoiceRequest(string Reason);
 
@@ -155,13 +158,17 @@ public sealed class SalesController : ControllerBase
             request.Subtotal,
             request.StrategyCode,
             request.CustomerId,
-            request.SaleDate));
+            request.SaleDate,
+            request.Items));
     }
 
     [HttpPost("clinical-safety")]
     public ActionResult<ClinicalSafetyReport> EvaluateClinicalSafety([FromBody] ClinicalSafetyRequest request)
     {
-        return Ok(_clinicalSafetyAdvisor.EvaluateCart(request.DrugIds ?? []));
+        return Ok(_clinicalSafetyAdvisor.EvaluateCart(
+            request.DrugIds ?? [],
+            request.CustomerId,
+            request.AllergyNotes));
     }
 
     [HttpGet("invoices")]

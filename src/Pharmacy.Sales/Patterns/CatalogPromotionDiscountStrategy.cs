@@ -1,4 +1,5 @@
 using Pharmacy.Sales.Domain;
+using Pharmacy.Shared.Contracts.Dtos;
 
 namespace Pharmacy.Sales.Patterns;
 
@@ -27,7 +28,46 @@ public sealed class CatalogPromotionDiscountStrategy : IDiscountStrategy
     public decimal CalculateDiscount(Invoice invoice, Customer? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);
+        if (!Promotion.HasRemainingUsage() || !Promotion.IsEligibleForCustomer(customer))
+        {
+            return 0m;
+        }
+
         return Promotion.CalculateDiscountAmount(invoice.DocumentDate, invoice.Subtotal);
+    }
+
+    public decimal CalculateDiscountForDrugs(
+        Invoice invoice,
+        Customer? customer,
+        IReadOnlyDictionary<int, DrugSummaryDto> drugMap)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(drugMap);
+
+        if (!Promotion.HasRemainingUsage() || !Promotion.IsEligibleForCustomer(customer))
+        {
+            return 0m;
+        }
+
+        if (Promotion.ApplicableScope == PromotionApplicableScope.All || invoice.Items.Count == 0)
+        {
+            return Promotion.CalculateDiscountAmount(invoice.DocumentDate, invoice.Subtotal);
+        }
+
+        var itemLines = new List<(DrugSummaryDto Drug, decimal LineAmount)>(invoice.Items.Count);
+        foreach (InvoiceItem item in invoice.Items)
+        {
+            if (drugMap.TryGetValue(item.DrugId, out DrugSummaryDto? drug))
+            {
+                itemLines.Add((drug, item.LineTotal));
+            }
+        }
+
+        return Promotion.CalculateDiscountForItems(
+            invoice.DocumentDate,
+            itemLines,
+            customer,
+            minOrderCheckSubtotal: invoice.Subtotal);
     }
 
     public static string ExtractPromotionCode(string strategyCode)

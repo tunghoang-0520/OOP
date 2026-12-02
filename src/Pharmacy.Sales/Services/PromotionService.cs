@@ -74,7 +74,12 @@ public sealed class PromotionService
         decimal minOrderAmount,
         DateTime startDate,
         DateTime endDate,
-        string? description = null)
+        string? description = null,
+        PromotionApplicableScope applicableScope = PromotionApplicableScope.All,
+        int? targetCategoryId = null,
+        int? targetDrugId = null,
+        CustomerTier? minMemberTier = null,
+        int? usageLimit = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
@@ -95,7 +100,12 @@ public sealed class PromotionService
             endDate: endDate,
             isActive: true,
             description: description,
-            createdAt: DateTime.Now);
+            createdAt: DateTime.Now,
+            applicableScope: applicableScope,
+            targetCategoryId: targetCategoryId,
+            targetDrugId: targetDrugId,
+            minMemberTier: minMemberTier,
+            usageLimit: usageLimit);
 
         _promotionRepo.Insert(promotion);
         return promotion;
@@ -110,7 +120,12 @@ public sealed class PromotionService
         decimal minOrderAmount,
         DateTime startDate,
         DateTime endDate,
-        string? description = null)
+        string? description = null,
+        PromotionApplicableScope applicableScope = PromotionApplicableScope.All,
+        int? targetCategoryId = null,
+        int? targetDrugId = null,
+        CustomerTier? minMemberTier = null,
+        int? usageLimit = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
 
@@ -126,7 +141,12 @@ public sealed class PromotionService
             startDate: startDate,
             endDate: endDate,
             description: description,
-            now: DateTime.Now);
+            now: DateTime.Now,
+            applicableScope: applicableScope,
+            targetCategoryId: targetCategoryId,
+            targetDrugId: targetDrugId,
+            minMemberTier: minMemberTier,
+            usageLimit: usageLimit);
 
         _promotionRepo.Update(promotion);
         return promotion;

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Services;
+using Pharmacy.Shared.Domain;
 
 namespace Pharmacy.WebApi.Controllers;
 
@@ -19,7 +20,12 @@ public sealed class PromotionsController : ControllerBase
         decimal MinOrderAmount,
         DateTime StartDate,
         DateTime EndDate,
-        string? Description);
+        string? Description,
+        PromotionApplicableScope ApplicableScope = PromotionApplicableScope.All,
+        int? TargetCategoryId = null,
+        int? TargetDrugId = null,
+        CustomerTier? MinMemberTier = null,
+        int? UsageLimit = null);
 
     public sealed record UpdatePromotionRequest(
         string ProgramName,
@@ -29,7 +35,12 @@ public sealed class PromotionsController : ControllerBase
         decimal MinOrderAmount,
         DateTime StartDate,
         DateTime EndDate,
-        string? Description);
+        string? Description,
+        PromotionApplicableScope ApplicableScope = PromotionApplicableScope.All,
+        int? TargetCategoryId = null,
+        int? TargetDrugId = null,
+        CustomerTier? MinMemberTier = null,
+        int? UsageLimit = null);
 
     public sealed record SetActiveRequest(bool IsActive);
 
@@ -80,7 +91,12 @@ public sealed class PromotionsController : ControllerBase
             request.MinOrderAmount,
             request.StartDate,
             request.EndDate,
-            request.Description);
+            request.Description,
+            request.ApplicableScope,
+            request.TargetCategoryId,
+            request.TargetDrugId,
+            request.MinMemberTier,
+            request.UsageLimit);
         return Ok(created);
     }
 
@@ -96,7 +112,12 @@ public sealed class PromotionsController : ControllerBase
             request.MinOrderAmount,
             request.StartDate,
             request.EndDate,
-            request.Description);
+            request.Description,
+            request.ApplicableScope,
+            request.TargetCategoryId,
+            request.TargetDrugId,
+            request.MinMemberTier,
+            request.UsageLimit);
         return Ok(updated);
     }
 

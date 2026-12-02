@@ -12,7 +12,12 @@ namespace Pharmacy.Sales.Patterns;
 /// <summary>
 /// Một dòng thuốc khách hàng yêu cầu mua tại quầy POS.
 /// </summary>
-public sealed record SaleItemRequest(int DrugId, int Quantity);
+public sealed record SaleItemRequest(
+    int DrugId,
+    int Quantity,
+    int? UnitConversionId = null,
+    int ConversionRate = 1,
+    decimal? OverrideUnitPrice = null);
 
 /// <summary>
 /// Yêu cầu thanh toán hóa đơn bán lẻ đi qua GoF Facade.
@@ -54,6 +59,7 @@ public sealed class PharmacyCheckoutFacade
     private readonly IReturnReceiptRepository? _returnReceiptRepo;
     private readonly ISystemConfigProvider? _systemConfigProvider;
     private readonly IWorkShiftRepository? _shiftRepo;
+    private readonly IPromotionRepository? _promotionRepo;
 
     public PharmacyCheckoutFacade(
         IInventoryService inventoryService,
@@ -66,7 +72,8 @@ public sealed class PharmacyCheckoutFacade
         ICurrentUserContext userContext,
         IReturnReceiptRepository? returnReceiptRepo = null,
         ISystemConfigProvider? systemConfigProvider = null,
-        IWorkShiftRepository? shiftRepo = null)
+        IWorkShiftRepository? shiftRepo = null,
+        IPromotionRepository? promotionRepo = null)
     {
         ArgumentNullException.ThrowIfNull(inventoryService);
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
@@ -88,6 +95,7 @@ public sealed class PharmacyCheckoutFacade
         _returnReceiptRepo = returnReceiptRepo;
         _systemConfigProvider = systemConfigProvider;
         _shiftRepo = shiftRepo;
+        _promotionRepo = promotionRepo;
     }
 
     /// <summary>
@@ -132,7 +140,7 @@ public sealed class PharmacyCheckoutFacade
         }
 
         // Gộp các dòng trùng DrugId để phân bổ FEFO & đối chiếu đơn Rx chính xác
-        var mergedItems = new Dictionary<int, int>();
+        var groupedItems = new Dictionary<int, List<SaleItemRequest>>();
         var orderedDrugIds = new List<int>();
         foreach (SaleItemRequest item in request.Items)
         {
@@ -146,15 +154,24 @@ public sealed class PharmacyCheckoutFacade
                 throw new ValidationDomainException("Số lượng bán của từng thuốc phải lớn hơn 0.");
             }
 
-            if (mergedItems.TryGetValue(item.DrugId, out int existingQty))
+            if (item.ConversionRate < 1)
             {
-                mergedItems[item.DrugId] = checked(existingQty + item.Quantity);
+                throw new ValidationDomainException("Tỷ lệ quy đổi đơn vị phải lớn hơn hoặc bằng 1.");
             }
-            else
+
+            if (item.OverrideUnitPrice.HasValue && item.OverrideUnitPrice.Value < 0)
             {
-                mergedItems[item.DrugId] = item.Quantity;
+                throw new ValidationDomainException("Đơn giá bán không được âm.");
+            }
+
+            if (!groupedItems.TryGetValue(item.DrugId, out List<SaleItemRequest>? list))
+            {
+                list = [];
+                groupedItems[item.DrugId] = list;
                 orderedDrugIds.Add(item.DrugId);
             }
+
+            list.Add(item);
         }
 
         IDiscountStrategy discountStrategy = _discountStrategyResolver.Resolve(request.DiscountStrategyCode);
@@ -164,10 +181,19 @@ public sealed class PharmacyCheckoutFacade
             MemberTierAndPromotionDiscountStrategy stackedPromotion => stackedPromotion.Promotion,
             _ => null
         };
-        if (appliedPromotion is not null && !appliedPromotion.IsEffectiveOn(saleDate))
+        if (appliedPromotion is not null)
         {
-            throw new BusinessRuleException(
-                $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
+            if (!appliedPromotion.HasRemainingUsage())
+            {
+                throw new BusinessRuleException(
+                    $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' đã hết lượt sử dụng (BR14).");
+            }
+
+            if (!appliedPromotion.IsEffectiveOn(saleDate))
+            {
+                throw new BusinessRuleException(
+                    $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
+            }
         }
 
         // Tra cứu thuốc qua IInventoryQueryService (ISP — chỉ đọc TV1)
@@ -215,6 +241,43 @@ public sealed class PharmacyCheckoutFacade
                 previousTier = customer.MemberTier;
             }
 
+            if (appliedPromotion is not null)
+            {
+                if (!appliedPromotion.IsEligibleForCustomer(customer))
+                {
+                    throw new BusinessRuleException(
+                        $"Khách hàng không đạt hạng thành viên tối thiểu ({appliedPromotion.MinMemberTier}) để áp dụng khuyến mãi '{appliedPromotion.PromotionCode}' (BR14).");
+                }
+
+                if (appliedPromotion.ApplicableScope != PromotionApplicableScope.All)
+                {
+                    bool hasAnyMatchingDrug = drugMap.Values.Any(drug =>
+                        appliedPromotion.ApplicableScope switch
+                        {
+                            PromotionApplicableScope.Category => drug.DrugGroupId == appliedPromotion.TargetCategoryId,
+                            PromotionApplicableScope.Drug => drug.DrugId == appliedPromotion.TargetDrugId,
+                            _ => false
+                        });
+
+                    bool hasEligibleNonRxDrug = drugMap.Values.Any(drug =>
+                        !drug.IsPrescriptionDrug &&
+                        (appliedPromotion.ApplicableScope switch
+                        {
+                            PromotionApplicableScope.Category => drug.DrugGroupId == appliedPromotion.TargetCategoryId,
+                            PromotionApplicableScope.Drug => drug.DrugId == appliedPromotion.TargetDrugId,
+                            _ => false
+                        }));
+
+                    if (!hasEligibleNonRxDrug)
+                    {
+                        string scopeError = hasAnyMatchingDrug
+                            ? $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' không áp dụng cho thuốc kê đơn (Rx)."
+                            : $"Giỏ hàng không có thuốc không kê đơn phù hợp phạm vi áp dụng của khuyến mãi '{appliedPromotion.PromotionCode}'.";
+                        throw new BusinessRuleException(scopeError);
+                    }
+                }
+            }
+
             // Cảnh báo tương tác thuốc / trùng hoạt chất được hiển thị qua ClinicalSafetyAdvisor trên POS (không chặn bán).
 
             invoice = new Invoice(
@@ -231,7 +294,30 @@ public sealed class PharmacyCheckoutFacade
             foreach (int drugId in orderedDrugIds)
             {
                 DrugSummaryDto drug = drugMap[drugId];
-                int quantity = mergedItems[drugId];
+                List<SaleItemRequest> lines = groupedItems[drugId];
+                int quantity = 0;
+                bool hasCustomPrice = false;
+                decimal totalRevenue = 0m;
+
+                foreach (SaleItemRequest line in lines)
+                {
+                    int rate = Math.Max(1, line.ConversionRate);
+                    int lineBaseQty = checked(line.Quantity * rate);
+                    quantity = checked(quantity + lineBaseQty);
+                    if (line.OverrideUnitPrice.HasValue)
+                    {
+                        hasCustomPrice = true;
+                        totalRevenue += line.Quantity * line.OverrideUnitPrice.Value;
+                    }
+                    else
+                    {
+                        totalRevenue += lineBaseQty * drug.ListPrice;
+                    }
+                }
+
+                decimal effectiveBaseUnitPrice = hasCustomPrice
+                    ? Math.Round(totalRevenue / quantity, 2, MidpointRounding.AwayFromZero)
+                    : drug.ListPrice;
 
                 IReadOnlyList<BatchAllocationResult> allocations = request.OverrideNearExpiryLock
                     ? _inventoryService.AllocateAndDeductFefo(drugId, quantity, saleDate, _uow, overrideNearExpiryLock: true)
@@ -248,14 +334,27 @@ public sealed class PharmacyCheckoutFacade
                         drugId: batchAlloc.DrugId,
                         batchId: batchAlloc.BatchId,
                         quantity: batchAlloc.AllocatedQuantity,
-                        historicalUnitPrice: drug.ListPrice,
+                        historicalUnitPrice: effectiveBaseUnitPrice,
                         historicalCostPrice: batchAlloc.HistoricalCostPrice,
                         now: saleDate);
                 }
             }
 
             // Áp dụng GoF Strategy giảm giá & bảo toàn bất biến BR08
-            invoice.ApplyDiscount(discountStrategy, customer, saleDate);
+            if (discountStrategy is CatalogPromotionDiscountStrategy catalogPromoStrategy)
+            {
+                decimal promoDiscount = catalogPromoStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
+                invoice.ApplyDiscountAmount(promoDiscount, catalogPromoStrategy.Code, saleDate);
+            }
+            else if (discountStrategy is MemberTierAndPromotionDiscountStrategy stackedPromoStrategy)
+            {
+                decimal stackedDiscount = stackedPromoStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
+                invoice.ApplyDiscountAmount(stackedDiscount, stackedPromoStrategy.Code, saleDate);
+            }
+            else
+            {
+                invoice.ApplyDiscount(discountStrategy, customer, saleDate);
+            }
 
             // BR10: Tích điểm & tự động thăng hạng nếu có khách hàng thành viên
             if (customer is not null)
@@ -268,6 +367,11 @@ public sealed class PharmacyCheckoutFacade
 
             // Lưu Hóa đơn + Chi tiết trong cùng Transaction
             _invoiceRepo.Insert(invoice, _uow);
+
+            if (appliedPromotion is not null)
+            {
+                _promotionRepo?.IncrementUsage(appliedPromotion.Id, saleDate, _uow);
+            }
 
             // Cập nhật điểm & hạng khách hàng trong cùng Transaction
             if (customer is not null && pointsEarned > 0)
@@ -395,6 +499,15 @@ public sealed class PharmacyCheckoutFacade
                 }
             }
 
+            if (wasCompleted && _promotionRepo is not null && TryExtractPromotionCode(invoice.DiscountStrategyCode, out string promoCode))
+            {
+                Promotion? promo = _promotionRepo.GetByCode(promoCode, _uow);
+                if (promo is not null)
+                {
+                    _promotionRepo.DecrementUsage(promo.Id, effectiveCancelTime, _uow);
+                }
+            }
+
             _uow.Commit();
         }
         catch
@@ -431,5 +544,29 @@ public sealed class PharmacyCheckoutFacade
     {
         return _customerRepo.GetById(customerId, _uow)
             ?? _customerRepo.GetById(customerId);
+    }
+
+    private static bool TryExtractPromotionCode(string? strategyCode, out string promoCode)
+    {
+        promoCode = string.Empty;
+        if (string.IsNullOrWhiteSpace(strategyCode))
+        {
+            return false;
+        }
+
+        string trimmed = strategyCode.Trim();
+        if (MemberTierAndPromotionDiscountStrategy.HasPrefix(trimmed))
+        {
+            promoCode = MemberTierAndPromotionDiscountStrategy.ExtractPromotionCode(trimmed);
+            return !string.IsNullOrWhiteSpace(promoCode);
+        }
+
+        if (trimmed.StartsWith(CatalogPromotionDiscountStrategy.CodePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(trimmed);
+            return !string.IsNullOrWhiteSpace(promoCode);
+        }
+
+        return false;
     }
 }

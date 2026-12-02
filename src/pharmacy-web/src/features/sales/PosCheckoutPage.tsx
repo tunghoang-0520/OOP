@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Ban,
   CheckCircle2,
+  ClipboardList,
   Copy,
   History,
   Maximize2,
@@ -74,6 +75,38 @@ interface CustomerDto {
   memberTier: CustomerTier;
   loyaltyPoints: number;
   isActive: boolean;
+  allergyNotes?: string | null;
+  citizenId?: string | null;
+  healthInsuranceNumber?: string | null;
+  currentDebt?: number;
+}
+
+interface PrescriptionTemplateItemDto {
+  id?: number;
+  drugId: number;
+  drugCode?: string;
+  drugName?: string;
+  quantity: number;
+  dosageInstruction?: string | null;
+}
+
+interface PrescriptionTemplateDto {
+  id?: number;
+  prescriptionTemplateId?: number;
+  templateCode?: string;
+  templateName: string;
+  diagnosis?: string | null;
+  notes?: string | null;
+  isActive?: boolean;
+  items?: PrescriptionTemplateItemDto[];
+}
+
+interface PriceBookDto {
+  id: number;
+  priceBookCode?: string;
+  priceBookName?: string;
+  name?: string;
+  isActive?: boolean;
 }
 
 interface PromotionDto {
@@ -144,6 +177,7 @@ interface CartLine {
   activeIngredient: string;
   unit: string;
   unitPrice: number;
+  basePrice?: number;
   quantity: number;
   maxStock: number;
 }
@@ -190,6 +224,9 @@ export function PosCheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
   const [overrideNearExpiryLock, setOverrideNearExpiryLock] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
+  const [selectedPriceBookId, setSelectedPriceBookId] = useState<number>(0);
+  const [loadingTemplate, setLoadingTemplate] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -248,6 +285,33 @@ export function PosCheckoutPage() {
     queryKey: ['all-drug-unit-conversions'],
     queryFn: () => apiGet<Record<number, DrugUnitConversionDto[]>>('/api/catalog/drugs/units'),
   });
+
+  const { data: prescriptionTemplates = [] } = useQuery({
+    queryKey: ['pos-prescription-templates'],
+    queryFn: async () => {
+      try {
+        return await apiGet<PrescriptionTemplateDto[]>('/api/prescription-templates');
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const { data: priceBooks = [] } = useQuery({
+    queryKey: ['pos-price-books'],
+    queryFn: async () => {
+      try {
+        return await apiGet<PriceBookDto[]>('/api/price-books');
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const activeTemplates = useMemo(
+    () => prescriptionTemplates.filter((t) => t.isActive !== false),
+    [prescriptionTemplates]
+  );
 
   const { data: invoices = [], isLoading: loadingInvoices } = useQuery({
     queryKey: ['pos-invoices'],
@@ -320,14 +384,67 @@ export function PosCheckoutPage() {
 
   const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
 
+  const uniqueCartDrugIds = useMemo(
+    () => Array.from(new Set(cart.map((c) => c.drugId))),
+    [cart]
+  );
+
+  const { data: resolvedPriceMap } = useQuery({
+    queryKey: ['pos-price-book-resolve', selectedPriceBookId, uniqueCartDrugIds],
+    queryFn: async () => {
+      try {
+        const res = await apiGet<
+          Record<string, number> | { drugId: number; unitPrice?: number; sellingPrice?: number; price?: number }[]
+        >(`/api/price-books/${selectedPriceBookId}/resolve-prices`);
+        const map: Record<number, number> = {};
+        if (Array.isArray(res)) {
+          for (const item of res) {
+            const p = item.unitPrice ?? item.sellingPrice ?? item.price;
+            if (typeof p === 'number') map[item.drugId] = p;
+          }
+        } else if (res && typeof res === 'object') {
+          for (const [k, v] of Object.entries(res)) {
+            if (typeof v === 'number') map[Number(k)] = v;
+          }
+        }
+        return map;
+      } catch {
+        return {};
+      }
+    },
+    enabled: selectedPriceBookId > 0 && uniqueCartDrugIds.length > 0,
+    retry: false,
+  });
+
+  useEffect(() => {
+    setCart((prev) =>
+      prev.map((line) => {
+        const fallbackBase = line.basePrice ?? drugMap.get(line.drugId)?.listPrice ?? line.unitPrice;
+        const customBasePrice =
+          selectedPriceBookId > 0 && resolvedPriceMap?.[line.drugId] !== undefined
+            ? resolvedPriceMap[line.drugId]
+            : fallbackBase;
+        return line.unitPrice === customBasePrice && line.basePrice === fallbackBase
+          ? line
+          : { ...line, basePrice: fallbackBase, unitPrice: customBasePrice };
+      })
+    );
+  }, [selectedPriceBookId, resolvedPriceMap, drugMap]);
+
+  const previewItems = useMemo(
+    () => cart.map((c) => ({ drugId: c.drugId, quantity: c.quantity })),
+    [cart]
+  );
+
   // Live Discount Preview
   const { data: discountPreview } = useQuery({
-    queryKey: ['pos-preview-discount', subtotal, strategyCode, customerId],
+    queryKey: ['pos-preview-discount', subtotal, strategyCode, customerId, previewItems],
     queryFn: () =>
       apiPost<DiscountPreviewDto>('/api/sales/preview-discount', {
         subtotal,
         strategyCode,
         customerId: customerId > 0 ? customerId : null,
+        items: previewItems,
       }),
     enabled: subtotal > 0,
   });
@@ -335,10 +452,11 @@ export function PosCheckoutPage() {
   // Live Clinical Safety Advisor (BR11)
   const cartDrugIds = useMemo(() => cart.map((c) => c.drugId), [cart]);
   const { data: safetyReport } = useQuery({
-    queryKey: ['pos-clinical-safety', cartDrugIds],
+    queryKey: ['pos-clinical-safety', cartDrugIds, customerId],
     queryFn: () =>
       apiPost<ClinicalSafetyDto>('/api/sales/clinical-safety', {
         drugIds: cartDrugIds,
+        customerId: customerId > 0 ? customerId : null,
       }),
     enabled: cartDrugIds.length > 0,
   });
@@ -591,6 +709,7 @@ export function PosCheckoutPage() {
         invoiceCode: invoiceCode.trim(),
         items: cart.map((c) => ({ drugId: c.drugId, quantity: c.quantity })),
         customerId: resolvedCustomer ? resolvedCustomer.id : null,
+        priceBookId: selectedPriceBookId > 0 ? selectedPriceBookId : null,
         discountStrategyCode: effectiveStrategyCode,
         paymentMethod,
         notes: notes.trim() || null,
@@ -861,17 +980,138 @@ export function PosCheckoutPage() {
                   </button>
                 </div>
               )}
+
+              {/* Quick-load Prescription Template */}
+              {activeTemplates.length > 0 && (
+                <div className="pt-2 border-t border-surface-container flex flex-col sm:flex-row sm:items-center gap-2">
+                  <select
+                    aria-label="Chọn đơn thuốc mẫu"
+                    value={selectedTemplateId}
+                    onChange={(e) => setSelectedTemplateId(e.target.value)}
+                    className="flex-1 h-9 px-2.5 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface"
+                  >
+                    <option value="">-- Chọn đơn thuốc mẫu --</option>
+                    {activeTemplates.map((tpl) => {
+                      const tplId = String(tpl.id ?? tpl.prescriptionTemplateId ?? '');
+                      return (
+                        <option key={tplId} value={tplId}>
+                          {tpl.templateName}{tpl.diagnosis ? ` — ${tpl.diagnosis}` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!selectedTemplateId || loadingTemplate}
+                    onClick={async () => {
+                      if (!selectedTemplateId) return;
+                      setLoadingTemplate(true);
+                      try {
+                        const template = await apiGet<PrescriptionTemplateDto>(
+                          `/api/prescription-templates/${selectedTemplateId}`
+                        );
+                        const items = template.items ?? [];
+                        if (items.length === 0) {
+                          toast.warning(`Đơn mẫu "${template.templateName}" chưa có thuốc nào.`);
+                          return;
+                        }
+                        const outOfStockDrugs: string[] = [];
+                        const dosageLines: string[] = [];
+                        let addedCount = 0;
+
+                        setCart((prev) => {
+                          const next = [...prev];
+                          for (const item of items) {
+                            const drug = drugMap.get(item.drugId);
+                            if (!drug || drug.totalAvailableStock <= 0) {
+                              outOfStockDrugs.push(item.drugName || drug?.drugName || `Thuốc #${item.drugId}`);
+                              continue;
+                            }
+                            const idx = next.findIndex((c) => c.drugId === drug.drugId);
+                            const currentQty = idx >= 0 ? next[idx].quantity : 0;
+                            const remainingCapacity = drug.totalAvailableStock - currentQty;
+                            if (remainingCapacity <= 0) {
+                              outOfStockDrugs.push(`${drug.drugName} (đã đạt tối đa tồn kho ${drug.totalAvailableStock})`);
+                              continue;
+                            }
+                            const qtyToAdd = Math.min(item.quantity, remainingCapacity);
+                            if (qtyToAdd < item.quantity) {
+                              outOfStockDrugs.push(`${drug.drugName} (chỉ còn đủ thêm ${qtyToAdd}/${item.quantity} ${drug.unit})`);
+                            }
+                            if (idx >= 0) {
+                              next[idx] = { ...next[idx], quantity: next[idx].quantity + qtyToAdd };
+                            } else {
+                              next.push({
+                                drugId: drug.drugId,
+                                drugCode: drug.drugCode,
+                                drugName: drug.drugName,
+                                activeIngredient: drug.activeIngredient,
+                                unit: drug.unit,
+                                unitPrice: drug.listPrice,
+                                basePrice: drug.listPrice,
+                                quantity: qtyToAdd,
+                                maxStock: drug.totalAvailableStock,
+                              });
+                            }
+                            addedCount++;
+                            const dosage = item.dosageInstruction?.trim();
+                            dosageLines.push(`• ${drug.drugName} (${qtyToAdd} ${drug.unit})${dosage ? `: ${dosage}` : ''}`);
+                          }
+                          return next;
+                        });
+
+                        if (addedCount > 0) {
+                          toast.success(
+                            `Đã nạp đơn mẫu "${template.templateName}" (${addedCount} thuốc):\n${dosageLines.join('\n')}`,
+                            { duration: 7000 }
+                          );
+                        }
+                        if (outOfStockDrugs.length > 0) {
+                          toast.warning(`Thuốc hết/thiếu tồn kho: ${outOfStockDrugs.join(', ')}`);
+                        }
+                      } catch (e) {
+                        toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể nạp đơn thuốc mẫu.');
+                      } finally {
+                        setLoadingTemplate(false);
+                      }
+                    }}
+                    className="h-9 px-3 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    <ClipboardList className="w-3.5 h-3.5" />
+                    <span>{loadingTemplate ? 'Đang nạp...' : 'Nạp đơn mẫu'}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Cart Table */}
             <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
-              <div className="px-4 py-3 border-b border-surface-container flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-surface-container flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-headline text-sm font-bold">Giỏ hàng xuất kho FEFO ({cart.length} mặt hàng)</h3>
-                {cart.length > 0 && (
-                  <button type="button" onClick={() => setCart([])} className="text-xs text-error font-semibold hover:underline cursor-pointer">
-                    Xóa giỏ
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {priceBooks.length > 0 && (
+                    <select
+                      aria-label="Chọn bảng giá"
+                      value={selectedPriceBookId}
+                      onChange={(e) => setSelectedPriceBookId(Number(e.target.value))}
+                      className="h-7 px-2 rounded-md border border-input-border bg-surface-lowest text-[11px] font-medium"
+                    >
+                      <option value={0}>Bảng giá: Niêm yết</option>
+                      {priceBooks
+                        .filter((pb) => pb.isActive !== false)
+                        .map((pb) => (
+                          <option key={pb.id} value={pb.id}>
+                            Bảng giá: {pb.priceBookName || pb.name || `#${pb.id}`}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                  {cart.length > 0 && (
+                    <button type="button" onClick={() => setCart([])} className="text-xs text-error font-semibold hover:underline cursor-pointer">
+                      Xóa giỏ
+                    </button>
+                  )}
+                </div>
               </div>
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -988,6 +1228,22 @@ export function PosCheckoutPage() {
           {/* Right: Sticky Billing & Clinical Safety Panel */}
           <div className="lg:col-span-5 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5 sticky top-20">
             <FormErrorBanner message={error} />
+
+            {/* Patient Allergy Alert Banner (GPP) */}
+            {matchedCustomer?.allergyNotes?.trim() && (
+              <div className="p-3 rounded-xl border-2 border-rose-400 bg-error-container/80 text-on-error-container text-xs flex items-start gap-2.5 shadow-sm">
+                <AlertOctagon className="w-5 h-5 shrink-0 mt-0.5 text-error" />
+                <div>
+                  <div className="font-bold uppercase tracking-wide text-[11px] text-error">
+                    Cảnh báo dị ứng bệnh nhân ({matchedCustomer.fullName})
+                  </div>
+                  <div className="mt-0.5 font-semibold">{matchedCustomer.allergyNotes}</div>
+                  <div className="mt-1 text-[11px] opacity-90">
+                    Dược sĩ cần đối chiếu kỹ hoạt chất trước khi cấp phát thuốc.
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Clinical Safety Advisor Realtime Banner */}
             {safetyReport && safetyReport.hasWarnings && safetyReport.warnings.length > 0 && (

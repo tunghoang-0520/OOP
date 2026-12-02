@@ -22,7 +22,8 @@ public interface IDrugRepository
         bool onlyBelowMinimum = false,
         bool includeInactive = false,
         DateTime? asOfDate = null,
-        IUnitOfWork? uow = null);
+        IUnitOfWork? uow = null,
+        bool? isPrescriptionDrug = null);
 
     int Add(Drug drug, IUnitOfWork? uow = null);
     void Update(Drug drug, IUnitOfWork? uow = null);
