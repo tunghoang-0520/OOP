@@ -75,7 +75,7 @@ public sealed class SystemSettingServiceTests
         Assert.Equal(7, provider.Current.PrescriptionValidityDays);
         Assert.Equal(48, provider.Current.InvoiceCancelWindowHours);
         Assert.Equal(14, provider.Current.ReturnWindowDays);
-        Assert.Equal(86, snapshot.Items.Count);
+        Assert.Equal(88, snapshot.Items.Count);
         Assert.Equal("Admin Test", snapshot.LastUpdatedByName);
     }
 
@@ -126,7 +126,7 @@ public sealed class SystemSettingServiceTests
         Assert.Equal(5, provider.Current.PrescriptionValidityDays);
         Assert.Equal(24, provider.Current.InvoiceCancelWindowHours);
         Assert.Equal(7, provider.Current.ReturnWindowDays);
-        repo.Verify(r => r.UpsertMany(It.Is<IReadOnlyList<SystemSettingWriteItem>>(w => w.Count == 86), 1, It.IsAny<DateTime>()), Times.Once);
+        repo.Verify(r => r.UpsertMany(It.Is<IReadOnlyList<SystemSettingWriteItem>>(w => w.Count == 91), 1, It.IsAny<DateTime>()), Times.Once);
     }
 
     [Fact]

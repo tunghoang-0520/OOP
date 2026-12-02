@@ -47,6 +47,7 @@ interface DrugSummaryDto {
   unit: string;
   listPrice: number;
   totalAvailableStock: number;
+  pendingReceiveQuantity?: number;
   minimumStockLevel: number;
   maximumStockLevel?: number | null;
   isActive: boolean;
@@ -116,6 +117,7 @@ export function DrugCatalogPage() {
   const [listPrice, setListPrice] = useState('0');
   const [minimumStockLevel, setMinimumStockLevel] = useState('10');
   const [maximumStockLevel, setMaximumStockLevel] = useState('');
+  const [pendingReceiveQuantity, setPendingReceiveQuantity] = useState<number>(0);
   const [isReturnable, setIsReturnable] = useState(true);
   const [selectedIsActive, setSelectedIsActive] = useState(true);
 
@@ -211,6 +213,7 @@ export function DrugCatalogPage() {
     setListPrice('0');
     setMinimumStockLevel(String(rules.defaultMinStockThreshold));
     setMaximumStockLevel('');
+    setPendingReceiveQuantity(0);
     setIsReturnable(true);
     setSelectedIsActive(true);
 
@@ -239,6 +242,7 @@ export function DrugCatalogPage() {
     setListPrice(String(d.listPrice));
     setMinimumStockLevel(String(d.minimumStockLevel));
     setMaximumStockLevel(d.maximumStockLevel != null ? String(d.maximumStockLevel) : '');
+    setPendingReceiveQuantity(d.pendingReceiveQuantity ?? 0);
     setIsReturnable(d.isReturnable ?? true);
     setSelectedIsActive(d.isActive);
 
@@ -428,6 +432,7 @@ export function DrugCatalogPage() {
           r.unit,
           unitConversionsByDrug[r.drugId]
         );
+        const pendingQty = r.pendingReceiveQuantity ?? 0;
         return (
           <div className="text-right">
             {multiLevel ? (
@@ -456,6 +461,13 @@ export function DrugCatalogPage() {
             )}
             {effMax > 0 && (
               <div className="text-[10px] text-outline font-mono-data">Max: {formatNumber(effMax)}</div>
+            )}
+            {pendingQty > 0 && (
+              <div className="mt-0.5">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-mono-data font-semibold">
+                  Đang về: +{formatNumber(pendingQty)}
+                </span>
+              </div>
             )}
           </div>
         );
@@ -835,6 +847,15 @@ export function DrugCatalogPage() {
                   />
                 </div>
               </div>
+
+              {selectedId !== null && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-sky-50/70 border border-sky-200 text-xs">
+                  <span className="font-semibold text-sky-900">Hàng đang về (PO đã duyệt)</span>
+                  <span className="font-mono-data font-bold text-sky-700">
+                    {formatNumber(pendingReceiveQuantity)} {unit}
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center justify-between pt-1">
                 <label className="inline-flex items-center gap-2 text-xs text-on-surface cursor-pointer">

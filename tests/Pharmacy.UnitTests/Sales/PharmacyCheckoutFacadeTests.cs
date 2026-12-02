@@ -204,7 +204,8 @@ public sealed class PharmacyCheckoutFacadeTests
     public void CompleteSale_WithRedeemedPoints_DeductsPointsAndAppliesDiscount()
     {
         // Arrange
-        var userContext = new CurrentUserContext(userId: 1, username: "banhang01", role: UserRole.Pharmacist);
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(1, "banhang01", "Nhân Viên Bán Hàng", UserRole.Pharmacist);
 
         var customer = new Customer(
             customerCode: "KH01",
@@ -270,19 +271,25 @@ public sealed class PharmacyCheckoutFacadeTests
     [Fact]
     public void CompleteSale_WithMultipleDiscountModes_ThrowsBusinessRuleException()
     {
-        var userContext = new CurrentUserContext(userId: 1, username: "admin", role: UserRole.Admin);
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(1, "admin", "Quản Trị Viên", UserRole.Admin);
+        var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();
+        var uowMock = new Mock<IUnitOfWork>();
         inventoryQueryMock
             .Setup(q => q.GetDrugInfo(1))
             .Returns(new DrugSummaryDto(1, "TH001", "Hapacol", 2, "Paracetamol", "Hộp", 50_000m, 10, 100, true));
+        inventoryServiceMock
+            .Setup(s => s.AllocateAndDeductFefo(1, 1, SaleTime, uowMock.Object))
+            .Returns([new BatchAllocationResult(1, 10, "LOT01", SaleTime.AddMonths(12), 1, 30_000m)]);
 
         var facade = new PharmacyCheckoutFacade(
-            new Mock<IInventoryService>().Object,
+            inventoryServiceMock.Object,
             inventoryQueryMock.Object,
             new Mock<IInvoiceRepository>().Object,
             new Mock<ICustomerRepository>().Object,
             new DiscountStrategyResolver([new NoDiscountStrategy()]),
-            new Mock<IUnitOfWork>().Object,
+            uowMock.Object,
             new Mock<IPharmacyEventBus>().Object,
             userContext);
 
@@ -298,7 +305,8 @@ public sealed class PharmacyCheckoutFacadeTests
     [Fact]
     public void CompleteSale_WithManualDiscountAsPharmacist_WhenDisallowed_ThrowsUnauthorized()
     {
-        var userContext = new CurrentUserContext(userId: 2, username: "banhang01", role: UserRole.Pharmacist);
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(2, "banhang01", "Nhân Viên Bán Hàng", UserRole.Pharmacist);
 
         var inventoryServiceMock = new Mock<IInventoryService>();
         var inventoryQueryMock = new Mock<IInventoryQueryService>();

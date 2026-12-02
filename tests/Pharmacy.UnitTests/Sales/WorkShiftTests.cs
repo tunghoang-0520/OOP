@@ -73,6 +73,7 @@ public sealed class WorkShiftTests
         // ExpectedCash = 1,000,000 + 850,000 - 150,000 = 1,700,000
         shiftRepoMock.Setup(r => r.GetById(7, uowMock.Object)).Returns(openShift);
         shiftRepoMock.Setup(r => r.GetShiftMetrics(7, uowMock.Object)).Returns(metrics);
+        shiftRepoMock.Setup(r => r.GetCashFlows(7, null)).Returns([]);
 
         var service = new WorkShiftService(shiftRepoMock.Object, userRepoMock.Object, uowMock.Object, userContext);
         WorkShiftDetailDto result = service.CloseShift(7, new CloseWorkShiftRequest(ActualClosingCash: 1_720_000m, CloseNotes: "Dư 20k"));
@@ -174,7 +175,8 @@ public sealed class WorkShiftTests
         var shiftRepoMock = new Mock<IWorkShiftRepository>();
         var userRepoMock = new Mock<IUserRepository>();
         var uowMock = new Mock<IUnitOfWork>();
-        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(3, "duocsi", "Nguyễn Dược Sĩ", UserRole.Pharmacist);
 
         var openShift = new WorkShift("CA-01", 3, DateTime.Now.AddHours(-2), 500_000m, id: 10);
         shiftRepoMock.Setup(r => r.GetById(10, uowMock.Object)).Returns(openShift);
@@ -193,7 +195,8 @@ public sealed class WorkShiftTests
         var shiftRepoMock = new Mock<IWorkShiftRepository>();
         var userRepoMock = new Mock<IUserRepository>();
         var uowMock = new Mock<IUnitOfWork>();
-        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(3, "duocsi", "Nguyễn Dược Sĩ", UserRole.Pharmacist);
 
         var openShift = new WorkShift("CA-02", 3, DateTime.Now.AddHours(-2), 500_000m, id: 11);
         shiftRepoMock.Setup(r => r.GetById(11, uowMock.Object)).Returns(openShift);
@@ -213,7 +216,8 @@ public sealed class WorkShiftTests
         var shiftRepoMock = new Mock<IWorkShiftRepository>();
         var userRepoMock = new Mock<IUserRepository>();
         var uowMock = new Mock<IUnitOfWork>();
-        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(3, "duocsi", "Nguyễn Dược Sĩ", UserRole.Pharmacist);
 
         var openShift = new WorkShift("CA-03", 3, DateTime.Now.AddHours(-2), 500_000m, id: 12);
         shiftRepoMock.Setup(r => r.GetById(12, uowMock.Object)).Returns(openShift);
@@ -238,7 +242,8 @@ public sealed class WorkShiftTests
         var shiftRepoMock = new Mock<IWorkShiftRepository>();
         var userRepoMock = new Mock<IUserRepository>();
         var uowMock = new Mock<IUnitOfWork>();
-        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(3, "duocsi", "Nguyễn Dược Sĩ", UserRole.Pharmacist);
 
         var openShift = new WorkShift("CA-04", 3, DateTime.Now.AddHours(-1), 500_000m, id: 13);
         shiftRepoMock.Setup(r => r.GetById(13, uowMock.Object)).Returns(openShift);

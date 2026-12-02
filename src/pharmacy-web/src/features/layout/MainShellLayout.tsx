@@ -9,6 +9,7 @@ import {
   Boxes,
   Camera,
   ChevronDown,
+  ClipboardList,
   CreditCard,
   DatabaseBackup,
   FileText,
@@ -64,10 +65,12 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'shifts', to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
+  { featureKey: 'purchase-orders', to: '/purchase-orders', label: 'Đặt hàng NCC', group: 'INV', icon: <ClipboardList className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'imports', to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'batches', to: '/batches', label: 'Quản lý Lô thuốc', group: 'INV', icon: <Boxes className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
   { featureKey: 'disposals', to: '/disposals', label: 'Kiểm kê & Xuất hủy', group: 'INV', icon: <Trash2 className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'debt-payments', to: '/debt-payments', label: 'Thanh toán Công nợ NCC', group: 'INV', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'supplier-returns', to: '/supplier-returns', label: 'Trả hàng NCC', group: 'INV', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 2. Quản lý thông tin danh mục (BFD)
   { featureKey: 'drugs', to: '/drugs', label: 'Danh mục Thuốc', group: 'CAT', icon: <Pill className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
