@@ -171,4 +171,19 @@ public sealed class PromotionService
         _promotionRepo.Update(promotion);
         return promotion;
     }
+
+    public void DeletePromotion(int promotionId)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
+
+        Promotion promotion = _promotionRepo.GetById(promotionId)
+            ?? throw new BusinessRuleException($"Không tìm thấy chương trình khuyến mãi #{promotionId}.");
+
+        if (promotion.UsedCount > 0)
+        {
+            throw new BusinessRuleException("Không thể xóa chương trình khuyến mãi đã có lượt sử dụng. Vui lòng tạm ngưng thay vì xóa.");
+        }
+
+        _promotionRepo.Delete(promotionId);
+    }
 }

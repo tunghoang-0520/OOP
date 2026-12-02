@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { apiDownload, apiGet, apiPatch, apiPost, apiPostForm, apiPut, ApiError } from '../../lib/apiClient';
 import { formatNumber } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useAuth } from '../../context/AuthContext';
@@ -31,6 +32,7 @@ export function CustomerCatalogPage() {
   const qc = useQueryClient();
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [formModalOpen, setFormModalOpen] = useState(false);
 
   const [keyword, setKeyword] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -61,6 +63,7 @@ export function CustomerCatalogPage() {
     setSelectedPoints(0);
     setSelectedIsActive(true);
     setError(null);
+    setFormModalOpen(true);
   };
 
   const selectCustomer = (c: CustomerDto) => {
@@ -71,6 +74,7 @@ export function CustomerCatalogPage() {
     setSelectedPoints(c.loyaltyPoints ?? 0);
     setSelectedIsActive(c.isActive);
     setError(null);
+    setFormModalOpen(true);
   };
 
   const saveMutation = useMutation({
@@ -96,7 +100,7 @@ export function CustomerCatalogPage() {
     onSuccess: () => {
       toast.success(selectedId ? 'Cập nhật khách hàng thành công.' : 'Thêm khách hàng thành công.');
       qc.invalidateQueries({ queryKey: ['customers'] });
-      if (!selectedId) startNew();
+      setFormModalOpen(false);
     },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi lưu khách hàng.'),
   });
@@ -154,22 +158,22 @@ export function CustomerCatalogPage() {
     {
       key: 'code',
       header: 'Mã KH',
-      render: (c) => <span className="font-mono-data font-bold text-primary">{c.customerCode}</span>,
+      render: (c) => <span className="font-mono-data text-base font-bold text-primary">{c.customerCode}</span>,
     },
     {
       key: 'name',
       header: 'Họ tên',
-      render: (c) => <span className="font-semibold text-on-surface">{c.fullName}</span>,
+      render: (c) => <span className="text-base font-semibold text-on-surface">{c.fullName}</span>,
     },
     {
       key: 'phone',
       header: 'Số điện thoại',
-      render: (c) => <span className="font-mono-data text-on-surface-variant">{c.phoneNumber || '—'}</span>,
+      render: (c) => <span className="font-mono-data text-sm text-on-surface-variant">{c.phoneNumber || '—'}</span>,
     },
     {
       key: 'points',
       header: 'Điểm',
-      render: (c) => <span className="font-mono-data font-bold">{formatNumber(c.loyaltyPoints)} điểm</span>,
+      render: (c) => <span className="font-mono-data text-base font-bold">{formatNumber(c.loyaltyPoints)} điểm</span>,
     },
     {
       key: 'status',
@@ -180,16 +184,16 @@ export function CustomerCatalogPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
-          <h2 className="font-headline text-xl font-bold text-on-surface">Khách hàng</h2>
+          <h2 className="font-headline text-2xl font-bold text-on-surface">Khách hàng</h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={isExporting}
             onClick={handleExport}
-            className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest hover:border-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>{isExporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
@@ -213,107 +217,111 @@ export function CustomerCatalogPage() {
                 type="button"
                 disabled={importMutation.isPending}
                 onClick={() => importInputRef.current?.click()}
-                className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest hover:border-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
               >
                 <Upload className="w-4 h-4 text-primary" />
-                <span>{importMutation.isPending ? 'Đang nhập...' : 'Nhập CSV/Excel'}</span>
+                <span>{importMutation.isPending ? 'Đang nhập...' : 'Nhập tệp'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={startNew}
+                className="btn-primary-gradient btn-shine h-10 px-4 rounded-lg text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Thêm khách hàng</span>
               </button>
             </>
           )}
         </div>
       </div>
 
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
+      <div className="bg-surface-lowest p-3.5 rounded-2xl border border-border-hairline shadow-clinical flex flex-wrap items-center gap-3 animate-intro-reveal">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Tìm mã KH, SĐT, họ tên..."
-            className="w-full h-10 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-lg text-sm"
+            className="w-full h-11 pl-10 pr-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
           />
         </div>
-        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+        <label className="inline-flex items-center gap-2 text-base cursor-pointer">
           <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
-          <span>Hiện đã khóa</span>
+          <span>Đã khóa</span>
         </label>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-8">
-          <DataTable
-            columns={columns}
-            data={customers}
-            rowKey={(c) => c.id}
-            loading={isLoading}
-            onRowClick={selectCustomer}
-            rowClassName={(c) => (selectedId === c.id ? 'bg-secondary-fixed/25' : '')}
-          />
-        </div>
+      <div className="animate-intro-reveal">
+        <DataTable
+          columns={columns}
+          data={customers}
+          rowKey={(c) => c.id}
+          loading={isLoading}
+          onRowClick={selectCustomer}
+          rowClassName={(c) => (selectedId === c.id && formModalOpen ? 'bg-secondary-fixed/25' : '')}
+        />
+      </div>
 
-        <div className="lg:col-span-4 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5">
-          <div className="flex items-center justify-between border-b border-surface-container pb-3">
-            <h3 className="font-headline text-base font-bold">{selectedId ? `Sửa khách hàng` : 'Thêm khách hàng'}</h3>
-            {canEdit && selectedId && (
-              <button type="button" onClick={startNew} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer">
-                <Plus className="w-3.5 h-3.5" /> Thêm mới
-              </button>
-            )}
-          </div>
-
+      <Modal
+        open={formModalOpen}
+        onClose={() => setFormModalOpen(false)}
+        title={selectedId ? 'Sửa khách hàng' : 'Thêm khách hàng'}
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-4">
           <FormErrorBanner message={error} />
 
           {selectedId && (
             <div>
-              <label className="block text-xs font-semibold mb-1.5 text-on-surface">Mã KH</label>
+              <label className="block text-sm font-semibold mb-1.5 text-on-surface">Mã khách hàng</label>
               <input
                 type="text"
                 disabled
                 value={customerCode}
-                className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data disabled:bg-surface-low"
+                className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data disabled:bg-surface-low"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold mb-1.5 text-on-surface">Họ tên *</label>
+            <label className="block text-sm font-semibold mb-1.5 text-on-surface">Họ tên *</label>
             <input
               type="text"
               disabled={!canEdit}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Nhập họ tên khách hàng..."
-              className="w-full h-10 px-3 rounded-lg border border-input-border text-sm"
+              className="w-full h-11 px-3 rounded-lg border border-input-border text-base focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1.5 text-on-surface">Số điện thoại *</label>
+            <label className="block text-sm font-semibold mb-1.5 text-on-surface">Số điện thoại *</label>
             <input
               type="tel"
               disabled={!canEdit}
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
               placeholder="Nhập số điện thoại..."
-              className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
+              className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
             />
           </div>
 
           {selectedId && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Điểm</label>
+                <label className="block text-sm font-semibold mb-1.5 text-on-surface">Điểm tích lũy</label>
                 <input
                   type="text"
                   disabled
                   value={`${formatNumber(selectedPoints)} điểm`}
-                  className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data disabled:bg-surface-low"
+                  className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data disabled:bg-surface-low"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Trạng thái</label>
-                <div className="h-10 flex items-center">
+                <label className="block text-sm font-semibold mb-1.5 text-on-surface">Trạng thái</label>
+                <div className="h-11 flex items-center">
                   <StatusBadge label={selectedIsActive ? 'Hoạt động' : 'Đã khóa'} tone={selectedIsActive ? 'safe' : 'neutral'} />
                 </div>
               </div>
@@ -321,12 +329,12 @@ export function CustomerCatalogPage() {
           )}
 
           {canEdit && (
-            <div className="flex gap-2 pt-1">
+            <div className="flex gap-2.5 pt-2 border-t border-surface-container">
               <button
                 type="button"
                 disabled={saveMutation.isPending}
                 onClick={() => saveMutation.mutate()}
-                className="flex-1 h-10 rounded-lg bg-primary hover:bg-primary-container text-white text-sm font-semibold cursor-pointer"
+                className="btn-primary-gradient btn-shine flex-1 h-11 rounded-xl text-white text-base font-semibold cursor-pointer disabled:opacity-60 active:scale-[0.98]"
               >
                 {saveMutation.isPending ? 'Đang lưu...' : selectedId ? 'Lưu cập nhật' : 'Thêm khách hàng'}
               </button>
@@ -334,7 +342,7 @@ export function CustomerCatalogPage() {
                 <button
                   type="button"
                   onClick={() => toggleMutation.mutate({ id: selectedId, next: !selectedIsActive })}
-                  className="h-10 px-3.5 rounded-lg border border-input-border text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
                 >
                   {selectedIsActive ? <Lock className="w-4 h-4 text-error" /> : <Unlock className="w-4 h-4 text-tertiary" />}
                   <span>{selectedIsActive ? 'Khóa' : 'Mở'}</span>
@@ -343,7 +351,7 @@ export function CustomerCatalogPage() {
             </div>
           )}
         </div>
-      </div>
+      </Modal>
     </div>
   );
 }

@@ -182,4 +182,11 @@ public sealed class UsersController : ControllerBase
     {
         return Ok(_authUserService.UnlockUser(id));
     }
+
+    [HttpDelete("{id:int}")]
+    public IActionResult Delete(int id)
+    {
+        _authUserService.DeleteUser(id);
+        return Ok(new { message = "Xóa tài khoản thành công." });
+    }
 }

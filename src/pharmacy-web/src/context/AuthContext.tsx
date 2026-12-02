@@ -25,6 +25,7 @@ export interface UpdateProfileInput {
 
 interface AuthContextValue {
   user: UserSession | null;
+  profile: UserProfile | null;
   avatarUrl: string | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<UserSession>;
@@ -44,12 +45,14 @@ function getAvatarStorageKey(userId: number) {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserSession | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) {
       setAvatarUrl(null);
+      setProfile(null);
       return;
     }
     try {
@@ -60,7 +63,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.userId]);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setProfile(null);
+    });
     apiGet<UserSession>('/api/auth/me')
       .then((me) => setUser(me))
       .catch(() => setUser(null))
@@ -71,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (username: string, password: string) => {
     const session = await apiPost<UserSession>('/api/auth/login', { username, password });
+    setProfile(null);
     setUser(session);
     return session;
   }, []);
@@ -80,16 +87,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiPost('/api/auth/logout');
     } finally {
       setUser(null);
+      setProfile(null);
     }
   }, []);
 
   const getOwnProfile = useCallback(async () => {
-    return apiGet<UserProfile>('/api/auth/profile');
+    const loaded = await apiGet<UserProfile>('/api/auth/profile');
+    setProfile(loaded);
+    setUser((prev) =>
+      prev && prev.userId === loaded.userId ? { ...prev, fullName: loaded.fullName, role: loaded.role } : prev
+    );
+    return loaded;
   }, []);
 
   const updateOwnProfile = useCallback(async (input: UpdateProfileInput) => {
     const updated = await apiPut<UserProfile>('/api/auth/profile', input);
-    setUser((prev) => (prev ? { ...prev, fullName: updated.fullName } : prev));
+    setProfile(updated);
+    setUser((prev) =>
+      prev ? { ...prev, fullName: updated.fullName, role: updated.role } : prev
+    );
     return updated;
   }, []);
 
@@ -125,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, avatarUrl, loading, login, logout, getOwnProfile, updateOwnProfile, updateAvatar, changeOwnPassword, hasRole }}
+      value={{ user, profile, avatarUrl, loading, login, logout, getOwnProfile, updateOwnProfile, updateAvatar, changeOwnPassword, hasRole }}
     >
       {children}
     </AuthContext.Provider>

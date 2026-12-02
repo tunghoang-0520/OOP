@@ -53,6 +53,7 @@ export function SupplierCatalogPage() {
   const [supplierGroupFilter, setSupplierGroupFilter] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [formModalOpen, setFormModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -107,6 +108,7 @@ export function SupplierCatalogPage() {
     setSelectedIsActive(true);
     setSelectedDebt(0);
     setFormError(null);
+    setFormModalOpen(true);
   };
 
   const selectRow = (s: SupplierDto) => {
@@ -123,6 +125,7 @@ export function SupplierCatalogPage() {
     setSelectedIsActive(s.isActive);
     setSelectedDebt(s.currentDebt);
     setFormError(null);
+    setFormModalOpen(true);
   };
 
   const saveMutation = useMutation({
@@ -158,7 +161,7 @@ export function SupplierCatalogPage() {
     onSuccess: () => {
       toast.success(selectedId ? 'Cập nhật nhà cung cấp thành công.' : 'Thêm nhà cung cấp thành công.');
       qc.invalidateQueries({ queryKey: ['catalog-suppliers'] });
-      if (!selectedId) startNew();
+      setFormModalOpen(false);
     },
     onError: (err) => setFormError(err instanceof ApiError || err instanceof Error ? err.message : 'Lỗi lưu NCC.'),
   });
@@ -214,24 +217,24 @@ export function SupplierCatalogPage() {
     {
       key: 'code',
       header: 'Mã NCC',
-      render: (r) => <span className="font-mono-data font-bold text-primary">{r.supplierCode}</span>,
+      render: (r) => <span className="font-mono-data text-base font-bold text-primary">{r.supplierCode}</span>,
     },
     {
       key: 'name',
-      header: 'Tên Nhà cung cấp & Nhóm',
+      header: 'Tên nhà cung cấp',
       render: (r) => {
         const groupName = r.supplierGroupId ? groupNameMap.get(r.supplierGroupId) : null;
         return (
           <div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-semibold text-on-surface">{r.supplierName}</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-base font-semibold text-on-surface">{r.supplierName}</span>
               {groupName && (
-                <span className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-medium text-on-surface-variant">
+                <span className="px-2 py-0.5 rounded-md bg-surface-container text-xs font-medium text-on-surface-variant">
                   {groupName}
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-outline">{r.address || 'Chưa cập nhật địa chỉ'}</div>
+            <div className="text-xs text-outline mt-0.5">{r.address || 'Chưa cập nhật địa chỉ'}</div>
           </div>
         );
       },
@@ -240,16 +243,16 @@ export function SupplierCatalogPage() {
       key: 'contact',
       header: 'Liên hệ / MST',
       render: (r) => (
-        <div className="text-xs">
+        <div className="text-sm">
           <div className="font-medium text-on-surface">{r.contactPerson || '—'}</div>
-          <div>{r.phoneNumber || '—'}</div>
-          <div className="font-mono-data text-[11px] text-outline">MST: {r.taxCode || '—'}</div>
+          <div className="font-mono-data text-xs">{r.phoneNumber || '—'}</div>
+          <div className="font-mono-data text-xs text-outline">MST: {r.taxCode || '—'}</div>
         </div>
       ),
     },
     {
       key: 'debt',
-      header: 'Công nợ & Hạn TT',
+      header: 'Công nợ & Hạn thanh toán',
       align: 'right',
       render: (r) => {
         const termDays = r.paymentTermDays ?? 30;
@@ -258,10 +261,10 @@ export function SupplierCatalogPage() {
         const isUrgentTerm = hasDebt && termDays <= 15;
         return (
           <div className="flex flex-col items-end gap-0.5">
-            <span className={cn('font-mono-data font-bold', hasDebt ? 'text-error' : 'text-tertiary')}>
+            <span className={cn('font-mono-data text-base font-bold', hasDebt ? 'text-error' : 'text-tertiary')}>
               {formatVnd(r.currentDebt)}
             </span>
-            <span className="text-[11px] text-outline">Hạn TT: {termDays} ngày</span>
+            <span className="text-xs text-outline">Hạn thanh toán: {termDays} ngày</span>
             {(isHighDebt || isUrgentTerm) && (
               <StatusBadge
                 label={isUrgentTerm ? 'Cảnh báo hạn ngắn' : 'Công nợ cao'}
@@ -283,11 +286,20 @@ export function SupplierCatalogPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
-          <h2 className="font-headline text-xl font-bold text-on-surface">Danh mục Nhà cung cấp</h2>
+          <h2 className="font-headline text-2xl font-bold text-on-surface">Nhà cung cấp</h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={handleExport}
+            className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <span>{isExporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
+          </button>
           {canEdit && (
             <>
               <input
@@ -307,97 +319,86 @@ export function SupplierCatalogPage() {
                 type="button"
                 disabled={importMutation.isPending}
                 onClick={() => importInputRef.current?.click()}
-                className="h-9 px-3 rounded-md border border-border-hairline bg-surface-lowest hover:bg-surface-low text-xs font-semibold text-on-surface inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
               >
-                <Upload className="w-3.5 h-3.5 text-primary" />
-                <span>{importMutation.isPending ? 'Đang nhập...' : 'Nhập CSV/Excel'}</span>
+                <Upload className="w-4 h-4 text-primary" />
+                <span>{importMutation.isPending ? 'Đang nhập...' : 'Nhập tệp'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setGroupModalOpen(true)}
-                className="h-9 px-3 rounded-md border border-border-hairline bg-surface-lowest hover:bg-surface-low text-xs font-semibold text-on-surface inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
               >
-                <FolderTree className="w-3.5 h-3.5 text-primary" />
-                <span>QL Nhóm NCC</span>
+                <FolderTree className="w-4 h-4 text-primary" />
+                <span>Nhóm nhà cung cấp</span>
+              </button>
+              <button
+                type="button"
+                onClick={startNew}
+                className="btn-primary-gradient btn-shine h-10 px-4 rounded-lg text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Thêm nhà cung cấp</span>
               </button>
             </>
           )}
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={handleExport}
-            className="h-9 px-3 rounded-md border border-border-hairline bg-surface-lowest hover:bg-surface-low text-xs font-semibold text-on-surface inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-tertiary" />
-            <span>{isExporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
-          </button>
         </div>
       </div>
 
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
+      <div className="bg-surface-lowest p-3.5 rounded-2xl border border-border-hairline shadow-clinical flex flex-wrap items-center gap-3 animate-intro-reveal">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Tìm mã NCC, tên nhà cung cấp, số điện thoại..."
-            className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs outline-none focus:border-primary"
+            className="w-full h-11 pl-10 pr-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
           />
         </div>
         <select
           value={supplierGroupFilter}
           onChange={(e) => setSupplierGroupFilter(e.target.value)}
-          className="h-9 px-2.5 bg-surface-lowest border border-input-border rounded-md text-xs outline-none focus:border-primary"
+          className="h-11 px-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary outline-none transition-all"
         >
           <option value="">Tất cả nhóm NCC</option>
           {supplierGroups.map((g) => (
             <option key={g.id} value={g.id}>
               {g.groupName}
-              {!g.isActive ? ' (Đã khóa)' : ''}
+              {!g.isActive ? ' — Đã khóa' : ''}
             </option>
           ))}
         </select>
-        <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+        <label className="inline-flex items-center gap-2 text-base cursor-pointer">
           <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
-          <span>Hiện NCC đã khóa</span>
+          <span>Đã khóa</span>
         </label>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-8">
-          <DataTable
-            columns={columns}
-            data={suppliers}
-            rowKey={(r) => r.id}
-            loading={isLoading}
-            onRowClick={selectRow}
-            rowClassName={(r) => (selectedId === r.id ? 'bg-secondary-fixed/25' : '')}
-          />
-        </div>
+      <div className="animate-intro-reveal">
+        <DataTable
+          columns={columns}
+          data={suppliers}
+          rowKey={(r) => r.id}
+          loading={isLoading}
+          onRowClick={selectRow}
+          rowClassName={(r) => (selectedId === r.id && formModalOpen ? 'bg-secondary-fixed/25' : '')}
+        />
+      </div>
 
-        <div className="lg:col-span-4 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5">
-          <div className="flex items-center justify-between border-b border-surface-container pb-3">
-            <h3 className="font-headline text-sm font-bold text-on-surface">
-              {selectedId ? `Sửa NCC #${selectedId}` : 'Thêm nhà cung cấp'}
-            </h3>
-            {canEdit && (
-              <button
-                type="button"
-                onClick={startNew}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Tạo mới
-              </button>
-            )}
-          </div>
-
+      <Modal
+        open={formModalOpen}
+        onClose={() => setFormModalOpen(false)}
+        title={selectedId ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp'}
+        maxWidthClass="max-w-xl"
+      >
+        <div className="space-y-4">
           <FormErrorBanner message={formError} />
 
           {selectedId && selectedDebt > 0 && (
             <div
               className={cn(
-                'p-2.5 rounded-lg border text-xs flex items-start gap-2',
+                'p-3 rounded-xl border text-sm flex items-start gap-2.5',
                 selectedDebt >= HIGH_DEBT_THRESHOLD || Number(paymentTermDays || 30) <= 15
                   ? 'bg-rose-50 border-rose-200 text-error'
                   : 'bg-amber-50 border-amber-200 text-amber-800'
@@ -406,10 +407,10 @@ export function SupplierCatalogPage() {
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
                 <div className="font-semibold">
-                  Công nợ hiện tại: {formatVnd(selectedDebt)} (Hạn TT: {Number(paymentTermDays || 30)} ngày)
+                  Công nợ hiện tại: {formatVnd(selectedDebt)} · Hạn thanh toán: {Number(paymentTermDays || 30)} ngày
                 </div>
                 {(selectedDebt >= HIGH_DEBT_THRESHOLD || Number(paymentTermDays || 30) <= 15) && (
-                  <div className="text-[11px] opacity-90">
+                  <div className="text-xs opacity-90 mt-0.5">
                     Lưu ý đối chiếu công nợ trước khi lập phiếu nhập mới.
                   </div>
                 )}
@@ -419,46 +420,49 @@ export function SupplierCatalogPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Mã NCC *</label>
+              <label className="block text-sm font-semibold mb-1.5 text-on-surface">Mã NCC *</label>
               <input
                 type="text"
                 disabled={Boolean(selectedId) || !canEdit}
                 value={supplierCode}
                 onChange={(e) => setSupplierCode(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                placeholder="NCC001"
+                className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data disabled:bg-surface-low focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Mã số thuế</label>
+              <label className="block text-sm font-semibold mb-1.5 text-on-surface">Mã số thuế</label>
               <input
                 type="text"
                 disabled={!canEdit}
                 value={taxCode}
                 onChange={(e) => setTaxCode(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data"
+                placeholder="Nhập MST..."
+                className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Tên nhà cung cấp *</label>
+            <label className="block text-sm font-semibold mb-1.5 text-on-surface">Tên nhà cung cấp *</label>
             <input
               type="text"
               disabled={!canEdit}
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
-              className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs"
+              placeholder="Nhập tên nhà cung cấp..."
+              className="w-full h-11 px-3 rounded-lg border border-input-border text-base focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Nhóm NCC</label>
+              <label className="block text-sm font-semibold mb-1.5 text-on-surface">Nhóm NCC</label>
               <select
                 disabled={!canEdit}
                 value={supplierGroupId}
                 onChange={(e) => setSupplierGroupId(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs bg-surface-lowest disabled:bg-surface-low"
+                className="w-full h-11 px-3 rounded-lg border border-input-border text-base bg-surface-lowest disabled:bg-surface-low focus:border-primary outline-none transition-all"
               >
                 <option value="">-- Chưa phân nhóm --</option>
                 {activeGroups.map((g) => (
@@ -469,65 +473,89 @@ export function SupplierCatalogPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Hạn thanh toán (ngày)</label>
+              <label className="block text-sm font-semibold mb-1.5 text-on-surface">Hạn thanh toán</label>
               <input
                 type="number"
                 min={0}
                 disabled={!canEdit}
                 value={paymentTermDays}
                 onChange={(e) => setPaymentTermDays(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data"
+                className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Người liên hệ</label>
+            <label className="block text-sm font-semibold mb-1.5 text-on-surface">Người liên hệ</label>
             <input
               type="text"
               disabled={!canEdit}
               value={contactPerson}
               onChange={(e) => setContactPerson(e.target.value)}
-              className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs"
+              placeholder="Nhập tên người liên hệ..."
+              className="w-full h-11 px-3 rounded-lg border border-input-border text-base focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Số điện thoại</label>
+              <label className="block text-sm font-semibold mb-1.5 text-on-surface">Số điện thoại</label>
               <input
-                type="text"
+                type="tel"
                 disabled={!canEdit}
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs"
+                placeholder="Nhập SĐT..."
+                className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Email</label>
+              <label className="block text-sm font-semibold mb-1.5 text-on-surface">Email</label>
               <input
                 type="email"
                 disabled={!canEdit}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs"
+                placeholder="email@domain.com"
+                className="w-full h-11 px-3 rounded-lg border border-input-border text-base focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">Địa chỉ</label>
+            <label className="block text-sm font-semibold mb-1.5 text-on-surface">Địa chỉ</label>
             <textarea
               rows={2}
               disabled={!canEdit}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full p-2.5 rounded-md border border-input-border text-xs"
+              placeholder="Nhập địa chỉ..."
+              className="w-full p-3 rounded-lg border border-input-border text-base focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
             />
           </div>
 
+          {selectedId && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-semibold mb-1.5 text-on-surface">Công nợ</label>
+                <input
+                  type="text"
+                  disabled
+                  value={formatVnd(selectedDebt)}
+                  className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data disabled:bg-surface-low"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-1.5 text-on-surface">Trạng thái</label>
+                <div className="h-11 flex items-center">
+                  <StatusBadge label={selectedIsActive ? 'Hoạt động' : 'Đã khóa'} tone={selectedIsActive ? 'safe' : 'neutral'} />
+                </div>
+              </div>
+            </div>
+          )}
+
           {canEdit && (
-            <div className="flex gap-2 pt-1">
+            <div className="flex gap-2.5 pt-2 border-t border-surface-container">
               <button
                 type="button"
                 disabled={saveMutation.isPending}
@@ -535,29 +563,24 @@ export function SupplierCatalogPage() {
                   setFormError(null);
                   saveMutation.mutate();
                 }}
-                className="flex-1 h-9 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer"
+                className="btn-primary-gradient btn-shine flex-1 h-11 rounded-xl text-white text-base font-semibold cursor-pointer disabled:opacity-60 active:scale-[0.98]"
               >
-                {saveMutation.isPending ? 'Đang lưu...' : selectedId ? 'Lưu cập nhật' : 'Thêm NCC mới'}
+                {saveMutation.isPending ? 'Đang lưu...' : selectedId ? 'Lưu cập nhật' : 'Thêm nhà cung cấp'}
               </button>
               {selectedId && (
                 <button
                   type="button"
                   onClick={() => toggleMutation.mutate({ id: selectedId, next: !selectedIsActive })}
-                  className={cn(
-                    'h-9 px-3 rounded-md text-xs font-semibold inline-flex items-center gap-1 cursor-pointer border',
-                    selectedIsActive
-                      ? 'bg-rose-50 border-rose-200 text-error hover:bg-rose-100'
-                      : 'bg-emerald-50 border-emerald-200 text-tertiary hover:bg-emerald-100'
-                  )}
+                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
                 >
-                  {selectedIsActive ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  {selectedIsActive ? <Lock className="w-4 h-4 text-error" /> : <Unlock className="w-4 h-4 text-tertiary" />}
                   <span>{selectedIsActive ? 'Khóa' : 'Mở'}</span>
                 </button>
               )}
             </div>
           )}
         </div>
-      </div>
+      </Modal>
 
       <SupplierGroupManagerModal
         open={groupModalOpen}

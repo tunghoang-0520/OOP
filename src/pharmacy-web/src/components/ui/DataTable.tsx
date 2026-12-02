@@ -50,7 +50,7 @@ export function DataTable<T>({
       <div className="overflow-x-auto w-full">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface-low/90 text-outline text-[11px] font-bold uppercase tracking-wider border-b border-border-hairline">
+            <tr className="bg-surface-low/90 text-outline text-xs font-bold uppercase tracking-wider border-b border-border-hairline">
               {columns.map((col) => (
                 <th
                   key={col.key}
@@ -66,7 +66,7 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-container/80 text-[13px] text-on-surface">
+          <tbody className="divide-y divide-surface-container/80 text-sm text-on-surface">
             {loading ? (
               Array.from({ length: 5 }).map((_, rowIdx) => (
                 <tr key={`skeleton-${rowIdx}`}>

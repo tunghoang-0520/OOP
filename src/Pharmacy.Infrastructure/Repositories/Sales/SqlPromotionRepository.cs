@@ -204,6 +204,29 @@ public sealed class SqlPromotionRepository : IPromotionRepository
         });
     }
 
+    public void Delete(int promotionId, IUnitOfWork? uow = null)
+    {
+        SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
+        {
+            const string sql = """
+                DELETE FROM dbo.Promotion
+                WHERE PromotionId = @PromotionId;
+                """;
+
+            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
+            SqlRepositoryHelper.AddParam(cmd, "@PromotionId", SqlDbType.Int, promotionId);
+
+            try
+            {
+                cmd.ExecuteNonQuery();
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                throw new BusinessRuleException("Không thể xóa chương trình khuyến mãi đã phát sinh giao dịch. Vui lòng tạm ngưng thay vì xóa.");
+            }
+        });
+    }
+
     public void IncrementUsage(int promotionId, DateTime updatedAt, IUnitOfWork? uow = null)
     {
         SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>

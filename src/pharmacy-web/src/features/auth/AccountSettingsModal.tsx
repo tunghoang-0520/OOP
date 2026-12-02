@@ -19,7 +19,7 @@ interface AccountSettingsModalProps {
 }
 
 export function AccountSettingsModal({ open, initialTab, onClose, onLogout }: AccountSettingsModalProps) {
-  const { user, avatarUrl, getOwnProfile, updateOwnProfile, updateAvatar, changeOwnPassword } = useAuth();
+  const { user, profile, avatarUrl, getOwnProfile, updateOwnProfile, updateAvatar, changeOwnPassword } = useAuth();
   const [activeTab, setActiveTab] = useState<AccountSettingsTab>(initialTab);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -49,15 +49,23 @@ export function AccountSettingsModal({ open, initialTab, onClose, onLogout }: Ac
     setNewPassword('');
     setConfirmPassword('');
 
+    const hasCachedProfile = Boolean(profile && user && profile.userId === user.userId);
+    if (hasCachedProfile && profile) {
+      setFullName(profile.fullName ?? '');
+      setPhoneNumber(profile.phoneNumber ?? '');
+      setEmail(profile.email ?? '');
+      setAddress(profile.address ?? '');
+    }
+
     let cancelled = false;
-    setProfileLoading(true);
+    setProfileLoading(!hasCachedProfile);
     getOwnProfile()
-      .then((profile) => {
+      .then((loaded) => {
         if (cancelled) return;
-        setFullName(profile.fullName ?? '');
-        setPhoneNumber(profile.phoneNumber ?? '');
-        setEmail(profile.email ?? '');
-        setAddress(profile.address ?? '');
+        setFullName(loaded.fullName ?? '');
+        setPhoneNumber(loaded.phoneNumber ?? '');
+        setEmail(loaded.email ?? '');
+        setAddress(loaded.address ?? '');
       })
       .catch((err) => {
         if (cancelled) return;

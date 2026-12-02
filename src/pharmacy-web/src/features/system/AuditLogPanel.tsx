@@ -72,9 +72,6 @@ export function AuditLogPanel() {
             <h4 className="font-headline text-sm font-bold text-on-surface">
               Giám sát Nhật ký &amp; Cảnh báo bất thường gần đây
             </h4>
-            <p className="text-[11px] text-outline">
-              Đang lưu {data?.totalLogCount ?? 0} bản ghi (Chính sách lưu trữ: {data?.retentionDays ?? 180} ngày)
-            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">

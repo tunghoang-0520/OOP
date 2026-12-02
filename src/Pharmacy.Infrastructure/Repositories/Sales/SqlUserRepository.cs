@@ -4,6 +4,7 @@ using Pharmacy.Infrastructure.Data;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
 
 namespace Pharmacy.Infrastructure.Repositories.Sales;
 
@@ -205,6 +206,29 @@ public sealed class SqlUserRepository : IUserRepository
 
             cmd.ExecuteNonQuery();
         });
+    }
+
+    public void Delete(int userId, IUnitOfWork? uow = null)
+    {
+        try
+        {
+            SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
+            {
+                const string sql = """
+                    DELETE FROM dbo.[User]
+                    WHERE UserId = @UserId;
+                    """;
+
+                using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
+                SqlRepositoryHelper.AddParam(cmd, "@UserId", SqlDbType.Int, userId);
+                cmd.ExecuteNonQuery();
+            });
+        }
+        catch (DataAccessException ex) when (ex.InnerException is SqlException sqlEx && sqlEx.Number == 547)
+        {
+            throw new BusinessRuleException(
+                "Tài khoản này đã phát sinh dữ liệu nghiệp vụ trong hệ thống nên không thể xóa. Vui lòng sử dụng chức năng Khóa tài khoản.");
+        }
     }
 
     private static User Map(SqlDataReader reader)
