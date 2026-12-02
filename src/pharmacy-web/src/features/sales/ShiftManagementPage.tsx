@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -95,6 +95,42 @@ export function ShiftManagementPage() {
   });
 
   const activeShift = currentData?.hasOpenShift ? currentData.shift : null;
+
+  const todayIso = toIsoDateInput(new Date());
+  const { data: todayClosedShifts = [] } = useQuery({
+    queryKey: ['shifts-closed-today', todayIso],
+    queryFn: () =>
+      apiGet<WorkShiftDetailDto[]>(
+        `/api/shifts?fromDate=${todayIso}&toDate=${todayIso}&status=Closed`
+      ),
+    enabled: openModalVisible,
+  });
+
+  const latestClosedShiftToday = useMemo(() => {
+    if (todayClosedShifts.length === 0) return null;
+    return todayClosedShifts[0];
+  }, [todayClosedShifts]);
+
+  useEffect(() => {
+    if (
+      openModalVisible &&
+      latestClosedShiftToday &&
+      latestClosedShiftToday.actualClosingCash !== null
+    ) {
+      setOpeningCashInput(String(latestClosedShiftToday.actualClosingCash));
+    }
+  }, [openModalVisible, latestClosedShiftToday]);
+
+  const handoverVariance = useMemo(() => {
+    if (!latestClosedShiftToday || latestClosedShiftToday.actualClosingCash === null) {
+      return null;
+    }
+    const val = Number(openingCashInput);
+    if (Number.isNaN(val) || val === latestClosedShiftToday.actualClosingCash) {
+      return null;
+    }
+    return val - latestClosedShiftToday.actualClosingCash;
+  }, [latestClosedShiftToday, openingCashInput]);
 
   const openShiftMutation = useMutation({
     mutationFn: () =>
@@ -439,6 +475,20 @@ export function ShiftManagementPage() {
       >
         <div className="space-y-4">
           {openError && <FormErrorBanner message={openError} />}
+          {handoverVariance !== null && latestClosedShiftToday && (
+            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <strong>Cảnh báo bàn giao cùng ngày:</strong> Ca trước ({latestClosedShiftToday.shiftCode}) chốt két{' '}
+                <strong className="font-mono-data">{formatVnd(latestClosedShiftToday.actualClosingCash ?? 0)}</strong>, tiền đầu ca đang lệch{' '}
+                <strong className="font-mono-data">
+                  {handoverVariance > 0 ? '+' : ''}
+                  {formatVnd(handoverVariance)}
+                </strong>
+                . Vui lòng kiểm tra lại hoặc ghi chú lý do.
+              </div>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold mb-1">Tiền mặt đầu ca (VNĐ) *</label>
             <input
@@ -446,7 +496,8 @@ export function ShiftManagementPage() {
               min={0}
               step={1000}
               value={openingCashInput}
-              onChange={(e) => setOpeningCashInput(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setOpeningCashInput(e.target.value.replace(/^0+(?=\d)/, ''))}
               className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
               placeholder="Ví dụ: 1000000"
             />
@@ -533,7 +584,8 @@ export function ShiftManagementPage() {
                 min={0}
                 step={1000}
                 value={actualCashInput}
-                onChange={(e) => setActualCashInput(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setActualCashInput(e.target.value.replace(/^0+(?=\d)/, ''))}
                 className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
                 placeholder="Nhập số tiền mặt kiểm đếm thực tế..."
               />

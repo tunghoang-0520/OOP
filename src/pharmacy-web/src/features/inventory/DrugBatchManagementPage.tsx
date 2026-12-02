@@ -11,6 +11,7 @@ import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
+import { formatMultiLevelStock, type DrugUnitConversionDto } from './useInventoryRules';
 
 interface BatchManagementItemDto {
   row: {
@@ -88,6 +89,11 @@ export function DrugBatchManagementPage() {
     },
   });
 
+  const { data: unitConversionsByDrug = {} } = useQuery({
+    queryKey: ['all-drug-unit-conversions'],
+    queryFn: () => apiGet<Record<number, DrugUnitConversionDto[]>>('/api/catalog/drugs/units'),
+  });
+
   const queryError = isError
     ? error instanceof ApiError
       ? error.message
@@ -136,12 +142,26 @@ export function DrugBatchManagementPage() {
       key: 'qty',
       header: 'Tồn / Nhập',
       align: 'right',
-      render: (item) => (
-        <span className="font-mono-data font-bold">
-          {formatNumber(item.row.quantityOnHand)}{' '}
-          <span className="font-normal text-outline">/ {formatNumber(item.row.initialQuantity)} {item.row.unit}</span>
-        </span>
-      ),
+      render: (item) => {
+        const multiLevel = formatMultiLevelStock(
+          item.row.quantityOnHand,
+          item.row.unit,
+          unitConversionsByDrug[item.row.drugId]
+        );
+        return multiLevel ? (
+          <div className="text-right">
+            <div className="font-mono-data font-bold text-xs">{multiLevel}</div>
+            <div className="text-[10px] text-outline font-mono-data">
+              ({formatNumber(item.row.quantityOnHand)} / {formatNumber(item.row.initialQuantity)} {item.row.unit})
+            </div>
+          </div>
+        ) : (
+          <span className="font-mono-data font-bold">
+            {formatNumber(item.row.quantityOnHand)}{' '}
+            <span className="font-normal text-outline">/ {formatNumber(item.row.initialQuantity)} {item.row.unit}</span>
+          </span>
+        );
+      },
     },
     {
       key: 'exp',

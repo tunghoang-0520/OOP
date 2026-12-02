@@ -138,6 +138,18 @@ public sealed class SqlWorkShiftRepository : IWorkShiftRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
+                DECLARE @CashInTotal DECIMAL(18,2) = 0;
+                DECLARE @CashOutTotal DECIMAL(18,2) = 0;
+
+                IF OBJECT_ID(N'dbo.WorkShiftCashFlow', N'U') IS NOT NULL
+                BEGIN
+                    SELECT
+                        @CashInTotal = ISNULL(SUM(CASE WHEN FlowType = 1 THEN Amount ELSE 0 END), 0),
+                        @CashOutTotal = ISNULL(SUM(CASE WHEN FlowType = 2 THEN Amount ELSE 0 END), 0)
+                    FROM dbo.WorkShiftCashFlow
+                    WHERE WorkShiftId = @ShiftId;
+                END
+
                 SELECT
                     ISNULL((SELECT COUNT(*) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @CompletedStatus), 0) AS CompletedInvoiceCount,
                     ISNULL((SELECT COUNT(*) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @CancelledStatus), 0) AS CancelledInvoiceCount,
@@ -145,8 +157,8 @@ public sealed class SqlWorkShiftRepository : IWorkShiftRepository
                     ISNULL((SELECT SUM(TotalAmount) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @CompletedStatus AND PaymentMethod = @BankMethod), 0) AS BankTransferSalesTotal,
                     ISNULL((SELECT COUNT(*) FROM dbo.ReturnReceipt WHERE ShiftId = @ShiftId AND Status = @CompletedStatus), 0) AS ReturnReceiptCount,
                     ISNULL((SELECT SUM(TotalRefundAmount) FROM dbo.ReturnReceipt WHERE ShiftId = @ShiftId AND Status = @CompletedStatus), 0) AS CashRefundTotal,
-                    ISNULL((SELECT SUM(Amount) FROM dbo.WorkShiftCashFlow WHERE WorkShiftId = @ShiftId AND FlowType = 1), 0) AS CashInTotal,
-                    ISNULL((SELECT SUM(Amount) FROM dbo.WorkShiftCashFlow WHERE WorkShiftId = @ShiftId AND FlowType = 2), 0) AS CashOutTotal,
+                    @CashInTotal AS CashInTotal,
+                    @CashOutTotal AS CashOutTotal,
                     ISNULL((SELECT COUNT(*) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @DraftStatus), 0) AS PendingInvoiceCount;
                 """;
 
@@ -282,6 +294,9 @@ public sealed class SqlWorkShiftRepository : IWorkShiftRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
+                IF OBJECT_ID(N'dbo.WorkShiftCashFlow', N'U') IS NULL
+                    RETURN;
+
                 SELECT CashFlowId, WorkShiftId, FlowType, Amount, Reason, CreatedByUserId, CreatedAt
                 FROM dbo.WorkShiftCashFlow
                 WHERE WorkShiftId = @WorkShiftId

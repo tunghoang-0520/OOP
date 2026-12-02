@@ -34,6 +34,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useAlertStream } from '../../context/AlertStreamContext';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
 import { usePrintSettings } from '../system/usePrintSettings';
+import { printPharmacyReceipt, type PrintableReceiptPayload } from './printPharmacyReceipt';
+import { KiotVietReceiptPreview } from './KiotVietReceiptPreview';
 
 interface InvoiceManagementSummaryDto {
   id: number;
@@ -522,92 +524,58 @@ export function InvoiceManagementPage() {
       >
         {loadingDetail || !invoiceDetail ? (
           <div className="py-6 text-xs text-outline">Đang chuẩn bị bản in...</div>
-        ) : (
-          <div className="space-y-4">
-            <div
-              className={`p-4 border border-border-hairline rounded-lg space-y-3 bg-white ${
-                printSettings.receiptPaperSize === 'K58'
-                  ? 'max-w-[260px] mx-auto text-[11px]'
-                  : printSettings.receiptPaperSize === 'K80'
-                    ? 'max-w-[340px] mx-auto text-xs'
-                    : 'w-full text-xs'
-              }`}
-            >
-              <div className="text-center border-b border-dashed border-border-hairline pb-2">
-                <div className="font-bold uppercase text-sm">{pharmacyProfile.pharmacyName}</div>
-                {pharmacyProfile.pharmacyAddress && <div className="text-[11px] text-outline">{pharmacyProfile.pharmacyAddress}</div>}
-                {pharmacyProfile.pharmacyHotline && <div className="text-[11px] text-outline">ĐT: {pharmacyProfile.pharmacyHotline}</div>}
-                <div className="font-bold mt-2">HÓA ĐƠN BÁN LẺ (BẢN SAO)</div>
-                <div className="font-mono-data text-[11px]">Số: {invoiceDetail.header.invoiceCode}</div>
-                <div className="font-mono-data text-[11px] text-outline">
-                  {formatDateTime(invoiceDetail.header.documentDate)}
-                </div>
-              </div>
+        ) : (() => {
+          const reprintPayload: PrintableReceiptPayload = {
+            invoiceCode: invoiceDetail.header.invoiceCode,
+            documentDate: invoiceDetail.header.documentDate,
+            isCopy: true,
+            pharmacyName: pharmacyProfile.pharmacyName,
+            pharmacyAddress: pharmacyProfile.pharmacyAddress,
+            pharmacyHotline: pharmacyProfile.pharmacyHotline,
+            pharmacyTaxCode: pharmacyProfile.pharmacyTaxCode,
+            gppCertificateNumber: pharmacyProfile.gppCertificateNumber,
+            chiefPharmacistName: pharmacyProfile.chiefPharmacistName,
+            customerName: invoiceDetail.header.customerName || 'Khách lẻ',
+            cashierName: invoiceDetail.header.createdByUserName,
+            paymentMethod: invoiceDetail.header.paymentMethod,
+            subtotal: invoiceDetail.header.subtotal,
+            discountAmount: invoiceDetail.header.discountAmount,
+            totalAmount: invoiceDetail.header.totalAmount,
+            usageNote: printSettings.receiptUsageNote,
+            greetingMessage: printSettings.receiptGreetingMessage,
+            paperSize: printSettings.receiptPaperSize,
+            items: invoiceDetail.items.map((line) => ({
+              drugName: line.drugName,
+              batchInfo: `Lô #${line.batchId}`,
+              unit: line.unit || '—',
+              quantity: line.quantity,
+              unitPrice: line.historicalUnitPrice,
+              lineTotal: line.lineTotal,
+            })),
+          };
+          return (
+            <div className="space-y-4">
+              <KiotVietReceiptPreview data={reprintPayload} />
 
-              <div className="space-y-0.5 text-[11px]">
-                <div>Khách hàng: <strong>{invoiceDetail.header.customerName}</strong></div>
-                <div>Thu ngân: {invoiceDetail.header.createdByUserName}</div>
-              </div>
-
-              <table className="w-full border-t border-b border-dashed border-border-hairline py-1 text-[11px]">
-                <thead>
-                  <tr className="border-b border-border-hairline">
-                    <th className="text-left py-1">Thuốc</th>
-                    <th className="text-right py-1">SL</th>
-                    <th className="text-right py-1">T.Tiền</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoiceDetail.items.map((line, idx) => (
-                    <tr key={`${line.drugId}-${line.batchId}-${idx}`}>
-                      <td className="py-1 pr-2">{line.drugName}</td>
-                      <td className="py-1 text-right font-mono-data">{line.quantity}</td>
-                      <td className="py-1 text-right font-mono-data">{formatVnd(line.lineTotal)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="space-y-1 text-[11px]">
-                <div className="flex justify-between">
-                  <span>Tạm tính:</span>
-                  <span className="font-mono-data">{formatVnd(invoiceDetail.header.subtotal)}</span>
-                </div>
-                {invoiceDetail.header.discountAmount > 0 && (
-                  <div className="flex justify-between">
-                    <span>Giảm giá:</span>
-                    <span className="font-mono-data">-{formatVnd(invoiceDetail.header.discountAmount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between font-bold text-xs pt-1 border-t border-dashed border-border-hairline">
-                  <span>Tổng cộng:</span>
-                  <span className="font-mono-data">{formatVnd(invoiceDetail.header.totalAmount)}</span>
-                </div>
-              </div>
-
-              <div className="text-center text-[11px] text-outline pt-2 border-t border-dashed border-border-hairline">
-                Cảm ơn quý khách!
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => printPharmacyReceipt(reprintPayload)}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" /> In hóa đơn
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintInvoiceId(null)}
+                  className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold cursor-pointer"
+                >
+                  Đóng
+                </button>
               </div>
             </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-xs font-semibold cursor-pointer"
-              >
-                <Printer className="w-4 h-4" /> In hóa đơn
-              </button>
-              <button
-                type="button"
-                onClick={() => setPrintInvoiceId(null)}
-                className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
 
       {/* Modal Hủy Hóa đơn 24h (Admin) */}

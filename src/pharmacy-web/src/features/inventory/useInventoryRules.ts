@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '../../lib/apiClient';
+import { formatNumber } from '../../lib/formatters';
 
 export interface InventoryRulesRuntimeDto {
   standardUnits: string[];
@@ -57,4 +58,34 @@ export function roundDoseToBaseUnits(rawBaseQty: number, mode: string): number {
     default:
       return Math.max(1, Math.ceil(rawBaseQty));
   }
+}
+
+export function formatMultiLevelStock(
+  quantityInBase: number,
+  baseUnit: string,
+  conversions?: DrugUnitConversionDto[] | null
+): string | null {
+  if (!conversions || conversions.length === 0) return null;
+  const higherUnits = conversions
+    .filter((u) => !u.isBaseUnit && u.conversionFactor > 1)
+    .sort((a, b) => b.conversionFactor - a.conversionFactor);
+
+  if (higherUnits.length === 0) return null;
+
+  let remaining = Math.max(0, Math.floor(quantityInBase));
+  const parts: string[] = [];
+
+  for (const unit of higherUnits) {
+    const count = Math.floor(remaining / unit.conversionFactor);
+    if (count > 0) {
+      parts.push(`${formatNumber(count)} ${unit.unitName}`);
+      remaining %= unit.conversionFactor;
+    }
+  }
+
+  if (remaining > 0 || parts.length === 0) {
+    parts.push(`${formatNumber(remaining)} ${baseUnit}`);
+  }
+
+  return parts.join(' • ');
 }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Barcode,
@@ -25,7 +25,7 @@ import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
 import { BarcodeLabelModal, generateEan13Barcode, type BarcodeLabelDrug } from './BarcodeLabelModal';
-import { useInventoryRules, type DrugUnitConversionDto } from './useInventoryRules';
+import { formatMultiLevelStock, useInventoryRules, type DrugUnitConversionDto } from './useInventoryRules';
 
 interface DrugCategoryDto {
   id: number;
@@ -191,6 +191,11 @@ export function DrugCatalogPage() {
       const params = buildFilterParams();
       return apiGet<DrugSummaryDto[]>(`/api/catalog/drugs?${params.toString()}`);
     },
+  });
+
+  const { data: unitConversionsByDrug = {} } = useQuery({
+    queryKey: ['all-drug-unit-conversions'],
+    queryFn: () => apiGet<Record<number, DrugUnitConversionDto[]>>('/api/catalog/drugs/units'),
   });
 
   const startNew = () => {
@@ -418,16 +423,37 @@ export function DrugCatalogPage() {
         const effMax = r.maximumStockLevel ?? rules.defaultMaxStockThreshold;
         const isBelowMin = r.totalAvailableStock <= r.minimumStockLevel;
         const isOverMax = effMax > 0 && r.totalAvailableStock >= effMax;
+        const multiLevel = formatMultiLevelStock(
+          r.totalAvailableStock,
+          r.unit,
+          unitConversionsByDrug[r.drugId]
+        );
         return (
           <div className="text-right">
-            <span
-              className={cn(
-                'font-mono-data font-bold',
-                isBelowMin ? 'text-error' : isOverMax ? 'text-amber-700' : 'text-on-surface'
-              )}
-            >
-              {formatNumber(r.totalAvailableStock)} / {formatNumber(r.minimumStockLevel)} {r.unit}
-            </span>
+            {multiLevel ? (
+              <>
+                <div
+                  className={cn(
+                    'font-mono-data font-bold text-xs',
+                    isBelowMin ? 'text-error' : isOverMax ? 'text-amber-700' : 'text-on-surface'
+                  )}
+                >
+                  {multiLevel}
+                </div>
+                <div className="text-[10px] text-outline font-mono-data">
+                  ({formatNumber(r.totalAvailableStock)} / ĐM {formatNumber(r.minimumStockLevel)} {r.unit})
+                </div>
+              </>
+            ) : (
+              <span
+                className={cn(
+                  'font-mono-data font-bold',
+                  isBelowMin ? 'text-error' : isOverMax ? 'text-amber-700' : 'text-on-surface'
+                )}
+              >
+                {formatNumber(r.totalAvailableStock)} / {formatNumber(r.minimumStockLevel)} {r.unit}
+              </span>
+            )}
             {effMax > 0 && (
               <div className="text-[10px] text-outline font-mono-data">Max: {formatNumber(effMax)}</div>
             )}
@@ -1280,15 +1306,16 @@ function UnitConversionModal({
   const [rows, setRows] = useState<EditableUnitRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
 
-  const { data: existing = [], isLoading } = useQuery({
+  const { data: existing, isLoading } = useQuery({
     queryKey: ['drug-unit-conversions', drugId],
     queryFn: () => apiGet<DrugUnitConversionDto[]>(`/api/catalog/drugs/${drugId}/units`),
     enabled: open && drugId > 0,
   });
 
-  useMemo(() => {
-    if (!open) return;
-    if (existing.length > 0) {
+  useEffect(() => {
+    if (!open || isLoading) return;
+    setErr(null);
+    if (existing && existing.length > 0) {
       setRows(
         existing.map((x) => ({
           unitName: x.unitName,
@@ -1309,7 +1336,7 @@ function UnitConversionModal({
         },
       ]);
     }
-  }, [open, existing, baseUnit, basePrice]);
+  }, [open, isLoading, existing, baseUnit, basePrice]);
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -1352,9 +1379,23 @@ function UnitConversionModal({
     >
       <div className="space-y-3">
         <FormErrorBanner message={err} />
-        <p className="text-xs text-outline">
-          Thiết lập các đơn vị đóng gói (VD: 1 Vỉ = 10 {baseUnit}, 1 Hộp = 100 {baseUnit}) kèm giá bán và mã vạch riêng.
-        </p>
+        {(() => {
+          const normalizedBase = (baseUnit || '').trim().toLowerCase();
+          const isPackageBase = ['hộp', 'chai', 'tuýp', 'lọ', 'thùng'].includes(normalizedBase);
+          const exampleText = isPackageBase
+            ? `VD: 1 Lốc = 5 ${baseUnit}, 1 Thùng = 20 ${baseUnit}`
+            : `VD: 1 Vỉ = 10 ${baseUnit || 'Viên'}, 1 Hộp = 100 ${baseUnit || 'Viên'}`;
+          return (
+            <p className="text-xs text-outline">
+              Thiết lập các đơn vị đóng gói lớn hơn đơn vị cơ bản <strong>{baseUnit || 'ĐVT'}</strong> ({exampleText}) kèm giá bán và mã vạch riêng.
+              {isPackageBase && (
+                <span className="block mt-0.5 text-[11px] text-amber-700">
+                  Lưu ý: Đơn vị cơ bản hiện tại là &ldquo;{baseUnit}&rdquo; (hệ số 1). Nếu muốn quy đổi từ Viên/Vỉ lên Hộp, hãy đổi Đơn vị cơ bản của thuốc về &ldquo;Viên&rdquo;.
+                </span>
+              )}
+            </p>
+          );
+        })()}
 
         {isLoading ? (
           <div className="py-6 text-center text-xs text-outline">Đang tải quy đổi đơn vị...</div>
@@ -1451,18 +1492,29 @@ function UnitConversionModal({
           <div className="flex items-center justify-between pt-2 border-t border-surface-container">
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                const normalizedBase = (baseUnit || '').trim().toLowerCase();
+                const isPackageBase = ['hộp', 'chai', 'tuýp', 'lọ', 'thùng'].includes(normalizedBase);
+                const preferredOrder = isPackageBase
+                  ? ['Lốc', 'Thùng', 'Kiện', ...standardUnits]
+                  : ['Vỉ', 'Hộp', 'Thùng', ...standardUnits];
+                const nextUnit =
+                  preferredOrder.find(
+                    (u) =>
+                      u.trim().toLowerCase() !== normalizedBase &&
+                      !rows.some((r) => r.unitName.trim().toLowerCase() === u.trim().toLowerCase())
+                  ) ?? 'Thùng';
                 setRows([
                   ...rows,
                   {
-                    unitName: standardUnits.find((u) => !rows.some((r) => r.unitName === u)) ?? 'Hộp',
+                    unitName: nextUnit,
                     conversionFactor: '10',
                     sellingPrice: String((basePrice || 1000) * 10),
                     barcode: '',
                     isBaseUnit: false,
                   },
-                ])
-              }
+                ]);
+              }}
               className="h-8 px-3 rounded-md border border-border-hairline text-xs font-semibold hover:bg-surface-container cursor-pointer inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" /> Thêm đơn vị quy đổi
