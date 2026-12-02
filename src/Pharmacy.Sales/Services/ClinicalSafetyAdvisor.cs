@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Pharmacy.Sales.Repositories;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Security;
@@ -120,28 +121,36 @@ public sealed class ClinicalSafetyAdvisor
 
     private readonly IInventoryQueryService _inventoryQueryService;
     private readonly ICurrentUserContext _userContext;
+    private readonly ICustomerRepository? _customerRepo;
 
     public ClinicalSafetyAdvisor(
         IInventoryQueryService inventoryQueryService,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        ICustomerRepository? customerRepo = null)
     {
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
         ArgumentNullException.ThrowIfNull(userContext);
 
         _inventoryQueryService = inventoryQueryService;
         _userContext = userContext;
+        _customerRepo = customerRepo;
     }
 
     /// <summary>
-    /// Đánh giá toàn diện an toàn lâm sàng cho danh sách mã thuốc trong giỏ hàng.
+    /// Đánh giá toàn diện an toàn lâm sàng cho danh sách mã thuốc trong giỏ hàng
+    /// và đồng bộ cảnh báo tiền sử dị ứng của khách hàng (nếu có).
     /// </summary>
-    public ClinicalSafetyReport EvaluateCart(IReadOnlyList<int> drugIds)
+    public ClinicalSafetyReport EvaluateCart(
+        IReadOnlyList<int> drugIds,
+        int? customerId = null,
+        string? allergyNotes = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
         ArgumentNullException.ThrowIfNull(drugIds);
 
+        string? resolvedAllergyNotes = ResolveAllergyNotes(customerId, allergyNotes);
         var distinctIds = drugIds.Where(id => id > 0).Distinct().ToList();
-        if (distinctIds.Count == 0)
+        if (distinctIds.Count == 0 && string.IsNullOrWhiteSpace(resolvedAllergyNotes))
         {
             return new ClinicalSafetyReport(Array.Empty<ClinicalSafetyWarning>());
         }
@@ -156,17 +165,41 @@ public sealed class ClinicalSafetyAdvisor
             }
         }
 
-        return EvaluateDrugs(drugs);
+        return EvaluateDrugs(drugs, resolvedAllergyNotes);
+    }
+
+    private string? ResolveAllergyNotes(int? customerId, string? allergyNotes)
+    {
+        if (!string.IsNullOrWhiteSpace(allergyNotes))
+        {
+            return allergyNotes.Trim();
+        }
+
+        if (customerId is > 0 && _customerRepo is not null)
+        {
+            string? dbNotes = _customerRepo.GetById(customerId.Value)?.AllergyNotes;
+            return string.IsNullOrWhiteSpace(dbNotes) ? null : dbNotes.Trim();
+        }
+
+        return null;
     }
 
     /// <summary>
-    /// Hàm lõi thuần miền (không phụ thuộc DB) đánh giá trùng hoạt chất và tương tác thuốc–thuốc.
+    /// Hàm lõi thuần miền (không phụ thuộc DB) đánh giá trùng hoạt chất, tương tác thuốc–thuốc
+    /// và đối chiếu tiền sử dị ứng khách hàng.
     /// </summary>
-    public static ClinicalSafetyReport EvaluateDrugs(IReadOnlyList<DrugSummaryDto> drugs)
+    public static ClinicalSafetyReport EvaluateDrugs(
+        IReadOnlyList<DrugSummaryDto> drugs,
+        string? allergyNotes = null)
     {
         ArgumentNullException.ThrowIfNull(drugs);
 
         var warnings = new List<ClinicalSafetyWarning>();
+        if (!string.IsNullOrWhiteSpace(allergyNotes))
+        {
+            warnings.Add(BuildAllergyWarning(drugs, allergyNotes.Trim()));
+        }
+
         if (drugs.Count == 0)
         {
             return new ClinicalSafetyReport(warnings.AsReadOnly());
@@ -279,6 +312,56 @@ public sealed class ClinicalSafetyAdvisor
                 yield return normalized;
             }
         }
+    }
+
+    private static ClinicalSafetyWarning BuildAllergyWarning(
+        IReadOnlyList<DrugSummaryDto> drugs,
+        string allergyNotes)
+    {
+        List<string> allergyTerms = ExtractAllergyTerms(allergyNotes);
+        var matchedDrugs = new List<string>();
+
+        foreach (DrugSummaryDto drug in drugs)
+        {
+            bool isMatch = allergyTerms.Any(term =>
+                drug.DrugName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || (!string.IsNullOrWhiteSpace(drug.ActiveIngredient)
+                    && drug.ActiveIngredient.Contains(term, StringComparison.OrdinalIgnoreCase))
+                || ExtractNormalizedIngredients(drug.ActiveIngredient)
+                    .Any(ingredient => term.Contains(ingredient, StringComparison.OrdinalIgnoreCase)));
+
+            if (isMatch)
+            {
+                matchedDrugs.Add($"{drug.DrugName} ({drug.DrugCode})");
+            }
+        }
+
+        if (matchedDrugs.Count > 0)
+        {
+            return new ClinicalSafetyWarning(
+                Severity: ClinicalWarningSeverity.Critical,
+                Category: "ALLERGY_PROFILE",
+                Title: "CẢNH BÁO DỊ ỨNG KHÁCH HÀNG — Phát hiện thuốc trùng tiền sử dị ứng!",
+                Detail: $"Tiền sử dị ứng: {allergyNotes}. Thuốc trong giỏ có nguy cơ liên quan: {string.Join(", ", matchedDrugs)}.",
+                Recommendation: "KHÔNG cấp phát thuốc nghi ngờ gây dị ứng; kiểm tra kỹ hoạt chất và đổi sang thuốc thay thế an toàn.");
+        }
+
+        return new ClinicalSafetyWarning(
+            Severity: ClinicalWarningSeverity.Critical,
+            Category: "ALLERGY_PROFILE",
+            Title: "Hồ sơ dị ứng khách hàng",
+            Detail: $"Khách hàng có ghi nhận tiền sử dị ứng: {allergyNotes}.",
+            Recommendation: "Đối chiếu kỹ hoạt chất và tá dược của toàn bộ thuốc trong giỏ với tiền sử dị ứng trước khi thanh toán.");
+    }
+
+    private static List<string> ExtractAllergyTerms(string allergyNotes)
+    {
+        return allergyNotes
+            .Split([',', ';', '|', '+', '/', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(term => term.Trim())
+            .Where(term => term.Length >= 2)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private static bool ContainsIngredient(string? activeIngredient, string keyword)

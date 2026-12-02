@@ -16,6 +16,7 @@ import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { cn } from '../../lib/cn';
+import { type DrugUnitConversionDto } from './useInventoryRules';
 
 interface DrugDto {
   drugId: number;
@@ -76,6 +77,7 @@ export function ImportReceiptPage() {
 
   // Line input states
   const [lineDrugId, setLineDrugId] = useState<number>(0);
+  const [lineConversionFactor, setLineConversionFactor] = useState<number>(1);
   const [lineBatchNo, setLineBatchNo] = useState('');
   const [lineMfgDate, setLineMfgDate] = useState(toIsoDateInput(addDays(new Date(), -30)));
   const [lineExpDate, setLineExpDate] = useState(toIsoDateInput(addDays(new Date(), 365)));
@@ -85,6 +87,13 @@ export function ImportReceiptPage() {
   const { data: drugs = [] } = useQuery({
     queryKey: ['catalog-drugs-all'],
     queryFn: () => apiGet<DrugDto[]>('/api/catalog/drugs'),
+  });
+
+  const { data: lineUnitConversions = [] } = useQuery({
+    queryKey: ['drug-unit-conversions', lineDrugId],
+    queryFn: () => apiGet<DrugUnitConversionDto[]>(`/api/catalog/drugs/${lineDrugId}/units`),
+    enabled: lineDrugId > 0,
+    retry: false,
   });
 
   const { data: suppliers = [] } = useQuery({
@@ -173,6 +182,10 @@ export function ImportReceiptPage() {
       return;
     }
 
+    const factor = Math.max(1, lineConversionFactor);
+    const convertedQty = lineQty * factor;
+    const convertedPrice = factor > 1 ? Math.round((linePrice / factor) * 100) / 100 : linePrice;
+
     setLines((prev) => [
       ...prev,
       {
@@ -180,11 +193,12 @@ export function ImportReceiptPage() {
         batchNumber: lineBatchNo.trim(),
         manufactureDate: lineMfgDate,
         expiryDate: lineExpDate,
-        quantity: lineQty,
-        unitImportPrice: linePrice,
+        quantity: convertedQty,
+        unitImportPrice: convertedPrice,
       },
     ]);
     setLineBatchNo('');
+    setLineConversionFactor(1);
   };
 
   const saveDraftMutation = useMutation({
@@ -403,7 +417,10 @@ export function ImportReceiptPage() {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <select
                   value={lineDrugId}
-                  onChange={(e) => setLineDrugId(Number(e.target.value))}
+                  onChange={(e) => {
+                    setLineDrugId(Number(e.target.value));
+                    setLineConversionFactor(1);
+                  }}
                   className="sm:col-span-5 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs"
                 >
                   <option value={0}>-- Chọn thuốc --</option>
@@ -437,6 +454,33 @@ export function ImportReceiptPage() {
                   className="sm:col-span-2 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                 />
               </div>
+
+              {lineDrugId > 0 && lineUnitConversions.some((u) => !u.isBaseUnit && u.conversionFactor > 1) && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-outline font-medium">Đơn vị nhập:</span>
+                  <select
+                    aria-label="Đơn vị quy đổi nhập kho"
+                    value={lineConversionFactor}
+                    onChange={(e) => setLineConversionFactor(Number(e.target.value))}
+                    className="h-7 px-2 rounded border border-input-border bg-surface-lowest text-xs font-medium"
+                  >
+                    <option value={1}>{drugMap.get(lineDrugId)?.unit || 'Đơn vị gốc'} (×1)</option>
+                    {lineUnitConversions
+                      .filter((u) => !u.isBaseUnit && u.conversionFactor > 1)
+                      .map((u) => (
+                        <option key={u.id} value={u.conversionFactor}>
+                          {u.unitName} (×{u.conversionFactor})
+                        </option>
+                      ))}
+                  </select>
+                  {lineConversionFactor > 1 && (
+                    <span className="text-[11px] text-primary font-medium">
+                      → Quy đổi: {formatNumber(lineQty * lineConversionFactor)} {drugMap.get(lineDrugId)?.unit} • Giá gốc:{' '}
+                      {formatVnd(Math.round((linePrice / lineConversionFactor) * 100) / 100)}/{drugMap.get(lineDrugId)?.unit}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                 <div className="sm:col-span-4 flex items-center gap-1.5 text-xs">

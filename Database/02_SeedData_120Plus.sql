@@ -422,5 +422,115 @@ INSERT INTO dbo.VietQrSetting
 VALUES
     (1, '970436', N'Vietcombank', '0123456789', N'NHA THUOC PHARMCARE PRO', N'PHARMCARE', 1, '2026-11-01 08:00:00');
 
+-- 11. SUPPLIER GROUPS & SUPPLIER EXTENSIONS (Branch 2 Catalog Upgrade)
+SET IDENTITY_INSERT dbo.SupplierGroup ON;
+INSERT INTO dbo.SupplierGroup (SupplierGroupId, GroupCode, GroupName, Description, IsActive, CreatedAt)
+VALUES
+    (1, N'NNCC01', N'Nhà sản xuất & phân phối trong nước', N'Công ty dược phẩm nội địa đạt chuẩn GMP-WHO', 1, '2026-09-01 08:00:00'),
+    (2, N'NNCC02', N'Nhà phân phối nhập khẩu',               N'Đối tác phân phối thuốc ngoại nhập chính hãng', 1, '2026-09-01 08:00:00'),
+    (3, N'NNCC03', N'Nhà cung cấp ngừng hợp tác',            N'Nhóm lưu trữ lịch sử NCC đã tạm ngưng',         0, '2026-09-01 08:00:00');
+SET IDENTITY_INSERT dbo.SupplierGroup OFF;
+
+UPDATE dbo.Supplier SET SupplierGroupId = 1, ContactPerson = N'Nguyễn Văn Hùng',  PaymentTermDays = 30 WHERE SupplierId = 1;
+UPDATE dbo.Supplier SET SupplierGroupId = 1, ContactPerson = N'Trần Thị Thu Hà',  PaymentTermDays = 45 WHERE SupplierId = 2;
+UPDATE dbo.Supplier SET SupplierGroupId = 2, ContactPerson = N'Lê Minh Tuấn',     PaymentTermDays = 30 WHERE SupplierId = 3;
+UPDATE dbo.Supplier SET SupplierGroupId = 1, ContactPerson = N'Phạm Quốc Bảo',    PaymentTermDays = 30 WHERE SupplierId = 4;
+UPDATE dbo.Supplier SET SupplierGroupId = 3, ContactPerson = N'Vũ Hoàng Long',    PaymentTermDays = 15 WHERE SupplierId = 5;
+
+-- 12. DRUG GPP METADATA (Keep DrugId 1,2,3,7,8,12 OTC for sales tests)
+UPDATE dbo.Drug
+SET NationalDrugCode = N'VD-21912-14', RegistrationNumber = N'VD-21912-14',
+    DosageForm = N'Viên nén bao phim', Concentration = N'500mg',
+    Manufacturer = N'Dược Hậu Giang', CountryOfOrigin = N'Việt Nam',
+    ShortName = N'PARA500', StorageLocation = N'Kệ A1 - Tầng 1'
+WHERE DrugId = 1;
+
+UPDATE dbo.Drug
+SET NationalDrugCode = N'VN-18432-14', RegistrationNumber = N'VN-18432-14',
+    DosageForm = N'Viên nang cứng', Concentration = N'500mg',
+    Manufacturer = N'GSK', CountryOfOrigin = N'Pháp',
+    ShortName = N'AMOX500', StorageLocation = N'Kệ B2 - Tầng 1'
+WHERE DrugId = 5;
+
+UPDATE dbo.Drug
+SET NationalDrugCode = N'VD-29811-18', RegistrationNumber = N'VD-29811-18',
+    DosageForm = N'Viên nén', Concentration = N'10mg',
+    Manufacturer = N'Traphaco', CountryOfOrigin = N'Việt Nam',
+    ShortName = N'LORAT10', StorageLocation = N'Kệ A3 - Tầng 2'
+WHERE DrugId = 38;
+
+UPDATE dbo.Drug
+SET NationalDrugCode = N'VD-31045-19', RegistrationNumber = N'VD-31045-19',
+    DosageForm = N'Viên sủi', Concentration = N'1000mg',
+    Manufacturer = N'Imexpharm', CountryOfOrigin = N'Việt Nam',
+    ShortName = N'VITC1000', StorageLocation = N'Kệ C1 - Tầng 1'
+WHERE DrugId = 62;
+
+UPDATE dbo.Drug
+SET IsPrescriptionDrug = 1,
+    RegistrationNumber = N'VN-22019-19',
+    StorageLocation = N'Tủ Rx - Ngăn 01'
+WHERE DrugId IN (86, 87, 98);
+
+-- 13. CUSTOMER GROUPS & CUSTOMER GPP PROFILE EXTENSIONS
+SET IDENTITY_INSERT dbo.CustomerGroup ON;
+INSERT INTO dbo.CustomerGroup (CustomerGroupId, GroupCode, GroupName, Description, IsActive, CreatedAt)
+VALUES
+    (1, N'NKH01', N'Khách hàng phổ thông',    N'Khách mua lẻ tại quầy',                         1, '2026-09-01 08:00:00'),
+    (2, N'NKH02', N'Khách hàng thân thiết',   N'Khách hàng hạng Silver / Gold tích điểm',       1, '2026-09-01 08:00:00'),
+    (3, N'NKH03', N'Khách VIP & Bệnh mãn tính', N'Khách hàng hạng VIP cần theo dõi hồ sơ bệnh', 1, '2026-09-01 08:00:00');
+SET IDENTITY_INSERT dbo.CustomerGroup OFF;
+
+UPDATE dbo.Customer SET CustomerGroupId = 1, Gender = 1, Address = N'Hai Bà Trưng, Hà Nội' WHERE MemberTier = 1;
+UPDATE dbo.Customer SET CustomerGroupId = 2, Gender = 2, Address = N'Đống Đa, Hà Nội'      WHERE MemberTier IN (2, 3);
+UPDATE dbo.Customer SET CustomerGroupId = 3, Gender = 1, Address = N'Cầu Giấy, Hà Nội'     WHERE MemberTier = 4;
+UPDATE dbo.Customer SET DateOfBirth = '1988-05-14', CitizenId = N'001088012345', HealthInsuranceNumber = N'DN4010012345678', AllergyNotes = N'Dị ứng Penicillin' WHERE CustomerId = 2;
+UPDATE dbo.Customer SET DateOfBirth = '1975-11-20', CitizenId = N'001075098765', AllergyNotes = N'Dị ứng Aspirin' WHERE CustomerId = 10;
+
+-- 14. PROMOTION SCOPE & TIER CONFIGURATION
+UPDATE dbo.Promotion
+SET ApplicableScope = 2, TargetCategoryId = 1, MinMemberTier = 2, UsageLimit = 100
+WHERE PromotionId = 4;
+
+-- 15. PRESCRIPTION TEMPLATES & ITEMS (dbo.PrescriptionTemplate + dbo.PrescriptionTemplateItem)
+SET IDENTITY_INSERT dbo.PrescriptionTemplate ON;
+INSERT INTO dbo.PrescriptionTemplate (PrescriptionTemplateId, TemplateCode, TemplateName, Diagnosis, Notes, IsActive, CreatedAt)
+VALUES
+    (1, N'DT-MAU-01', N'Đơn mẫu cảm sốt thông thường', N'Cảm cúm / Sốt nhẹ (J00)',       N'Uống nhiều nước, nghỉ ngơi', 1, '2026-09-01 08:00:00'),
+    (2, N'DT-MAU-02', N'Đơn mẫu viêm mũi dị ứng',      N'Viêm mũi dị ứng theo mùa (J30)', N'Tránh bụi phấn, uống sau ăn', 1, '2026-09-01 08:00:00'),
+    (3, N'DT-MAU-03', N'Đơn mẫu bổ sung vitamin',      N'Suy nhược nhẹ / Tăng đề kháng', N'Dùng vào buổi sáng',          1, '2026-09-01 08:00:00');
+SET IDENTITY_INSERT dbo.PrescriptionTemplate OFF;
+
+SET IDENTITY_INSERT dbo.PrescriptionTemplateItem ON;
+INSERT INTO dbo.PrescriptionTemplateItem (PrescriptionTemplateItemId, PrescriptionTemplateId, DrugId, Quantity, DosageInstruction)
+VALUES
+    (1, 1,  1, 1, N'Uống 1 viên/lần khi sốt >= 38.5 độ C, cách nhau 4–6 giờ'),
+    (2, 1, 62, 1, N'Hòa tan 1 viên sủi vào 200ml nước, uống 1 lần/ngày vào buổi sáng'),
+    (3, 2, 38, 1, N'Uống 1 viên/lần/ngày vào buổi tối'),
+    (4, 2,  1, 1, N'Uống 1 viên khi đau đầu hoặc sốt nhẹ'),
+    (5, 3, 62, 1, N'Uống 1 viên sủi mỗi sáng sau ăn'),
+    (6, 3,  2, 1, N'Dùng theo hướng dẫn trên bao bì sản phẩm');
+SET IDENTITY_INSERT dbo.PrescriptionTemplateItem OFF;
+
+-- 16. PRICE BOOKS & SAMPLE CUSTOMER DEBT (Commercial Gaps Upgrade)
+SET IDENTITY_INSERT dbo.PriceBook ON;
+INSERT INTO dbo.PriceBook (PriceBookId, PriceBookCode, PriceBookName, CustomerGroupId, MinMemberTier, StartDate, EndDate, IsDefault, IsActive, Description, CreatedAt)
+VALUES
+    (1, N'BG-LE',   N'Bảng giá bán lẻ chuẩn',         1, NULL, NULL, NULL, 1, 1, N'Bảng giá niêm yết chuẩn tại quầy bán lẻ',       '2026-09-01 08:00:00'),
+    (2, N'BG-VIP',  N'Bảng giá ưu đãi Khách VIP',      3,    4, '2026-09-01', '2026-12-31', 0, 1, N'Giá ưu đãi riêng cho khách hàng VIP', '2026-09-01 08:00:00'),
+    (3, N'BG-BUON', N'Bảng giá bán buôn / Phòng khám', NULL, NULL, NULL, NULL, 0, 1, N'Áp dụng cho đối tác phòng khám / mua số lượng', '2026-09-01 08:00:00');
+SET IDENTITY_INSERT dbo.PriceBook OFF;
+
+SET IDENTITY_INSERT dbo.PriceBookItem ON;
+INSERT INTO dbo.PriceBookItem (PriceBookItemId, PriceBookId, DrugId, CustomPrice, UpdatedAt)
+VALUES
+    (1, 2,  1, 142000.00, '2026-09-01 08:00:00'),
+    (2, 2, 62,  63000.00, '2026-09-01 08:00:00'),
+    (3, 3,  1, 135000.00, '2026-09-01 08:00:00'),
+    (4, 3,  5, 108000.00, '2026-09-01 08:00:00');
+SET IDENTITY_INSERT dbo.PriceBookItem OFF;
+
+UPDATE dbo.Customer SET CurrentDebt = 250000.00 WHERE CustomerId = 10;
+
 COMMIT TRANSACTION;
 GO

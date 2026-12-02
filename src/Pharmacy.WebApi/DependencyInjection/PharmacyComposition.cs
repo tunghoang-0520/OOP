@@ -15,6 +15,7 @@ using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Security;
+using Pharmacy.WebApi.BackgroundServices;
 using Pharmacy.WebApi.Services;
 
 namespace Pharmacy.WebApi.DependencyInjection;
@@ -90,11 +91,14 @@ public static class PharmacyComposition
         services.AddSingleton<IUserRepository, SqlUserRepository>();
         services.AddSingleton<ICustomerRepository, SqlCustomerRepository>();
         services.AddSingleton<IPromotionRepository, SqlPromotionRepository>();
+        services.AddSingleton<IPrescriptionTemplateRepository, SqlPrescriptionTemplateRepository>();
         services.AddSingleton<IInvoiceRepository, SqlInvoiceRepository>();
         services.AddSingleton<IReturnReceiptRepository, SqlReturnReceiptRepository>();
         services.AddSingleton<IWorkShiftRepository, SqlWorkShiftRepository>();
         services.AddSingleton<IConsolidatedReportRepository, SqlConsolidatedReportRepository>();
         services.AddSingleton<IVietQrSettingRepository, SqlVietQrSettingRepository>();
+        services.AddSingleton<IPriceBookRepository, SqlPriceBookRepository>();
+        services.AddSingleton<ICustomerDebtPaymentRepository, SqlCustomerDebtPaymentRepository>();
 
         // Scoped per HTTP request: RBAC Context & ACID UnitOfWork
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
@@ -135,6 +139,7 @@ public static class PharmacyComposition
         services.AddScoped<AuthUserService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();
+        services.AddScoped<PrescriptionTemplateService>();
         services.AddScoped<IPrescriptionQrParserStrategy, JsonPrescriptionQrStrategy>();
         services.AddScoped<IPrescriptionQrParserStrategy, InternalCodePrescriptionQrStrategy>();
         services.AddScoped<IPrescriptionQrParserStrategy, NationalUrlPrescriptionQrStrategy>();
@@ -162,6 +167,9 @@ public static class PharmacyComposition
         services.AddScoped<SystemSettingService>();
         services.AddScoped<RbacMatrixService>();
         services.AddScoped<BackupRestoreService>();
+        services.AddScoped<PriceBookService>();
+        services.AddScoped<CustomerDebtPaymentService>();
+        services.AddHostedService<GppAutoEnrichmentHostedService>();
 
         return services;
     }

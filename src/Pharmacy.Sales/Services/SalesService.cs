@@ -1,11 +1,18 @@
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Patterns;
 using Pharmacy.Sales.Repositories;
+using Pharmacy.Shared.Contracts;
+using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
 namespace Pharmacy.Sales.Services;
+
+/// <summary>
+/// Dòng giỏ hàng tối giản phục vụ xem trước giảm giá theo phạm vi CTKM trên POS.
+/// </summary>
+public sealed record PreviewCartLine(int DrugId, int Quantity, decimal? UnitPrice = null);
 
 /// <summary>
 /// Bản xem trước tính tiền động trên giao diện POS theo chiến lược giảm giá (IDiscountStrategy).
@@ -28,13 +35,15 @@ public sealed class SalesService
     private readonly DiscountStrategyResolver _discountStrategyResolver;
     private readonly PharmacyCheckoutFacade _checkoutFacade;
     private readonly ICurrentUserContext _userContext;
+    private readonly IInventoryQueryService? _inventoryQueryService;
 
     public SalesService(
         IInvoiceRepository invoiceRepo,
         ICustomerRepository customerRepo,
         DiscountStrategyResolver discountStrategyResolver,
         PharmacyCheckoutFacade checkoutFacade,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        IInventoryQueryService? inventoryQueryService = null)
     {
         ArgumentNullException.ThrowIfNull(invoiceRepo);
         ArgumentNullException.ThrowIfNull(customerRepo);
@@ -47,6 +56,7 @@ public sealed class SalesService
         _discountStrategyResolver = discountStrategyResolver;
         _checkoutFacade = checkoutFacade;
         _userContext = userContext;
+        _inventoryQueryService = inventoryQueryService;
     }
 
     public Invoice? GetById(int invoiceId)
@@ -92,7 +102,8 @@ public sealed class SalesService
         decimal subtotal,
         string? strategyCode,
         int? customerId = null,
-        DateTime? saleDate = null)
+        DateTime? saleDate = null,
+        IReadOnlyList<PreviewCartLine>? items = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
         int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
@@ -114,23 +125,77 @@ public sealed class SalesService
             subtotal: subtotal,
             discountAmount: 0m);
 
-        decimal discount = strategy.CalculateDiscount(previewInvoice, customer);
+        decimal discount;
+        if (items is { Count: > 0 }
+            && _inventoryQueryService is not null
+            && strategy is CatalogPromotionDiscountStrategy or MemberTierAndPromotionDiscountStrategy)
+        {
+            var drugMap = new Dictionary<int, DrugSummaryDto>();
+            int syntheticBatchId = 1;
+            foreach (PreviewCartLine line in items)
+            {
+                if (line.DrugId <= 0 || line.Quantity <= 0)
+                {
+                    continue;
+                }
+
+                if (!drugMap.TryGetValue(line.DrugId, out DrugSummaryDto? drug))
+                {
+                    drug = _inventoryQueryService.GetDrugInfo(line.DrugId);
+                    if (drug is null)
+                    {
+                        continue;
+                    }
+
+                    drugMap[line.DrugId] = drug;
+                }
+
+                decimal unitPrice = line.UnitPrice is > 0m ? line.UnitPrice.Value : drug.ListPrice;
+                if (unitPrice <= 0m)
+                {
+                    continue;
+                }
+
+                previewInvoice.AddLineItem(
+                    drugId: line.DrugId,
+                    batchId: syntheticBatchId++,
+                    quantity: line.Quantity,
+                    historicalUnitPrice: unitPrice,
+                    historicalCostPrice: 0m,
+                    now: effectiveTime);
+            }
+
+            discount = strategy switch
+            {
+                CatalogPromotionDiscountStrategy catalogPromo when previewInvoice.Items.Count > 0
+                    => catalogPromo.CalculateDiscountForDrugs(previewInvoice, customer, drugMap),
+                MemberTierAndPromotionDiscountStrategy stackedPromo when previewInvoice.Items.Count > 0
+                    => stackedPromo.CalculateDiscountForDrugs(previewInvoice, customer, drugMap),
+                _ => strategy.CalculateDiscount(previewInvoice, customer)
+            };
+        }
+        else
+        {
+            discount = strategy.CalculateDiscount(previewInvoice, customer);
+        }
+
+        decimal effectiveSubtotal = previewInvoice.Items.Count > 0 ? previewInvoice.Subtotal : subtotal;
         if (discount < 0m)
         {
             discount = 0m;
         }
-        else if (discount > subtotal)
+        else if (discount > effectiveSubtotal)
         {
-            discount = subtotal;
+            discount = effectiveSubtotal;
         }
 
-        decimal payable = subtotal - discount;
+        decimal payable = effectiveSubtotal - discount;
         int estimatedPoints = customer is not null ? Customer.CalculatePointsFromAmount(payable) : 0;
 
         return new DiscountPreviewResult(
             StrategyCode: strategy.Code,
             StrategyDisplayName: strategy.DisplayName,
-            Subtotal: subtotal,
+            Subtotal: effectiveSubtotal,
             DiscountAmount: discount,
             TotalAmount: payable,
             EstimatedPoints: estimatedPoints);

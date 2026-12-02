@@ -48,19 +48,116 @@ public sealed class CustomerService
         return _customerRepo.GetByPhone(phoneNumber.Trim());
     }
 
+    public IReadOnlyList<CustomerGroup> GetAllGroups(bool? isActive = null)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+        return _customerRepo.GetAllGroups(isActive);
+    }
+
+    public CustomerGroup? GetGroupById(int customerGroupId)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+
+        if (customerGroupId <= 0)
+        {
+            throw new ValidationDomainException("Mã nhóm khách hàng phải lớn hơn 0.");
+        }
+
+        return _customerRepo.GetGroupById(customerGroupId);
+    }
+
+    public CustomerGroup CreateGroup(string groupCode, string groupName, string? description = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
+
+        IReadOnlyList<CustomerGroup> existing = _customerRepo.GetAllGroups();
+        string normalizedCode = groupCode?.Trim() ?? string.Empty;
+        string normalizedName = groupName?.Trim() ?? string.Empty;
+
+        if (!string.IsNullOrEmpty(normalizedCode)
+            && existing.Any(g => string.Equals(g.GroupCode, normalizedCode, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new BusinessRuleException($"Mã nhóm khách hàng '{normalizedCode}' đã tồn tại.");
+        }
+
+        if (!string.IsNullOrEmpty(normalizedName)
+            && existing.Any(g => string.Equals(g.GroupName, normalizedName, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new BusinessRuleException($"Tên nhóm khách hàng '{normalizedName}' đã tồn tại.");
+        }
+
+        var group = new CustomerGroup(
+            groupCode: groupCode ?? string.Empty,
+            groupName: groupName ?? string.Empty,
+            description: description,
+            isActive: true,
+            createdAt: DateTime.Now);
+
+        _customerRepo.AddGroup(group);
+        return group;
+    }
+
+    public CustomerGroup UpdateGroup(
+        int customerGroupId,
+        string groupName,
+        string? description = null,
+        bool? isActive = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
+
+        CustomerGroup group = _customerRepo.GetGroupById(customerGroupId)
+            ?? throw new BusinessRuleException($"Không tìm thấy nhóm khách hàng #{customerGroupId}.");
+
+        string normalizedName = groupName?.Trim() ?? string.Empty;
+        if (!string.IsNullOrEmpty(normalizedName))
+        {
+            IReadOnlyList<CustomerGroup> existing = _customerRepo.GetAllGroups();
+            if (existing.Any(g => g.Id != customerGroupId && string.Equals(g.GroupName, normalizedName, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new BusinessRuleException($"Tên nhóm khách hàng '{normalizedName}' đã tồn tại.");
+            }
+        }
+
+        DateTime now = DateTime.Now;
+        group.UpdateInfo(groupName ?? string.Empty, description, now);
+        if (isActive.HasValue)
+        {
+            if (isActive.Value)
+            {
+                group.Activate(now);
+            }
+            else
+            {
+                group.Deactivate(now);
+            }
+        }
+
+        _customerRepo.UpdateGroup(group);
+        return group;
+    }
+
     public IReadOnlyList<Customer> Search(
         string? keyword = null,
         CustomerTier? memberTier = null,
-        bool? isActive = null)
+        bool? isActive = null,
+        int? customerGroupId = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _customerRepo.Search(keyword, memberTier, isActive);
+        return _customerRepo.Search(keyword, memberTier, isActive, customerGroupId: customerGroupId);
     }
 
     public Customer CreateCustomer(
         string customerCode,
         string fullName,
-        string? phoneNumber = null)
+        string? phoneNumber = null,
+        int? customerGroupId = null,
+        DateTime? dateOfBirth = null,
+        byte? gender = null,
+        string? address = null,
+        string? citizenId = null,
+        string? healthInsuranceNumber = null,
+        string? allergyNotes = null,
+        decimal currentDebt = 0m)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -69,13 +166,23 @@ public sealed class CustomerService
             throw new BusinessRuleException($"Mã khách hàng '{customerCode.Trim()}' đã tồn tại.");
         }
 
+        EnsureCustomerGroupExists(customerGroupId);
+
         var customer = new Customer(
             customerCode: customerCode,
             fullName: fullName,
             phoneNumber: phoneNumber,
             loyaltyPoints: 0,
             isActive: true,
-            createdAt: DateTime.Now);
+            createdAt: DateTime.Now,
+            customerGroupId: customerGroupId,
+            dateOfBirth: dateOfBirth,
+            gender: gender,
+            address: address,
+            citizenId: citizenId,
+            healthInsuranceNumber: healthInsuranceNumber,
+            allergyNotes: allergyNotes,
+            currentDebt: currentDebt);
 
         _customerRepo.Insert(customer);
         return customer;
@@ -134,18 +241,47 @@ public sealed class CustomerService
     public Customer UpdateCustomer(
         int customerId,
         string fullName,
-        string? phoneNumber = null)
+        string? phoneNumber = null,
+        int? customerGroupId = null,
+        DateTime? dateOfBirth = null,
+        byte? gender = null,
+        string? address = null,
+        string? citizenId = null,
+        string? healthInsuranceNumber = null,
+        string? allergyNotes = null,
+        decimal currentDebt = 0m)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
         Customer customer = _customerRepo.GetById(customerId)
             ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
+        EnsureCustomerGroupExists(customerGroupId);
+
         DateTime now = DateTime.Now;
-        customer.UpdateContactInfo(fullName, phoneNumber, email: null, address: null, now);
+        customer.UpdateProfile(
+            fullName: fullName,
+            phoneNumber: phoneNumber,
+            address: address,
+            customerGroupId: customerGroupId,
+            dateOfBirth: dateOfBirth,
+            gender: gender,
+            citizenId: citizenId,
+            healthInsuranceNumber: healthInsuranceNumber,
+            allergyNotes: allergyNotes,
+            currentDebt: currentDebt,
+            now: now);
 
         _customerRepo.Update(customer);
         return customer;
+    }
+
+    private void EnsureCustomerGroupExists(int? customerGroupId)
+    {
+        if (customerGroupId.HasValue && _customerRepo.GetGroupById(customerGroupId.Value) is null)
+        {
+            throw new BusinessRuleException($"Không tìm thấy nhóm khách hàng #{customerGroupId.Value}.");
+        }
     }
 
     public Customer SetCustomerActive(int customerId, bool isActive)

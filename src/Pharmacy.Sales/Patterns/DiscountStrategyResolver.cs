@@ -87,7 +87,10 @@ public sealed class DiscountStrategyResolver
         combined.AddRange(_orderedStrategies);
         foreach (Promotion promo in activePromotions)
         {
-            combined.Add(new CatalogPromotionDiscountStrategy(promo));
+            if (promo.IsEffectiveOn(effectiveDay) && promo.HasRemainingUsage())
+            {
+                combined.Add(new CatalogPromotionDiscountStrategy(promo));
+            }
         }
 
         return combined.AsReadOnly();

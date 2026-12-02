@@ -15,6 +15,13 @@ public sealed class Customer : PersonBase
     public const int VipMinPoints = 1000;
 
     public string CustomerCode => Code;
+    public int? CustomerGroupId { get; private set; }
+    public DateTime? DateOfBirth { get; private set; }
+    public byte? Gender { get; private set; }
+    public string? CitizenId { get; private set; }
+    public string? HealthInsuranceNumber { get; private set; }
+    public string? AllergyNotes { get; private set; }
+    public decimal CurrentDebt { get; private set; }
     public int LoyaltyPoints { get; private set; }
     public CustomerTier MemberTier { get; private set; }
 
@@ -27,14 +34,29 @@ public sealed class Customer : PersonBase
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null)
-        : base(customerCode, fullName, phoneNumber, email: null, address: null, isActive, id, createdAt, updatedAt)
+        DateTime? updatedAt = null,
+        int? customerGroupId = null,
+        DateTime? dateOfBirth = null,
+        byte? gender = null,
+        string? address = null,
+        string? citizenId = null,
+        string? healthInsuranceNumber = null,
+        string? allergyNotes = null,
+        decimal currentDebt = 0m)
+        : base(customerCode, fullName, phoneNumber, email: null, address: address, isActive, id, createdAt, updatedAt)
     {
         if (loyaltyPoints < 0)
         {
             throw new ValidationDomainException("Điểm tích lũy của khách hàng không được âm.");
         }
 
+        CustomerGroupId = ValidateCustomerGroupId(customerGroupId);
+        DateOfBirth = dateOfBirth?.Date;
+        Gender = ValidateGender(gender);
+        CitizenId = NormalizeOptionalText(citizenId);
+        HealthInsuranceNumber = NormalizeOptionalText(healthInsuranceNumber);
+        AllergyNotes = NormalizeOptionalText(allergyNotes);
+        CurrentDebt = ValidateCurrentDebt(currentDebt);
         LoyaltyPoints = loyaltyPoints;
 
         CustomerTier expectedTier = CalculateTier(loyaltyPoints);
@@ -54,6 +76,66 @@ public sealed class Customer : PersonBase
 
         MemberTier = expectedTier;
     }
+
+    /// <summary>
+    /// Cập nhật toàn bộ hồ sơ hành chính và lâm sàng (dị ứng, BHYT, công nợ) của khách hàng.
+    /// </summary>
+    public void UpdateProfile(
+        string fullName,
+        string? phoneNumber,
+        string? address,
+        int? customerGroupId,
+        DateTime? dateOfBirth,
+        byte? gender,
+        string? citizenId,
+        string? healthInsuranceNumber,
+        string? allergyNotes,
+        decimal currentDebt,
+        DateTime? now = null)
+    {
+        UpdateContactInfo(fullName, phoneNumber, Email, address, now);
+        CustomerGroupId = ValidateCustomerGroupId(customerGroupId);
+        DateOfBirth = dateOfBirth?.Date;
+        Gender = ValidateGender(gender);
+        CitizenId = NormalizeOptionalText(citizenId);
+        HealthInsuranceNumber = NormalizeOptionalText(healthInsuranceNumber);
+        AllergyNotes = NormalizeOptionalText(allergyNotes);
+        CurrentDebt = ValidateCurrentDebt(currentDebt);
+        MarkUpdated(now);
+    }
+
+    private static int? ValidateCustomerGroupId(int? customerGroupId)
+    {
+        if (customerGroupId is <= 0)
+        {
+            throw new ValidationDomainException("Mã nhóm khách hàng phải lớn hơn 0.");
+        }
+
+        return customerGroupId;
+    }
+
+    private static byte? ValidateGender(byte? gender)
+    {
+        if (gender.HasValue && gender.Value is not (1 or 2 or 3))
+        {
+            throw new ValidationDomainException("Giới tính không hợp lệ (chấp nhận 1: Nam, 2: Nữ, 3: Khác).");
+        }
+
+        return gender;
+    }
+
+    private static decimal ValidateCurrentDebt(decimal currentDebt)
+    {
+        if (currentDebt < 0m)
+        {
+            throw new ValidationDomainException("Công nợ khách hàng không được âm.");
+        }
+
+        return currentDebt;
+    }
+
+    private static string? NormalizeOptionalText(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// Quy đổi điểm tích lũy sang hạng thành viên theo BR10:

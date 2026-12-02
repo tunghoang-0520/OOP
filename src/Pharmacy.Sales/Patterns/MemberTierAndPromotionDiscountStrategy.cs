@@ -1,4 +1,5 @@
 using Pharmacy.Sales.Domain;
+using Pharmacy.Shared.Contracts.Dtos;
 
 namespace Pharmacy.Sales.Patterns;
 
@@ -49,11 +50,71 @@ public sealed class MemberTierAndPromotionDiscountStrategy : IDiscountStrategy
             return memberDiscount;
         }
 
+        if (!Promotion.HasRemainingUsage() || !Promotion.IsEligibleForCustomer(customer))
+        {
+            return memberDiscount;
+        }
+
         decimal promoDiscount = Promotion.CalculateDiscountAmount(
             invoice.DocumentDate,
             remainingAmount,
             minOrderCheckSubtotal: invoice.Subtotal);
 
+        return Math.Min(invoice.Subtotal, memberDiscount + promoDiscount);
+    }
+
+    public decimal CalculateDiscountForDrugs(
+        Invoice invoice,
+        Customer? customer,
+        IReadOnlyDictionary<int, DrugSummaryDto> drugMap)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(drugMap);
+
+        if (invoice.Subtotal <= 0m)
+        {
+            return 0m;
+        }
+
+        decimal memberDiscount = _memberTierStrategy.CalculateDiscount(invoice, customer);
+        memberDiscount = Math.Clamp(memberDiscount, 0m, invoice.Subtotal);
+
+        decimal remainingAmount = invoice.Subtotal - memberDiscount;
+        if (remainingAmount <= 0m)
+        {
+            return memberDiscount;
+        }
+
+        if (!Promotion.HasRemainingUsage() || !Promotion.IsEligibleForCustomer(customer))
+        {
+            return memberDiscount;
+        }
+
+        if (Promotion.ApplicableScope == PromotionApplicableScope.All || invoice.Items.Count == 0)
+        {
+            decimal allScopeDiscount = Promotion.CalculateDiscountAmount(
+                invoice.DocumentDate,
+                remainingAmount,
+                minOrderCheckSubtotal: invoice.Subtotal);
+            return Math.Min(invoice.Subtotal, memberDiscount + allScopeDiscount);
+        }
+
+        var itemLines = new List<(DrugSummaryDto Drug, decimal LineAmount)>(invoice.Items.Count);
+        foreach (InvoiceItem item in invoice.Items)
+        {
+            if (drugMap.TryGetValue(item.DrugId, out DrugSummaryDto? drug))
+            {
+                itemLines.Add((drug, item.LineTotal));
+            }
+        }
+
+        decimal promoDiscount = Promotion.CalculateDiscountForItems(
+            invoice.DocumentDate,
+            itemLines,
+            customer,
+            minOrderCheckSubtotal: invoice.Subtotal);
+
+        promoDiscount = Math.Min(promoDiscount, remainingAmount);
         return Math.Min(invoice.Subtotal, memberDiscount + promoDiscount);
     }
 

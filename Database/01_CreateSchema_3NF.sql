@@ -62,23 +62,46 @@ CREATE TABLE dbo.DrugCategory
 );
 GO
 
--- 2. Supplier (mapped 1-to-1 with Supplier)
+-- 2a. SupplierGroup (3NF lookup table for Supplier classification)
+CREATE TABLE dbo.SupplierGroup
+(
+    SupplierGroupId INT IDENTITY(1,1) NOT NULL,
+    GroupCode       NVARCHAR(20)      NOT NULL,
+    GroupName       NVARCHAR(120)     NOT NULL,
+    Description     NVARCHAR(300)     NULL,
+    IsActive        BIT               NOT NULL CONSTRAINT DF_SupplierGroup_IsActive DEFAULT (1),
+    CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierGroup_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt       DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_SupplierGroup PRIMARY KEY CLUSTERED (SupplierGroupId),
+    CONSTRAINT UQ_SupplierGroup_GroupCode UNIQUE (GroupCode),
+    CONSTRAINT UQ_SupplierGroup_GroupName UNIQUE (GroupName)
+);
+GO
+
+-- 2b. Supplier (mapped 1-to-1 with Supplier)
 CREATE TABLE dbo.Supplier
 (
-    SupplierId    INT IDENTITY(1,1) NOT NULL,
-    SupplierCode  NVARCHAR(20)      NOT NULL,
-    SupplierName  NVARCHAR(150)     NOT NULL,
-    TaxCode       NVARCHAR(30)      NULL,
-    PhoneNumber   NVARCHAR(20)      NULL,
-    Email         NVARCHAR(120)     NULL,
-    Address       NVARCHAR(255)     NULL,
-    CurrentDebt   DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Supplier_CurrentDebt DEFAULT (0),
-    IsActive      BIT               NOT NULL CONSTRAINT DF_Supplier_IsActive DEFAULT (1),
-    CreatedAt     DATETIME2(0)      NOT NULL CONSTRAINT DF_Supplier_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt     DATETIME2(0)      NULL,
+    SupplierId       INT IDENTITY(1,1) NOT NULL,
+    SupplierCode     NVARCHAR(20)      NOT NULL,
+    SupplierName     NVARCHAR(150)     NOT NULL,
+    SupplierGroupId  INT               NULL,
+    TaxCode          NVARCHAR(30)      NULL,
+    ContactPerson    NVARCHAR(120)     NULL,
+    PhoneNumber      NVARCHAR(20)      NULL,
+    Email            NVARCHAR(120)     NULL,
+    Address          NVARCHAR(255)     NULL,
+    PaymentTermDays  INT               NOT NULL CONSTRAINT DF_Supplier_PaymentTermDays DEFAULT (30),
+    CurrentDebt      DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Supplier_CurrentDebt DEFAULT (0),
+    IsActive         BIT               NOT NULL CONSTRAINT DF_Supplier_IsActive DEFAULT (1),
+    CreatedAt        DATETIME2(0)      NOT NULL CONSTRAINT DF_Supplier_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt        DATETIME2(0)      NULL,
 
     CONSTRAINT PK_Supplier PRIMARY KEY CLUSTERED (SupplierId),
     CONSTRAINT UQ_Supplier_SupplierCode UNIQUE (SupplierCode),
+    CONSTRAINT FK_Supplier_SupplierGroup FOREIGN KEY (SupplierGroupId)
+        REFERENCES dbo.SupplierGroup(SupplierGroupId) ON DELETE NO ACTION,
+    CONSTRAINT CK_Supplier_PaymentTermDays CHECK (PaymentTermDays >= 0),
     CONSTRAINT CK_Supplier_CurrentDebt CHECK (CurrentDebt >= 0)
 );
 GO
@@ -89,13 +112,22 @@ CREATE TABLE dbo.Drug
     DrugId              INT IDENTITY(1,1) NOT NULL,
     DrugCode            NVARCHAR(20)      NOT NULL,
     Barcode             NVARCHAR(50)      NULL,
+    NationalDrugCode    NVARCHAR(50)      NULL,
+    RegistrationNumber  NVARCHAR(50)      NULL,
     DrugName            NVARCHAR(150)     NOT NULL,
+    ShortName           NVARCHAR(50)      NULL,
     DrugCategoryId      INT               NOT NULL,
     ActiveIngredient    NVARCHAR(200)     NOT NULL,
+    DosageForm          NVARCHAR(100)     NULL,
+    Concentration       NVARCHAR(100)     NULL,
+    Manufacturer        NVARCHAR(150)     NULL,
+    CountryOfOrigin     NVARCHAR(80)      NULL,
     Unit                NVARCHAR(30)      NOT NULL,
     ListPrice           DECIMAL(18,2)     NOT NULL,
     MinimumStockLevel   INT               NOT NULL CONSTRAINT DF_Drug_MinimumStockLevel DEFAULT (10),
     StorageCondition    NVARCHAR(100)     NOT NULL CONSTRAINT DF_Drug_StorageCondition DEFAULT (N'Thường'),
+    StorageLocation     NVARCHAR(100)     NULL,
+    IsPrescriptionDrug  BIT               NOT NULL CONSTRAINT DF_Drug_IsPrescriptionDrug DEFAULT (0),
     IsReturnable        BIT               NOT NULL CONSTRAINT DF_Drug_IsReturnable DEFAULT (1),
     IsActive            BIT               NOT NULL CONSTRAINT DF_Drug_IsActive DEFAULT (1),
     CreatedAt           DATETIME2(0)      NOT NULL CONSTRAINT DF_Drug_CreatedAt DEFAULT (SYSDATETIME()),
@@ -113,6 +145,21 @@ GO
 CREATE UNIQUE NONCLUSTERED INDEX IX_Drug_Barcode_Unique
     ON dbo.Drug (Barcode)
     WHERE Barcode IS NOT NULL;
+GO
+
+CREATE NONCLUSTERED INDEX IX_Drug_NationalDrugCode
+    ON dbo.Drug (NationalDrugCode)
+    WHERE NationalDrugCode IS NOT NULL;
+GO
+
+CREATE NONCLUSTERED INDEX IX_Drug_RegistrationNumber
+    ON dbo.Drug (RegistrationNumber)
+    WHERE RegistrationNumber IS NOT NULL;
+GO
+
+CREATE NONCLUSTERED INDEX IX_Drug_IsActive_IsPrescriptionDrug
+    ON dbo.Drug (IsActive, IsPrescriptionDrug)
+    INCLUDE (DrugCode, DrugName, ShortName, Unit, ListPrice);
 GO
 
 -- 4. ImportReceipt (mapped 1-to-1 with ImportReceipt)
@@ -362,21 +409,50 @@ ALTER TABLE dbo.[User]
     ADD CONSTRAINT CK_User_PasswordHash CHECK (LEN(LTRIM(RTRIM(PasswordHash))) > 0);
 GO
 
--- 10. Customer (Supports BR10 automatic tier upgrades)
+-- 10a. CustomerGroup (3NF lookup table for Customer classification)
+CREATE TABLE dbo.CustomerGroup
+(
+    CustomerGroupId INT IDENTITY(1,1) NOT NULL,
+    GroupCode       NVARCHAR(20)      NOT NULL,
+    GroupName       NVARCHAR(120)     NOT NULL,
+    Description     NVARCHAR(300)     NULL,
+    IsActive        BIT               NOT NULL CONSTRAINT DF_CustomerGroup_IsActive DEFAULT (1),
+    CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_CustomerGroup_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt       DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_CustomerGroup PRIMARY KEY CLUSTERED (CustomerGroupId),
+    CONSTRAINT UQ_CustomerGroup_GroupCode UNIQUE (GroupCode),
+    CONSTRAINT UQ_CustomerGroup_GroupName UNIQUE (GroupName)
+);
+GO
+
+-- 10b. Customer (Supports BR10 automatic tier upgrades)
 CREATE TABLE dbo.Customer
 (
-    CustomerId      INT IDENTITY(1,1) NOT NULL,
-    CustomerCode    NVARCHAR(20)      NOT NULL,
-    FullName        NVARCHAR(120)     NOT NULL,
-    PhoneNumber     NVARCHAR(20)      NULL,
-    LoyaltyPoints   INT               NOT NULL CONSTRAINT DF_Customer_LoyaltyPoints DEFAULT (0),
-    MemberTier      TINYINT           NOT NULL CONSTRAINT DF_Customer_MemberTier DEFAULT (1), -- 1=Standard, 2=Silver, 3=Gold, 4=VIP
-    IsActive        BIT               NOT NULL CONSTRAINT DF_Customer_IsActive DEFAULT (1),
-    CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_Customer_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt       DATETIME2(0)      NULL,
+    CustomerId            INT IDENTITY(1,1) NOT NULL,
+    CustomerCode          NVARCHAR(20)      NOT NULL,
+    FullName              NVARCHAR(120)     NOT NULL,
+    CustomerGroupId       INT               NULL,
+    PhoneNumber           NVARCHAR(20)      NULL,
+    DateOfBirth           DATE              NULL,
+    Gender                TINYINT           NULL, -- 1 = Male, 2 = Female, 3 = Other
+    Address               NVARCHAR(255)     NULL,
+    CitizenId             NVARCHAR(20)      NULL,
+    HealthInsuranceNumber NVARCHAR(30)      NULL,
+    AllergyNotes          NVARCHAR(300)     NULL,
+    CurrentDebt           DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Customer_CurrentDebt DEFAULT (0),
+    LoyaltyPoints         INT               NOT NULL CONSTRAINT DF_Customer_LoyaltyPoints DEFAULT (0),
+    MemberTier            TINYINT           NOT NULL CONSTRAINT DF_Customer_MemberTier DEFAULT (1), -- 1=Standard, 2=Silver, 3=Gold, 4=VIP
+    IsActive              BIT               NOT NULL CONSTRAINT DF_Customer_IsActive DEFAULT (1),
+    CreatedAt             DATETIME2(0)      NOT NULL CONSTRAINT DF_Customer_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt             DATETIME2(0)      NULL,
 
     CONSTRAINT PK_Customer PRIMARY KEY CLUSTERED (CustomerId),
     CONSTRAINT UQ_Customer_CustomerCode UNIQUE (CustomerCode),
+    CONSTRAINT FK_Customer_CustomerGroup FOREIGN KEY (CustomerGroupId)
+        REFERENCES dbo.CustomerGroup(CustomerGroupId) ON DELETE NO ACTION,
+    CONSTRAINT CK_Customer_Gender CHECK (Gender IS NULL OR Gender IN (1, 2, 3)),
+    CONSTRAINT CK_Customer_CurrentDebt CHECK (CurrentDebt >= 0),
     CONSTRAINT CK_Customer_LoyaltyPoints CHECK (LoyaltyPoints >= 0),
     CONSTRAINT CK_Customer_MemberTier CHECK (MemberTier IN (1, 2, 3, 4)),
     CONSTRAINT CK_Customer_TierMatchesPoints CHECK (
@@ -555,6 +631,12 @@ CREATE TABLE dbo.Promotion
     DiscountValue      DECIMAL(18,2)     NOT NULL,
     MaxDiscountAmount  DECIMAL(18,2)     NULL,
     MinOrderAmount     DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Promotion_MinOrderAmount DEFAULT (0),
+    ApplicableScope    TINYINT           NOT NULL CONSTRAINT DF_Promotion_ApplicableScope DEFAULT (1), -- 1 = All, 2 = Category, 3 = Drug
+    TargetCategoryId   INT               NULL,
+    TargetDrugId       INT               NULL,
+    MinMemberTier      TINYINT           NULL, -- NULL = All tiers, 1 = Standard, 2 = Silver, 3 = Gold, 4 = VIP
+    UsageLimit         INT               NULL,
+    UsedCount          INT               NOT NULL CONSTRAINT DF_Promotion_UsedCount DEFAULT (0),
     StartDate          DATE              NOT NULL,
     EndDate            DATE              NOT NULL,
     IsActive           BIT               NOT NULL CONSTRAINT DF_Promotion_IsActive DEFAULT (1),
@@ -564,18 +646,42 @@ CREATE TABLE dbo.Promotion
 
     CONSTRAINT PK_Promotion PRIMARY KEY CLUSTERED (PromotionId),
     CONSTRAINT UQ_Promotion_PromotionCode UNIQUE (PromotionCode),
+    CONSTRAINT FK_Promotion_TargetCategory FOREIGN KEY (TargetCategoryId)
+        REFERENCES dbo.DrugCategory(DrugCategoryId) ON DELETE NO ACTION,
+    CONSTRAINT FK_Promotion_TargetDrug FOREIGN KEY (TargetDrugId)
+        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
     CONSTRAINT CK_Promotion_DiscountType CHECK (DiscountType IN (1, 2)),
     CONSTRAINT CK_Promotion_DiscountValue CHECK (DiscountValue > 0),
     CONSTRAINT CK_Promotion_PercentageRange CHECK (DiscountType <> 1 OR (DiscountValue > 0 AND DiscountValue <= 100)),
     CONSTRAINT CK_Promotion_MaxDiscountAmount CHECK (MaxDiscountAmount IS NULL OR MaxDiscountAmount > 0),
     CONSTRAINT CK_Promotion_MinOrderAmount CHECK (MinOrderAmount >= 0),
+    CONSTRAINT CK_Promotion_ApplicableScope CHECK (ApplicableScope IN (1, 2, 3)),
+    CONSTRAINT CK_Promotion_ScopeConsistency CHECK (
+        (ApplicableScope = 1 AND TargetCategoryId IS NULL AND TargetDrugId IS NULL) OR
+        (ApplicableScope = 2 AND TargetCategoryId IS NOT NULL AND TargetDrugId IS NULL) OR
+        (ApplicableScope = 3 AND TargetDrugId IS NOT NULL AND TargetCategoryId IS NULL)
+    ),
+    CONSTRAINT CK_Promotion_MinMemberTier CHECK (MinMemberTier IS NULL OR MinMemberTier IN (1, 2, 3, 4)),
+    CONSTRAINT CK_Promotion_UsageLimit CHECK (UsageLimit IS NULL OR UsageLimit > 0),
+    CONSTRAINT CK_Promotion_UsedCount CHECK (UsedCount >= 0),
+    CONSTRAINT CK_Promotion_UsedCountWithinLimit CHECK (UsageLimit IS NULL OR UsedCount <= UsageLimit),
     CONSTRAINT CK_Promotion_EffectiveDates CHECK (EndDate >= StartDate)
 );
 GO
 
 CREATE NONCLUSTERED INDEX IX_Promotion_Active_Dates
     ON dbo.Promotion (IsActive, StartDate, EndDate)
-    INCLUDE (PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount, MinOrderAmount);
+    INCLUDE (PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount, MinOrderAmount, ApplicableScope, TargetCategoryId, TargetDrugId, MinMemberTier, UsageLimit, UsedCount);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Promotion_TargetCategoryId
+    ON dbo.Promotion (TargetCategoryId)
+    WHERE TargetCategoryId IS NOT NULL;
+GO
+
+CREATE NONCLUSTERED INDEX IX_Promotion_TargetDrugId
+    ON dbo.Promotion (TargetDrugId)
+    WHERE TargetDrugId IS NOT NULL;
 GO
 
 -- ==============================================================================
@@ -685,4 +791,151 @@ CREATE TABLE dbo.VietQrSetting
     CONSTRAINT FK_VietQrSetting_UpdatedByUser FOREIGN KEY (UpdatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION
 );
+GO
+
+-- ==============================================================================
+-- 20 & 21. PrescriptionTemplate & PrescriptionTemplateItem
+-- ==============================================================================
+CREATE TABLE dbo.PrescriptionTemplate
+(
+    PrescriptionTemplateId  INT IDENTITY(1,1) NOT NULL,
+    TemplateCode            NVARCHAR(30)      NOT NULL,
+    TemplateName            NVARCHAR(150)     NOT NULL,
+    Diagnosis               NVARCHAR(300)     NULL,
+    Notes                   NVARCHAR(400)     NULL,
+    IsActive                BIT               NOT NULL CONSTRAINT DF_PrescriptionTemplate_IsActive DEFAULT (1),
+    CreatedAt               DATETIME2(0)      NOT NULL CONSTRAINT DF_PrescriptionTemplate_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt               DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_PrescriptionTemplate PRIMARY KEY CLUSTERED (PrescriptionTemplateId),
+    CONSTRAINT UQ_PrescriptionTemplate_TemplateCode UNIQUE (TemplateCode)
+);
+GO
+
+CREATE TABLE dbo.PrescriptionTemplateItem
+(
+    PrescriptionTemplateItemId  INT IDENTITY(1,1) NOT NULL,
+    PrescriptionTemplateId      INT               NOT NULL,
+    DrugId                      INT               NOT NULL,
+    Quantity                    INT               NOT NULL,
+    DosageInstruction           NVARCHAR(200)     NOT NULL,
+
+    CONSTRAINT PK_PrescriptionTemplateItem PRIMARY KEY CLUSTERED (PrescriptionTemplateItemId),
+    CONSTRAINT FK_PrescriptionTemplateItem_PrescriptionTemplate FOREIGN KEY (PrescriptionTemplateId)
+        REFERENCES dbo.PrescriptionTemplate(PrescriptionTemplateId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PrescriptionTemplateItem_Drug FOREIGN KEY (DrugId)
+        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
+    CONSTRAINT CK_PrescriptionTemplateItem_Quantity CHECK (Quantity > 0),
+    CONSTRAINT UQ_PrescriptionTemplateItem_Template_Drug UNIQUE (PrescriptionTemplateId, DrugId)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PrescriptionTemplate_IsActive_TemplateName
+    ON dbo.PrescriptionTemplate (IsActive, TemplateName)
+    INCLUDE (TemplateCode, Diagnosis);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PrescriptionTemplateItem_PrescriptionTemplateId
+    ON dbo.PrescriptionTemplateItem (PrescriptionTemplateId)
+    INCLUDE (DrugId, Quantity, DosageInstruction);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PrescriptionTemplateItem_DrugId
+    ON dbo.PrescriptionTemplateItem (DrugId);
+GO
+
+-- ==============================================================================
+-- 22 & 23. PriceBook & PriceBookItem (Multi-tier / Channel Pricing)
+-- ==============================================================================
+CREATE TABLE dbo.PriceBook
+(
+    PriceBookId      INT IDENTITY(1,1) NOT NULL,
+    PriceBookCode    NVARCHAR(30)      NOT NULL,
+    PriceBookName    NVARCHAR(150)     NOT NULL,
+    CustomerGroupId  INT               NULL,
+    MinMemberTier    TINYINT           NULL, -- NULL = All, 1..4 = Standard..VIP
+    StartDate        DATE              NULL,
+    EndDate          DATE              NULL,
+    IsDefault        BIT               NOT NULL CONSTRAINT DF_PriceBook_IsDefault DEFAULT (0),
+    IsActive         BIT               NOT NULL CONSTRAINT DF_PriceBook_IsActive DEFAULT (1),
+    Description      NVARCHAR(300)     NULL,
+    CreatedAt        DATETIME2(0)      NOT NULL CONSTRAINT DF_PriceBook_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt        DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_PriceBook PRIMARY KEY CLUSTERED (PriceBookId),
+    CONSTRAINT UQ_PriceBook_PriceBookCode UNIQUE (PriceBookCode),
+    CONSTRAINT FK_PriceBook_CustomerGroup FOREIGN KEY (CustomerGroupId)
+        REFERENCES dbo.CustomerGroup(CustomerGroupId) ON DELETE NO ACTION,
+    CONSTRAINT CK_PriceBook_MinMemberTier CHECK (MinMemberTier IS NULL OR MinMemberTier IN (1, 2, 3, 4)),
+    CONSTRAINT CK_PriceBook_EffectiveDates CHECK (StartDate IS NULL OR EndDate IS NULL OR EndDate >= StartDate)
+);
+GO
+
+CREATE TABLE dbo.PriceBookItem
+(
+    PriceBookItemId  INT IDENTITY(1,1) NOT NULL,
+    PriceBookId      INT               NOT NULL,
+    DrugId           INT               NOT NULL,
+    CustomPrice      DECIMAL(18,2)     NOT NULL,
+    UpdatedAt        DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_PriceBookItem PRIMARY KEY CLUSTERED (PriceBookItemId),
+    CONSTRAINT FK_PriceBookItem_PriceBook FOREIGN KEY (PriceBookId)
+        REFERENCES dbo.PriceBook(PriceBookId) ON DELETE NO ACTION,
+    CONSTRAINT FK_PriceBookItem_Drug FOREIGN KEY (DrugId)
+        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
+    CONSTRAINT CK_PriceBookItem_CustomPrice CHECK (CustomPrice > 0),
+    CONSTRAINT UQ_PriceBookItem_Book_Drug UNIQUE (PriceBookId, DrugId)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PriceBook_IsActive
+    ON dbo.PriceBook (IsActive, IsDefault)
+    INCLUDE (PriceBookCode, PriceBookName, CustomerGroupId, MinMemberTier, StartDate, EndDate);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PriceBookItem_PriceBookId
+    ON dbo.PriceBookItem (PriceBookId)
+    INCLUDE (DrugId, CustomPrice);
+GO
+
+-- ==============================================================================
+-- 24. CustomerDebtPayment (Customer Receivable / Debt Settlement)
+-- ==============================================================================
+CREATE TABLE dbo.CustomerDebtPayment
+(
+    CustomerDebtPaymentId  INT IDENTITY(1,1) NOT NULL,
+    PaymentCode            NVARCHAR(30)      NOT NULL,
+    CustomerId             INT               NOT NULL,
+    CreatedByUserId        INT               NOT NULL,
+    PaymentDate            DATETIME2(0)      NOT NULL CONSTRAINT DF_CustomerDebtPayment_PaymentDate DEFAULT (SYSDATETIME()),
+    PaymentAmount          DECIMAL(18,2)     NOT NULL,
+    PaymentMethod          TINYINT           NOT NULL CONSTRAINT DF_CustomerDebtPayment_PaymentMethod DEFAULT (1), -- 1=Cash, 2=BankTransfer
+    ReferenceNumber        NVARCHAR(80)      NULL,
+    Status                 TINYINT           NOT NULL CONSTRAINT DF_CustomerDebtPayment_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
+    CancelReason           NVARCHAR(300)     NULL,
+    CancelledByUserId      INT               NULL,
+    CancelledAt            DATETIME2(0)      NULL,
+    Notes                  NVARCHAR(400)     NULL,
+    CreatedAt              DATETIME2(0)      NOT NULL CONSTRAINT DF_CustomerDebtPayment_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt              DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_CustomerDebtPayment PRIMARY KEY CLUSTERED (CustomerDebtPaymentId),
+    CONSTRAINT UQ_CustomerDebtPayment_PaymentCode UNIQUE (PaymentCode),
+    CONSTRAINT FK_CustomerDebtPayment_Customer FOREIGN KEY (CustomerId)
+        REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
+    CONSTRAINT FK_CustomerDebtPayment_CreatedByUser FOREIGN KEY (CreatedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT FK_CustomerDebtPayment_CancelledByUser FOREIGN KEY (CancelledByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT CK_CustomerDebtPayment_PaymentAmount CHECK (PaymentAmount > 0),
+    CONSTRAINT CK_CustomerDebtPayment_PaymentMethod CHECK (PaymentMethod IN (1, 2)),
+    CONSTRAINT CK_CustomerDebtPayment_Status CHECK (Status IN (1, 2, 3)),
+    CONSTRAINT CK_CustomerDebtPayment_CancelledAt CHECK (CancelledAt IS NULL OR CancelledAt >= PaymentDate)
+);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CustomerDebtPayment_Customer_PaymentDate
+    ON dbo.CustomerDebtPayment (CustomerId, PaymentDate)
+    INCLUDE (Status, PaymentAmount);
 GO
