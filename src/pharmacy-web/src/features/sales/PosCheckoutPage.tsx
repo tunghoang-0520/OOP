@@ -205,6 +205,7 @@ export function PosCheckoutPage() {
   const [redeemPointsInput, setRedeemPointsInput] = useState('');
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<PromotionDto | null>(null);
+  const [manualPromoOverride, setManualPromoOverride] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [checkingPromo, setCheckingPromo] = useState(false);
 
@@ -212,7 +213,24 @@ export function PosCheckoutPage() {
   const [notes, setNotes] = useState('');
   const [overrideNearExpiryLock, setOverrideNearExpiryLock] = useState(false);
   const selectedPriceBookId = 0;
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cart, setCart] = useState<CartLine[]>(() => {
+    try {
+      const saved = sessionStorage.getItem('pos_checkout_cart_v1');
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('pos_checkout_cart_v1', JSON.stringify(cart));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [cart]);
   const [error, setError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -431,6 +449,51 @@ export function PosCheckoutPage() {
       })
     );
   }, [selectedPriceBookId, resolvedPriceMap, drugMap]);
+
+  const { data: effectivePromotions = [] } = useQuery({
+    queryKey: ['pos-effective-promotions'],
+    queryFn: async () => {
+      try {
+        return await apiGet<PromotionDto[]>('/api/promotions/effective');
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (discountMode !== 'strategy' || manualPromoOverride) return;
+    if (subtotal <= 0) {
+      if (appliedPromo) {
+        setAppliedPromo(null);
+        setPromoCodeInput('');
+      }
+      return;
+    }
+
+    let bestPromo: PromotionDto | null = null;
+    let bestDiscount = 0;
+
+    for (const p of effectivePromotions) {
+      if (!p.isActive || subtotal < p.minOrderAmount) continue;
+      const isPercent = p.discountType === 'Percentage' || p.discountType === 1;
+      let est = isPercent ? Math.round((subtotal * p.discountValue) / 100) : Math.round(p.discountValue);
+      if (isPercent && p.maxDiscountAmount != null && p.maxDiscountAmount > 0) {
+        est = Math.min(est, p.maxDiscountAmount);
+      }
+      est = Math.min(subtotal, Math.max(0, est));
+      if (est > bestDiscount) {
+        bestDiscount = est;
+        bestPromo = p;
+      }
+    }
+
+    if (bestPromo?.promotionCode !== appliedPromo?.promotionCode) {
+      setAppliedPromo(bestPromo);
+      setPromoCodeInput(bestPromo?.promotionCode ?? '');
+      setPromoError(null);
+    }
+  }, [discountMode, manualPromoOverride, subtotal, effectivePromotions, appliedPromo]);
 
   const previewItems = useMemo(
     () => cart.map((c) => ({ drugId: c.drugId, quantity: c.quantity })),
@@ -676,16 +739,18 @@ export function PosCheckoutPage() {
     }
   };
 
-  const clearPromoCode = () => {
+  const clearPromoCode = (isManual = true) => {
+    if (isManual) setManualPromoOverride(true);
     setPromoCodeInput('');
     setAppliedPromo(null);
     setPromoError(null);
   };
 
   const applyPromoCode = async () => {
+    setManualPromoOverride(true);
     const code = promoCodeInput.trim().toUpperCase().replace(/^KM:/, '');
     if (!code) {
-      clearPromoCode();
+      clearPromoCode(true);
       return;
     }
 
@@ -784,8 +849,9 @@ export function PosCheckoutPage() {
       setNotes('');
       setDiscountMode('strategy');
       setRedeemPointsInput('');
+      setManualPromoOverride(false);
       clearCustomerSelection();
-      clearPromoCode();
+      clearPromoCode(false);
       setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
       qc.invalidateQueries({ queryKey: ['pos-invoices'] });
@@ -1047,7 +1113,14 @@ export function PosCheckoutPage() {
                 <h3 className="font-headline text-base font-bold">Giỏ hàng ({cart.length})</h3>
                 <div className="flex items-center gap-2">
                   {cart.length > 0 && (
-                    <button type="button" onClick={() => setCart([])} className="text-xs text-error font-semibold hover:underline cursor-pointer">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCart([]);
+                        setManualPromoOverride(false);
+                      }}
+                      className="text-xs text-error font-semibold hover:underline cursor-pointer"
+                    >
                       Xóa giỏ
                     </button>
                   )}
@@ -1440,7 +1513,7 @@ export function PosCheckoutPage() {
                     {appliedPromo && (
                       <button
                         type="button"
-                        onClick={clearPromoCode}
+                        onClick={() => clearPromoCode(true)}
                         title="Xóa mã giảm giá"
                         className="h-10 px-3 rounded-lg border border-input-border bg-surface-low text-sm text-on-surface-variant hover:text-error cursor-pointer"
                       >
@@ -1448,6 +1521,16 @@ export function PosCheckoutPage() {
                       </button>
                     )}
                   </div>
+
+                  {manualPromoOverride && effectivePromotions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setManualPromoOverride(false)}
+                      className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      Tự động chọn mã tốt nhất
+                    </button>
+                  )}
 
                   {promoError && <p className="text-xs text-error font-medium">{promoError}</p>}
 
@@ -1500,6 +1583,18 @@ export function PosCheckoutPage() {
               <div className="flex justify-between text-xs text-on-surface-variant">
                 <span>Tạm tính:</span>
                 <span className="font-mono-data font-semibold">{formatVnd(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-xs text-emerald-700">
+                <span>
+                  Đã giảm giá
+                  {discountMode === 'points' && parsedRedeemPoints > 0
+                    ? ` (Đổi ${formatNumber(parsedRedeemPoints)} điểm)`
+                    : appliedPromo && discountAmount > 0
+                      ? ` (${appliedPromo.promotionCode})`
+                      : ''}
+                  :
+                </span>
+                <span className="font-mono-data font-semibold">-{formatVnd(discountAmount)}</span>
               </div>
               {includedVatAmount > 0 && (
                 <div className="flex justify-between text-[11px] text-on-surface-variant">

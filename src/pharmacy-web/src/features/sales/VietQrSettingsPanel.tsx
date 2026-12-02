@@ -151,37 +151,27 @@ export function VietQrSettingsPanel() {
           <div className="py-8 text-center text-xs text-outline">Đang tải cấu hình VietQR hiện tại...</div>
         ) : (
           <div className="space-y-3.5">
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Chọn nhanh Ngân hàng (Napas BIN)</label>
-              <select
-                value={selectedPreset}
-                onChange={(e) => {
-                  if (e.target.value !== 'CUSTOM') {
-                    handleBankPresetChange(e.target.value);
-                  }
-                }}
-                className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
-              >
-                {VIETNAMESE_BANKS.map((b) => (
-                  <option key={b.bin} value={b.bin}>
-                    {b.label}
-                  </option>
-                ))}
-                <option value="CUSTOM">-- Nhập mã BIN khác --</option>
-              </select>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold mb-1">Mã BIN Ngân hàng (6 số) *</label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={bankBin}
-                  onChange={(e) => setBankBin(e.target.value)}
-                  placeholder="970436"
-                  className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data"
-                />
+                <label className="block text-[11px] font-semibold mb-1">Ngân hàng *</label>
+                <select
+                  value={selectedPreset === 'CUSTOM' ? '' : selectedPreset}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      handleBankPresetChange(e.target.value);
+                    }
+                  }}
+                  className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
+                >
+                  {selectedPreset === 'CUSTOM' && (
+                    <option value="">{bankShortName || 'Ngân hàng khác'}</option>
+                  )}
+                  {VIETNAMESE_BANKS.map((b) => (
+                    <option key={b.bin} value={b.bin}>
+                      {b.label.replace(/\s*—\s*\d+$/, '')}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1">Tên viết tắt Ngân hàng *</label>

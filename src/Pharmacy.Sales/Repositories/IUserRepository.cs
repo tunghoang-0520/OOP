@@ -20,4 +20,5 @@ public interface IUserRepository
 
     int Insert(User user, IUnitOfWork? uow = null);
     void Update(User user, IUnitOfWork? uow = null);
+    void Delete(int userId, IUnitOfWork? uow = null);
 }

@@ -129,4 +129,11 @@ public sealed class PromotionsController : ControllerBase
     {
         return Ok(_promotionService.SetPromotionActive(id, request.IsActive));
     }
+
+    [HttpDelete("{id:int}")]
+    public IActionResult Delete(int id)
+    {
+        _promotionService.DeletePromotion(id);
+        return NoContent();
+    }
 }

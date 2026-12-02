@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Lock, RotateCcw, Save, Search, ShieldCheck, Undo2, Users } from 'lucide-react';
@@ -30,18 +30,14 @@ type MatrixRoleField = 'adminAccess' | 'warehouseManagerAccess' | 'pharmacistAcc
 
 const ACCESS_LEVEL_OPTIONS: string[] = [
   'Toàn quyền',
-  'Xem & Tra cứu',
   'Xem',
-  'Có',
-  'Xem báo cáo',
-  'Xem tồn kho',
-  'Xem & Áp dụng POS',
-  'Kiểm kê & Lập phiếu',
-  'Duyệt xuất hủy',
-  'Lập & Hoàn tất',
-  'Toàn quyền & Hủy phiếu',
-  'Toàn quyền & Đối soát',
 ];
+
+function toSimpleAccessOption(value: string): string {
+  if (!value) return '';
+  if (value === 'Toàn quyền' || value === 'Xem') return value;
+  return value.toLowerCase().startsWith('xem') ? 'Xem' : 'Toàn quyền';
+}
 
 function MatrixEditableCell({
   value,
@@ -63,7 +59,7 @@ function MatrixEditableCell({
   if (locked) {
     return (
       <span
-        title="Quyền Quản trị viên (Admin) được khóa để tránh tự khóa tài khoản quản trị."
+        title="Quyền Quản trị viên được khóa để tránh tự khóa tài khoản quản trị."
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold"
       >
         <Lock className="w-3 h-3 shrink-0" />
@@ -72,28 +68,26 @@ function MatrixEditableCell({
     );
   }
 
-  const options = ACCESS_LEVEL_OPTIONS.includes(normalizedValue) || !normalizedValue
-    ? ACCESS_LEVEL_OPTIONS
-    : [normalizedValue, ...ACCESS_LEVEL_OPTIONS];
+  const selectValue = toSimpleAccessOption(normalizedValue);
 
   return (
     <select
-      value={normalizedValue}
+      value={selectValue}
       disabled={disabled}
       onChange={(e) => {
         const next = e.target.value.trim();
         onChange(next.length > 0 ? next : null);
       }}
-      className={`h-8 w-full min-w-[155px] px-2 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+      className={`h-8 w-full min-w-[155px] px-2 rounded-md border text-[11px] font-medium transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 ${
         isChanged
-          ? 'border-amber-400 bg-amber-50/70 text-amber-900 ring-1 ring-amber-300'
+          ? 'border-amber-400 bg-amber-50/70 text-amber-900 ring-1 ring-amber-300 shadow-xs'
           : normalizedValue
-            ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
-            : 'border-border-hairline bg-surface-low text-outline'
+            ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:border-emerald-400'
+            : 'border-border-hairline bg-surface-low text-outline hover:border-primary/40'
       }`}
     >
-      <option value="">— Không (Chặn truy cập)</option>
-      {options.map((opt) => (
+      <option value="">Không</option>
+      {ACCESS_LEVEL_OPTIONS.map((opt) => (
         <option key={opt} value={opt}>
           {opt}
         </option>
@@ -200,7 +194,7 @@ export function PermissionManagementPage() {
     onSuccess: (snapshot) => {
       qc.setQueryData(RBAC_MATRIX_QUERY_KEY, snapshot);
       setMatrixDraft({});
-      toast.success('Đã lưu ma trận phân quyền RBAC và áp dụng ngay cho toàn hệ thống.');
+      toast.success('Đã lưu ma trận phân quyền và áp dụng ngay cho toàn hệ thống.');
     },
     onError: (e) => {
       const msg = e instanceof ApiError || e instanceof Error ? e.message : 'Không thể lưu ma trận phân quyền.';
@@ -217,7 +211,7 @@ export function PermissionManagementPage() {
     onSuccess: (snapshot) => {
       qc.setQueryData(RBAC_MATRIX_QUERY_KEY, snapshot);
       setMatrixDraft({});
-      toast.success('Đã khôi phục ma trận phân quyền RBAC về mặc định.');
+      toast.success('Đã khôi phục ma trận phân quyền về mặc định.');
     },
     onError: (e) => {
       const msg = e instanceof ApiError || e instanceof Error ? e.message : 'Không thể khôi phục ma trận phân quyền.';
@@ -247,7 +241,7 @@ export function PermissionManagementPage() {
   };
 
   const handleResetMatrix = () => {
-    if (!window.confirm('Khôi phục toàn bộ ma trận phân quyền RBAC về cấu hình mặc định ban đầu?')) {
+    if (!window.confirm('Khôi phục toàn bộ ma trận phân quyền về cấu hình mặc định ban đầu?')) {
       return;
     }
     resetMatrixMutation.mutate();
@@ -260,24 +254,14 @@ export function PermissionManagementPage() {
       render: (u) => <span className="font-mono-data font-bold text-primary">{u.userCode}</span>,
     },
     {
-      key: 'user',
-      header: 'Tài khoản & Họ tên',
-      render: (u) => (
-        <div>
-          <div className="font-semibold text-on-surface">{u.fullName}</div>
-          <div className="font-mono-data text-[11px] text-outline">@{u.username}</div>
-        </div>
-      ),
+      key: 'username',
+      header: 'Tài khoản',
+      render: (u) => <span className="font-mono-data text-xs text-on-surface-variant">@{u.username}</span>,
     },
     {
-      key: 'currentRole',
-      header: 'Vai trò hiện tại',
-      render: (u) => (
-        <StatusBadge
-          label={translateRole(u.role)}
-          tone={u.role === 'WarehouseManager' ? 'mint' : 'safe'}
-        />
-      ),
+      key: 'fullName',
+      header: 'Họ tên',
+      render: (u) => <span className="font-semibold text-on-surface">{u.fullName}</span>,
     },
     {
       key: 'status',
@@ -286,7 +270,7 @@ export function PermissionManagementPage() {
     },
     {
       key: 'assignRole',
-      header: 'Gán vai trò RBAC',
+      header: 'Vai trò',
       render: (u) => {
         const selectedRole = draftRoles[u.id] ?? u.role;
         const isDirty = selectedRole !== u.role;
@@ -301,16 +285,24 @@ export function PermissionManagementPage() {
                 const nextRole = e.target.value as UserRole;
                 setDraftRoles((prev) => ({ ...prev, [u.id]: nextRole }));
               }}
-              className="h-8 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+              className={`h-8 px-2.5 rounded border text-xs transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 ${
+                isDirty
+                  ? 'border-amber-400 bg-amber-50/60 text-amber-900 ring-1 ring-amber-300'
+                  : 'border-input-border bg-surface-lowest hover:border-primary/50'
+              }`}
             >
-              <option value="WarehouseManager">Thủ kho (WarehouseManager)</option>
-              <option value="Pharmacist">Dược sĩ bán hàng (Pharmacist)</option>
+              <option value="WarehouseManager">Thủ kho</option>
+              <option value="Pharmacist">Dược sĩ bán hàng</option>
             </select>
             <button
               type="button"
               disabled={!isDirty || isSaving}
               onClick={() => changeRoleMutation.mutate({ userId: u.id, role: selectedRole })}
-              className="inline-flex items-center gap-1 h-8 px-3 rounded bg-primary hover:bg-primary-container disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer transition-colors"
+              className={`inline-flex items-center gap-1 h-8 px-3 rounded text-white text-xs font-semibold cursor-pointer transition-all duration-150 disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 ${
+                isDirty && !isSaving
+                  ? 'btn-primary-gradient btn-shine animate-pulse-ring'
+                  : 'bg-primary hover:bg-primary-container'
+              }`}
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSaving ? 'Đang lưu...' : 'Lưu quyền'}</span>
@@ -325,30 +317,30 @@ export function PermissionManagementPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Phân quyền</h2>
-          <p className="text-xs text-on-surface-variant mt-0.5">
-            Gán vai trò RBAC cho nhân viên và cấu hình ma trận quyền truy cập theo từng phân hệ.
-          </p>
         </div>
         <Link
           to="/users"
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary text-xs font-semibold text-primary transition-colors"
+          className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200"
         >
-          <Users className="w-4 h-4" />
+          <Users className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
           <span>Đi tới Quản lý Tài khoản</span>
         </Link>
       </div>
 
-      <div className="flex items-center gap-2 border-b border-border-hairline pb-2">
+      <div
+        className="flex items-center gap-2 border-b border-border-hairline pb-2 animate-intro-reveal"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
         <button
           type="button"
           onClick={() => setActiveTab('assign')}
-          className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+          className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98] ${
             activeTab === 'assign'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-surface-low text-on-surface-variant hover:text-on-surface'
+              ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+              : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70'
           }`}
         >
           <ShieldCheck className="w-4 h-4" />
@@ -357,78 +349,104 @@ export function PermissionManagementPage() {
         <button
           type="button"
           onClick={() => setActiveTab('matrix')}
-          className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+          className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98] ${
             activeTab === 'matrix'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-surface-low text-on-surface-variant hover:text-on-surface'
+              ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+              : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70'
           }`}
         >
           <CheckCircle2 className="w-4 h-4" />
-          <span>Ma trận phân quyền RBAC</span>
+          <span>Ma trận phân quyền</span>
         </button>
       </div>
 
       {activeTab === 'assign' ? (
-        <div className="space-y-4">
+        <div key="tab-assign" className="space-y-4 animate-fade-slide-in">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-border-hairline bg-surface-lowest p-3.5">
-              <div className="text-[11px] font-semibold text-outline uppercase">Tổng nhân viên phân quyền</div>
+            <div
+              className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+              style={{ '--stagger-delay': '60ms' } as CSSProperties}
+            >
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] font-semibold text-outline uppercase">Tổng nhân viên phân quyền</div>
+                <div className="w-7 h-7 rounded-lg bg-surface-low text-on-surface-variant flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                  <Users className="w-3.5 h-3.5" />
+                </div>
+              </div>
               <div className="font-mono-data text-2xl font-bold text-on-surface mt-1">{roleSummary.total}</div>
             </div>
-            <div className="rounded-xl border border-border-hairline bg-surface-lowest p-3.5">
-              <div className="text-[11px] font-semibold text-outline uppercase">Thủ kho (WarehouseManager)</div>
+            <div
+              className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+              style={{ '--stagger-delay': '120ms' } as CSSProperties}
+            >
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] font-semibold text-outline uppercase">Thủ kho</div>
+                <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                </div>
+              </div>
               <div className="font-mono-data text-2xl font-bold text-primary mt-1">{roleSummary.warehouseCount}</div>
             </div>
-            <div className="rounded-xl border border-border-hairline bg-surface-lowest p-3.5">
-              <div className="text-[11px] font-semibold text-outline uppercase">Dược sĩ bán hàng (Pharmacist)</div>
+            <div
+              className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-tertiary/40 hover:shadow-md animate-intro-reveal"
+              style={{ '--stagger-delay': '180ms' } as CSSProperties}
+            >
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] font-semibold text-outline uppercase">Dược sĩ bán hàng</div>
+                <div className="w-7 h-7 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </div>
+              </div>
               <div className="font-mono-data text-2xl font-bold text-tertiary mt-1">{roleSummary.pharmacistCount}</div>
             </div>
           </div>
 
-          <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap gap-3">
+          <div
+            className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap gap-3 shadow-clinical animate-intro-reveal"
+            style={{ '--stagger-delay': '220ms' } as CSSProperties}
+          >
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 transition-colors" />
               <input
                 type="text"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder="Tìm mã NV, username, họ tên..."
-                className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs"
+                className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs transition-all duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
               />
             </div>
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="h-9 px-3 bg-surface-lowest border border-input-border rounded-md text-xs"
+              className="h-9 px-3 bg-surface-lowest border border-input-border rounded-md text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
             >
               <option value="">Tất cả vai trò nhân viên</option>
-              <option value="WarehouseManager">Thủ kho (WarehouseManager)</option>
-              <option value="Pharmacist">Dược sĩ bán hàng (Pharmacist)</option>
+              <option value="WarehouseManager">Thủ kho</option>
+              <option value="Pharmacist">Dược sĩ bán hàng</option>
             </select>
           </div>
 
           <FormErrorBanner message={error} />
 
-          <DataTable
-            columns={columns}
-            data={employees}
-            rowKey={(u) => u.id}
-            loading={isLoading}
-          />
+          <div className="animate-intro-reveal" style={{ '--stagger-delay': '260ms' } as CSSProperties}>
+            <DataTable
+              columns={columns}
+              data={employees}
+              rowKey={(u) => u.id}
+              loading={isLoading}
+            />
+          </div>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div key="tab-matrix" className="space-y-3 animate-fade-slide-in">
           <FormErrorBanner message={matrixError} />
 
           <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
             <div className="px-4 py-3 border-b border-border-hairline bg-surface-low/60 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-headline text-sm font-bold text-on-surface">
-                  Ma trận phân quyền RBAC theo vai trò
+                  Ma trận phân quyền theo vai trò
                 </h3>
-                <p className="text-[11px] text-on-surface-variant">
-                  Admin có thể chỉnh sửa trực tiếp quyền truy cập từng chức năng. Thay đổi được đồng bộ với API Backend (RoleGuard) và điều hướng Frontend (RoleRouteGuard).
-                </p>
                 {matrixSnapshot?.lastUpdatedAt && (
                   <p className="text-[11px] text-outline mt-0.5">
                     Cập nhật gần nhất: {formatDateTime(matrixSnapshot.lastUpdatedAt)}
@@ -440,7 +458,8 @@ export function PermissionManagementPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {dirtyRowCount > 0 && (
                   <>
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold animate-fade-slide-in">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                       {dirtyRowCount} dòng chưa lưu
                     </span>
                     <button
@@ -450,7 +469,7 @@ export function PermissionManagementPage() {
                         setMatrixDraft({});
                         setMatrixError(null);
                       }}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border-hairline bg-surface-lowest hover:bg-surface-low text-xs font-semibold text-on-surface-variant cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border-hairline bg-surface-lowest hover:bg-surface-low active:scale-95 text-xs font-semibold text-on-surface-variant cursor-pointer transition-all duration-150"
                     >
                       <Undo2 className="w-3.5 h-3.5" />
                       <span>Hủy thay đổi</span>
@@ -472,7 +491,11 @@ export function PermissionManagementPage() {
                   type="button"
                   disabled={dirtyRowCount === 0 || isMatrixBusy || isMatrixLoading}
                   onClick={handleSaveMatrix}
-                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-primary hover:bg-primary-container disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer transition-colors"
+                  className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer transition-all duration-150 active:scale-95 ${
+                    dirtyRowCount > 0 && !isMatrixBusy && !isMatrixLoading
+                      ? 'btn-primary-gradient btn-shine'
+                      : 'bg-primary hover:bg-primary-container'
+                  }`}
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{saveMatrixMutation.isPending ? 'Đang lưu...' : 'Lưu ma trận'}</span>
@@ -485,28 +508,41 @@ export function PermissionManagementPage() {
                 <thead>
                   <tr className="border-b border-border-hairline bg-surface-low text-[11px] font-bold uppercase text-on-surface-variant">
                     <th className="py-2.5 px-4">Nhóm chức năng</th>
-                    <th className="py-2.5 px-4">Chức năng / Màn hình</th>
-                    <th className="py-2.5 px-4">Quản trị viên (Admin)</th>
-                    <th className="py-2.5 px-4">Thủ kho (WarehouseManager)</th>
-                    <th className="py-2.5 px-4">Dược sĩ (Pharmacist)</th>
+                    <th className="py-2.5 px-4">Chức năng</th>
+                    <th className="py-2.5 px-4">Quản trị viên</th>
+                    <th className="py-2.5 px-4">Thủ kho</th>
+                    <th className="py-2.5 px-4">Dược sĩ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-hairline text-xs">
                   {isMatrixLoading ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-outline">
-                        Đang tải ma trận phân quyền RBAC...
+                        Đang tải ma trận phân quyền...
                       </td>
                     </tr>
                   ) : (
                     effectiveMatrixRows.map((row, idx) => {
                       const orig = matrixRows[idx];
+                      const isRowDirty = Boolean(
+                        orig &&
+                          ((row.adminAccess ?? '') !== (orig.adminAccess ?? '') ||
+                            (row.warehouseManagerAccess ?? '') !== (orig.warehouseManagerAccess ?? '') ||
+                            (row.pharmacistAccess ?? '') !== (orig.pharmacistAccess ?? ''))
+                      );
                       return (
-                        <tr key={row.featureKey} className="hover:bg-surface-low/40">
+                        <tr
+                          key={row.featureKey}
+                          className={`transition-colors duration-150 ${
+                            isRowDirty ? 'bg-amber-50/40 hover:bg-amber-50/60' : 'hover:bg-surface-low/60'
+                          }`}
+                        >
                           <td className="py-2.5 px-4 font-semibold text-on-surface-variant whitespace-nowrap">
                             {row.group}
                           </td>
-                          <td className="py-2.5 px-4 font-medium text-on-surface">{row.featureName}</td>
+                          <td className="py-2.5 px-4 font-medium text-on-surface">
+                            {row.featureName.replace(/\s*\([^)]*\)/g, '').trim()}
+                          </td>
                           <td className="py-2 px-4">
                             <MatrixEditableCell
                               value={row.adminAccess}

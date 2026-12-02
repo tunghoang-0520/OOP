@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, Eye, EyeOff, Image as ImageIcon, KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock, Upload, User } from 'lucide-react';
+import { Award, Eye, EyeOff, Image as ImageIcon, KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock, Upload, User, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../lib/apiClient';
+import { apiDelete, apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../lib/apiClient';
 import { translateRole, type UserRole } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -48,6 +48,7 @@ export function UserManagementPage() {
 
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -67,6 +68,7 @@ export function UserManagementPage() {
 
   const [resetTarget, setResetTarget] = useState<UserDto | null>(null);
   const [newResetPw, setNewResetPw] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<UserDto | null>(null);
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['users', keyword],
@@ -77,7 +79,14 @@ export function UserManagementPage() {
     },
   });
 
+  const closePanel = () => {
+    setIsCreating(false);
+    setSelectedId(null);
+    setError(null);
+  };
+
   const startNew = () => {
+    setIsCreating(true);
     setSelectedId(null);
     setUsername('');
     setPassword('');
@@ -96,6 +105,7 @@ export function UserManagementPage() {
   };
 
   const selectUser = (u: UserDto) => {
+    setIsCreating(false);
     setSelectedId(u.id);
     setUsername(u.username);
     setPassword('');
@@ -184,7 +194,7 @@ export function UserManagementPage() {
     onSuccess: () => {
       toast.success(selectedId ? 'Cập nhật tài khoản thành công.' : 'Tạo tài khoản mới thành công.');
       qc.invalidateQueries({ queryKey: ['users'] });
-      if (!selectedId) startNew();
+      if (!selectedId) closePanel();
     },
     onError: (e) => setError(e instanceof ApiError || errMsg(e) ? (e as Error).message : 'Lỗi lưu tài khoản.'),
   });
@@ -210,6 +220,22 @@ export function UserManagementPage() {
       setNewResetPw('');
     },
     onError: (e) => toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi đặt lại mật khẩu.'),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (u: UserDto) => apiDelete(`/api/users/${u.id}`),
+    onSuccess: (_data, u) => {
+      toast.success(`Đã xóa tài khoản ${u.username}.`);
+      qc.invalidateQueries({ queryKey: ['users'] });
+      if (selectedId === u.id) {
+        setSelectedId(null);
+      }
+      setDeleteTarget(null);
+    },
+    onError: (e) => {
+      setDeleteTarget(null);
+      toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể xóa tài khoản.');
+    },
   });
 
   const columns: DataTableColumn<UserDto>[] = [
@@ -296,14 +322,24 @@ export function UserManagementPage() {
             <KeyRound className="w-3.5 h-3.5" />
           </button>
           {currentUser?.userId !== u.id && (
-            <button
-              type="button"
-              onClick={() => toggleLockMutation.mutate(u)}
-              title={u.isActive ? 'Khóa tài khoản' : 'Mở khóa'}
-              className="p-1.5 rounded bg-surface-low hover:bg-rose-50 text-on-surface-variant hover:text-error cursor-pointer"
-            >
-              {u.isActive ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5 text-tertiary" />}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => toggleLockMutation.mutate(u)}
+                title={u.isActive ? 'Khóa tài khoản' : 'Mở khóa'}
+                className="p-1.5 rounded bg-surface-low hover:bg-rose-50 text-on-surface-variant hover:text-error cursor-pointer"
+              >
+                {u.isActive ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5 text-tertiary" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(u)}
+                title="Xóa tài khoản"
+                className="p-1.5 rounded bg-surface-low hover:bg-rose-50 text-on-surface-variant hover:text-error cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </>
           )}
         </div>
       ),
@@ -315,17 +351,24 @@ export function UserManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Tài khoản</h2>
-          <p className="text-xs text-on-surface-variant mt-0.5">
-            Quản lý thông tin nhân viên, bằng cấp chuyên môn, khóa/mở và đặt lại mật khẩu.
-          </p>
         </div>
-        <Link
-          to="/permissions"
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary text-xs font-semibold text-primary transition-colors"
-        >
-          <ShieldCheck className="w-4 h-4" />
-          <span>Đi tới Phân quyền</span>
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={startNew}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white hover:bg-primary/90 text-xs font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm mới</span>
+          </button>
+          <Link
+            to="/permissions"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary text-xs font-semibold text-primary transition-colors"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Đi tới Phân quyền</span>
+          </Link>
+        </div>
       </div>
 
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap gap-3">
@@ -342,7 +385,7 @@ export function UserManagementPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-8">
+        <div className={isCreating || selectedId !== null ? 'lg:col-span-8' : 'lg:col-span-12'}>
           <DataTable
             columns={columns}
             data={users.filter((u) => u.role !== 'Admin')}
@@ -353,11 +396,17 @@ export function UserManagementPage() {
           />
         </div>
 
-        <div className="lg:col-span-4 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3">
+        {(isCreating || selectedId !== null) && (
+        <div className="lg:col-span-4 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3 animate-fade-slide-in">
           <div className="flex items-center justify-between border-b border-surface-container pb-3">
             <h3 className="font-headline text-sm font-bold">{selectedId ? `Sửa tài khoản #${selectedId}` : 'Tạo tài khoản mới'}</h3>
-            <button type="button" onClick={startNew} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer">
-              <Plus className="w-3.5 h-3.5" /> Mới
+            <button
+              type="button"
+              onClick={closePanel}
+              title="Đóng"
+              className="p-1 rounded-md text-outline hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
             </button>
           </div>
 
@@ -556,6 +605,7 @@ export function UserManagementPage() {
             {saveMutation.isPending ? 'Đang lưu...' : selectedId ? 'Cập nhật tài khoản' : 'Tạo tài khoản'}
           </button>
         </div>
+        )}
       </div>
 
       <Modal open={Boolean(resetTarget)} onClose={() => setResetTarget(null)} title={`Reset mật khẩu: ${resetTarget?.username}`} maxWidthClass="max-w-sm">
@@ -573,6 +623,36 @@ export function UserManagementPage() {
             </button>
             <button type="button" onClick={() => resetPwMutation.mutate()} className="h-8 px-4 rounded bg-primary text-white text-xs font-semibold cursor-pointer">
               Xác nhận Reset
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={`Xóa tài khoản: ${deleteTarget?.username}`}
+        maxWidthClass="max-w-sm"
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-on-surface-variant">
+            Bạn có chắc chắn muốn xóa tài khoản <span className="font-semibold text-on-surface">{deleteTarget?.fullName}</span> (@{deleteTarget?.username})? Hành động này không thể hoàn tác.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              className="h-8 px-3 rounded border border-input-border text-xs cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+              className="h-8 px-4 rounded bg-error text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {deleteMutation.isPending ? 'Đang xóa...' : 'Xác nhận Xóa'}
             </button>
           </div>
         </div>

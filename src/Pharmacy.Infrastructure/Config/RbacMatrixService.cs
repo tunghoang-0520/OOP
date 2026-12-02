@@ -15,31 +15,33 @@ public sealed class RbacMatrixService
     [
         // 1. Quản trị Hệ thống
         new("users", "Quản trị Hệ thống", "Quản lý Tài khoản (/users)", "/users", "Toàn quyền", null, null, IsAdminLocked: true),
-        new("permissions", "Quản trị Hệ thống", "Phân quyền RBAC (/permissions)", "/permissions", "Toàn quyền", null, null, IsAdminLocked: true),
-        new("system-settings", "Quản trị Hệ thống", "Cấu hình Hệ thống & VietQR (/system-settings)", "/system-settings", "Toàn quyền", null, null),
-        new("backup-restore", "Quản trị Hệ thống", "Sao lưu & Phục hồi (/backup-restore)", "/backup-restore", "Toàn quyền", null, null),
-        new("profile", "Quản trị Hệ thống", "Hồ sơ cá nhân & Đổi mật khẩu", null, "Có", "Có", "Có"),
+        new("permissions", "Quản trị Hệ thống", "Phân quyền (/permissions)", "/permissions", "Toàn quyền", null, null, IsAdminLocked: true),
+        new("system-settings", "Quản trị Hệ thống", "Quản lý Cấu hình (/system-settings)", "/system-settings", "Toàn quyền", null, null),
+        new("backup-restore", "Quản trị Hệ thống", "Sao lưu và Phục hồi (/backup-restore)", "/backup-restore", "Toàn quyền", null, null),
+        new("profile", "Quản trị Hệ thống", "Hồ sơ cá nhân & Đổi mật khẩu", null, "Toàn quyền", "Toàn quyền", "Toàn quyền"),
 
-        // 2. Danh mục
-        new("drugs", "Danh mục", "Danh mục Thuốc (/drugs)", "/drugs", "Toàn quyền", "Toàn quyền", "Xem & Tra cứu"),
-        new("suppliers", "Danh mục", "Nhà cung cấp (/suppliers)", "/suppliers", "Toàn quyền", "Toàn quyền", null),
-        new("customers", "Danh mục", "Khách hàng (/customers)", "/customers", "Toàn quyền", "Xem & Tra cứu", "Toàn quyền"),
-        new("promotions", "Danh mục", "Khuyến mãi (/promotions)", "/promotions", "Toàn quyền", "Xem", "Xem & Áp dụng POS"),
+        // 2. Quản lý Danh mục
+        new("drugs", "Quản lý Danh mục", "Quản lý Danh mục Thuốc (/drugs)", "/drugs", "Toàn quyền", "Toàn quyền", "Xem"),
+        new("suppliers", "Quản lý Danh mục", "Quản lý Nhà cung cấp (/suppliers)", "/suppliers", "Toàn quyền", "Toàn quyền", null),
+        new("customers", "Quản lý Danh mục", "Quản lý Khách hàng (/customers)", "/customers", "Toàn quyền", "Xem", "Toàn quyền"),
+        new("promotions", "Quản lý Danh mục", "Quản lý Khuyến mãi (/promotions)", "/promotions", "Toàn quyền", "Xem", "Xem"),
 
-        // 3. Kho thuốc
-        new("imports", "Kho thuốc", "Quản lý Nhập kho (/imports)", "/imports", "Toàn quyền", "Toàn quyền", null),
-        new("batches", "Kho thuốc", "Quản lý Lô thuốc FEFO (/batches)", "/batches", "Toàn quyền", "Toàn quyền", "Xem tồn kho"),
-        new("disposals", "Kho thuốc", "Kiểm kê & Xuất hủy (/disposals)", "/disposals", "Duyệt xuất hủy", "Kiểm kê & Lập phiếu", null),
-        new("debt-payments", "Kho thuốc", "Thanh toán Công nợ NCC (/debt-payments)", "/debt-payments", "Toàn quyền & Hủy phiếu", "Lập & Hoàn tất", null),
+        // 3. Quản lý Kho thuốc
+        new("purchase-orders", "Quản lý Kho thuốc", "Đặt hàng NCC (/purchase-orders)", "/purchase-orders", "Toàn quyền", "Toàn quyền", null),
+        new("imports", "Quản lý Kho thuốc", "Quản lý Nhập kho (/imports)", "/imports", "Toàn quyền", "Toàn quyền", null),
+        new("batches", "Quản lý Kho thuốc", "Quản lý Lô thuốc (/batches)", "/batches", "Toàn quyền", "Toàn quyền", "Xem"),
+        new("disposals", "Quản lý Kho thuốc", "Kiểm kê & Xuất hủy (/disposals)", "/disposals", "Toàn quyền", "Toàn quyền", null),
+        new("debt-payments", "Quản lý Kho thuốc", "Thanh toán Công nợ NCC (/debt-payments)", "/debt-payments", "Toàn quyền", "Toàn quyền", null),
+        new("supplier-returns", "Quản lý Kho thuốc", "Trả hàng NCC (/supplier-returns)", "/supplier-returns", "Toàn quyền", "Toàn quyền", null),
 
-        // 4. Bán thuốc
-        new("pos", "Bán thuốc", "Bán thuốc POS (/pos)", "/pos", "Toàn quyền", null, "Toàn quyền"),
-        new("invoices", "Bán thuốc", "Quản lý Hóa đơn (/invoices)", "/invoices", "Toàn quyền", null, "Toàn quyền"),
-        new("returns", "Bán thuốc", "Đổi trả hàng (/returns)", "/returns", "Toàn quyền", null, "Toàn quyền"),
-        new("shifts", "Bán thuốc", "Quản lý Ca làm việc (/shifts)", "/shifts", "Toàn quyền", null, "Toàn quyền"),
+        // 4. Quản lý Bán thuốc
+        new("pos", "Quản lý Bán thuốc", "Bán thuốc (/pos)", "/pos", "Toàn quyền", null, "Toàn quyền"),
+        new("invoices", "Quản lý Bán thuốc", "Quản lý Hóa đơn (/invoices)", "/invoices", "Toàn quyền", null, "Toàn quyền"),
+        new("returns", "Quản lý Bán thuốc", "Đổi trả (/returns)", "/returns", "Toàn quyền", null, "Toàn quyền"),
+        new("shifts", "Quản lý Bán thuốc", "Quản lý Ca (/shifts)", "/shifts", "Toàn quyền", null, "Toàn quyền"),
 
         // 5. Báo cáo & Thống kê
-        new("reports-revenue", "Báo cáo & Thống kê", "BC Doanh thu & Lợi nhuận (/reports/revenue)", "/reports/revenue", "Toàn quyền & Đối soát", null, "Xem báo cáo"),
+        new("reports-revenue", "Báo cáo & Thống kê", "BC Doanh thu & Lợi nhuận (/reports/revenue)", "/reports/revenue", "Toàn quyền", null, "Xem"),
         new("reports-inventory", "Báo cáo & Thống kê", "BC Tồn kho & Cận date (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
         new("reports-procurement", "Báo cáo & Thống kê", "BC Nhập hàng & Công nợ (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
         new("reports-forecast", "Báo cáo & Thống kê", "Dự báo nhập hàng, xả kho (/reports/forecast)", "/reports/forecast", "Toàn quyền", "Toàn quyền", null),

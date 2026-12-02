@@ -20,6 +20,7 @@ public interface IPromotionRepository
 
     int Insert(Promotion promotion, IUnitOfWork? uow = null);
     void Update(Promotion promotion, IUnitOfWork? uow = null);
+    void Delete(int promotionId, IUnitOfWork? uow = null);
     void IncrementUsage(int promotionId, DateTime updatedAt, IUnitOfWork? uow = null);
     void DecrementUsage(int promotionId, DateTime updatedAt, IUnitOfWork? uow = null);
 }

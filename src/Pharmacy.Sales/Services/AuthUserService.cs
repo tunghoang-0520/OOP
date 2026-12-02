@@ -539,6 +539,33 @@ public sealed class AuthUserService
         return user;
     }
 
+    public void DeleteUser(int userId)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
+
+        if (_userContext.UserId == userId)
+        {
+            throw new BusinessRuleException("Không thể tự xóa tài khoản đang đăng nhập.");
+        }
+
+        User user = _userRepo.GetById(userId)
+            ?? throw new BusinessRuleException($"Không tìm thấy tài khoản #{userId}.");
+
+        if (user.Role == UserRole.Admin)
+        {
+            throw new BusinessRuleException("Không thể xóa tài khoản Quản trị viên (Admin) tại màn hình quản lý nhân viên.");
+        }
+
+        _userRepo.Delete(userId);
+        _securityTracker.ResetFailedAttempts(user.Username);
+        _auditLogService?.Record(
+            "ACCOUNT_DELETED",
+            "WARNING",
+            $"Admin xóa tài khoản '{user.Username}'.",
+            actorUserId: _userContext.UserId,
+            actorUsername: _userContext.Username);
+    }
+
     public OtpRequestResult RequestPasswordResetOtp(string username, OtpChannel channel, DateTime? utcNow = null)
     {
         if (_otpStore is null || _otpSender is null)

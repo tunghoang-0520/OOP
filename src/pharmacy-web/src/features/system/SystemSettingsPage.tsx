@@ -5,7 +5,6 @@ import {
   BadgePercent,
   Building2,
   Clock,
-  Cpu,
   DatabaseBackup,
   FileSearch,
   KeyRound,
@@ -21,9 +20,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPut, ApiError } from '../../lib/apiClient';
+import { apiGet, apiPut, ApiError } from '../../lib/apiClient';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
-import { Modal } from '../../components/ui/Modal';
 import { VietQrSettingsPanel } from '../sales/VietQrSettingsPanel';
 import { AuditLogPanel } from './AuditLogPanel';
 import { BackupRestorePanel } from './BackupRestorePanel';
@@ -108,23 +106,225 @@ const PRESET_OPTIONS: Record<string, number[]> = {
 };
 
 const SELECT_OPTION_LABELS: Record<string, string> = {
-  FEFO: 'FEFO — Hết hạn trước xuất trước (Khuyến nghị GPP)',
+  FEFO: 'FEFO — Hết hạn trước xuất trước',
   FIFO: 'FIFO — Nhập trước xuất trước',
-  ROUND_UP: 'ROUND_UP — Làm tròn lên số nguyên gần nhất',
-  ROUND_NEAREST: 'ROUND_NEAREST — Làm tròn chuẩn (0.5 lên 1)',
-  NONE: 'NONE — Không tự làm tròn (chặn nếu lẻ)',
-  K80: 'K80 — Khổ giấy nhiệt 80mm (Chuẩn quầy POS)',
-  K58: 'K58 — Khổ giấy nhiệt 58mm (Máy in mini / cầm tay)',
-  A5: 'A5 — Khổ giấy văn phòng 148×210mm (Hóa đơn chi tiết)',
-  '35x22': '35 × 22 mm — Tem đôi 2 tem/hàng (Chuẩn dán vỉ/hộp thuốc)',
-  '40x30': '40 × 30 mm — Tem tiêu chuẩn (Hộp thuốc vừa)',
-  '50x30': '50 × 30 mm — Tem lớn (Hiển thị đầy đủ giá, HSD, mã vạch)',
-  '30x20': '30 × 20 mm — Tem nhỏ (Dán vỉ thuốc / tuýp nhỏ)',
-  EMAIL: 'Email (SMTP) — Gửi qua hộp thư điện tử',
-  SMS: 'SMS — Tin nhắn điện thoại (Demo)',
-  APP: 'App Authenticator — Ứng dụng xác thực',
-  TELEGRAM: 'Telegram Bot — Gửi cảnh báo qua Telegram Chat ID',
-  ZALO: 'Zalo OA — Gửi cảnh báo qua Zalo chính thức',
+  ROUND_UP: 'Làm tròn lên số nguyên gần nhất',
+  ROUND_NEAREST: 'Làm tròn chuẩn',
+  NONE: 'Không tự làm tròn',
+  K80: 'K80 — Khổ 80mm',
+  K58: 'K58 — Khổ 58mm',
+  A5: 'A5 — Khổ 148×210mm',
+  '35x22': '35 × 22 mm — Tem đôi',
+  '40x30': '40 × 30 mm — Tem tiêu chuẩn',
+  '50x30': '50 × 30 mm — Tem lớn',
+  '30x20': '30 × 20 mm — Tem nhỏ',
+  EMAIL: 'Email',
+  SMS: 'Tin nhắn SMS',
+  APP: 'Ứng dụng xác thực',
+  TELEGRAM: 'Telegram',
+  ZALO: 'Zalo OA',
+};
+
+const HIDDEN_SETTING_KEYS = new Set<string>([
+  'PharmacyLogoUrl',
+  'OtpEnableDemoFallback',
+  'SmtpUseSsl',
+  'FromEmail',
+  'PasswordHistoryCount',
+  'PasswordExpirationDays',
+  'RequireOtpForHighRiskActions',
+  'RestoreRequireSuperAdmin',
+  'RestoreRequirePasswordReauth',
+]);
+
+const SHORT_LABELS: Record<string, string> = {
+  PharmacyName: 'Tên nhà thuốc',
+  PharmacyAddress: 'Địa chỉ',
+  PharmacyHotline: 'Hotline',
+  PharmacyEmail: 'Email',
+  PharmacyTaxCode: 'Mã số thuế',
+  BusinessLicenseNumber: 'Số giấy phép kinh doanh',
+  GppCertificateNumber: 'Số chứng nhận GPP',
+  ChiefPharmacistName: 'Dược sĩ phụ trách',
+  NearExpiryWarningDays: 'Cảnh báo cận hạn',
+  NearExpiryLockDays: 'Khóa bán cận hạn',
+  AllowAdminOverrideNearExpiryLock: 'Admin mở khóa lô cận hạn',
+  DefaultMinStockThreshold: 'Tồn tối thiểu',
+  DefaultMaxStockThreshold: 'Tồn tối đa',
+  DefaultStockOutStrategy: 'Quy tắc xuất kho',
+  StandardUnits: 'Đơn vị tính chuẩn',
+  DoseRoundingMode: 'Làm tròn bán lẻ',
+  PrescriptionValidityDays: 'Hiệu lực đơn thuốc',
+  InvoiceCancelWindowHours: 'Thời hạn hủy chứng từ',
+  RxProfitMarginPercent: 'Thuốc kê đơn',
+  OtcProfitMarginPercent: 'Thuốc không kê đơn',
+  SupplementProfitMarginPercent: 'Thực phẩm chức năng',
+  CosmeticProfitMarginPercent: 'Mỹ phẩm',
+  AllowStaffManualDiscount: 'Nhân viên tự giảm giá',
+  DrugVatRatePercent: 'Thuốc',
+  MedicalSupplyCosmeticVatRatePercent: 'Vật tư y tế / Mỹ phẩm',
+  ReturnWindowDays: 'Thời hạn đổi trả',
+  RequireOriginalInvoiceForReturn: 'Bắt buộc hóa đơn gốc',
+  LoyaltyEarnAmountPerPoint: 'Số tiền tích 1 điểm',
+  LoyaltyPointRedemptionValue: 'Giá trị 1 điểm',
+  MaxLoyaltyRedeemPercent: 'Tối đa trừ hóa đơn',
+  BulkOrderMinimumSubtotal: 'Đơn tối thiểu',
+  BulkOrderDiscountPercent: 'Tỷ lệ giảm',
+  BulkOrderMaxDiscountCap: 'Mức giảm tối đa',
+  SmtpHost: 'Máy chủ SMTP',
+  SmtpPort: 'Cổng SMTP',
+  SmtpUser: 'Email gửi',
+  SmtpPassword: 'Mật khẩu ứng dụng',
+  ReceiptPaperSize: 'Khổ giấy in hóa đơn',
+  ReceiptGreetingMessage: 'Lời chào cuối hóa đơn',
+  ReceiptUsageNote: 'Lưu ý dùng thuốc',
+  ShowPaymentQrOnReceipt: 'Hiện mã QR trên hóa đơn',
+  BarcodeLabelSize: 'Kích thước tem mã vạch',
+  BarcodeShowDrugName: 'Tên thuốc',
+  BarcodeShowCode: 'Mã vạch',
+  BarcodeShowPrice: 'Giá bán',
+  BarcodeShowExpiryDate: 'Hạn sử dụng',
+  ReceiptPrinterPort: 'Máy in hóa đơn',
+  BarcodePrinterPort: 'Máy in tem',
+  BarcodeScannerPort: 'Máy quét mã vạch',
+  CashDrawerPort: 'Ngăn kéo đựng tiền',
+  MaxFailedLoginAttempts: 'Số lần sai tối đa',
+  AccountLockoutDurationMinutes: 'Thời gian khóa',
+  PasswordMinLength: 'Độ dài tối thiểu',
+  PasswordRequireUppercase: 'Chữ hoa',
+  PasswordRequireDigit: 'Chữ số',
+  PasswordRequireSpecialChar: 'Ký tự đặc biệt',
+  RestrictCashierByIpOrDevice: 'Bật giới hạn',
+  AllowedCounterIpsOrDevices: 'Danh sách IP / Mã thiết bị',
+  RequireAdmin2FaLogin: 'Xác thực 2 lớp Admin',
+  TwoFactorDeliveryChannel: 'Kênh nhận OTP',
+  AuditLogRetentionDays: 'Thời gian lưu nhật ký',
+  EnableAnomalyAlerts: 'Bật cảnh báo',
+  AnomalyAlertChannel: 'Kênh gửi',
+  AnomalyAlertRecipient: 'Người nhận',
+  AnomalyAlertHighValueCancelThreshold: 'Ngưỡng hủy đơn lớn',
+  WorkingHoursStart: 'Bắt đầu',
+  WorkingHoursEnd: 'Kết thúc',
+  BackupDailyRetentionCount: 'Bản lưu theo ngày',
+  BackupWeeklyRetentionCount: 'Bản lưu theo tuần',
+  BackupEncryptionEnabled: 'Bật mã hóa',
+  BackupEncryptionPassword: 'Mật khẩu mã hóa',
+  GoogleDriveAutoUpload: 'Tự động tải lên',
+  GoogleDriveFolderName: 'Thư mục lưu',
+};
+
+const GROUPED_FIELDS: Partial<
+  Record<SettingCategory, { id: string; title: string; keys: string[] }[]>
+> = {
+  INVENTORY_RULES: [
+    {
+      id: 'stock-thresholds',
+      title: 'Định mức tồn kho',
+      keys: ['DefaultMinStockThreshold', 'DefaultMaxStockThreshold'],
+    },
+  ],
+  PRINT_PERIPHERALS: [
+    {
+      id: 'barcode-fields',
+      title: 'Thông tin in trên tem mã vạch',
+      keys: ['BarcodeShowDrugName', 'BarcodeShowCode', 'BarcodeShowPrice', 'BarcodeShowExpiryDate'],
+    },
+    {
+      id: 'hardware-ports',
+      title: 'Cổng kết nối thiết bị',
+      keys: ['ReceiptPrinterPort', 'BarcodePrinterPort', 'BarcodeScannerPort', 'CashDrawerPort'],
+    },
+  ],
+  SALES_PRICING_TAX: [
+    {
+      id: 'profit-margins',
+      title: 'Lợi nhuận biên',
+      keys: [
+        'RxProfitMarginPercent',
+        'OtcProfitMarginPercent',
+        'SupplementProfitMarginPercent',
+        'CosmeticProfitMarginPercent',
+      ],
+    },
+    {
+      id: 'vat-rates',
+      title: 'Thuế suất VAT',
+      keys: ['DrugVatRatePercent', 'MedicalSupplyCosmeticVatRatePercent'],
+    },
+    {
+      id: 'loyalty-rules',
+      title: 'Quy đổi điểm thưởng',
+      keys: ['LoyaltyEarnAmountPerPoint', 'LoyaltyPointRedemptionValue', 'MaxLoyaltyRedeemPercent'],
+    },
+  ],
+  LOYALTY_DISCOUNT: [
+    {
+      id: 'bulk-order',
+      title: 'Ưu đãi đơn hàng lớn',
+      keys: ['BulkOrderMinimumSubtotal', 'BulkOrderDiscountPercent', 'BulkOrderMaxDiscountCap'],
+    },
+  ],
+  SECURITY_ACCESS: [
+    {
+      id: 'login-lockout',
+      title: 'Khóa đăng nhập sai',
+      keys: ['MaxFailedLoginAttempts', 'AccountLockoutDurationMinutes'],
+    },
+    {
+      id: 'password-policy',
+      title: 'Quy tắc mật khẩu',
+      keys: [
+        'PasswordMinLength',
+        'PasswordRequireUppercase',
+        'PasswordRequireDigit',
+        'PasswordRequireSpecialChar',
+      ],
+    },
+    {
+      id: 'device-restriction',
+      title: 'Giới hạn thiết bị quầy',
+      keys: ['RestrictCashierByIpOrDevice', 'AllowedCounterIpsOrDevices'],
+    },
+    {
+      id: 'admin-2fa',
+      title: 'Xác thực 2 lớp Admin',
+      keys: ['RequireAdmin2FaLogin', 'TwoFactorDeliveryChannel'],
+    },
+  ],
+  AUDIT_LOG: [
+    {
+      id: 'working-hours',
+      title: 'Giờ làm việc',
+      keys: ['WorkingHoursStart', 'WorkingHoursEnd'],
+    },
+    {
+      id: 'anomaly-alerts',
+      title: 'Cảnh báo bất thường',
+      keys: [
+        'EnableAnomalyAlerts',
+        'AnomalyAlertChannel',
+        'AnomalyAlertRecipient',
+        'AnomalyAlertHighValueCancelThreshold',
+      ],
+    },
+  ],
+  BACKUP_RESTORE: [
+    {
+      id: 'backup-retention',
+      title: 'Lưu trữ bản sao lưu',
+      keys: ['BackupDailyRetentionCount', 'BackupWeeklyRetentionCount'],
+    },
+    {
+      id: 'backup-encryption',
+      title: 'Mã hóa sao lưu',
+      keys: ['BackupEncryptionEnabled', 'BackupEncryptionPassword'],
+    },
+    {
+      id: 'google-drive-sync',
+      title: 'Đồng bộ Google Drive',
+      keys: ['GoogleDriveAutoUpload', 'GoogleDriveFolderName'],
+    },
+  ],
 };
 
 const TEXT_PRESET_OPTIONS: Record<string, string[]> = {
@@ -137,79 +337,62 @@ const TEXT_PRESET_OPTIONS: Record<string, string[]> = {
 const CATEGORY_META: {
   code: SettingCategory;
   title: string;
-  subtitle: string;
   icon: React.ReactNode;
 }[] = [
   {
     code: 'PHARMACY_PROFILE',
-    title: 'Định danh, Pháp lý GPP',
-    subtitle: 'Tên nhà thuốc, địa chỉ, hotline, email, logo, mã số thuế, GPKD, chứng nhận GPP, dược sĩ phụ trách',
-    icon: <Building2 className="w-4 h-4 text-primary" />,
+    title: 'Thông tin nhà thuốc',
+    icon: <Building2 className="w-5 h-5 text-primary" />,
   },
   {
     code: 'INVENTORY_RULES',
-    title: 'Quy tắc Kho, Cảnh báo Dược phẩm',
-    subtitle: 'Khóa xuất bán cận hạn, định mức Min/Max mặc định, FEFO/FIFO, đơn vị chuẩn, làm tròn bán lẻ',
-    icon: <PackageCheck className="w-4 h-4 text-primary" />,
+    title: 'Quy tắc kho',
+    icon: <PackageCheck className="w-5 h-5 text-primary" />,
   },
   {
     code: 'PRINT_PERIPHERALS',
-    title: 'Mẫu in, Thiết bị ngoại vi',
-    subtitle: 'Khổ giấy in bill (K80, K58, A5), lời chào, lưu ý HDSD, QR thanh toán, tem mã vạch, cổng phần cứng',
-    icon: <Printer className="w-4 h-4 text-primary" />,
+    title: 'Thiết bị',
+    icon: <Printer className="w-5 h-5 text-primary" />,
   },
   {
     code: 'SALES_PRICING_TAX',
-    title: 'Bán hàng, Giá, Thuế',
-    subtitle: 'Chính sách lợi nhuận biên, quyền giảm giá tại quầy, thuế suất VAT, quy tắc đổi trả, tích điểm',
-    icon: <BadgePercent className="w-4 h-4 text-primary" />,
+    title: 'Giá, Thuế & Tích điểm',
+    icon: <BadgePercent className="w-5 h-5 text-primary" />,
   },
   {
     code: 'BUSINESS',
-    title: 'Nghiệp vụ, Cảnh báo',
-    subtitle: 'Ngưỡng cận hạn FEFO, hiệu lực đơn thuốc, thời hạn hủy chứng từ, đổi trả',
-    icon: <SlidersHorizontal className="w-4 h-4 text-primary" />,
+    title: 'Nghiệp vụ',
+    icon: <SlidersHorizontal className="w-5 h-5 text-primary" />,
   },
   {
     code: 'LOYALTY_DISCOUNT',
-    title: 'Ưu đãi, Giảm giá mặc định',
-    subtitle: 'Ngưỡng và hạn mức chiết khấu cho chiến lược đơn hàng lớn (BULK_ORDER)',
-    icon: <Percent className="w-4 h-4 text-primary" />,
+    title: 'Ưu đãi đơn lớn',
+    icon: <Percent className="w-5 h-5 text-primary" />,
   },
   {
     code: 'EMAIL_SMTP',
-    title: 'Email SMTP, OTP (Mô phỏng)',
-    subtitle: 'Cấu hình thông số SMTP dự phòng; hiện tại cả Email và SĐT (SMS) đều gửi OTP mô phỏng',
-    icon: <Mail className="w-4 h-4 text-primary" />,
-  },
-  {
-    code: 'SYSTEM',
-    title: 'Kỹ thuật, Hệ thống',
-    subtitle: 'Timeout truy vấn SQL Server và thư mục ghi nhật ký vận hành',
-    icon: <Cpu className="w-4 h-4 text-primary" />,
+    title: 'Cấu hình Email',
+    icon: <Mail className="w-5 h-5 text-primary" />,
   },
   {
     code: 'SECURITY_ACCESS',
-    title: 'Bảo mật, Kiểm soát truy cập',
-    subtitle: 'Khóa tài khoản tự động, độ phức tạp mật khẩu, giới hạn IP/thiết bị quầy, xác thực 2FA/OTP',
-    icon: <ShieldCheck className="w-4 h-4 text-primary" />,
+    title: 'Bảo mật truy cập',
+    icon: <ShieldCheck className="w-5 h-5 text-primary" />,
   },
   {
     code: 'AUDIT_LOG',
-    title: 'Nhật ký, Giám sát (Audit Log)',
-    subtitle: 'Thời gian lưu trữ nhật ký hệ thống (Log Retention) và cấu hình cảnh báo bất thường tức thì',
-    icon: <FileSearch className="w-4 h-4 text-primary" />,
+    title: 'Nhật ký & Cảnh báo',
+    icon: <FileSearch className="w-5 h-5 text-primary" />,
   },
   {
     code: 'BACKUP_RESTORE',
-    title: 'Sao lưu, Phục hồi (Backup, Restore)',
-    subtitle: 'Chính sách xoay vòng bản sao lưu, mã hóa AES-256 và kiểm soát quyền Super Admin khi Restore',
-    icon: <DatabaseBackup className="w-4 h-4 text-primary" />,
+    title: 'Sao lưu & Phục hồi',
+    icon: <DatabaseBackup className="w-5 h-5 text-primary" />,
   },
 ];
 
 function formatDateTimeVi(iso: string | null): string {
-  if (!iso) return 'Chưa có lịch sử cập nhật trên DB (đang dùng mặc định)';
+  if (!iso) return 'Chưa có lịch sử cập nhật';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString('vi-VN', {
@@ -238,34 +421,34 @@ const GROUP_META: {
 }[] = [
   {
     code: 'PHARMACY_PROFILE',
-    title: 'Thông tin Nhà thuốc',
-    icon: <Building2 className="w-3.5 h-3.5" />,
+    title: 'Thông tin nhà thuốc',
+    icon: <Building2 className="w-4 h-4" />,
     categories: ['PHARMACY_PROFILE'],
   },
   {
     code: 'PRINT_PERIPHERALS',
-    title: 'Mẫu in, Thiết bị',
-    icon: <Printer className="w-3.5 h-3.5" />,
+    title: 'Thiết bị',
+    icon: <Printer className="w-4 h-4" />,
     categories: ['PRINT_PERIPHERALS'],
   },
   {
     code: 'INVENTORY_BUSINESS',
-    title: 'Kho, Nghiệp vụ Dược',
-    icon: <PackageCheck className="w-3.5 h-3.5" />,
+    title: 'Nghiệp vụ',
+    icon: <PackageCheck className="w-4 h-4" />,
     categories: ['INVENTORY_RULES', 'BUSINESS'],
   },
   {
     code: 'SALES_VIETQR',
-    title: 'Bán hàng, Ưu đãi, VietQR',
-    icon: <QrCode className="w-3.5 h-3.5" />,
+    title: 'Bán hàng',
+    icon: <QrCode className="w-4 h-4" />,
     categories: ['SALES_PRICING_TAX', 'LOYALTY_DISCOUNT'],
     includesVietQr: true,
   },
   {
     code: 'SYSTEM_SECURITY',
-    title: 'Hệ thống, Bảo mật, Dữ liệu',
-    icon: <ShieldCheck className="w-3.5 h-3.5" />,
-    categories: ['SECURITY_ACCESS', 'EMAIL_SMTP', 'SYSTEM', 'AUDIT_LOG', 'BACKUP_RESTORE'],
+    title: 'Hệ thống',
+    icon: <ShieldCheck className="w-4 h-4" />,
+    categories: ['SECURITY_ACCESS', 'EMAIL_SMTP', 'AUDIT_LOG', 'BACKUP_RESTORE'],
   },
 ];
 
@@ -288,21 +471,8 @@ export function SystemSettingsPage() {
   const [clearSecretKeys, setClearSecretKeys] = useState<Record<string, boolean>>({});
   const [activeGroup, setActiveGroup] = useState<ActiveGroup>(() => resolveActiveGroup(searchParams.get('category')));
   const [error, setError] = useState<string | null>(null);
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const initializedRef = useRef(false);
   const lastSavedSecretInputsRef = useRef<Record<string, string>>({});
-  const autoSaveTimerRef = useRef<number | null>(null);
-
-  const clearAutoSaveTimer = () => {
-    if (autoSaveTimerRef.current !== null) {
-      window.clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    return () => clearAutoSaveTimer();
-  }, []);
 
   useEffect(() => {
     const param = searchParams.get('category');
@@ -452,33 +622,10 @@ export function SystemSettingsPage() {
     },
   });
 
-  const resetMutation = useMutation({
-    mutationFn: () => apiPost<SystemSettingsSnapshotDto>('/api/system-settings/reset', {}),
-    onSuccess: (defaultSnapshot) => {
-      setError(null);
-      setConfirmResetOpen(false);
-      initializedRef.current = false;
-      qc.setQueryData(['system-settings'], defaultSnapshot);
-      toast.success('Đã khôi phục toàn bộ cấu hình về giá trị mặc định.');
-      invalidateRelatedQueries(false);
-    },
-    onError: (e) => {
-      setConfirmResetOpen(false);
-      setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể khôi phục cấu hình mặc định.');
-    },
-  });
-
-  const executeSave = (
-    valuesOverride?: ConfigFormState,
-    clearSecretsOverride?: Record<string, boolean>,
-    silentValidation = false
-  ) => {
-    clearAutoSaveTimer();
-    const targetValues = valuesOverride ?? formValues;
-    const targetClearSecrets = clearSecretsOverride ?? clearSecretKeys;
-    const { payload, validationError } = buildPayload(targetValues, targetClearSecrets);
+  const triggerSave = () => {
+    const { payload, validationError } = buildPayload(formValues, clearSecretKeys);
     if (validationError || !payload) {
-      if (validationError && !silentValidation) {
+      if (validationError) {
         setError(validationError);
       }
       return;
@@ -486,42 +633,13 @@ export function SystemSettingsPage() {
     const secretSnapshot: Record<string, string> = {};
     for (const item of snapshot?.items ?? []) {
       if (item.valueType === 'secret') {
-        const val = (targetValues[item.key] ?? '').trim();
+        const val = (formValues[item.key] ?? '').trim();
         if (val.length > 0) secretSnapshot[item.key] = val;
       }
     }
     lastSavedSecretInputsRef.current = secretSnapshot;
     setError(null);
     saveMutation.mutate(payload);
-  };
-
-  const triggerSave = () => {
-    executeSave(undefined, undefined, false);
-  };
-
-  const scheduleAutoSave = (
-    nextValues: ConfigFormState,
-    nextClearSecrets: Record<string, boolean> = clearSecretKeys
-  ) => {
-    clearAutoSaveTimer();
-    autoSaveTimerRef.current = window.setTimeout(() => {
-      autoSaveTimerRef.current = null;
-      if (!saveMutation.isPending) {
-        executeSave(nextValues, nextClearSecrets, true);
-      }
-    }, 650);
-  };
-
-  const commitImmediateChange = (
-    nextValues: ConfigFormState,
-    nextClearSecrets: Record<string, boolean> = clearSecretKeys
-  ) => {
-    clearAutoSaveTimer();
-    if (!saveMutation.isPending) {
-      executeSave(nextValues, nextClearSecrets, false);
-    } else {
-      scheduleAutoSave(nextValues, nextClearSecrets);
-    }
   };
 
   const modifiedCount = useMemo(() => {
@@ -548,13 +666,221 @@ export function SystemSettingsPage() {
   const showSystemSettingsForm = visibleCategories.length > 0;
   const showVietQrSection = Boolean(activeGroupMeta.includesVietQr);
 
+  const getShortLabel = (item: SystemSettingItemDto) =>
+    SHORT_LABELS[item.key] ?? item.label.replace(/\s*\([^)]*\)/g, '').trim();
+
+  const isItemModified = (item: SystemSettingItemDto) => {
+    const currentInput = formValues[item.key] ?? '';
+    const isClearingThisSecret = Boolean(clearSecretKeys[item.key]);
+    return item.valueType === 'secret'
+      ? currentInput.trim().length > 0 || isClearingThisSecret
+      : currentInput.trim() !== item.value;
+  };
+
+  const renderSettingControl = (item: SystemSettingItemDto) => {
+    const currentInput = formValues[item.key] ?? '';
+    const isClearingThisSecret = Boolean(clearSecretKeys[item.key]);
+    const labelText = getShortLabel(item);
+
+    return (
+      <div className="space-y-2.5">
+        {item.valueType === 'number' && PRESET_OPTIONS[item.key] && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PRESET_OPTIONS[item.key].map((preset) => {
+              const isSelected = currentInput.trim() === String(preset);
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setFormValues((prev) => ({ ...prev, [item.key]: String(preset) }));
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:scale-95 ${
+                    isSelected
+                      ? 'bg-primary text-white border-primary shadow-sm shadow-primary/25'
+                      : 'bg-surface-base text-on-surface border-border-hairline hover:bg-surface-container hover:border-primary/30'
+                  }`}
+                >
+                  {formatPresetLabel(preset, item.unit)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {item.valueType === 'number' && (
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={item.minValue ?? undefined}
+              max={item.maxValue ?? undefined}
+              step={1}
+              required
+              aria-label={labelText}
+              value={currentInput}
+              onChange={(e) => {
+                setError(null);
+                setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-border-hairline bg-surface-base text-[15px] font-mono font-semibold text-on-surface transition-all duration-200 hover:border-primary/40 focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary"
+            />
+            {item.unit && (
+              <span className="text-sm font-medium text-on-surface-variant bg-surface-container px-3.5 py-2.5 rounded-xl shrink-0">
+                {item.unit}
+              </span>
+            )}
+          </div>
+        )}
+
+        {item.valueType === 'select' && (
+          <select
+            aria-label={labelText}
+            value={currentInput}
+            onChange={(e) => {
+              setError(null);
+              setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-border-hairline bg-surface-base text-[15px] font-mono font-semibold text-on-surface transition-all duration-200 hover:border-primary/40 focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary cursor-pointer"
+          >
+            {(item.options ?? []).map((opt) => (
+              <option key={opt} value={opt}>
+                {SELECT_OPTION_LABELS[opt] ?? opt}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {item.valueType === 'boolean' && (
+          <div className="flex items-center justify-between bg-surface-base border border-border-hairline rounded-xl px-4 py-2.5 transition-all duration-200 hover:border-primary/40">
+            <span className="text-sm font-semibold text-on-surface">
+              {currentInput === 'true' ? 'Đang bật' : 'Đang tắt'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={currentInput === 'true'}
+              onClick={() => {
+                setError(null);
+                setFormValues((prev) => ({
+                  ...prev,
+                  [item.key]: prev[item.key] === 'true' ? 'false' : 'true',
+                }));
+              }}
+              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-all duration-200 cursor-pointer ${
+                currentInput === 'true' ? 'bg-primary shadow-sm shadow-primary/30' : 'bg-surface-container-high'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  currentInput === 'true' ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        )}
+
+        {item.valueType === 'text' && (
+          <>
+            {TEXT_PRESET_OPTIONS[item.key] && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {TEXT_PRESET_OPTIONS[item.key].map((preset) => {
+                  const isSelected = currentInput.trim() === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setFormValues((prev) => ({ ...prev, [item.key]: preset }));
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold border transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:scale-95 ${
+                        isSelected
+                          ? 'bg-primary text-white border-primary shadow-sm shadow-primary/25'
+                          : 'bg-surface-base text-on-surface border-border-hairline hover:bg-surface-container hover:border-primary/30'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <input
+              type="text"
+              required={
+                item.category !== 'EMAIL_SMTP' &&
+                (item.category !== 'PHARMACY_PROFILE' || item.key === 'PharmacyName') &&
+                item.key !== 'ReceiptGreetingMessage' &&
+                item.key !== 'ReceiptUsageNote'
+              }
+              aria-label={labelText}
+              value={currentInput}
+              onChange={(e) => {
+                setError(null);
+                setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-border-hairline bg-surface-base text-[15px] font-mono text-on-surface transition-all duration-200 hover:border-primary/40 focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary"
+            />
+          </>
+        )}
+
+        {item.valueType === 'secret' && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <KeyRound className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  aria-label={labelText}
+                  placeholder={
+                    isClearingThisSecret
+                      ? 'Sẽ xóa khi lưu'
+                      : item.hasSecretValue
+                        ? `Đã lưu (${item.value})`
+                        : 'Nhập mật khẩu mới...'
+                  }
+                  value={currentInput}
+                  onChange={(e) => {
+                    setError(null);
+                    setClearSecretKeys((prev) => ({ ...prev, [item.key]: false }));
+                    setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+                  }}
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border-hairline bg-surface-base text-[15px] font-mono text-on-surface transition-all duration-200 hover:border-primary/40 focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary"
+                />
+              </div>
+              {item.hasSecretValue && !isClearingThisSecret && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setClearSecretKeys((prev) => ({ ...prev, [item.key]: true }));
+                    setFormValues((prev) => ({ ...prev, [item.key]: '' }));
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border-hairline text-sm font-semibold text-red-600 hover:bg-red-50 transition-all duration-150 cursor-pointer active:scale-95 shrink-0"
+                  title="Xóa"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Xóa
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-5 animate-fade-slide-in">
+    <div className="space-y-6 animate-fade-slide-in">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Cấu hình</h2>
+        <h2 className="font-headline text-2xl sm:text-[26px] font-bold tracking-tight text-on-surface">
+          Quản lý Cấu hình
+        </h2>
 
         <div className="flex items-center gap-2">
-          <div className="hidden md:flex items-center gap-1.5 text-[11px] text-outline bg-surface-lowest border border-border-hairline rounded-lg px-3 py-2">
+          <div className="hidden md:flex items-center gap-2 text-xs sm:text-sm font-medium text-on-surface-variant bg-surface-lowest border border-border-hairline rounded-xl px-3.5 py-2 shadow-clinical transition-all duration-200 hover:border-primary/30 hover:shadow-sm">
             <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
             <span>Chỉ Admin</span>
           </div>
@@ -562,7 +888,7 @@ export function SystemSettingsPage() {
       </div>
 
       {/* Segmented Tab Bar: 5 nhóm chính */}
-      <div className="bg-surface-lowest border border-border-hairline rounded-xl p-1 inline-flex flex-wrap items-center gap-1 shadow-clinical">
+      <div className="bg-surface-lowest border border-border-hairline rounded-2xl p-1.5 inline-flex flex-wrap items-center gap-1.5 shadow-clinical">
         {GROUP_META.map((group) => {
           const isActive = activeGroup === group.code;
           return (
@@ -570,10 +896,10 @@ export function SystemSettingsPage() {
               key={group.code}
               type="button"
               onClick={() => handleSelectGroup(group.code)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer active:scale-[0.98] ${
                 isActive
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-outline hover:text-on-surface hover:bg-surface-container/60'
+                  ? 'bg-primary text-white shadow-md shadow-primary/20'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70'
               }`}
             >
               {group.icon}
@@ -612,332 +938,104 @@ export function SystemSettingsPage() {
 
       {showSystemSettingsForm && (
         <form
+          id="system-settings-form"
+          key={activeGroup}
           onSubmit={(e) => {
             e.preventDefault();
             triggerSave();
           }}
-          className="space-y-6"
+          className="space-y-6 animate-fade-slide-in"
         >
         {isLoading ? (
-          <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-8 text-center text-xs text-outline">
+          <div className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical p-10 text-center text-sm text-outline">
             Đang tải cấu hình hệ thống...
           </div>
         ) : (
           visibleCategories.map((cat) => {
             const catItems =
-              snapshot?.items.filter((i) => i.category === cat.code && i.key !== 'PharmacyLogoUrl') ?? [];
+              snapshot?.items.filter((i) => i.category === cat.code && !HIDDEN_SETTING_KEYS.has(i.key)) ?? [];
             if (catItems.length === 0) return null;
+
+            const itemByKey = new Map(catItems.map((i) => [i.key, i]));
+            const groups = GROUPED_FIELDS[cat.code] ?? [];
+            const groupedKeys = new Set(groups.flatMap((g) => g.keys));
+            const ungroupedItems = catItems.filter((i) => !groupedKeys.has(i.key));
 
             return (
               <section
                 key={cat.code}
-                className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden"
+                className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden transition-all duration-300 hover:shadow-md hover:border-primary/20"
               >
-                <div className="px-5 py-3.5 bg-surface-base/50 border-b border-border-hairline flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    {cat.icon}
+                {(visibleCategories.length > 1 || showVietQrSection) && (
+                  <div className="px-6 py-4 bg-gradient-to-r from-surface-base/80 to-surface-lowest border-b border-border-hairline flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 transition-transform duration-200 hover:scale-105">
+                      {cat.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-headline text-base sm:text-lg font-bold text-on-surface">{cat.title}</h3>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="font-headline text-sm font-bold text-on-surface">{cat.title}</h3>
-                    <p className="text-[11px] text-outline truncate">{cat.subtitle}</p>
-                  </div>
-                </div>
+                )}
 
-                <div className="p-5 space-y-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
-                  {catItems.map((item) => {
-                    const currentInput = formValues[item.key] ?? '';
-                    const isClearingThisSecret = Boolean(clearSecretKeys[item.key]);
-                    const isModified =
-                      item.valueType === 'secret'
-                        ? currentInput.trim().length > 0 || isClearingThisSecret
-                        : currentInput.trim() !== item.value;
-                    const isDefault =
-                      item.valueType === 'secret'
-                        ? !item.hasSecretValue && item.defaultValue === '(Trống)'
-                        : item.value === item.defaultValue;
-
+                <div className="p-6 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                  {ungroupedItems.map((item) => {
+                    const isModified = isItemModified(item);
                     return (
                       <div
                         key={item.key}
-                        className={`flex flex-col justify-between gap-2.5 transition-colors ${
-                          isModified ? 'border-l-2 border-amber-500 pl-3 -ml-3' : ''
+                        className={`flex flex-col justify-between gap-3 rounded-xl p-3.5 -m-1.5 transition-all duration-200 hover:bg-surface-base/60 focus-within:bg-primary/[0.03] focus-within:ring-1 focus-within:ring-primary/20 ${
+                          isModified ? 'border-l-[3px] border-amber-500 bg-amber-50/40' : ''
                         }`}
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="font-headline text-[13px] font-bold text-on-surface">{item.label}</h4>
-                            {(isModified || !isDefault) && (
-                              <span
-                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                                  isModified
-                                    ? 'bg-amber-500/15 text-amber-700'
-                                    : 'bg-primary/10 text-primary'
-                                }`}
-                              >
-                                {isModified ? 'Chưa lưu' : 'Đã tùy chỉnh'}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-outline leading-relaxed">{item.description}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-headline text-[15px] font-bold text-on-surface">
+                            {getShortLabel(item)}
+                          </h4>
+                          {isModified && (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full shrink-0 bg-amber-500/15 text-amber-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              Chưa lưu
+                            </span>
+                          )}
                         </div>
+                        {renderSettingControl(item)}
+                      </div>
+                    );
+                  })}
 
-                        <div className="space-y-2.5">
-                          {item.valueType === 'number' && PRESET_OPTIONS[item.key] && (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[11px] text-outline mr-1">Chọn nhanh:</span>
-                              {PRESET_OPTIONS[item.key].map((preset) => {
-                                const isSelected = currentInput.trim() === String(preset);
-                                return (
-                                  <button
-                                    key={preset}
-                                    type="button"
-                                    onClick={() => {
-                                      setError(null);
-                                      const nextValues = { ...formValues, [item.key]: String(preset) };
-                                      setFormValues(nextValues);
-                                      commitImmediateChange(nextValues);
-                                    }}
-                                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
-                                      isSelected
-                                        ? 'bg-primary text-white border-primary'
-                                        : 'bg-surface-base text-on-surface border-border-hairline hover:bg-surface-container'
-                                    }`}
-                                  >
-                                    {formatPresetLabel(preset, item.unit)}
-                                  </button>
-                                );
-                              })}
+                  {groups.map((group) => {
+                    const groupItems = group.keys
+                      .map((k) => itemByKey.get(k))
+                      .filter((x): x is SystemSettingItemDto => Boolean(x));
+                    if (groupItems.length === 0) return null;
+                    const groupModified = groupItems.some(isItemModified);
+
+                    return (
+                      <div
+                        key={group.id}
+                        className={`md:col-span-2 rounded-2xl border border-border-hairline bg-surface-base/35 p-4 sm:p-5 space-y-4 transition-all duration-200 hover:border-primary/30 ${
+                          groupModified ? 'border-l-[3px] border-l-amber-500 bg-amber-50/30' : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b border-border-hairline pb-2.5">
+                          <h4 className="font-headline text-[15px] font-bold text-on-surface">{group.title}</h4>
+                          {groupModified && (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full shrink-0 bg-amber-500/15 text-amber-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              Chưa lưu
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                          {groupItems.map((subItem) => (
+                            <div key={subItem.key} className="space-y-2 sm:col-span-1 lg:col-span-2">
+                              <label className="block text-sm font-semibold text-on-surface">
+                                {getShortLabel(subItem)}
+                              </label>
+                              {renderSettingControl(subItem)}
                             </div>
-                          )}
-
-                          {item.valueType === 'number' && (
-                            <>
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="number"
-                                  min={item.minValue ?? undefined}
-                                  max={item.maxValue ?? undefined}
-                                  step={1}
-                                  required
-                                  aria-label={item.label}
-                                  value={currentInput}
-                                  onChange={(e) => {
-                                    setError(null);
-                                    const nextValues = { ...formValues, [item.key]: e.target.value };
-                                    setFormValues(nextValues);
-                                    scheduleAutoSave(nextValues);
-                                  }}
-                                  onBlur={() => {
-                                    if (hasChanges && !saveMutation.isPending) {
-                                      executeSave(undefined, undefined, true);
-                                    }
-                                  }}
-                                  className="w-full px-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                                />
-                                {item.unit && (
-                                  <span className="text-xs font-medium text-outline bg-surface-container px-3 py-2 rounded-lg shrink-0">
-                                    {item.unit}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center justify-between text-[11px] text-outline">
-                                <span>
-                                  Giới hạn: {item.minValue?.toLocaleString('vi-VN')} – {item.maxValue?.toLocaleString('vi-VN')} {item.unit}
-                                </span>
-                                <span>
-                                  Mặc định:{' '}
-                                  <strong className="text-on-surface">
-                                    {Number(item.defaultValue).toLocaleString('vi-VN')} {item.unit}
-                                  </strong>
-                                </span>
-                              </div>
-                            </>
-                          )}
-
-                          {item.valueType === 'select' && (
-                            <>
-                              <select
-                                aria-label={item.label}
-                                value={currentInput}
-                                onChange={(e) => {
-                                  setError(null);
-                                  const nextValues = { ...formValues, [item.key]: e.target.value };
-                                  setFormValues(nextValues);
-                                  commitImmediateChange(nextValues);
-                                }}
-                                className="w-full px-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                              >
-                                {(item.options ?? []).map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {SELECT_OPTION_LABELS[opt] ?? opt}
-                                  </option>
-                                ))}
-                              </select>
-                              <div className="flex items-center justify-end text-[11px] text-outline">
-                                <span>
-                                  Mặc định: <strong className="text-on-surface font-mono">{item.defaultValue}</strong>
-                                </span>
-                              </div>
-                            </>
-                          )}
-
-                          {item.valueType === 'boolean' && (
-                            <div className="flex items-center justify-between bg-surface-base border border-border-hairline rounded-lg px-3 py-2.5">
-                              <span className="text-xs font-semibold text-on-surface">
-                                {currentInput === 'true' ? 'Đang bật' : 'Đang tắt'}
-                              </span>
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={currentInput === 'true'}
-                                onClick={() => {
-                                  setError(null);
-                                  const nextValues = {
-                                    ...formValues,
-                                    [item.key]: formValues[item.key] === 'true' ? 'false' : 'true',
-                                  };
-                                  setFormValues(nextValues);
-                                  commitImmediateChange(nextValues);
-                                }}
-                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                                  currentInput === 'true' ? 'bg-primary' : 'bg-surface-container-high'
-                                }`}
-                              >
-                                <span
-                                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                    currentInput === 'true' ? 'translate-x-6' : 'translate-x-1'
-                                  }`}
-                                />
-                              </button>
-                            </div>
-                          )}
-
-                          {item.valueType === 'text' && (
-                            <>
-                              {TEXT_PRESET_OPTIONS[item.key] && (
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-[11px] text-outline mr-1">Chọn nhanh:</span>
-                                  {TEXT_PRESET_OPTIONS[item.key].map((preset) => {
-                                    const isSelected = currentInput.trim() === preset;
-                                    return (
-                                      <button
-                                        key={preset}
-                                        type="button"
-                                        onClick={() => {
-                                          setError(null);
-                                          const nextValues = { ...formValues, [item.key]: preset };
-                                          setFormValues(nextValues);
-                                          commitImmediateChange(nextValues);
-                                        }}
-                                        className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold border transition-colors ${
-                                          isSelected
-                                            ? 'bg-primary text-white border-primary'
-                                            : 'bg-surface-base text-on-surface border-border-hairline hover:bg-surface-container'
-                                        }`}
-                                      >
-                                        {preset}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                              <input
-                                type="text"
-                                required={
-                                  item.category !== 'EMAIL_SMTP' &&
-                                  (item.category !== 'PHARMACY_PROFILE' || item.key === 'PharmacyName') &&
-                                  item.key !== 'ReceiptGreetingMessage' &&
-                                  item.key !== 'ReceiptUsageNote'
-                                }
-                                aria-label={item.label}
-                                value={currentInput}
-                                onChange={(e) => {
-                                  setError(null);
-                                  const nextValues = { ...formValues, [item.key]: e.target.value };
-                                  setFormValues(nextValues);
-                                  scheduleAutoSave(nextValues);
-                                }}
-                                onBlur={() => {
-                                  if (hasChanges && !saveMutation.isPending) {
-                                    executeSave(undefined, undefined, true);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                              />
-                              <div className="flex items-center justify-end text-[11px] text-outline">
-                                <span>
-                                  Mặc định: <strong className="text-on-surface font-mono">{item.defaultValue || '(Trống)'}</strong>
-                                </span>
-                              </div>
-                            </>
-                          )}
-
-                          {item.valueType === 'secret' && (
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                <div className="relative flex-1">
-                                  <KeyRound className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
-                                  <input
-                                    type="password"
-                                    autoComplete="new-password"
-                                    aria-label={item.label}
-                                    placeholder={
-                                      isClearingThisSecret
-                                        ? 'Sẽ xóa giá trị sau khi lưu'
-                                        : item.hasSecretValue
-                                          ? `Đã cấu hình (${item.value}) — nhập mới để thay thế`
-                                          : 'Nhập giá trị mới...'
-                                    }
-                                    value={currentInput}
-                                    onChange={(e) => {
-                                      setError(null);
-                                      const nextClearSecrets = { ...clearSecretKeys, [item.key]: false };
-                                      const nextValues = { ...formValues, [item.key]: e.target.value };
-                                      setClearSecretKeys(nextClearSecrets);
-                                      setFormValues(nextValues);
-                                      scheduleAutoSave(nextValues, nextClearSecrets);
-                                    }}
-                                    onBlur={() => {
-                                      if (hasChanges && !saveMutation.isPending) {
-                                        executeSave(undefined, undefined, true);
-                                      }
-                                    }}
-                                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                                  />
-                                </div>
-                                {item.hasSecretValue && !isClearingThisSecret && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const nextClearSecrets = { ...clearSecretKeys, [item.key]: true };
-                                      const nextValues = { ...formValues, [item.key]: '' };
-                                      setClearSecretKeys(nextClearSecrets);
-                                      setFormValues(nextValues);
-                                      commitImmediateChange(nextValues, nextClearSecrets);
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-border-hairline text-xs font-semibold text-red-600 hover:bg-red-50 shrink-0"
-                                    title="Xóa giá trị hiện tại"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    Xóa
-                                  </button>
-                                )}
-                              </div>
-                              <div className="flex items-center justify-between text-[11px] text-outline">
-                                <span>
-                                  Trạng thái:{' '}
-                                  <strong className={item.hasSecretValue && !isClearingThisSecret ? 'text-primary' : 'text-outline'}>
-                                    {isClearingThisSecret
-                                      ? 'Sẽ xóa khi lưu'
-                                      : item.hasSecretValue
-                                        ? `Đã cấu hình (${item.value})`
-                                        : 'Chưa cấu hình'}
-                                  </strong>
-                                </span>
-                              </div>
-                            </div>
-                          )}
+                          ))}
                         </div>
                       </div>
                     );
@@ -946,16 +1044,13 @@ export function SystemSettingsPage() {
 
                 {cat.code === 'PRINT_PERIPHERALS' && (
                   <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-4">
-                    <div className="flex items-center justify-between border-b border-border-hairline pb-2.5">
+                    <div className="flex items-center justify-between border-b border-border-hairline pb-3">
                       <div>
-                        <h4 className="font-headline text-sm font-bold text-on-surface">
+                        <h4 className="font-headline text-[15px] font-bold text-on-surface">
                           Xem trước trực tiếp Mẫu hóa đơn &amp; Tem nhãn mã vạch
                         </h4>
-                        <p className="text-[11px] text-outline">
-                          Tự động cập nhật theo cấu hình khổ giấy, nội dung phiếu và thông số tem nhãn đang chọn ở trên.
-                        </p>
                       </div>
-                      <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-md bg-primary/10 text-primary">
+                      <span className="text-xs font-mono font-semibold px-3 py-1 rounded-lg bg-primary/10 text-primary">
                         {formValues['ReceiptPaperSize'] || 'K80'} • Tem {formValues['BarcodeLabelSize'] || '35x22'}mm
                       </span>
                     </div>
@@ -1061,35 +1156,6 @@ export function SystemSettingsPage() {
                           </div>
                         </div>
 
-                        <div className="bg-surface-base rounded-lg border border-border-hairline p-3.5 space-y-2">
-                          <div className="text-[11px] font-semibold text-outline">Tóm tắt Cổng kết nối phần cứng</div>
-                          <div className="grid grid-cols-2 gap-2 text-[11px]">
-                            <div className="bg-white rounded border border-border-hairline px-2.5 py-1.5">
-                              <div className="text-outline text-[10px]">Máy in hóa đơn</div>
-                              <div className="font-mono font-semibold text-on-surface truncate">
-                                {formValues['ReceiptPrinterPort'] || 'USB001'}
-                              </div>
-                            </div>
-                            <div className="bg-white rounded border border-border-hairline px-2.5 py-1.5">
-                              <div className="text-outline text-[10px]">Máy in tem mã vạch</div>
-                              <div className="font-mono font-semibold text-on-surface truncate">
-                                {formValues['BarcodePrinterPort'] || 'USB002'}
-                              </div>
-                            </div>
-                            <div className="bg-white rounded border border-border-hairline px-2.5 py-1.5">
-                              <div className="text-outline text-[10px]">Máy quét mã vạch</div>
-                              <div className="font-mono font-semibold text-on-surface truncate">
-                                {formValues['BarcodeScannerPort'] || 'HID_KEYBOARD'}
-                              </div>
-                            </div>
-                            <div className="bg-white rounded border border-border-hairline px-2.5 py-1.5">
-                              <div className="text-outline text-[10px]">Ngăn kéo đựng tiền</div>
-                              <div className="font-mono font-semibold text-on-surface truncate">
-                                {formValues['CashDrawerPort'] || 'RJ11_PRINTER'}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -1103,16 +1169,37 @@ export function SystemSettingsPage() {
             );
           })
         )}
+        </form>
+      )}
 
+      {showVietQrSection && (
+        <section className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden animate-fade-slide-in transition-all duration-300 hover:shadow-md hover:border-primary/20">
+          <div className="px-6 py-4 bg-gradient-to-r from-surface-base/80 to-surface-lowest border-b border-border-hairline flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+              <QrCode className="w-5 h-5 text-primary" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-headline text-base sm:text-lg font-bold text-on-surface">
+                Thanh toán VietQR
+              </h3>
+            </div>
+          </div>
+          <div className="p-6">
+            <VietQrSettingsPanel />
+          </div>
+        </section>
+      )}
+
+      {showSystemSettingsForm && (
         <div
-          className={`bg-surface-lowest rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-all ${
+          className={`bg-surface-lowest rounded-2xl border p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-all duration-300 ${
             hasChanges
               ? 'sticky bottom-3 z-20 border-primary/40 shadow-lg ring-1 ring-primary/15'
               : 'border-border-hairline shadow-clinical'
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2 text-xs text-outline">
-            <Clock className="w-4 h-4 text-outline shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 text-sm text-on-surface-variant">
+            <Clock className="w-4 h-4 text-primary shrink-0" />
             <span>
               Cập nhật gần nhất:{' '}
               <strong className="text-on-surface">
@@ -1121,7 +1208,8 @@ export function SystemSettingsPage() {
               </strong>
             </span>
             {hasChanges && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                 {modifiedCount} thay đổi chưa lưu
               </span>
             )}
@@ -1129,77 +1217,17 @@ export function SystemSettingsPage() {
 
           <div className="flex items-center gap-2.5">
             <button
-              type="button"
-              onClick={() => setConfirmResetOpen(true)}
-              disabled={isLoading || resetMutation.isPending || saveMutation.isPending}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border-hairline text-xs font-semibold text-on-surface hover:bg-surface-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Khôi phục mặc định
-            </button>
-
-            <button
               type="submit"
+              form="system-settings-form"
               disabled={isLoading || saveMutation.isPending || !hasChanges}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 hover:-translate-y-0.5 hover:shadow-md hover:shadow-primary/25 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none transition-all duration-200 cursor-pointer"
             >
-              <Save className="w-3.5 h-3.5" />
+              <Save className="w-4 h-4" />
               {saveMutation.isPending ? 'Đang lưu...' : 'Lưu cấu hình'}
             </button>
           </div>
         </div>
-        </form>
       )}
-
-      {showVietQrSection && (
-        <section className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
-          <div className="px-5 py-3.5 bg-surface-base/50 border-b border-border-hairline flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-              <QrCode className="w-4 h-4 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-headline text-sm font-bold text-on-surface">
-                Thanh toán VietQR (Napas 247)
-              </h3>
-              <p className="text-[11px] text-outline truncate">
-                Thiết lập tài khoản ngân hàng nhận tiền mặc định cho POS và xem trước mã QR chuẩn EMVCo offline
-              </p>
-            </div>
-          </div>
-          <div className="p-5">
-            <VietQrSettingsPanel />
-          </div>
-        </section>
-      )}
-
-      <Modal
-        open={confirmResetOpen}
-        onClose={() => setConfirmResetOpen(false)}
-        title="Khôi phục cấu hình mặc định?"
-      >
-        <div className="space-y-4">
-          <p className="text-xs text-outline leading-relaxed">
-            Toàn bộ tham số cấu hình hệ thống sẽ được đưa về giá trị mặc định ban đầu và áp dụng ngay lập tức.
-          </p>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirmResetOpen(false)}
-              className="px-3.5 py-2 rounded-lg border border-border-hairline text-xs font-semibold text-on-surface hover:bg-surface-container"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              onClick={() => resetMutation.mutate()}
-              disabled={resetMutation.isPending}
-              className="px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90 disabled:opacity-50"
-            >
-              {resetMutation.isPending ? 'Đang khôi phục...' : 'Xác nhận khôi phục'}
-            </button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

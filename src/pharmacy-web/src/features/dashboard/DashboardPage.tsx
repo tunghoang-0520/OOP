@@ -50,7 +50,7 @@ const QUICK_LINKS: QuickLinkItem[] = [
     roles: ['Admin', 'WarehouseManager', 'Pharmacist'],
   },
   {
-    title: 'Danh mục Thuốc',
+    title: 'Quản lý Danh mục Thuốc',
     description: 'Tra cứu biệt dược, hoạt chất, đơn vị quy đổi & giá niêm yết',
     to: '/drugs',
     icon: <Pill className="w-4 h-4" />,

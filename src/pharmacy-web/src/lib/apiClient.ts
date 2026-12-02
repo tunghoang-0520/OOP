@@ -69,6 +69,7 @@ export async function apiGet<T>(url: string): Promise<T> {
   const res = await fetch(url, {
     method: 'GET',
     credentials: 'include',
+    cache: 'no-store',
     headers: { Accept: 'application/json' },
   });
   return handleResponse<T>(res);

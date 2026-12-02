@@ -92,6 +92,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("me")]
     public ActionResult<UserSessionDto> Me()
     {
@@ -100,14 +101,16 @@ public sealed class AuthController : ControllerBase
             return Unauthorized();
         }
 
+        User user = _authUserService.GetCurrentUserProfile();
         return Ok(new UserSessionDto(
-            _userContext.UserId.Value,
-            _userContext.Username ?? string.Empty,
-            _userContext.FullName ?? string.Empty,
-            _userContext.Role.Value));
+            user.Id,
+            user.Username,
+            user.FullName,
+            user.Role));
     }
 
     [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("profile")]
     public ActionResult<UserProfileDto> GetProfile()
     {

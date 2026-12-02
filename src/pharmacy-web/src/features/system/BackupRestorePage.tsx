@@ -14,9 +14,6 @@ export function BackupRestorePage() {
             <h1 className="font-headline text-lg font-bold text-on-surface">
               Sao lưu và Phục hồi Dữ liệu
             </h1>
-            <p className="text-xs text-outline">
-              Sao lưu toàn bộ cơ sở dữ liệu hoặc cấu hình hệ thống, đồng bộ Google Drive và phục hồi an toàn.
-            </p>
           </div>
         </div>
 

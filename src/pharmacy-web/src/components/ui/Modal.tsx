@@ -37,9 +37,9 @@ export function Modal({
           maxWidthClass
         )}
       >
-        <div className="px-5 py-4 border-b border-surface-container flex items-start justify-between gap-4 bg-surface-lowest">
+        <div className="px-5 py-4 border-b border-surface-container flex items-start justify-between gap-4 bg-gradient-to-r from-surface-low/60 to-surface-lowest">
           <div>
-            <h3 className="font-headline text-base font-bold text-on-surface">{title}</h3>
+            <h3 className="font-headline text-lg font-bold text-on-surface">{title}</h3>
           </div>
           <button
             type="button"

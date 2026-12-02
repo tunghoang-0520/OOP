@@ -895,7 +895,7 @@ public sealed class SystemSettingService
                 current.PharmacyLogoUrl, defaults.PharmacyLogoUrl, recordByKey),
             CreateTextItem(
                 SystemSettingKeys.PharmacyTaxCode, "PHARMACY_PROFILE",
-                "Mã số thuế (MST)",
+                "Mã số thuế",
                 "Mã số thuế doanh nghiệp / hộ kinh doanh in trên hóa đơn và chứng từ.",
                 current.PharmacyTaxCode, defaults.PharmacyTaxCode, recordByKey),
             CreateTextItem(

@@ -266,19 +266,13 @@ export function BackupRestorePanel() {
                 </span>
               )}
             </div>
-            {drive?.isConnected ? (
+            {drive?.isConnected && (
               <p className="text-xs text-outline mt-0.5">
                 Tài khoản: <strong className="text-on-surface">{drive.connectedEmail || 'Google Account'}</strong>
                 {' • '}
                 Thư mục: <strong className="font-mono text-on-surface">{drive.folderName}</strong>
                 {' • '}
                 {drive.autoUpload ? 'Tự động tải lên sau khi sao lưu' : 'Tải lên thủ công'}
-              </p>
-            ) : (
-              <p className="text-xs text-outline mt-0.5">
-                {drive?.isAppConfigured === false
-                  ? 'Chưa cấu hình GoogleDrive:ClientId và ClientSecret trong appsettings.json.'
-                  : 'Kết nối tài khoản Google cá nhân để tự động đồng bộ và phục hồi bản sao lưu từ Google Drive.'}
               </p>
             )}
           </div>
@@ -318,11 +312,6 @@ export function BackupRestorePanel() {
               <h4 className="font-headline text-sm font-bold text-on-surface">
                 Quản lý Bản sao lưu và Phục hồi (Backup và Restore)
               </h4>
-              <p className="text-[11px] text-outline">
-                Xoay vòng: giữ {data?.dailyRetentionCount ?? 7} bản ngày / {data?.weeklyRetentionCount ?? 4} bản tuần
-                {' • '}
-                {data?.encryptionEnabled ? 'Mã hóa AES-256' : 'Không mã hóa'}
-              </p>
             </div>
           </div>
 
