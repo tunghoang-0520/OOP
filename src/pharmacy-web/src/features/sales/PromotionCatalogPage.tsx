@@ -15,6 +15,7 @@ import {
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useAuth } from '../../context/AuthContext';
 
 type PromotionApplicableScope = 'All' | 'Category' | 'Drug';
@@ -540,11 +541,11 @@ export function PromotionCatalogPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold mb-1">Từ ngày</label>
-              <input type="date" disabled={!isAdmin} value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data" />
+              <DateInputVi disabled={!isAdmin} value={startDate} onChange={(v) => setStartDate(v)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data" />
             </div>
             <div>
               <label className="block text-[11px] font-semibold mb-1">Đến ngày</label>
-              <input type="date" disabled={!isAdmin} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data" />
+              <DateInputVi disabled={!isAdmin} value={endDate} onChange={(v) => setEndDate(v)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data" />
             </div>
           </div>
 

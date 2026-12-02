@@ -10,6 +10,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useAuth } from '../../context/AuthContext';
 import { useAlertStream } from '../../context/AlertStreamContext';
 import { cn } from '../../lib/cn';
@@ -206,9 +207,9 @@ export function RevenueProfitReportPage() {
 
       {/* Filter Bar */}
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
-        <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+        <DateInputVi value={fromDate} onChange={(v) => setFromDate(v)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
         <span>đến</span>
-        <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+        <DateInputVi value={toDate} onChange={(v) => setToDate(v)} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
         {tab === 'bc04' && (
           <>
             <select value={tier} onChange={(e) => setTier(e.target.value)} className="h-8 px-2.5 rounded border border-input-border bg-surface-lowest">

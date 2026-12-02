@@ -8,6 +8,7 @@ import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { cn } from '../../lib/cn';
 
 interface Bc01Result {
@@ -182,11 +183,10 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
           <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
             <label className="inline-flex items-center gap-1.5">
               <span>Mốc kiểm tra:</span>
-              <input
-                type="date"
+              <DateInputVi
                 value={refDate}
-                onChange={(e) => setRefDate(e.target.value)}
-                className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data"
+                onChange={setRefDate}
+                className="h-8 px-2 rounded"
               />
             </label>
             <label className="inline-flex items-center gap-1.5">
@@ -228,18 +228,16 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
         <div className="space-y-4">
           <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
             <span>Từ ngày:</span>
-            <input
-              type="date"
+            <DateInputVi
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data"
+              onChange={setFromDate}
+              className="h-8 px-2 rounded"
             />
             <span>Đến ngày:</span>
-            <input
-              type="date"
+            <DateInputVi
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data"
+              onChange={setToDate}
+              className="h-8 px-2 rounded"
             />
           </div>
 

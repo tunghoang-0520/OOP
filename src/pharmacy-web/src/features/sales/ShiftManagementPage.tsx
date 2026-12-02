@@ -19,6 +19,7 @@ import { KpiCard } from '../../components/ui/KpiCard';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 
 export interface WorkShiftDetailDto {
   id: number;
@@ -422,17 +423,15 @@ export function ShiftManagementPage() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <h3 className="font-headline text-sm font-bold text-on-surface">Lịch sử Ca làm việc</h3>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
+            <DateInputVi
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(v) => setFromDate(v)}
               className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
             />
             <span className="text-xs text-outline">đến</span>
-            <input
-              type="date"
+            <DateInputVi
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              onChange={(v) => setToDate(v)}
               className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
             />
             <select

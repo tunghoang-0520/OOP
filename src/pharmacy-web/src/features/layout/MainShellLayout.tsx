@@ -385,7 +385,10 @@ export function MainShellLayout() {
         </header>
 
       {/* Main Workspace */}
-      <main className="flex-1 p-6 max-w-[1600px] w-full mx-auto" key={location.pathname}>
+      <main
+        className="flex-1 p-6 max-w-[1600px] w-full mx-auto animate-page-transition"
+        key={location.pathname}
+      >
         <Outlet />
       </main>
 

@@ -7,6 +7,7 @@ import {
   Plus,
   Printer,
   Save,
+  Search,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -20,8 +21,11 @@ import {
   toIsoDateInput,
 } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
+import { NumberInput } from '../../components/ui/NumberInput';
 import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../components/ui/DateInputVi';
 import { cn } from '../../lib/cn';
 
 type PurchaseOrderStatus =
@@ -118,6 +122,8 @@ export function PurchaseOrderPage() {
   const [filterTo, setFilterTo] = useState(toIsoDateInput(new Date()));
   const [filterSupplierId, setFilterSupplierId] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<string>('');
+  const [filterKeyword, setFilterKeyword] = useState('');
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
 
   // Form / Detail state
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -208,6 +214,15 @@ export function PurchaseOrderPage() {
     [suppliers]
   );
 
+  const filteredOrders = useMemo(() => {
+    const q = filterKeyword.trim().toLowerCase();
+    if (!q) return orders;
+    return orders.filter((o) => {
+      const supName = (o.supplierName || supplierMap.get(o.supplierId) || '').toLowerCase();
+      return o.orderCode.toLowerCase().includes(q) || supName.includes(q);
+    });
+  }, [orders, filterKeyword, supplierMap]);
+
   const isEditable = currentStatus === 'Draft';
 
   const totalEstimatedAmount = useMemo(
@@ -249,6 +264,7 @@ export function PurchaseOrderPage() {
     setNotes('');
     setLines([]);
     setError(null);
+    setDetailModalOpen(true);
   };
 
   const selectOrder = (po: PurchaseOrderDto) => {
@@ -272,6 +288,7 @@ export function PurchaseOrderPage() {
       }))
     );
     setError(null);
+    setDetailModalOpen(true);
   };
 
   const addLine = () => {
@@ -526,8 +543,10 @@ export function PurchaseOrderPage() {
     {
       key: 'code',
       header: 'Mã Đơn',
+      filterValue: (r) => r.orderCode,
+      filterPlaceholder: 'Tìm mã đơn...',
       render: (r) => (
-        <span className="font-mono-data font-bold text-primary">
+        <span className="font-mono-data font-bold text-primary whitespace-nowrap">
           {r.orderCode}
         </span>
       ),
@@ -535,6 +554,8 @@ export function PurchaseOrderPage() {
     {
       key: 'supplier',
       header: 'Nhà cung cấp',
+      filterValue: (r) => r.supplierName || supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`,
+      filterPlaceholder: 'Tìm nhà cung cấp...',
       render: (r) => (
         <span className="text-xs font-medium">
           {r.supplierName || supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`}
@@ -544,19 +565,21 @@ export function PurchaseOrderPage() {
     {
       key: 'date',
       header: 'Ngày đặt',
+      filterValue: (r) => formatDate(r.documentDate),
+      filterPlaceholder: 'Tìm ngày (dd/MM/yyyy)...',
       render: (r) => (
-        <span className="font-mono-data text-xs">
+        <span className="font-mono-data text-xs whitespace-nowrap">
           {formatDate(r.documentDate)}
         </span>
       ),
     },
     {
       key: 'total',
-      header: 'Dự kiến',
+      header: 'Dự kiến (VNĐ)',
       align: 'right',
       render: (r) => (
-        <span className="font-mono-data font-bold">
-          {formatVnd(
+        <span className="font-mono-data font-bold whitespace-nowrap">
+          {formatNumber(
             r.totalEstimatedAmount ??
               r.items.reduce(
                 (sum, i) => sum + i.orderedQuantity * i.estimatedUnitPrice,
@@ -569,6 +592,8 @@ export function PurchaseOrderPage() {
     {
       key: 'status',
       header: 'Trạng thái',
+      filterValue: (r) => getStatusMeta(r.orderStatus).label,
+      filterPlaceholder: 'Tìm trạng thái...',
       render: (r) => {
         const meta = getStatusMeta(r.orderStatus);
         return <StatusBadge label={meta.label} tone={meta.tone} />;
@@ -588,32 +613,43 @@ export function PurchaseOrderPage() {
         </div>
         <button
           type="button"
-          onClick={startNew}
+          onClick={() => {
+            startNew();
+            setDetailModalOpen(true);
+          }}
           className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer"
         >
-          <Plus className="w-4 h-4" /> Tạo mới
+          <Plus className="w-4 h-4" /> Tạo đơn đặt mới
         </button>
       </div>
 
       {/* Filters */}
       <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
-        <input
-          type="date"
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={filterKeyword}
+            onChange={(e) => setFilterKeyword(e.target.value)}
+            placeholder="Tìm mã đơn, tên NCC..."
+            className="h-9 pl-8 pr-3 w-52 rounded-md border border-input-border bg-surface-lowest text-xs"
+          />
+        </div>
+        <DateInputVi
           value={filterFrom}
-          onChange={(e) => setFilterFrom(e.target.value)}
-          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs font-mono-data"
+          onChange={setFilterFrom}
+          className="w-36"
         />
         <span className="text-xs text-outline">đến</span>
-        <input
-          type="date"
+        <DateInputVi
           value={filterTo}
-          onChange={(e) => setFilterTo(e.target.value)}
-          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs font-mono-data"
+          onChange={setFilterTo}
+          className="w-36"
         />
         <select
           value={filterSupplierId}
           onChange={(e) => setFilterSupplierId(e.target.value)}
-          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs"
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[200px]"
         >
           <option value="">Tất cả nhà cung cấp</option>
           {suppliers.map((s) => (
@@ -634,26 +670,51 @@ export function PurchaseOrderPage() {
           <option value="Completed">Hoàn thành</option>
           <option value="Cancelled">Đã hủy</option>
         </select>
+        <span className="text-[11px] text-outline ml-auto">
+          Nhấp vào một đơn để xem chi tiết
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Master List */}
-        <div className="lg:col-span-5">
-          <DataTable
-            columns={columns}
-            data={orders}
-            rowKey={(r) => r.id}
-            loading={isLoading}
-            onRowClick={selectOrder}
-            rowClassName={(r) =>
-              selectedId === r.id ? 'bg-secondary-fixed/25' : ''
-            }
-            pageSize={10}
-          />
-        </div>
+      <DataTable
+        columns={columns}
+        data={filteredOrders}
+        rowKey={(r) => r.id}
+        loading={isLoading}
+        onRowClick={selectOrder}
+        rowClassName={(r) =>
+          selectedId === r.id && detailModalOpen ? 'bg-secondary-fixed/25' : ''
+        }
+        pageSize={12}
+        renderFooter={(rows) => {
+          const completed = rows.filter((r) => r.orderStatus === 'Completed');
+          const total = completed.reduce(
+            (sum, r) =>
+              sum +
+              (r.totalEstimatedAmount ??
+                r.items.reduce((s, i) => s + i.orderedQuantity * i.estimatedUnitPrice, 0)),
+            0
+          );
+          return (
+            <tr>
+              <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">
+                Tổng tiền (Trạng thái Hoàn thành: {completed.length} đơn)
+              </td>
+              <td className="py-3 px-4 text-right font-mono-data font-bold text-primary whitespace-nowrap">
+                {formatNumber(total)}
+              </td>
+              <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
+            </tr>
+          );
+        }}
+      />
 
-        {/* Detail Editor */}
-        <div className="lg:col-span-7 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-4">
+      <Modal
+        open={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        title={selectedId ? `Chi tiết Đơn đặt hàng ${orderCode}` : 'Soạn Đơn đặt hàng mới'}
+        maxWidthClass="max-w-5xl"
+      >
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-container pb-3">
             <div className="flex items-center gap-2">
               <h3 className="font-headline text-sm font-bold text-on-surface">
@@ -713,24 +774,22 @@ export function PurchaseOrderPage() {
               <label className="block text-[11px] font-semibold mb-1">
                 Ngày lập đơn *
               </label>
-              <input
-                type="date"
+              <DateInputVi
                 disabled={!isEditable}
                 value={documentDate}
-                onChange={(e) => setDocumentDate(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                onChange={setDocumentDate}
+                className="w-full"
               />
             </div>
             <div>
               <label className="block text-[11px] font-semibold mb-1">
                 Ngày giao dự kiến
               </label>
-              <input
-                type="date"
+              <DateInputVi
                 disabled={!isEditable}
                 value={expectedDeliveryDate}
-                onChange={(e) => setExpectedDeliveryDate(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low"
+                onChange={setExpectedDeliveryDate}
+                className="w-full"
               />
             </div>
             <div>
@@ -772,19 +831,18 @@ export function PurchaseOrderPage() {
                     </option>
                   ))}
                 </select>
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
+                  fallbackValue={1}
                   value={lineQty}
-                  onChange={(e) => setLineQty(Number(e.target.value))}
+                  onValueChange={setLineQty}
                   placeholder="SL đặt"
                   className="sm:col-span-2 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                 />
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   value={linePrice}
-                  onChange={(e) => setLinePrice(Number(e.target.value))}
+                  onValueChange={setLinePrice}
                   placeholder="Đơn giá dự kiến"
                   className="sm:col-span-3 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
                 />
@@ -845,16 +903,12 @@ export function PurchaseOrderPage() {
                         </td>
                         <td className="py-2 px-3 text-right font-mono-data font-bold">
                           {isEditable ? (
-                            <input
-                              type="number"
+                            <NumberInput
                               min={1}
+                              fallbackValue={1}
                               value={l.orderedQuantity}
-                              onChange={(e) =>
-                                updateLineField(
-                                  idx,
-                                  'orderedQuantity',
-                                  Number(e.target.value) || 1
-                                )
+                              onValueChange={(val) =>
+                                updateLineField(idx, 'orderedQuantity', Math.max(1, val))
                               }
                               className="w-20 h-7 px-1.5 text-right rounded border border-input-border bg-surface-lowest font-mono-data text-xs"
                             />
@@ -875,16 +929,11 @@ export function PurchaseOrderPage() {
                         </td>
                         <td className="py-2 px-3 text-right font-mono-data">
                           {isEditable ? (
-                            <input
-                              type="number"
+                            <NumberInput
                               min={0}
                               value={l.estimatedUnitPrice}
-                              onChange={(e) =>
-                                updateLineField(
-                                  idx,
-                                  'estimatedUnitPrice',
-                                  Number(e.target.value) || 0
-                                )
+                              onValueChange={(val) =>
+                                updateLineField(idx, 'estimatedUnitPrice', Math.max(0, val))
                               }
                               className="w-28 h-7 px-1.5 text-right rounded border border-input-border bg-surface-lowest font-mono-data text-xs"
                             />
@@ -970,7 +1019,7 @@ export function PurchaseOrderPage() {
             )}
           </div>
         </div>
-      </div>
+      </Modal>
     </div>
   );
 }

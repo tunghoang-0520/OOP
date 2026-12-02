@@ -61,6 +61,13 @@ public sealed class SupplierReturnsController : ControllerBase
         return Ok(created);
     }
 
+    [HttpPost("{id:int}/complete")]
+    public ActionResult<SupplierReturnReceipt> Complete(int id)
+    {
+        SupplierReturnReceipt completed = _supplierReturnService.CompleteDraft(id);
+        return Ok(completed);
+    }
+
     [HttpPost("{id:int}/cancel")]
     public ActionResult<SupplierReturnReceipt> Cancel(int id, [FromBody] CancelSupplierReturnRequest request)
     {
