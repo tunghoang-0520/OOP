@@ -61,7 +61,6 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'pos', to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'invoices', to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'returns', to: '/returns', label: 'Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'customer-debt-payments', to: '/customer-debt-payments', label: 'Thu nợ Khách hàng', group: 'SAL', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'shifts', to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
@@ -75,8 +74,6 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'suppliers', to: '/suppliers', label: 'Nhà cung cấp', group: 'CAT', icon: <Truck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'customers', to: '/customers', label: 'Khách hàng', group: 'CAT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
   { featureKey: 'promotions', to: '/promotions', label: 'Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
-  { featureKey: 'prescription-templates', to: '/prescription-templates', label: 'Đơn thuốc mẫu', group: 'CAT', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
-  { featureKey: 'price-books', to: '/price-books', label: 'Bảng giá bán', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
   // 5. Báo cáo thống kê (BFD)
   { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'BC Doanh thu & Lợi nhuận', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
@@ -168,10 +165,14 @@ export function MainShellLayout() {
 
   const criticalCount = alerts.filter((a) => a.severity === 'Critical').length;
 
-  const handleGroupClick = (items: NavSpec[]) => {
-    if (items.length > 0) {
+  const handleGroupClick = (secCode: GroupCode, items: NavSpec[]) => {
+    if (items.length === 1) {
       navigate(items[0].to);
       setOpenGroup(null);
+      return;
+    }
+    if (items.length > 1) {
+      setOpenGroup((prev) => (prev === secCode ? null : secCode));
     }
   };
 
@@ -191,16 +192,12 @@ export function MainShellLayout() {
       <div
         key={sec.code}
         className="relative"
-        onMouseEnter={() => {
-          if (items.length > 1) setOpenGroup(sec.code);
-        }}
-        onMouseLeave={() => setOpenGroup(null)}
       >
         <button
           type="button"
-          onClick={() => handleGroupClick(items)}
+          onClick={() => handleGroupClick(sec.code, items)}
           className={cn(
-            'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+            'flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
             hasActiveChild
               ? 'bg-primary-container text-white shadow-xs'
               : isOpen
@@ -251,9 +248,9 @@ export function MainShellLayout() {
   return (
     <div className="min-h-screen bg-surface flex flex-col">
       {/* Top Floating Header */}
-      <header className="sticky top-0 h-16 glass-topbar border-b border-border-hairline/80 z-30 px-4 lg:px-5 flex items-center justify-between gap-3 shadow-[0_1px_8px_-2px_rgba(11,28,48,0.04)]">
+      <header className="sticky top-0 h-16 glass-topbar border-b border-border-hairline/80 z-30 px-3 lg:px-5 flex items-center justify-between gap-2 shadow-[0_1px_8px_-2px_rgba(11,28,48,0.04)]">
         {/* Brand + Horizontal Function Tabs */}
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="flex items-center gap-2.5 shrink-0">
             {isAdmin ? (
               <label
@@ -320,7 +317,7 @@ export function MainShellLayout() {
               type="button"
               onClick={() => navigate('/')}
               title={`${pharmacyProfile.pharmacyName} — Tổng quan`}
-              className="hidden xl:flex flex-col min-w-0 text-left hover:opacity-80 transition-opacity cursor-pointer"
+              className="hidden 2xl:flex flex-col min-w-0 text-left hover:opacity-80 transition-opacity cursor-pointer"
             >
               <span className="font-headline text-sm font-bold text-primary leading-tight truncate max-w-[160px]">
                 {pharmacyProfile.pharmacyName}
@@ -335,7 +332,7 @@ export function MainShellLayout() {
 
           <div className="h-6 w-px bg-outline-variant/60 hidden md:block shrink-0" />
 
-          <nav ref={navRef} className="flex items-center gap-1 flex-nowrap">
+          <nav ref={navRef} className="flex items-center gap-0.5 xl:gap-1 flex-nowrap min-w-0">
             {SECTIONS.map(renderTopSection)}
           </nav>
         </div>

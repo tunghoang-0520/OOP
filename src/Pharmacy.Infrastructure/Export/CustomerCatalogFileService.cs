@@ -32,15 +32,7 @@ public static class CustomerCatalogFileService
         "CustomerCode",
         "FullName",
         "PhoneNumber",
-        "DateOfBirth",
-        "Gender",
-        "Address",
-        "CitizenId",
-        "HealthInsuranceNumber",
-        "AllergyNotes",
-        "MemberTier",
         "LoyaltyPoints",
-        "CurrentDebt",
         "IsActive"
     ];
 
@@ -93,16 +85,8 @@ public static class CustomerCatalogFileService
             sheet.Cell(row, 1).Value = c.CustomerCode;
             sheet.Cell(row, 2).Value = c.FullName;
             sheet.Cell(row, 3).Value = c.PhoneNumber ?? string.Empty;
-            sheet.Cell(row, 4).Value = c.DateOfBirth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
-            sheet.Cell(row, 5).Value = c.Gender.HasValue ? c.Gender.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
-            sheet.Cell(row, 6).Value = c.Address ?? string.Empty;
-            sheet.Cell(row, 7).Value = c.CitizenId ?? string.Empty;
-            sheet.Cell(row, 8).Value = c.HealthInsuranceNumber ?? string.Empty;
-            sheet.Cell(row, 9).Value = c.AllergyNotes ?? string.Empty;
-            sheet.Cell(row, 10).Value = c.MemberTier.ToString();
-            sheet.Cell(row, 11).Value = c.LoyaltyPoints;
-            sheet.Cell(row, 12).Value = c.CurrentDebt;
-            sheet.Cell(row, 13).Value = c.IsActive;
+            sheet.Cell(row, 4).Value = c.LoyaltyPoints;
+            sheet.Cell(row, 5).Value = c.IsActive;
         }
 
         sheet.Columns().AdjustToContents();
@@ -124,15 +108,7 @@ public static class CustomerCatalogFileService
                 EscapeCsv(c.CustomerCode),
                 EscapeCsv(c.FullName),
                 EscapeCsv(c.PhoneNumber),
-                EscapeCsv(c.DateOfBirth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-                c.Gender.HasValue ? c.Gender.Value.ToString(CultureInfo.InvariantCulture) : string.Empty,
-                EscapeCsv(c.Address),
-                EscapeCsv(c.CitizenId),
-                EscapeCsv(c.HealthInsuranceNumber),
-                EscapeCsv(c.AllergyNotes),
-                EscapeCsv(c.MemberTier.ToString()),
                 c.LoyaltyPoints.ToString(CultureInfo.InvariantCulture),
-                c.CurrentDebt.ToString("0.##", CultureInfo.InvariantCulture),
                 c.IsActive ? "true" : "false"
             ];
 

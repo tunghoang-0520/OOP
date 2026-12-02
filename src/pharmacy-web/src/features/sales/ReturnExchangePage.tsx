@@ -229,7 +229,7 @@ export function ReturnExchangePage() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Đổi trả Thuốc [Master-Detail #5]</h2>
+        <h2 className="font-headline text-xl font-bold text-on-surface">Đổi trả</h2>
               </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -237,35 +237,55 @@ export function ReturnExchangePage() {
           <div className="flex items-center justify-between border-b border-surface-container pb-3">
             <div className="flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-primary" />
-              <h3 className="font-headline text-sm font-bold">Lập phiếu Đổi / Trả hàng</h3>
+              <h3 className="font-headline text-base font-bold">Lập phiếu</h3>
             </div>
             <span className="font-mono-data text-sm font-bold text-error">Hoàn: {formatVnd(totalRefund)}</span>
           </div>
 
           <FormErrorBanner message={error} />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3">
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Mã phiếu *</label>
-              <input type="text" value={returnCode} onChange={(e) => setReturnCode(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs font-mono-data" />
+              <label className="block text-xs font-semibold mb-1.5 text-on-surface">Mã phiếu *</label>
+              <input type="text" value={returnCode} onChange={(e) => setReturnCode(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data" />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Hình thức</label>
-              <select value={transactionType} onChange={(e) => setTransactionType(e.target.value as ReturnExchangeType)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest">
-                <option value="Return">Trả hàng hoàn tiền</option>
-                <option value="Exchange">Đổi sang thuốc khác</option>
-              </select>
+              <label className="block text-xs font-semibold mb-1.5 text-on-surface">Hình thức</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTransactionType('Return')}
+                  className={`h-10 px-3 rounded-lg border text-sm font-semibold transition-all cursor-pointer ${
+                    transactionType === 'Return'
+                      ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                      : 'border-input-border bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
+                  }`}
+                >
+                  Trả hàng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransactionType('Exchange')}
+                  className={`h-10 px-3 rounded-lg border text-sm font-semibold transition-all cursor-pointer ${
+                    transactionType === 'Exchange'
+                      ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                      : 'border-input-border bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
+                  }`}
+                >
+                  Đổi thuốc
+                </button>
+              </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold mb-1">Hóa đơn gốc hợp lệ (≤ 7 ngày) *</label>
+            <label className="block text-xs font-semibold mb-1.5 text-on-surface">Hóa đơn gốc *</label>
             <input
               type="text"
               value={invoiceKeyword}
               onChange={(e) => setInvoiceKeyword(e.target.value)}
-              placeholder="Tìm nhanh theo Mã hóa đơn hoặc SĐT khách hàng..."
-              className="w-full h-8 px-2.5 mb-2 rounded border border-input-border text-xs"
+              placeholder="Tìm mã hóa đơn hoặc SĐT..."
+              className="w-full h-9 px-3 mb-2 rounded-lg border border-input-border text-sm"
             />
             <select
               value={selectedInvoiceId}
@@ -273,7 +293,7 @@ export function ReturnExchangePage() {
                 setSelectedInvoiceId(Number(e.target.value));
                 setDraftLines([]);
               }}
-              className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
+              className="w-full h-10 px-3 rounded-lg border border-input-border text-sm bg-surface-lowest"
             >
               <option value={0}>-- Chọn hóa đơn gốc ({eligibleInvoices.length} hóa đơn) --</option>
               {eligibleInvoices.map((inv) => (
@@ -407,8 +427,8 @@ export function ReturnExchangePage() {
           )}
 
           <div>
-            <label className="block text-[11px] font-semibold mb-1">Lý do đổi trả *</label>
-            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
+            <label className="block text-xs font-semibold mb-1.5 text-on-surface">Lý do *</label>
+            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -416,19 +436,19 @@ export function ReturnExchangePage() {
               type="button"
               disabled={submitMutation.isPending}
               onClick={() => submitMutation.mutate(false)}
-              className="flex-1 h-9 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer"
+              className="flex-1 h-10 rounded-lg bg-primary hover:bg-primary-container text-white text-sm font-semibold cursor-pointer"
             >
-              Hoàn tất Đổi trả (ACID)
+              Hoàn tất
             </button>
             {transactionType === 'Exchange' && (
               <button
                 type="button"
                 disabled={submitMutation.isPending}
                 onClick={() => submitMutation.mutate(true)}
-                className="inline-flex items-center gap-1 h-9 px-3.5 rounded-md bg-secondary-container text-on-secondary-fixed text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 h-10 px-4 rounded-lg bg-secondary-container text-on-secondary-fixed text-sm font-bold cursor-pointer"
               >
                 <span>Hoàn tất &amp; Mở POS</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </button>
             )}
           </div>

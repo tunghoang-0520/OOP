@@ -199,4 +199,135 @@ public sealed class PharmacyCheckoutFacadeTests
         customerRepoMock.Verify(r => r.UpdateLoyalty(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CustomerTier>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork?>()), Times.Never);
         eventBusMock.Verify(b => b.Publish(It.IsAny<InvoiceCompletedEvent>()), Times.Never);
     }
+
+    [Fact]
+    public void CompleteSale_WithRedeemedPoints_DeductsPointsAndAppliesDiscount()
+    {
+        // Arrange
+        var userContext = new CurrentUserContext(userId: 1, username: "banhang01", role: UserRole.Pharmacist);
+
+        var customer = new Customer(
+            customerCode: "KH01",
+            fullName: "Nguyễn Văn A",
+            phoneNumber: "0901234567",
+            loyaltyPoints: 50,
+            id: 1);
+
+        var inventoryServiceMock = new Mock<IInventoryService>();
+        var inventoryQueryMock = new Mock<IInventoryQueryService>();
+        var invoiceRepoMock = new Mock<IInvoiceRepository>();
+        var customerRepoMock = new Mock<ICustomerRepository>();
+        var uowMock = new Mock<IUnitOfWork>();
+        var eventBusMock = new Mock<IPharmacyEventBus>();
+
+        customerRepoMock.Setup(r => r.GetById(1, uowMock.Object)).Returns(customer);
+        inventoryQueryMock
+            .Setup(q => q.GetDrugInfo(1))
+            .Returns(new DrugSummaryDto(
+                DrugId: 1,
+                DrugCode: "TH001",
+                DrugName: "Hapacol 500mg",
+                DrugGroupId: 2,
+                ActiveIngredient: "Paracetamol 500mg",
+                Unit: "Hộp",
+                ListPrice: 50_000m,
+                MinimumStockLevel: 10,
+                TotalAvailableStock: 100,
+                IsActive: true));
+
+        inventoryServiceMock
+            .Setup(s => s.AllocateAndDeductFefo(1, 2, SaleTime, uowMock.Object))
+            .Returns([new BatchAllocationResult(1, 10, "LOT01", SaleTime.AddMonths(12), 2, 30_000m)]);
+
+        var facade = new PharmacyCheckoutFacade(
+            inventoryServiceMock.Object,
+            inventoryQueryMock.Object,
+            invoiceRepoMock.Object,
+            customerRepoMock.Object,
+            new DiscountStrategyResolver([new NoDiscountStrategy()]),
+            uowMock.Object,
+            eventBusMock.Object,
+            userContext);
+
+        // Act: Subtotal = 100,000; Redeem 20 points = 20,000 (<= 50% cap) -> Total = 80,000 -> Earn 8 points
+        CompleteSaleResult result = facade.CompleteSale(new CompleteSaleRequest(
+            InvoiceCode: "HD-POS-POINTS",
+            Items: [new SaleItemRequest(DrugId: 1, Quantity: 2)],
+            CustomerId: 1,
+            SaleDate: SaleTime,
+            RedeemedPoints: 20));
+
+        // Assert
+        Assert.Equal(100_000m, result.Invoice.Subtotal);
+        Assert.Equal(20_000m, result.Invoice.DiscountAmount);
+        Assert.Equal(80_000m, result.Invoice.TotalAmount);
+        Assert.Equal("POINTS:20", result.Invoice.DiscountStrategyCode);
+        Assert.Equal(38, customer.LoyaltyPoints); // 50 - 20 + 8
+        uowMock.Verify(u => u.Commit(), Times.Once);
+        customerRepoMock.Verify(r => r.UpdateLoyalty(1, 38, It.IsAny<CustomerTier>(), SaleTime, uowMock.Object), Times.Once);
+    }
+
+    [Fact]
+    public void CompleteSale_WithMultipleDiscountModes_ThrowsBusinessRuleException()
+    {
+        var userContext = new CurrentUserContext(userId: 1, username: "admin", role: UserRole.Admin);
+        var inventoryQueryMock = new Mock<IInventoryQueryService>();
+        inventoryQueryMock
+            .Setup(q => q.GetDrugInfo(1))
+            .Returns(new DrugSummaryDto(1, "TH001", "Hapacol", 2, "Paracetamol", "Hộp", 50_000m, 10, 100, true));
+
+        var facade = new PharmacyCheckoutFacade(
+            new Mock<IInventoryService>().Object,
+            inventoryQueryMock.Object,
+            new Mock<IInvoiceRepository>().Object,
+            new Mock<ICustomerRepository>().Object,
+            new DiscountStrategyResolver([new NoDiscountStrategy()]),
+            new Mock<IUnitOfWork>().Object,
+            new Mock<IPharmacyEventBus>().Object,
+            userContext);
+
+        Assert.Throws<BusinessRuleException>(() =>
+            facade.CompleteSale(new CompleteSaleRequest(
+                InvoiceCode: "HD-POS-MULTI",
+                Items: [new SaleItemRequest(DrugId: 1, Quantity: 1)],
+                SaleDate: SaleTime,
+                RedeemedPoints: 10,
+                ManualDiscountAmount: 5_000m)));
+    }
+
+    [Fact]
+    public void CompleteSale_WithManualDiscountAsPharmacist_WhenDisallowed_ThrowsUnauthorized()
+    {
+        var userContext = new CurrentUserContext(userId: 2, username: "banhang01", role: UserRole.Pharmacist);
+
+        var inventoryServiceMock = new Mock<IInventoryService>();
+        var inventoryQueryMock = new Mock<IInventoryQueryService>();
+        var uowMock = new Mock<IUnitOfWork>();
+
+        inventoryQueryMock
+            .Setup(q => q.GetDrugInfo(1))
+            .Returns(new DrugSummaryDto(1, "TH001", "Hapacol", 2, "Paracetamol", "Hộp", 50_000m, 10, 100, true));
+        inventoryServiceMock
+            .Setup(s => s.AllocateAndDeductFefo(1, 1, SaleTime, uowMock.Object))
+            .Returns([new BatchAllocationResult(1, 10, "LOT01", SaleTime.AddMonths(12), 1, 30_000m)]);
+
+        var facade = new PharmacyCheckoutFacade(
+            inventoryServiceMock.Object,
+            inventoryQueryMock.Object,
+            new Mock<IInvoiceRepository>().Object,
+            new Mock<ICustomerRepository>().Object,
+            new DiscountStrategyResolver([new NoDiscountStrategy()]),
+            uowMock.Object,
+            new Mock<IPharmacyEventBus>().Object,
+            userContext);
+
+        Assert.Throws<UnauthorizedAccessDomainException>(() =>
+            facade.CompleteSale(new CompleteSaleRequest(
+                InvoiceCode: "HD-POS-MANUAL-DENY",
+                Items: [new SaleItemRequest(DrugId: 1, Quantity: 1)],
+                SaleDate: SaleTime,
+                ManualDiscountAmount: 5_000m)));
+
+        uowMock.Verify(u => u.Rollback(), Times.Once);
+    }
 }

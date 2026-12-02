@@ -58,4 +58,10 @@ public sealed class ShiftsController : ControllerBase
     {
         return Ok(_shiftService.CloseShift(id, request));
     }
+
+    [HttpPost("{id:int}/cash-flows")]
+    public ActionResult<WorkShiftCashFlowDto> RecordCashFlow(int id, [FromBody] RecordCashFlowRequest request)
+    {
+        return Ok(_shiftService.RecordCashFlow(id, request));
+    }
 }

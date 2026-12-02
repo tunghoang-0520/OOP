@@ -9,7 +9,6 @@ import {
   ClipboardPaste,
   FileUp,
   Loader2,
-  ScanBarcode,
   VideoOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -303,7 +302,7 @@ export function BarcodeScannerPanel({
             )}
           >
             <FileUp className="w-3.5 h-3.5" />
-            <span>Tải ảnh / PDF / Dán (Ctrl+V)</span>
+            <span>Tải ảnh lên</span>
           </button>
           <button
             type="button"
@@ -314,18 +313,13 @@ export function BarcodeScannerPanel({
             )}
           >
             <Camera className="w-3.5 h-3.5" />
-            <span>Camera trình duyệt</span>
+            <span>Webcam</span>
           </button>
         </div>
-
-        <span className="text-[11px] text-outline flex items-center gap-1">
-          <ScanBarcode className="w-3.5 h-3.5 text-primary" />
-          Hỗ trợ EAN-13, Code-128, QR (khớp Barcode hoặc Mã thuốc)
-        </span>
       </div>
 
       {mode === 'file' ? (
-        <div className="space-y-2.5">
+        <form onSubmit={(e) => e.preventDefault()} className="space-y-2.5">
           <input
             ref={fileInputRef}
             type="file"
@@ -383,7 +377,7 @@ export function BarcodeScannerPanel({
               </div>
             </div>
           )}
-        </div>
+        </form>
       ) : (
         <div className="space-y-2.5">
           <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-border-hairline aspect-video max-h-56 flex items-center justify-center">

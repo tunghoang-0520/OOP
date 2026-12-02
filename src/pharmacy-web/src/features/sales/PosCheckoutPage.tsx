@@ -6,9 +6,7 @@ import {
   AlertTriangle,
   Ban,
   CheckCircle2,
-  ClipboardList,
   Copy,
-  History,
   Maximize2,
   Minus,
   PlayCircle,
@@ -18,7 +16,6 @@ import {
   ScanBarcode,
   Search,
   Settings,
-  ShoppingCart,
   Sparkles,
   Tag,
   Trash2,
@@ -31,7 +28,7 @@ import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
 import { usePrintSettings } from '../system/usePrintSettings';
-import { useInventoryRules, roundDoseToBaseUnits, type DrugUnitConversionDto } from '../inventory/useInventoryRules';
+import { useInventoryRules, type DrugUnitConversionDto } from '../inventory/useInventoryRules';
 import {
   addDays,
   formatDateTime,
@@ -59,12 +56,35 @@ import type { CurrentWorkShiftResponse, WorkShiftDetailDto } from './ShiftManage
 interface DrugDto {
   drugId: number;
   drugCode: string;
+  drugGroupId?: number;
   barcode: string | null;
   drugName: string;
   activeIngredient: string;
   unit: string;
   listPrice: number;
   totalAvailableStock: number;
+}
+
+interface SalesPricingTaxRulesDto {
+  rxProfitMarginPercent: number;
+  otcProfitMarginPercent: number;
+  supplementProfitMarginPercent: number;
+  cosmeticProfitMarginPercent: number;
+  allowStaffManualDiscount: boolean;
+  drugVatRatePercent: number;
+  medicalSupplyCosmeticVatRatePercent: number;
+  returnWindowDays: number;
+  requireOriginalInvoiceForReturn: boolean;
+  loyaltyEarnAmountPerPoint: number;
+  loyaltyPointRedemptionValue: number;
+  maxLoyaltyRedeemPercent: number;
+}
+
+interface DrugCategoryDto {
+  id: number;
+  groupCode: string;
+  groupName: string;
+  isActive: boolean;
 }
 
 interface CustomerDto {
@@ -79,34 +99,6 @@ interface CustomerDto {
   citizenId?: string | null;
   healthInsuranceNumber?: string | null;
   currentDebt?: number;
-}
-
-interface PrescriptionTemplateItemDto {
-  id?: number;
-  drugId: number;
-  drugCode?: string;
-  drugName?: string;
-  quantity: number;
-  dosageInstruction?: string | null;
-}
-
-interface PrescriptionTemplateDto {
-  id?: number;
-  prescriptionTemplateId?: number;
-  templateCode?: string;
-  templateName: string;
-  diagnosis?: string | null;
-  notes?: string | null;
-  isActive?: boolean;
-  items?: PrescriptionTemplateItemDto[];
-}
-
-interface PriceBookDto {
-  id: number;
-  priceBookCode?: string;
-  priceBookName?: string;
-  name?: string;
-  isActive?: boolean;
 }
 
 interface PromotionDto {
@@ -129,18 +121,6 @@ interface DiscountPreviewDto {
   discountAmount: number;
   totalAmount: number;
   estimatedPoints: number;
-}
-
-interface ClinicalSafetyDto {
-  hasCritical: boolean;
-  hasWarnings: boolean;
-  warnings: {
-    severity: 'Info' | 'Warning' | 'Critical';
-    category: string;
-    title: string;
-    detail: string;
-    recommendation: string;
-  }[];
 }
 
 interface InvoiceDto {
@@ -176,6 +156,9 @@ interface CartLine {
   drugName: string;
   activeIngredient: string;
   unit: string;
+  baseUnit?: string;
+  unitConversionId?: number | null;
+  conversionRate?: number;
   unitPrice: number;
   basePrice?: number;
   quantity: number;
@@ -202,7 +185,7 @@ export function PosCheckoutPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState<'pos' | 'history'>('pos');
+  const [tab] = useState<'pos' | 'history'>('pos');
   const [addMode, setAddMode] = useState<'barcode' | 'search' | 'ai'>('search');
   const [drugSearch, setDrugSearch] = useState('');
   const [invoiceCode, setInvoiceCode] = useState(`HD-${Date.now().toString().slice(-6)}`);
@@ -215,7 +198,9 @@ export function PosCheckoutPage() {
   const [newCustomerName, setNewCustomerName] = useState('');
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
-  // Direct promo code input
+  // Direct promo code input & exclusive discount mode
+  const [discountMode, setDiscountMode] = useState<'strategy' | 'points'>('strategy');
+  const [redeemPointsInput, setRedeemPointsInput] = useState('');
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<PromotionDto | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -224,9 +209,7 @@ export function PosCheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
   const [overrideNearExpiryLock, setOverrideNearExpiryLock] = useState(false);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [selectedPriceBookId, setSelectedPriceBookId] = useState<number>(0);
-  const [loadingTemplate, setLoadingTemplate] = useState(false);
+  const selectedPriceBookId = 0;
   const [cart, setCart] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -240,13 +223,10 @@ export function PosCheckoutPage() {
   const customerId = matchedCustomer?.id ?? 0;
 
   const strategyCode = useMemo(() => {
-    const hasMemberDiscount = matchedCustomer !== null && matchedCustomer.memberTier !== 'Standard';
     const promoCode = appliedPromo?.promotionCode;
-    if (hasMemberDiscount && promoCode) return `MT+KM:${promoCode}`;
-    if (hasMemberDiscount) return 'MEMBER_TIER';
     if (promoCode) return `KM:${promoCode}`;
     return 'NONE';
-  }, [matchedCustomer, appliedPromo]);
+  }, [appliedPromo]);
 
   const { data: currentShiftData, isLoading: loadingShift } = useQuery({
     queryKey: ['current-shift'],
@@ -286,32 +266,15 @@ export function PosCheckoutPage() {
     queryFn: () => apiGet<Record<number, DrugUnitConversionDto[]>>('/api/catalog/drugs/units'),
   });
 
-  const { data: prescriptionTemplates = [] } = useQuery({
-    queryKey: ['pos-prescription-templates'],
-    queryFn: async () => {
-      try {
-        return await apiGet<PrescriptionTemplateDto[]>('/api/prescription-templates');
-      } catch {
-        return [];
-      }
-    },
+  const { data: salesRules } = useQuery({
+    queryKey: ['pos-sales-rules'],
+    queryFn: () => apiGet<SalesPricingTaxRulesDto>('/api/sales/sales-rules'),
   });
 
-  const { data: priceBooks = [] } = useQuery({
-    queryKey: ['pos-price-books'],
-    queryFn: async () => {
-      try {
-        return await apiGet<PriceBookDto[]>('/api/price-books');
-      } catch {
-        return [];
-      }
-    },
+  const { data: drugCategories = [] } = useQuery({
+    queryKey: ['pos-drug-categories'],
+    queryFn: () => apiGet<DrugCategoryDto[]>('/api/catalog/categories'),
   });
-
-  const activeTemplates = useMemo(
-    () => prescriptionTemplates.filter((t) => t.isActive !== false),
-    [prescriptionTemplates]
-  );
 
   const { data: invoices = [], isLoading: loadingInvoices } = useQuery({
     queryKey: ['pos-invoices'],
@@ -449,21 +412,69 @@ export function PosCheckoutPage() {
     enabled: subtotal > 0,
   });
 
-  // Live Clinical Safety Advisor (BR11)
-  const cartDrugIds = useMemo(() => cart.map((c) => c.drugId), [cart]);
-  const { data: safetyReport } = useQuery({
-    queryKey: ['pos-clinical-safety', cartDrugIds, customerId],
-    queryFn: () =>
-      apiPost<ClinicalSafetyDto>('/api/sales/clinical-safety', {
-        drugIds: cartDrugIds,
-        customerId: customerId > 0 ? customerId : null,
-      }),
-    enabled: cartDrugIds.length > 0,
-  });
+  const effectivePointValue = salesRules?.loyaltyPointRedemptionValue ?? 1000;
+  const effectiveMaxRedeemPercent = salesRules?.maxLoyaltyRedeemPercent ?? 50;
+  const effectiveEarnPerPoint = salesRules?.loyaltyEarnAmountPerPoint ?? 10000;
 
-  const finalTotal = subtotal > 0 ? (discountPreview?.totalAmount ?? subtotal) : 0;
-  const discountAmount = subtotal > 0 ? (discountPreview?.discountAmount ?? 0) : 0;
-  const estimatedPoints = subtotal > 0 && customerId > 0 ? (discountPreview?.estimatedPoints ?? 0) : 0;
+  const maxRedeemableAmount = useMemo(
+    () => Math.floor((subtotal * effectiveMaxRedeemPercent) / 100),
+    [subtotal, effectiveMaxRedeemPercent]
+  );
+
+  const maxRedeemablePoints = useMemo(() => {
+    if (!matchedCustomer || subtotal <= 0 || effectivePointValue <= 0) return 0;
+    const byCap = Math.floor(maxRedeemableAmount / effectivePointValue);
+    return Math.max(0, Math.min(matchedCustomer.loyaltyPoints, byCap));
+  }, [matchedCustomer, subtotal, maxRedeemableAmount, effectivePointValue]);
+
+  const parsedRedeemPoints = useMemo(() => {
+    if (discountMode !== 'points' || !matchedCustomer) return 0;
+    const raw = Math.floor(Number(redeemPointsInput) || 0);
+    return Math.max(0, Math.min(raw, maxRedeemablePoints));
+  }, [discountMode, matchedCustomer, redeemPointsInput, maxRedeemablePoints]);
+
+  const discountAmount = useMemo(() => {
+    if (subtotal <= 0) return 0;
+    if (discountMode === 'points') return parsedRedeemPoints * effectivePointValue;
+    return discountPreview?.discountAmount ?? 0;
+  }, [subtotal, discountMode, parsedRedeemPoints, effectivePointValue, discountPreview]);
+
+  const finalTotal = Math.max(0, subtotal - discountAmount);
+  const estimatedPoints =
+    subtotal > 0 && customerId > 0
+      ? discountMode === 'strategy'
+        ? (discountPreview?.estimatedPoints ?? 0)
+        : Math.floor(finalTotal / effectiveEarnPerPoint)
+      : 0;
+
+  const medicalSupplyCategoryIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const cat of drugCategories) {
+      const name = cat.groupName.toLowerCase();
+      if (
+        name.includes('vật tư') ||
+        name.includes('thiết bị') ||
+        name.includes('mỹ phẩm') ||
+        name.includes('dụng cụ')
+      ) {
+        ids.add(cat.id);
+      }
+    }
+    return ids;
+  }, [drugCategories]);
+
+  const includedVatAmount = useMemo(() => {
+    if (subtotal <= 0 || finalTotal <= 0) return 0;
+    const drugVat = salesRules?.drugVatRatePercent ?? 5;
+    const supplyVat = salesRules?.medicalSupplyCosmeticVatRatePercent ?? 8;
+    const discountRatio = finalTotal / subtotal;
+    return cart.reduce((sum, line) => {
+      const drug = drugMap.get(line.drugId);
+      const rate = drug?.drugGroupId && medicalSupplyCategoryIds.has(drug.drugGroupId) ? supplyVat : drugVat;
+      const linePayable = line.quantity * line.unitPrice * discountRatio;
+      return sum + (linePayable * rate) / (100 + rate);
+    }, 0);
+  }, [cart, subtotal, finalTotal, salesRules, drugMap, medicalSupplyCategoryIds]);
 
   const {
     data: inlineVietQr,
@@ -694,26 +705,37 @@ export function PosCheckoutPage() {
         }
       }
 
-      const hasMemberDiscount = resolvedCustomer !== null && resolvedCustomer.memberTier !== 'Standard';
       const promoCode = appliedPromo?.promotionCode;
       const effectiveStrategyCode =
-        hasMemberDiscount && promoCode
-          ? `MT+KM:${promoCode}`
-          : hasMemberDiscount
-            ? 'MEMBER_TIER'
-            : promoCode
-              ? `KM:${promoCode}`
-              : 'NONE';
+        discountMode !== 'strategy'
+          ? 'NONE'
+          : promoCode
+            ? `KM:${promoCode}`
+            : 'NONE';
 
       return apiPost<CompleteSaleResultDto>('/api/sales/invoices', {
         invoiceCode: invoiceCode.trim(),
-        items: cart.map((c) => ({ drugId: c.drugId, quantity: c.quantity })),
+        items: cart.map((c) => {
+          const drugListPrice = drugMap.get(c.drugId)?.listPrice;
+          return {
+            drugId: c.drugId,
+            quantity: c.quantity,
+            unitConversionId: c.unitConversionId ?? null,
+            conversionRate: c.conversionRate ?? 1,
+            overrideUnitPrice:
+              c.unitConversionId || (drugListPrice !== undefined && c.unitPrice !== drugListPrice)
+                ? c.unitPrice
+                : null,
+          };
+        }),
         customerId: resolvedCustomer ? resolvedCustomer.id : null,
         priceBookId: selectedPriceBookId > 0 ? selectedPriceBookId : null,
         discountStrategyCode: effectiveStrategyCode,
         paymentMethod,
         notes: notes.trim() || null,
         overrideNearExpiryLock: isAdmin && overrideNearExpiryLock,
+        redeemedPoints: discountMode === 'points' ? parsedRedeemPoints : 0,
+        manualDiscountAmount: 0,
       });
     },
     onSuccess: (res) => {
@@ -722,6 +744,8 @@ export function PosCheckoutPage() {
       setCompletedReceipt(res);
       setCart([]);
       setNotes('');
+      setDiscountMode('strategy');
+      setRedeemPointsInput('');
       clearCustomerSelection();
       clearPromoCode();
       setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
@@ -791,50 +815,40 @@ export function PosCheckoutPage() {
     <div className="space-y-4 animate-fade-slide-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-headline text-xl font-bold text-on-surface">Bán thuốc POS &amp; Hóa đơn [Master-Detail #4]</h2>
-                  </div>
-        <div className="inline-flex p-1 rounded-xl bg-surface-low border border-border-hairline gap-1">
-          <button
-            type="button"
-            onClick={() => setTab('pos')}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer',
-              tab === 'pos' ? 'bg-primary text-white' : 'text-on-surface-variant'
-            )}
-          >
-            <ShoppingCart className="w-3.5 h-3.5" /> Quầy POS
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('history')}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer',
-              tab === 'history' ? 'bg-primary text-white' : 'text-on-surface-variant'
-            )}
-          >
-            <History className="w-3.5 h-3.5" /> Lịch sử Hóa đơn ({invoices.length})
-          </button>
+          <h2 className="font-headline text-xl font-bold text-on-surface">Bán thuốc</h2>
         </div>
       </div>
 
       {/* Shift Status Banner */}
       {!loadingShift && (
         hasOpenShift && activeShift ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>
-                Ca đang mở: <strong className="font-mono-data">{activeShift.shiftCode}</strong> — Mở bởi{' '}
-                <strong>{activeShift.openedByUserName}</strong> lúc{' '}
-                <span className="font-mono-data">{formatDateTime(activeShift.openedAt)}</span>
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-sm text-emerald-950">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+              <div className="flex items-center gap-2 font-bold text-emerald-800">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Ca đang mở</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-xs sm:text-sm">
+                <div>
+                  <span className="text-emerald-700">Mã ca: </span>
+                  <strong className="font-mono-data">{activeShift.shiftCode}</strong>
+                </div>
+                <div>
+                  <span className="text-emerald-700">Người mở: </span>
+                  <strong>{activeShift.openedByUserName}</strong>
+                </div>
+                <div>
+                  <span className="text-emerald-700">Giờ mở: </span>
+                  <strong className="font-mono-data">{formatDateTime(activeShift.openedAt)}</strong>
+                </div>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => navigate('/shifts')}
-              className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-xs sm:text-sm font-semibold text-emerald-800 hover:bg-emerald-100/60 transition-colors cursor-pointer"
             >
-              <Wallet className="w-3.5 h-3.5" /> Quản lý &amp; Giao ca
+              <Wallet className="w-4 h-4" /> Quản lý &amp; Giao ca
             </button>
           </div>
         ) : (
@@ -879,7 +893,7 @@ export function PosCheckoutPage() {
                   )}
                 >
                   <ScanBarcode className="w-4 h-4 shrink-0" />
-                  <span className="truncate">1. Quét mã vạch</span>
+                  <span className="truncate">Quét mã vạch</span>
                 </button>
                 <button
                   type="button"
@@ -892,7 +906,7 @@ export function PosCheckoutPage() {
                   )}
                 >
                   <Search className="w-4 h-4 shrink-0" />
-                  <span className="truncate">2. Tra cứu &amp; chọn</span>
+                  <span className="truncate">Tra cứu</span>
                 </button>
                 <button
                   type="button"
@@ -908,7 +922,7 @@ export function PosCheckoutPage() {
                   )}
                 >
                   <Sparkles className="w-4 h-4 shrink-0" />
-                  <span className="truncate">3. AI đọc đơn</span>
+                  <span className="truncate">AI đọc đơn</span>
                 </button>
               </div>
 
@@ -932,7 +946,7 @@ export function PosCheckoutPage() {
                       className="w-full h-10 pl-9 pr-3.5 rounded-lg border border-input-border bg-surface-low/40 text-sm outline-none focus:border-primary focus:bg-surface-lowest"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[480px] overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 gap-2 max-h-[480px] overflow-y-auto pr-1">
                     {filteredDrugs.map((d) => (
                       <button
                         key={d.drugId}
@@ -980,108 +994,6 @@ export function PosCheckoutPage() {
                   </button>
                 </div>
               )}
-
-              {/* Quick-load Prescription Template */}
-              {activeTemplates.length > 0 && (
-                <div className="pt-2 border-t border-surface-container flex flex-col sm:flex-row sm:items-center gap-2">
-                  <select
-                    aria-label="Chọn đơn thuốc mẫu"
-                    value={selectedTemplateId}
-                    onChange={(e) => setSelectedTemplateId(e.target.value)}
-                    className="flex-1 h-9 px-2.5 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface"
-                  >
-                    <option value="">-- Chọn đơn thuốc mẫu --</option>
-                    {activeTemplates.map((tpl) => {
-                      const tplId = String(tpl.id ?? tpl.prescriptionTemplateId ?? '');
-                      return (
-                        <option key={tplId} value={tplId}>
-                          {tpl.templateName}{tpl.diagnosis ? ` — ${tpl.diagnosis}` : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={!selectedTemplateId || loadingTemplate}
-                    onClick={async () => {
-                      if (!selectedTemplateId) return;
-                      setLoadingTemplate(true);
-                      try {
-                        const template = await apiGet<PrescriptionTemplateDto>(
-                          `/api/prescription-templates/${selectedTemplateId}`
-                        );
-                        const items = template.items ?? [];
-                        if (items.length === 0) {
-                          toast.warning(`Đơn mẫu "${template.templateName}" chưa có thuốc nào.`);
-                          return;
-                        }
-                        const outOfStockDrugs: string[] = [];
-                        const dosageLines: string[] = [];
-                        let addedCount = 0;
-
-                        setCart((prev) => {
-                          const next = [...prev];
-                          for (const item of items) {
-                            const drug = drugMap.get(item.drugId);
-                            if (!drug || drug.totalAvailableStock <= 0) {
-                              outOfStockDrugs.push(item.drugName || drug?.drugName || `Thuốc #${item.drugId}`);
-                              continue;
-                            }
-                            const idx = next.findIndex((c) => c.drugId === drug.drugId);
-                            const currentQty = idx >= 0 ? next[idx].quantity : 0;
-                            const remainingCapacity = drug.totalAvailableStock - currentQty;
-                            if (remainingCapacity <= 0) {
-                              outOfStockDrugs.push(`${drug.drugName} (đã đạt tối đa tồn kho ${drug.totalAvailableStock})`);
-                              continue;
-                            }
-                            const qtyToAdd = Math.min(item.quantity, remainingCapacity);
-                            if (qtyToAdd < item.quantity) {
-                              outOfStockDrugs.push(`${drug.drugName} (chỉ còn đủ thêm ${qtyToAdd}/${item.quantity} ${drug.unit})`);
-                            }
-                            if (idx >= 0) {
-                              next[idx] = { ...next[idx], quantity: next[idx].quantity + qtyToAdd };
-                            } else {
-                              next.push({
-                                drugId: drug.drugId,
-                                drugCode: drug.drugCode,
-                                drugName: drug.drugName,
-                                activeIngredient: drug.activeIngredient,
-                                unit: drug.unit,
-                                unitPrice: drug.listPrice,
-                                basePrice: drug.listPrice,
-                                quantity: qtyToAdd,
-                                maxStock: drug.totalAvailableStock,
-                              });
-                            }
-                            addedCount++;
-                            const dosage = item.dosageInstruction?.trim();
-                            dosageLines.push(`• ${drug.drugName} (${qtyToAdd} ${drug.unit})${dosage ? `: ${dosage}` : ''}`);
-                          }
-                          return next;
-                        });
-
-                        if (addedCount > 0) {
-                          toast.success(
-                            `Đã nạp đơn mẫu "${template.templateName}" (${addedCount} thuốc):\n${dosageLines.join('\n')}`,
-                            { duration: 7000 }
-                          );
-                        }
-                        if (outOfStockDrugs.length > 0) {
-                          toast.warning(`Thuốc hết/thiếu tồn kho: ${outOfStockDrugs.join(', ')}`);
-                        }
-                      } catch (e) {
-                        toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể nạp đơn thuốc mẫu.');
-                      } finally {
-                        setLoadingTemplate(false);
-                      }
-                    }}
-                    className="h-9 px-3 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
-                  >
-                    <ClipboardList className="w-3.5 h-3.5" />
-                    <span>{loadingTemplate ? 'Đang nạp...' : 'Nạp đơn mẫu'}</span>
-                  </button>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1090,25 +1002,8 @@ export function PosCheckoutPage() {
             {/* Cart Table */}
             <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
               <div className="px-4 py-3 border-b border-surface-container flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-headline text-sm font-bold">Giỏ hàng xuất kho FEFO ({cart.length} mặt hàng)</h3>
+                <h3 className="font-headline text-base font-bold">Giỏ hàng ({cart.length})</h3>
                 <div className="flex items-center gap-2">
-                  {priceBooks.length > 0 && (
-                    <select
-                      aria-label="Chọn bảng giá"
-                      value={selectedPriceBookId}
-                      onChange={(e) => setSelectedPriceBookId(Number(e.target.value))}
-                      className="h-7 px-2 rounded-md border border-input-border bg-surface-lowest text-[11px] font-medium"
-                    >
-                      <option value={0}>Bảng giá: Niêm yết</option>
-                      {priceBooks
-                        .filter((pb) => pb.isActive !== false)
-                        .map((pb) => (
-                          <option key={pb.id} value={pb.id}>
-                            Bảng giá: {pb.priceBookName || pb.name || `#${pb.id}`}
-                          </option>
-                        ))}
-                    </select>
-                  )}
                   {cart.length > 0 && (
                     <button type="button" onClick={() => setCart([])} className="text-xs text-error font-semibold hover:underline cursor-pointer">
                       Xóa giỏ
@@ -1141,35 +1036,81 @@ export function PosCheckoutPage() {
                         <tr key={c.drugId}>
                           <td className="py-2.5 px-2.5">
                             <div className="font-semibold text-on-surface">{c.drugName}</div>
-                            <div className="text-[10px] text-outline">{c.activeIngredient} • Tồn: {c.maxStock}</div>
+                            <div className="text-[10px] text-outline">
+                              {c.activeIngredient} • Tồn: {c.maxStock} {c.baseUnit || c.unit}
+                            </div>
                             {conversions.length > 0 && (
-                              <div className="mt-1 flex flex-wrap items-center gap-1">
-                                {conversions.map((u) => (
-                                  <button
-                                    key={u.id}
-                                    type="button"
-                                    onClick={() => {
-                                      const rawDose = window.prompt(
-                                        `Nhập số lượng theo đơn vị "${u.unitName}" (1 ${u.unitName} = ${u.conversionFactor} đơn vị cơ bản, quy tắc làm tròn: ${inventoryRules.doseRoundingMode}):`,
-                                        '1'
-                                      );
-                                      if (!rawDose) return;
-                                      const parsedDose = Number(rawDose);
-                                      if (Number.isNaN(parsedDose) || parsedDose <= 0) return;
-                                      const baseQty = roundDoseToBaseUnits(
-                                        parsedDose * u.conversionFactor,
-                                        inventoryRules.doseRoundingMode
-                                      );
+                              <div className="mt-1 flex items-center gap-1.5">
+                                <span className="text-[10px] text-outline">ĐVT:</span>
+                                <select
+                                  value={c.unitConversionId ?? ''}
+                                  onChange={(e) => {
+                                    const selectedId = e.target.value ? Number(e.target.value) : null;
+                                    const oldRate = c.conversionRate ?? 1;
+                                    const currentBaseQty = c.quantity * oldRate;
+                                    const drugBasePrice = c.basePrice ?? drugMap.get(c.drugId)?.listPrice ?? c.unitPrice;
+                                    const drugBaseUnit = c.baseUnit ?? drugMap.get(c.drugId)?.unit ?? c.unit;
+
+                                    if (selectedId === null) {
+                                      const nextQty = currentBaseQty <= c.maxStock ? currentBaseQty : 1;
                                       setCart((p) =>
-                                        p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: baseQty } : x))
+                                        p.map((x) =>
+                                          x.drugId === c.drugId
+                                            ? {
+                                                ...x,
+                                                unit: drugBaseUnit,
+                                                baseUnit: drugBaseUnit,
+                                                unitConversionId: null,
+                                                conversionRate: 1,
+                                                unitPrice: drugBasePrice,
+                                                quantity: nextQty,
+                                              }
+                                            : x
+                                        )
                                       );
-                                    }}
-                                    className="px-1.5 py-0.5 rounded bg-surface-container hover:bg-primary/10 text-[10px] font-semibold text-primary border border-border-hairline cursor-pointer"
-                                    title={`1 ${u.unitName} = ${u.conversionFactor} đv cơ bản (${formatVnd(u.sellingPrice)})`}
-                                  >
-                                    +{u.unitName} (×{u.conversionFactor})
-                                  </button>
-                                ))}
+                                      return;
+                                    }
+
+                                    const conv = conversions.find((u) => u.id === selectedId);
+                                    if (!conv) return;
+                                    const newRate = Math.max(1, conv.conversionFactor);
+                                    let nextQty = currentBaseQty % newRate === 0 ? currentBaseQty / newRate : 1;
+                                    if (nextQty * newRate > c.maxStock) {
+                                      if (newRate <= c.maxStock) {
+                                        nextQty = 1;
+                                      } else {
+                                        toast.warning(
+                                          `Tồn kho (${c.maxStock} ${drugBaseUnit}) không đủ cho 1 ${conv.unitName} (${newRate} ${drugBaseUnit}).`
+                                        );
+                                        return;
+                                      }
+                                    }
+
+                                    setCart((p) =>
+                                      p.map((x) =>
+                                        x.drugId === c.drugId
+                                          ? {
+                                              ...x,
+                                              unit: conv.unitName,
+                                              baseUnit: drugBaseUnit,
+                                              unitConversionId: conv.id,
+                                              conversionRate: newRate,
+                                              unitPrice: conv.sellingPrice,
+                                              quantity: nextQty,
+                                            }
+                                          : x
+                                      )
+                                    );
+                                  }}
+                                  className="h-6 px-1.5 rounded border border-input-border bg-surface-lowest text-[11px] font-semibold text-primary cursor-pointer"
+                                >
+                                  <option value="">{c.baseUnit || drugMap.get(c.drugId)?.unit || c.unit} (×1)</option>
+                                  {conversions.map((u) => (
+                                    <option key={u.id} value={u.id}>
+                                      {u.unitName} (×{u.conversionFactor} — {formatVnd(u.sellingPrice)})
+                                    </option>
+                                  ))}
+                                </select>
                               </div>
                             )}
                           </td>
@@ -1249,51 +1190,39 @@ export function PosCheckoutPage() {
               </div>
             )}
 
-            {/* Clinical Safety Advisor Realtime Banner */}
-            {safetyReport && safetyReport.hasWarnings && safetyReport.warnings.length > 0 && (
-              <div className="space-y-2">
-                {safetyReport.warnings.map((w, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(
-                      'p-3 rounded-xl border text-xs flex items-start gap-2',
-                      w.severity === 'Critical'
-                        ? 'bg-error-container/60 border-rose-300 text-on-error-container'
-                        : w.severity === 'Warning'
-                          ? 'bg-warning-soft border-warning-border text-warning-text'
-                          : 'bg-surface-low border-border-hairline text-on-surface-variant'
-                    )}
-                  >
-                    {w.severity === 'Critical' ? (
-                      <AlertOctagon className="w-4 h-4 shrink-0 mt-0.5 text-error" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" />
-                    )}
-                    <div>
-                      <div className="font-bold">[{w.category}] {w.title}</div>
-                      <div className="mt-0.5">{w.detail}</div>
-                      {w.recommendation && <div className="mt-1 font-medium opacity-90">Khuyến nghị: {w.recommendation}</div>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
             <div>
-              <label className="block text-[11px] font-semibold mb-1">Phương thức TT</label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest"
-              >
-                  <option value="Cash">Tiền mặt</option>
-                  <option value="BankTransfer">Chuyển khoản (VietQR)</option>
-                </select>
+              <label className="block text-xs font-semibold mb-1.5 text-on-surface">Phương thức thanh toán</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('Cash')}
+                  className={cn(
+                    'h-10 px-3 rounded-lg border text-sm font-semibold transition-all cursor-pointer flex items-center justify-center',
+                    paymentMethod === 'Cash'
+                      ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                      : 'border-input-border bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
+                  )}
+                >
+                  Tiền mặt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('BankTransfer')}
+                  className={cn(
+                    'h-10 px-3 rounded-lg border text-sm font-semibold transition-all cursor-pointer flex items-center justify-center',
+                    paymentMethod === 'BankTransfer'
+                      ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                      : 'border-input-border bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
+                  )}
+                >
+                  Chuyển khoản
+                </button>
+              </div>
             </div>
 
             {/* Phone-based Customer Lookup & Quick Create */}
             <div className="space-y-2">
-              <label className="block text-[11px] font-semibold">Số điện thoại khách hàng (Tích điểm &amp; Giảm giá hạng)</label>
+              <label className="block text-xs font-semibold text-on-surface">Số điện thoại</label>
               <div className="flex gap-1.5">
                 <input
                   type="tel"
@@ -1319,7 +1248,7 @@ export function PosCheckoutPage() {
                       lookupCustomerByPhone();
                     }
                   }}
-                  placeholder="Nhập SĐT khách hàng (để trống = Khách vãng lai)..."
+                  placeholder="Nhập số điện thoại..."
                   className="flex-1 h-9 px-2.5 rounded border border-input-border text-xs font-mono-data bg-surface-lowest"
                 />
                 <button
@@ -1356,12 +1285,8 @@ export function PosCheckoutPage() {
                     </div>
                     <div className="text-[11px] text-on-surface-variant mt-0.5">
                       Điểm hiện tại: <span className="font-mono-data font-semibold text-primary">{formatNumber(matchedCustomer.loyaltyPoints)}</span>
-                      {matchedCustomer.memberTier !== 'Standard' && (
-                        <span className="ml-2 text-emerald-700 font-semibold">• Tự động giảm hạng {matchedCustomer.memberTier}</span>
-                      )}
                     </div>
                   </div>
-                  <StatusBadge label={matchedCustomer.memberTier} tone={matchedCustomer.memberTier === 'VIP' ? 'safe' : 'mint'} />
                 </div>
               )}
 
@@ -1398,60 +1323,126 @@ export function PosCheckoutPage() {
               )}
             </div>
 
-            {/* Direct Promo Code Input */}
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold">Mã giảm giá (CTKM)</label>
-              <div className="flex gap-1.5">
-                <div className="relative flex-1">
-                  <Tag className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={promoCodeInput}
-                    onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        applyPromoCode();
-                      }
-                    }}
-                    placeholder="Nhập mã giảm giá (vd: TET2026)..."
-                    className="w-full h-9 pl-8 pr-2.5 rounded border border-input-border text-xs font-mono-data uppercase bg-surface-lowest"
-                  />
-                </div>
+            {/* Discount Mode Selector (Promo Code or Points) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-on-surface">Giảm giá</label>
+              </div>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface-container text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={applyPromoCode}
-                  disabled={checkingPromo || !promoCodeInput.trim()}
-                  className="h-9 px-3 rounded border border-primary text-primary bg-primary/5 text-xs font-semibold hover:bg-primary/10 disabled:opacity-50 cursor-pointer"
+                  onClick={() => {
+                    setDiscountMode('strategy');
+                    setRedeemPointsInput('');
+                  }}
+                  className={cn(
+                    'py-1.5 px-2 rounded-md transition-colors cursor-pointer',
+                    discountMode === 'strategy'
+                      ? 'bg-surface-lowest text-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  )}
                 >
-                  {checkingPromo ? 'Đang kiểm tra...' : 'Áp dụng'}
+                  Mã giảm giá
                 </button>
-                {appliedPromo && (
-                  <button
-                    type="button"
-                    onClick={clearPromoCode}
-                    title="Xóa mã giảm giá"
-                    className="h-9 px-2.5 rounded border border-input-border bg-surface-low text-xs text-on-surface-variant hover:text-error cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={!matchedCustomer || matchedCustomer.loyaltyPoints <= 0}
+                  onClick={() => {
+                    setDiscountMode('points');
+                    clearPromoCode();
+                  }}
+                  className={cn(
+                    'py-1.5 px-2 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+                    discountMode === 'points'
+                      ? 'bg-surface-lowest text-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  )}
+                >
+                  Đổi điểm
+                </button>
               </div>
 
-              {promoError && (
-                <p className="text-[11px] text-error font-medium">{promoError}</p>
+              {discountMode === 'strategy' && (
+                <div className="space-y-1.5">
+                  <div className="flex gap-1.5">
+                    <div className="relative flex-1">
+                      <Tag className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={promoCodeInput}
+                        onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            applyPromoCode();
+                          }
+                        }}
+                        placeholder="Nhập mã giảm giá..."
+                        className="w-full h-10 pl-8 pr-2.5 rounded-lg border border-input-border text-sm font-mono-data uppercase bg-surface-lowest"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={applyPromoCode}
+                      disabled={checkingPromo || !promoCodeInput.trim()}
+                      className="h-10 px-3.5 rounded-lg border border-primary text-primary bg-primary/5 text-sm font-semibold hover:bg-primary/10 disabled:opacity-50 cursor-pointer"
+                    >
+                      {checkingPromo ? 'Đang kiểm tra...' : 'Áp dụng'}
+                    </button>
+                    {appliedPromo && (
+                      <button
+                        type="button"
+                        onClick={clearPromoCode}
+                        title="Xóa mã giảm giá"
+                        className="h-10 px-3 rounded-lg border border-input-border bg-surface-low text-sm text-on-surface-variant hover:text-error cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {promoError && <p className="text-xs text-error font-medium">{promoError}</p>}
+
+                  {appliedPromo && (
+                    <div className="px-3 py-2 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
+                      <span>
+                        Đang áp dụng: <strong className="font-mono-data">{appliedPromo.promotionCode}</strong> —{' '}
+                        {appliedPromo.programName}
+                      </span>
+                      {subtotal > 0 && subtotal < appliedPromo.minOrderAmount && (
+                        <span className="text-amber-700 font-semibold ml-2">
+                          (Chưa đạt đơn tối thiểu {formatVnd(appliedPromo.minOrderAmount)})
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
 
-              {appliedPromo && (
-                <div className="px-2.5 py-1.5 rounded bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-800 flex items-center justify-between">
-                  <span>
-                    Đang áp dụng: <strong className="font-mono-data">{appliedPromo.promotionCode}</strong> — {appliedPromo.programName}
-                  </span>
-                  {subtotal > 0 && subtotal < appliedPromo.minOrderAmount && (
-                    <span className="text-amber-700 font-semibold ml-2">
-                      (Chưa đạt đơn tối thiểu {formatVnd(appliedPromo.minOrderAmount)})
-                    </span>
-                  )}
+              {discountMode === 'points' && matchedCustomer && (
+                <div className="p-3 rounded-lg bg-surface-low border border-border-hairline space-y-2 text-xs">
+                  <div className="flex justify-between text-xs text-on-surface-variant">
+                    <span>Điểm khả dụng: <strong className="font-mono-data text-primary">{formatNumber(matchedCustomer.loyaltyPoints)}</strong></span>
+                    <span>1 điểm = {formatVnd(effectivePointValue)} (tối đa {effectiveMaxRedeemPercent}%)</span>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={maxRedeemablePoints}
+                      value={redeemPointsInput}
+                      onChange={(e) => setRedeemPointsInput(e.target.value)}
+                      placeholder={`Nhập số điểm (tối đa ${formatNumber(maxRedeemablePoints)})...`}
+                      className="flex-1 h-9 px-3 rounded-lg border border-input-border text-sm font-mono-data bg-surface-lowest"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setRedeemPointsInput(String(maxRedeemablePoints))}
+                      className="h-9 px-3 rounded-lg border border-primary text-primary bg-primary/5 text-xs font-semibold hover:bg-primary/10 cursor-pointer"
+                    >
+                      Dùng tối đa
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1462,10 +1453,12 @@ export function PosCheckoutPage() {
                 <span>Tạm tính:</span>
                 <span className="font-mono-data font-semibold">{formatVnd(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-xs text-tertiary">
-                <span>Chiết khấu ({discountPreview?.strategyCode || strategyCode}):</span>
-                <span className="font-mono-data font-semibold">-{formatVnd(discountAmount)}</span>
-              </div>
+              {includedVatAmount > 0 && (
+                <div className="flex justify-between text-[11px] text-on-surface-variant">
+                  <span>Trong đó VAT (đã bao gồm):</span>
+                  <span className="font-mono-data">{formatVnd(Math.round(includedVatAmount))}</span>
+                </div>
+              )}
               <div className="pt-1.5 border-t border-dashed border-emerald-300 flex items-baseline justify-between">
                 <span className="text-xs font-bold text-on-surface uppercase">Tổng thanh toán:</span>
                 <span className="font-mono-data text-[22px] font-bold text-primary">{formatVnd(finalTotal)}</span>
@@ -1483,7 +1476,7 @@ export function PosCheckoutPage() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 font-bold text-on-surface">
                     <QrCode className="w-4 h-4 text-primary" />
-                    <span>Mã VietQR Động (Tự động cập nhật)</span>
+                    <span>Mã VietQR</span>
                   </div>
                   <div className="inline-flex items-center gap-2">
                     {inlineVietQr && (
@@ -1598,25 +1591,6 @@ export function PosCheckoutPage() {
                 ) : null}
               </div>
             )}
-
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ghi chú hóa đơn..."
-              className="w-full h-9 px-2.5 rounded border border-input-border text-xs"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-outline bg-surface-base border border-border-hairline rounded-lg px-2.5 py-1.5">
-              <span>
-                Xuất kho: <strong className="text-primary font-mono">{inventoryRules.defaultStockOutStrategy}</strong>
-              </span>
-              {inventoryRules.nearExpiryLockDays > 0 && (
-                <span>
-                  Khóa cận hạn: <strong className="text-error font-mono">{inventoryRules.nearExpiryLockDays} ngày</strong>
-                </span>
-              )}
-            </div>
 
             {isAdmin && inventoryRules.nearExpiryLockDays > 0 && inventoryRules.allowAdminOverrideNearExpiryLock && (
               <label className="flex items-center gap-2 text-[11px] font-semibold text-error bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
@@ -1778,6 +1752,25 @@ export function PosCheckoutPage() {
                   <span>Chiết khấu:</span>
                   <span className="font-mono-data">-{formatVnd(completedReceipt.invoice.discountAmount)}</span>
                 </div>
+                {(() => {
+                  const inv = completedReceipt.invoice;
+                  const invSubtotal = inv.subtotal || 0;
+                  const ratio = invSubtotal > 0 ? inv.totalAmount / invSubtotal : 1;
+                  const drugVat = salesRules?.drugVatRatePercent ?? 5;
+                  const supplyVat = salesRules?.medicalSupplyCosmeticVatRatePercent ?? 8;
+                  const vatSum = inv.items.reduce((s, it) => {
+                    const d = drugMap.get(it.drugId);
+                    const rate = d?.drugGroupId && medicalSupplyCategoryIds.has(d.drugGroupId) ? supplyVat : drugVat;
+                    const linePayable = it.quantity * it.historicalUnitPrice * ratio;
+                    return s + (linePayable * rate) / (100 + rate);
+                  }, 0);
+                  return vatSum > 0 ? (
+                    <div className="flex justify-between text-[11px] text-outline">
+                      <span>Trong đó VAT (đã bao gồm):</span>
+                      <span className="font-mono-data">{formatVnd(Math.round(vatSum))}</span>
+                    </div>
+                  ) : null;
+                })()}
                 <div className="flex justify-between font-bold text-sm">
                   <span>TỔNG CỘNG:</span>
                   <span className="font-mono-data text-primary">{formatVnd(completedReceipt.invoice.totalAmount)}</span>

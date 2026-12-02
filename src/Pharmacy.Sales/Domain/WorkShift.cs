@@ -122,6 +122,13 @@ public sealed class WorkShift : BaseEntity
         ActualClosingCash = actualClosingCash;
         CashVariance = actualClosingCash - expectedCash;
         CloseNotes = string.IsNullOrWhiteSpace(closeNotes) ? null : closeNotes.Trim();
+
+        if (CashVariance != 0m && string.IsNullOrWhiteSpace(CloseNotes))
+        {
+            throw new ValidationDomainException(
+                "Vui lòng nhập lý do giải trình khi tiền mặt thực tế chênh lệch so với tiền lý thuyết.");
+        }
+
         Status = WorkShiftStatus.Closed;
         MarkUpdated(closedAt);
     }

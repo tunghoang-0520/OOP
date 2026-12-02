@@ -30,7 +30,9 @@ public sealed record CompleteSaleRequest(
     PaymentMethod PaymentMethod = PaymentMethod.Cash,
     string? Notes = null,
     DateTime? SaleDate = null,
-    bool OverrideNearExpiryLock = false);
+    bool OverrideNearExpiryLock = false,
+    int RedeemedPoints = 0,
+    decimal ManualDiscountAmount = 0m);
 
 /// <summary>
 /// Kết quả sau khi hoàn tất giao dịch bán thuốc nguyên tử xuyên phân hệ TV2 ↔ TV1.
@@ -340,8 +342,88 @@ public sealed class PharmacyCheckoutFacade
                 }
             }
 
+            // Kiểm tra tính độc quyền giữa 3 hình thức giảm giá: Chiến lược/CTKM, Đổi điểm, Giảm giá tay
+            bool hasStrategyDiscount = !string.IsNullOrWhiteSpace(request.DiscountStrategyCode)
+                && !string.Equals(request.DiscountStrategyCode.Trim(), Invoice.DefaultDiscountStrategyCode, StringComparison.OrdinalIgnoreCase);
+
+            if (request.RedeemedPoints < 0)
+            {
+                throw new ValidationDomainException("Số điểm tích lũy quy đổi không được âm.");
+            }
+
+            if (request.ManualDiscountAmount < 0m)
+            {
+                throw new ValidationDomainException("Số tiền giảm giá tay không được âm.");
+            }
+
+            int activeDiscountModes = (hasStrategyDiscount ? 1 : 0)
+                + (request.RedeemedPoints > 0 ? 1 : 0)
+                + (request.ManualDiscountAmount > 0m ? 1 : 0);
+
+            if (activeDiscountModes > 1)
+            {
+                throw new BusinessRuleException(
+                    "Chỉ được áp dụng 1 hình thức giảm giá trên mỗi hóa đơn (CTKM/Hạng thẻ, Đổi điểm tích lũy, hoặc Giảm giá tay).");
+            }
+
+            if (request.RedeemedPoints > 0)
+            {
+                if (customer is null)
+                {
+                    throw new BusinessRuleException("Vui lòng chọn khách hàng thành viên để sử dụng điểm tích lũy.");
+                }
+
+                if (request.RedeemedPoints > customer.LoyaltyPoints)
+                {
+                    throw new BusinessRuleException(
+                        $"Khách hàng chỉ có {customer.LoyaltyPoints:#,##0} điểm, không đủ để đổi {request.RedeemedPoints:#,##0} điểm.");
+                }
+
+                decimal pointValue = _systemConfigProvider?.Current.LoyaltyPointRedemptionValue
+                    ?? SystemBusinessConfig.DefaultLoyaltyPointRedemptionValue;
+                int maxRedeemPercent = _systemConfigProvider?.Current.MaxLoyaltyRedeemPercent
+                    ?? SystemBusinessConfig.DefaultMaxLoyaltyRedeemPercent;
+
+                decimal redeemAmount = request.RedeemedPoints * pointValue;
+                decimal maxAllowedAmount = decimal.Floor(invoice.Subtotal * maxRedeemPercent / 100m);
+
+                if (redeemAmount > maxAllowedAmount)
+                {
+                    throw new BusinessRuleException(
+                        $"Số tiền quy đổi điểm ({redeemAmount:#,##0} đ) vượt quá hạn mức tối đa {maxRedeemPercent}% giá trị đơn hàng ({maxAllowedAmount:#,##0} đ).");
+                }
+
+                if (redeemAmount > invoice.Subtotal)
+                {
+                    throw new BusinessRuleException("Số tiền quy đổi điểm không được vượt quá tạm tính hóa đơn.");
+                }
+
+                customer.DeductPoints(request.RedeemedPoints, saleDate);
+                invoice.ApplyDiscountAmount(redeemAmount, $"POINTS:{request.RedeemedPoints}", saleDate);
+            }
+            else if (request.ManualDiscountAmount > 0m)
+            {
+                bool allowStaffManualDiscount = _systemConfigProvider?.Current.AllowStaffManualDiscount
+                    ?? SystemBusinessConfig.DefaultAllowStaffManualDiscount;
+
+                if (_userContext.Role != UserRole.Admin && !allowStaffManualDiscount)
+                {
+                    throw new UnauthorizedAccessDomainException(
+                        [UserRole.Admin],
+                        _userContext.Role,
+                        "Cấu hình hệ thống hiện không cho phép nhân viên tự giảm giá tay tại quầy POS.");
+                }
+
+                if (request.ManualDiscountAmount > invoice.Subtotal)
+                {
+                    throw new BusinessRuleException(
+                        $"Số tiền giảm giá tay ({request.ManualDiscountAmount:#,##0} đ) không được vượt quá tạm tính ({invoice.Subtotal:#,##0} đ).");
+                }
+
+                invoice.ApplyDiscountAmount(request.ManualDiscountAmount, "MANUAL", saleDate);
+            }
             // Áp dụng GoF Strategy giảm giá & bảo toàn bất biến BR08
-            if (discountStrategy is CatalogPromotionDiscountStrategy catalogPromoStrategy)
+            else if (discountStrategy is CatalogPromotionDiscountStrategy catalogPromoStrategy)
             {
                 decimal promoDiscount = catalogPromoStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
                 invoice.ApplyDiscountAmount(promoDiscount, catalogPromoStrategy.Code, saleDate);
@@ -374,7 +456,7 @@ public sealed class PharmacyCheckoutFacade
             }
 
             // Cập nhật điểm & hạng khách hàng trong cùng Transaction
-            if (customer is not null && pointsEarned > 0)
+            if (customer is not null && (pointsEarned > 0 || request.RedeemedPoints > 0))
             {
                 _customerRepo.UpdateLoyalty(
                     customer.Id,

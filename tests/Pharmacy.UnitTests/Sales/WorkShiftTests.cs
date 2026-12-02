@@ -167,4 +167,90 @@ public sealed class WorkShiftTests
         Assert.Equal(42, result.Invoice.ShiftId);
         uowMock.Verify(u => u.Commit(), Times.Once);
     }
+
+    [Fact]
+    public void CloseShift_WhenPendingInvoicesExist_ThrowsBusinessRuleException()
+    {
+        var shiftRepoMock = new Mock<IWorkShiftRepository>();
+        var userRepoMock = new Mock<IUserRepository>();
+        var uowMock = new Mock<IUnitOfWork>();
+        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+
+        var openShift = new WorkShift("CA-01", 3, DateTime.Now.AddHours(-2), 500_000m, id: 10);
+        shiftRepoMock.Setup(r => r.GetById(10, uowMock.Object)).Returns(openShift);
+        shiftRepoMock.Setup(r => r.GetShiftMetrics(10, uowMock.Object))
+            .Returns(new WorkShiftSummaryMetrics(2, 0, 300_000m, 0m, 0, 0m, 0m, 0m, PendingInvoiceCount: 1));
+
+        var service = new WorkShiftService(shiftRepoMock.Object, userRepoMock.Object, uowMock.Object, userContext);
+
+        Assert.Throws<BusinessRuleException>(() => service.CloseShift(10, new CloseWorkShiftRequest(800_000m)));
+        uowMock.Verify(u => u.Rollback(), Times.Once);
+    }
+
+    [Fact]
+    public void CloseShift_WhenCashVarianceNonZeroWithoutReason_ThrowsValidationDomainException()
+    {
+        var shiftRepoMock = new Mock<IWorkShiftRepository>();
+        var userRepoMock = new Mock<IUserRepository>();
+        var uowMock = new Mock<IUnitOfWork>();
+        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+
+        var openShift = new WorkShift("CA-02", 3, DateTime.Now.AddHours(-2), 500_000m, id: 11);
+        shiftRepoMock.Setup(r => r.GetById(11, uowMock.Object)).Returns(openShift);
+        shiftRepoMock.Setup(r => r.GetShiftMetrics(11, uowMock.Object))
+            .Returns(new WorkShiftSummaryMetrics(1, 0, 200_000m, 0m, 0, 0m, 0m, 0m, 0));
+
+        var service = new WorkShiftService(shiftRepoMock.Object, userRepoMock.Object, uowMock.Object, userContext);
+
+        // Expected = 700_000, Actual = 690_000, CloseNotes = null -> Phải báo lỗi bắt buộc giải trình
+        Assert.Throws<ValidationDomainException>(() => service.CloseShift(11, new CloseWorkShiftRequest(690_000m, null)));
+        uowMock.Verify(u => u.Rollback(), Times.Once);
+    }
+
+    [Fact]
+    public void CloseShift_WithCashInAndCashOut_CalculatesExpectedCashCorrectly()
+    {
+        var shiftRepoMock = new Mock<IWorkShiftRepository>();
+        var userRepoMock = new Mock<IUserRepository>();
+        var uowMock = new Mock<IUnitOfWork>();
+        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+
+        var openShift = new WorkShift("CA-03", 3, DateTime.Now.AddHours(-2), 500_000m, id: 12);
+        shiftRepoMock.Setup(r => r.GetById(12, uowMock.Object)).Returns(openShift);
+        shiftRepoMock.Setup(r => r.GetCashFlows(12, null)).Returns([]);
+        // Opening 500k + CashSales 300k + CashIn 100k - CashRefund 50k - CashOut 40k = 810k
+        shiftRepoMock.Setup(r => r.GetShiftMetrics(12, uowMock.Object))
+            .Returns(new WorkShiftSummaryMetrics(2, 0, 300_000m, 150_000m, 1, 50_000m, CashInTotal: 100_000m, CashOutTotal: 40_000m, PendingInvoiceCount: 0));
+
+        var service = new WorkShiftService(shiftRepoMock.Object, userRepoMock.Object, uowMock.Object, userContext);
+
+        WorkShiftDetailDto result = service.CloseShift(12, new CloseWorkShiftRequest(810_000m));
+
+        Assert.Equal(810_000m, result.ExpectedCash);
+        Assert.Equal(0m, result.CashVariance);
+        Assert.Equal(WorkShiftStatus.Closed, result.Status);
+        uowMock.Verify(u => u.Commit(), Times.Once);
+    }
+
+    [Fact]
+    public void RecordCashFlow_WhenShiftOpen_InsertsAndReturnsDto()
+    {
+        var shiftRepoMock = new Mock<IWorkShiftRepository>();
+        var userRepoMock = new Mock<IUserRepository>();
+        var uowMock = new Mock<IUnitOfWork>();
+        var userContext = new CurrentUserContext(userId: 3, username: "duocsi", role: UserRole.Pharmacist);
+
+        var openShift = new WorkShift("CA-04", 3, DateTime.Now.AddHours(-1), 500_000m, id: 13);
+        shiftRepoMock.Setup(r => r.GetById(13, uowMock.Object)).Returns(openShift);
+        shiftRepoMock.Setup(r => r.InsertCashFlow(It.IsAny<WorkShiftCashFlow>(), uowMock.Object)).Returns(99);
+
+        var service = new WorkShiftService(shiftRepoMock.Object, userRepoMock.Object, uowMock.Object, userContext);
+
+        WorkShiftCashFlowDto dto = service.RecordCashFlow(13, new RecordCashFlowRequest(CashFlowType.CashOut, 25_000m, "Trả phí ship nội thành"));
+
+        Assert.Equal(99, dto.Id);
+        Assert.Equal(CashFlowType.CashOut, dto.FlowType);
+        Assert.Equal(25_000m, dto.Amount);
+        uowMock.Verify(u => u.Commit(), Times.Once);
+    }
 }

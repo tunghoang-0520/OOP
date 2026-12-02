@@ -122,77 +122,91 @@ export function DashboardPage() {
       : { label: 'Mở quầy Bán thuốc (POS)', to: '/pos' };
 
   return (
-    <div className="space-y-5 animate-fade-slide-in">
+    <div className="space-y-6">
       {/* Hero Intro Banner */}
       <section
-        className="rounded-2xl p-6 border border-border-hairline shadow-clinical relative overflow-hidden"
-        style={{ background: 'linear-gradient(135deg, #eff4ff 0%, #e5eeff 52%, #d9f9f1 100%)' }}
+        className="group rounded-3xl p-7 sm:p-8 border border-border-hairline shadow-clinical-lg relative overflow-hidden animate-intro-reveal"
+        style={{ background: 'linear-gradient(135deg, #eff4ff 0%, #e4edff 48%, #d4f7ee 100%)' }}
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative">
-          <div className="flex items-start gap-4 max-w-3xl">
+        {/* Ambient Decorative Effects */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-16 w-72 h-72 rounded-full bg-primary/15 blur-3xl animate-float-slow"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -left-12 w-64 h-64 rounded-full bg-secondary-container/45 blur-3xl animate-float-reverse"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 intro-dot-grid opacity-45 [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_75%)]"
+        />
+
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-7 relative z-10">
+          <div className="flex flex-col sm:flex-row items-start gap-5 max-w-3xl">
             {profile.pharmacyLogoUrl ? (
               <img
                 src={profile.pharmacyLogoUrl}
                 alt={profile.pharmacyName}
-                className="w-16 h-16 rounded-2xl object-contain bg-white border border-border-hairline p-1.5 shadow-sm shrink-0"
+                className="w-20 h-20 rounded-2xl object-contain bg-white/95 border border-border-hairline p-2 shadow-sm shrink-0 transition-transform duration-300 group-hover:scale-105"
               />
             ) : (
-              <div className="w-16 h-16 rounded-2xl bg-primary text-white flex items-center justify-center shrink-0 shadow-sm">
-                <ShieldCheck className="w-8 h-8" />
+              <div className="w-20 h-20 rounded-2xl btn-primary-gradient text-white flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105">
+                <ShieldCheck className="w-10 h-10" />
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary text-white text-[11px] font-semibold tracking-wide">
-                  <Sparkles className="w-3 h-3" />
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary text-white text-xs sm:text-[13px] font-semibold tracking-wide shadow-xs">
+                  <Sparkles className="w-3.5 h-3.5" />
                   GIỚI THIỆU NHÀ THUỐC
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-lowest text-primary border border-border-hairline font-mono-data text-[11px] font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-tertiary" />
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-lowest/95 backdrop-blur-xs text-primary border border-border-hairline font-mono-data text-xs sm:text-[13px] font-semibold shadow-2xs">
+                  <span className="w-2.5 h-2.5 rounded-full bg-tertiary animate-pulse-ring" />
                   Đạt chuẩn Thực hành tốt Nhà thuốc (GPP)
                 </span>
               </div>
 
-              <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface tracking-tight">
+              <h1 className="font-headline text-2xl sm:text-3xl lg:text-[2.15rem] font-extrabold text-on-surface tracking-tight leading-tight">
                 {profile.pharmacyName}
               </h1>
 
-              <p className="text-sm text-on-surface-variant leading-relaxed">
+              <p className="text-[15px] sm:text-base text-on-surface-variant leading-relaxed max-w-2xl">
                 Hệ thống nhà thuốc chuyên nghiệp cam kết cung ứng thuốc chính hãng, nguồn gốc minh bạch,
                 bảo quản theo tiêu chuẩn GSP và tư vấn sử dụng thuốc an toàn, hiệu quả cho cộng đồng.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
             {user && (
-              <div className="px-3.5 py-2 rounded-xl bg-surface-lowest/90 border border-border-hairline text-left lg:text-right">
-                <div className="text-[11px] text-outline font-medium">
-                  Xin chào, <span className="font-semibold text-on-surface">{user.fullName}</span>
+              <div className="px-4 py-2.5 rounded-2xl bg-surface-lowest/85 backdrop-blur-md border border-border-hairline/90 shadow-2xs text-left lg:text-right">
+                <div className="text-xs sm:text-sm text-outline font-medium">
+                  Xin chào, <span className="font-bold text-on-surface">{user.fullName}</span>
                 </div>
-                <div className="text-[11px] font-mono-data font-semibold text-primary">
+                <div className="text-xs font-mono-data font-semibold text-primary mt-0.5">
                   Vai trò: {translateRole(user.role)}
                 </div>
               </div>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => navigate(primaryAction.to)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs cursor-pointer"
+                className="group/btn btn-shine btn-primary-gradient inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold cursor-pointer"
               >
                 <span>{primaryAction.label}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover/btn:translate-x-1" />
               </button>
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => navigate('/system-settings')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-lowest text-on-surface border border-border-hairline text-xs font-semibold hover:bg-surface-low transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-lowest/95 backdrop-blur-xs text-on-surface border border-border-hairline text-sm font-semibold hover:bg-surface-low hover:border-primary/30 transition-all cursor-pointer shadow-2xs"
                 >
-                  <Settings className="w-3.5 h-3.5 text-primary" />
+                  <Settings className="w-4 h-4 text-primary" />
                   <span>Cập nhật thông tin</span>
                 </button>
               )}
@@ -204,49 +218,55 @@ export function DashboardPage() {
       {/* 4 Pharmacy Info Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Chief Pharmacist */}
-        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+        <div
+          style={{ '--stagger-delay': '80ms' } as React.CSSProperties}
+          className="group bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical hover:-translate-y-1 hover:shadow-md hover:border-primary/30 transition-all duration-300 flex flex-col justify-between gap-3.5 animate-intro-reveal"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+            <span className="text-xs font-semibold uppercase tracking-wider text-outline">
               Dược sĩ phụ trách
             </span>
-            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-              <UserCheck className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+              <UserCheck className="w-4.5 h-4.5" />
             </div>
           </div>
           <div>
-            <div className={cn('font-headline text-base font-bold text-on-surface', isLoading && 'animate-pulse')}>
+            <div className={cn('font-headline text-base sm:text-lg font-bold text-on-surface', isLoading && 'animate-pulse')}>
               {profile.chiefPharmacistName || 'Chưa cập nhật'}
             </div>
-            <p className="text-xs text-on-surface-variant mt-1">
+            <p className="text-[13px] text-on-surface-variant mt-1 leading-relaxed">
               Chịu trách nhiệm chuyên môn dược &amp; tư vấn lâm sàng
             </p>
           </div>
-          <div className="pt-2 border-t border-surface-container flex items-center gap-1.5 text-[11px] font-medium text-primary">
-            <Award className="w-3.5 h-3.5 shrink-0" />
+          <div className="pt-2.5 border-t border-surface-container flex items-center gap-1.5 text-xs font-medium text-primary">
+            <Award className="w-4 h-4 shrink-0" />
             <span>Dược sĩ Đại học phụ trách chuyên môn</span>
           </div>
         </div>
 
         {/* Card 2: GPP & Business License */}
-        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+        <div
+          style={{ '--stagger-delay': '140ms' } as React.CSSProperties}
+          className="group bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical hover:-translate-y-1 hover:shadow-md hover:border-primary/30 transition-all duration-300 flex flex-col justify-between gap-3.5 animate-intro-reveal"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+            <span className="text-xs font-semibold uppercase tracking-wider text-outline">
               Pháp lý &amp; Chứng nhận
             </span>
-            <div className="w-8 h-8 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center">
-              <FileBadge2 className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-tertiary/10 text-tertiary flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+              <FileBadge2 className="w-4.5 h-4.5" />
             </div>
           </div>
           <div className="space-y-1">
-            <div className="font-mono-data text-sm font-bold text-on-surface">
+            <div className="font-mono-data text-base font-bold text-on-surface">
               {profile.gppCertificateNumber || 'Đạt chuẩn GPP'}
             </div>
-            <p className="text-xs text-on-surface-variant">
+            <p className="text-[13px] text-on-surface-variant">
               Số GCN GPP: <span className="font-mono-data font-semibold">{profile.gppCertificateNumber || 'Chưa cập nhật'}</span>
             </p>
           </div>
-          <div className="pt-2 border-t border-surface-container flex items-center gap-1.5 text-[11px] font-medium text-on-surface-variant">
-            <Building2 className="w-3.5 h-3.5 text-outline shrink-0" />
+          <div className="pt-2.5 border-t border-surface-container flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+            <Building2 className="w-4 h-4 text-outline shrink-0" />
             <span className="truncate">
               GPKD: <span className="font-mono-data font-semibold text-on-surface">{profile.businessLicenseNumber || 'Chưa cập nhật'}</span>
             </span>
@@ -254,46 +274,52 @@ export function DashboardPage() {
         </div>
 
         {/* Card 3: Address & Opening Hours */}
-        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+        <div
+          style={{ '--stagger-delay': '200ms' } as React.CSSProperties}
+          className="group bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical hover:-translate-y-1 hover:shadow-md hover:border-primary/30 transition-all duration-300 flex flex-col justify-between gap-3.5 animate-intro-reveal"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+            <span className="text-xs font-semibold uppercase tracking-wider text-outline">
               Địa chỉ cơ sở
             </span>
-            <div className="w-8 h-8 rounded-lg bg-surface-container text-primary flex items-center justify-center">
-              <MapPin className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-surface-container text-primary flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+              <MapPin className="w-4.5 h-4.5" />
             </div>
           </div>
           <div>
-            <div className="text-sm font-bold text-on-surface leading-snug">
+            <div className="text-base font-bold text-on-surface leading-snug">
               {profile.pharmacyAddress || 'Chưa cập nhật địa chỉ'}
             </div>
           </div>
-          <div className="pt-2 border-t border-surface-container flex items-center gap-1.5 text-[11px] font-medium text-on-surface-variant">
-            <Clock className="w-3.5 h-3.5 text-primary shrink-0" />
+          <div className="pt-2.5 border-t border-surface-container flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+            <Clock className="w-4 h-4 text-primary shrink-0" />
             <span>Mở cửa: 07:00 – 22:00 (Thứ 2 – Chủ nhật)</span>
           </div>
         </div>
 
         {/* Card 4: Contact & Tax Code */}
-        <div className="bg-surface-lowest rounded-2xl p-4 border border-border-hairline shadow-clinical flex flex-col justify-between gap-3">
+        <div
+          style={{ '--stagger-delay': '260ms' } as React.CSSProperties}
+          className="group bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical hover:-translate-y-1 hover:shadow-md hover:border-primary/30 transition-all duration-300 flex flex-col justify-between gap-3.5 animate-intro-reveal"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-outline">
+            <span className="text-xs font-semibold uppercase tracking-wider text-outline">
               Liên hệ &amp; Mã số thuế
             </span>
-            <div className="w-8 h-8 rounded-lg bg-secondary-fixed/60 text-primary flex items-center justify-center">
-              <Phone className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-secondary-fixed/60 text-primary flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+              <Phone className="w-4.5 h-4.5" />
             </div>
           </div>
           <div className="space-y-1">
-            <div className="font-mono-data text-base font-bold text-primary">
+            <div className="font-mono-data text-lg font-bold text-primary">
               {profile.pharmacyHotline || 'Chưa cập nhật'}
             </div>
-            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant truncate">
+            <div className="flex items-center gap-1.5 text-[13px] text-on-surface-variant truncate">
               <Mail className="w-3.5 h-3.5 text-outline shrink-0" />
               <span className="truncate">{profile.pharmacyEmail || 'Chưa cập nhật email'}</span>
             </div>
           </div>
-          <div className="pt-2 border-t border-surface-container flex items-center justify-between text-[11px] font-medium text-on-surface-variant">
+          <div className="pt-2.5 border-t border-surface-container flex items-center justify-between text-xs font-medium text-on-surface-variant">
             <span>Mã số thuế:</span>
             <span className="font-mono-data font-semibold text-on-surface">
               {profile.pharmacyTaxCode || 'Chưa cập nhật'}
@@ -303,77 +329,83 @@ export function DashboardPage() {
       </section>
 
       {/* About & Quick Access Grid */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left: Core Values & Commitments (7 cols) */}
-        <div className="lg:col-span-7 bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical space-y-4">
-          <div className="flex items-center justify-between border-b border-surface-container pb-3">
+        <div
+          style={{ '--stagger-delay': '320ms' } as React.CSSProperties}
+          className="lg:col-span-7 bg-surface-lowest rounded-2xl p-6 border border-border-hairline shadow-clinical space-y-4 animate-intro-reveal"
+        >
+          <div className="flex items-center justify-between border-b border-surface-container pb-3.5">
             <div>
-              <h2 className="font-headline text-sm font-bold text-on-surface">
+              <h2 className="font-headline text-base sm:text-lg font-bold text-on-surface">
                 Giá trị cốt lõi &amp; Tiêu chuẩn hoạt động
               </h2>
-              <p className="text-xs text-on-surface-variant mt-0.5">
+              <p className="text-sm text-on-surface-variant mt-0.5">
                 Quy trình vận hành chuẩn hóa giúp đảm bảo an toàn thuốc và trải nghiệm khách hàng
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {CORE_PILLARS.map((pillar) => (
               <div
                 key={pillar.title}
-                className="p-4 rounded-xl bg-surface-low/70 border border-border-hairline/70 space-y-2"
+                className="group p-4 rounded-xl bg-surface-low/70 border border-border-hairline/70 hover:-translate-y-0.5 hover:bg-surface-lowest hover:shadow-sm hover:border-primary/25 transition-all duration-200 space-y-2.5"
               >
-                <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center', pillar.bg)}>
+                <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105', pillar.bg)}>
                   {pillar.icon}
                 </div>
-                <h3 className="font-headline text-sm font-bold text-on-surface">{pillar.title}</h3>
-                <p className="text-xs text-on-surface-variant leading-relaxed">{pillar.description}</p>
+                <h3 className="font-headline text-[15px] font-bold text-on-surface">{pillar.title}</h3>
+                <p className="text-[13px] text-on-surface-variant leading-relaxed">{pillar.description}</p>
               </div>
             ))}
           </div>
         </div>
 
         {/* Right: Quick Access Navigation (5 cols) */}
-        <div className="lg:col-span-5 bg-surface-lowest rounded-2xl p-5 border border-border-hairline shadow-clinical flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="border-b border-surface-container pb-3">
-              <h2 className="font-headline text-sm font-bold text-on-surface">
+        <div
+          style={{ '--stagger-delay': '380ms' } as React.CSSProperties}
+          className="lg:col-span-5 bg-surface-lowest rounded-2xl p-6 border border-border-hairline shadow-clinical flex flex-col justify-between gap-4 animate-intro-reveal"
+        >
+          <div className="space-y-3.5">
+            <div className="border-b border-surface-container pb-3.5">
+              <h2 className="font-headline text-base sm:text-lg font-bold text-on-surface">
                 Truy cập nhanh chức năng
               </h2>
-              <p className="text-xs text-on-surface-variant mt-0.5">
+              <p className="text-sm text-on-surface-variant mt-0.5">
                 Các phân hệ nghiệp vụ chính dành cho tài khoản của bạn
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {visibleQuickLinks.map((item) => (
                 <button
                   key={item.to}
                   type="button"
                   onClick={() => navigate(item.to)}
-                  className="w-full text-left p-3 rounded-xl bg-surface-low hover:bg-surface-container/70 border border-transparent hover:border-border-hairline transition-all flex items-center justify-between gap-3 cursor-pointer group"
+                  className="w-full text-left p-3.5 rounded-xl bg-surface-low hover:bg-surface-container/75 border border-transparent hover:border-primary/25 hover:shadow-2xs transition-all flex items-center justify-between gap-3 cursor-pointer group"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-surface-lowest border border-border-hairline text-primary flex items-center justify-center shrink-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-surface-lowest border border-border-hairline text-primary flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
                       {item.icon}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-on-surface truncate">{item.title}</div>
-                      <div className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                      <div className="text-sm font-bold text-on-surface truncate">{item.title}</div>
+                      <div className="text-xs text-on-surface-variant truncate mt-0.5">
                         {item.description}
                       </div>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-outline group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                  <ArrowRight className="w-4 h-4 text-outline group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0" />
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-surface-low border border-border-hairline flex items-center justify-between text-xs">
+          <div className="p-3.5 rounded-xl bg-surface-low border border-border-hairline flex items-center justify-between text-xs sm:text-sm">
             <span className="text-on-surface-variant font-medium">Trạng thái hệ thống</span>
-            <span className="inline-flex items-center gap-1.5 font-mono-data font-semibold text-primary">
-              <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse" />
+            <span className="inline-flex items-center gap-2 font-mono-data font-semibold text-primary">
+              <span className="w-2.5 h-2.5 rounded-full bg-tertiary animate-pulse-ring" />
               Sẵn sàng phục vụ
             </span>
           </div>

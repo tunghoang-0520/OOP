@@ -291,6 +291,18 @@ export function SystemSettingsPage() {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const initializedRef = useRef(false);
   const lastSavedSecretInputsRef = useRef<Record<string, string>>({});
+  const autoSaveTimerRef = useRef<number | null>(null);
+
+  const clearAutoSaveTimer = () => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearAutoSaveTimer();
+  }, []);
 
   useEffect(() => {
     const param = searchParams.get('category');
@@ -361,19 +373,22 @@ export function SystemSettingsPage() {
     qc.invalidateQueries({ queryKey: ['reports'] });
   };
 
-  const buildPayload = (): { payload: Record<string, unknown> | null; validationError: string | null } => {
+  const buildPayload = (
+    values: ConfigFormState = formValues,
+    clearSecrets: Record<string, boolean> = clearSecretKeys
+  ): { payload: Record<string, unknown> | null; validationError: string | null } => {
     if (!snapshot?.items) {
       return { payload: null, validationError: 'Chưa tải được danh sách cấu hình.' };
     }
 
     const payload: Record<string, unknown> = {
-      clearGeminiApiKey: Boolean(clearSecretKeys['GeminiApiKey']),
-      clearSmtpPassword: Boolean(clearSecretKeys['SmtpPassword']),
-      clearBackupEncryptionPassword: Boolean(clearSecretKeys['BackupEncryptionPassword']),
+      clearGeminiApiKey: Boolean(clearSecrets['GeminiApiKey']),
+      clearSmtpPassword: Boolean(clearSecrets['SmtpPassword']),
+      clearBackupEncryptionPassword: Boolean(clearSecrets['BackupEncryptionPassword']),
     };
 
     for (const item of snapshot.items) {
-      const raw = (formValues[item.key] ?? '').trim();
+      const raw = (values[item.key] ?? '').trim();
       const camelKey = item.key.charAt(0).toLowerCase() + item.key.slice(1);
 
       if (item.valueType === 'number') {
@@ -401,7 +416,7 @@ export function SystemSettingsPage() {
           item.key === 'ReceiptGreetingMessage' ||
           item.key === 'ReceiptUsageNote' ||
           item.key === 'AnomalyAlertRecipient' ||
-          (item.key === 'AllowedCounterIpsOrDevices' && formValues['RestrictCashierByIpOrDevice'] !== 'true');
+          (item.key === 'AllowedCounterIpsOrDevices' && values['RestrictCashierByIpOrDevice'] !== 'true');
         if (!raw && !allowEmpty) {
           return { payload: null, validationError: `"${item.label}" không được để trống.` };
         }
@@ -453,22 +468,60 @@ export function SystemSettingsPage() {
     },
   });
 
-  const triggerSave = () => {
-    const { payload, validationError } = buildPayload();
+  const executeSave = (
+    valuesOverride?: ConfigFormState,
+    clearSecretsOverride?: Record<string, boolean>,
+    silentValidation = false
+  ) => {
+    clearAutoSaveTimer();
+    const targetValues = valuesOverride ?? formValues;
+    const targetClearSecrets = clearSecretsOverride ?? clearSecretKeys;
+    const { payload, validationError } = buildPayload(targetValues, targetClearSecrets);
     if (validationError || !payload) {
-      if (validationError) setError(validationError);
+      if (validationError && !silentValidation) {
+        setError(validationError);
+      }
       return;
     }
     const secretSnapshot: Record<string, string> = {};
     for (const item of snapshot?.items ?? []) {
       if (item.valueType === 'secret') {
-        const val = (formValues[item.key] ?? '').trim();
+        const val = (targetValues[item.key] ?? '').trim();
         if (val.length > 0) secretSnapshot[item.key] = val;
       }
     }
     lastSavedSecretInputsRef.current = secretSnapshot;
     setError(null);
     saveMutation.mutate(payload);
+  };
+
+  const triggerSave = () => {
+    executeSave(undefined, undefined, false);
+  };
+
+  const scheduleAutoSave = (
+    nextValues: ConfigFormState,
+    nextClearSecrets: Record<string, boolean> = clearSecretKeys
+  ) => {
+    clearAutoSaveTimer();
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      if (!saveMutation.isPending) {
+        executeSave(nextValues, nextClearSecrets, true);
+      }
+    }, 650);
+  };
+
+  const commitImmediateChange = (
+    nextValues: ConfigFormState,
+    nextClearSecrets: Record<string, boolean> = clearSecretKeys
+  ) => {
+    clearAutoSaveTimer();
+    if (!saveMutation.isPending) {
+      executeSave(nextValues, nextClearSecrets, false);
+    } else {
+      scheduleAutoSave(nextValues, nextClearSecrets);
+    }
   };
 
   const modifiedCount = useMemo(() => {
@@ -641,7 +694,9 @@ export function SystemSettingsPage() {
                                     type="button"
                                     onClick={() => {
                                       setError(null);
-                                      setFormValues((prev) => ({ ...prev, [item.key]: String(preset) }));
+                                      const nextValues = { ...formValues, [item.key]: String(preset) };
+                                      setFormValues(nextValues);
+                                      commitImmediateChange(nextValues);
                                     }}
                                     className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
                                       isSelected
@@ -669,7 +724,14 @@ export function SystemSettingsPage() {
                                   value={currentInput}
                                   onChange={(e) => {
                                     setError(null);
-                                    setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+                                    const nextValues = { ...formValues, [item.key]: e.target.value };
+                                    setFormValues(nextValues);
+                                    scheduleAutoSave(nextValues);
+                                  }}
+                                  onBlur={() => {
+                                    if (hasChanges && !saveMutation.isPending) {
+                                      executeSave(undefined, undefined, true);
+                                    }
                                   }}
                                   className="w-full px-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                                 />
@@ -700,7 +762,9 @@ export function SystemSettingsPage() {
                                 value={currentInput}
                                 onChange={(e) => {
                                   setError(null);
-                                  setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+                                  const nextValues = { ...formValues, [item.key]: e.target.value };
+                                  setFormValues(nextValues);
+                                  commitImmediateChange(nextValues);
                                 }}
                                 className="w-full px-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                               >
@@ -729,10 +793,12 @@ export function SystemSettingsPage() {
                                 aria-checked={currentInput === 'true'}
                                 onClick={() => {
                                   setError(null);
-                                  setFormValues((prev) => ({
-                                    ...prev,
-                                    [item.key]: prev[item.key] === 'true' ? 'false' : 'true',
-                                  }));
+                                  const nextValues = {
+                                    ...formValues,
+                                    [item.key]: formValues[item.key] === 'true' ? 'false' : 'true',
+                                  };
+                                  setFormValues(nextValues);
+                                  commitImmediateChange(nextValues);
                                 }}
                                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                                   currentInput === 'true' ? 'bg-primary' : 'bg-surface-container-high'
@@ -760,7 +826,9 @@ export function SystemSettingsPage() {
                                         type="button"
                                         onClick={() => {
                                           setError(null);
-                                          setFormValues((prev) => ({ ...prev, [item.key]: preset }));
+                                          const nextValues = { ...formValues, [item.key]: preset };
+                                          setFormValues(nextValues);
+                                          commitImmediateChange(nextValues);
                                         }}
                                         className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold border transition-colors ${
                                           isSelected
@@ -786,7 +854,14 @@ export function SystemSettingsPage() {
                                 value={currentInput}
                                 onChange={(e) => {
                                   setError(null);
-                                  setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+                                  const nextValues = { ...formValues, [item.key]: e.target.value };
+                                  setFormValues(nextValues);
+                                  scheduleAutoSave(nextValues);
+                                }}
+                                onBlur={() => {
+                                  if (hasChanges && !saveMutation.isPending) {
+                                    executeSave(undefined, undefined, true);
+                                  }
                                 }}
                                 className="w-full px-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                               />
@@ -817,8 +892,16 @@ export function SystemSettingsPage() {
                                     value={currentInput}
                                     onChange={(e) => {
                                       setError(null);
-                                      setClearSecretKeys((prev) => ({ ...prev, [item.key]: false }));
-                                      setFormValues((prev) => ({ ...prev, [item.key]: e.target.value }));
+                                      const nextClearSecrets = { ...clearSecretKeys, [item.key]: false };
+                                      const nextValues = { ...formValues, [item.key]: e.target.value };
+                                      setClearSecretKeys(nextClearSecrets);
+                                      setFormValues(nextValues);
+                                      scheduleAutoSave(nextValues, nextClearSecrets);
+                                    }}
+                                    onBlur={() => {
+                                      if (hasChanges && !saveMutation.isPending) {
+                                        executeSave(undefined, undefined, true);
+                                      }
                                     }}
                                     className="w-full pl-9 pr-3 py-2 rounded-lg border border-border-hairline bg-surface-base text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                                   />
@@ -827,8 +910,11 @@ export function SystemSettingsPage() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setClearSecretKeys((prev) => ({ ...prev, [item.key]: true }));
-                                      setFormValues((prev) => ({ ...prev, [item.key]: '' }));
+                                      const nextClearSecrets = { ...clearSecretKeys, [item.key]: true };
+                                      const nextValues = { ...formValues, [item.key]: '' };
+                                      setClearSecretKeys(nextClearSecrets);
+                                      setFormValues(nextValues);
+                                      commitImmediateChange(nextValues, nextClearSecrets);
                                     }}
                                     className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-border-hairline text-xs font-semibold text-red-600 hover:bg-red-50 shrink-0"
                                     title="Xóa giá trị hiện tại"

@@ -423,7 +423,7 @@ export function PrescriptionScannerModal({
                 }`}
               >
                 <FileUp className="w-4 h-4" />
-                <span>Tải ảnh / Dán Ctrl+V</span>
+                <span>Tải ảnh lên</span>
               </button>
               <button
                 type="button"
@@ -435,7 +435,7 @@ export function PrescriptionScannerModal({
                 }`}
               >
                 <Camera className="w-4 h-4" />
-                <span>Chụp / Quét QR qua Webcam</span>
+                <span>Webcam</span>
               </button>
             </div>
 
@@ -492,7 +492,7 @@ export function PrescriptionScannerModal({
                       className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-primary text-white text-xs font-semibold cursor-pointer"
                     >
                       <FileUp className="w-4 h-4" />
-                      <span>Chọn ảnh JPG / PNG / WEBP</span>
+                      <span>Chọn ảnh</span>
                     </button>
                   </div>
                 )}

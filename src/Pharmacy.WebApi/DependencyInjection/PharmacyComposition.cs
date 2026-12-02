@@ -98,7 +98,6 @@ public static class PharmacyComposition
         services.AddSingleton<IConsolidatedReportRepository, SqlConsolidatedReportRepository>();
         services.AddSingleton<IVietQrSettingRepository, SqlVietQrSettingRepository>();
         services.AddSingleton<IPriceBookRepository, SqlPriceBookRepository>();
-        services.AddSingleton<ICustomerDebtPaymentRepository, SqlCustomerDebtPaymentRepository>();
 
         // Scoped per HTTP request: RBAC Context & ACID UnitOfWork
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
@@ -168,7 +167,6 @@ public static class PharmacyComposition
         services.AddScoped<RbacMatrixService>();
         services.AddScoped<BackupRestoreService>();
         services.AddScoped<PriceBookService>();
-        services.AddScoped<CustomerDebtPaymentService>();
         services.AddHostedService<GppAutoEnrichmentHostedService>();
 
         return services;
