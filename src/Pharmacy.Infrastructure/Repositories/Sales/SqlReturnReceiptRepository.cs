@@ -27,7 +27,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         {
             const string headerSql = """
                 SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
-                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt
+                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId
                 FROM dbo.ReturnReceipt
                 WHERE ReturnReceiptId = @ReturnReceiptId;
                 """;
@@ -56,7 +56,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         {
             const string headerSql = """
                 SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
-                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt
+                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId
                 FROM dbo.ReturnReceipt
                 WHERE ReturnDocumentCode = @ReturnDocumentCode;
                 """;
@@ -125,7 +125,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             const string headerSql = """
                 SELECT rr.ReturnReceiptId, rr.ReturnDocumentCode, rr.OriginalInvoiceId, rr.CustomerId, rr.CreatedByUserId,
                        rr.DocumentDate, rr.TransactionType, rr.Reason, rr.TotalRefundAmount, rr.Status,
-                       rr.Notes, rr.CreatedAt, rr.UpdatedAt
+                       rr.Notes, rr.CreatedAt, rr.UpdatedAt, rr.ShiftId
                 FROM dbo.ReturnReceipt rr
                 INNER JOIN dbo.Invoice inv ON inv.InvoiceId = rr.OriginalInvoiceId
                 LEFT JOIN dbo.Customer c ON c.CustomerId = rr.CustomerId
@@ -209,10 +209,10 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             const string headerSql = """
                 INSERT INTO dbo.ReturnReceipt
                     (ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
-                     TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt)
+                     TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId)
                 VALUES
                     (@ReturnDocumentCode, @OriginalInvoiceId, @CustomerId, @CreatedByUserId, @DocumentDate,
-                     @TransactionType, @Reason, @TotalRefundAmount, @Status, @Notes, @CreatedAt, @UpdatedAt);
+                     @TransactionType, @Reason, @TotalRefundAmount, @Status, @Notes, @CreatedAt, @UpdatedAt, @ShiftId);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
@@ -231,6 +231,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
                 SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, returnDoc.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, returnDoc.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, returnDoc.UpdatedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@ShiftId", SqlDbType.Int, returnDoc.ShiftId);
 
                 newId = Convert.ToInt32(cmd.ExecuteScalar());
             }
@@ -344,7 +345,8 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             notes: reader.IsDBNull(10) ? null : reader.GetString(10),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(11),
-            updatedAt: reader.IsDBNull(12) ? null : reader.GetDateTime(12));
+            updatedAt: reader.IsDBNull(12) ? null : reader.GetDateTime(12),
+            shiftId: reader.IsDBNull(13) ? null : reader.GetInt32(13));
     }
 
     private static ReturnReceiptItem MapLine(SqlDataReader reader)

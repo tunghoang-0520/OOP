@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, KeyRound, Trash2, User as UserIcon } from 'lucide-react';
+import { Camera, KeyRound, LogOut, Trash2, User as UserIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../lib/apiClient';
@@ -7,6 +7,7 @@ import { translateRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { Modal } from '../../components/ui/Modal';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 export type AccountSettingsTab = 'profile' | 'password';
 
@@ -14,15 +15,15 @@ interface AccountSettingsModalProps {
   open: boolean;
   initialTab: AccountSettingsTab;
   onClose: () => void;
+  onLogout?: () => Promise<void> | void;
 }
 
-export function AccountSettingsModal({ open, initialTab, onClose }: AccountSettingsModalProps) {
+export function AccountSettingsModal({ open, initialTab, onClose, onLogout }: AccountSettingsModalProps) {
   const { user, avatarUrl, getOwnProfile, updateOwnProfile, updateAvatar, changeOwnPassword } = useAuth();
   const [activeTab, setActiveTab] = useState<AccountSettingsTab>(initialTab);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Profile tab state
-  const [userCode, setUserCode] = useState('');
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
@@ -37,6 +38,7 @@ export function AccountSettingsModal({ open, initialTab, onClose }: AccountSetti
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +54,6 @@ export function AccountSettingsModal({ open, initialTab, onClose }: AccountSetti
     getOwnProfile()
       .then((profile) => {
         if (cancelled) return;
-        setUserCode(profile.userCode ?? '');
         setFullName(profile.fullName ?? '');
         setPhoneNumber(profile.phoneNumber ?? '');
         setEmail(profile.email ?? '');
@@ -150,6 +151,7 @@ export function AccountSettingsModal({ open, initialTab, onClose }: AccountSetti
   };
 
   return (
+    <>
     <Modal
       open={open}
       onClose={onClose}
@@ -241,11 +243,7 @@ export function AccountSettingsModal({ open, initialTab, onClose }: AccountSetti
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-surface-low/60 border border-border-hairline text-xs">
-            <div>
-              <div className="text-[10px] font-semibold uppercase text-outline">Mã nhân viên</div>
-              <div className="font-mono-data font-semibold text-on-surface mt-0.5">{userCode || '—'}</div>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-surface-low/60 border border-border-hairline text-xs">
             <div>
               <div className="text-[10px] font-semibold uppercase text-outline">Tên đăng nhập</div>
               <div className="font-mono-data font-semibold text-on-surface mt-0.5">{user?.username ?? '—'}</div>
@@ -308,21 +306,38 @@ export function AccountSettingsModal({ open, initialTab, onClose }: AccountSetti
             </>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold text-on-surface-variant hover:bg-surface-low cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={profileLoading || profileSaving}
-              className="h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
-            >
-              {profileSaving ? 'Đang lưu...' : 'Lưu thông tin'}
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {onLogout ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  void onLogout();
+                }}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-rose-200 text-xs font-semibold text-error hover:bg-rose-50 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Đăng xuất</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold text-on-surface-variant hover:bg-surface-low cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={profileLoading || profileSaving}
+                className="h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {profileSaving ? 'Đang lưu...' : 'Lưu thông tin'}
+              </button>
+            </div>
           </div>
         </form>
       ) : (
@@ -330,7 +345,16 @@ export function AccountSettingsModal({ open, initialTab, onClose }: AccountSetti
           <FormErrorBanner message={pwError} />
 
           <div>
-            <label className="block text-xs font-semibold text-on-surface-variant mb-1">Mật khẩu hiện tại</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-on-surface-variant">Mật khẩu hiện tại</label>
+              <button
+                type="button"
+                onClick={() => setForgotOpen(true)}
+                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Quên mật khẩu?
+              </button>
+            </div>
             <input
               type="password"
               value={currentPassword}
@@ -359,24 +383,48 @@ export function AccountSettingsModal({ open, initialTab, onClose }: AccountSetti
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold text-on-surface-variant hover:bg-surface-low cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={pwSaving}
-              className="h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
-            >
-              {pwSaving ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {onLogout ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  void onLogout();
+                }}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-rose-200 text-xs font-semibold text-error hover:bg-rose-50 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Đăng xuất</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-9 px-4 rounded-md border border-input-border text-xs font-semibold text-on-surface-variant hover:bg-surface-low cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={pwSaving}
+                className="h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {pwSaving ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
+              </button>
+            </div>
           </div>
         </form>
       )}
     </Modal>
+
+    <ForgotPasswordModal
+      open={forgotOpen}
+      initialUsername={user?.username ?? ''}
+      onClose={() => setForgotOpen(false)}
+    />
+    </>
   );
 }

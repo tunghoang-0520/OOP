@@ -10,6 +10,7 @@ import {
   History,
   Maximize2,
   Minus,
+  PlayCircle,
   Plus,
   Printer,
   QrCode,
@@ -21,11 +22,15 @@ import {
   Tag,
   Trash2,
   UserPlus,
+  Wallet,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
+import { usePharmacyProfile } from '../system/usePharmacyProfile';
+import { usePrintSettings } from '../system/usePrintSettings';
+import { useInventoryRules, roundDoseToBaseUnits, type DrugUnitConversionDto } from '../inventory/useInventoryRules';
 import {
   addDays,
   formatDateTime,
@@ -48,6 +53,7 @@ import { cn } from '../../lib/cn';
 import { VietQrPaymentModal, type VietQrPayloadDto } from './VietQrPaymentModal';
 import { PrescriptionScannerModal, type ScannedCartItem } from './PrescriptionScannerModal';
 import { BarcodeScannerPanel } from './BarcodeScannerPanel';
+import type { CurrentWorkShiftResponse, WorkShiftDetailDto } from './ShiftManagementPage';
 
 interface DrugDto {
   drugId: number;
@@ -155,6 +161,9 @@ export function PosCheckoutPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('Admin');
   const { refreshNow } = useAlertStream();
+  const { profile: pharmacyProfile } = usePharmacyProfile();
+  const { settings: printSettings } = usePrintSettings();
+  const { rules: inventoryRules } = useInventoryRules();
   const qc = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -180,11 +189,16 @@ export function PosCheckoutPage() {
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
+  const [overrideNearExpiryLock, setOverrideNearExpiryLock] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [completedReceipt, setCompletedReceipt] = useState<CompleteSaleResultDto | null>(null);
+  const [quickOpenShiftModal, setQuickOpenShiftModal] = useState(false);
+  const [quickOpeningCash, setQuickOpeningCash] = useState('0');
+  const [quickOpenNotes, setQuickOpenNotes] = useState('');
+  const [quickOpenError, setQuickOpenError] = useState<string | null>(null);
 
   const customerId = matchedCustomer?.id ?? 0;
 
@@ -197,9 +211,42 @@ export function PosCheckoutPage() {
     return 'NONE';
   }, [matchedCustomer, appliedPromo]);
 
+  const { data: currentShiftData, isLoading: loadingShift } = useQuery({
+    queryKey: ['current-shift'],
+    queryFn: () => apiGet<CurrentWorkShiftResponse>('/api/shifts/current'),
+  });
+
+  const hasOpenShift = Boolean(currentShiftData?.hasOpenShift && currentShiftData.shift);
+  const activeShift = currentShiftData?.shift ?? null;
+
+  const quickOpenShiftMutation = useMutation({
+    mutationFn: () =>
+      apiPost<WorkShiftDetailDto>('/api/shifts/open', {
+        openingCash: Number(quickOpeningCash) || 0,
+        openNotes: quickOpenNotes.trim() || null,
+      }),
+    onSuccess: (opened) => {
+      toast.success(`Đã mở ca ${opened.shiftCode} thành công.`);
+      setQuickOpenShiftModal(false);
+      setQuickOpeningCash('0');
+      setQuickOpenNotes('');
+      setQuickOpenError(null);
+      qc.invalidateQueries({ queryKey: ['current-shift'] });
+      qc.invalidateQueries({ queryKey: ['shifts-history'] });
+    },
+    onError: (e) => {
+      setQuickOpenError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể mở ca làm việc.');
+    },
+  });
+
   const { data: drugs = [] } = useQuery({
     queryKey: ['pos-drugs'],
     queryFn: () => apiGet<DrugDto[]>('/api/catalog/drugs'),
+  });
+
+  const { data: unitConversionsByDrug = {} } = useQuery({
+    queryKey: ['all-drug-unit-conversions'],
+    queryFn: () => apiGet<Record<number, DrugUnitConversionDto[]>>('/api/catalog/drugs/units'),
   });
 
   const { data: invoices = [], isLoading: loadingInvoices } = useQuery({
@@ -547,6 +594,7 @@ export function PosCheckoutPage() {
         discountStrategyCode: effectiveStrategyCode,
         paymentMethod,
         notes: notes.trim() || null,
+        overrideNearExpiryLock: isAdmin && overrideNearExpiryLock,
       });
     },
     onSuccess: (res) => {
@@ -560,6 +608,7 @@ export function PosCheckoutPage() {
       setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
       qc.invalidateQueries({ queryKey: ['pos-invoices'] });
+      qc.invalidateQueries({ queryKey: ['current-shift'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       refreshNow();
     },
@@ -576,6 +625,7 @@ export function PosCheckoutPage() {
       toast.success('Đã hủy hóa đơn và hoàn tồn kho FEFO.');
       qc.invalidateQueries({ queryKey: ['pos-invoices'] });
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
+      qc.invalidateQueries({ queryKey: ['current-shift'] });
       refreshNow();
     },
     onError: (e) => {
@@ -623,8 +673,7 @@ export function PosCheckoutPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Bán thuốc POS &amp; Hóa đơn [Master-Detail #4]</h2>
-          <p className="text-xs text-outline">Xuất kho FEFO qua PharmacyCheckoutFacade, cảnh báo lâm sàng BR07+/BR11 &amp; Strategy chiết khấu động (BFD 4.2)</p>
-        </div>
+                  </div>
         <div className="inline-flex p-1 rounded-xl bg-surface-low border border-border-hairline gap-1">
           <button
             type="button"
@@ -648,6 +697,50 @@ export function PosCheckoutPage() {
           </button>
         </div>
       </div>
+
+      {/* Shift Status Banner */}
+      {!loadingShift && (
+        hasOpenShift && activeShift ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                Ca đang mở: <strong className="font-mono-data">{activeShift.shiftCode}</strong> — Mở bởi{' '}
+                <strong>{activeShift.openedByUserName}</strong> lúc{' '}
+                <span className="font-mono-data">{formatDateTime(activeShift.openedAt)}</span>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/shifts')}
+              className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline cursor-pointer"
+            >
+              <Wallet className="w-3.5 h-3.5" /> Quản lý &amp; Giao ca
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Chưa có ca làm việc đang mở.</strong> Vui lòng mở ca thu ngân trước khi thanh toán hóa đơn POS.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setQuickOpenError(null);
+                setQuickOpeningCash('0');
+                setQuickOpenNotes('');
+                setQuickOpenShiftModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+            >
+              <PlayCircle className="w-3.5 h-3.5" /> Mở ca ngay
+            </button>
+          </div>
+        )
+      )}
 
       {tab === 'pos' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -798,11 +891,43 @@ export function PosCheckoutPage() {
                       </td>
                     </tr>
                   ) : (
-                    cart.map((c) => (
+                    cart.map((c) => {
+                      const conversions = unitConversionsByDrug[c.drugId] ?? [];
+                      return (
                       <tr key={c.drugId}>
                         <td className="py-2.5 px-3">
                           <div className="font-semibold text-on-surface">{c.drugName}</div>
                           <div className="text-[10px] text-outline">{c.activeIngredient} • Tồn: {c.maxStock}</div>
+                          {conversions.length > 0 && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              {conversions.map((u) => (
+                                <button
+                                  key={u.id}
+                                  type="button"
+                                  onClick={() => {
+                                    const rawDose = window.prompt(
+                                      `Nhập số lượng theo đơn vị "${u.unitName}" (1 ${u.unitName} = ${u.conversionFactor} đơn vị cơ bản, quy tắc làm tròn: ${inventoryRules.doseRoundingMode}):`,
+                                      '1'
+                                    );
+                                    if (!rawDose) return;
+                                    const parsedDose = Number(rawDose);
+                                    if (Number.isNaN(parsedDose) || parsedDose <= 0) return;
+                                    const baseQty = roundDoseToBaseUnits(
+                                      parsedDose * u.conversionFactor,
+                                      inventoryRules.doseRoundingMode
+                                    );
+                                    setCart((p) =>
+                                      p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: baseQty } : x))
+                                    );
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-surface-container hover:bg-primary/10 text-[10px] font-semibold text-primary border border-border-hairline cursor-pointer"
+                                  title={`1 ${u.unitName} = ${u.conversionFactor} đv cơ bản (${formatVnd(u.sellingPrice)})`}
+                                >
+                                  +{u.unitName} (×{u.conversionFactor})
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono-data">{formatVnd(c.unitPrice)}</td>
                         <td className="py-2.5 px-3">
@@ -852,7 +977,8 @@ export function PosCheckoutPage() {
                           </button>
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -1112,7 +1238,7 @@ export function PosCheckoutPage() {
                     {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => navigate('/vietqr-settings')}
+                        onClick={() => navigate('/system-settings?category=VIETQR')}
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant hover:text-primary cursor-pointer"
                       >
                         <Settings className="w-3 h-3" /> Cài đặt TK
@@ -1143,7 +1269,7 @@ export function PosCheckoutPage() {
                     {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => navigate('/vietqr-settings')}
+                        onClick={() => navigate('/system-settings?category=VIETQR')}
                         className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
                       >
                         <Settings className="w-3 h-3" /> Thiết lập tài khoản ngân hàng ngay
@@ -1221,10 +1347,36 @@ export function PosCheckoutPage() {
               className="w-full h-9 px-2.5 rounded border border-input-border text-xs"
             />
 
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-outline bg-surface-base border border-border-hairline rounded-lg px-2.5 py-1.5">
+              <span>
+                Xuất kho: <strong className="text-primary font-mono">{inventoryRules.defaultStockOutStrategy}</strong>
+              </span>
+              {inventoryRules.nearExpiryLockDays > 0 && (
+                <span>
+                  Khóa cận hạn: <strong className="text-error font-mono">{inventoryRules.nearExpiryLockDays} ngày</strong>
+                </span>
+              )}
+            </div>
+
+            {isAdmin && inventoryRules.nearExpiryLockDays > 0 && inventoryRules.allowAdminOverrideNearExpiryLock && (
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-error bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={overrideNearExpiryLock}
+                  onChange={(e) => setOverrideNearExpiryLock(e.target.checked)}
+                />
+                <span>Admin: Mở khóa xuất bán lô cận hạn (&lt;= {inventoryRules.nearExpiryLockDays} ngày)</span>
+              </label>
+            )}
+
             <button
               type="button"
-              disabled={checkoutMutation.isPending || cart.length === 0}
+              disabled={checkoutMutation.isPending || cart.length === 0 || !hasOpenShift}
               onClick={() => {
+                if (!hasOpenShift) {
+                  setError('Chưa có ca làm việc nào đang mở. Vui lòng mở ca trước khi thanh toán.');
+                  return;
+                }
                 if (!invoiceCode.trim()) {
                   setError('Mã hóa đơn không được để trống.');
                   return;
@@ -1238,16 +1390,32 @@ export function PosCheckoutPage() {
               }}
               className="w-full h-11 rounded-xl btn-primary-gradient text-white text-sm font-bold cursor-pointer disabled:opacity-50"
             >
-              {checkoutMutation.isPending
-                ? 'Đang xuất kho FEFO...'
-                : paymentMethod === 'BankTransfer' && finalTotal > 0
-                  ? 'Xác nhận đã nhận tiền & Xuất kho FEFO'
-                  : 'Thanh toán & Xuất kho FEFO'}
+              {!hasOpenShift
+                ? 'Vui lòng mở ca trước khi thanh toán'
+                : checkoutMutation.isPending
+                  ? 'Đang xuất kho FEFO...'
+                  : paymentMethod === 'BankTransfer' && finalTotal > 0
+                    ? 'Xác nhận đã nhận tiền & Xuất kho FEFO'
+                    : 'Thanh toán & Xuất kho FEFO'}
             </button>
           </div>
         </div>
       ) : (
-        <DataTable columns={historyCols} data={invoices} rowKey={(i) => i.id} loading={loadingInvoices} />
+        <div className="space-y-3">
+          <div className="flex items-center justify-between bg-surface-lowest border border-border-hairline rounded-xl px-4 py-2.5">
+            <span className="text-xs text-on-surface-variant">
+              Hiển thị nhanh hóa đơn 90 ngày gần nhất. Cần lọc nâng cao, xem chi tiết lô FEFO hoặc in lại?
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/invoices')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:opacity-90 cursor-pointer"
+            >
+              Mở Quản lý Hóa đơn đầy đủ →
+            </button>
+          </div>
+          <DataTable columns={historyCols} data={invoices} rowKey={(i) => i.id} loading={loadingInvoices} />
+        </div>
       )}
 
       {/* Printable Receipt Modal */}
@@ -1255,15 +1423,63 @@ export function PosCheckoutPage() {
         open={Boolean(completedReceipt)}
         onClose={() => setCompletedReceipt(null)}
         title="Hóa đơn Thanh toán Thành công"
-        subtitle="Đã hoàn tất xuất kho FEFO và ghi nhận doanh thu."
-        maxWidthClass="max-w-lg"
+        subtitle={`Đã hoàn tất xuất kho FEFO • Khổ in: ${printSettings.receiptPaperSize} (${printSettings.receiptPrinterPort})`}
+        maxWidthClass={printSettings.receiptPaperSize === 'A5' ? 'max-w-2xl' : 'max-w-lg'}
       >
         {completedReceipt && (
           <div className="space-y-4">
-            <div id="pos-print-receipt" className="p-4 border border-border-hairline rounded-lg space-y-3 text-xs bg-white">
-              <div className="text-center border-b border-dashed border-outline-variant pb-2">
-                <div className="font-headline text-base font-bold text-primary">PHARMCARE PRO — NHÀ THUỐC GPP</div>
-                <div className="text-[11px] text-outline">Chi nhánh Trung tâm - Hà Nội</div>
+            <div
+              id="pos-print-receipt"
+              className={`p-4 border border-border-hairline rounded-lg space-y-3 bg-white ${
+                printSettings.receiptPaperSize === 'K58'
+                  ? 'max-w-[260px] mx-auto text-[11px]'
+                  : printSettings.receiptPaperSize === 'A5'
+                    ? 'w-full text-xs'
+                    : 'max-w-[350px] mx-auto text-xs'
+              }`}
+            >
+              <div className="text-center border-b border-dashed border-outline-variant pb-2 space-y-0.5">
+                {pharmacyProfile.pharmacyLogoUrl && (
+                  <img
+                    src={pharmacyProfile.pharmacyLogoUrl}
+                    alt={pharmacyProfile.pharmacyName}
+                    className="h-10 mx-auto object-contain mb-1"
+                  />
+                )}
+                <div className="font-headline text-base font-bold text-primary uppercase">
+                  {pharmacyProfile.pharmacyName}
+                </div>
+                {pharmacyProfile.pharmacyAddress && (
+                  <div className="text-[11px] text-outline">{pharmacyProfile.pharmacyAddress}</div>
+                )}
+                {(pharmacyProfile.pharmacyHotline || pharmacyProfile.pharmacyEmail) && (
+                  <div className="text-[10px] text-outline">
+                    {[
+                      pharmacyProfile.pharmacyHotline ? `Hotline: ${pharmacyProfile.pharmacyHotline}` : '',
+                      pharmacyProfile.pharmacyEmail ? `Email: ${pharmacyProfile.pharmacyEmail}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </div>
+                )}
+                {(pharmacyProfile.pharmacyTaxCode ||
+                  pharmacyProfile.businessLicenseNumber ||
+                  pharmacyProfile.gppCertificateNumber) && (
+                  <div className="text-[10px] text-outline">
+                    {[
+                      pharmacyProfile.pharmacyTaxCode ? `MST: ${pharmacyProfile.pharmacyTaxCode}` : '',
+                      pharmacyProfile.businessLicenseNumber ? `ĐKKD: ${pharmacyProfile.businessLicenseNumber}` : '',
+                      pharmacyProfile.gppCertificateNumber ? `GPP: ${pharmacyProfile.gppCertificateNumber}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' | ')}
+                  </div>
+                )}
+                {pharmacyProfile.chiefPharmacistName && (
+                  <div className="text-[10px] text-outline">
+                    Dược sĩ phụ trách: {pharmacyProfile.chiefPharmacistName}
+                  </div>
+                )}
                 <div className="font-mono-data font-bold mt-1">HÓA ĐƠN: {completedReceipt.invoice.invoiceCode}</div>
                 <div className="text-[11px] text-outline">{formatDateTime(completedReceipt.invoice.documentDate)}</div>
               </div>
@@ -1316,6 +1532,31 @@ export function PosCheckoutPage() {
                   </div>
                 )}
               </div>
+
+              {printSettings.showPaymentQrOnReceipt && (
+                <div className="border-t border-dashed border-outline-variant pt-2.5 flex flex-col items-center gap-1 text-center">
+                  <QRCodeSVG
+                    value={`PHARMACY|${completedReceipt.invoice.invoiceCode}|${Math.round(completedReceipt.invoice.totalAmount)}`}
+                    size={printSettings.receiptPaperSize === 'K58' ? 76 : 92}
+                    level="M"
+                  />
+                  <div className="text-[10px] text-outline">
+                    Quét mã QR thanh toán / đối chiếu ({completedReceipt.invoice.invoiceCode})
+                  </div>
+                </div>
+              )}
+
+              {printSettings.receiptUsageNote.trim() && (
+                <div className="border-t border-dashed border-outline-variant pt-2 text-[10px] text-amber-900 bg-amber-50/70 rounded px-2.5 py-1.5 leading-snug">
+                  <strong>Lưu ý HDSD thuốc:</strong> {printSettings.receiptUsageNote}
+                </div>
+              )}
+
+              {printSettings.receiptGreetingMessage.trim() && (
+                <div className="border-t border-dashed border-outline-variant pt-2 text-center text-[11px] italic text-outline">
+                  {printSettings.receiptGreetingMessage}
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2">
@@ -1355,6 +1596,64 @@ export function PosCheckoutPage() {
         drugs={drugs}
         onApplyToCart={handleApplyScannedItems}
       />
+
+      <Modal
+        open={quickOpenShiftModal}
+        onClose={() => setQuickOpenShiftModal(false)}
+        title="Mở ca làm việc POS"
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          {quickOpenError && <FormErrorBanner message={quickOpenError} />}
+          <div>
+            <label className="block text-xs font-semibold mb-1">Tiền mặt đầu ca (VNĐ) *</label>
+            <input
+              type="number"
+              min={0}
+              step={1000}
+              value={quickOpeningCash}
+              onChange={(e) => setQuickOpeningCash(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
+              placeholder="Ví dụ: 1000000"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Ghi chú mở ca</label>
+            <textarea
+              rows={2}
+              value={quickOpenNotes}
+              onChange={(e) => setQuickOpenNotes(e.target.value)}
+              className="w-full p-2.5 rounded-lg border border-input-border text-xs"
+              placeholder="Ghi chú bàn giao đầu ca (nếu có)..."
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setQuickOpenShiftModal(false)}
+              className="px-4 py-2 rounded-lg border border-input-border text-xs font-semibold cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              disabled={quickOpenShiftMutation.isPending}
+              onClick={() => {
+                const amount = Number(quickOpeningCash);
+                if (Number.isNaN(amount) || amount < 0) {
+                  setQuickOpenError('Tiền mặt đầu ca phải là số không âm.');
+                  return;
+                }
+                setQuickOpenError(null);
+                quickOpenShiftMutation.mutate();
+              }}
+              className="px-4 py-2 rounded-lg btn-primary-gradient text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {quickOpenShiftMutation.isPending ? 'Đang mở ca...' : 'Xác nhận mở ca'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

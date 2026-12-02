@@ -171,8 +171,7 @@ export function SupplierDebtPaymentPage() {
     <div className="space-y-4">
       <div>
         <h2 className="font-headline text-xl font-bold text-on-surface">Thanh toán Công nợ Nhà cung cấp</h2>
-        <p className="text-xs text-outline">Lập phiếu chi trả nợ NCC theo quy tắc BR13 (chặn vượt dư nợ, Admin hủy trong 24h) (BFD 3.4)</p>
-      </div>
+              </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-4 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5">

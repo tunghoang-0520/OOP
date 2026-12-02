@@ -143,7 +143,6 @@ export function InventoryReportsPage({ initialTab = 'bc01' }: { initialTab?: 'bc
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Báo cáo Phân hệ Kho (BC01 &amp; BC02)</h2>
-          <p className="text-xs text-outline">Tồn kho theo lô &amp; cận date (BFD 5.2) • Nhập hàng &amp; Công nợ NCC (BFD 5.3)</p>
         </div>
         <ExportFormatToolbar
           reportType={tab}

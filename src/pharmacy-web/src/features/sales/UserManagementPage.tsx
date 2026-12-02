@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Lock, Plus, Search, Unlock } from 'lucide-react';
+import { Award, Image as ImageIcon, KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPut, ApiError } from '../../lib/apiClient';
+import { apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../lib/apiClient';
 import { translateRole, type UserRole } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -19,7 +20,25 @@ interface UserDto {
   phoneNumber: string | null;
   email: string | null;
   address: string | null;
+  degree: string | null;
+  degreeNumber: string | null;
+  degreeIssuedBy: string | null;
+  degreeIssuedDate: string | null;
+  degreeImageUrl: string | null;
   isActive: boolean;
+}
+
+function toDateInputValue(isoOrDate: string | null | undefined): string {
+  if (!isoOrDate) return '';
+  return isoOrDate.slice(0, 10);
+}
+
+function formatDegreeDate(isoOrDate: string | null | undefined): string {
+  if (!isoOrDate) return '';
+  const datePart = isoOrDate.slice(0, 10);
+  const parts = datePart.split('-');
+  if (parts.length !== 3) return datePart;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
 export function UserManagementPage() {
@@ -27,27 +46,31 @@ export function UserManagementPage() {
   const qc = useQueryClient();
 
   const [keyword, setKeyword] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [userCode, setUserCode] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<UserRole>('Pharmacist');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
+  const [degree, setDegree] = useState('');
+  const [degreeNumber, setDegreeNumber] = useState('');
+  const [degreeIssuedBy, setDegreeIssuedBy] = useState('');
+  const [degreeIssuedDate, setDegreeIssuedDate] = useState('');
+  const [degreeImageUrl, setDegreeImageUrl] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const degreeFileInputRef = useRef<HTMLInputElement>(null);
 
   const [resetTarget, setResetTarget] = useState<UserDto | null>(null);
   const [newResetPw, setNewResetPw] = useState('');
 
   const { data: users = [], isLoading } = useQuery({
-    queryKey: ['users', keyword, roleFilter],
+    queryKey: ['users', keyword],
     queryFn: () => {
       const p = new URLSearchParams();
       if (keyword.trim()) p.set('keyword', keyword.trim());
-      if (roleFilter) p.set('role', roleFilter);
       return apiGet<UserDto[]>(`/api/users?${p.toString()}`);
     },
   });
@@ -58,10 +81,14 @@ export function UserManagementPage() {
     setUsername('');
     setPassword('');
     setFullName('');
-    setRole('Pharmacist');
     setPhoneNumber('');
     setEmail('');
     setAddress('');
+    setDegree('');
+    setDegreeNumber('');
+    setDegreeIssuedBy('');
+    setDegreeIssuedDate('');
+    setDegreeImageUrl(null);
     setError(null);
   };
 
@@ -71,23 +98,67 @@ export function UserManagementPage() {
     setUsername(u.username);
     setPassword('');
     setFullName(u.fullName);
-    setRole(u.role);
     setPhoneNumber(u.phoneNumber || '');
     setEmail(u.email || '');
     setAddress(u.address || '');
+    setDegree(u.degree || '');
+    setDegreeNumber(u.degreeNumber || '');
+    setDegreeIssuedBy(u.degreeIssuedBy || '');
+    setDegreeIssuedDate(toDateInputValue(u.degreeIssuedDate));
+    setDegreeImageUrl(u.degreeImageUrl || null);
     setError(null);
+  };
+
+  const uploadDegreeImageMutation = useMutation({
+    mutationFn: (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return apiPostForm<{ imageUrl: string }>('/api/users/degree-image', formData);
+    },
+    onSuccess: (res) => {
+      setDegreeImageUrl(res.imageUrl);
+      toast.success('Đã tải ảnh bằng cấp / chứng chỉ lên.');
+    },
+    onError: (e) => {
+      const msg = e instanceof ApiError || errMsg(e) ? (e as Error).message : 'Không thể tải ảnh lên.';
+      setError(msg);
+      toast.error(msg);
+    },
+  });
+
+  const handleDegreeFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Vui lòng chọn tệp hình ảnh (PNG, JPG, JPEG, WEBP).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Kích thước ảnh không được vượt quá 5 MB.');
+      return;
+    }
+    setError(null);
+    uploadDegreeImageMutation.mutate(file);
   };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!fullName.trim()) throw new Error('Họ tên không được để trống.');
+      const payloadDegree = {
+        degree: degree.trim() || null,
+        degreeNumber: degreeNumber.trim() || null,
+        degreeIssuedBy: degreeIssuedBy.trim() || null,
+        degreeIssuedDate: degreeIssuedDate || null,
+        degreeImageUrl: degreeImageUrl || null,
+      };
       if (selectedId) {
         await apiPut(`/api/users/${selectedId}`, {
           fullName: fullName.trim(),
-          role,
           phoneNumber: phoneNumber.trim() || null,
           email: email.trim() || null,
           address: address.trim() || null,
+          ...payloadDegree,
         });
       } else {
         if (!userCode.trim() || !username.trim() || password.length < 6) {
@@ -98,10 +169,10 @@ export function UserManagementPage() {
           username: username.trim(),
           password,
           fullName: fullName.trim(),
-          role,
           phoneNumber: phoneNumber.trim() || null,
           email: email.trim() || null,
           address: address.trim() || null,
+          ...payloadDegree,
         });
       }
     },
@@ -159,6 +230,45 @@ export function UserManagementPage() {
       ),
     },
     {
+      key: 'degree',
+      header: 'Bằng cấp / Chứng chỉ',
+      render: (u) => {
+        if (!u.degree && !u.degreeNumber && !u.degreeIssuedBy && !u.degreeImageUrl) {
+          return <span className="text-xs text-outline">—</span>;
+        }
+        return (
+          <div className="flex items-center gap-2">
+            {u.degreeImageUrl && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPreviewImage({
+                    url: u.degreeImageUrl!,
+                    title: `${u.fullName}${u.degree ? ` — ${u.degree}` : ''}`,
+                  });
+                }}
+                title="Xem ảnh bằng cấp / chứng chỉ"
+                className="w-8 h-8 rounded border border-border-hairline overflow-hidden shrink-0 hover:border-primary cursor-pointer bg-surface-low"
+              >
+                <img src={u.degreeImageUrl} alt={u.degree || 'Bằng cấp'} className="w-full h-full object-cover" />
+              </button>
+            )}
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-on-surface truncate">{u.degree || 'Đã có thông tin chứng chỉ'}</div>
+              {(u.degreeNumber || u.degreeIssuedBy || u.degreeIssuedDate) && (
+                <div className="text-[11px] text-outline truncate">
+                  {[u.degreeNumber ? `Số: ${u.degreeNumber}` : null, u.degreeIssuedBy, u.degreeIssuedDate ? formatDegreeDate(u.degreeIssuedDate) : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
       key: 'status',
       header: 'Trạng thái',
       render: (u) => <StatusBadge label={u.isActive ? 'Hoạt động' : 'Đã khóa'} tone={u.isActive ? 'safe' : 'danger'} />,
@@ -197,8 +307,20 @@ export function UserManagementPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Tài khoản</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Tài khoản</h2>
+          <p className="text-xs text-on-surface-variant mt-0.5">
+            Quản lý thông tin nhân viên, bằng cấp chuyên môn, khóa/mở và đặt lại mật khẩu.
+          </p>
+        </div>
+        <Link
+          to="/permissions"
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary text-xs font-semibold text-primary transition-colors"
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>Đi tới Phân quyền</span>
+        </Link>
       </div>
 
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap gap-3">
@@ -212,23 +334,13 @@ export function UserManagementPage() {
             className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs"
           />
         </div>
-        <select
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="h-9 px-3 bg-surface-lowest border border-input-border rounded-md text-xs"
-        >
-          <option value="">Tất cả vai trò</option>
-          <option value="Admin">Admin</option>
-          <option value="WarehouseManager">WarehouseManager</option>
-          <option value="Pharmacist">Pharmacist</option>
-        </select>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-8">
           <DataTable
             columns={columns}
-            data={users}
+            data={users.filter((u) => u.role !== 'Admin')}
             rowKey={(u) => u.id}
             loading={isLoading}
             onRowClick={selectUser}
@@ -269,13 +381,13 @@ export function UserManagementPage() {
             <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold mb-1">Vai trò RBAC *</label>
-            <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs bg-surface-lowest">
-              <option value="Admin">Quản trị viên (Admin)</option>
-              <option value="WarehouseManager">Thủ kho (WarehouseManager)</option>
-              <option value="Pharmacist">Dược sĩ bán hàng (Pharmacist)</option>
-            </select>
+          <div className="rounded-lg border border-border-hairline bg-surface-low/60 px-3 py-2 text-[11px] text-on-surface-variant flex items-start gap-2">
+            <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+            <span>
+              {selectedId
+                ? 'Thay đổi vai trò RBAC của tài khoản được thực hiện tại mục Phân quyền.'
+                : 'Tài khoản mới được gán mặc định vai trò Dược sĩ bán hàng (Pharmacist). Để đổi vai trò, vui lòng vào mục Phân quyền.'}
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -286,6 +398,124 @@ export function UserManagementPage() {
             <div>
               <label className="block text-[11px] font-semibold mb-1">Email</label>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 rounded border border-input-border text-xs" />
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border-hairline bg-surface-low/40 p-3 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+              <Award className="w-3.5 h-3.5 text-primary" />
+              <span>Bằng cấp / Chứng chỉ chuyên môn</span>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Tên bằng cấp / Chứng chỉ</label>
+              <input
+                type="text"
+                list="degree-suggestions"
+                value={degree}
+                onChange={(e) => setDegree(e.target.value)}
+                placeholder="VD: Dược sĩ Đại học, Chứng chỉ hành nghề Dược..."
+                className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+              />
+              <datalist id="degree-suggestions">
+                <option value="Dược sĩ Đại học" />
+                <option value="Dược sĩ Cao đẳng" />
+                <option value="Dược sĩ Trung cấp" />
+                <option value="Thạc sĩ Dược" />
+                <option value="Chứng chỉ hành nghề Dược" />
+                <option value="Cử nhân Kinh tế / Kế toán" />
+              </datalist>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Số hiệu / Số chứng chỉ</label>
+                <input
+                  type="text"
+                  value={degreeNumber}
+                  onChange={(e) => setDegreeNumber(e.target.value)}
+                  placeholder="VD: CCHN-012345"
+                  className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Ngày cấp</label>
+                <input
+                  type="date"
+                  value={degreeIssuedDate}
+                  onChange={(e) => setDegreeIssuedDate(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Nơi cấp</label>
+              <input
+                type="text"
+                value={degreeIssuedBy}
+                onChange={(e) => setDegreeIssuedBy(e.target.value)}
+                placeholder="VD: Sở Y tế Hà Nội / ĐH Dược Hà Nội"
+                className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Ảnh bằng cấp / Chứng chỉ</label>
+              <input
+                ref={degreeFileInputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                onChange={handleDegreeFileChange}
+                className="hidden"
+              />
+              {degreeImageUrl ? (
+                <div className="flex items-center gap-3 p-2 rounded-md border border-border-hairline bg-surface-lowest">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewImage({ url: degreeImageUrl, title: degree || 'Ảnh bằng cấp / chứng chỉ' })}
+                    className="w-14 h-14 rounded border border-border-hairline overflow-hidden shrink-0 hover:border-primary cursor-pointer bg-surface-low"
+                    title="Nhấn để phóng to"
+                  >
+                    <img src={degreeImageUrl} alt="Ảnh bằng cấp" className="w-full h-full object-cover" />
+                  </button>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="text-[11px] text-on-surface-variant truncate">Đã đính kèm ảnh chứng chỉ</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={uploadDegreeImageMutation.isPending}
+                        onClick={() => degreeFileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 h-7 px-2 rounded border border-input-border bg-surface-low hover:border-primary text-[11px] font-semibold cursor-pointer"
+                      >
+                        <Upload className="w-3 h-3 text-primary" />
+                        <span>{uploadDegreeImageMutation.isPending ? 'Đang tải...' : 'Đổi ảnh'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDegreeImageUrl(null)}
+                        className="inline-flex items-center gap-1 h-7 px-2 rounded text-[11px] font-medium text-error hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Xóa</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={uploadDegreeImageMutation.isPending}
+                  onClick={() => degreeFileInputRef.current?.click()}
+                  className="w-full h-16 rounded-md border border-dashed border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 flex flex-col items-center justify-center gap-1 text-xs text-on-surface-variant cursor-pointer transition-colors"
+                >
+                  <div className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span>{uploadDegreeImageMutation.isPending ? 'Đang tải ảnh lên...' : 'Tải ảnh bằng cấp / chứng chỉ lên'}</span>
+                  </div>
+                  <span className="text-[10px] text-outline">PNG, JPG, JPEG hoặc WEBP (tối đa 5 MB)</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -321,6 +551,30 @@ export function UserManagementPage() {
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(previewImage)}
+        onClose={() => setPreviewImage(null)}
+        title={previewImage?.title || 'Ảnh bằng cấp / chứng chỉ'}
+        maxWidthClass="max-w-2xl"
+      >
+        {previewImage && (
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-full max-h-[70vh] overflow-auto rounded-lg border border-border-hairline bg-surface-low flex items-center justify-center p-2">
+              <img src={previewImage.url} alt={previewImage.title} className="max-w-full max-h-[65vh] object-contain rounded" />
+            </div>
+            <div className="w-full flex justify-end">
+              <button
+                type="button"
+                onClick={() => setPreviewImage(null)}
+                className="h-8 px-4 rounded border border-input-border text-xs font-medium cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

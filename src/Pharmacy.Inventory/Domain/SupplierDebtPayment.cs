@@ -132,7 +132,7 @@ public sealed class SupplierDebtPayment : BaseDocument
     /// <summary>
     /// Hủy phiếu thanh toán công nợ (BR13): cấm hủy 2 lần; phiếu đã Completed chỉ Admin hủy trong vòng 24 giờ.
     /// </summary>
-    public void Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason)
+    public void Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours = null)
     {
         if (actorUserId <= 0)
         {
@@ -167,11 +167,12 @@ public sealed class SupplierDebtPayment : BaseDocument
                 throw new BusinessRuleException("Thời điểm hủy không được sớm hơn thời điểm lập phiếu.");
             }
 
+            int effectiveWindowHours = maxCancelWindowHours is > 0 ? maxCancelWindowHours.Value : MaxCancelWindowHours;
             double elapsedHours = (cancelTime - PaymentDate).TotalHours;
-            if (elapsedHours > MaxCancelWindowHours)
+            if (elapsedHours > effectiveWindowHours)
             {
                 throw new BusinessRuleException(
-                    $"Phiếu chi {PaymentCode} đã quá thời hạn hủy {MaxCancelWindowHours} giờ ({elapsedHours:0.##}h) (BR13).");
+                    $"Phiếu chi {PaymentCode} đã quá thời hạn hủy {effectiveWindowHours} giờ ({elapsedHours:0.##}h) (BR13).");
             }
         }
 

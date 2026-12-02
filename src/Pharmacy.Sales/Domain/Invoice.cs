@@ -17,6 +17,7 @@ public sealed class Invoice : BaseDocument
 
     public string InvoiceCode => DocumentCode;
     public int? CustomerId { get; private set; }
+    public int? ShiftId { get; private set; }
     public PaymentMethod PaymentMethod { get; private set; }
     public string DiscountStrategyCode { get; private set; }
     public decimal Subtotal { get; private set; }
@@ -47,12 +48,18 @@ public sealed class Invoice : BaseDocument
         string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null)
+        DateTime? updatedAt = null,
+        int? shiftId = null)
         : base(invoiceCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
         if (customerId.HasValue && customerId.Value <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng trên hóa đơn phải lớn hơn 0.");
+        }
+
+        if (shiftId.HasValue && shiftId.Value <= 0)
+        {
+            throw new ValidationDomainException("Mã ca làm việc trên hóa đơn phải lớn hơn 0.");
         }
 
         if (!Enum.IsDefined(typeof(PaymentMethod), paymentMethod))
@@ -94,6 +101,7 @@ public sealed class Invoice : BaseDocument
         }
 
         CustomerId = customerId;
+        ShiftId = shiftId;
         PaymentMethod = paymentMethod;
         DiscountStrategyCode = NormalizeStrategyCode(discountStrategyCode);
         Subtotal = subtotal;
@@ -251,7 +259,7 @@ public sealed class Invoice : BaseDocument
     /// - Cấm hủy hóa đơn đã Cancelled (ném InvalidStateTransitionException).
     /// - Hóa đơn Completed: chỉ Admin được phép hủy (ném UnauthorizedAccessDomainException) và chỉ trong vòng 24 giờ kể từ DocumentDate.
     /// </summary>
-    public void Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason)
+    public void Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours = null)
     {
         if (actorUserId <= 0)
         {
@@ -292,11 +300,12 @@ public sealed class Invoice : BaseDocument
                     $"Thời điểm hủy ({cancelTime:dd/MM/yyyy HH:mm}) không được nhỏ hơn thời điểm lập hóa đơn ({DocumentDate:dd/MM/yyyy HH:mm}).");
             }
 
+            int effectiveWindowHours = maxCancelWindowHours is > 0 ? maxCancelWindowHours.Value : MaxCancelWindowHours;
             TimeSpan elapsed = cancelTime - DocumentDate;
-            if (elapsed > TimeSpan.FromHours(MaxCancelWindowHours))
+            if (elapsed > TimeSpan.FromHours(effectiveWindowHours))
             {
                 throw new BusinessRuleException(
-                    $"Hóa đơn {InvoiceCode} đã quá thời hạn hủy {MaxCancelWindowHours} giờ kể từ thời điểm lập ({DocumentDate:dd/MM/yyyy HH:mm}) (BR09).");
+                    $"Hóa đơn {InvoiceCode} đã quá thời hạn hủy {effectiveWindowHours} giờ kể từ thời điểm lập ({DocumentDate:dd/MM/yyyy HH:mm}) (BR09).");
             }
         }
         else if (actorRole != UserRole.Admin && actorRole != UserRole.Pharmacist)

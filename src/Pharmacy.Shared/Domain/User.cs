@@ -21,6 +21,11 @@ public sealed class User : PersonBase
     [JsonIgnore]
     public string PasswordHash { get; private set; }
     public UserRole Role { get; private set; }
+    public string? Degree { get; private set; }
+    public string? DegreeNumber { get; private set; }
+    public string? DegreeIssuedBy { get; private set; }
+    public DateTime? DegreeIssuedDate { get; private set; }
+    public string? DegreeImageUrl { get; private set; }
 
     public User(
         string userCode,
@@ -34,12 +39,22 @@ public sealed class User : PersonBase
         bool isActive = true,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null)
+        DateTime? updatedAt = null,
+        string? degree = null,
+        string? degreeNumber = null,
+        string? degreeIssuedBy = null,
+        DateTime? degreeIssuedDate = null,
+        string? degreeImageUrl = null)
         : base(userCode, fullName, phoneNumber, email, address, isActive, id, createdAt, updatedAt)
     {
         Username = ValidateUsername(username);
         PasswordHash = ValidatePasswordHash(passwordHash);
         Role = ValidateRole(role);
+        Degree = NormalizeOptionalText(degree, 120, "Thông tin bằng cấp");
+        DegreeNumber = NormalizeOptionalText(degreeNumber, 60, "Số hiệu bằng cấp/chứng chỉ");
+        DegreeIssuedBy = NormalizeOptionalText(degreeIssuedBy, 150, "Nơi cấp bằng cấp/chứng chỉ");
+        DegreeIssuedDate = NormalizeDegreeIssuedDate(degreeIssuedDate);
+        DegreeImageUrl = NormalizeOptionalText(degreeImageUrl, 300, "Đường dẫn ảnh bằng cấp/chứng chỉ");
     }
 
     /// <summary>
@@ -55,7 +70,12 @@ public sealed class User : PersonBase
         string? phoneNumber = null,
         string? email = null,
         string? address = null,
-        DateTime? now = null)
+        DateTime? now = null,
+        string? degree = null,
+        string? degreeNumber = null,
+        string? degreeIssuedBy = null,
+        DateTime? degreeIssuedDate = null,
+        string? degreeImageUrl = null)
     {
         ArgumentNullException.ThrowIfNull(passwordHasher);
         ValidatePlainPassword(plainPassword);
@@ -72,7 +92,66 @@ public sealed class User : PersonBase
             address: address,
             isActive: true,
             id: 0,
-            createdAt: now ?? DateTime.Now);
+            createdAt: now ?? DateTime.Now,
+            degree: degree,
+            degreeNumber: degreeNumber,
+            degreeIssuedBy: degreeIssuedBy,
+            degreeIssuedDate: degreeIssuedDate,
+            degreeImageUrl: degreeImageUrl);
+    }
+
+    public void UpdateDegree(
+        string? degree,
+        string? degreeNumber = null,
+        string? degreeIssuedBy = null,
+        DateTime? degreeIssuedDate = null,
+        string? degreeImageUrl = null,
+        DateTime? now = null)
+    {
+        Degree = NormalizeOptionalText(degree, 120, "Thông tin bằng cấp");
+        DegreeNumber = NormalizeOptionalText(degreeNumber, 60, "Số hiệu bằng cấp/chứng chỉ");
+        DegreeIssuedBy = NormalizeOptionalText(degreeIssuedBy, 150, "Nơi cấp bằng cấp/chứng chỉ");
+        DegreeIssuedDate = NormalizeDegreeIssuedDate(degreeIssuedDate);
+        DegreeImageUrl = NormalizeOptionalText(degreeImageUrl, 300, "Đường dẫn ảnh bằng cấp/chứng chỉ");
+        MarkUpdated(now);
+    }
+
+    public void UpdateDegreeImage(string? degreeImageUrl, DateTime? now = null)
+    {
+        DegreeImageUrl = NormalizeOptionalText(degreeImageUrl, 300, "Đường dẫn ảnh bằng cấp/chứng chỉ");
+        MarkUpdated(now);
+    }
+
+    private static string? NormalizeOptionalText(string? value, int maxLength, string fieldLabel)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string trimmed = value.Trim();
+        if (trimmed.Length > maxLength)
+        {
+            throw new ValidationDomainException($"{fieldLabel} không được vượt quá {maxLength} ký tự.");
+        }
+
+        return trimmed;
+    }
+
+    private static DateTime? NormalizeDegreeIssuedDate(DateTime? date)
+    {
+        if (!date.HasValue)
+        {
+            return null;
+        }
+
+        DateTime normalized = date.Value.Date;
+        if (normalized > DateTime.Today)
+        {
+            throw new ValidationDomainException("Ngày cấp bằng cấp/chứng chỉ không được lớn hơn ngày hiện tại.");
+        }
+
+        return normalized;
     }
 
     /// <summary>

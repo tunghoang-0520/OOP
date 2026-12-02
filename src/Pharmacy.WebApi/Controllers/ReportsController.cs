@@ -5,6 +5,7 @@ using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
+using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Security;
@@ -40,7 +41,7 @@ public sealed class ReportsController : ControllerBase
         decimal ProjectedRecoveryRatePercent,
         IReadOnlyList<ClearanceBatchItemDto> Items);
 
-    private readonly PharmacyAppConfig _config;
+    private readonly ISystemConfigProvider _systemConfigProvider;
     private readonly ICurrentUserContext _userContext;
     private readonly InventoryReportService _inventoryReportService;
     private readonly ConsolidatedReportService _consolidatedReportService;
@@ -54,7 +55,7 @@ public sealed class ReportsController : ControllerBase
     private readonly ReturnExchangeService _returnService;
 
     public ReportsController(
-        PharmacyAppConfig config,
+        ISystemConfigProvider systemConfigProvider,
         ICurrentUserContext userContext,
         InventoryReportService inventoryReportService,
         ConsolidatedReportService consolidatedReportService,
@@ -67,7 +68,7 @@ public sealed class ReportsController : ControllerBase
         SalesService salesService,
         ReturnExchangeService returnService)
     {
-        _config = config;
+        _systemConfigProvider = systemConfigProvider;
         _userContext = userContext;
         _inventoryReportService = inventoryReportService;
         _consolidatedReportService = consolidatedReportService;
@@ -98,7 +99,7 @@ public sealed class ReportsController : ControllerBase
     {
         return Ok(_inventoryReportService.GetStockAndNearExpiryReport(
             referenceDate: referenceDate ?? DateTime.Today,
-            warningDays: warningDays ?? _config.NearExpiryWarningDays,
+            warningDays: warningDays ?? _systemConfigProvider.Current.NearExpiryWarningDays,
             drugId: drugId,
             drugGroupId: categoryId,
             status: status,
@@ -187,7 +188,7 @@ public sealed class ReportsController : ControllerBase
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         DateTime refDate = (referenceDate ?? DateTime.Today).Date;
-        int warnDays = warningDays ?? _config.NearExpiryWarningDays;
+        int warnDays = warningDays ?? _systemConfigProvider.Current.NearExpiryWarningDays;
 
         return Ok(BuildClearanceReport(refDate, warnDays));
     }
@@ -213,7 +214,7 @@ public sealed class ReportsController : ControllerBase
         DateTime to = (toDate ?? DateTime.Today).Date;
         DateTime from = (fromDate ?? to.AddMonths(-3)).Date;
         DateTime refDate = (referenceDate ?? DateTime.Today).Date;
-        int warnDays = warningDays ?? _config.NearExpiryWarningDays;
+        int warnDays = warningDays ?? _systemConfigProvider.Current.NearExpiryWarningDays;
         string generatedBy = _userContext.FullName ?? _userContext.Username ?? "System";
 
         ReportExportRequest exportRequest;

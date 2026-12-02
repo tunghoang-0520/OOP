@@ -119,6 +119,15 @@ export async function apiPatch<T>(url: string, body?: unknown): Promise<T> {
   return handleResponse<T>(res);
 }
 
+export async function apiDelete<T>(url: string): Promise<T> {
+  const res = await fetch(url, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  return handleResponse<T>(res);
+}
+
 export async function apiDownload(url: string, fallbackFilename: string): Promise<void> {
   const res = await fetch(url, {
     method: 'GET',

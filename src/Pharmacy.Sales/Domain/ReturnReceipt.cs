@@ -27,6 +27,7 @@ public sealed class ReturnReceipt : BaseDocument
     public string ReturnDocumentCode => DocumentCode;
     public int OriginalInvoiceId { get; private set; }
     public int? CustomerId { get; private set; }
+    public int? ShiftId { get; private set; }
     public ReturnExchangeType TransactionType { get; private set; }
     public string Reason { get; private set; }
     public decimal TotalRefundAmount { get; private set; }
@@ -47,7 +48,8 @@ public sealed class ReturnReceipt : BaseDocument
         string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null)
+        DateTime? updatedAt = null,
+        int? shiftId = null)
         : base(returnDocumentCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
         if (originalInvoiceId <= 0)
@@ -58,6 +60,11 @@ public sealed class ReturnReceipt : BaseDocument
         if (customerId.HasValue && customerId.Value <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng trên phiếu đổi trả không hợp lệ.");
+        }
+
+        if (shiftId.HasValue && shiftId.Value <= 0)
+        {
+            throw new ValidationDomainException("Mã ca làm việc trên phiếu đổi trả phải lớn hơn 0.");
         }
 
         if (!Enum.IsDefined(transactionType))
@@ -77,6 +84,7 @@ public sealed class ReturnReceipt : BaseDocument
 
         OriginalInvoiceId = originalInvoiceId;
         CustomerId = customerId;
+        ShiftId = shiftId;
         TransactionType = transactionType;
         Reason = reason.Trim();
         TotalRefundAmount = totalRefundAmount;
@@ -132,7 +140,7 @@ public sealed class ReturnReceipt : BaseDocument
     /// <summary>
     /// BR15: Kiểm tra thời hạn đổi trả hợp lệ trong vòng &lt;= 7 ngày kể từ ngày lập hóa đơn gốc.
     /// </summary>
-    public void EnsureWithinReturnWindow(DateTime originalInvoiceDate)
+    public void EnsureWithinReturnWindow(DateTime originalInvoiceDate, int? maxReturnWindowDays = null)
     {
         if (DocumentDate.Date < originalInvoiceDate.Date)
         {
@@ -140,11 +148,12 @@ public sealed class ReturnReceipt : BaseDocument
                 $"Ngày lập phiếu đổi trả ({DocumentDate:dd/MM/yyyy}) không được trước ngày lập hóa đơn gốc ({originalInvoiceDate:dd/MM/yyyy}) (BR15).");
         }
 
+        int effectiveWindowDays = maxReturnWindowDays is > 0 ? maxReturnWindowDays.Value : MaxReturnWindowDays;
         int elapsedDays = (DocumentDate.Date - originalInvoiceDate.Date).Days;
-        if (elapsedDays > MaxReturnWindowDays)
+        if (elapsedDays > effectiveWindowDays)
         {
             throw new BusinessRuleException(
-                $"Hóa đơn gốc lập ngày {originalInvoiceDate:dd/MM/yyyy} đã quá hạn đổi trả {MaxReturnWindowDays} ngày (đã qua {elapsedDays} ngày) (BR15).");
+                $"Hóa đơn gốc lập ngày {originalInvoiceDate:dd/MM/yyyy} đã quá hạn đổi trả {effectiveWindowDays} ngày (đã qua {elapsedDays} ngày) (BR15).");
         }
     }
 
@@ -165,7 +174,7 @@ public sealed class ReturnReceipt : BaseDocument
     /// <summary>
     /// BR15: Chỉ Admin được hủy phiếu đổi trả đã Completed trong vòng 24 giờ kể từ lúc lập.
     /// </summary>
-    public void Cancel(UserRole actorRole, DateTime cancelTime, string reason)
+    public void Cancel(UserRole actorRole, DateTime cancelTime, string reason, int? maxCancelWindowHours = null)
     {
         if (actorRole != UserRole.Admin)
         {
@@ -196,10 +205,11 @@ public sealed class ReturnReceipt : BaseDocument
                 throw new ValidationDomainException("Thời điểm hủy không được sớm hơn thời điểm lập phiếu đổi trả.");
             }
 
-            if (elapsedHours > MaxCancelWindowHours)
+            int effectiveWindowHours = maxCancelWindowHours is > 0 ? maxCancelWindowHours.Value : MaxCancelWindowHours;
+            if (elapsedHours > effectiveWindowHours)
             {
                 throw new BusinessRuleException(
-                    $"Không thể hủy phiếu đổi trả {ReturnDocumentCode} do đã vượt quá giới hạn {MaxCancelWindowHours} giờ (BR15).");
+                    $"Không thể hủy phiếu đổi trả {ReturnDocumentCode} do đã vượt quá giới hạn {effectiveWindowHours} giờ (BR15).");
             }
         }
 

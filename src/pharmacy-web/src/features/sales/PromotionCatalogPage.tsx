@@ -164,8 +164,7 @@ export function PromotionCatalogPage() {
     <div className="space-y-4">
       <div>
         <h2 className="font-headline text-xl font-bold text-on-surface">Danh mục Chương trình Khuyến mãi (BR14)</h2>
-        <p className="text-xs text-outline">Cấu hình chiết khấu % / VNĐ tích hợp trực tiếp vào CatalogPromotionDiscountStrategy trên POS (BFD 2.4)</p>
-      </div>
+              </div>
 
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex items-center gap-3">
         <div className="relative flex-1 max-w-md">

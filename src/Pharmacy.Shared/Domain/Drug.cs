@@ -15,6 +15,7 @@ public sealed class Drug : BaseEntity
     public string Unit { get; private set; }
     public decimal ListPrice { get; private set; }
     public int MinimumStockLevel { get; private set; }
+    public int? MaximumStockLevel { get; private set; }
     public string StorageCondition { get; private set; }
     public bool IsReturnable { get; private set; }
     public bool IsActive { get; private set; }
@@ -33,7 +34,8 @@ public sealed class Drug : BaseEntity
         DateTime? updatedAt = null,
         string? storageCondition = null,
         bool isReturnable = true,
-        string? barcode = null)
+        string? barcode = null,
+        int? maximumStockLevel = null)
         : base(id, createdAt, updatedAt)
     {
         DrugCode = RequireText(drugCode, "Mã thuốc");
@@ -44,6 +46,7 @@ public sealed class Drug : BaseEntity
         Unit = RequireText(unit, "Đơn vị tính");
         ListPrice = ValidatePrice(listPrice);
         MinimumStockLevel = ValidateThreshold(minimumStockLevel);
+        MaximumStockLevel = ValidateMaxThreshold(maximumStockLevel, MinimumStockLevel);
         StorageCondition = string.IsNullOrWhiteSpace(storageCondition) ? "Thường" : storageCondition.Trim();
         IsReturnable = isReturnable;
         IsActive = isActive;
@@ -87,7 +90,32 @@ public sealed class Drug : BaseEntity
     public void UpdateMinimumStockThreshold(int newThreshold, DateTime? now = null)
     {
         MinimumStockLevel = ValidateThreshold(newThreshold);
+        if (MaximumStockLevel.HasValue && MaximumStockLevel.Value <= MinimumStockLevel)
+        {
+            throw new ValidationDomainException("Định mức tồn kho tối đa phải lớn hơn định mức tối thiểu.");
+        }
         MarkUpdated(now);
+    }
+
+    public void UpdateMaximumStockThreshold(int? newMaxThreshold, DateTime? now = null)
+    {
+        MaximumStockLevel = ValidateMaxThreshold(newMaxThreshold, MinimumStockLevel);
+        MarkUpdated(now);
+    }
+
+    private static int? ValidateMaxThreshold(int? maxThreshold, int minThreshold)
+    {
+        if (!maxThreshold.HasValue)
+        {
+            return null;
+        }
+
+        if (maxThreshold.Value <= 0 || maxThreshold.Value <= minThreshold)
+        {
+            throw new ValidationDomainException("Định mức tồn kho tối đa phải lớn hơn 0 và lớn hơn định mức tối thiểu.");
+        }
+
+        return maxThreshold.Value;
     }
 
     public bool IsBelowMinimumStock(int currentAvailableStock)

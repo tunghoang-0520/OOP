@@ -14,7 +14,8 @@ public sealed record BatchManagementItem(
     int SoldOrUsedQuantity,
     bool IsNearExpiry,
     bool IsExpired,
-    decimal StockValue);
+    decimal StockValue,
+    bool IsLockedForSale = false);
 
 public sealed record BatchManagementResult(
     DateTime ReferenceDate,
@@ -26,7 +27,8 @@ public sealed record BatchManagementResult(
     int DisposedOrDepletedCount,
     int TotalUnitsInStock,
     decimal TotalStockCostValue,
-    IReadOnlyList<BatchManagementItem> Items);
+    IReadOnlyList<BatchManagementItem> Items,
+    int LockDays = 0);
 
 /// <summary>
 /// Dịch vụ Quản lý Lô thuốc chuyên biệt (Mục 3.2 BFD.pdf):
@@ -68,13 +70,19 @@ public sealed class InventoryBatchService
         int? drugGroupId = null,
         BatchStatus? status = null,
         bool onlyInStock = false,
-        bool onlyNearExpiryOrExpired = false)
+        bool onlyNearExpiryOrExpired = false,
+        int lockDays = 0)
     {
         RoleGuard.RequireAuthenticated(_userContext);
 
         if (warningDays <= 0)
         {
             throw new ValidationDomainException("Ngưỡng ngày cảnh báo cận date phải lớn hơn 0.");
+        }
+
+        if (lockDays < 0)
+        {
+            throw new ValidationDomainException("Ngưỡng khóa xuất bán cận hạn không được âm.");
         }
 
         IReadOnlyList<BatchManagementRow> rawRows = _batchRepo.GetBatchManagementRows(
@@ -101,6 +109,11 @@ public sealed class InventoryBatchService
                 && row.QuantityOnHand > 0
                 && !isExpired
                 && daysRemaining <= warningDays;
+            bool isLockedForSale = row.Status == BatchStatus.Active
+                && row.QuantityOnHand > 0
+                && !isExpired
+                && lockDays > 0
+                && daysRemaining <= lockDays;
 
             if (onlyNearExpiryOrExpired
                 && (row.Status == BatchStatus.Depleted || row.QuantityOnHand <= 0 || (!isNearExpiry && !isExpired)))
@@ -110,7 +123,7 @@ public sealed class InventoryBatchService
 
             int usedQty = Math.Max(0, row.InitialQuantity - row.QuantityOnHand);
             decimal stockValue = row.QuantityOnHand * row.HistoricalCostPrice;
-            items.Add(new BatchManagementItem(row, daysRemaining, usedQty, isNearExpiry, isExpired, stockValue));
+            items.Add(new BatchManagementItem(row, daysRemaining, usedQty, isNearExpiry, isExpired, stockValue, isLockedForSale));
 
             if (row.Status == BatchStatus.Active)
             {
@@ -148,7 +161,8 @@ public sealed class InventoryBatchService
             DisposedOrDepletedCount: disposedOrDepleted,
             TotalUnitsInStock: totalUnits,
             TotalStockCostValue: totalValue,
-            Items: items.AsReadOnly());
+            Items: items.AsReadOnly(),
+            LockDays: lockDays);
     }
 
     /// <summary>

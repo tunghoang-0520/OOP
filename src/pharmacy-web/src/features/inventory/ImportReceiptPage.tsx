@@ -289,7 +289,6 @@ export function ImportReceiptPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Nhập kho [Master-Detail #1]</h2>
-          <p className="text-xs text-outline">Lập phiếu nhập nháp, kiểm tra hạn dùng BR01 (&gt; 30 ngày) và duyệt sinh lô FEFO ACID (BFD 3.1)</p>
         </div>
         <button
           type="button"

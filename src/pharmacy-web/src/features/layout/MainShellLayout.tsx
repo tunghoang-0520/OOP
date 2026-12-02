@@ -1,41 +1,40 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Archive,
   BarChart3,
   Bell,
   Boxes,
+  Camera,
   ChevronDown,
-  ChevronRight,
   CreditCard,
+  DatabaseBackup,
   FileText,
-  KeyRound,
-  LayoutDashboard,
-  LogOut,
   PackageCheck,
-  PanelLeftClose,
-  PanelLeftOpen,
   Pill,
-  QrCode,
   RotateCcw,
-  Search,
   Settings,
   ShieldCheck,
+  ShoppingCart,
+  SlidersHorizontal,
   Tag,
   Trash2,
   Truck,
   TrendingUp,
-  UserCog,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { useAlertStream } from '../../context/AlertStreamContext';
+import { apiPostForm, ApiError } from '../../lib/apiClient';
 import { translateRole, type UserRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { AccountSettingsModal, type AccountSettingsTab } from '../auth/AccountSettingsModal';
+import { usePharmacyProfile, type PharmacyProfileDto } from '../system/usePharmacyProfile';
 
 type GroupCode = 'SAL' | 'INV' | 'CAT' | 'RPT' | 'SYS';
 
@@ -57,8 +56,10 @@ interface SectionSpec {
 
 const NAV_ITEMS: NavSpec[] = [
   // 4. Quản lý bán thuốc (BFD)
-  { to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { to: '/returns', label: 'Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
   { to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
@@ -79,110 +80,73 @@ const NAV_ITEMS: NavSpec[] = [
   { to: '/reports/forecast', label: 'Dự báo nhập hàng, xả kho', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 1. Quản trị hệ thống (BFD)
-  { to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Settings className="w-4 h-4" />, roles: ['Admin'] },
-  { to: '/vietqr-settings', label: 'Cài đặt VietQR', group: 'SYS', icon: <QrCode className="w-4 h-4" />, roles: ['Admin'] },
+  { to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
+  { to: '/permissions', label: 'Phân quyền', group: 'SYS', icon: <ShieldCheck className="w-4 h-4" />, roles: ['Admin'] },
+  { to: '/system-settings', label: 'Quản lý Cấu hình', group: 'SYS', icon: <SlidersHorizontal className="w-4 h-4" />, roles: ['Admin'] },
+  { to: '/backup-restore', label: 'Sao lưu và Phục hồi', group: 'SYS', icon: <DatabaseBackup className="w-4 h-4" />, roles: ['Admin'] },
 ];
 
 const SECTIONS: SectionSpec[] = [
-  { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <FileText className="w-4 h-4" /> },
+  { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
   { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo & Thống kê', subtitle: 'Doanh thu, tồn kho, công nợ, dự báo', icon: <BarChart3 className="w-4 h-4" /> },
-  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, phân quyền RBAC', icon: <Settings className="w-4 h-4" /> },
+  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, phân quyền, cấu hình & VietQR', icon: <Settings className="w-4 h-4" /> },
 ];
 
-const SIDEBAR_STORAGE_KEY = 'pharmcare_sidebar_collapsed';
-
 export function MainShellLayout() {
-  const { user, avatarUrl, logout, hasRole } = useAuth();
+  const { user, avatarUrl, logout } = useAuth();
   const { alerts } = useAlertStream();
+  const { profile: pharmacyProfile } = usePharmacyProfile();
   const navigate = useNavigate();
   const location = useLocation();
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
 
-  const [searchKeyword, setSearchKeyword] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [accountModalTab, setAccountModalTab] = useState<AccountSettingsTab | null>(null);
   const [openGroup, setOpenGroup] = useState<GroupCode | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
+
+  const qc = useQueryClient();
+  const isAdmin = user?.role === 'Admin';
+
+  const logoUploadMutation = useMutation({
+    mutationFn: (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return apiPostForm<PharmacyProfileDto>('/api/system-settings/pharmacy-logo', formData);
+    },
+    onSuccess: () => {
+      toast.success('Đã cập nhật logo nhà thuốc.');
+      qc.invalidateQueries({ queryKey: ['pharmacy-profile'] });
+      qc.invalidateQueries({ queryKey: ['system-settings'] });
+    },
+    onError: (e) => {
+      toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể tải lên logo nhà thuốc.');
+    },
   });
 
-  const canPos = hasRole('Admin', 'Pharmacist');
-  const canImport = hasRole('Admin', 'WarehouseManager');
+  useEffect(() => {
+    setOpenGroup(null);
+  }, [location.pathname]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarCollapsed));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [sidebarCollapsed]);
-
-  // Tự động đồng bộ mở nhóm tương ứng khi điều hướng tới trang con (F2/F3/F4/KPI)
-  useEffect(() => {
-    if (location.pathname === '/') {
-      return;
-    }
-    const matched = NAV_ITEMS.find((item) => location.pathname.startsWith(item.to));
-    if (matched) {
-      const itemsInGroup = NAV_ITEMS.filter((i) => i.group === matched.group && user && i.roles.includes(user.role));
-      if (itemsInGroup.length > 1) {
-        setOpenGroup(matched.group);
-      } else {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setOpenGroup(null);
       }
-    }
-  }, [location.pathname, user]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F2' && canPos) {
-        e.preventDefault();
-        navigate('/pos');
-      } else if (e.key === 'F3') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      } else if (e.key === 'F4' && canImport) {
-        e.preventDefault();
-        navigate('/imports');
-      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canPos, canImport, navigate]);
-
-  useEffect(() => {
-    if (!accountMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
-        setAccountMenuOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
+    const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setAccountMenuOpen(false);
+        setOpenGroup(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEscape);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('keydown', handleEscape);
     };
-  }, [accountMenuOpen]);
-
-  const handleGlobalSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = searchKeyword.trim();
-    navigate(q ? `/batches?q=${encodeURIComponent(q)}` : '/batches');
-  };
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -198,253 +162,175 @@ export function MainShellLayout() {
 
   const criticalCount = alerts.filter((a) => a.severity === 'Critical').length;
 
-  const handleGroupClick = (sec: SectionSpec, items: NavSpec[]) => {
-    if (items.length === 1) {
+  const handleGroupClick = (items: NavSpec[]) => {
+    if (items.length > 0) {
       navigate(items[0].to);
-      return;
+      setOpenGroup(null);
     }
-    if (sidebarCollapsed) {
-      setSidebarCollapsed(false);
-      setOpenGroup(sec.code);
-      return;
-    }
-    setOpenGroup((prev) => (prev === sec.code ? null : sec.code));
   };
 
-  const renderSection = (sec: SectionSpec) => {
+  const renderTopSection = (sec: SectionSpec) => {
     const items = NAV_ITEMS.filter((i) => i.group === sec.code && user && i.roles.includes(user.role));
     if (items.length === 0) return null;
 
     const hasActiveChild = items.some((i) => location.pathname.startsWith(i.to));
-    const isExpanded = !sidebarCollapsed && items.length > 1 && openGroup === sec.code;
+    const isOpen = items.length > 1 && openGroup === sec.code;
     const isSingleItem = items.length === 1;
 
-    if (sidebarCollapsed) {
-      return (
+    return (
+      <div
+        key={sec.code}
+        className="relative"
+        onMouseEnter={() => {
+          if (items.length > 1) setOpenGroup(sec.code);
+        }}
+        onMouseLeave={() => setOpenGroup(null)}
+      >
         <button
-          key={sec.code}
           type="button"
-          title={sec.title}
-          onClick={() => handleGroupClick(sec, items)}
+          onClick={() => handleGroupClick(items)}
           className={cn(
-            'w-full flex items-center justify-center h-10 rounded-lg transition-all cursor-pointer',
+            'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
             hasActiveChild
               ? 'bg-primary-container text-white shadow-xs'
-              : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface'
-          )}
-        >
-          {sec.icon}
-        </button>
-      );
-    }
-
-    return (
-      <div key={sec.code} className="space-y-1">
-        <button
-          type="button"
-          onClick={() => handleGroupClick(sec, items)}
-          className={cn(
-            'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-all cursor-pointer',
-            hasActiveChild && (isSingleItem || !isExpanded)
-              ? 'bg-primary-container text-white shadow-xs'
-              : hasActiveChild
+              : isOpen
                 ? 'bg-primary/10 text-primary'
                 : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface'
           )}
         >
           <span className="shrink-0">{sec.icon}</span>
-          <div className="flex flex-col min-w-0 flex-1">
-            <span className="text-[13px] font-semibold leading-tight truncate">{sec.title}</span>
-          </div>
+          <span>{sec.title}</span>
           {!isSingleItem && (
-            <ChevronRight
+            <ChevronDown
               className={cn(
-                'w-4 h-4 shrink-0 transition-transform duration-150',
-                isExpanded && 'rotate-90'
+                'w-3.5 h-3.5 shrink-0 transition-transform duration-150',
+                isOpen && 'rotate-180'
               )}
             />
           )}
         </button>
 
-        {isExpanded && (
-          <div className="ml-4 pl-2.5 border-l border-border-hairline space-y-0.5 py-0.5">
-            {items.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs transition-all',
-                    isActive
-                      ? 'bg-primary-container text-white font-semibold shadow-xs'
-                      : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface font-medium'
-                  )
-                }
-              >
-                <span className="shrink-0">{item.icon}</span>
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            ))}
+        {isOpen && (
+          <div className="absolute left-0 top-full pt-1.5 z-50">
+            <div className="w-60 bg-surface-lowest border border-border-hairline rounded-xl shadow-clinical-lg p-1.5 space-y-0.5">
+              {items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setOpenGroup(null)}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all',
+                      isActive
+                        ? 'bg-primary-container text-white font-semibold shadow-xs'
+                        : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface font-medium'
+                    )
+                  }
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
           </div>
         )}
       </div>
     );
   };
 
-  const coreSections = SECTIONS.filter((s) => s.cluster === 'CORE');
-  const monitorSections = SECTIONS.filter((s) => s.cluster === 'MONITOR');
-
   return (
-    <div className="min-h-screen bg-surface flex">
-      {/* Sidebar trái thu gọn 2 cấp (Accordion + Mini Icon Rail) */}
-      <aside
-        className={cn(
-          'fixed left-0 top-0 bottom-0 bg-surface-lowest border-r border-surface-container z-40 flex flex-col transition-all duration-200',
-          sidebarCollapsed ? 'w-[68px]' : 'w-72'
-        )}
-      >
-        {/* Brand */}
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          title="PharmCare Pro — Tổng quan"
-          className={cn(
-            'h-16 flex items-center text-left hover:bg-surface-low/40 transition-colors cursor-pointer shrink-0',
-            sidebarCollapsed ? 'justify-center px-2' : 'px-5 gap-3'
-          )}
-        >
-          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm shrink-0">
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-              <path d="M12 4v16M4 12h16" strokeLinecap="round" />
-            </svg>
-          </div>
-          {!sidebarCollapsed && (
-            <div className="flex flex-col min-w-0">
-              <span className="font-headline text-base font-bold text-primary leading-tight truncate">PharmCare Pro</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant truncate">
-                Hệ thống Nhà thuốc GPP
-              </span>
-            </div>
-          )}
-        </button>
-
-        {/* Quick Actions F2 / F4 */}
-        {(canPos || canImport) && (
-          <div
-            className={cn(
-              'shrink-0',
-              sidebarCollapsed ? 'px-2.5 pb-2 flex flex-col gap-1.5' : 'px-3.5 pb-2 grid grid-cols-2 gap-2'
-            )}
-          >
-            {canPos && (
+    <div className="min-h-screen bg-surface flex flex-col">
+      {/* Top Floating Header */}
+      <header className="sticky top-0 h-16 glass-topbar border-b border-border-hairline/80 z-30 px-4 lg:px-5 flex items-center justify-between gap-3 shadow-[0_1px_8px_-2px_rgba(11,28,48,0.04)]">
+        {/* Brand + Horizontal Function Tabs */}
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="flex items-center gap-2.5 shrink-0">
+            {isAdmin ? (
+              <label
+                title="Bấm vào logo để đổi ảnh nhà thuốc (PNG/JPG/WEBP ≤ 2MB)"
+                className="relative group/logo cursor-pointer shrink-0"
+              >
+                {pharmacyProfile.pharmacyLogoUrl ? (
+                  <img
+                    src={pharmacyProfile.pharmacyLogoUrl}
+                    alt={pharmacyProfile.pharmacyName}
+                    className="w-9 h-9 rounded-xl object-contain bg-white border border-border-hairline p-0.5 shadow-sm"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm">
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                      <path d="M12 4v16M4 12h16" strokeLinecap="round" />
+                    </svg>
+                  </div>
+                )}
+                <span className="absolute inset-0 rounded-xl bg-black/45 text-white flex items-center justify-center opacity-0 group-hover/logo:opacity-100 transition-opacity">
+                  <Camera className="w-4 h-4" />
+                </span>
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  disabled={logoUploadMutation.isPending}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      if (file.size > 2 * 1024 * 1024) {
+                        toast.error('Kích thước logo không được vượt quá 2 MB.');
+                      } else {
+                        logoUploadMutation.mutate(file);
+                      }
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            ) : (
               <button
                 type="button"
-                title="Bán nhanh (F2)"
-                onClick={() => navigate('/pos')}
-                className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg btn-primary-gradient text-white text-xs font-semibold cursor-pointer"
+                onClick={() => navigate('/')}
+                title={`${pharmacyProfile.pharmacyName} — Tổng quan`}
+                className="cursor-pointer shrink-0"
               >
-                <FileText className="w-3.5 h-3.5 shrink-0" />
-                {!sidebarCollapsed && <span>Bán (F2)</span>}
+                {pharmacyProfile.pharmacyLogoUrl ? (
+                  <img
+                    src={pharmacyProfile.pharmacyLogoUrl}
+                    alt={pharmacyProfile.pharmacyName}
+                    className="w-9 h-9 rounded-xl object-contain bg-white border border-border-hairline p-0.5 shadow-sm"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm">
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                      <path d="M12 4v16M4 12h16" strokeLinecap="round" />
+                    </svg>
+                  </div>
+                )}
               </button>
             )}
-            {canImport && (
-              <button
-                type="button"
-                title="Nhập kho (F4)"
-                onClick={() => navigate('/imports')}
-                className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-secondary-container text-on-secondary-container text-xs font-semibold hover:bg-secondary hover:text-white transition-colors cursor-pointer"
-              >
-                <Archive className="w-3.5 h-3.5 shrink-0" />
-                {!sidebarCollapsed && <span>Nhập (F4)</span>}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Navigation 5 nhóm Accordion chuẩn Stitch */}
-        <nav className={cn('flex-1 overflow-y-auto sidebar-scroll space-y-1', sidebarCollapsed ? 'px-2.5 py-2' : 'px-3 py-2')}>
-          <NavLink
-            to="/"
-            end
-            title="Tổng quan Hệ thống"
-            className={({ isActive }) =>
-              cn(
-                'flex items-center rounded-lg text-[13px] transition-all',
-                sidebarCollapsed ? 'justify-center h-10' : 'gap-2.5 px-3 py-2',
-                isActive
-                  ? 'bg-primary-container text-white font-semibold shadow-xs'
-                  : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface font-medium'
-              )
-            }
-          >
-            <LayoutDashboard className="w-4 h-4 shrink-0" />
-            {!sidebarCollapsed && <span>Tổng quan Hệ thống</span>}
-          </NavLink>
-
-          {!sidebarCollapsed && (
-            <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-outline">
-              Chức năng
-            </div>
-          )}
-          <div className="space-y-1">{coreSections.map(renderSection)}</div>
-
-          {!sidebarCollapsed && (
-            <div className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-outline">
-              Giám sát &amp; Hệ thống
-            </div>
-          )}
-          <div className="space-y-1">{monitorSections.map(renderSection)}</div>
-        </nav>
-
-        {/* Footer GPP */}
-        <div className={cn('border-t border-surface-container shrink-0', sidebarCollapsed ? 'p-2.5' : 'p-3.5')}>
-          <div
-            title="GPP Verified v3.2.0"
-            className={cn(
-              'flex items-center bg-surface-low rounded-lg border border-border-hairline',
-              sidebarCollapsed ? 'justify-center py-2' : 'justify-between px-3 py-2'
-            )}
-          >
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-              {!sidebarCollapsed && <span className="text-[11px] font-semibold text-on-surface">GPP Verified</span>}
-            </div>
-            {!sidebarCollapsed && <span className="font-mono-data text-[11px] text-outline">v3.2.0</span>}
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Column */}
-      <div className={cn('flex-1 flex flex-col min-w-0 transition-all duration-200', sidebarCollapsed ? 'pl-[68px]' : 'pl-72')}>
-        {/* Top Floating Header */}
-        <header className="sticky top-0 h-16 glass-topbar border-b border-border-hairline/80 z-30 px-6 flex items-center justify-between gap-4 shadow-[0_1px_8px_-2px_rgba(11,28,48,0.04)]">
-          <div className="flex items-center gap-3 flex-1 max-w-2xl">
             <button
               type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              title={sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
-              className="p-2 rounded-lg border border-border-hairline bg-surface-lowest text-on-surface-variant hover:text-primary hover:border-primary/40 hover:bg-surface-low transition-colors cursor-pointer shrink-0"
+              onClick={() => navigate('/')}
+              title={`${pharmacyProfile.pharmacyName} — Tổng quan`}
+              className="hidden xl:flex flex-col min-w-0 text-left hover:opacity-80 transition-opacity cursor-pointer"
             >
-              {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+              <span className="font-headline text-sm font-bold text-primary leading-tight truncate max-w-[160px]">
+                {pharmacyProfile.pharmacyName}
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant truncate">
+                {pharmacyProfile.gppCertificateNumber
+                  ? `GPP: ${pharmacyProfile.gppCertificateNumber}`
+                  : 'Nhà thuốc GPP'}
+              </span>
             </button>
-
-            <form onSubmit={handleGlobalSearch} className="flex-1 max-w-xl relative">
-              <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
-                placeholder="Tìm kiếm thuốc theo tên, hoạt chất, số lô (F3)..."
-                className="w-full h-10 pl-9 pr-12 bg-surface-lowest text-sm text-on-surface placeholder:text-outline rounded-lg border border-border-hairline outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary shadow-xs"
-              />
-              <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono-data bg-surface-low text-on-surface-variant rounded border border-outline-variant">
-                F3
-              </kbd>
-            </form>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="h-6 w-px bg-outline-variant/60 hidden md:block shrink-0" />
+
+          <nav ref={navRef} className="flex items-center gap-1 flex-nowrap">
+            {SECTIONS.map(renderTopSection)}
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -466,105 +352,32 @@ export function MainShellLayout() {
 
             <div className="h-6 w-px bg-outline-variant/60" />
 
-            <div className="relative" ref={accountMenuRef}>
-              <button
-                type="button"
-                onClick={() => setAccountMenuOpen((prev) => !prev)}
-                aria-expanded={accountMenuOpen}
-                aria-haspopup="menu"
-                title="Thao tác tài khoản"
-                className={cn(
-                  'flex items-center gap-2.5 px-2 py-1.5 rounded-xl border transition-all cursor-pointer',
-                  accountMenuOpen
-                    ? 'bg-surface-low border-primary/40 shadow-xs'
-                    : 'border-transparent hover:bg-surface-low hover:border-border-hairline'
+            <button
+              type="button"
+              onClick={() => setAccountModalTab('profile')}
+              title="Quản lý tài khoản cá nhân"
+              className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl border border-transparent hover:bg-surface-low hover:border-border-hairline transition-all cursor-pointer"
+            >
+              <div className="text-right hidden sm:block">
+                <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>
+                <div className="text-[11px] font-medium text-primary">{translateRole(user?.role)}</div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-xs font-bold text-primary relative shrink-0 overflow-hidden">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt={user?.fullName ?? 'Avatar'} className="w-full h-full object-cover" />
+                ) : (
+                  initials
                 )}
-              >
-                <div className="text-right hidden sm:block">
-                  <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>
-                  <div className="text-[11px] font-medium text-primary">{translateRole(user?.role)}</div>
-                </div>
-                <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-xs font-bold text-primary relative shrink-0 overflow-hidden">
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt={user?.fullName ?? 'Avatar'} className="w-full h-full object-cover" />
-                  ) : (
-                    initials
-                  )}
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
-                </div>
-                <ChevronDown
-                  className={cn(
-                    'w-3.5 h-3.5 text-outline transition-transform duration-150 hidden sm:block',
-                    accountMenuOpen && 'rotate-180 text-primary'
-                  )}
-                />
-              </button>
-
-              {accountMenuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 mt-2 w-60 rounded-xl bg-surface-lowest border border-border-hairline shadow-clinical-lg py-1.5 z-50"
-                >
-                  <div className="px-3.5 py-2.5 border-b border-surface-container">
-                    <div className="text-xs font-bold text-on-surface truncate">{user?.fullName}</div>
-                    <div className="text-[11px] text-outline truncate mt-0.5">
-                      @{user?.username} • <span className="text-primary font-medium">{translateRole(user?.role)}</span>
-                    </div>
-                  </div>
-
-                  <div className="py-1">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setAccountModalTab('profile');
-                      }}
-                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-medium text-on-surface hover:bg-surface-low transition-colors cursor-pointer text-left"
-                    >
-                      <UserCog className="w-4 h-4 text-primary shrink-0" />
-                      <span>Thông tin tài khoản</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setAccountModalTab('password');
-                      }}
-                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-medium text-on-surface hover:bg-surface-low transition-colors cursor-pointer text-left"
-                    >
-                      <KeyRound className="w-4 h-4 text-primary shrink-0" />
-                      <span>Đổi mật khẩu</span>
-                    </button>
-                  </div>
-
-                  <div className="my-1 border-t border-surface-container" />
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      handleLogout();
-                    }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-semibold text-error hover:bg-rose-50 transition-colors cursor-pointer text-left"
-                  >
-                    <LogOut className="w-4 h-4 shrink-0" />
-                    <span>Đăng xuất</span>
-                  </button>
-                </div>
-              )}
-            </div>
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
+              </div>
+            </button>
           </div>
         </header>
 
-        {/* Main Workspace */}
-        <main className="flex-1 p-6 max-w-[1600px] w-full mx-auto" key={location.pathname}>
-          <Outlet />
-        </main>
-      </div>
+      {/* Main Workspace */}
+      <main className="flex-1 p-6 max-w-[1600px] w-full mx-auto" key={location.pathname}>
+        <Outlet />
+      </main>
 
       {/* Alert Slide-Over Drawer (Observer Realtime) */}
       {drawerOpen && (
@@ -620,6 +433,7 @@ export function MainShellLayout() {
         open={accountModalTab !== null}
         initialTab={accountModalTab ?? 'profile'}
         onClose={() => setAccountModalTab(null)}
+        onLogout={handleLogout}
       />
     </div>
   );

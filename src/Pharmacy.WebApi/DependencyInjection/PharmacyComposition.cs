@@ -4,6 +4,7 @@ using Pharmacy.Infrastructure.Data;
 using Pharmacy.Infrastructure.Exporters;
 using Pharmacy.Infrastructure.Repositories.Inventory;
 using Pharmacy.Infrastructure.Repositories.Sales;
+using Pharmacy.Infrastructure.Repositories.System;
 using Pharmacy.Infrastructure.Security;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
@@ -35,6 +36,14 @@ public static class PharmacyComposition
 
         services.AddSingleton(config);
         services.AddSingleton<SqlConnectionFactory>();
+        services.AddSingleton<ISystemSettingRepository, SqlSystemSettingRepository>();
+        services.AddSingleton<ISystemConfigProvider>(sp =>
+        {
+            ISystemSettingRepository repo = sp.GetRequiredService<ISystemSettingRepository>();
+            IReadOnlyList<SystemSettingRecord> dbSettings = repo.GetAll();
+            SystemBusinessConfig initial = SystemConfigProvider.BuildInitialConfig(config, dbSettings);
+            return new SystemConfigProvider(initial);
+        });
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IPharmacyEventBus, PharmacyEventBus>();
         services.AddSingleton<DocumentAuditEngine>();
@@ -54,7 +63,8 @@ public static class PharmacyComposition
         services.AddSingleton(sp => new NearExpiryAlertObserver(
             sp.GetRequiredService<IPharmacyEventBus>(),
             config.NearExpiryWarningDays,
-            autoSubscribe: true));
+            autoSubscribe: true,
+            warningDaysProvider: () => sp.GetRequiredService<ISystemConfigProvider>().Current.NearExpiryWarningDays));
         services.AddSingleton(sp => new DashboardMetricsObserver(
             sp.GetRequiredService<IPharmacyEventBus>(),
             autoSubscribe: true));
@@ -62,6 +72,7 @@ public static class PharmacyComposition
 
         // 13 ADO.NET Repositories (stateless, dùng SqlConnectionFactory)
         services.AddSingleton<IDrugRepository, SqlDrugRepository>();
+        services.AddSingleton<IDrugUnitConversionRepository, SqlDrugUnitConversionRepository>();
         services.AddSingleton<IDrugBatchRepository, SqlDrugBatchRepository>();
         services.AddSingleton<ISupplierRepository, SqlSupplierRepository>();
         services.AddSingleton<IImportReceiptRepository, SqlImportReceiptRepository>();
@@ -73,6 +84,7 @@ public static class PharmacyComposition
         services.AddSingleton<IPromotionRepository, SqlPromotionRepository>();
         services.AddSingleton<IInvoiceRepository, SqlInvoiceRepository>();
         services.AddSingleton<IReturnReceiptRepository, SqlReturnReceiptRepository>();
+        services.AddSingleton<IWorkShiftRepository, SqlWorkShiftRepository>();
         services.AddSingleton<IConsolidatedReportRepository, SqlConsolidatedReportRepository>();
         services.AddSingleton<IVietQrSettingRepository, SqlVietQrSettingRepository>();
 
@@ -85,7 +97,7 @@ public static class PharmacyComposition
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
-            new BulkOrderDiscountStrategy(),
+            new BulkOrderDiscountStrategy(sp.GetRequiredService<ISystemConfigProvider>()),
             new NearExpiryClearanceStrategy()
         ], sp.GetRequiredService<IPromotionRepository>()));
 
@@ -104,6 +116,14 @@ public static class PharmacyComposition
         services.AddScoped<PharmacyCheckoutFacade>();
 
         // Services TV2 (Sales & Consolidated Reports)
+        services.AddSingleton<IPasswordResetOtpStore, InMemoryPasswordResetOtpStore>();
+        services.AddSingleton<IOtpSender>(sp =>
+        {
+            IConfiguration? cfg = sp.GetService<IConfiguration>();
+            var otpSettings = new OtpSettings();
+            cfg?.GetSection("OtpSettings").Bind(otpSettings);
+            return new SmtpAndDemoOtpSender(otpSettings, sp.GetRequiredService<ISystemConfigProvider>());
+        });
         services.AddScoped<AuthUserService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();
@@ -113,16 +133,26 @@ public static class PharmacyComposition
         services.AddScoped<PrescriptionDrugMatcher>();
         services.AddHttpClient<IPrescriptionOcrProvider, GeminiPrescriptionOcrProvider>((sp, client) =>
         {
-            GeminiAiConfig geminiConfig = sp.GetRequiredService<PharmacyAppConfig>().EffectiveGeminiAi;
-            client.Timeout = TimeSpan.FromSeconds(geminiConfig.TimeoutSeconds);
+            SystemBusinessConfig sysConfig = sp.GetRequiredService<ISystemConfigProvider>().Current;
+            int timeoutSeconds = sysConfig.GeminiTimeoutSeconds > 0
+                ? sysConfig.GeminiTimeoutSeconds
+                : sp.GetRequiredService<PharmacyAppConfig>().EffectiveGeminiAi.TimeoutSeconds;
+            client.Timeout = TimeSpan.FromSeconds(Math.Max(timeoutSeconds, 120));
         });
         services.AddScoped<PrescriptionScanService>();
         services.AddScoped<SalesService>();
+        services.AddScoped<WorkShiftService>();
         services.AddScoped<ReturnExchangeService>();
         services.AddScoped<ConsolidatedReportService>();
         services.AddScoped<ClinicalSafetyAdvisor>();
         services.AddScoped<SmartReorderForecastService>();
         services.AddScoped<VietQrService>();
+        services.AddSingleton<AuthSecurityTracker>();
+        services.AddSingleton<AuditLogService>();
+        services.AddSingleton<IAuditLogService>(sp => sp.GetRequiredService<AuditLogService>());
+        services.AddSingleton<IGoogleDriveBackupStorage, GoogleDriveBackupStorage>();
+        services.AddScoped<SystemSettingService>();
+        services.AddScoped<BackupRestoreService>();
 
         return services;
     }

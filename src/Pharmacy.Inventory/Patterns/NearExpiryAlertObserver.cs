@@ -14,6 +14,7 @@ public sealed class NearExpiryAlertObserver :
 {
     private readonly IPharmacyEventBus _eventBus;
     private readonly int _warningDays;
+    private readonly Func<int>? _warningDaysProvider;
     private readonly Dictionary<int, InventoryAlertItem> _activeAlerts = new();
     private readonly object _syncRoot = new();
     private bool _subscribed;
@@ -26,7 +27,8 @@ public sealed class NearExpiryAlertObserver :
     public NearExpiryAlertObserver(
         IPharmacyEventBus eventBus,
         int warningDays = 30,
-        bool autoSubscribe = true)
+        bool autoSubscribe = true,
+        Func<int>? warningDaysProvider = null)
     {
         ArgumentNullException.ThrowIfNull(eventBus);
 
@@ -37,6 +39,7 @@ public sealed class NearExpiryAlertObserver :
 
         _eventBus = eventBus;
         _warningDays = warningDays;
+        _warningDaysProvider = warningDaysProvider;
 
         if (autoSubscribe)
         {
@@ -101,7 +104,13 @@ public sealed class NearExpiryAlertObserver :
                 DateTime expiry = domainEvent.NearestExpiryDate.Value.Date;
                 int daysRemaining = (expiry - refDate).Days;
 
-                if (daysRemaining <= _warningDays)
+                int effectiveWarningDays = _warningDaysProvider?.Invoke() ?? _warningDays;
+                if (effectiveWarningDays <= 0)
+                {
+                    effectiveWarningDays = _warningDays;
+                }
+
+                if (daysRemaining <= effectiveWarningDays)
                 {
                     InventoryAlertSeverity severity = daysRemaining <= 0
                         ? InventoryAlertSeverity.Critical

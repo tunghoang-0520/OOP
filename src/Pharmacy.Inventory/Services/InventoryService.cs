@@ -18,13 +18,15 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
     private readonly FefoAllocator _fefoAllocator;
     private readonly IPharmacyEventBus _eventBus;
     private readonly IDisposalReceiptRepository? _disposalRepo;
+    private readonly ISystemConfigProvider? _systemConfigProvider;
 
     public InventoryService(
         IDrugRepository drugRepo,
         IDrugBatchRepository batchRepo,
         FefoAllocator fefoAllocator,
         IPharmacyEventBus eventBus,
-        IDisposalReceiptRepository? disposalRepo = null)
+        IDisposalReceiptRepository? disposalRepo = null,
+        ISystemConfigProvider? systemConfigProvider = null)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -36,6 +38,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         _fefoAllocator = fefoAllocator;
         _eventBus = eventBus;
         _disposalRepo = disposalRepo;
+        _systemConfigProvider = systemConfigProvider;
     }
 
     public IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(
@@ -43,6 +46,14 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         int quantity,
         DateTime saleDate,
         IUnitOfWork uow)
+        => AllocateAndDeductFefo(drugId, quantity, saleDate, uow, overrideNearExpiryLock: false);
+
+    public IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(
+        int drugId,
+        int quantity,
+        DateTime saleDate,
+        IUnitOfWork uow,
+        bool overrideNearExpiryLock)
     {
         ArgumentNullException.ThrowIfNull(uow);
 
@@ -69,13 +80,19 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             throw new BusinessRuleException($"Thuốc '{drug.DrugName}' đã ngừng kinh doanh, không thể xuất bán.");
         }
 
+        SystemBusinessConfig? cfg = _systemConfigProvider?.Current;
+        string strategy = cfg?.DefaultStockOutStrategy ?? SystemBusinessConfig.DefaultStockOutStrategyValue;
+        int lockDays = overrideNearExpiryLock ? 0 : (cfg?.NearExpiryLockDays ?? 0);
+
         IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, saleDate, uow);
         IReadOnlyList<BatchAllocationResult> allocations = _fefoAllocator.Allocate(
             drugId,
             quantity,
             saleDate,
             sellableBatches,
-            saleDate);
+            saleDate,
+            stockOutStrategy: strategy,
+            nearExpiryLockDays: lockDays);
 
         var allocatedIds = allocations.Select(a => a.BatchId).ToHashSet();
         foreach (var batch in sellableBatches.Where(b => allocatedIds.Contains(b.Id)))
@@ -83,7 +100,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             _batchRepo.Update(batch, uow);
         }
 
-        PublishStockSnapshot(drug, sellableBatches, "Xuất bán theo FEFO", saleDate);
+        PublishStockSnapshot(drug, sellableBatches, $"Xuất bán theo {strategy}", saleDate);
         return allocations;
     }
 

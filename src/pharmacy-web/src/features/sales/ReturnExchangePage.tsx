@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Ban, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
@@ -72,10 +72,18 @@ export function ReturnExchangePage() {
   const { refreshNow } = useAlertStream();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [returnCode, setReturnCode] = useState(`PDT-${Date.now().toString().slice(-6)}`);
   const [invoiceKeyword, setInvoiceKeyword] = useState('');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<number>(0);
+
+  useEffect(() => {
+    const state = location.state as { originalInvoiceId?: number } | null;
+    if (state?.originalInvoiceId && state.originalInvoiceId > 0) {
+      setSelectedInvoiceId(state.originalInvoiceId);
+    }
+  }, [location.state]);
   const [transactionType, setTransactionType] = useState<ReturnExchangeType>('Return');
   const [reason, setReason] = useState('Khách đổi/trả trong hạn 7 ngày');
   const [notes] = useState('');
@@ -222,8 +230,7 @@ export function ReturnExchangePage() {
     <div className="space-y-4">
       <div>
         <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Đổi trả Thuốc [Master-Detail #5]</h2>
-        <p className="text-xs text-outline">Đổi trả hóa đơn Completed trong 7 ngày (BR15), hoàn kho lô FEFO sang TV1 &amp; chuyển nhanh POS đổi thuốc (BFD 4.3)</p>
-      </div>
+              </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-6 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5">

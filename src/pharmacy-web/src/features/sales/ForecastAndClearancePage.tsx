@@ -123,8 +123,7 @@ export function ForecastAndClearancePage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Dự báo Nhập hàng &amp; Kịch bản Xả kho Cận date</h2>
-          <p className="text-xs text-outline">Tính toán DaysOfSupply thông minh &amp; kịch bản cứu vốn BR12 -10% (BFD 5.4 — Admin &amp; Thủ kho)</p>
-        </div>
+                  </div>
         <ExportFormatToolbar
           reportType={tab}
           queryParams={

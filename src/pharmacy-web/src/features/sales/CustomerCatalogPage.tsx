@@ -136,8 +136,7 @@ export function CustomerCatalogPage() {
     <div className="space-y-4">
       <div>
         <h2 className="font-headline text-xl font-bold text-on-surface">Danh mục Khách hàng</h2>
-        <p className="text-xs text-outline">Quản lý thông tin khách hàng và tích điểm 4 hạng thành viên (BR10) (BFD 2.3)</p>
-      </div>
+              </div>
 
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">

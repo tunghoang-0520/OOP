@@ -24,7 +24,8 @@ public sealed record CompleteSaleRequest(
     string? DiscountStrategyCode = null,
     PaymentMethod PaymentMethod = PaymentMethod.Cash,
     string? Notes = null,
-    DateTime? SaleDate = null);
+    DateTime? SaleDate = null,
+    bool OverrideNearExpiryLock = false);
 
 /// <summary>
 /// Kết quả sau khi hoàn tất giao dịch bán thuốc nguyên tử xuyên phân hệ TV2 ↔ TV1.
@@ -51,6 +52,8 @@ public sealed class PharmacyCheckoutFacade
     private readonly IPharmacyEventBus _eventBus;
     private readonly ICurrentUserContext _userContext;
     private readonly IReturnReceiptRepository? _returnReceiptRepo;
+    private readonly ISystemConfigProvider? _systemConfigProvider;
+    private readonly IWorkShiftRepository? _shiftRepo;
 
     public PharmacyCheckoutFacade(
         IInventoryService inventoryService,
@@ -61,7 +64,9 @@ public sealed class PharmacyCheckoutFacade
         IUnitOfWork uow,
         IPharmacyEventBus eventBus,
         ICurrentUserContext userContext,
-        IReturnReceiptRepository? returnReceiptRepo = null)
+        IReturnReceiptRepository? returnReceiptRepo = null,
+        ISystemConfigProvider? systemConfigProvider = null,
+        IWorkShiftRepository? shiftRepo = null)
     {
         ArgumentNullException.ThrowIfNull(inventoryService);
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
@@ -81,6 +86,8 @@ public sealed class PharmacyCheckoutFacade
         _eventBus = eventBus;
         _userContext = userContext;
         _returnReceiptRepo = returnReceiptRepo;
+        _systemConfigProvider = systemConfigProvider;
+        _shiftRepo = shiftRepo;
     }
 
     /// <summary>
@@ -107,6 +114,22 @@ public sealed class PharmacyCheckoutFacade
         }
 
         DateTime saleDate = request.SaleDate ?? DateTime.Now;
+
+        if (request.OverrideNearExpiryLock)
+        {
+            if (_userContext.Role != UserRole.Admin)
+            {
+                throw new UnauthorizedAccessDomainException(
+                    [UserRole.Admin],
+                    _userContext.Role,
+                    "Chỉ Admin mới có quyền mở khóa xuất bán lô thuốc đang bị khóa cận hạn.");
+            }
+
+            if (_systemConfigProvider is not null && !_systemConfigProvider.Current.AllowAdminOverrideNearExpiryLock)
+            {
+                throw new BusinessRuleException("Cấu hình hệ thống hiện không cho phép mở khóa xuất bán lô cận hạn.");
+            }
+        }
 
         // Gộp các dòng trùng DrugId để phân bổ FEFO & đối chiếu đơn Rx chính xác
         var mergedItems = new Dictionary<int, int>();
@@ -170,6 +193,14 @@ public sealed class PharmacyCheckoutFacade
         _uow.BeginTransaction();
         try
         {
+            int? activeShiftId = null;
+            if (_shiftRepo is not null)
+            {
+                WorkShift openShift = _shiftRepo.GetCurrentOpen(_uow)
+                    ?? throw new BusinessRuleException("Chưa có ca làm việc nào đang mở. Vui lòng mở ca trước khi thanh toán hóa đơn POS.");
+                activeShiftId = openShift.Id;
+            }
+
             // Đọc Customer bên trong ACID transaction (_uow) để tránh Lost Update điểm/hạng
             if (request.CustomerId.HasValue)
             {
@@ -193,7 +224,8 @@ public sealed class PharmacyCheckoutFacade
                 customerId: customer?.Id,
                 paymentMethod: request.PaymentMethod,
                 notes: request.Notes,
-                createdAt: saleDate);
+                createdAt: saleDate,
+                shiftId: activeShiftId);
 
             // Gọi TV1 phân bổ và trừ kho theo FEFO trong CÙNG IUnitOfWork Transaction
             foreach (int drugId in orderedDrugIds)
@@ -201,8 +233,9 @@ public sealed class PharmacyCheckoutFacade
                 DrugSummaryDto drug = drugMap[drugId];
                 int quantity = mergedItems[drugId];
 
-                IReadOnlyList<BatchAllocationResult> allocations =
-                    _inventoryService.AllocateAndDeductFefo(drugId, quantity, saleDate, _uow);
+                IReadOnlyList<BatchAllocationResult> allocations = request.OverrideNearExpiryLock
+                    ? _inventoryService.AllocateAndDeductFefo(drugId, quantity, saleDate, _uow, overrideNearExpiryLock: true)
+                    : _inventoryService.AllocateAndDeductFefo(drugId, quantity, saleDate, _uow);
 
                 if (allocations is null || allocations.Count == 0)
                 {
@@ -227,7 +260,8 @@ public sealed class PharmacyCheckoutFacade
             // BR10: Tích điểm & tự động thăng hạng nếu có khách hàng thành viên
             if (customer is not null)
             {
-                pointsEarned = customer.EarnPoints(invoice.TotalAmount, saleDate);
+                decimal? amountPerPoint = _systemConfigProvider?.Current.LoyaltyEarnAmountPerPoint;
+                pointsEarned = customer.EarnPoints(invoice.TotalAmount, saleDate, amountPerPoint);
             }
 
             invoice.Complete(pointsEarned, saleDate);
@@ -308,8 +342,9 @@ public sealed class PharmacyCheckoutFacade
         bool wasCompleted = invoice.Status == DocumentStatus.Completed;
         DateTime effectiveCancelTime = cancelTime ?? DateTime.Now;
 
-        // BR09 State Guard: cấm hủy lần 2, kiểm tra Admin & thời hạn 24 giờ
-        invoice.Cancel(_userContext.Role!.Value, actorUserId, effectiveCancelTime, reason);
+        // BR09 State Guard: cấm hủy lần 2, kiểm tra Admin & thời hạn hủy theo cấu hình hệ thống
+        int? cancelWindowHours = _systemConfigProvider?.Current.InvoiceCancelWindowHours;
+        invoice.Cancel(_userContext.Role!.Value, actorUserId, effectiveCancelTime, reason, cancelWindowHours);
 
         if (_returnReceiptRepo is not null)
         {

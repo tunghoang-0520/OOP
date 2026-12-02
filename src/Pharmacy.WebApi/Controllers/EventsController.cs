@@ -18,7 +18,7 @@ namespace Pharmacy.WebApi.Controllers;
 [Route("api/events")]
 public sealed class EventsController : ControllerBase
 {
-    private readonly PharmacyAppConfig _config;
+    private readonly ISystemConfigProvider _systemConfigProvider;
     private readonly LowStockAlertObserver _lowStockObserver;
     private readonly NearExpiryAlertObserver _nearExpiryObserver;
     private readonly DashboardMetricsObserver _dashboardObserver;
@@ -28,7 +28,7 @@ public sealed class EventsController : ControllerBase
     private readonly ICurrentUserContext _userContext;
 
     public EventsController(
-        PharmacyAppConfig config,
+        ISystemConfigProvider systemConfigProvider,
         LowStockAlertObserver lowStockObserver,
         NearExpiryAlertObserver nearExpiryObserver,
         DashboardMetricsObserver dashboardObserver,
@@ -37,7 +37,7 @@ public sealed class EventsController : ControllerBase
         RealtimeEventBroadcaster broadcaster,
         ICurrentUserContext userContext)
     {
-        _config = config;
+        _systemConfigProvider = systemConfigProvider;
         _lowStockObserver = lowStockObserver;
         _nearExpiryObserver = nearExpiryObserver;
         _dashboardObserver = dashboardObserver;
@@ -72,7 +72,7 @@ public sealed class EventsController : ControllerBase
 
         BatchManagementResult batches = _batchService.SearchBatches(
             referenceDate: DateTime.Today,
-            warningDays: _config.NearExpiryWarningDays,
+            warningDays: _systemConfigProvider.Current.NearExpiryWarningDays,
             onlyInStock: true,
             onlyNearExpiryOrExpired: true);
 

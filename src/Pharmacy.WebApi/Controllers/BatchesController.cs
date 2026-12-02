@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Pharmacy.Infrastructure.Config;
 using Pharmacy.Inventory.Services;
+using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Domain;
 
 namespace Pharmacy.WebApi.Controllers;
@@ -14,12 +14,12 @@ public sealed class BatchesController : ControllerBase
     public sealed record MarkExpiredRequest(DateTime? ReferenceDate);
 
     private readonly InventoryBatchService _batchService;
-    private readonly PharmacyAppConfig _config;
+    private readonly ISystemConfigProvider _systemConfigProvider;
 
-    public BatchesController(InventoryBatchService batchService, PharmacyAppConfig config)
+    public BatchesController(InventoryBatchService batchService, ISystemConfigProvider systemConfigProvider)
     {
         _batchService = batchService;
-        _config = config;
+        _systemConfigProvider = systemConfigProvider;
     }
 
     [HttpGet]
@@ -35,13 +35,14 @@ public sealed class BatchesController : ControllerBase
     {
         BatchManagementResult result = _batchService.SearchBatches(
             referenceDate: referenceDate ?? DateTime.Today,
-            warningDays: warningDays ?? _config.NearExpiryWarningDays,
+            warningDays: warningDays ?? _systemConfigProvider.Current.NearExpiryWarningDays,
             keyword: keyword,
             drugId: drugId,
             drugGroupId: categoryId,
             status: status,
             onlyInStock: onlyInStock,
-            onlyNearExpiryOrExpired: onlyNearExpiryOrExpired);
+            onlyNearExpiryOrExpired: onlyNearExpiryOrExpired,
+            lockDays: _systemConfigProvider.Current.NearExpiryLockDays);
 
         return Ok(result);
     }

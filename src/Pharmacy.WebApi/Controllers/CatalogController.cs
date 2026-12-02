@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Services;
+using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Security;
@@ -27,7 +28,8 @@ public sealed class CatalogController : ControllerBase
         int MinimumStockLevel,
         string? StorageCondition = null,
         bool IsReturnable = true,
-        string? Barcode = null);
+        string? Barcode = null,
+        int? MaximumStockLevel = null);
 
     public sealed record UpdateDrugRequest(
         string DrugName,
@@ -38,7 +40,8 @@ public sealed class CatalogController : ControllerBase
         int MinimumStockLevel,
         string? StorageCondition = null,
         bool? IsReturnable = null,
-        string? Barcode = null);
+        string? Barcode = null,
+        int? MaximumStockLevel = null);
 
     public sealed record CreateSupplierRequest(
         string SupplierCode,
@@ -55,13 +58,56 @@ public sealed class CatalogController : ControllerBase
         string? Email,
         string? Address);
 
+    public sealed record UnitConversionItemRequest(
+        string UnitName,
+        int ConversionFactor,
+        decimal SellingPrice,
+        string? Barcode = null,
+        bool IsBaseUnit = false);
+
+    public sealed record SaveUnitConversionsRequest(IReadOnlyList<UnitConversionItemRequest> Items);
+
+    public sealed record InventoryRulesRuntimeDto(
+        IReadOnlyList<string> StandardUnits,
+        string DoseRoundingMode,
+        int DefaultMinStockThreshold,
+        int DefaultMaxStockThreshold,
+        string DefaultStockOutStrategy,
+        int NearExpiryWarningDays,
+        int NearExpiryLockDays,
+        bool AllowAdminOverrideNearExpiryLock);
+
     private readonly CatalogService _catalogService;
     private readonly ICurrentUserContext _userContext;
+    private readonly ISystemConfigProvider _systemConfigProvider;
 
-    public CatalogController(CatalogService catalogService, ICurrentUserContext userContext)
+    public CatalogController(
+        CatalogService catalogService,
+        ICurrentUserContext userContext,
+        ISystemConfigProvider systemConfigProvider)
     {
         _catalogService = catalogService;
         _userContext = userContext;
+        _systemConfigProvider = systemConfigProvider;
+    }
+
+    [HttpGet("inventory-rules")]
+    public ActionResult<InventoryRulesRuntimeDto> GetInventoryRules()
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+        SystemBusinessConfig cfg = _systemConfigProvider.Current;
+        string[] units = cfg.StandardUnits
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return Ok(new InventoryRulesRuntimeDto(
+            StandardUnits: units,
+            DoseRoundingMode: cfg.DoseRoundingMode,
+            DefaultMinStockThreshold: cfg.DefaultMinStockThreshold,
+            DefaultMaxStockThreshold: cfg.DefaultMaxStockThreshold,
+            DefaultStockOutStrategy: cfg.DefaultStockOutStrategy,
+            NearExpiryWarningDays: cfg.NearExpiryWarningDays,
+            NearExpiryLockDays: cfg.NearExpiryLockDays,
+            AllowAdminOverrideNearExpiryLock: cfg.AllowAdminOverrideNearExpiryLock));
     }
 
     [HttpGet("categories")]
@@ -123,7 +169,8 @@ public sealed class CatalogController : ControllerBase
             minimumStockLevel: request.MinimumStockLevel,
             storageCondition: request.StorageCondition,
             isReturnable: request.IsReturnable,
-            barcode: request.Barcode);
+            barcode: request.Barcode,
+            maximumStockLevel: request.MaximumStockLevel);
         int id = _catalogService.CreateDrug(drug);
         return Ok(new { id });
     }
@@ -142,7 +189,8 @@ public sealed class CatalogController : ControllerBase
             request.MinimumStockLevel,
             request.StorageCondition,
             request.IsReturnable,
-            request.Barcode);
+            request.Barcode,
+            request.MaximumStockLevel);
         return Ok(new { message = "Cập nhật thuốc thành công." });
     }
 
@@ -152,6 +200,37 @@ public sealed class CatalogController : ControllerBase
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         _catalogService.SetDrugActiveState(id, request.IsActive);
         return Ok(new { message = "Cập nhật trạng thái thuốc thành công." });
+    }
+
+    [HttpGet("drugs/units")]
+    public ActionResult<IReadOnlyDictionary<int, IReadOnlyList<DrugUnitConversion>>> GetAllDrugUnitConversions()
+    {
+        return Ok(_catalogService.GetAllDrugUnitConversions());
+    }
+
+    [HttpGet("drugs/{id:int}/units")]
+    public ActionResult<IReadOnlyList<DrugUnitConversion>> GetDrugUnitConversions(int id)
+    {
+        return Ok(_catalogService.GetDrugUnitConversions(id));
+    }
+
+    [HttpPut("drugs/{id:int}/units")]
+    public ActionResult<IReadOnlyList<DrugUnitConversion>> SaveDrugUnitConversions(
+        int id,
+        [FromBody] SaveUnitConversionsRequest request)
+    {
+        var items = (request?.Items ?? [])
+            .Select((x, idx) => new DrugUnitConversion(
+                drugId: id,
+                unitName: x.UnitName,
+                conversionFactor: x.ConversionFactor,
+                sellingPrice: x.SellingPrice,
+                barcode: x.Barcode,
+                isBaseUnit: x.IsBaseUnit,
+                sortOrder: idx))
+            .ToList();
+
+        return Ok(_catalogService.SaveDrugUnitConversions(id, items));
     }
 
     [HttpGet("suppliers")]

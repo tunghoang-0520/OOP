@@ -87,23 +87,24 @@ public sealed class Customer : PersonBase
     /// <summary>
     /// Quy đổi số tiền thanh toán thành số điểm tích lũy (1 điểm / 10.000 VNĐ — BR10).
     /// </summary>
-    public static int CalculatePointsFromAmount(decimal paidAmount)
+    public static int CalculatePointsFromAmount(decimal paidAmount, decimal? amountPerPoint = null)
     {
         if (paidAmount < 0m)
         {
             throw new ValidationDomainException("Số tiền thanh toán để tích điểm không được âm.");
         }
 
-        return (int)decimal.Floor(paidAmount / AmountPerPoint);
+        decimal effectiveAmountPerPoint = amountPerPoint is > 0m ? amountPerPoint.Value : AmountPerPoint;
+        return (int)decimal.Floor(paidAmount / effectiveAmountPerPoint);
     }
 
     /// <summary>
     /// Tích điểm từ số tiền thanh toán và tự động thăng hạng thành viên (BR10).
     /// Trả về số điểm thực tế vừa được cộng.
     /// </summary>
-    public int EarnPoints(decimal paidAmount, DateTime? now = null)
+    public int EarnPoints(decimal paidAmount, DateTime? now = null, decimal? amountPerPoint = null)
     {
-        int earnedPoints = CalculatePointsFromAmount(paidAmount);
+        int earnedPoints = CalculatePointsFromAmount(paidAmount, amountPerPoint);
         if (earnedPoints == 0)
         {
             return 0;

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Pharmacy.Infrastructure.Config;
 using Pharmacy.Sales.Contracts;
 using Pharmacy.Sales.Services;
+using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Exceptions;
 
 namespace Pharmacy.Infrastructure.Ai;
@@ -33,14 +34,34 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
 
     private readonly HttpClient _httpClient;
     private readonly GeminiAiConfig _config;
+    private readonly ISystemConfigProvider? _systemConfigProvider;
 
-    public GeminiPrescriptionOcrProvider(HttpClient httpClient, PharmacyAppConfig appConfig)
+    public GeminiPrescriptionOcrProvider(
+        HttpClient httpClient,
+        PharmacyAppConfig appConfig,
+        ISystemConfigProvider? systemConfigProvider = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(appConfig);
 
         _httpClient = httpClient;
         _config = appConfig.EffectiveGeminiAi;
+        _systemConfigProvider = systemConfigProvider;
+    }
+
+    private GeminiAiConfig ResolveConfig()
+    {
+        if (_systemConfigProvider is null)
+        {
+            return _config;
+        }
+
+        SystemBusinessConfig current = _systemConfigProvider.Current;
+        return new GeminiAiConfig(
+            ApiKey: string.IsNullOrWhiteSpace(current.GeminiApiKey) ? _config.ApiKey : current.GeminiApiKey,
+            Model: string.IsNullOrWhiteSpace(current.GeminiModel) ? _config.Model : current.GeminiModel,
+            TimeoutSeconds: current.GeminiTimeoutSeconds > 0 ? current.GeminiTimeoutSeconds : _config.TimeoutSeconds,
+            EnableDemoFallback: current.GeminiEnableDemoFallback);
     }
 
     public async Task<PrescriptionOcrExtraction> ExtractFromImageAsync(
@@ -48,13 +69,14 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
         string mimeType,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(_config.ApiKey))
+        GeminiAiConfig cfg = ResolveConfig();
+        if (string.IsNullOrWhiteSpace(cfg.ApiKey))
         {
-            return HandleFallbackOrThrow("Chưa cấu hình GeminiAi:ApiKey trong appsettings.json.");
+            return HandleFallbackOrThrow("Chưa cấu hình GeminiAi:ApiKey trong cấu hình hệ thống.", cfg.EnableDemoFallback);
         }
 
         string endpoint =
-            $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(_config.Model)}:generateContent";
+            $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(cfg.Model)}:generateContent";
 
         var payload = new
         {
@@ -112,18 +134,21 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Headers.TryAddWithoutValidation("x-goog-api-key", _config.ApiKey);
+        request.Headers.TryAddWithoutValidation("x-goog-api-key", cfg.ApiKey);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(cfg.TimeoutSeconds));
 
         HttpResponseMessage response;
         try
         {
-            response = await _httpClient.SendAsync(request, cancellationToken);
+            response = await _httpClient.SendAsync(request, timeoutCts.Token);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new BusinessRuleException(
-                $"Hết thời gian chờ phản hồi từ Gemini AI ({_config.TimeoutSeconds}s). Vui lòng thử lại hoặc dùng ảnh dung lượng nhỏ hơn.");
+                $"Hết thời gian chờ phản hồi từ Gemini AI ({cfg.TimeoutSeconds}s). Vui lòng thử lại hoặc dùng ảnh dung lượng nhỏ hơn.");
         }
         catch (HttpRequestException ex)
         {
@@ -236,9 +261,10 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
         }
     }
 
-    private PrescriptionOcrExtraction HandleFallbackOrThrow(string reason)
+    private PrescriptionOcrExtraction HandleFallbackOrThrow(string reason, bool? enableDemoFallbackOverride = null)
     {
-        if (!_config.EnableDemoFallback)
+        bool allowFallback = enableDemoFallbackOverride ?? _config.EnableDemoFallback;
+        if (!allowFallback)
         {
             throw new BusinessRuleException($"Quét đơn thuốc AI thất bại: {reason}");
         }

@@ -79,7 +79,7 @@ public sealed class DashboardController : ControllerBase
         string RightFooterLabel,
         string RightFooterValue);
 
-    private readonly PharmacyAppConfig _config;
+    private readonly ISystemConfigProvider _systemConfigProvider;
     private readonly ICurrentUserContext _userContext;
     private readonly InventoryBatchService _batchService;
     private readonly IInventoryQueryService _inventoryQueryService;
@@ -90,7 +90,7 @@ public sealed class DashboardController : ControllerBase
     private readonly DashboardMetricsObserver _dashboardObserver;
 
     public DashboardController(
-        PharmacyAppConfig config,
+        ISystemConfigProvider systemConfigProvider,
         ICurrentUserContext userContext,
         InventoryBatchService batchService,
         IInventoryQueryService inventoryQueryService,
@@ -100,7 +100,7 @@ public sealed class DashboardController : ControllerBase
         SalesService salesService,
         DashboardMetricsObserver dashboardObserver)
     {
-        _config = config;
+        _systemConfigProvider = systemConfigProvider;
         _userContext = userContext;
         _batchService = batchService;
         _inventoryQueryService = inventoryQueryService;
@@ -121,7 +121,7 @@ public sealed class DashboardController : ControllerBase
 
         BatchManagementResult batchResult = _batchService.SearchBatches(
             referenceDate: today,
-            warningDays: _config.NearExpiryWarningDays,
+            warningDays: _systemConfigProvider.Current.NearExpiryWarningDays,
             onlyInStock: false);
 
         IReadOnlyList<DrugSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
@@ -203,7 +203,7 @@ public sealed class DashboardController : ControllerBase
                 "Lô thuốc sắp hết hạn",
                 $"{batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount:#,##0}",
                 "lô thuốc",
-                $"≤ {_config.NearExpiryWarningDays} ngày",
+                $"≤ {_systemConfigProvider.Current.NearExpiryWarningDays} ngày",
                 "ưu tiên xuất FEFO / hủy",
                 batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount > 0 ? "danger" : "success",
                 Math.Clamp((batchResult.NearExpiryBatchCount + batchResult.ExpiredBatchCount) / 10.0, 0.15, 0.9),

@@ -26,7 +26,8 @@ public sealed class SqlUserRepository : IUserRepository
         {
             const string sql = """
                 SELECT UserId, UserCode, Username, PasswordHash, FullName,
-                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt,
+                       Degree, DegreeNumber, DegreeIssuedBy, DegreeIssuedDate, DegreeImageUrl
                 FROM dbo.[User]
                 WHERE UserId = @UserId;
                 """;
@@ -45,7 +46,8 @@ public sealed class SqlUserRepository : IUserRepository
         {
             const string sql = """
                 SELECT UserId, UserCode, Username, PasswordHash, FullName,
-                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt,
+                       Degree, DegreeNumber, DegreeIssuedBy, DegreeIssuedDate, DegreeImageUrl
                 FROM dbo.[User]
                 WHERE Username = @Username;
                 """;
@@ -64,7 +66,8 @@ public sealed class SqlUserRepository : IUserRepository
         {
             const string sql = """
                 SELECT UserId, UserCode, Username, PasswordHash, FullName,
-                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt,
+                       Degree, DegreeNumber, DegreeIssuedBy, DegreeIssuedDate, DegreeImageUrl
                 FROM dbo.[User]
                 WHERE UserCode = @UserCode;
                 """;
@@ -87,7 +90,8 @@ public sealed class SqlUserRepository : IUserRepository
         {
             const string sql = """
                 SELECT UserId, UserCode, Username, PasswordHash, FullName,
-                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt
+                       PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt,
+                       Degree, DegreeNumber, DegreeIssuedBy, DegreeIssuedDate, DegreeImageUrl
                 FROM dbo.[User]
                 WHERE (@Role IS NULL OR Role = @Role)
                   AND (@IsActive IS NULL OR IsActive = @IsActive)
@@ -127,9 +131,11 @@ public sealed class SqlUserRepository : IUserRepository
         {
             const string sql = """
                 INSERT INTO dbo.[User]
-                    (UserCode, Username, PasswordHash, FullName, PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt)
+                    (UserCode, Username, PasswordHash, FullName, PhoneNumber, Email, Address, Role, IsActive, CreatedAt, UpdatedAt,
+                     Degree, DegreeNumber, DegreeIssuedBy, DegreeIssuedDate, DegreeImageUrl)
                 VALUES
-                    (@UserCode, @Username, @PasswordHash, @FullName, @PhoneNumber, @Email, @Address, @Role, @IsActive, @CreatedAt, @UpdatedAt);
+                    (@UserCode, @Username, @PasswordHash, @FullName, @PhoneNumber, @Email, @Address, @Role, @IsActive, @CreatedAt, @UpdatedAt,
+                     @Degree, @DegreeNumber, @DegreeIssuedBy, @DegreeIssuedDate, @DegreeImageUrl);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
@@ -145,6 +151,11 @@ public sealed class SqlUserRepository : IUserRepository
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, user.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, user.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, user.UpdatedAt);
+            SqlRepositoryHelper.AddParam(cmd, "@Degree", SqlDbType.NVarChar, user.Degree);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeNumber", SqlDbType.NVarChar, user.DegreeNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeIssuedBy", SqlDbType.NVarChar, user.DegreeIssuedBy);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeIssuedDate", SqlDbType.Date, user.DegreeIssuedDate);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeImageUrl", SqlDbType.NVarChar, user.DegreeImageUrl);
 
             int newId = Convert.ToInt32(cmd.ExecuteScalar());
             user.SetId(newId);
@@ -167,7 +178,12 @@ public sealed class SqlUserRepository : IUserRepository
                     Address = @Address,
                     Role = @Role,
                     IsActive = @IsActive,
-                    UpdatedAt = @UpdatedAt
+                    UpdatedAt = @UpdatedAt,
+                    Degree = @Degree,
+                    DegreeNumber = @DegreeNumber,
+                    DegreeIssuedBy = @DegreeIssuedBy,
+                    DegreeIssuedDate = @DegreeIssuedDate,
+                    DegreeImageUrl = @DegreeImageUrl
                 WHERE UserId = @UserId;
                 """;
 
@@ -181,6 +197,11 @@ public sealed class SqlUserRepository : IUserRepository
             SqlRepositoryHelper.AddParam(cmd, "@Role", SqlDbType.TinyInt, (byte)user.Role);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, user.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, user.UpdatedAt ?? DateTime.Now);
+            SqlRepositoryHelper.AddParam(cmd, "@Degree", SqlDbType.NVarChar, user.Degree);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeNumber", SqlDbType.NVarChar, user.DegreeNumber);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeIssuedBy", SqlDbType.NVarChar, user.DegreeIssuedBy);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeIssuedDate", SqlDbType.Date, user.DegreeIssuedDate);
+            SqlRepositoryHelper.AddParam(cmd, "@DegreeImageUrl", SqlDbType.NVarChar, user.DegreeImageUrl);
 
             cmd.ExecuteNonQuery();
         });
@@ -200,6 +221,11 @@ public sealed class SqlUserRepository : IUserRepository
             isActive: reader.GetBoolean(9),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(10),
-            updatedAt: reader.IsDBNull(11) ? null : reader.GetDateTime(11));
+            updatedAt: reader.IsDBNull(11) ? null : reader.GetDateTime(11),
+            degree: reader.IsDBNull(12) ? null : reader.GetString(12),
+            degreeNumber: reader.IsDBNull(13) ? null : reader.GetString(13),
+            degreeIssuedBy: reader.IsDBNull(14) ? null : reader.GetString(14),
+            degreeIssuedDate: reader.IsDBNull(15) ? null : reader.GetDateTime(15),
+            degreeImageUrl: reader.IsDBNull(16) ? null : reader.GetString(16));
     }
 }

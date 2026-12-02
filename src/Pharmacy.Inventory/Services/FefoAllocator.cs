@@ -5,7 +5,8 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Inventory.Services;
 
 /// <summary>
-/// Thuật toán phân bổ xuất kho FEFO (First-Expired-First-Out) cho lô thuốc (BR03).
+/// Thuật toán phân bổ xuất kho FEFO (First-Expired-First-Out) hoặc FIFO (First-In-First-Out) cho lô thuốc (BR03),
+/// hỗ trợ khóa xuất bán lô cận hạn theo cấu hình kho.
 /// </summary>
 public sealed class FefoAllocator
 {
@@ -14,7 +15,9 @@ public sealed class FefoAllocator
         int requestedQuantity,
         DateTime saleDate,
         IEnumerable<DrugBatch> candidateBatches,
-        DateTime? now = null)
+        DateTime? now = null,
+        string stockOutStrategy = "FEFO",
+        int nearExpiryLockDays = 0)
     {
         if (drugId <= 0)
         {
@@ -28,16 +31,36 @@ public sealed class FefoAllocator
 
         ArgumentNullException.ThrowIfNull(candidateBatches);
 
-        var eligibleBatches = candidateBatches
+        List<DrugBatch> sellableBatches = candidateBatches
             .Where(b => b.DrugId == drugId && b.IsSellableAt(saleDate))
-            .OrderBy(b => b.ExpiryDate.Date)
-            .ThenBy(b => b.Id)
+            .ToList();
+
+        int totalBeforeLock = sellableBatches.Sum(b => b.QuantityOnHand);
+
+        IEnumerable<DrugBatch> unlockedBatches = nearExpiryLockDays > 0
+            ? sellableBatches.Where(b => (b.ExpiryDate.Date - saleDate.Date).Days > nearExpiryLockDays)
+            : sellableBatches;
+
+        bool useFifo = string.Equals(stockOutStrategy?.Trim(), "FIFO", StringComparison.OrdinalIgnoreCase);
+        var eligibleBatches = (useFifo
+            ? unlockedBatches
+                .OrderBy(b => b.CreatedAt)
+                .ThenBy(b => b.ImportReceiptId)
+                .ThenBy(b => b.Id)
+            : unlockedBatches
+                .OrderBy(b => b.ExpiryDate.Date)
+                .ThenBy(b => b.Id))
             .ToList();
 
         int totalAvailable = eligibleBatches.Sum(b => b.QuantityOnHand);
-        bool hasEnoughStock = totalAvailable >= requestedQuantity;
-        if (!hasEnoughStock)
+        if (totalAvailable < requestedQuantity)
         {
+            if (nearExpiryLockDays > 0 && totalBeforeLock >= requestedQuantity)
+            {
+                throw new BusinessRuleException(
+                    $"Thuốc #{drugId} chỉ còn lô cận hạn trong vòng {nearExpiryLockDays} ngày nên đã bị khóa xuất bán theo cấu hình kho.");
+            }
+
             throw new InsufficientStockException(drugId, requestedQuantity, totalAvailable);
         }
 

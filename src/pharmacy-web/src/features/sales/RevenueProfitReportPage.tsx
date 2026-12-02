@@ -172,8 +172,7 @@ export function RevenueProfitReportPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Báo cáo Doanh thu, Khách hàng &amp; Lợi nhuận (BC03–BC05)</h2>
-          <p className="text-xs text-outline">Liên thông dữ liệu Kho (TV1) ↔ Bán hàng &amp; Đổi trả (TV2) + Đối soát đa hình BaseDocument LSP (BFD 5.1)</p>
-        </div>
+                  </div>
         <div className="flex flex-wrap items-center gap-2">
           {isAdmin && (
             <button

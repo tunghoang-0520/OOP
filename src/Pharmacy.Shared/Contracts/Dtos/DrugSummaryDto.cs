@@ -16,4 +16,5 @@ public sealed record DrugSummaryDto(
     bool IsActive,
     string StorageCondition = "Thường",
     bool IsReturnable = true,
-    string? Barcode = null);
+    string? Barcode = null,
+    int? MaximumStockLevel = null);

@@ -93,7 +93,7 @@ export function VietQrPaymentModal({
                   type="button"
                   onClick={() => {
                     onClose();
-                    navigate('/vietqr-settings');
+                    navigate('/system-settings?category=VIETQR');
                   }}
                   className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold cursor-pointer"
                 >

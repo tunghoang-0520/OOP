@@ -17,12 +17,14 @@ public sealed class SupplierDebtPaymentService
     private readonly ISupplierRepository _supplierRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
+    private readonly ISystemConfigProvider? _systemConfigProvider;
 
     public SupplierDebtPaymentService(
         ISupplierDebtPaymentRepository debtPaymentRepo,
         ISupplierRepository supplierRepo,
         IUnitOfWork uow,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        ISystemConfigProvider? systemConfigProvider = null)
     {
         ArgumentNullException.ThrowIfNull(debtPaymentRepo);
         ArgumentNullException.ThrowIfNull(supplierRepo);
@@ -33,6 +35,7 @@ public sealed class SupplierDebtPaymentService
         _supplierRepo = supplierRepo;
         _uow = uow;
         _userContext = userContext;
+        _systemConfigProvider = systemConfigProvider;
     }
 
     public IReadOnlyList<SupplierDebtPayment> GetPayments(
@@ -155,7 +158,12 @@ public sealed class SupplierDebtPaymentService
                 ?? throw new ValidationDomainException($"Không tìm thấy phiếu thanh toán công nợ #{paymentId}.");
 
             bool wasCompleted = payment.Status == DocumentStatus.Completed;
-            payment.Cancel(_userContext.Role!.Value, actorUserId, effectiveCancelTime, reason);
+            payment.Cancel(
+                _userContext.Role!.Value,
+                actorUserId,
+                effectiveCancelTime,
+                reason,
+                _systemConfigProvider?.Current.InvoiceCancelWindowHours);
             _debtPaymentRepo.Update(payment, _uow);
 
             if (wasCompleted)

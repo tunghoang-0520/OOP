@@ -122,7 +122,7 @@ public sealed class SqlDrugRepository : IDrugRepository
         {
             const string sql = """
                 SELECT DrugId, DrugCode, Barcode, DrugName, DrugCategoryId, ActiveIngredient, Unit,
-                       ListPrice, MinimumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt
+                       ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt
                 FROM dbo.Drug
                 WHERE DrugId = @DrugId;
                 """;
@@ -141,7 +141,7 @@ public sealed class SqlDrugRepository : IDrugRepository
         {
             const string sql = """
                 SELECT DrugId, DrugCode, Barcode, DrugName, DrugCategoryId, ActiveIngredient, Unit,
-                       ListPrice, MinimumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt
+                       ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt
                 FROM dbo.Drug
                 WHERE DrugCode = @DrugCode;
                 """;
@@ -165,7 +165,7 @@ public sealed class SqlDrugRepository : IDrugRepository
         {
             const string sql = """
                 SELECT DrugId, DrugCode, Barcode, DrugName, DrugCategoryId, ActiveIngredient, Unit,
-                       ListPrice, MinimumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt
+                       ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt
                 FROM dbo.Drug
                 WHERE Barcode = @Barcode;
                 """;
@@ -186,7 +186,7 @@ public sealed class SqlDrugRepository : IDrugRepository
         {
             const string sql = """
                 SELECT d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
-                       d.ListPrice, d.MinimumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
+                       d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
                        COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
                            THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
@@ -194,7 +194,7 @@ public sealed class SqlDrugRepository : IDrugRepository
                 LEFT JOIN dbo.DrugBatch db ON db.DrugId = d.DrugId
                 WHERE d.DrugId = @DrugId
                 GROUP BY d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
-                         d.ListPrice, d.MinimumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive;
+                         d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
@@ -221,7 +221,7 @@ public sealed class SqlDrugRepository : IDrugRepository
         {
             const string sql = """
                 SELECT d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
-                       d.ListPrice, d.MinimumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
+                       d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
                        COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
                            THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
@@ -231,7 +231,7 @@ public sealed class SqlDrugRepository : IDrugRepository
                   AND (@DrugCategoryId IS NULL OR d.DrugCategoryId = @DrugCategoryId)
                   AND (@Keyword IS NULL OR d.DrugCode LIKE @Keyword OR d.Barcode LIKE @Keyword OR d.DrugName LIKE @Keyword OR d.ActiveIngredient LIKE @Keyword)
                 GROUP BY d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.DrugCategoryId, d.ActiveIngredient, d.Unit,
-                         d.ListPrice, d.MinimumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive
+                         d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive
                 HAVING (@OnlyBelowMinimum = 0 OR COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
                            THEN db.QuantityOnHand ELSE 0 END), 0) <= d.MinimumStockLevel)
@@ -265,11 +265,11 @@ public sealed class SqlDrugRepository : IDrugRepository
             const string sql = """
                 INSERT INTO dbo.Drug
                     (DrugCode, Barcode, DrugName, DrugCategoryId, ActiveIngredient, Unit, ListPrice,
-                     MinimumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt)
+                     MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive, CreatedAt, UpdatedAt)
                 OUTPUT INSERTED.DrugId
                 VALUES
                     (@DrugCode, @Barcode, @DrugName, @DrugCategoryId, @ActiveIngredient, @Unit, @ListPrice,
-                     @MinimumStockLevel, @StorageCondition, @IsReturnable, @IsActive, @CreatedAt, @UpdatedAt);
+                     @MinimumStockLevel, @MaximumStockLevel, @StorageCondition, @IsReturnable, @IsActive, @CreatedAt, @UpdatedAt);
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
@@ -281,6 +281,7 @@ public sealed class SqlDrugRepository : IDrugRepository
             SqlRepositoryHelper.AddParam(cmd, "@Unit", SqlDbType.NVarChar, drug.Unit);
             SqlRepositoryHelper.AddDecimalParam(cmd, "@ListPrice", drug.ListPrice);
             SqlRepositoryHelper.AddParam(cmd, "@MinimumStockLevel", SqlDbType.Int, drug.MinimumStockLevel);
+            SqlRepositoryHelper.AddParam(cmd, "@MaximumStockLevel", SqlDbType.Int, drug.MaximumStockLevel);
             SqlRepositoryHelper.AddParam(cmd, "@StorageCondition", SqlDbType.NVarChar, drug.StorageCondition);
             SqlRepositoryHelper.AddParam(cmd, "@IsReturnable", SqlDbType.Bit, drug.IsReturnable);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
@@ -308,6 +309,7 @@ public sealed class SqlDrugRepository : IDrugRepository
                     Unit = @Unit,
                     ListPrice = @ListPrice,
                     MinimumStockLevel = @MinimumStockLevel,
+                    MaximumStockLevel = @MaximumStockLevel,
                     StorageCondition = @StorageCondition,
                     IsReturnable = @IsReturnable,
                     IsActive = @IsActive,
@@ -324,6 +326,7 @@ public sealed class SqlDrugRepository : IDrugRepository
             SqlRepositoryHelper.AddParam(cmd, "@Unit", SqlDbType.NVarChar, drug.Unit);
             SqlRepositoryHelper.AddDecimalParam(cmd, "@ListPrice", drug.ListPrice);
             SqlRepositoryHelper.AddParam(cmd, "@MinimumStockLevel", SqlDbType.Int, drug.MinimumStockLevel);
+            SqlRepositoryHelper.AddParam(cmd, "@MaximumStockLevel", SqlDbType.Int, drug.MaximumStockLevel);
             SqlRepositoryHelper.AddParam(cmd, "@StorageCondition", SqlDbType.NVarChar, drug.StorageCondition);
             SqlRepositoryHelper.AddParam(cmd, "@IsReturnable", SqlDbType.Bit, drug.IsReturnable);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
@@ -360,7 +363,8 @@ public sealed class SqlDrugRepository : IDrugRepository
             updatedAt: reader.IsDBNull(reader.GetOrdinal("UpdatedAt")) ? null : reader.GetDateTime(reader.GetOrdinal("UpdatedAt")),
             storageCondition: reader.GetString(reader.GetOrdinal("StorageCondition")),
             isReturnable: reader.GetBoolean(reader.GetOrdinal("IsReturnable")),
-            barcode: reader.IsDBNull(reader.GetOrdinal("Barcode")) ? null : reader.GetString(reader.GetOrdinal("Barcode")));
+            barcode: reader.IsDBNull(reader.GetOrdinal("Barcode")) ? null : reader.GetString(reader.GetOrdinal("Barcode")),
+            maximumStockLevel: reader.IsDBNull(reader.GetOrdinal("MaximumStockLevel")) ? null : reader.GetInt32(reader.GetOrdinal("MaximumStockLevel")));
     }
 
     private static DrugSummaryDto MapDrugSummary(SqlDataReader reader)
@@ -378,6 +382,7 @@ public sealed class SqlDrugRepository : IDrugRepository
             IsActive: reader.GetBoolean(reader.GetOrdinal("IsActive")),
             StorageCondition: reader.GetString(reader.GetOrdinal("StorageCondition")),
             IsReturnable: reader.GetBoolean(reader.GetOrdinal("IsReturnable")),
-            Barcode: reader.IsDBNull(reader.GetOrdinal("Barcode")) ? null : reader.GetString(reader.GetOrdinal("Barcode")));
+            Barcode: reader.IsDBNull(reader.GetOrdinal("Barcode")) ? null : reader.GetString(reader.GetOrdinal("Barcode")),
+            MaximumStockLevel: reader.IsDBNull(reader.GetOrdinal("MaximumStockLevel")) ? null : reader.GetInt32(reader.GetOrdinal("MaximumStockLevel")));
     }
 }

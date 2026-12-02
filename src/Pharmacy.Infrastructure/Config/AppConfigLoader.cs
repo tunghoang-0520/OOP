@@ -16,6 +16,21 @@ public sealed record GeminiAiConfig(
 }
 
 /// <summary>
+/// Cấu hình tích hợp Google Drive API (OAuth 2.0) cho sao lưu và phục hồi đám mây.
+/// </summary>
+public sealed record GoogleDriveConfig(
+    string ClientId,
+    string ClientSecret,
+    string RedirectUri)
+{
+    public static GoogleDriveConfig Default { get; } = new(string.Empty, string.Empty, string.Empty);
+
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(ClientId) &&
+        !string.IsNullOrWhiteSpace(ClientSecret);
+}
+
+/// <summary>
 /// Đối tượng cấu hình bất biến dùng chung cho toàn bộ ứng dụng TV1 ↔ TV2.
 /// </summary>
 public sealed record PharmacyAppConfig(
@@ -26,9 +41,11 @@ public sealed record PharmacyAppConfig(
     int CommandTimeoutSeconds,
     string LogDirectory,
     string SourceFilePath,
-    GeminiAiConfig? GeminiAi = null)
+    GeminiAiConfig? GeminiAi = null,
+    GoogleDriveConfig? GoogleDrive = null)
 {
     public GeminiAiConfig EffectiveGeminiAi => GeminiAi ?? GeminiAiConfig.Default;
+    public GoogleDriveConfig EffectiveGoogleDrive => GoogleDrive ?? GoogleDriveConfig.Default;
 }
 
 /// <summary>
@@ -123,6 +140,17 @@ public static class AppConfigLoader
             "GeminiAi:TimeoutSeconds");
         bool enableDemoFallback = geminiSection.EnableDemoFallback ?? GeminiAiConfig.Default.EnableDemoFallback;
 
+        RawGoogleDriveSection driveSection = root?.GoogleDrive ?? new RawGoogleDriveSection();
+        string driveClientId = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_CLIENT_ID")?.Trim()
+            ?? driveSection.ClientId?.Trim()
+            ?? string.Empty;
+        string driveClientSecret = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_CLIENT_SECRET")?.Trim()
+            ?? driveSection.ClientSecret?.Trim()
+            ?? string.Empty;
+        string driveRedirectUri = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_REDIRECT_URI")?.Trim()
+            ?? driveSection.RedirectUri?.Trim()
+            ?? string.Empty;
+
         return new PharmacyAppConfig(
             ConnectionString: connectionString,
             NearExpiryWarningDays: nearExpiryWarningDays,
@@ -131,7 +159,8 @@ public static class AppConfigLoader
             CommandTimeoutSeconds: commandTimeoutSeconds,
             LogDirectory: logDirectory,
             SourceFilePath: resolvedPath,
-            GeminiAi: new GeminiAiConfig(geminiApiKey, geminiModel, geminiTimeoutSeconds, enableDemoFallback));
+            GeminiAi: new GeminiAiConfig(geminiApiKey, geminiModel, geminiTimeoutSeconds, enableDemoFallback),
+            GoogleDrive: new GoogleDriveConfig(driveClientId, driveClientSecret, driveRedirectUri));
     }
 
     /// <summary>
@@ -190,6 +219,7 @@ public static class AppConfigLoader
         public RawConnectionStringsSection? ConnectionStrings { get; init; }
         public RawAppSettingsSection? AppSettings { get; init; }
         public RawGeminiAiSection? GeminiAi { get; init; }
+        public RawGoogleDriveSection? GoogleDrive { get; init; }
     }
 
     private sealed class RawConnectionStringsSection
@@ -212,5 +242,12 @@ public static class AppConfigLoader
         public string? Model { get; init; }
         public int? TimeoutSeconds { get; init; }
         public bool? EnableDemoFallback { get; init; }
+    }
+
+    private sealed class RawGoogleDriveSection
+    {
+        public string? ClientId { get; init; }
+        public string? ClientSecret { get; init; }
+        public string? RedirectUri { get; init; }
     }
 }

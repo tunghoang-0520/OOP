@@ -29,7 +29,7 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
             const string headerSql = """
                 SELECT InvoiceId, InvoiceCode, DocumentDate, CustomerId, CreatedByUserId,
                        PaymentMethod, DiscountStrategyCode, Subtotal, DiscountAmount, TotalAmount,
-                       EarnedPoints, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt
+                       EarnedPoints, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt, ShiftId
                 FROM dbo.Invoice
                 WHERE InvoiceId = @InvoiceId;
                 """;
@@ -59,7 +59,7 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
             const string headerSql = """
                 SELECT InvoiceId, InvoiceCode, DocumentDate, CustomerId, CreatedByUserId,
                        PaymentMethod, DiscountStrategyCode, Subtotal, DiscountAmount, TotalAmount,
-                       EarnedPoints, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt
+                       EarnedPoints, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt, ShiftId
                 FROM dbo.Invoice
                 WHERE InvoiceCode = @InvoiceCode;
                 """;
@@ -97,7 +97,7 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
                 SELECT inv.InvoiceId, inv.InvoiceCode, inv.DocumentDate, inv.CustomerId, inv.CreatedByUserId,
                        inv.PaymentMethod, inv.DiscountStrategyCode, inv.Subtotal, inv.DiscountAmount, inv.TotalAmount,
                        inv.EarnedPoints, inv.Status, inv.CancelReason, inv.CancelledByUserId, inv.CancelledAt, inv.Notes,
-                       inv.CreatedAt, inv.UpdatedAt
+                       inv.CreatedAt, inv.UpdatedAt, inv.ShiftId
                 FROM dbo.Invoice inv
                 LEFT JOIN dbo.Customer c ON c.CustomerId = inv.CustomerId
                 WHERE (@FromDate IS NULL OR inv.DocumentDate >= @FromDate)
@@ -178,11 +178,11 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
                 INSERT INTO dbo.Invoice
                     (InvoiceCode, DocumentDate, CustomerId, CreatedByUserId, PaymentMethod,
                      DiscountStrategyCode, Subtotal, DiscountAmount, TotalAmount, EarnedPoints,
-                     Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt)
+                     Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt, UpdatedAt, ShiftId)
                 VALUES
                     (@InvoiceCode, @DocumentDate, @CustomerId, @CreatedByUserId, @PaymentMethod,
                      @DiscountStrategyCode, @Subtotal, @DiscountAmount, @TotalAmount, @EarnedPoints,
-                     @Status, @CancelReason, @CancelledByUserId, @CancelledAt, @Notes, @CreatedAt, @UpdatedAt);
+                     @Status, @CancelReason, @CancelledByUserId, @CancelledAt, @Notes, @CreatedAt, @UpdatedAt, @ShiftId);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
@@ -206,6 +206,7 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
                 SqlRepositoryHelper.AddParam(cmd, "@Notes", SqlDbType.NVarChar, invoice.Notes);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, invoice.CreatedAt);
                 SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, invoice.UpdatedAt);
+                SqlRepositoryHelper.AddParam(cmd, "@ShiftId", SqlDbType.Int, invoice.ShiftId);
 
                 newId = Convert.ToInt32(cmd.ExecuteScalar());
             }
@@ -335,7 +336,8 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
             notes: reader.IsDBNull(15) ? null : reader.GetString(15),
             id: reader.GetInt32(0),
             createdAt: reader.GetDateTime(16),
-            updatedAt: reader.IsDBNull(17) ? null : reader.GetDateTime(17));
+            updatedAt: reader.IsDBNull(17) ? null : reader.GetDateTime(17),
+            shiftId: reader.IsDBNull(18) ? null : reader.GetInt32(18));
     }
 
     private static InvoiceItem MapLine(SqlDataReader reader)

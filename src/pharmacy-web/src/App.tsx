@@ -19,9 +19,13 @@ import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
 import { PromotionCatalogPage } from './features/sales/PromotionCatalogPage';
 import { PosCheckoutPage } from './features/sales/PosCheckoutPage';
 import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
+import { ShiftManagementPage } from './features/sales/ShiftManagementPage';
+import { InvoiceManagementPage } from './features/sales/InvoiceManagementPage';
 import { RevenueProfitReportPage } from './features/sales/RevenueProfitReportPage';
 import { ForecastAndClearancePage } from './features/sales/ForecastAndClearancePage';
-import { VietQrSettingsPage } from './features/sales/VietQrSettingsPage';
+import { SystemSettingsPage } from './features/system/SystemSettingsPage';
+import { PermissionManagementPage } from './features/system/PermissionManagementPage';
+import { BackupRestorePage } from './features/system/BackupRestorePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,10 +65,30 @@ export function App() {
                   }
                 />
                 <Route
-                  path="vietqr-settings"
+                  path="permissions"
                   element={
                     <RoleRouteGuard allowedRoles={['Admin']}>
-                      <VietQrSettingsPage />
+                      <PermissionManagementPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="vietqr-settings"
+                  element={<Navigate to="/system-settings?category=VIETQR" replace />}
+                />
+                <Route
+                  path="system-settings"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin']}>
+                      <SystemSettingsPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="backup-restore"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin']}>
+                      <BackupRestorePage />
                     </RoleRouteGuard>
                   }
                 />
@@ -119,10 +143,26 @@ export function App() {
                   }
                 />
                 <Route
+                  path="invoices"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <InvoiceManagementPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
                   path="returns"
                   element={
                     <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
                       <ReturnExchangePage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="shifts"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <ShiftManagementPage />
                     </RoleRouteGuard>
                   }
                 />

@@ -15,11 +15,13 @@ public sealed class CatalogService
     private readonly IDrugRepository _drugRepo;
     private readonly ISupplierRepository _supplierRepo;
     private readonly ICurrentUserContext _userContext;
+    private readonly IDrugUnitConversionRepository? _unitConversionRepo;
 
     public CatalogService(
         IDrugRepository drugRepo,
         ISupplierRepository supplierRepo,
-        ICurrentUserContext userContext)
+        ICurrentUserContext userContext,
+        IDrugUnitConversionRepository? unitConversionRepo = null)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(supplierRepo);
@@ -28,6 +30,7 @@ public sealed class CatalogService
         _drugRepo = drugRepo;
         _supplierRepo = supplierRepo;
         _userContext = userContext;
+        _unitConversionRepo = unitConversionRepo;
     }
 
     public IReadOnlyList<DrugCategory> GetAllGroups(bool includeInactive = false)
@@ -44,6 +47,83 @@ public sealed class CatalogService
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _drugRepo.Search(keyword, drugGroupId, onlyBelowMinimum, includeInactive);
+    }
+
+    public IReadOnlyList<DrugUnitConversion> GetDrugUnitConversions(int drugId)
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+        if (_unitConversionRepo is null)
+        {
+            return [];
+        }
+
+        return _unitConversionRepo.GetByDrugId(drugId);
+    }
+
+    public IReadOnlyDictionary<int, IReadOnlyList<DrugUnitConversion>> GetAllDrugUnitConversions()
+    {
+        RoleGuard.RequireAuthenticated(_userContext);
+        if (_unitConversionRepo is null)
+        {
+            return new Dictionary<int, IReadOnlyList<DrugUnitConversion>>();
+        }
+
+        return _unitConversionRepo.GetAllGroupedByDrugId();
+    }
+
+    public IReadOnlyList<DrugUnitConversion> SaveDrugUnitConversions(
+        int drugId,
+        IReadOnlyList<DrugUnitConversion> items)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        if (_unitConversionRepo is null)
+        {
+            throw new BusinessRuleException("Kho lưu trữ quy đổi đơn vị chưa được cấu hình.");
+        }
+
+        Drug drug = _drugRepo.GetById(drugId)
+            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
+
+        ArgumentNullException.ThrowIfNull(items);
+
+        var distinctUnits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var normalized = new List<DrugUnitConversion>(items.Count);
+        int sortOrder = 0;
+
+        foreach (DrugUnitConversion item in items)
+        {
+            if (!distinctUnits.Add(item.UnitName))
+            {
+                throw new ValidationDomainException($"Đơn vị tính '{item.UnitName}' bị trùng lặp trong bảng quy đổi.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.Barcode))
+            {
+                DrugUnitConversion? existingConv = _unitConversionRepo.GetByBarcode(item.Barcode);
+                if (existingConv is not null && existingConv.DrugId != drugId)
+                {
+                    throw new BusinessRuleException($"Mã vạch '{item.Barcode}' đã được gán cho đơn vị của một thuốc khác.");
+                }
+
+                Drug? existingDrug = _drugRepo.GetByBarcode(item.Barcode);
+                if (existingDrug is not null && existingDrug.Id != drugId)
+                {
+                    throw new BusinessRuleException($"Mã vạch '{item.Barcode}' đã được gán cho thuốc '{existingDrug.DrugName}'.");
+                }
+            }
+
+            normalized.Add(new DrugUnitConversion(
+                drugId: drug.Id,
+                unitName: item.UnitName,
+                conversionFactor: item.ConversionFactor,
+                sellingPrice: item.SellingPrice,
+                barcode: item.Barcode,
+                isBaseUnit: item.IsBaseUnit,
+                sortOrder: sortOrder++));
+        }
+
+        _unitConversionRepo.ReplaceForDrug(drug.Id, normalized);
+        return _unitConversionRepo.GetByDrugId(drug.Id);
     }
 
     public IReadOnlyList<Supplier> GetSuppliers(string? keyword = null, bool includeInactive = false)
@@ -124,7 +204,8 @@ public sealed class CatalogService
         int minimumStockLevel,
         string? storageCondition = null,
         bool? isReturnable = null,
-        string? barcode = null)
+        string? barcode = null,
+        int? maximumStockLevel = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
 
@@ -144,7 +225,9 @@ public sealed class CatalogService
 
         drug.UpdateDetails(drugName, drugGroupId, activeIngredient, unit, storageCondition: storageCondition, isReturnable: isReturnable, barcode: barcode);
         drug.ChangeListedPrice(listPrice);
+        drug.UpdateMaximumStockThreshold(null);
         drug.UpdateMinimumStockThreshold(minimumStockLevel);
+        drug.UpdateMaximumStockThreshold(maximumStockLevel);
         _drugRepo.Update(drug);
     }
 

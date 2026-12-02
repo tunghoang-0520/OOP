@@ -291,8 +291,7 @@ export function StockDisposalPage() {
     <div className="space-y-4">
       <div>
         <h2 className="font-headline text-xl font-bold text-on-surface">Kiểm kê &amp; Xuất hủy Lô thuốc [Master-Detail #2]</h2>
-        <p className="text-xs text-outline">Quy trình 2 bước: Kiểm kê chênh lệch theo lô → Lập biên bản xuất hủy trình Admin phê duyệt (BFD 3.3, BR04)</p>
-      </div>
+              </div>
 
       {/* 2 Tabs */}
       <div className="inline-flex p-1 rounded-xl bg-surface-low border border-border-hairline gap-1">

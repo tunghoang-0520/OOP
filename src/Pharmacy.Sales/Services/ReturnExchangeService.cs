@@ -56,6 +56,8 @@ public sealed class ReturnExchangeService
     private readonly IUnitOfWork _uow;
     private readonly IPharmacyEventBus _eventBus;
     private readonly ICurrentUserContext _userContext;
+    private readonly ISystemConfigProvider? _systemConfigProvider;
+    private readonly IWorkShiftRepository? _shiftRepo;
 
     public ReturnExchangeService(
         IReturnReceiptRepository returnRepo,
@@ -65,7 +67,9 @@ public sealed class ReturnExchangeService
         IUnitOfWork uow,
         IPharmacyEventBus eventBus,
         ICurrentUserContext userContext,
-        IInventoryQueryService? inventoryQueryService = null)
+        IInventoryQueryService? inventoryQueryService = null,
+        ISystemConfigProvider? systemConfigProvider = null,
+        IWorkShiftRepository? shiftRepo = null)
     {
         ArgumentNullException.ThrowIfNull(returnRepo);
         ArgumentNullException.ThrowIfNull(invoiceRepo);
@@ -83,6 +87,8 @@ public sealed class ReturnExchangeService
         _uow = uow;
         _eventBus = eventBus;
         _userContext = userContext;
+        _systemConfigProvider = systemConfigProvider;
+        _shiftRepo = shiftRepo;
     }
 
     public ReturnReceipt? GetById(int returnDocumentId)
@@ -188,6 +194,12 @@ public sealed class ReturnExchangeService
             throw new ValidationDomainException("Phiếu đổi trả phải có ít nhất một dòng thuốc cần đổi trả.");
         }
 
+        bool requireOriginalInvoice = _systemConfigProvider?.Current.RequireOriginalInvoiceForReturn ?? true;
+        if (requireOriginalInvoice && request.OriginalInvoiceId <= 0)
+        {
+            throw new BusinessRuleException("Theo cấu hình hệ thống, giao dịch đổi/trả thuốc bắt buộc phải kèm hóa đơn gốc (BR15).");
+        }
+
         if (_returnRepo.GetByCode(request.ReturnDocumentCode.Trim()) is not null)
         {
             throw new BusinessRuleException($"Mã phiếu đổi trả '{request.ReturnDocumentCode.Trim()}' đã tồn tại.");
@@ -203,6 +215,7 @@ public sealed class ReturnExchangeService
         }
 
         DateTime returnDate = request.ReturnDate ?? DateTime.Now;
+        int? activeShiftId = _shiftRepo?.GetCurrentOpen()?.Id;
         var returnDoc = new ReturnReceipt(
             returnDocumentCode: request.ReturnDocumentCode,
             originalInvoiceId: originalInvoice.Id,
@@ -212,10 +225,13 @@ public sealed class ReturnExchangeService
             reason: request.Reason,
             customerId: originalInvoice.CustomerId,
             notes: request.Notes,
-            createdAt: returnDate);
+            createdAt: returnDate,
+            shiftId: activeShiftId);
 
-        // BR15: Kiểm tra hạn đổi trả <= 7 ngày kể từ ngày lập hóa đơn gốc
-        returnDoc.EnsureWithinReturnWindow(originalInvoice.DocumentDate);
+        // BR15: Kiểm tra hạn đổi trả theo cấu hình hệ thống
+        returnDoc.EnsureWithinReturnWindow(
+            originalInvoice.DocumentDate,
+            _systemConfigProvider?.Current.ReturnWindowDays);
 
         IReadOnlyDictionary<int, int> alreadyReturnedByBatch = _returnRepo.GetReturnedQuantitiesByInvoiceId(originalInvoice.Id);
         Dictionary<int, InvoiceItem> originalLinesByBatch = originalInvoice.Items.ToDictionary(x => x.BatchId);
@@ -417,7 +433,11 @@ public sealed class ReturnExchangeService
 
         DateTime effectiveCancelTime = cancelTime ?? DateTime.Now;
         bool wasCompleted = returnDoc.Status == DocumentStatus.Completed;
-        returnDoc.Cancel(UserRole.Admin, effectiveCancelTime, reason);
+        returnDoc.Cancel(
+            UserRole.Admin,
+            effectiveCancelTime,
+            reason,
+            _systemConfigProvider?.Current.InvoiceCancelWindowHours);
 
         List<BatchDeductRequest> deductRequests = wasCompleted
             ? returnDoc.Items

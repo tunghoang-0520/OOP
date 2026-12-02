@@ -13,6 +13,17 @@ public interface IInventoryService
     IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(int drugId, int quantity, DateTime saleDate, IUnitOfWork uow);
 
     /// <summary>
+    /// Phân bổ và trừ tồn kho theo cấu hình FEFO/FIFO, hỗ trợ Admin mở khóa lô cận hạn khi được phép.
+    /// </summary>
+    IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(
+        int drugId,
+        int quantity,
+        DateTime saleDate,
+        IUnitOfWork uow,
+        bool overrideNearExpiryLock)
+        => AllocateAndDeductFefo(drugId, quantity, saleDate, uow);
+
+    /// <summary>
     /// Hoàn tồn kho về đúng từng lô thuốc khi hủy hóa đơn hoặc đổi trả trong cùng transaction.
     /// </summary>
     void RestoreBatchStock(IReadOnlyList<BatchRestoreRequest> items, IUnitOfWork uow);

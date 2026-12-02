@@ -251,6 +251,17 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
     }
 
     [Fact]
+    public async Task PutUserRole_AsNonAdmin_ReturnsForbidden()
+    {
+        using var client = CreateCookieClient();
+        HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+
+        HttpResponseMessage res = await client.PutAsJsonAsync("/api/users/2/role", new { role = 2 });
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    [Fact]
     public async Task GetCustomers_DefaultQuery_ReturnsActiveCustomers()
     {
         using var client = CreateCookieClient();

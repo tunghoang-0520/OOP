@@ -24,6 +24,11 @@ CREATE TABLE dbo.[User]
     PhoneNumber   NVARCHAR(20)      NULL,
     Email         NVARCHAR(120)     NULL,
     Address       NVARCHAR(255)     NULL,
+    Degree        NVARCHAR(120)     NULL,
+    DegreeNumber  NVARCHAR(60)      NULL,
+    DegreeIssuedBy NVARCHAR(150)    NULL,
+    DegreeIssuedDate DATE           NULL,
+    DegreeImageUrl NVARCHAR(300)    NULL,
     Role          TINYINT           NOT NULL, -- 1 = Admin, 2 = WarehouseManager, 3 = Pharmacist
     IsActive      BIT               NOT NULL CONSTRAINT DF_User_IsActive DEFAULT (1),
     CreatedAt     DATETIME2(0)      NOT NULL CONSTRAINT DF_User_CreatedAt DEFAULT (SYSDATETIME()),
@@ -383,6 +388,48 @@ CREATE TABLE dbo.Customer
 );
 GO
 
+-- 10b. WorkShift (POS Cashier Shift Management - single open shift per store)
+CREATE TABLE dbo.WorkShift
+(
+    WorkShiftId        INT IDENTITY(1,1) NOT NULL,
+    ShiftCode          NVARCHAR(30)      NOT NULL,
+    OpenedByUserId     INT               NOT NULL,
+    OpenedAt           DATETIME2(0)      NOT NULL CONSTRAINT DF_WorkShift_OpenedAt DEFAULT (SYSDATETIME()),
+    OpeningCash        DECIMAL(18,2)     NOT NULL CONSTRAINT DF_WorkShift_OpeningCash DEFAULT (0),
+    ClosedByUserId     INT               NULL,
+    ClosedAt           DATETIME2(0)      NULL,
+    ExpectedCash       DECIMAL(18,2)     NULL,
+    ActualClosingCash  DECIMAL(18,2)     NULL,
+    CashVariance       DECIMAL(18,2)     NULL,
+    Status             TINYINT           NOT NULL CONSTRAINT DF_WorkShift_Status DEFAULT (1), -- 1=Open, 2=Closed
+    OpenNotes          NVARCHAR(400)     NULL,
+    CloseNotes         NVARCHAR(400)     NULL,
+    CreatedAt          DATETIME2(0)      NOT NULL CONSTRAINT DF_WorkShift_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt          DATETIME2(0)      NULL,
+
+    CONSTRAINT PK_WorkShift PRIMARY KEY CLUSTERED (WorkShiftId),
+    CONSTRAINT UQ_WorkShift_ShiftCode UNIQUE (ShiftCode),
+    CONSTRAINT FK_WorkShift_OpenedByUser FOREIGN KEY (OpenedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT FK_WorkShift_ClosedByUser FOREIGN KEY (ClosedByUserId)
+        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
+    CONSTRAINT CK_WorkShift_OpeningCash CHECK (OpeningCash >= 0),
+    CONSTRAINT CK_WorkShift_ActualClosingCash CHECK (ActualClosingCash IS NULL OR ActualClosingCash >= 0),
+    CONSTRAINT CK_WorkShift_Status CHECK (Status IN (1, 2)),
+    CONSTRAINT CK_WorkShift_ClosedAt CHECK (ClosedAt IS NULL OR ClosedAt >= OpenedAt)
+);
+GO
+
+CREATE UNIQUE NONCLUSTERED INDEX UX_WorkShift_SingleOpenShift
+    ON dbo.WorkShift (Status)
+    WHERE Status = 1;
+GO
+
+CREATE NONCLUSTERED INDEX IX_WorkShift_OpenedAt_Status
+    ON dbo.WorkShift (OpenedAt DESC, Status)
+    INCLUDE (ShiftCode, OpenedByUserId, ClosedByUserId, OpeningCash, ExpectedCash, ActualClosingCash, CashVariance);
+GO
+
 -- 11. Invoice (Supports BR08 financial invariants & BR09 24h cancellation State Guard)
 CREATE TABLE dbo.Invoice
 (
@@ -390,6 +437,7 @@ CREATE TABLE dbo.Invoice
     InvoiceCode           NVARCHAR(30)      NOT NULL,
     DocumentDate          DATETIME2(0)      NOT NULL CONSTRAINT DF_Invoice_DocumentDate DEFAULT (SYSDATETIME()),
     CustomerId            INT               NULL, -- NULL for walk-in customers without loyalty points
+    ShiftId               INT               NULL,
     CreatedByUserId       INT               NOT NULL,
     PaymentMethod         TINYINT           NOT NULL CONSTRAINT DF_Invoice_PaymentMethod DEFAULT (1), -- 1=Cash, 2=BankTransfer
     DiscountStrategyCode  NVARCHAR(40)      NOT NULL CONSTRAINT DF_Invoice_DiscountStrategyCode DEFAULT (N'NONE'),
@@ -409,6 +457,8 @@ CREATE TABLE dbo.Invoice
     CONSTRAINT UQ_Invoice_InvoiceCode UNIQUE (InvoiceCode),
     CONSTRAINT FK_Invoice_Customer FOREIGN KEY (CustomerId)
         REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
+    CONSTRAINT FK_Invoice_WorkShift FOREIGN KEY (ShiftId)
+        REFERENCES dbo.WorkShift(WorkShiftId) ON DELETE NO ACTION,
     CONSTRAINT FK_Invoice_CreatedByUser FOREIGN KEY (CreatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT FK_Invoice_CancelledByUser FOREIGN KEY (CancelledByUserId)
@@ -538,6 +588,7 @@ CREATE TABLE dbo.ReturnReceipt
     ReturnDocumentCode  NVARCHAR(30)      NOT NULL,
     OriginalInvoiceId   INT               NOT NULL,
     CustomerId          INT               NULL,
+    ShiftId             INT               NULL,
     CreatedByUserId     INT               NOT NULL,
     DocumentDate        DATETIME2(0)      NOT NULL CONSTRAINT DF_ReturnReceipt_DocumentDate DEFAULT (SYSDATETIME()),
     TransactionType     TINYINT           NOT NULL, -- 1 = Return, 2 = Exchange
@@ -554,6 +605,8 @@ CREATE TABLE dbo.ReturnReceipt
         REFERENCES dbo.Invoice(InvoiceId) ON DELETE NO ACTION,
     CONSTRAINT FK_ReturnReceipt_Customer FOREIGN KEY (CustomerId)
         REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
+    CONSTRAINT FK_ReturnReceipt_WorkShift FOREIGN KEY (ShiftId)
+        REFERENCES dbo.WorkShift(WorkShiftId) ON DELETE NO ACTION,
     CONSTRAINT FK_ReturnReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT CK_ReturnReceipt_TransactionType CHECK (TransactionType IN (1, 2)),

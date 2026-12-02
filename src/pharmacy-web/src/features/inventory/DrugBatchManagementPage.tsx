@@ -42,11 +42,13 @@ interface BatchManagementItemDto {
   isNearExpiry: boolean;
   isExpired: boolean;
   stockValue: number;
+  isLockedForSale?: boolean;
 }
 
 interface BatchManagementResultDto {
   referenceDate: string;
   warningDays: number;
+  lockDays?: number;
   totalBatches: number;
   activeBatches: number;
   nearExpiryBatchCount: number;
@@ -152,6 +154,9 @@ export function DrugBatchManagementPage() {
         } else if (item.isExpired || item.row.status === 'Expired') {
           label = 'Hết hạn';
           tone = 'danger';
+        } else if (item.isLockedForSale) {
+          label = `Khóa bán (${Math.max(0, item.daysRemaining)}n)`;
+          tone = 'danger';
         } else if (item.isNearExpiry) {
           label = `Cận date (${Math.max(0, item.daysRemaining)}n)`;
           tone = 'warning';
@@ -186,7 +191,6 @@ export function DrugBatchManagementPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Lô thuốc &amp; Hạn sử dụng (FEFO)</h2>
-          <p className="text-xs text-outline">Theo dõi từng lô nhập, cảnh báo cận date và quét đánh dấu lô hết hạn (BFD 3.2)</p>
         </div>
         {canMarkExpired && (
           <button
@@ -292,8 +296,8 @@ export function DrugBatchManagementPage() {
           loading={isLoading}
           rowClassName={(i) =>
             cn(
-              i.isExpired && i.row.status !== 'Disposed' && 'bg-rose-50/45',
-              !i.isExpired && i.isNearExpiry && 'bg-amber-50/45'
+              (i.isExpired || i.isLockedForSale) && i.row.status !== 'Disposed' && 'bg-rose-50/45',
+              !i.isExpired && !i.isLockedForSale && i.isNearExpiry && 'bg-amber-50/45'
             )
           }
         />

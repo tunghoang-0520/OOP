@@ -166,8 +166,7 @@ export function SupplierCatalogPage() {
     <div className="space-y-4">
       <div>
         <h2 className="font-headline text-xl font-bold text-on-surface">Danh mục Nhà cung cấp</h2>
-        <p className="text-xs text-outline">Quản lý đối tác cung ứng dược phẩm và theo dõi công nợ hiện hành (BFD 2.2)</p>
-      </div>
+              </div>
 
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[240px]">

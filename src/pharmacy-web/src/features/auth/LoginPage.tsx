@@ -4,14 +4,18 @@ import { Activity, Eye, EyeOff, Lock, ShieldCheck, Sparkles, User as UserIcon } 
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../lib/apiClient';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
+import { usePharmacyProfile } from '../system/usePharmacyProfile';
 
 export function LoginPage() {
   const { user, login } = useAuth();
+  const { profile: pharmacyProfile } = usePharmacyProfile();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -62,16 +66,28 @@ export function LoginPage() {
 
           <div className="relative">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
-                <svg className="w-6 h-6 text-secondary-fixed" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M12 3v18M3 12h18" strokeLinecap="round" />
-                  <rect x="4" y="4" width="16" height="16" rx="4" strokeOpacity="0.45" />
-                </svg>
-              </div>
-              <div>
-                <h1 className="font-headline text-xl font-bold tracking-tight text-white">PharmCare Pro</h1>
-                <p className="text-[10px] font-bold tracking-widest uppercase text-teal-200">
-                  HỆ THỐNG NHÀ THUỐC GPP
+              {pharmacyProfile.pharmacyLogoUrl ? (
+                <img
+                  src={pharmacyProfile.pharmacyLogoUrl}
+                  alt={pharmacyProfile.pharmacyName}
+                  className="w-11 h-11 rounded-xl bg-white object-contain p-1 border border-white/20 shrink-0"
+                />
+              ) : (
+                <div className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20 shrink-0">
+                  <svg className="w-6 h-6 text-secondary-fixed" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <path d="M12 3v18M3 12h18" strokeLinecap="round" />
+                    <rect x="4" y="4" width="16" height="16" rx="4" strokeOpacity="0.45" />
+                  </svg>
+                </div>
+              )}
+              <div className="min-w-0">
+                <h1 className="font-headline text-xl font-bold tracking-tight text-white truncate">
+                  {pharmacyProfile.pharmacyName}
+                </h1>
+                <p className="text-[10px] font-bold tracking-widest uppercase text-teal-200 truncate">
+                  {pharmacyProfile.gppCertificateNumber
+                    ? `CHUẨN GPP: ${pharmacyProfile.gppCertificateNumber}`
+                    : 'HỆ THỐNG NHÀ THUỐC GPP'}
                 </p>
               </div>
             </div>
@@ -133,9 +149,18 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">
-                Mật khẩu
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Mật khẩu
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(true)}
+                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -166,6 +191,12 @@ export function LoginPage() {
           </form>
         </div>
       </div>
+
+      <ForgotPasswordModal
+        open={forgotOpen}
+        initialUsername={username}
+        onClose={() => setForgotOpen(false)}
+      />
     </div>
   );
 }
