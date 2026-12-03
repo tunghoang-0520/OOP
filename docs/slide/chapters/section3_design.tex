@@ -1,104 +1,21 @@
 \section{III. Thiết kế hệ thống}
 
-\subsection{3.1 Thiết kế cơ sở dữ liệu 3NF}
-\begin{frame}{III. Thiết kế --- 3.1 Thiết kế cơ sở dữ liệu \texttt{3NF}}
-  \vspace{-0.55em}
-  \smartfigure[6.7cm]{figures/erd_3nf.png}{Sơ đồ quan hệ 18 bảng chuẩn 3NF, 31 khóa ngoại, 5 bảng n--n và 5 khóa ngoại nối TV2 $\rightarrow$ TV1}
-\end{frame}
+\subsection{3.1 Giao diện React 19 \& Màn hình trọng tâm}
+\begin{frame}{III. Thiết kế hệ thống}
+  \small
+  \begin{itemize}
+    \setlength{\itemsep}{4pt}
+    \item Hệ thống (6 màn): Đăng nhập, Dashboard, Nhân sự, RBAC, Cấu hình, Sao lưu.
+    \item Kho --- TV1 (9 màn): Thuốc, NCC, Đặt hàng, Nhập kho, Lô FEFO, Kiểm kê, Hủy, Trả NCC, Công nợ, \texttt{BC01--02}.
+    \item Bán hàng --- TV2 (10 màn): POS, Hóa đơn, Đổi trả, Ca làm việc, Khách hàng, CTKM, Bảng giá, VietQR, Dự báo, \texttt{BC03--05}.
+  \end{itemize}
 
-\subsection{3.2 Kiến trúc giao diện React 19}
-\begin{frame}{III. Thiết kế --- 3.2 Kiến trúc giao diện \texttt{React 19} (17 màn hình)}
-  \vspace{-0.10em}
-  \begin{center}
-  \begin{tikzpicture}[
-    grp/.style={
-      anchor=north west, rounded corners=4pt, fill=white,
-      minimum width=4.22cm, minimum height=3.15cm
-    }
-  ]
-    % Top banner: Layout tổng thể
-    \node[anchor=north west, draw=hustblue!35, fill=pharmsoft!60, rounded corners=4pt,
-          minimum width=13.2cm, minimum height=0.95cm] (top) at (0, 2.55) {};
-    \node[anchor=north west, text width=12.6cm, align=left, font=\fontsize{6.8}{8.4}\selectfont, text=black]
-      at ([xshift=0.28cm, yshift=-0.16cm]top.north west) {
-      \textbf{\textcolor{hustblue}{Bố cục chuẩn 17 màn hình (\texttt{React 19 + TypeScript}):}}
-      \textbf{Sidebar trái} phân cấp theo vai trò \texttt{RBAC} (Admin, Thủ kho, Dược sĩ);
-      \textbf{Topbar} hiển thị tài khoản, chuông cảnh báo \texttt{Realtime SSE} và tác vụ nhanh.
-    };
-
-    % Row 1: 3 nhóm màn hình
-    \node[grp, draw=pharmmuted!45] (g1) at (0, 1.32) {};
-    \node[circle, fill=pharmmuted, text=white, font=\fontsize{6.4}{7.4}\selectfont\bfseries, minimum size=0.38cm, inner sep=0pt]
-      at ([xshift=0.32cm, yshift=-0.32cm]g1.north west) {01};
-    \node[anchor=west, font=\fontsize{6.8}{8.0}\selectfont\bfseries, text=pharmmuted]
-      at ([xshift=0.58cm, yshift=-0.32cm]g1.north west) {Hệ thống --- 3 màn};
-    \node[anchor=north west, text width=3.80cm, align=left, font=\fontsize{6.3}{7.8}\selectfont]
-      at ([xshift=0.20cm, yshift=-0.64cm]g1.north west) {
-      $\bullet$ \texttt{LoginPage}: Xác thực PBKDF2 \& Cookie.\\[0.32em]
-      $\bullet$ \texttt{DashboardPage}: KPI tồn kho \& cảnh báo SSE.\\[0.32em]
-      $\bullet$ \texttt{UserManagement}: Tài khoản \& RBAC.
-    };
-
-    \node[grp, draw=hustblue!40] (g2) at (4.49, 1.32) {};
-    \node[circle, fill=hustblue, text=white, font=\fontsize{6.4}{7.4}\selectfont\bfseries, minimum size=0.38cm, inner sep=0pt]
-      at ([xshift=0.32cm, yshift=-0.32cm]g2.north west) {02};
-    \node[anchor=west, font=\fontsize{6.8}{8.0}\selectfont\bfseries, text=hustblue]
-      at ([xshift=0.58cm, yshift=-0.32cm]g2.north west) {Kho TV1 --- 7 màn};
-    \node[anchor=north west, text width=3.80cm, align=left, font=\fontsize{6.3}{7.8}\selectfont]
-      at ([xshift=0.20cm, yshift=-0.64cm]g2.north west) {
-      $\bullet$ Nhập kho \& công nợ NCC.\\[0.32em]
-      $\bullet$ Quản lý lô thuốc \& tiêu hủy.\\[0.32em]
-      $\bullet$ Danh mục thuốc, NCC \& \texttt{BC01--02}.
-    };
-
-    \node[grp, draw=pharmteal!40] (g3) at (8.98, 1.32) {};
-    \node[circle, fill=pharmteal, text=white, font=\fontsize{6.4}{7.4}\selectfont\bfseries, minimum size=0.38cm, inner sep=0pt]
-      at ([xshift=0.32cm, yshift=-0.32cm]g3.north west) {03};
-    \node[anchor=west, font=\fontsize{6.8}{8.0}\selectfont\bfseries, text=pharmteal]
-      at ([xshift=0.58cm, yshift=-0.32cm]g3.north west) {Bán TV2 --- 7 màn};
-    \node[anchor=north west, text width=3.80cm, align=left, font=\fontsize{6.3}{7.8}\selectfont]
-      at ([xshift=0.20cm, yshift=-0.64cm]g3.north west) {
-      $\bullet$ Quầy bán \texttt{POS} \& đơn \texttt{Rx}.\\[0.32em]
-      $\bullet$ Đổi trả, khuyến mãi \& khách hàng.\\[0.32em]
-      $\bullet$ \texttt{BC03--05}, xả kho \& dự báo nhập.
-    };
-  \end{tikzpicture}
-  \end{center}
-\end{frame}
-
-\subsection{3.3 Thiết kế màn hình trọng tâm Master-Detail}
-\begin{frame}{III. Thiết kế --- 3.3 Hai màn hình trọng tâm \texttt{Master-Detail}}
-  \vspace{-0.10em}
-  \begin{center}
-  \begin{tikzpicture}[
-    md/.style={
-      anchor=north west, rounded corners=4pt, fill=white,
-      minimum width=6.45cm, minimum height=3.45cm
-    }
-  ]
-    \node[md, draw=pharmteal!45] (m1) at (0, 1.70) {};
-    \node[circle, fill=pharmteal, text=white, font=\fontsize{6.4}{7.4}\selectfont\bfseries, minimum size=0.40cm, inner sep=0pt]
-      at ([xshift=0.34cm, yshift=-0.36cm]m1.north west) {01};
-    \node[anchor=west, font=\fontsize{7.2}{8.4}\selectfont\bfseries, text=pharmteal]
-      at ([xshift=0.64cm, yshift=-0.36cm]m1.north west) {Quầy bán \texttt{PosCheckoutPage}};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\fontsize{6.7}{8.2}\selectfont]
-      at ([xshift=0.24cm, yshift=-0.76cm]m1.north west) {
-      $\bullet$ \textbf{Master:} Chọn khách hàng, cảnh báo dị ứng \& gắn đơn \texttt{Rx} 5 ngày.\\[0.45em]
-      $\bullet$ \textbf{Detail:} Giỏ hàng tự động phân bổ lô \texttt{FEFO}, giá bán lịch sử.\\[0.45em]
-      $\bullet$ \textbf{Thanh toán:} Chọn \texttt{Strategy}, xem trước và chốt giao dịch \texttt{ACID}.
-    };
-
-    \node[md, draw=hustblue!45] (m2) at (6.75, 1.70) {};
-    \node[circle, fill=hustblue, text=white, font=\fontsize{6.4}{7.4}\selectfont\bfseries, minimum size=0.40cm, inner sep=0pt]
-      at ([xshift=0.34cm, yshift=-0.36cm]m2.north west) {02};
-    \node[anchor=west, font=\fontsize{7.2}{8.4}\selectfont\bfseries, text=hustblue]
-      at ([xshift=0.64cm, yshift=-0.36cm]m2.north west) {Nhập kho \texttt{ImportReceiptPage}};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\fontsize{6.7}{8.2}\selectfont]
-      at ([xshift=0.24cm, yshift=-0.76cm]m2.north west) {
-      $\bullet$ \textbf{Master:} Chọn NCC, ngày chứng từ, trạng thái nháp / hoàn tất.\\[0.45em]
-      $\bullet$ \textbf{Detail:} Lưới dòng thuốc kèm số lô, NSX, HSD, SL, đơn giá nhập.\\[0.45em]
-      $\bullet$ \textbf{Validation 2 lớp:} Chặn lô có HSD $\le$ 30 ngày, sinh \texttt{DrugBatch}.
-    };
-  \end{tikzpicture}
-  \end{center}
+  \vspace{0.6em}
+  \underline{Hai màn hình trọng tâm \texttt{Master-Detail}}
+  \vspace{0.2em}
+  \begin{itemize}
+    \setlength{\itemsep}{4pt}
+    \item \texttt{PosCheckoutPage}: Master (khách hàng, ca làm việc, quét đơn OCR/QR) --- Detail (phân bổ lô \texttt{FEFO}, quy đổi đơn vị, chốt \texttt{ACID}).
+    \item \texttt{ImportReceiptPage}: Master (NCC, đơn đặt hàng, VAT, chiết khấu) --- Detail (lô, NSX, HSD, số lượng, đơn giá, sinh \texttt{DrugBatch}).
+  \end{itemize}
 \end{frame}

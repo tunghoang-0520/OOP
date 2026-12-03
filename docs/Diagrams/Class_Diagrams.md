@@ -1,6 +1,6 @@
 # Biểu đồ lớp (Class Diagram) — `PharmacyManagement`
 
-## 1. Biểu đồ lớp Domain & Core Contracts (OOP Hierarchy)
+## 1. Biểu đồ lớp Domain Core & Inventory (`Pharmacy.Shared` & `Pharmacy.Inventory`)
 
 ```mermaid
 classDiagram
@@ -8,255 +8,134 @@ classDiagram
 
     class BaseEntity {
         <<abstract>>
-        +int Id
-        +DateTime CreatedAt
-        +DateTime UpdatedAt
-        +SetId(int id) void
-        +MarkUpdated(DateTime now) void
     }
 
     class BaseDocument {
         <<abstract>>
-        +string DocumentCode
-        +DateTime DocumentDate
-        +int CreatedByUserId
-        +DocumentStatus Status
-        +string Notes
-        +string DocumentTypeCode*
-        +CalculateTotalAmount()* decimal
-        +ValidateBusinessInvariants() void
-        +GetLedgerSummary() DocumentLedgerSummary
     }
 
     class PersonBase {
         <<abstract>>
-        +string Code
-        +string FullName
-        +string PhoneNumber
-        +string Email
-        +string Address
-        +bool IsActive
-        +UpdateContactInfo(...) void
-        +GetDisplayProfile() string
-        +GetContactSummary() string
     }
 
-    class Drug {
-        +string DrugCode
-        +string DrugName
-        +int DrugGroupId
-        +string ActiveIngredient
-        +string Unit
-        +decimal ListPrice
-        +int MinimumStockLevel
-        +bool IsPrescriptionOnly
-        +bool IsActive
-        +IsBelowMinimumStock(int currentStock) bool
-        +ContainsActiveIngredient(string allergen) bool
-    }
-
-    class User {
-        +string Username
-        +string PasswordHash
-        +UserRole Role
-        +CreateWithPlainPassword(...) User
-        +VerifyPassword(string plain, IPasswordHasher hasher) bool
-        +EnsureAccountActive() void
-    }
-
-    class DrugCategory {
-        +string GroupCode
-        +string GroupName
-        +bool IsActive
-    }
-
-    class Supplier {
-        +string TaxCode
-        +decimal CurrentDebt
-        +IncreaseDebt(decimal amount) void
-        +DecreaseDebt(decimal amount) void
-    }
-
-    class DrugBatch {
-        +int DrugId
-        +int ImportReceiptId
-        +string BatchNumber
-        +DateTime ManufactureDate
-        +DateTime ExpiryDate
-        +int InitialQuantity
-        +int QuantityOnHand
-        +decimal HistoricalCostPrice
-        +BatchStatus Status
-        +IsSellableAt(DateTime saleDate) bool
-        +DeductStock(int qty, DateTime saleDate) void
-        +RestoreStock(int qty) void
-        +ReverseRestoredStock(int qty) void
-        +MarkExpired(DateTime refDate) void
-    }
-
-    class ImportReceipt {
-        +int SupplierId
-        +AddLineItem(...) ImportReceiptItem
-        +Approve(DateTime now) IReadOnlyList~DrugBatch~
-        +Cancel(bool hasUsedBatches, string reason) void
-        +CalculateTotalAmount() decimal
-    }
-
-    class ImportReceiptItem {
-        +int ImportReceiptId
-        +int DrugId
-        +string BatchNumber
-        +DateTime ExpiryDate
-        +int Quantity
-        +decimal UnitImportPrice
-        +ValidateShelfLifeForImport(DateTime importDate) void
-    }
-
-    class DisposalReceipt {
-        +string DisposalReason
-        +int ApprovedByUserId
-        +DateTime ApprovedAt
-        +Approve(int approvedByUserId) void
-        +CalculateTotalAmount() decimal
-    }
-
-    class DisposalReceiptItem {
-        +int DisposalReceiptId
-        +int BatchId
-        +int DisposedQuantity
-        +decimal HistoricalCostPrice
-    }
-
-    class SupplierDebtPayment {
-        +int SupplierId
-        +decimal PaymentAmount
-        +PaymentMethod PaymentMethod
-        +Complete(decimal currentDebt) void
-        +Cancel(UserRole role, int userId, DateTime time, string reason) void
-    }
-
-    class Customer {
-        +DateTime DateOfBirth
-        +string AllergyHistory
-        +int LoyaltyPoints
-        +CustomerTier MemberTier
-        +EarnPoints(decimal paidAmount) int
-        +DeductPoints(int points) int
-        +EnsureNoAllergyConflict(string activeIngredient) void
-    }
-
-    class Promotion {
-        +string PromotionCode
-        +string ProgramName
-        +PromotionDiscountType DiscountType
-        +decimal DiscountValue
-        +decimal MinOrderAmount
-        +DateTime StartDate
-        +DateTime EndDate
-        +bool IsActive
-        +IsEffectiveOn(DateTime saleDate) bool
-        +CalculateDiscountAmount(DateTime saleDate, decimal subtotal) decimal
-    }
-
-    class Prescription {
-        +int CustomerId
-        +string PrescribingDoctor
-        +string MedicalFacility
-        +string Diagnosis
-        +DateTime PrescriptionDate
-        +DateTime ExpiryDate
-        +PrescriptionStatus PrescriptionStatus
-        +EnsureValidForDispensing(DateTime asOfDate) void
-        +ValidateMatchesSaleItems(...) void
-    }
-
-    class PrescriptionItem {
-        +int PrescriptionId
-        +int DrugId
-        +int PrescribedQuantity
-        +string Dosage
-        +CanDispenseQuantity(int requestedQty) bool
-    }
-
-    class Invoice {
-        +int CustomerId
-        +int PrescriptionId
-        +PaymentMethod PaymentMethod
-        +string DiscountStrategyCode
-        +decimal Subtotal
-        +decimal DiscountAmount
-        +decimal TotalAmount
-        +int EarnedPoints
-        +AddLineItem(...) InvoiceItem
-        +ApplyDiscount(IDiscountStrategy strategy, Customer customer) decimal
-    }
-
-    class InvoiceItem {
-        +int InvoiceId
-        +int DrugId
-        +int BatchId
-        +int Quantity
-        +decimal HistoricalUnitPrice
-        +decimal HistoricalCostPrice
-        +CalculateGrossProfit() decimal
-    }
-
-    class ReturnReceipt {
-        +int OriginalInvoiceId
-        +int CustomerId
-        +ReturnExchangeType TransactionType
-        +string Reason
-        +decimal TotalRefundAmount
-        +EnsureWithinReturnWindow(DateTime invoiceDate) void
-        +Complete(DateTime now) void
-    }
-
-    class ReturnReceiptItem {
-        +int ReturnDocumentId
-        +int DrugId
-        +int BatchId
-        +int ReturnedQuantity
-        +decimal HistoricalRefundUnitPrice
-        +bool RestockToInventory
-    }
+    class User
+    class DrugCategory
+    class Drug
+    class DrugUnitConversion
+    class DrugBatch
+    class SupplierGroup
+    class Supplier
+    class PurchaseOrder
+    class PurchaseOrderItem
+    class ImportReceipt
+    class ImportReceiptItem
+    class DisposalReceipt
+    class DisposalReceiptItem
+    class StockAdjustmentReceipt
+    class StockAdjustmentItem
+    class SupplierDebtPayment
+    class SupplierReturnReceipt
+    class SupplierReturnReceiptItem
 
     BaseEntity <|-- BaseDocument
     BaseEntity <|-- PersonBase
-    BaseEntity <|-- Drug
     BaseEntity <|-- DrugCategory
+    BaseEntity <|-- Drug
+    BaseEntity <|-- DrugUnitConversion
     BaseEntity <|-- DrugBatch
-    BaseEntity <|-- Promotion
+    BaseEntity <|-- SupplierGroup
 
     PersonBase <|-- User
     PersonBase <|-- Supplier
-    PersonBase <|-- Customer
 
+    BaseDocument <|-- PurchaseOrder
     BaseDocument <|-- ImportReceipt
     BaseDocument <|-- DisposalReceipt
+    BaseDocument <|-- StockAdjustmentReceipt
     BaseDocument <|-- SupplierDebtPayment
-    BaseDocument <|-- Prescription
+    BaseDocument <|-- SupplierReturnReceipt
+
+    PurchaseOrder *-- PurchaseOrderItem
+    ImportReceipt *-- ImportReceiptItem
+    DisposalReceipt *-- DisposalReceiptItem
+    StockAdjustmentReceipt *-- StockAdjustmentItem
+    SupplierReturnReceipt *-- SupplierReturnReceiptItem
+
+    DrugCategory "1" --> "*" Drug
+    Drug "1" --> "*" DrugUnitConversion
+    Drug "1" --> "*" DrugBatch
+    SupplierGroup "0..1" --> "*" Supplier
+    Supplier "1" --> "*" PurchaseOrder
+    Supplier "1" --> "*" ImportReceipt
+    Supplier "1" --> "*" SupplierDebtPayment
+    Supplier "1" --> "*" SupplierReturnReceipt
+    PurchaseOrder "0..1" --> "*" ImportReceipt
+```
+
+---
+
+## 2. Biểu đồ lớp Domain Sales (`Pharmacy.Sales`)
+
+```mermaid
+classDiagram
+    direction TB
+
+    class BaseEntity {
+        <<abstract>>
+    }
+
+    class BaseDocument {
+        <<abstract>>
+    }
+
+    class PersonBase {
+        <<abstract>>
+    }
+
+    class CustomerGroup
+    class Customer
+    class PriceBook
+    class PriceBookItem
+    class Promotion
+    class PrescriptionTemplate
+    class PrescriptionTemplateItem
+    class Invoice
+    class InvoiceItem
+    class ReturnReceipt
+    class ReturnReceiptItem
+    class WorkShift
+    class WorkShiftCashFlow
+    class VietQrSetting
+
+    BaseEntity <|-- CustomerGroup
+    BaseEntity <|-- PriceBook
+    BaseEntity <|-- Promotion
+    BaseEntity <|-- PrescriptionTemplate
+    BaseEntity <|-- WorkShift
+    BaseEntity <|-- WorkShiftCashFlow
+    BaseEntity <|-- VietQrSetting
+    PersonBase <|-- Customer
     BaseDocument <|-- Invoice
     BaseDocument <|-- ReturnReceipt
 
-    ImportReceipt *-- ImportReceiptItem
-    DisposalReceipt *-- DisposalReceiptItem
-    Prescription *-- PrescriptionItem
+    CustomerGroup "0..1" --> "*" Customer
+    CustomerGroup "0..1" --> "*" PriceBook
+    PriceBook *-- PriceBookItem
+    PrescriptionTemplate *-- PrescriptionTemplateItem
     Invoice *-- InvoiceItem
     ReturnReceipt *-- ReturnReceiptItem
+    WorkShift *-- WorkShiftCashFlow
 
-    DrugCategory "1" --> "*" Drug
-    Drug "1" --> "*" DrugBatch
-    Supplier "1" --> "*" ImportReceipt
-    Supplier "1" --> "*" SupplierDebtPayment
-    Customer "1" --> "*" Prescription
-    Customer "1" --> "*" Invoice
-    Prescription "0..1" --> "*" Invoice
+    Customer "0..1" --> "*" Invoice
+    WorkShift "0..1" --> "*" Invoice
     Invoice "1" --> "*" ReturnReceipt
 ```
 
 ---
 
-## 2. Biểu đồ lớp 4 Mẫu GoF & Cross-Module Services
+## 3. Biểu đồ lớp Design Patterns (GoF) & Cross-Module Contracts
+
+### 3.1. Facade Pattern & Cross-Module Contracts
 
 ```mermaid
 classDiagram
@@ -264,41 +143,25 @@ classDiagram
 
     class IInventoryService {
         <<interface>>
-        +AllocateAndDeductFefo(int drugId, int qty, DateTime saleDate, IUnitOfWork uow) IReadOnlyList~BatchAllocationResult~
-        +RestoreBatchStock(IReadOnlyList~BatchRestoreRequest~ items, IUnitOfWork uow) void
-        +DeductSpecificBatchStock(IReadOnlyList~BatchDeductRequest~ items, DateTime referenceDate, IUnitOfWork uow) void
     }
 
     class IInventoryQueryService {
         <<interface>>
-        +GetDrugInfo(int drugId) DrugSummaryDto
-        +SearchAvailableDrugs(...) IReadOnlyList~DrugSummaryDto~
     }
 
     class IUnitOfWork {
         <<interface>>
-        +BeginTransaction() void
-        +Commit() void
-        +Rollback() void
     }
 
-    class InventoryService {
-        +AllocateAndDeductFefo(...) IReadOnlyList~BatchAllocationResult~
-        +RestoreBatchStock(...) void
-        +DeductSpecificBatchStock(...) void
-        +GetDrugInfo(int drugId) DrugSummaryDto
-        +SearchAvailableDrugs(...) IReadOnlyList~DrugSummaryDto~
+    class IPharmacyEventBus {
+        <<interface>>
     }
 
-    class FefoAllocator {
-        +Allocate(int drugId, int qty, DateTime saleDate, IEnumerable~DrugBatch~ batches) IReadOnlyList~BatchAllocationResult~
-    }
+    class DiscountStrategyResolver
 
-    class SqlUnitOfWork {
-        +BeginTransaction() void
-        +Commit() void
-        +Rollback() void
-    }
+    class InventoryService
+    class FefoAllocator
+    class SqlUnitOfWork
 
     IInventoryService <|.. InventoryService
     IInventoryQueryService <|.. InventoryService
@@ -307,13 +170,9 @@ classDiagram
 
     class PharmacyCheckoutFacade {
         <<Facade>>
-        +CompleteSale(CompleteSaleRequest request) CompleteSaleResult
-        +CancelInvoice(int invoiceId, string reason) Invoice
     }
 
-    class ReturnExchangeService {
-        +CreateAndCompleteReturn(CreateReturnExchangeRequest request) ReturnExchangeResult
-    }
+    class ReturnExchangeService
 
     PharmacyCheckoutFacade --> IInventoryService
     PharmacyCheckoutFacade --> IInventoryQueryService
@@ -323,76 +182,85 @@ classDiagram
     ReturnExchangeService --> IInventoryService
     ReturnExchangeService --> IUnitOfWork
     ReturnExchangeService --> IPharmacyEventBus
+```
+
+### 3.2. Strategy Pattern (Chiết khấu & Phân tích QR đơn thuốc)
+
+```mermaid
+classDiagram
+    direction TB
 
     class IDiscountStrategy {
         <<interface>>
-        +string Code
-        +string DisplayName
-        +CalculateDiscount(Invoice invoice, Customer customer) decimal
     }
 
-    class DiscountStrategyResolver {
-        +Resolve(string code) IDiscountStrategy
-        +GetAllStrategiesWithCatalogPromotions(DateTime asOfDate) IReadOnlyList~IDiscountStrategy~
-    }
-
+    class DiscountStrategyResolver
     class NoDiscountStrategy
     class MemberTierDiscountStrategy
     class BulkOrderDiscountStrategy
     class NearExpiryClearanceStrategy
-    class CatalogPromotionDiscountStrategy {
-        +Promotion Promotion
-    }
+    class CatalogPromotionDiscountStrategy
+    class MemberTierAndPromotionDiscountStrategy
 
     IDiscountStrategy <|.. NoDiscountStrategy
     IDiscountStrategy <|.. MemberTierDiscountStrategy
     IDiscountStrategy <|.. BulkOrderDiscountStrategy
     IDiscountStrategy <|.. NearExpiryClearanceStrategy
     IDiscountStrategy <|.. CatalogPromotionDiscountStrategy
+    IDiscountStrategy <|.. MemberTierAndPromotionDiscountStrategy
     DiscountStrategyResolver o-- IDiscountStrategy
+
+    class IPrescriptionQrParserStrategy {
+        <<interface>>
+    }
+
+    class JsonPrescriptionQrStrategy
+    class InternalCodePrescriptionQrStrategy
+    class NationalUrlPrescriptionQrStrategy
+
+    IPrescriptionQrParserStrategy <|.. JsonPrescriptionQrStrategy
+    IPrescriptionQrParserStrategy <|.. InternalCodePrescriptionQrStrategy
+    IPrescriptionQrParserStrategy <|.. NationalUrlPrescriptionQrStrategy
+```
+
+### 3.3. Observer Pattern (Event Bus & Cảnh báo)
+
+```mermaid
+classDiagram
+    direction LR
 
     class IPharmacyEventBus {
         <<interface>>
-        +Subscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
-        +Unsubscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
-        +Publish~TEvent~(TEvent domainEvent) void
     }
 
-    class IPharmacyEventObserver~TEvent~ {
+    class IPharmacyEventObserver {
         <<interface>>
-        +Handle(TEvent domainEvent) void
     }
 
     class PharmacyEventBus
-    class LowStockAlertObserver {
-        +GetCurrentAlerts() IReadOnlyList~InventoryAlertItem~
-    }
-    class NearExpiryAlertObserver {
-        +GetCurrentAlerts() IReadOnlyList~InventoryAlertItem~
-    }
-    class DashboardMetricsObserver {
-        +GetSnapshot() DashboardMetricsSnapshot
-    }
+    class LowStockAlertObserver
+    class NearExpiryAlertObserver
+    class DashboardMetricsObserver
 
     IPharmacyEventBus <|.. PharmacyEventBus
     IPharmacyEventObserver <|.. LowStockAlertObserver
     IPharmacyEventObserver <|.. NearExpiryAlertObserver
     IPharmacyEventObserver <|.. DashboardMetricsObserver
     PharmacyEventBus ..> IPharmacyEventObserver : notifies
+```
+
+### 3.4. Factory Method Pattern (Xuất báo cáo)
+
+```mermaid
+classDiagram
+    direction LR
 
     class IReportExporter {
         <<interface>>
-        +string FormatCode
-        +string DisplayName
-        +string FileExtension
-        +Export(ReportExportRequest request, string outputPath) void
     }
 
     class ReportExporterFactory {
         <<Factory Method>>
-        +Register(IReportExporter exporter) void
-        +Create(string formatCode) IReportExporter
-        +GetSupportedFormats() IReadOnlyList~ReportFormatOption~
     }
 
     class ExcelReportExporter
@@ -401,4 +269,45 @@ classDiagram
     IReportExporter <|.. ExcelReportExporter
     IReportExporter <|.. PdfReportExporter
     ReportExporterFactory o-- IReportExporter
+```
+
+---
+
+## 4. Biểu đồ tổng quan các Namespace (Kiến trúc phân tầng)
+
+```mermaid
+classDiagram
+    direction TB
+
+    class Pharmacy_WebApi {
+        <<namespace>>
+    }
+
+    class Pharmacy_Sales {
+        <<namespace>>
+    }
+
+    class Pharmacy_Inventory {
+        <<namespace>>
+    }
+
+    class Pharmacy_Infrastructure {
+        <<namespace>>
+    }
+
+    class Pharmacy_Shared {
+        <<namespace>>
+    }
+
+    Pharmacy_WebApi --> Pharmacy_Sales
+    Pharmacy_WebApi --> Pharmacy_Inventory
+    Pharmacy_WebApi --> Pharmacy_Infrastructure
+    Pharmacy_WebApi --> Pharmacy_Shared
+
+    Pharmacy_Infrastructure --> Pharmacy_Sales
+    Pharmacy_Infrastructure --> Pharmacy_Inventory
+    Pharmacy_Infrastructure --> Pharmacy_Shared
+
+    Pharmacy_Sales --> Pharmacy_Shared
+    Pharmacy_Inventory --> Pharmacy_Shared
 ```

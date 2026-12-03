@@ -2,283 +2,195 @@
 
 \subsection{1.1 Đặt vấn đề, hiện trạng và đề xuất hệ thống}
 \begin{frame}{I. Khảo sát --- 1.1 Đặt vấn đề, hiện trạng và đề xuất hệ thống}
-  \vspace{-0.15em}
+  \vspace{-0.20em}
   \begin{center}
   \begin{tikzpicture}[
     badcard/.style={
-      anchor=north west, rounded corners=4pt,
-      minimum width=6.45cm, minimum height=4.85cm,
+      anchor=north west, rounded corners=5pt,
+      minimum width=6.75cm, minimum height=5.70cm,
       fill=hustred!5, draw=hustred!30, line width=0.6pt
     },
     goodcard/.style={
-      anchor=north west, rounded corners=4pt,
-      minimum width=6.45cm, minimum height=4.85cm,
+      anchor=north west, rounded corners=5pt,
+      minimum width=6.75cm, minimum height=5.70cm,
       fill=pharmteal!6, draw=pharmteal!35, line width=0.6pt
     }
   ]
-    % Left: Hiện trạng & Nhược điểm
-    \node[badcard] (b) at (0, 2.75) {};
-    \node[circle, fill=hustred, text=white, font=\scriptsize\bfseries, minimum size=0.44cm, inner sep=0pt]
-      at ([xshift=0.36cm, yshift=-0.36cm]b.north west) {!};
-    \node[anchor=west, font=\footnotesize\bfseries, text=hustred]
-      at ([xshift=0.68cm, yshift=-0.36cm]b.north west) {Hiện trạng sổ giấy \& Excel rời rạc};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.24cm, yshift=-0.70cm]b.north west) {
-      $\bullet$ \textbf{Mất kiểm soát FEFO:} Không tự động chọn lô cận date trước, dễ tồn thuốc hết hạn gây lỗ.\\[0.28em]
-      $\bullet$ \textbf{Rủi ro bán hàng:} Dễ bán trùng hoạt chất, không chặn đơn \texttt{Rx} quá hạn 5 ngày hay cảnh báo dị ứng.\\[0.28em]
-      $\bullet$ \textbf{Sai lệch tài chính:} Không lưu giá vốn và giá bán lịch sử theo lô, khó đối chiếu lãi gộp.\\[0.28em]
-      $\bullet$ \textbf{Thiếu kiểm soát:} Chưa có phân quyền \texttt{RBAC}, thiếu nhật ký kiểm toán và nhập hàng cảm tính.
+    % Left: Hiện trạng
+    \node[badcard] (b) at (0, 2.95) {};
+    \node[circle, fill=hustred, text=white, font=\small\bfseries, minimum size=0.50cm, inner sep=0pt]
+      at ([xshift=0.42cm, yshift=-0.42cm]b.north west) {!};
+    \node[anchor=west, font=\large\bfseries, text=hustred]
+      at ([xshift=0.80cm, yshift=-0.42cm]b.north west) {Hiện trạng thủ công};
+    \node[anchor=north west, text width=6.25cm, align=left, font=\fontsize{11}{14}\selectfont, text=black]
+      at ([xshift=0.26cm, yshift=-0.86cm]b.north west) {
+      \textcolor{hustred}{$\triangleright$} Không theo dõi hạn dùng theo lô, dễ tồn thuốc hết hạn.\\[0.38em]
+      \textcolor{hustred}{$\triangleright$} Chưa kiểm soát đơn thuốc Rx và cảnh báo dị ứng.\\[0.38em]
+      \textcolor{hustred}{$\triangleright$} Không lưu giá vốn theo lô, khó đối chiếu lãi gộp.\\[0.38em]
+      \textcolor{hustred}{$\triangleright$} Thiếu phân quyền RBAC và nhật ký kiểm toán.
     };
 
     % Right: Đề xuất PharmCare Pro
-    \node[goodcard] (g) at (6.75, 2.75) {};
-    \node[circle, fill=pharmteal, text=white, font=\scriptsize\bfseries, minimum size=0.44cm, inner sep=0pt]
-      at ([xshift=0.36cm, yshift=-0.36cm]g.north west) {$\checkmark$};
-    \node[anchor=west, font=\footnotesize\bfseries, text=pharmteal]
-      at ([xshift=0.68cm, yshift=-0.36cm]g.north west) {Đề xuất hệ thống \texttt{PharmCare Pro}};
-    \node[anchor=north west, text width=5.95cm, align=left, font=\scriptsize, text=black]
-      at ([xshift=0.24cm, yshift=-0.70cm]g.north west) {
-      $\bullet$ \textbf{Số hóa khép kín:} Chuỗi nhập -- kho -- bán \texttt{POS} -- đổi trả -- báo cáo trên dữ liệu \texttt{3NF}.\\[0.28em]
-      $\bullet$ \textbf{Quản lý theo lô:} Theo dõi NSX, HSD, xuất \texttt{FEFO}, kiểm kê tiêu hủy và công nợ NCC.\\[0.28em]
-      $\bullet$ \textbf{An toàn lâm sàng:} Trợ lý \texttt{POS} kiểm soát đơn \texttt{Rx}, cảnh báo dị ứng và giao dịch \texttt{ACID}.\\[0.28em]
-      $\bullet$ \textbf{Tối ưu vận hành:} Xả kho cận date tự động và dự báo nhập hàng theo tốc độ bán.
+    \node[goodcard] (g) at (7.00, 2.95) {};
+    \node[circle, fill=pharmteal, text=white, font=\small\bfseries, minimum size=0.50cm, inner sep=0pt]
+      at ([xshift=0.42cm, yshift=-0.42cm]g.north west) {$\checkmark$};
+    \node[anchor=west, font=\large\bfseries, text=pharmteal]
+      at ([xshift=0.80cm, yshift=-0.42cm]g.north west) {Đề xuất PharmCare Pro};
+    \node[anchor=north west, text width=6.25cm, align=left, font=\fontsize{11}{14}\selectfont, text=black]
+      at ([xshift=0.26cm, yshift=-0.86cm]g.north west) {
+      \textcolor{pharmteal}{$\triangleright$} Số hóa khép kín nhập, kho, bán POS, đổi trả và báo cáo.\\[0.38em]
+      \textcolor{pharmteal}{$\triangleright$} Quản lý tồn kho theo lô, NSX, HSD và xuất FEFO.\\[0.38em]
+      \textcolor{pharmteal}{$\triangleright$} Cảnh báo dị ứng, kiểm tra đơn Rx và giao dịch ACID.\\[0.38em]
+      \textcolor{pharmteal}{$\triangleright$} Hỗ trợ xả kho cận date và dự báo nhập hàng.
     };
   \end{tikzpicture}
   \end{center}
 \end{frame}
 
 \subsection{1.2 Khảo sát 5 hệ thống nhà thuốc hiện có}
-\begin{frame}[t]{I. Khảo sát --- 1.2 Khảo sát 5 hệ thống nhà thuốc hiện có (\texttt{P1--P5})}
-  \vspace{0.30em}
+\begin{frame}[t]{I. Khảo sát --- 1.2 Khảo sát 5 hệ thống nhà thuốc hiện có}
+  \vspace{0.15em}
   \begin{center}
-    {\fontsize{6.3}{7.6}\selectfont\setlength{\tabcolsep}{4pt}
-    \renewcommand{\arraystretch}{1.02}
-    \begin{tabular}{lp{2.75cm}p{4.3cm}p{4.4cm}}
+    {\fontsize{8.5}{10.4}\selectfont\setlength{\tabcolsep}{4.5pt}
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabular}{lp{2.75cm}p{4.30cm}p{4.35cm}}
       \toprule
       \textbf{Mã} & \textbf{Hệ thống} & \textbf{Điểm mạnh tiếp thu} & \textbf{Hạn chế / Khoảng trống} \\
       \midrule
-      \textbf{P1} & \textbf{KiotViet Nhà Thuốc} \textit{(Mẫu chính)} & Quản lý lô/HSD, bán \texttt{POS} nhanh, báo cáo tồn kho \& công nợ NCC rõ ràng. & Chưa tự động chặn dị ứng chéo hoạt chất và kiểm soát hiệu lực đơn \texttt{Rx} 5 ngày. \\
+      P1 & KiotViet Nhà Thuốc & Quản lý lô/HSD, bán POS nhanh, báo cáo tồn và công nợ rõ ràng. & Chưa tự động chặn dị ứng hoạt chất và đơn Rx quá 5 ngày. \\
       \midrule
-      \textbf{P2} & \textbf{Viettel PMS} & Chuẩn nghiệp vụ GPP, theo dõi nhập/xuất theo lô và đơn thuốc bác sĩ. & Giao diện truyền thống; thiếu cảnh báo lâm sàng và gợi ý xả kho cận date. \\
+      P2 & Viettel PMS & Chuẩn nghiệp vụ GPP, theo dõi nhập xuất theo lô và đơn thuốc. & Giao diện truyền thống; thiếu cảnh báo lâm sàng và xả kho cận date. \\
       \midrule
-      \textbf{P3} & \textbf{VNPT Pharmacy} & Quản lý danh mục thuốc chuẩn GPP, cảnh báo cận date và công nợ NCC. & Cấu hình nặng; chưa linh hoạt mở rộng chiến lược chiết khấu (\texttt{OCP}). \\
+      P3 & VNPT Pharmacy & Danh mục chuẩn GPP, cảnh báo cận date và công nợ NCC. & Cấu hình nặng; chưa linh hoạt mở rộng chiến lược giảm giá. \\
       \midrule
-      \textbf{P4} & \textbf{Web Nhà Thuốc} & Vận hành trực quan trên nền Web, theo dõi doanh thu và kiểm kho thuận tiện. & Chưa siết chặt xuất \texttt{FEFO} và hoàn tồn đúng lô khi đổi trả hàng. \\
+      P4 & Web Nhà Thuốc & Vận hành trực quan trên Web, xem doanh thu và kiểm kho tiện lợi. & Chưa siết chặt xuất FEFO và hoàn tồn đúng lô khi đổi trả. \\
       \midrule
-      \textbf{P5} & \textbf{Sapo POS} & Trải nghiệm thu ngân nhanh, tích điểm thành viên và chương trình khuyến mãi. & Thiên về bán lẻ chung; thiếu kiểm soát đơn \texttt{Rx} và đối chiếu giá vốn theo lô. \\
+      P5 & Sapo POS & Thu ngân nhanh, tích điểm thành viên và khuyến mãi. & Thiên về bán lẻ chung; thiếu kiểm soát đơn Rx và giá vốn lô. \\
       \bottomrule
     \end{tabular}}
   \end{center}
-  \vspace{-0.15em}
-  \notecallout{\texttt{PharmCare Pro} kế thừa ưu điểm \texttt{POS} \& quản lý lô của \textbf{P1--P5}, đồng thời bổ sung \textbf{xuất FEFO tự động}, \textbf{cảnh báo dị ứng chéo (\texttt{BR07+})}, \textbf{đơn \texttt{Rx} 5 ngày (\texttt{BR06})} và \textbf{dự báo/xả kho (\texttt{BR12})}.}
 \end{frame}
 
 \subsection{1.3 Khảo sát 4W + 1H và phạm vi hệ thống}
-\begin{frame}{I. Khảo sát --- 1.3 Khảo sát \texttt{4W + 1H} và phạm vi hệ thống}
-  \vspace{-0.20em}
-  \begin{block}{\scriptsize Phạm vi hệ thống}
-    \scriptsize
-    Vận hành nội bộ cho \textbf{01 nhà thuốc bán lẻ đơn lẻ} qua mạng LAN / \texttt{localhost:5000}; chưa tích hợp cổng thanh toán QR Pay, hóa đơn điện tử Thuế hay liên chi nhánh.
+\begin{frame}[t]{I. Khảo sát --- 1.3 Khảo sát 4W + 1H và phạm vi hệ thống}
+  \vspace{0.05em}
+  \begin{block}{\small Phạm vi hệ thống}
+    \small
+    Vận hành nội bộ cho 01 nhà thuốc bán lẻ qua mạng LAN / localhost:5000; chưa tích hợp hóa đơn điện tử Thuế hay liên chi nhánh.
   \end{block}
-  \vspace{0.10em}
+  \vspace{0.15em}
   \begin{center}
-    {\footnotesize\setlength{\tabcolsep}{7pt}
-    \renewcommand{\arraystretch}{1.32}
-    \begin{tabular}{lp{11.4cm}}
+    {\fontsize{9.2}{11.5}\selectfont\setlength{\tabcolsep}{7pt}
+    \renewcommand{\arraystretch}{1.28}
+    \begin{tabular}{lp{10.8cm}}
       \toprule
       \textbf{4W + 1H} & \textbf{Nội dung khảo sát} \\
       \midrule
-      \textbf{What} & Quản lý kho lô/FEFO, nhập -- hủy -- trả nợ NCC, bán POS, đơn Rx, đổi trả, báo cáo. \\
-      \textbf{Who} & 3 vai trò RBAC: \textbf{Admin}, \textbf{Thủ kho} và \textbf{Nhân viên bán hàng / Dược sĩ}. \\
-      \textbf{Where} & Tại 01 nhà thuốc bán lẻ qua Web nội bộ \texttt{localhost:5000}. \\
-      \textbf{When} & Khi nhập/kiểm kê kho, bán tại quầy, xử lý đơn Rx và chốt báo cáo kỳ. \\
-      \textbf{How} & Web API \texttt{.NET 8}, \texttt{React 19}, \texttt{SQL Server 3NF}; kiểm soát \texttt{RBAC} và \texttt{ACID}. \\
+      What & Quản lý kho lô/FEFO, nhập, hủy, trả nợ NCC, bán POS, đơn Rx, đổi trả và báo cáo. \\
+      Who & 3 vai trò RBAC: Admin, Thủ kho và Dược sĩ bán hàng. \\
+      Where & Tại 01 nhà thuốc bán lẻ qua hệ thống Web nội bộ. \\
+      When & Khi nhập kho, kiểm kê, bán tại quầy, xử lý đơn Rx và chốt báo cáo kỳ. \\
+      How & Web API .NET 8, React 19, SQL Server 3NF; kiểm soát RBAC và ACID. \\
       \bottomrule
     \end{tabular}}
   \end{center}
 \end{frame}
 
-\subsection{1.4 Biểu mẫu thu thập và báo cáo đầu ra}
-\begin{frame}{I. Khảo sát --- 1.4 Biểu mẫu thu thập: Kho (\texttt{BM01}, \texttt{BM04})}
-  \vspace{-0.25em}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.485\textwidth}
-      \begin{block}{\scriptsize BM01: Phiếu nhập kho thuốc}
-        \scriptsize Ghi nhận NCC, số lô, NSX, HSD, số lượng và đơn giá nhập để sinh \texttt{DrugBatch}.
-      \end{block}
-      \vspace{0.15em}
-      \smartfigure[3.35cm]{figures/bm01_phieu_nhap_kho.png}{Biểu mẫu BM01 --- Phiếu nhập kho theo lô}
-    \end{column}
-    \begin{column}{0.485\textwidth}
-      \begin{block}{\scriptsize BM04: Phiếu kiểm kê \& tiêu hủy lô}
-        \scriptsize Đối chiếu tồn sổ với thực tế, hủy lô hết hạn theo giá vốn lịch sử (Admin duyệt).
-      \end{block}
-      \vspace{0.15em}
-      \smartfigure[3.35cm]{figures/bm04_kiem_ke_tieu_huy.png}{Biểu mẫu BM04 --- Phiếu kiểm kê và tiêu hủy lô}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{I. Khảo sát --- 1.4 Biểu mẫu thu thập: Bán hàng (\texttt{BM02}, \texttt{BM03})}
-  \vspace{-0.25em}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.485\textwidth}
-      \begin{block}{\scriptsize BM02: Hóa đơn bán lẻ POS}
-        \scriptsize Xuất kho theo lô \texttt{FEFO}, áp giảm giá \texttt{Strategy} và lưu đơn giá lịch sử.
-      \end{block}
-      \vspace{0.15em}
-      \smartfigure[3.35cm]{figures/bm02_hoa_don_pos.png}{Biểu mẫu BM02 --- Hóa đơn bán lẻ POS}
-    \end{column}
-    \begin{column}{0.485\textwidth}
-      \begin{block}{\scriptsize BM03: Đơn thuốc bác sĩ Rx}
-        \scriptsize Kiểm soát hiệu lực \textbf{5 ngày} (\texttt{BR06}) và đối chiếu dị ứng hoạt chất (\texttt{BR07+}).
-      \end{block}
-      \vspace{0.15em}
-      \smartfigure[3.35cm]{figures/bm03_don_thuoc_rx.png}{Biểu mẫu BM03 --- Đơn thuốc bác sĩ Rx}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{I. Khảo sát --- 1.4 Báo cáo đầu ra: Phân hệ Kho (\texttt{BC01}, \texttt{BC02})}
-  \vspace{-0.25em}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.485\textwidth}
-      \begin{block}{\scriptsize BC01: Tồn kho theo lô \& cận date}
-        \scriptsize Thống kê tồn khả dụng từng lô, cảnh báo cận date $\le 30$ ngày và dưới tồn tối thiểu.
-      \end{block}
-      \vspace{0.15em}
-      \smartfigure[3.35cm]{figures/bc01_ton_kho_lo.png}{Báo cáo BC01 --- Tồn kho theo lô và cảnh báo}
-    \end{column}
-    \begin{column}{0.485\textwidth}
-      \begin{block}{\scriptsize BC02: Nhập hàng \& công nợ NCC}
-        \scriptsize Tổng hợp phiếu nhập hoàn tất theo kỳ, số tiền đã thanh toán và công nợ hiện tại.
-      \end{block}
-      \vspace{0.15em}
-      \smartfigure[3.35cm]{figures/bc02_nhap_cong_no.png}{Báo cáo BC02 --- Nhập hàng theo kỳ và công nợ NCC}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{I. Khảo sát --- 1.4 Báo cáo đầu ra: Bán hàng \& Tổng hợp (\texttt{BC03--BC05})}
-  \vspace{-0.25em}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.32\textwidth}
-      \begin{block}{\scriptsize BC03: Doanh thu OTC/Rx}
-        \scriptsize Doanh thu thuần, giá vốn, lãi gộp (đã trừ hoàn trả \texttt{BR15}).
-      \end{block}
-      \vspace{0.12em}
-      \smartfigure[2.85cm]{figures/bc03_doanh_thu_otc_rx.png}{BC03 --- Doanh thu}
-    \end{column}
-    \begin{column}{0.32\textwidth}
-      \begin{block}{\scriptsize BC04: Khách hàng \& Rx}
-        \scriptsize Hạng thành viên, điểm, dị ứng và tình hình cấp đơn \texttt{Rx}.
-      \end{block}
-      \vspace{0.12em}
-      \smartfigure[2.85cm]{figures/bc04_khach_hang_rx.png}{BC04 --- Khách hàng}
-    \end{column}
-    \begin{column}{0.32\textwidth}
-      \begin{block}{\scriptsize BC05: Nhập -- Xuất -- Tồn}
-        \scriptsize Tổng hợp SL nhập, bán, hủy, tồn cuối và lãi gộp liên phân hệ.
-      \end{block}
-      \vspace{0.12em}
-      \smartfigure[2.85cm]{figures/bc05_nhap_xuat_ton.png}{BC05 --- Tổng hợp}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\subsection{1.5 Dữ liệu nghiệp vụ cốt lõi}
-\begin{frame}[t]{I. Khảo sát --- 1.5 Dữ liệu nghiệp vụ cốt lõi (18 thực thể)}
-  \vspace{0.35em}
+\subsection{1.4 Dữ liệu nghiệp vụ cốt lõi}
+\begin{frame}[t]{I. Khảo sát --- 1.4 Dữ liệu nghiệp vụ cốt lõi}
+  \vspace{0.25em}
   {\centering
-    {\fontsize{6.3}{7.5}\selectfont\setlength{\tabcolsep}{4.5pt}
-    \renewcommand{\arraystretch}{1.0}
-    \begin{tabular}{lp{3.2cm}p{7.8cm}}
+    {\fontsize{8.2}{10.2}\selectfont\setlength{\tabcolsep}{5pt}
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{lp{3.45cm}p{7.15cm}}
       \toprule
       \textbf{Nhóm dữ liệu} & \textbf{Thực thể} & \textbf{Thuộc tính nghiệp vụ cốt lõi} \\
       \midrule
-      \textbf{Danh mục \&} & \texttt{User}, \texttt{DrugCategory}, & Tài khoản băm PBKDF2, vai trò RBAC; danh mục thuốc, \\
-      \textbf{Quản trị (6)} & \texttt{Drug}, \texttt{Supplier}, & hoạt chất, đơn vị tính, tồn tối thiểu, cờ Rx; công nợ NCC; \\
-      & \texttt{Customer}, \texttt{Promotion} & dị ứng hoạt chất, hạng thành viên, tỷ lệ \& mức trần KM. \\
+      Danh mục \& & User, DrugCategory, & Tài khoản băm PBKDF2, vai trò RBAC; danh mục thuốc, \\
+      Quản trị & Drug, Supplier, & hoạt chất, đơn vị tính, tồn tối thiểu, cờ Rx; công nợ NCC; \\
+      & Customer, Promotion & dị ứng hoạt chất, hạng thành viên, tỷ lệ \& mức trần KM. \\
       \midrule
-      \textbf{Kho \&} & \texttt{DrugBatch}, \texttt{ImportReceipt}, & Số lô, NSX, HSD, tồn khả dụng, giá vốn lịch sử; \\
-      \textbf{Cung ứng (6)} & \texttt{ImportReceiptItem}, & chứng từ nhập theo lô; phiếu kiểm kê tiêu hủy lô hết hạn \\
-      & \texttt{DisposalReceipt*}, \texttt{DebtPayment} & theo giá vốn; phiếu chi thanh toán công nợ NCC. \\
+      Kho \& & DrugBatch, ImportReceipt, & Số lô, NSX, HSD, tồn khả dụng, giá vốn lịch sử; \\
+      Cung ứng & ImportReceiptItem, & chứng từ nhập theo lô; phiếu kiểm kê tiêu hủy lô hết hạn \\
+      & DisposalReceipt*, DebtPayment & theo giá vốn; phiếu chi thanh toán công nợ NCC. \\
       \midrule
-      \textbf{Bán hàng,} & \texttt{Prescription*}, & Đơn bác sĩ kê (hiệu lực 5 ngày, liều dùng); hóa đơn POS \\
-      \textbf{Rx \& Trả (6)} & \texttt{Invoice}, \texttt{InvoiceItem}, & xuất FEFO, giảm giá Strategy, đơn giá lịch sử; phiếu \\
-      & \texttt{ReturnReceipt*} & đổi trả hoàn tồn đúng lô và khấu trừ doanh thu \texttt{BR15}. \\
+      Bán hàng, & Prescription*, & Đơn bác sĩ kê hiệu lực 5 ngày, liều dùng; hóa đơn POS \\
+      Rx \& Trả & Invoice, InvoiceItem, & xuất FEFO, giảm giá Strategy, đơn giá lịch sử; phiếu \\
+      & ReturnReceipt* & đổi trả hoàn tồn đúng lô và khấu trừ doanh thu. \\
       \bottomrule
     \end{tabular}}\par}
-  \vspace{0.25em}
-  \notecallout{Tất cả giá vốn nhập (\texttt{DrugBatch}) và giá bán (\texttt{InvoiceItem}) đều được \textbf{đóng băng lịch sử} tại thời điểm giao dịch để đảm bảo báo cáo lãi gộp chính xác.}
 \end{frame}
 
-\subsection{1.6 Bốn quy trình nghiệp vụ cốt lõi}
-\begin{frame}[t]{I. Khảo sát --- 1.6 Bốn quy trình nghiệp vụ cốt lõi}
-  \vspace{0.25em}
+\subsection{1.5 Bốn quy trình nghiệp vụ cốt lõi}
+\begin{frame}{I. Khảo sát --- 1.5 Bốn quy trình nghiệp vụ cốt lõi}
+  \vspace{-0.15em}
   {\centering
   \begin{tikzpicture}[
     stepbox/.style={
-      rectangle, rounded corners=3.5pt,
-      minimum width=2.82cm, minimum height=0.74cm,
-      text width=2.62cm, align=center,
+      rectangle, rounded corners=4pt,
+      minimum width=2.76cm, minimum height=1.20cm,
+      text width=2.56cm, align=center,
       fill=pharmsoft, draw=hustblue!40, line width=0.5pt,
-      font=\fontsize{6.1}{7.2}\selectfont
+      font=\fontsize{8.6}{10.6}\selectfont
     },
     badbox/.style={
-      rectangle, rounded corners=3.5pt,
-      minimum width=2.82cm, minimum height=0.74cm,
-      text width=2.62cm, align=center,
+      rectangle, rounded corners=4pt,
+      minimum width=2.76cm, minimum height=1.20cm,
+      text width=2.56cm, align=center,
       fill=hustred!6, draw=hustred!40, line width=0.5pt,
-      font=\fontsize{6.1}{7.2}\selectfont
+      font=\fontsize{8.6}{10.6}\selectfont
     },
     tealbox/.style={
-      rectangle, rounded corners=3.5pt,
-      minimum width=2.82cm, minimum height=0.74cm,
-      text width=2.62cm, align=center,
+      rectangle, rounded corners=4pt,
+      minimum width=2.76cm, minimum height=1.20cm,
+      text width=2.56cm, align=center,
       fill=pharmteal!7, draw=pharmteal!45, line width=0.5pt,
-      font=\fontsize{6.1}{7.2}\selectfont
+      font=\fontsize{8.6}{10.6}\selectfont
     },
     retbox/.style={
-      rectangle, rounded corners=3.5pt,
-      minimum width=2.82cm, minimum height=0.74cm,
-      text width=2.62cm, align=center,
+      rectangle, rounded corners=4pt,
+      minimum width=2.76cm, minimum height=1.20cm,
+      text width=2.56cm, align=center,
       fill=black!4, draw=pharmmuted!55, line width=0.5pt,
-      font=\fontsize{6.1}{7.2}\selectfont
+      font=\fontsize{8.6}{10.6}\selectfont
     },
-    qtitle/.style={anchor=south west, inner sep=0pt, font=\scriptsize\bfseries},
+    qtitle/.style={
+      rectangle, rounded corners=4pt,
+      minimum width=1.22cm, minimum height=1.20cm,
+      align=center, font=\large, text=white
+    },
     arr/.style={->, >=stealth, thick}
   ]
-    % QT01
-    \node[qtitle, text=hustblue] at (-6.36, 2.63) {QT01: NHẬP KHO THEO LÔ \& CÔNG NỢ NCC};
-    \node[stepbox] (a1) at (-4.95, 2.18) {\textbf{1. Tiếp nhận:} Kiểm tra NCC, chứng từ, HSD};
-    \node[stepbox] (a2) at (-1.65, 2.18) {\textbf{2. Tạo lô:} Ghi \texttt{DrugBatch} (NSX, HSD, giá vốn)};
-    \node[stepbox] (a3) at (1.65, 2.18) {\textbf{3. Chốt nhập:} Lưu \texttt{ImportReceipt}, tăng nợ};
-    \node[stepbox] (a4) at (4.95, 2.18) {\textbf{4. Trả nợ:} Lập phiếu chi trả nợ NCC};
+    % Nhập
+    \node[qtitle, fill=hustblue] (q1) at (-6.05, 2.25) {Nhập};
+    \node[stepbox] (a1) at (-3.80, 2.25) {1. Tiếp nhận NCC, chứng từ, HSD};
+    \node[stepbox] (a2) at (-0.76, 2.25) {2. Tạo lô thuốc, NSX, HSD, giá vốn};
+    \node[stepbox] (a3) at (2.28, 2.25)  {3. Chốt phiếu nhập và tăng nợ NCC};
+    \node[stepbox] (a4) at (5.32, 2.25)  {4. Lập phiếu chi trả nợ theo kỳ};
     \draw[arr, hustblue] (a1) -- (a2); \draw[arr, hustblue] (a2) -- (a3); \draw[arr, hustblue] (a3) -- (a4);
 
-    % QT02
-    \node[qtitle, text=hustred] at (-6.36, 1.17) {QT02: KIỂM KÊ \& TIÊU HỦY LÔ HẾT HẠN};
-    \node[badbox] (b1) at (-4.95, 0.72) {\textbf{1. Rà soát:} Lọc lô quá hạn hoặc hư hỏng};
-    \node[badbox] (b2) at (-1.65, 0.72) {\textbf{2. Lập phiếu:} Tạo \texttt{DisposalReceipt} ghi lý do};
-    \node[badbox] (b3) at (1.65, 0.72) {\textbf{3. Trừ ACID:} Đưa tồn về 0, chốt thiệt hại};
-    \node[badbox] (b4) at (4.95, 0.72) {\textbf{4. Báo cáo:} Đồng bộ \texttt{BC01}, \texttt{BC05} \& log};
+    % Hủy
+    \node[qtitle, fill=hustred] (q2) at (-6.05, 0.80) {Hủy};
+    \node[badbox] (b1) at (-3.80, 0.80) {1. Rà soát lô quá hạn hoặc hư hỏng};
+    \node[badbox] (b2) at (-0.76, 0.80) {2. Lập phiếu tiêu hủy và ghi lý do};
+    \node[badbox] (b3) at (2.28, 0.80)  {3. Trừ tồn về 0, chốt thiệt hại vốn};
+    \node[badbox] (b4) at (5.32, 0.80)  {4. Cập nhật tồn kho và nhật ký};
     \draw[arr, hustred] (b1) -- (b2); \draw[arr, hustred] (b2) -- (b3); \draw[arr, hustred] (b3) -- (b4);
 
-    % QT03
-    \node[qtitle, text=pharmteal] at (-6.36, -0.29) {QT03: BÁN HÀNG POS, ĐƠN Rx \& XUẤT FEFO};
-    \node[tealbox] (c1) at (-4.95, -0.74) {\textbf{1. Lâm sàng:} Soát dị ứng \& đơn \texttt{Rx} 5 ngày};
-    \node[tealbox] (c2) at (-1.65, -0.74) {\textbf{2. Xuất FEFO:} Tự động chọn lô HSD gần nhất};
-    \node[tealbox] (c3) at (1.65, -0.74) {\textbf{3. Strategy:} Áp giảm giá \& lưu giá lịch sử};
-    \node[tealbox] (c4) at (4.95, -0.74) {\textbf{4. Chốt ACID:} Ghi \texttt{Invoice} \& phát sự kiện};
+    % Bán
+    \node[qtitle, fill=pharmteal] (q3) at (-6.05, -0.65) {Bán};
+    \node[tealbox] (c1) at (-3.80, -0.65) {1. Nhập sản phẩm};
+    \node[tealbox] (c2) at (-0.76, -0.65) {2. Chọn phương thức thanh toán};
+    \node[tealbox] (c3) at (2.28, -0.65)  {3. Áp mã};
+    \node[tealbox] (c4) at (5.32, -0.65)  {4. Xác nhận và phát sự kiện};
     \draw[arr, pharmteal] (c1) -- (c2); \draw[arr, pharmteal] (c2) -- (c3); \draw[arr, pharmteal] (c3) -- (c4);
 
-    % QT04
-    \node[qtitle, text=pharmmuted] at (-6.36, -1.75) {QT04: ĐỔI TRẢ HÀNG \& TỔNG HỢP BÁO CÁO KỲ};
-    \node[retbox] (d1) at (-4.95, -2.20) {\textbf{1. Tiếp nhận:} Đối chiếu hóa đơn gốc \& lý do};
-    \node[retbox] (d2) at (-1.65, -2.20) {\textbf{2. Hoàn tồn:} Cộng lại đúng lô đã xuất};
-    \node[retbox] (d3) at (1.65, -2.20) {\textbf{3. Khấu trừ:} Lưu \texttt{ReturnReceipt} (\texttt{BR15})};
-    \node[retbox] (d4) at (4.95, -2.20) {\textbf{4. Kết xuất:} Xuất \texttt{BC01--BC05} Excel / PDF};
+    % Trả
+    \node[qtitle, fill=pharmmuted] (q4) at (-6.05, -2.10) {Trả};
+    \node[retbox] (d1) at (-3.80, -2.10) {1. Đối chiếu hóa đơn gốc và lý do};
+    \node[retbox] (d2) at (-0.76, -2.10) {2. Cộng hoàn tồn về đúng lô đã xuất};
+    \node[retbox] (d3) at (2.28, -2.10)  {3. Lưu phiếu trả và khấu trừ doanh thu};
+    \node[retbox] (d4) at (5.32, -2.10)  {4. Tổng hợp và xuất báo cáo kỳ};
     \draw[arr, pharmmuted] (d1) -- (d2); \draw[arr, pharmmuted] (d2) -- (d3); \draw[arr, pharmmuted] (d3) -- (d4);
   \end{tikzpicture}
   \par}

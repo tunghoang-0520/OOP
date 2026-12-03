@@ -2,218 +2,64 @@
 
 \subsection{2.1 Sơ đồ phân cấp chức năng}
 \begin{frame}{II. Phân tích --- 2.1 Sơ đồ phân cấp chức năng}
-  \vspace{-0.55em}
-  \smartfigure[6.7cm]{figures/bfd_diagram.pdf}{Sơ đồ phân cấp chức năng BFD (5 nhánh đỉnh --- 3 cấp --- 18 chức năng lá)}
+  \vspace{-0.25em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.73\textwidth}
+      \smartfigure[6.3cm]{../Diagrams/BFD.pdf}{Sơ đồ phân cấp chức năng BFD}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \begin{block}{\scriptsize Mô tả sơ đồ}
+        \scriptsize
+        Hệ thống phân rã thành 5 nhánh chức năng chính: Quản trị, Danh mục, Kho (TV1), Bán hàng POS (TV2) và Báo cáo, bao phủ khép kín quy trình nhà thuốc.
+      \end{block}
+    \end{column}
+  \end{columns}
 \end{frame}
 
-\subsection{2.2 Biểu đồ lớp phân hệ Shared.Domain}
-\begin{frame}{II. Phân tích --- 2.2 Biểu đồ lớp phân hệ \texttt{Shared.Domain}}
-  \vspace{-0.15em}
-  \begin{center}
-  \begin{tikzpicture}[
-    scale=0.84, every node/.style={transform shape},
-    cls/.style={
-      rectangle, rounded corners=2.5pt, draw=hustblue!70, fill=white,
-      minimum width=2.15cm, minimum height=0.50cm, align=center,
-      font=\fontsize{6.1}{7.2}\selectfont\bfseries, text=black, inner sep=2pt
-    },
-    abs/.style={
-      cls, draw=hustblue, fill=pharmsoft, font=\fontsize{6.0}{7.0}\selectfont\bfseries
-    },
-    ifc/.style={
-      cls, draw=pharmteal, fill=pharmteal!8, font=\fontsize{6.0}{7.0}\selectfont\bfseries
-    },
-    err/.style={
-      cls, draw=hustred!75, fill=hustred!6, font=\fontsize{6.0}{7.0}\selectfont\bfseries
-    },
-    inh/.style={-{Triangle[open, length=4pt, width=4pt]}, thick, hustblue},
-    dep/.style={->, >=stealth, dashed, thick, pharmteal}
-  ]
-    % Left group: Domain Hierarchy
-    \node[anchor=west, font=\scriptsize\bfseries\color{hustblue}] at (-6.5, 2.95) {PHÂN CẤP LỚP CƠ SỞ (LSP)};
-    \node[abs] (be) at (-2.9, 2.25) {\tiny\textit{$\ll$abstract$\gg$}\\BaseEntity};
-    \node[abs] (bd) at (-5.4, 1.15) {\tiny\textit{$\ll$abstract$\gg$}\\BaseDocument};
-    \node[abs] (pb) at (-2.9, 1.15) {\tiny\textit{$\ll$abstract$\gg$}\\PersonBase};
-    \node[cls] (dr) at (-0.4, 1.15) {Drug};
-    \node[cls] (us) at (-2.9, 0.10) {User};
-
-    \draw[inh] (bd.north) -- ++(0,0.22) -| (be.south);
-    \draw[inh] (pb.north) -- (be.south);
-    \draw[inh] (dr.north) -- ++(0,0.22) -| (be.south);
-    \draw[inh] (us.north) -- (pb.south);
-
-    % Bottom-left: Exceptions
-    \node[err] (de) at (-2.9, -0.95) {\tiny\textit{$\ll$abstract$\gg$}\\DomainException};
-    \node[err, minimum width=2.10cm] (ve) at (-5.4, -2.00) {Validation\\Exception};
-    \node[err, minimum width=2.10cm] (br) at (-2.9, -2.00) {BusinessRule\\Exception};
-    \node[err, minimum width=2.10cm] (fa) at (-0.4, -2.00) {Forbidden\\Exception};
-    \draw[inh, hustred] (ve.north) -- ++(0,0.22) -| (de.south);
-    \draw[inh, hustred] (br.north) -- (de.south);
-    \draw[inh, hustred] (fa.north) -- ++(0,0.22) -| (de.south);
-
-    % Right group: Contracts & Security
-    \node[anchor=west, font=\scriptsize\bfseries\color{pharmteal}] at (1.3, 2.95) {HỢP ĐỒNG \& SỰ KIỆN (ISP / DIP)};
-    \node[ifc, minimum width=2.55cm] (iis) at (2.6, 2.25) {\tiny\textit{$\ll$interface$\gg$}\\IInventoryService};
-    \node[ifc, minimum width=2.55cm] (iiq) at (5.7, 2.25) {\tiny\textit{$\ll$interface$\gg$}\\IInventoryQueryService};
-    \node[ifc, minimum width=2.55cm] (uow) at (2.6, 1.20) {\tiny\textit{$\ll$interface$\gg$}\\IUnitOfWork};
-    \node[ifc, minimum width=2.55cm] (ire) at (5.7, 1.20) {\tiny\textit{$\ll$interface$\gg$}\\IReportExporter};
-    \node[ifc, minimum width=2.55cm] (ieb) at (2.6, 0.15) {\tiny\textit{$\ll$interface$\gg$}\\IPharmacyEventBus};
-    \node[ifc, minimum width=2.55cm] (ieo) at (5.7, 0.15) {\tiny\textit{$\ll$interface$\gg$}\\IPharmacyEventObserver};
-    \node[ifc, minimum width=2.55cm] (cuc) at (2.6, -0.90) {\tiny\textit{$\ll$interface$\gg$}\\ICurrentUserContext};
-    \node[cls, minimum width=2.55cm] (rg)  at (5.7, -0.90) {RoleGuard};
-
-    \draw[dep] (ieb.east) -- node[above, font=\fontsize{5.3}{6}\selectfont] {notifies} (ieo.west);
-    \draw[dep] (rg.west) -- node[above, font=\fontsize{5.3}{6}\selectfont] {checks} (cuc.east);
-
-    % Legend
-    \node[anchor=west, font=\fontsize{5.8}{7}\selectfont, text=pharmmuted] at (1.2, -2.05) {
-      $\triangle$ Kế thừa (\textit{Inheritance}) \quad $\cdots\!\!\!>$ Phụ thuộc \quad $\rightarrow$ Liên kết
-    };
-  \end{tikzpicture}
-  \end{center}
+\subsection{2.2 Biểu đồ lớp Domain Core \& Inventory}
+\begin{frame}{II. Phân tích --- 2.2 Biểu đồ lớp \texttt{Domain Core \& Inventory}}
+  \vspace{-0.25em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.73\textwidth}
+      \smartfigure[6.3cm]{../Diagrams/Domain_Core.pdf}{Biểu đồ lớp phân hệ \texttt{Pharmacy.Shared} \& \texttt{Pharmacy.Inventory}}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \begin{block}{\scriptsize Mô tả sơ đồ}
+        \scriptsize
+        Thể hiện phân cấp kế thừa từ \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase} (LSP) cùng các hợp đồng và thực thể quản lý lô, nhập/hủy, công nợ của phân hệ Kho (TV1).
+      \end{block}
+    \end{column}
+  \end{columns}
 \end{frame}
 
-\subsection{2.3 Biểu đồ lớp phân hệ Inventory}
-\begin{frame}{II. Phân tích --- 2.3 Biểu đồ lớp phân hệ \texttt{Inventory}}
-  \vspace{-0.15em}
-  \begin{center}
-  \begin{tikzpicture}[
-    scale=0.88, every node/.style={transform shape},
-    cls/.style={
-      rectangle, rounded corners=2.5pt, draw=hustblue!75, fill=white,
-      minimum width=2.25cm, minimum height=0.50cm, align=center,
-      font=\fontsize{6.3}{7.4}\selectfont\bfseries, text=black, inner sep=3pt
-    },
-    ext/.style={
-      cls, draw=pharmmuted, fill=black!5, text=pharmmuted
-    },
-    ifc/.style={
-      cls, draw=pharmteal, fill=pharmteal!8
-    },
-    svc/.style={
-      cls, draw=hustblue, fill=pharmsoft
-    },
-    inh/.style={-{Triangle[open, length=4pt, width=4pt]}, thick, hustblue!70},
-    imp/.style={-{Triangle[open, length=4pt, width=4pt]}, dashed, thick, pharmteal},
-    comp/.style={{Diamond[length=5pt, width=4pt]}-, thick, hustblue},
-    agg/.style={{Diamond[open, length=5pt, width=4pt]}-, thick, pharmteal},
-    assoc/.style={->, >=stealth, thick, hustblue!75}
-  ]
-    % Row 1: Shared bases & DrugCategory
-    \node[ext] (bd)  at (-4.275, 2.40) {BaseDocument};
-    \node[ext] (pb)  at (0.00, 2.40)   {PersonBase};
-    \node[ext] (dr)  at (2.85, 2.40)   {Drug};
-    \node[cls] (cat) at (5.70, 2.40)   {DrugCategory};
-
-    % Row 2: Core Entities + IInventoryService
-    \node[cls] (impR) at (-5.70, 1.30) {ImportReceipt};
-    \node[cls] (disR) at (-2.85, 1.30) {DisposalReceipt};
-    \node[cls] (sup)  at (0.00, 1.30)  {Supplier};
-    \node[cls] (bat)  at (2.85, 1.30)  {DrugBatch};
-    \node[ifc] (iis)  at (5.70, 1.30)  {IInventoryService};
-
-    % Row 3: Items, DebtPayment & InventoryService/FefoAllocator
-    \node[cls] (impI) at (-5.70, 0.20) {ImportReceiptItem};
-    \node[cls] (disI) at (-2.85, 0.20) {DisposalReceiptItem};
-    \node[cls] (sdp)  at (0.00, 0.20)  {SupplierDebtPayment};
-    \node[svc] (isv)  at (2.85, 0.20)  {InventoryService};
-    \node[cls] (fef)  at (5.70, 0.20)  {FefoAllocator};
-
-    % Row 4: Services & GoF Patterns
-    \node[cls, minimum width=3.6cm] (obs) at (-4.275, -1.25) {LowStockAlertObserver\\NearExpiryAlertObserver};
-    \node[ext, minimum width=2.35cm] (ieb) at (0.00, -1.25)  {IPharmacyEventBus};
-    \node[svc] (prc) at (2.85, -0.85) {ProcurementService};
-    \node[svc] (dae) at (5.70, -0.85) {DocumentAuditEngine};
-    \node[svc] (ref) at (2.85, -1.90) {ReportExporterFactory};
-    \node[ifc] (ire) at (5.70, -1.90) {IReportExporter};
-
-    % Relations
-    \draw[inh] (sup.north) -- (pb.south);
-    \draw[inh] (impR.north) -- ++(0,0.30) -| (bd.south);
-    \draw[inh] (disR.north) -- ++(0,0.30) -| (bd.south);
-    \draw[assoc] (cat.west) -- (dr.east);
-    \draw[assoc] (dr.south) -- (bat.north);
-    \draw[assoc] (sup.south) -- (sdp.north);
-    \draw[comp] (impR.south) -- (impI.north);
-    \draw[comp] (disR.south) -- (disI.north);
-    \draw[imp] (isv.north) -- ++(0,0.30) -| (iis.south);
-    \draw[assoc] (isv.east) -- (fef.west);
-    \draw[agg] (ref.east) -- (ire.west);
-    \draw[->, >=stealth, dashed, thick, pharmteal] (isv.south west) -- ++(0,-0.38) -| node[pos=0.25, above, font=\fontsize{5.3}{6}\selectfont] {publish} (ieb.north);
-    \draw[->, >=stealth, dashed, thick, pharmteal] (ieb.west) -- node[above, font=\fontsize{5.3}{6}\selectfont] {notify} (obs.east);
-  \end{tikzpicture}
-  \end{center}
+\subsection{2.3 Biểu đồ lớp Domain Sales}
+\begin{frame}{II. Phân tích --- 2.3 Biểu đồ lớp \texttt{Domain Sales}}
+  \vspace{-0.25em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.73\textwidth}
+      \smartfigure[6.3cm]{../Diagrams/Domain_Sale.pdf}{Biểu đồ lớp phân hệ \texttt{Pharmacy.Sales}}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \begin{block}{\scriptsize Mô tả sơ đồ}
+        \scriptsize
+        Mô tả các thực thể bán hàng POS, khách hàng, khuyến mãi, ca làm việc, đổi trả của phân hệ TV2 cùng các mẫu \texttt{Facade}, \texttt{Strategy} và \texttt{Observer}.
+      \end{block}
+    \end{column}
+  \end{columns}
 \end{frame}
 
-\subsection{2.4 Biểu đồ lớp phân hệ Sales}
-\begin{frame}{II. Phân tích --- 2.4 Biểu đồ lớp phân hệ \texttt{Sales}}
-  \vspace{-0.15em}
-  \begin{center}
-  \begin{tikzpicture}[
-    scale=0.88, every node/.style={transform shape},
-    cls/.style={
-      rectangle, rounded corners=2.5pt, draw=pharmteal!80, fill=white,
-      minimum width=2.15cm, minimum height=0.50cm, align=center,
-      font=\fontsize{6.3}{7.4}\selectfont\bfseries, text=black, inner sep=3pt
-    },
-    ext/.style={
-      cls, draw=pharmmuted, fill=black!5, text=pharmmuted
-    },
-    ifc/.style={
-      cls, draw=hustblue, fill=pharmsoft
-    },
-    svc/.style={
-      cls, draw=pharmteal, fill=pharmteal!8
-    },
-    inh/.style={-{Triangle[open, length=4pt, width=4pt]}, thick, pharmteal!80},
-    imp/.style={-{Triangle[open, length=4pt, width=4pt]}, dashed, thick, hustblue},
-    comp/.style={{Diamond[length=5pt, width=4pt]}-, thick, pharmteal},
-    agg/.style={{Diamond[open, length=5pt, width=4pt]}-, thick, hustblue},
-    assoc/.style={->, >=stealth, thick, pharmteal!80},
-    dep/.style={->, >=stealth, dashed, thick, hustblue}
-  ]
-    % Left: Domain Entities
-    \node[ext] (pb)   at (-5.60, 2.40) {PersonBase};
-    \node[ext] (bd)   at (-1.90, 2.40) {BaseDocument};
-
-    \node[cls] (cus)  at (-5.60, 1.30) {Customer};
-    \node[cls] (rx)   at (-3.15, 1.30) {Prescription};
-    \node[cls] (inv)  at (-0.65, 1.30) {Invoice};
-
-    \node[cls] (pro)  at (-5.60, 0.20) {Promotion};
-    \node[cls] (rxI)  at (-3.15, 0.20) {PrescriptionItem};
-    \node[cls] (invI) at (-0.65, 0.20) {InvoiceItem};
-
-    \node[cls] (ret)  at (-3.15, -0.90) {ReturnReceipt};
-    \node[cls] (retI) at (-0.65, -0.90) {ReturnReceiptItem};
-
-    \draw[inh] (cus.north) -- (pb.south);
-    \draw[inh] (rx.north) -- ++(0,0.30) -| (bd.south);
-    \draw[inh] (inv.north) -- ++(0,0.30) -| (bd.south);
-    \draw[assoc] (cus.east) -- (rx.west);
-    \draw[assoc] (rx.east) -- (inv.west);
-    \draw[comp] (rx.south) -- (rxI.north);
-    \draw[comp] (inv.south) -- (invI.north);
-    \draw[comp] (ret.east) -- (retI.west);
-
-    % Right: Facade, Strategy, Observer & Services
-    \node[svc, minimum width=3.3cm] (fac) at (4.10, 2.40) {PharmacyCheckoutFacade};
-    \node[ifc, minimum width=2.60cm] (iis) at (2.35, 1.30) {IInventoryService};
-    \node[ifc, minimum width=2.60cm] (uow) at (5.85, 1.30) {IUnitOfWork};
-    \node[svc, minimum width=2.60cm] (dsr) at (2.35, 0.15) {DiscountStrategyResolver};
-    \node[ifc, minimum width=2.60cm] (ids) at (5.85, 0.15) {IDiscountStrategy};
-    \node[svc, minimum width=2.60cm] (res) at (2.35, -0.95) {ReturnExchangeService};
-    \node[cls, minimum width=2.70cm] (str) at (5.85, -0.95) {No / MemberTier / Bulk\\NearExpiry / CatalogPromo};
-    \node[ifc, minimum width=2.60cm] (ieb) at (2.35, -2.00) {IPharmacyEventBus};
-    \node[cls, minimum width=2.70cm] (dmo) at (5.85, -2.00) {DashboardMetricsObserver};
-
-    \draw[dep] (fac.south) -- ++(0,-0.30) -| (iis.north);
-    \draw[dep] (fac.south) -- ++(0,-0.30) -| (uow.north);
-    \draw[assoc] (fac.south) -- (4.10, 0.68) -| (dsr.north);
-    \draw[agg] (dsr.east) -- (ids.west);
-    \draw[imp] (str.north) -- (ids.south);
-    \draw[dep] (res.south) -- (ieb.north);
-    \draw[dep] (ieb.east) -- (dmo.west);
-  \end{tikzpicture}
-  \end{center}
+\subsection{2.4 Biểu đồ tổng quan các Namespace}
+\begin{frame}{II. Phân tích --- 2.4 Biểu đồ tổng quan các \texttt{Namespace}}
+  \vspace{-0.25em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.73\textwidth}
+      \smartfigure[6.3cm]{../Diagrams/Infrastructure.pdf}{Biểu đồ tổng quan kiến trúc phân tầng theo \texttt{Namespace}}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \begin{block}{\scriptsize Mô tả sơ đồ}
+        \scriptsize
+        Biểu diễn kiến trúc Modular Monolith 3 tầng: \texttt{WebApi} lắp ráp qua \texttt{PharmacyComposition}, tách biệt \texttt{Inventory} và \texttt{Sales} qua lõi \texttt{Shared} và \texttt{Infrastructure}.
+      \end{block}
+    \end{column}
+  \end{columns}
 \end{frame}

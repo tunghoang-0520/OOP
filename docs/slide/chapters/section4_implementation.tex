@@ -1,72 +1,45 @@
 \section{IV. Cài đặt}
 
-\subsection{4.1 Strategy --- Giảm giá hóa đơn}
-\begin{frame}{IV. Cài đặt --- 4.1 Strategy: Giảm giá hóa đơn}
-  \vspace{-0.10em}
-  \begin{center}
-  \begin{tikzpicture}
-    \node[anchor=north west, draw=hustblue!40, fill=white, rounded corners=5pt,
-          minimum width=12.8cm, text width=12.0cm, inner sep=10pt,
-          align=left, font=\footnotesize, text=black] {
-      \textbf{\textcolor{hustblue}{Mô tả chi tiết mẫu Strategy (Nhóm Hành vi --- Behavioral):}}\\[0.55em]
-      $\bullet$ \textbf{Mục đích:} Tách rời thuật toán tính giảm giá hóa đơn khỏi lớp \texttt{Invoice} và \texttt{PosCheckout}, dễ mở rộng theo nguyên lý \texttt{OCP} (\textbf{0 sửa code cũ}).\\[0.45em]
-      $\bullet$ \textbf{Hợp đồng \& Bộ định tuyến:} Giao diện \texttt{IDiscountStrategy} (\texttt{Code}, \texttt{DisplayName}, \texttt{CalculateDiscount}) kết hợp \texttt{DiscountStrategyResolver} ánh xạ theo mã không phân biệt hoa/thường.\\[0.45em]
-      $\bullet$ \textbf{5 chiến lược cụ thể:} \texttt{NoDiscount} (0\%), \texttt{MemberTier} (Silver 3\% / Gold 5\% / VIP 8\%), \texttt{BulkOrder} (mua sỉ), \texttt{NearExpiryClearance} (xả kho cận date) và \texttt{CatalogPromotion} (\texttt{BR14}).\\[0.45em]
-      $\bullet$ \textbf{Live OCP:} Thêm lớp mới \texttt{HolidayDiscountStrategy} và đăng ký 1 dòng tại \texttt{PharmacyComposition.cs}, giao diện POS tự động nạp qua API.
-    };
-  \end{tikzpicture}
-  \end{center}
+\subsection{4.1 Strategy --- Giảm giá hóa đơn \& Phân tích QR}
+\begin{frame}{IV. Cài đặt --- 4.1 Strategy: Giảm giá hóa đơn \& QR}
+  \vspace{-0.40em}
+  \begin{block}{\scriptsize Mục đích áp dụng}
+    \scriptsize
+    Tách rời thuật toán giảm giá và phân tích QR khỏi \texttt{Invoice}, dễ mở rộng theo chuẩn \textbf{OCP}.
+  \end{block}
+  \vspace{-0.30em}
+  \smartfigure[5.0cm]{../Diagrams/Strategy.pdf}{Biểu đồ lớp mẫu Strategy (\texttt{IDiscountStrategy} \& \texttt{IPrescriptionQrParserStrategy})}
 \end{frame}
 
 \subsection{4.2 Observer --- Bus sự kiện liên phân hệ}
 \begin{frame}{IV. Cài đặt --- 4.2 Observer: Bus sự kiện liên phân hệ}
-  \vspace{-0.10em}
-  \begin{center}
-  \begin{tikzpicture}
-    \node[anchor=north west, draw=pharmteal!40, fill=white, rounded corners=5pt,
-          minimum width=12.8cm, text width=12.0cm, inner sep=10pt,
-          align=left, font=\footnotesize, text=black] {
-      \textbf{\textcolor{pharmteal}{Mô tả chi tiết mẫu Observer (Nhóm Hành vi --- Behavioral):}}\\[0.55em]
-      $\bullet$ \textbf{Mục đích:} Tạo cầu nối giao tiếp lỏng lẻo giữa phân hệ \texttt{Sales} (TV2) và \texttt{Inventory} (TV1) thông qua lớp lõi dùng chung \texttt{Pharmacy.Shared}.\\[0.45em]
-      $\bullet$ \textbf{Subject (Kênh phát sự kiện):} Giao diện \texttt{IPharmacyEventBus} được cài đặt bởi \texttt{PharmacyEventBus}, sử dụng khóa \texttt{lock} an toàn đa luồng khi đăng ký và phát sự kiện.\\[0.45em]
-      $\bullet$ \textbf{4 Observers lắng nghe:} \texttt{LowStockAlertObserver}, \texttt{NearExpiryAlertObserver} (phân hệ Kho), \texttt{DashboardMetricsObserver} (phân hệ Bán hàng) và \texttt{RealtimeEventBroadcaster} (đẩy \texttt{SSE} lên Web).\\[0.45em]
-      $\bullet$ \textbf{Lợi ích kiến trúc:} Hai phân hệ không phụ thuộc chéo trực tiếp, giữ nguyên tính tách rời của \textit{Modular Monolith}.
-    };
-  \end{tikzpicture}
-  \end{center}
+  \vspace{-0.40em}
+  \begin{block}{\scriptsize Mục đích áp dụng}
+    \scriptsize
+    Giao tiếp lỏng lẻo giữa \texttt{Sales} và \texttt{Inventory} qua \texttt{IPharmacyEventBus}, tránh phụ thuộc chéo.
+  \end{block}
+  \vspace{-0.30em}
+  \smartfigure[5.0cm]{../Diagrams/Observer.pdf}{Biểu đồ lớp mẫu Observer (\texttt{IPharmacyEventBus} \& \texttt{IPharmacyEventObserver})}
 \end{frame}
 
 \subsection{4.3 Facade --- Điều phối thanh toán POS/Rx}
 \begin{frame}{IV. Cài đặt --- 4.3 Facade: Điều phối thanh toán}
-  \vspace{-0.10em}
-  \begin{center}
-  \begin{tikzpicture}
-    \node[anchor=north west, draw=hustred!40, fill=white, rounded corners=5pt,
-          minimum width=12.8cm, text width=12.0cm, inner sep=10pt,
-          align=left, font=\footnotesize, text=black] {
-      \textbf{\textcolor{hustred}{Mô tả chi tiết mẫu Facade (Nhóm Cấu trúc --- Structural):}}\\[0.55em]
-      $\bullet$ \textbf{Mục đích:} Đóng gói toàn bộ luồng bán thuốc phức tạp (\texttt{UC07}) sau một lời gọi duy nhất \texttt{PharmacyCheckoutFacade.CompleteSale(...)}, giúp tầng Controller/UI gọn nhẹ.\\[0.45em]
-      $\bullet$ \textbf{Trình tự điều phối liên phân hệ:} Kiểm tra phân quyền \texttt{RBAC} $\rightarrow$ kiểm tra xung đột dị ứng hoạt chất (\texttt{BR07+}) $\rightarrow$ xác thực đơn thuốc \texttt{Rx} còn hạn 5 ngày (\texttt{BR06}) $\rightarrow$ gọi \texttt{IInventoryService} (TV1) trừ tồn theo \texttt{FEFO} $\rightarrow$ áp dụng chiến lược giảm giá \texttt{Strategy} $\rightarrow$ cộng điểm/thăng hạng (\texttt{BR10}).\\[0.45em]
-      $\bullet$ \textbf{An toàn giao dịch ACID:} Toàn bộ thao tác nằm trong \texttt{IUnitOfWork}; nếu có lỗi ở bất kỳ bước nào, hệ thống tự động \texttt{Rollback()} sạch sẽ tồn kho TV1 trước khi phát sự kiện.
-    };
-  \end{tikzpicture}
-  \end{center}
+  \vspace{-0.40em}
+  \begin{block}{\scriptsize Mục đích áp dụng}
+    \scriptsize
+    Đóng gói luồng bán hàng (FEFO, giảm giá, ACID, sự kiện) qua một lớp \texttt{PharmacyCheckoutFacade}.
+  \end{block}
+  \vspace{-0.30em}
+  \smartfigure[5.0cm]{../Diagrams/Fecade.pdf}{Biểu đồ lớp mẫu Facade (\texttt{PharmacyCheckoutFacade})}
 \end{frame}
 
 \subsection{4.4 Factory Method --- Khởi tạo bộ xuất báo cáo}
 \begin{frame}{IV. Cài đặt --- 4.4 Factory Method: Xuất báo cáo}
-  \vspace{-0.10em}
-  \begin{center}
-  \begin{tikzpicture}
-    \node[anchor=north west, draw=pharmmuted!45, fill=white, rounded corners=5pt,
-          minimum width=12.8cm, text width=12.0cm, inner sep=10pt,
-          align=left, font=\footnotesize, text=black] {
-      \textbf{\textcolor{pharmmuted}{Mô tả chi tiết mẫu Factory Method (Nhóm Khởi tạo --- Creational):}}\\[0.55em]
-      $\bullet$ \textbf{Mục đích:} Tách biệt việc khởi tạo các bộ kết xuất tệp (\texttt{Excel .xlsx}, \texttt{PDF .pdf}, \texttt{CSV .csv}) khỏi tầng nghiệp vụ của cả \texttt{Inventory} và \texttt{Sales}.\\[0.45em]
-      $\bullet$ \textbf{Lớp tạo \& Sản phẩm:} \texttt{ReportExporterFactory} quản lý bảng đăng ký (\textit{registry}) các \texttt{IReportExporter} theo \texttt{FormatCode} và cung cấp phương thức \texttt{Create(formatCode)}.\\[0.45em]
-      $\bullet$ \textbf{Đảm bảo chất lượng xuất:} Bộ xuất \texttt{PdfReportExporter} nhúng sẵn font \texttt{arial.ttf} hiển thị đầy đủ tiếng Việt có dấu trên cả 5 báo cáo \texttt{BC01--BC05}.\\[0.45em]
-      $\bullet$ \textbf{Live OCP:} Thêm định dạng mới (\texttt{CsvReportExporter}) chỉ cần gọi \texttt{Register(...)} tại \texttt{PharmacyComposition.cs}, \textbf{0 sửa code cũ}.
-    };
-  \end{tikzpicture}
-  \end{center}
+  \vspace{-0.40em}
+  \begin{block}{\scriptsize Mục đích áp dụng}
+    \scriptsize
+    Tách biệt khởi tạo bộ xuất Excel/PDF khỏi tầng nghiệp vụ qua \texttt{ReportExporterFactory} (\textbf{Live OCP}).
+  \end{block}
+  \vspace{-0.30em}
+  \smartfigure[5.0cm]{../Diagrams/Factory.pdf}{Biểu đồ lớp mẫu Factory Method (\texttt{ReportExporterFactory} \& \texttt{IReportExporter})}
 \end{frame}
