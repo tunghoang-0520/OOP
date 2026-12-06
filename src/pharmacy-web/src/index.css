@@ -3,8 +3,11 @@
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
 @import "@fontsource/inter/700.css";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
 @import "@fontsource/plus-jakarta-sans/600.css";
 @import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/plus-jakarta-sans/800.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
 @import "@fontsource/jetbrains-mono/700.css";
@@ -44,8 +47,8 @@
   --color-warning-border: #fde68a;
   --color-warning-text: #b45309;
 
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-headline: "Plus Jakarta Sans", "Inter", sans-serif;
+  --font-sans: "Be Vietnam Pro", "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-headline: "Plus Jakarta Sans", "Be Vietnam Pro", "Inter", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", monospace;
 }
 
@@ -161,11 +164,22 @@
 @keyframes introReveal {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.99);
+    transform: translateY(18px) scale(0.985);
+    filter: blur(2px);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes auroraShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
   }
 }
 
@@ -191,7 +205,25 @@
 
 .animate-intro-reveal {
   opacity: 0;
-  animation: introReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1) var(--stagger-delay, 0ms) forwards;
+  animation: introReveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms) forwards;
+}
+
+.hero-aurora {
+  background: linear-gradient(125deg, #edf4ff 0%, #e1ecff 35%, #d5f6ed 70%, #e7f9f5 100%);
+  background-size: 160% 160%;
+  animation: auroraShift 14s ease-in-out infinite;
+}
+
+.intro-card-hover {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease;
+}
+
+.intro-card-hover:hover {
+  transform: translateY(-4px);
+  border-color: rgba(0, 104, 95, 0.32);
+  box-shadow: 0 16px 32px -10px rgba(0, 104, 95, 0.16), 0 4px 12px -4px rgba(11, 28, 48, 0.06);
 }
 
 .animate-pulse-ring {
@@ -230,9 +262,14 @@
   .animate-float-slow,
   .animate-float-reverse,
   .animate-intro-reveal,
-  .animate-pulse-ring {
+  .animate-pulse-ring,
+  .hero-aurora {
     animation: none !important;
     opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .intro-card-hover:hover {
     transform: none !important;
   }
   .btn-shine::after {

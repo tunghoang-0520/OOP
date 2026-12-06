@@ -51,6 +51,7 @@ public sealed class JsonPrescriptionQrStrategy : IPrescriptionQrParserStrategy
                     string? dosage = GetString(el, "ham_luong", "dosage", "strength");
                     string? usage = GetString(el, "cach_dung", "usageInstructions", "usage");
                     string? ingredient = GetString(el, "hoat_chat", "activeIngredient");
+                    string? unit = GetString(el, "don_vi", "don_vi_tinh", "unit");
                     int qty = GetInt(el, 1, "so_luong", "quantity", "qty");
 
                     items.Add(new PrescriptionScanItemInput(
@@ -58,7 +59,8 @@ public sealed class JsonPrescriptionQrStrategy : IPrescriptionQrParserStrategy
                         Dosage: dosage,
                         Quantity: qty > 0 ? qty : 1,
                         UsageInstructions: usage,
-                        ActiveIngredient: ingredient));
+                        ActiveIngredient: ingredient,
+                        Unit: unit));
                 }
             }
 

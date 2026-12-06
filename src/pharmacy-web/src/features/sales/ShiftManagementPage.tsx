@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -20,6 +20,7 @@ import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { DateInputVi } from '../../components/ui/DateInputVi';
+import { OpenShiftModal } from './OpenShiftModal';
 
 export interface WorkShiftDetailDto {
   id: number;
@@ -67,9 +68,6 @@ export function ShiftManagementPage() {
   const [keyword, setKeyword] = useState('');
 
   const [openModalVisible, setOpenModalVisible] = useState(false);
-  const [openingCashInput, setOpeningCashInput] = useState('0');
-  const [openNotesInput, setOpenNotesInput] = useState('');
-  const [openError, setOpenError] = useState<string | null>(null);
 
   const [closeModalVisible, setCloseModalVisible] = useState(false);
   const [actualCashInput, setActualCashInput] = useState('');
@@ -96,62 +94,6 @@ export function ShiftManagementPage() {
   });
 
   const activeShift = currentData?.hasOpenShift ? currentData.shift : null;
-
-  const todayIso = toIsoDateInput(new Date());
-  const { data: todayClosedShifts = [] } = useQuery({
-    queryKey: ['shifts-closed-today', todayIso],
-    queryFn: () =>
-      apiGet<WorkShiftDetailDto[]>(
-        `/api/shifts?fromDate=${todayIso}&toDate=${todayIso}&status=Closed`
-      ),
-    enabled: openModalVisible,
-  });
-
-  const latestClosedShiftToday = useMemo(() => {
-    if (todayClosedShifts.length === 0) return null;
-    return todayClosedShifts[0];
-  }, [todayClosedShifts]);
-
-  useEffect(() => {
-    if (
-      openModalVisible &&
-      latestClosedShiftToday &&
-      latestClosedShiftToday.actualClosingCash !== null
-    ) {
-      setOpeningCashInput(String(latestClosedShiftToday.actualClosingCash));
-    }
-  }, [openModalVisible, latestClosedShiftToday]);
-
-  const handoverVariance = useMemo(() => {
-    if (!latestClosedShiftToday || latestClosedShiftToday.actualClosingCash === null) {
-      return null;
-    }
-    const val = Number(openingCashInput);
-    if (Number.isNaN(val) || val === latestClosedShiftToday.actualClosingCash) {
-      return null;
-    }
-    return val - latestClosedShiftToday.actualClosingCash;
-  }, [latestClosedShiftToday, openingCashInput]);
-
-  const openShiftMutation = useMutation({
-    mutationFn: () =>
-      apiPost<WorkShiftDetailDto>('/api/shifts/open', {
-        openingCash: Number(openingCashInput) || 0,
-        openNotes: openNotesInput.trim() || null,
-      }),
-    onSuccess: (created) => {
-      toast.success(`Đã mở ca ${created.shiftCode} thành công.`);
-      setOpenModalVisible(false);
-      setOpeningCashInput('0');
-      setOpenNotesInput('');
-      setOpenError(null);
-      qc.invalidateQueries({ queryKey: ['current-shift'] });
-      qc.invalidateQueries({ queryKey: ['shifts-history'] });
-    },
-    onError: (e) => {
-      setOpenError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể mở ca làm việc.');
-    },
-  });
 
   const closeShiftMutation = useMutation({
     mutationFn: () => {
@@ -295,12 +237,7 @@ export function ShiftManagementPage() {
         {!loadingCurrent && !activeShift && (
           <button
             type="button"
-            onClick={() => {
-              setOpenError(null);
-              setOpeningCashInput('0');
-              setOpenNotesInput('');
-              setOpenModalVisible(true);
-            }}
+            onClick={() => setOpenModalVisible(true)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-primary-gradient text-white text-xs font-bold cursor-pointer"
           >
             <PlayCircle className="w-4 h-4" /> Mở ca làm việc mới
@@ -404,12 +341,7 @@ export function ShiftManagementPage() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                setOpenError(null);
-                setOpeningCashInput('0');
-                setOpenNotesInput('');
-                setOpenModalVisible(true);
-              }}
+              onClick={() => setOpenModalVisible(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-primary-gradient text-white text-xs font-bold cursor-pointer shrink-0"
             >
               <PlayCircle className="w-4 h-4" /> Mở ca ngay
@@ -466,78 +398,10 @@ export function ShiftManagementPage() {
       </div>
 
       {/* Modal Mở ca */}
-      <Modal
+      <OpenShiftModal
         open={openModalVisible}
         onClose={() => setOpenModalVisible(false)}
-        title="Mở ca làm việc POS"
-        maxWidthClass="max-w-md"
-      >
-        <div className="space-y-4">
-          {openError && <FormErrorBanner message={openError} />}
-          {handoverVariance !== null && latestClosedShiftToday && (
-            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <strong>Cảnh báo bàn giao cùng ngày:</strong> Ca trước ({latestClosedShiftToday.shiftCode}) chốt két{' '}
-                <strong className="font-mono-data">{formatVnd(latestClosedShiftToday.actualClosingCash ?? 0)}</strong>, tiền đầu ca đang lệch{' '}
-                <strong className="font-mono-data">
-                  {handoverVariance > 0 ? '+' : ''}
-                  {formatVnd(handoverVariance)}
-                </strong>
-                . Vui lòng kiểm tra lại hoặc ghi chú lý do.
-              </div>
-            </div>
-          )}
-          <div>
-            <label className="block text-xs font-semibold mb-1">Tiền mặt đầu ca (VNĐ) *</label>
-            <input
-              type="number"
-              min={0}
-              step={1000}
-              value={openingCashInput}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setOpeningCashInput(e.target.value.replace(/^0+(?=\d)/, ''))}
-              className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
-              placeholder="Ví dụ: 1000000"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Ghi chú mở ca</label>
-            <textarea
-              rows={3}
-              value={openNotesInput}
-              onChange={(e) => setOpenNotesInput(e.target.value)}
-              className="w-full p-2.5 rounded-lg border border-input-border text-xs"
-              placeholder="Ghi chú bàn giao đầu ca (nếu có)..."
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setOpenModalVisible(false)}
-              className="px-4 py-2 rounded-lg border border-input-border text-xs font-semibold cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              disabled={openShiftMutation.isPending}
-              onClick={() => {
-                const amount = Number(openingCashInput);
-                if (Number.isNaN(amount) || amount < 0) {
-                  setOpenError('Tiền mặt đầu ca phải là số không âm.');
-                  return;
-                }
-                setOpenError(null);
-                openShiftMutation.mutate();
-              }}
-              className="px-4 py-2 rounded-lg btn-primary-gradient text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-            >
-              {openShiftMutation.isPending ? 'Đang mở ca...' : 'Xác nhận mở ca'}
-            </button>
-          </div>
-        </div>
-      </Modal>
+      />
 
       {/* Modal Đóng ca */}
       <Modal

@@ -68,8 +68,7 @@ Hệ thống tổ chức theo mô hình **3 tầng (UI / BLL / DAL)** kết hợ
 
 3. **Biên dịch & Khởi chạy ứng dụng (tự mở `http://localhost:5000`)**:
    ```powershell
-   dotnet build PharmacyManagement.sln --configuration Release
-   dotnet run --project .\src\Pharmacy.WebApi\Pharmacy.WebApi.csproj --configuration Release
+ dotnet run --project .\src\Pharmacy.WebApi\Pharmacy.WebApi.csproj --configuration Release
    ```
 
 > **Ghi chú chế độ Phát triển (Dev Mode)**:

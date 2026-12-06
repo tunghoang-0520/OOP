@@ -85,4 +85,64 @@ public sealed class PrescriptionScanTests
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             service.ParseQrPayload("RX:TH001|1"));
     }
+
+    [Fact]
+    public void MatchItems_DistinguishesShortTokens_NormalizesGramToMg_AndPrefersInStock()
+    {
+        var catalog = new List<DrugSummaryDto>
+        {
+            new(10, "TH010", "Vitamin B1 100mg", 1, "Thiamin", "Hộp", 20_000m, 10, 20, true),
+            new(11, "TH011", "Vitamin C 500mg", 1, "Acid ascorbic", "Hộp", 25_000m, 10, 15, true),
+            new(12, "TH012", "Augmentin 1000mg (Hết hàng)", 2, "Amoxicillin, Acid clavulanic", "Hộp", 180_000m, 5, 0, true),
+            new(13, "TH013", "Augmentin 1000mg (Còn hàng)", 2, "Amoxicillin, Acid clavulanic", "Hộp", 185_000m, 5, 12, true)
+        };
+
+        var queryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
+        queryMock.Setup(q => q.SearchAvailableDrugs(null, null)).Returns(catalog);
+
+        var matcher = new PrescriptionDrugMatcher(queryMock.Object);
+        IReadOnlyList<MatchedPrescriptionItemDto> matched = matcher.MatchItems(
+        [
+            new PrescriptionScanItemInput("Vitamin C", "500mg", 2, "Ngày 1 viên", "Acid ascorbic"),
+            new PrescriptionScanItemInput("Augmentin 1g", "1g", 14, "Sáng 1v, chiều 1v", "Amoxicillin")
+        ]);
+
+        Assert.Equal(2, matched.Count);
+        Assert.Equal(11, matched[0].MatchedDrugId);
+        Assert.Equal(2, matched[0].Quantity);
+        Assert.Equal(13, matched[1].MatchedDrugId);
+        Assert.Equal(14, matched[1].Quantity);
+    }
+
+    [Fact]
+    public void MatchItems_ConvertsUnitBetweenVienViHop_UsingCatalogPackaging()
+    {
+        var catalog = new List<DrugSummaryDto>
+        {
+            new(1, "TH001", "CETIRIZIN 10MG TRƯỜNG THỌ 10X10", 1, "Cetirizin 10mg", "Hộp", 40_000m, 10, 50, true),
+            new(2, "TH002", "HISTALONG - L 5MG 2X10", 1, "Levocetirizine 5mg", "Vỉ", 19_000m, 10, 30, true),
+            new(3, "TH003", "EXOPADIN 60MG 3X10", 1, "Fexofenadin 60mg", "Hộp", 60_000m, 10, 20, true)
+        };
+
+        var queryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
+        queryMock.Setup(q => q.SearchAvailableDrugs(null, null)).Returns(catalog);
+
+        var matcher = new PrescriptionDrugMatcher(queryMock.Object);
+        IReadOnlyList<MatchedPrescriptionItemDto> matched = matcher.MatchItems(
+        [
+            new PrescriptionScanItemInput("Cetirizin 10mg", "10mg", 20, "Uống 1v/ngày", "Cetirizin", "Viên"),
+            new PrescriptionScanItemInput("Histalong 5mg", "5mg", 15, "Uống 1v/ngày", "Levocetirizine", "Viên"),
+            new PrescriptionScanItemInput("Exopadin 60mg", "60mg", 4, "Uống 1v/ngày", "Fexofenadin", "Vỉ")
+        ]);
+
+        Assert.Equal(3, matched.Count);
+        // 20 viên / (10x10 = 100 viên/hộp) => ceil = 1 hộp
+        Assert.Equal(1, matched[0].Quantity);
+        Assert.Equal(20, matched[0].ExtractedQuantity);
+        Assert.Equal("Viên", matched[0].ExtractedUnit);
+        // 15 viên / (10 viên/vỉ) => ceil = 2 vỉ
+        Assert.Equal(2, matched[1].Quantity);
+        // 4 vỉ / (3 vỉ/hộp) => ceil = 2 hộp
+        Assert.Equal(2, matched[2].Quantity);
+    }
 }

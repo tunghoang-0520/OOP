@@ -8,7 +8,8 @@ public sealed record PrescriptionScanItemInput(
     string? Dosage = null,
     int Quantity = 1,
     string? UsageInstructions = null,
-    string? ActiveIngredient = null);
+    string? ActiveIngredient = null,
+    string? Unit = null);
 
 /// <summary>
 /// Kết quả trích xuất thô từ nhà cung cấp OCR hoặc bộ phân tích QR.
@@ -39,7 +40,10 @@ public sealed record MatchedPrescriptionItemDto(
     decimal? MatchedListPrice,
     int? AvailableStock,
     string MatchConfidence,
-    string? MatchReason);
+    string? MatchReason,
+    int ExtractedQuantity = 1,
+    string? ExtractedUnit = null,
+    string? ConversionNote = null);
 
 /// <summary>
 /// Kết quả quét đơn AI / QR trả về cho màn hình POS Bán thuốc.

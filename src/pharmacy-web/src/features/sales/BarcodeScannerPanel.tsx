@@ -9,11 +9,13 @@ import {
   ClipboardPaste,
   FileUp,
   Loader2,
+  RotateCcw,
   VideoOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../../lib/cn';
 import { formatVnd } from '../../lib/formatters';
+import { getCameraErrorInfo, type CameraErrorInfo } from '../../lib/cameraUtils';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -58,7 +60,7 @@ export function BarcodeScannerPanel({
   const [lastScan, setLastScan] = useState<LastScanFeedback | null>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<CameraErrorInfo | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -273,11 +275,7 @@ export function BarcodeScannerPanel({
       controlsRef.current = controls;
     } catch (err) {
       setCameraActive(false);
-      setCameraError(
-        err instanceof Error
-          ? `Không thể bật camera: ${err.message}`
-          : 'Không thể truy cập camera trình duyệt.'
-      );
+      setCameraError(getCameraErrorInfo(err));
     }
   }, [handleDecodedCode, stopCamera]);
 
@@ -417,9 +415,36 @@ export function BarcodeScannerPanel({
           )}
 
           {cameraError && (
-            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-error flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{cameraError}</span>
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-error space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-semibold">{cameraError.title}</div>
+                  <ul className="list-disc pl-4 space-y-0.5 text-rose-700">
+                    {cameraError.hints.map((hint, idx) => (
+                      <li key={idx}>{hint}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void startCamera()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary text-white font-semibold cursor-pointer hover:opacity-95"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Thử lại</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode('file')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-rose-200 text-on-surface font-semibold cursor-pointer hover:bg-surface-low"
+                >
+                  <FileUp className="w-3 h-3" />
+                  <span>Chuyển sang Tải ảnh lên</span>
+                </button>
+              </div>
             </div>
           )}
         </div>

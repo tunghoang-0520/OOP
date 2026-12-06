@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Pharmacy.Infrastructure.Config;
 using Pharmacy.Sales.Contracts;
 using Pharmacy.Sales.Services;
@@ -15,22 +16,31 @@ namespace Pharmacy.Infrastructure.Ai;
 public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
 {
     private const string ExtractionPrompt = """
-        Bạn là trợ lý dược sĩ AI. Hãy đọc ảnh đơn thuốc này và trả về DUY NHẤT một đối tượng JSON hợp lệ (không markdown, không ```json) theo đúng cấu trúc:
+        Bạn là trợ lý dược sĩ AI chuyên đọc đơn thuốc tiếng Việt. Hãy đọc CHÍNH XÁC từng thông tin có trên ảnh đơn thuốc này và trả về DUY NHẤT một đối tượng JSON hợp lệ (không markdown, không ```json) theo đúng cấu trúc:
         {
-          "prescribingDoctor": "tên bác sĩ hoặc null",
+          "prescribingDoctor": "tên bác sĩ kê đơn hoặc null",
           "medicalFacility": "tên bệnh viện/phòng khám hoặc null",
-          "diagnosis": "chẩn đoán hoặc null",
+          "diagnosis": "chẩn đoán bệnh hoặc null",
           "items": [
             {
-              "drugName": "tên thuốc",
-              "dosage": "hàm lượng nếu có hoặc null",
+              "drugName": "tên thuốc chính xác trên đơn (bỏ số thứ tự đầu dòng như 1., 2.)",
+              "dosage": "hàm lượng/nồng độ ghi trên đơn (vd: 500mg, 1g, 250mg/5ml) hoặc null",
               "quantity": 1,
-              "usageInstructions": "cách dùng hoặc null",
-              "activeIngredient": "hoạt chất nếu nhận diện được hoặc null"
+              "unit": "đơn vị tính của tổng số lượng trên đơn, chọn 1 trong: Viên, Vỉ, Hộp, Gói, Chai, Lọ, Tuýp, Ống",
+              "usageInstructions": "liều dùng và cách dùng ghi trên đơn hoặc null",
+              "activeIngredient": "hoạt chất ghi trên đơn (hoặc hoạt chất chính của biệt dược nếu biết chắc) hoặc null"
             }
           ]
         }
+        Quy tắc bắt buộc:
+        1. Chỉ đọc đúng các thuốc thực sự có trong ảnh, KHÔNG tự bịa thêm hoặc suy đoán thuốc không có trên đơn.
+        2. "quantity" phải là TỔNG SỐ LƯỢNG được kê (ví dụ: "SL: 20 viên", "x 14", "Số lượng: 10", "2 hộp" -> quantity = 20, 14, 10, 2), KHÔNG nhầm với liều mỗi lần uống (ví dụ "Uống 1 viên/lần"). Nếu không thấy tổng số lượng thì để 1.
+        3. Nếu ảnh mờ không đọc được thuốc nào hoặc không phải đơn thuốc, trả về "items": [].
         """;
+
+    private static readonly Regex LeadingItemNumberRegex = new(
+        @"^\s*(?:\d+[\.\)\:]|[-•*])\s*",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly HttpClient _httpClient;
     private readonly GeminiAiConfig _config;
@@ -121,10 +131,11 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
                                     drugName = new { type = "STRING" },
                                     dosage = new { type = "STRING", nullable = true },
                                     quantity = new { type = "INTEGER" },
+                                    unit = new { type = "STRING" },
                                     usageInstructions = new { type = "STRING", nullable = true },
                                     activeIngredient = new { type = "STRING", nullable = true }
                                 },
-                                required = new[] { "drugName", "quantity" }
+                                required = new[] { "drugName", "quantity", "unit" }
                             }
                         }
                     },
@@ -188,10 +199,26 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
             JsonElement first = candidates[0];
             if (first.TryGetProperty("content", out JsonElement content)
                 && content.TryGetProperty("parts", out JsonElement parts)
-                && parts.GetArrayLength() > 0
-                && parts[0].TryGetProperty("text", out JsonElement textEl))
+                && parts.GetArrayLength() > 0)
             {
-                rawText = textEl.GetString();
+                foreach (JsonElement part in parts.EnumerateArray())
+                {
+                    if (part.TryGetProperty("thought", out JsonElement thoughtEl)
+                        && thoughtEl.ValueKind == JsonValueKind.True)
+                    {
+                        continue;
+                    }
+
+                    if (part.TryGetProperty("text", out JsonElement textEl))
+                    {
+                        string? candidateText = textEl.GetString();
+                        if (!string.IsNullOrWhiteSpace(candidateText))
+                        {
+                            rawText = candidateText;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -224,24 +251,43 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
             {
                 foreach (JsonElement item in itemsArr.EnumerateArray())
                 {
-                    string? drugName = GetOptionalString(item, "drugName");
+                    string? rawDrugName = GetOptionalString(item, "drugName");
+                    if (string.IsNullOrWhiteSpace(rawDrugName))
+                    {
+                        continue;
+                    }
+
+                    string drugName = LeadingItemNumberRegex.Replace(rawDrugName, string.Empty).Trim();
                     if (string.IsNullOrWhiteSpace(drugName))
                     {
                         continue;
                     }
 
                     int qty = 1;
-                    if (item.TryGetProperty("quantity", out JsonElement qtyEl) && qtyEl.ValueKind == JsonValueKind.Number && qtyEl.TryGetInt32(out int parsedQty) && parsedQty > 0)
+                    if (item.TryGetProperty("quantity", out JsonElement qtyEl))
                     {
-                        qty = parsedQty;
+                        if (qtyEl.ValueKind == JsonValueKind.Number && qtyEl.TryGetInt32(out int parsedQty) && parsedQty > 0)
+                        {
+                            qty = parsedQty;
+                        }
+                        else if (qtyEl.ValueKind == JsonValueKind.String
+                            && int.TryParse(qtyEl.GetString()?.Trim(), out int strQty)
+                            && strQty > 0)
+                        {
+                            qty = strQty;
+                        }
                     }
+
+                    string? rawUnit = GetOptionalString(item, "unit");
+                    string? usage = GetOptionalString(item, "usageInstructions");
 
                     items.Add(new PrescriptionScanItemInput(
                         DrugName: drugName,
                         Dosage: GetOptionalString(item, "dosage"),
                         Quantity: qty,
-                        UsageInstructions: GetOptionalString(item, "usageInstructions"),
-                        ActiveIngredient: GetOptionalString(item, "activeIngredient")));
+                        UsageInstructions: usage,
+                        ActiveIngredient: GetOptionalString(item, "activeIngredient"),
+                        Unit: NormalizeExtractedUnit(rawUnit, usage)));
                 }
             }
 
@@ -276,8 +322,8 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
             Diagnosis: "Viêm đường hô hấp trên / Hạ sốt",
             Items:
             [
-                new PrescriptionScanItemInput("Paracetamol 500mg", "500mg", 2, "Uống 1 viên x 2 lần/ngày khi sốt", "Paracetamol"),
-                new PrescriptionScanItemInput("Amoxicillin 500mg", "500mg", 1, "Uống 1 viên x 3 lần/ngày sau ăn", "Amoxicillin")
+                new PrescriptionScanItemInput("Paracetamol 500mg", "500mg", 20, "Uống 1 viên x 2 lần/ngày khi sốt", "Paracetamol", "Viên"),
+                new PrescriptionScanItemInput("Amoxicillin 500mg", "500mg", 2, "Uống 1 viên x 3 lần/ngày sau ăn", "Amoxicillin", "Vỉ")
             ],
             RawText: reason,
             IsDemoFallback: true,
@@ -302,6 +348,27 @@ public sealed class GeminiPrescriptionOcrProvider : IPrescriptionOcrProvider
         }
 
         return trimmed.Trim();
+    }
+
+    private static string? NormalizeExtractedUnit(string? rawUnit, string? usage)
+    {
+        string? candidate = !string.IsNullOrWhiteSpace(rawUnit) ? rawUnit.Trim() : usage;
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            return null;
+        }
+
+        string lower = candidate.ToLowerInvariant().Trim();
+        if (lower is "v" or "viên" or "vien" || lower.Contains("viên", StringComparison.Ordinal)) return "Viên";
+        if (lower is "vỉ" or "vi" || lower.Contains("vỉ", StringComparison.Ordinal)) return "Vỉ";
+        if (lower is "h" or "hộp" or "hop" || lower.Contains("hộp", StringComparison.Ordinal)) return "Hộp";
+        if (lower is "gói" or "goi" || lower.Contains("gói", StringComparison.Ordinal)) return "Gói";
+        if (lower is "chai" || lower.Contains("chai", StringComparison.Ordinal)) return "Chai";
+        if (lower is "lọ" or "lo" || lower.Contains("lọ", StringComparison.Ordinal)) return "Lọ";
+        if (lower is "tuýp" or "tuyp" || lower.Contains("tuýp", StringComparison.Ordinal)) return "Tuýp";
+        if (lower is "ống" or "ong" || lower.Contains("ống", StringComparison.Ordinal)) return "Ống";
+
+        return string.IsNullOrWhiteSpace(rawUnit) ? null : rawUnit.Trim();
     }
 
     private static string? GetOptionalString(JsonElement el, string propName)

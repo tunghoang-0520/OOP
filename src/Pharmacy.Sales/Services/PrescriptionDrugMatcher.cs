@@ -19,6 +19,14 @@ public sealed class PrescriptionDrugMatcher
         @"[^a-z0-9\s]+",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    private static readonly Regex PackGridRegex = new(
+        @"(?<!\d)(\d{1,3})\s*(?:vỉ|vi)?\s*[xX×]\s*(\d{1,3})\s*(?:viên|vien|v)?(?!\d)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex PackTabletCountRegex = new(
+        @"\b(\d{1,4})\s*(?:v|viên|vien)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     private readonly IInventoryQueryService _inventoryQueryService;
 
     public PrescriptionDrugMatcher(IInventoryQueryService inventoryQueryService)
@@ -38,11 +46,12 @@ public sealed class PrescriptionDrugMatcher
         {
             int safeQty = item.Quantity > 0 ? item.Quantity : 1;
             (DrugSummaryDto? match, string confidence, string reason) = FindBestMatch(item, catalog);
+            (int convertedQty, string? conversionNote) = ConvertQuantityByUnit(safeQty, item.Unit, match);
 
             results.Add(new MatchedPrescriptionItemDto(
                 ExtractedName: item.DrugName,
                 ExtractedDosage: item.Dosage,
-                Quantity: safeQty,
+                Quantity: convertedQty,
                 UsageInstructions: item.UsageInstructions,
                 MatchedDrugId: match?.DrugId,
                 MatchedDrugCode: match?.DrugCode,
@@ -52,7 +61,10 @@ public sealed class PrescriptionDrugMatcher
                 MatchedListPrice: match?.ListPrice,
                 AvailableStock: match?.TotalAvailableStock,
                 MatchConfidence: confidence,
-                MatchReason: reason));
+                MatchReason: reason,
+                ExtractedQuantity: safeQty,
+                ExtractedUnit: item.Unit,
+                ConversionNote: conversionNote));
         }
 
         return results.AsReadOnly();
@@ -100,18 +112,19 @@ public sealed class PrescriptionDrugMatcher
         {
             string drugNorm = NormalizeText(drug.DrugName);
             string ingredientNorm = NormalizeText(drug.ActiveIngredient);
-            string[] drugTokens = Tokenize(NormalizeText(DosageNoiseRegex.Replace(drug.DrugName, string.Empty)));
+            string drugBaseNorm = NormalizeText(DosageNoiseRegex.Replace(drug.DrugName, string.Empty));
+            string[] drugTokens = Tokenize(drugBaseNorm);
             string[] ingredientTokens = Tokenize(ingredientNorm);
 
             int score = 0;
             string reason = string.Empty;
 
-            if (!string.IsNullOrEmpty(normBase) && drugNorm.Contains(normBase, StringComparison.Ordinal))
+            if (normBase.Length >= 3 && drugNorm.Contains(normBase, StringComparison.Ordinal))
             {
                 score += 80;
                 reason = $"Tên thuốc '{drug.DrugName}' chứa cụm '{rawName}'.";
             }
-            else if (!string.IsNullOrEmpty(normExtracted) && normExtracted.Contains(NormalizeText(DosageNoiseRegex.Replace(drug.DrugName, string.Empty)), StringComparison.Ordinal))
+            else if (drugBaseNorm.Length >= 3 && !string.IsNullOrEmpty(normExtracted) && normExtracted.Contains(drugBaseNorm, StringComparison.Ordinal))
             {
                 score += 70;
                 reason = $"Tên trích xuất chứa tên thuốc '{drug.DrugName}'.";
@@ -192,6 +205,11 @@ public sealed class PrescriptionDrugMatcher
                 }
             }
 
+            if (score > 0 && drug.TotalAvailableStock > 0)
+            {
+                score += 10;
+            }
+
             if (score > bestScore)
             {
                 bestScore = score;
@@ -213,7 +231,7 @@ public sealed class PrescriptionDrugMatcher
     {
         return normalized
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(t => t.Length >= 3)
+            .Where(t => t.Length >= 2 || t is "a" or "b" or "c" or "d" or "e" or "k")
             .Distinct(StringComparer.Ordinal)
             .ToArray();
     }
@@ -245,10 +263,137 @@ public sealed class PrescriptionDrugMatcher
         var list = new List<string>();
         foreach (Match match in DosageNoiseRegex.Matches(compactThousands))
         {
-            list.Add(Regex.Replace(match.Value.ToLowerInvariant().Replace(',', '.'), @"\s+", string.Empty));
+            string normalized = Regex.Replace(match.Value.ToLowerInvariant().Replace(',', '.'), @"\s+", string.Empty);
+            if (normalized.EndsWith("g", StringComparison.Ordinal)
+                && !normalized.EndsWith("mg", StringComparison.Ordinal)
+                && !normalized.EndsWith("mcg", StringComparison.Ordinal)
+                && !normalized.EndsWith("ug", StringComparison.Ordinal)
+                && !normalized.EndsWith("µg", StringComparison.Ordinal)
+                && !normalized.EndsWith("kg", StringComparison.Ordinal)
+                && decimal.TryParse(normalized[..^1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal grams))
+            {
+                decimal mg = grams * 1000m;
+                normalized = $"{mg.ToString("0.###", CultureInfo.InvariantCulture)}mg";
+            }
+            list.Add(normalized);
         }
 
         return list;
+    }
+
+    private static (int ConvertedQuantity, string? ConversionNote) ConvertQuantityByUnit(
+        int extractedQty,
+        string? extractedUnit,
+        DrugSummaryDto? match)
+    {
+        if (match is null || string.IsNullOrWhiteSpace(extractedUnit) || string.IsNullOrWhiteSpace(match.Unit))
+        {
+            return (extractedQty, null);
+        }
+
+        string? srcUnit = NormalizePackagingUnit(extractedUnit);
+        string? dstUnit = NormalizePackagingUnit(match.Unit);
+        if (srcUnit is null || dstUnit is null || srcUnit == dstUnit)
+        {
+            return (extractedQty, null);
+        }
+
+        (int blistersPerBox, int tabletsPerBlister, int tabletsPerBox) = ExtractPackagingInfo(match);
+
+        if (srcUnit == "vien" && dstUnit == "hop")
+        {
+            if (tabletsPerBox > 0)
+            {
+                int boxes = Math.Max(1, (int)Math.Ceiling((double)extractedQty / tabletsPerBox));
+                return (boxes, $"Quy đổi: {extractedQty} {extractedUnit.Trim()} → {boxes} {match.Unit} ({tabletsPerBox} viên/hộp)");
+            }
+            return (extractedQty, $"Đơn kê {extractedQty} {extractedUnit.Trim()}, kho bán theo {match.Unit} (vui lòng kiểm tra SL).");
+        }
+
+        if (srcUnit == "vi" && dstUnit == "hop")
+        {
+            if (blistersPerBox > 0)
+            {
+                int boxes = Math.Max(1, (int)Math.Ceiling((double)extractedQty / blistersPerBox));
+                return (boxes, $"Quy đổi: {extractedQty} {extractedUnit.Trim()} → {boxes} {match.Unit} ({blistersPerBox} vỉ/hộp)");
+            }
+            return (extractedQty, $"Đơn kê {extractedQty} {extractedUnit.Trim()}, kho bán theo {match.Unit} (vui lòng kiểm tra SL).");
+        }
+
+        if (srcUnit == "vien" && dstUnit == "vi")
+        {
+            if (tabletsPerBlister > 0)
+            {
+                int blisters = Math.Max(1, (int)Math.Ceiling((double)extractedQty / tabletsPerBlister));
+                return (blisters, $"Quy đổi: {extractedQty} {extractedUnit.Trim()} → {blisters} {match.Unit} ({tabletsPerBlister} viên/vỉ)");
+            }
+            return (extractedQty, $"Đơn kê {extractedQty} {extractedUnit.Trim()}, kho bán theo {match.Unit} (vui lòng kiểm tra SL).");
+        }
+
+        if (srcUnit == "hop" && dstUnit == "vi" && blistersPerBox > 0)
+        {
+            int blisters = extractedQty * blistersPerBox;
+            return (blisters, $"Quy đổi: {extractedQty} {extractedUnit.Trim()} → {blisters} {match.Unit} ({blistersPerBox} vỉ/hộp)");
+        }
+
+        if (srcUnit == "hop" && dstUnit == "vien" && tabletsPerBox > 0)
+        {
+            int tablets = extractedQty * tabletsPerBox;
+            return (tablets, $"Quy đổi: {extractedQty} {extractedUnit.Trim()} → {tablets} {match.Unit} ({tabletsPerBox} viên/hộp)");
+        }
+
+        if (srcUnit == "vi" && dstUnit == "vien" && tabletsPerBlister > 0)
+        {
+            int tablets = extractedQty * tabletsPerBlister;
+            return (tablets, $"Quy đổi: {extractedQty} {extractedUnit.Trim()} → {tablets} {match.Unit} ({tabletsPerBlister} viên/vỉ)");
+        }
+
+        return (extractedQty, $"Đơn kê {extractedQty} {extractedUnit.Trim()}, kho bán theo {match.Unit} (vui lòng kiểm tra SL).");
+    }
+
+    private static (int BlistersPerBox, int TabletsPerBlister, int TabletsPerBox) ExtractPackagingInfo(DrugSummaryDto drug)
+    {
+        string source = $"{drug.DrugName} {drug.DosageForm}";
+        Match grid = PackGridRegex.Match(source);
+        if (grid.Success
+            && int.TryParse(grid.Groups[1].Value, out int blisters)
+            && int.TryParse(grid.Groups[2].Value, out int perBlister)
+            && blisters > 0
+            && perBlister > 0)
+        {
+            return (blisters, perBlister, blisters * perBlister);
+        }
+
+        Match tabletMatch = PackTabletCountRegex.Match(source);
+        if (tabletMatch.Success && int.TryParse(tabletMatch.Groups[1].Value, out int totalTablets) && totalTablets > 0)
+        {
+            return (0, 0, totalTablets);
+        }
+
+        return (0, 0, 0);
+    }
+
+    private static string? NormalizePackagingUnit(string rawUnit)
+    {
+        string norm = NormalizeText(rawUnit);
+        if (string.IsNullOrEmpty(norm)) return null;
+
+        if (norm is "v" or "vien" || norm.StartsWith("vien ", StringComparison.Ordinal))
+            return "vien";
+        if (norm is "vi" || norm.StartsWith("vi ", StringComparison.Ordinal))
+            return "vi";
+        if (norm is "h" or "hop" or "box" || norm.StartsWith("hop ", StringComparison.Ordinal))
+            return "hop";
+        if (norm is "goi")
+            return "goi";
+        if (norm is "chai" or "lo")
+            return "chai_lo";
+        if (norm is "tuyp" or "tube")
+            return "tuyp";
+        if (norm is "ong")
+            return "ong";
+
+        return norm;
     }
 
     private static double LevenshteinSimilarity(string a, string b)
