@@ -4,6 +4,7 @@ import {
   Building2,
   DatabaseBackup,
   FileSearch,
+  FileSpreadsheet,
   Mail,
   PackageCheck,
   Percent,
@@ -29,6 +30,7 @@ export type SettingCategory =
 export type SettingGroupCode =
   | 'PHARMACY_PROFILE'
   | 'PRINT_PERIPHERALS'
+  | 'EXCEL_TEMPLATE'
   | 'INVENTORY_BUSINESS'
   | 'SALES_VIETQR'
   | 'SYSTEM_SECURITY';
@@ -407,6 +409,7 @@ export const GROUP_META: {
   icon: ReactNode;
   categories: SettingCategory[];
   includesVietQr?: boolean;
+  includesExcelTemplate?: boolean;
 }[] = [
   {
     code: 'PHARMACY_PROFILE',
@@ -419,6 +422,13 @@ export const GROUP_META: {
     title: 'Thiết bị',
     icon: <Printer className="w-4 h-4" />,
     categories: ['PRINT_PERIPHERALS'],
+  },
+  {
+    code: 'EXCEL_TEMPLATE',
+    title: 'Mẫu báo cáo Excel',
+    icon: <FileSpreadsheet className="w-4 h-4" />,
+    categories: [],
+    includesExcelTemplate: true,
   },
   {
     code: 'INVENTORY_BUSINESS',

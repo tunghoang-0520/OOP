@@ -76,6 +76,7 @@ scratch/
 src/pharmacy-web/node_modules/
 src/pharmacy-web/dist/
 src/Pharmacy.WebApi/wwwroot/
+src/Pharmacy.WebApi/App_Data/
 
 ## LaTeX intermediate build artifacts
 docs/slide/*.aux

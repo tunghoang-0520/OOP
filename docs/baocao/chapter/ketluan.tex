@@ -10,9 +10,9 @@ Qua quá trình khảo sát, phân tích, thiết kế, cài đặt và kiểm t
 \begin{itemize}
     \item \textbf{Trên trục Sản phẩm phần mềm (\textit{Product Axis}):}
     \begin{itemize}
-        \item Hoàn thiện đầy đủ chuỗi phân tích thiết kế gồm $5$ nhánh BFD ($3$ cấp độ), $14$ Use Case (\texttt{UC01--UC14}), $15$ quy tắc nghiệp vụ (\texttt{BR01--BR15}) và $3$ vai trò phân quyền RBAC~\cite{thang_htttql}.
-        \item Xây dựng thành công hệ thống Full-stack trên nền tảng .NET 8~\cite{dotnet8_docs}, SQL Server~\cite{sqlserver_docs} và React 19~\cite{react19_docs} với $35$ bảng DDL ($31$ bảng hoạt động, $118$ khóa ngoại đạt chuẩn 3NF), $20$ Controllers, $20$ SQL Repositories và $23$ trang giao diện React (trong đó có $\ge 5$ màn hình Master-Detail).
-        \item Đảm bảo vận hành chính xác các nghiệp vụ đặc thù ngành dược: xuất kho theo hạn dùng FEFO (\texttt{FefoAllocator}), kiểm soát đơn thuốc kê đơn Rx, quản lý đổi trả hoàn tồn đúng lô, giao dịch ACID Rollback thực tế, băm mật khẩu PBKDF2, và $5$ báo cáo thống kê (\texttt{BC01--BC05}) xuất chuẩn \texttt{.xlsx} và \texttt{.pdf} tiếng Việt~\cite{closedxml_questpdf}.
+        \item Hoàn thiện đầy đủ chuỗi phân tích thiết kế gồm $5$ nhánh BFD cấp 1 ($\ge 18$ nhánh cấp 2, $3$ cấp độ), $14$ Use Case (\texttt{UC01--UC14}), $15$ quy tắc nghiệp vụ (\texttt{BR01--BR15}) và $3$ vai trò phân quyền RBAC~\cite{thang_htttql}.
+        \item Xây dựng thành công hệ thống Full-stack trên nền tảng .NET 8~\cite{dotnet8_docs}, SQL Server~\cite{sqlserver_docs} và React 19~\cite{react19_docs} với $35$ bảng DDL ($31$ bảng hoạt động, $118$ khóa ngoại đạt chuẩn 3NF), $21$ Controllers, $20$ SQL Repositories và $23$ trang giao diện React (trong đó có $\ge 5$ màn hình Master-Detail).
+        \item Đảm bảo vận hành chính xác các nghiệp vụ đặc thù ngành dược: xuất kho theo hạn dùng FEFO (\texttt{FefoAllocator}), kiểm soát đơn thuốc kê đơn Rx, quản lý đổi trả hoàn tồn đúng lô, giao dịch ACID Rollback thực tế, băm mật khẩu PBKDF2, và $5$ báo cáo thống kê (\texttt{BC01--BC05}) xuất chuẩn \texttt{.xlsx} (điền tự động vào khung mẫu tùy biến bởi Admin) và \texttt{.pdf} tiếng Việt~\cite{closedxml_questpdf}.
         \item Đóng góp thực chất và cân bằng giữa hai thành viên qua lịch sử Git ($21/11/2026$--$11/12/2026$) với $83$ non-merge commits: TV1 đạt $41$ commits ($49.4\%$) và TV2 đạt $42$ commits ($50.6\%$).
     \end{itemize}
 
@@ -20,7 +20,7 @@ Qua quá trình khảo sát, phân tích, thiết kế, cài đặt và kiểm t
     \begin{itemize}
         \item Áp dụng triệt để tư duy hướng đối tượng thực chất với $31$ lớp Domain ($0$ lớp Anemic), bảo vệ bất biến ngay tại tầng thực thể và tuân thủ các nguyên lý SOLID (đặc biệt là LSP, ISP, DIP) theo kiến trúc sạch~\cite{martin_clean_arch}.
         \item Hiện thực hóa $5$ mẫu thiết kế GoF (\textit{Strategy, Factory Method, Builder, Observer, Facade})~\cite{gamma_gof} gắn với khả năng mở rộng động (\textit{Live OCP}) được kiểm chứng trực tiếp qua API.
-        \item Xây dựng hệ thống kiểm thử tự động $192$ ca kiểm thử trên $3$ dự án xUnit~\cite{xunit_moq_docs}: \texttt{Pharmacy.UnitTests} đạt \textbf{$161/161$ PASS} (chạy \textit{Headless} $0$ DB nhờ cô lập chéo bằng \texttt{Moq}), \texttt{Pharmacy.IntegrationTests} ($15$ ca trên SQL Server thật) và \texttt{Pharmacy.WebApi.Tests} ($16$ ca qua \texttt{WebApplicationFactory<Program>}).
+        \item Xây dựng hệ thống kiểm thử tự động $197$ ca kiểm thử trên $3$ dự án xUnit~\cite{xunit_moq_docs}: \texttt{Pharmacy.UnitTests} đạt \textbf{$165/165$ PASS} (chạy \textit{Headless} $0$ DB nhờ cô lập chéo bằng \texttt{Moq}), \texttt{Pharmacy.IntegrationTests} ($15$ ca trên SQL Server thật) và \texttt{Pharmacy.WebApi.Tests} ($17$ ca qua \texttt{WebApplicationFactory<Program>}).
         \item Vượt qua kiểm chứng đột biến (\textit{Mutation Check}) với $3/3$ đột biến bị tiêu diệt và đối chiếu tường minh ngăn xếp gọi hàm liên tầng (\textit{Debugger Call Stack}), khẳng định chất lượng thực chất và nói không với kiểm thử đối phó.
     \end{itemize}
 \end{itemize}

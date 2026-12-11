@@ -16,8 +16,8 @@ Hệ thống PharmCare Pro áp dụng kiến trúc \textbf{3-Layer} kết hợp 
 
 \begin{enumerate}
     \item \textbf{Tầng Domain \& Application (Nghiệp vụ cốt lõi):} gồm 3 project \texttt{Pharmacy.Shared} (lõi dùng chung: lớp trừu tượng \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase}, thực thể \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{User}, các \texttt{Contract} giao tiếp xuyên phân hệ và \texttt{DomainException}), \texttt{Pharmacy.Inventory} (Phân hệ TV1 -- Quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy, kiểm kê và công nợ nhà cung cấp), và \texttt{Pharmacy.Sales} (Phân hệ TV2 -- Quản lý bán hàng POS, ca làm việc, khách hàng, khuyến mãi, đổi trả, bảng giá và báo cáo hợp nhất).
-    \item \textbf{Tầng Hạ tầng (\texttt{Pharmacy.Infrastructure}):} hiện thực hóa 18 \textit{ADO.NET Repository} làm việc trực tiếp với SQL Server \cite{sqlserver_docs} thông qua \texttt{SqlConnectionFactory}, quản lý giao dịch ACID bằng \texttt{SqlUnitOfWork}, cùng các bộ xuất tệp \texttt{ExcelReportExporter} (ClosedXML) và \texttt{PdfReportExporter} (QuestPDF) \cite{closedxml_questpdf}.
-    \item \textbf{Tầng Trình diễn \& API (\texttt{Pharmacy.WebApi} + \texttt{pharmacy-web}):} gồm 20 Web API Controllers (5 Controllers thuộc phân hệ Inventory, 8 Controllers thuộc phân hệ Sales và 7 Controllers thuộc nhóm System/Auth/Reports), lớp trung gian \texttt{DomainExceptionMiddleware}, Composition Root \texttt{PharmacyComposition.cs}, và 23 trang React dưới khung giao diện thống nhất \texttt{MainShellLayout.tsx}.
+    \item \textbf{Tầng Hạ tầng (\texttt{Pharmacy.Infrastructure}):} hiện thực hóa 20 \textit{ADO.NET Repository} làm việc trực tiếp với SQL Server \cite{sqlserver_docs} thông qua \texttt{SqlConnectionFactory}, quản lý giao dịch ACID bằng \texttt{SqlUnitOfWork}, cùng các bộ xuất tệp \texttt{ExcelReportExporter} (ClosedXML điền dữ liệu vào khung mẫu tùy biến) và \texttt{PdfReportExporter} (QuestPDF) \cite{closedxml_questpdf}.
+    \item \textbf{Tầng Trình diễn \& API (\texttt{Pharmacy.WebApi} + \texttt{pharmacy-web}):} gồm 21 Web API Controllers (5 Controllers thuộc phân hệ Inventory, 8 Controllers thuộc phân hệ Sales và 8 Controllers thuộc nhóm System/Auth/Reports), lớp trung gian \texttt{DomainExceptionMiddleware}, Composition Root \texttt{PharmacyComposition.cs}, và 23 trang React dưới khung giao diện thống nhất \texttt{MainShellLayout.tsx}.
 \end{enumerate}
 
 \begin{figure}[H]
@@ -53,9 +53,9 @@ Hệ thống PharmCare Pro áp dụng kiến trúc \textbf{3-Layer} kết hợp 
         \addlinespace
         \texttt{Pharmacy.Sales} (TV2) & \texttt{Pharmacy.Shared} & \texttt{Pharmacy.Inventory}, \texttt{SqlClient}, \texttt{WebApi} & Chỉ gọi TV1 thông qua \texttt{IInventoryService} và \texttt{IInventoryQueryService}. \\
         \addlinespace
-        \texttt{Pharmacy.Infrastructure} & \texttt{Shared}, \texttt{Inventory}, \texttt{Sales} & \texttt{AspNetCore.Mvc}, React/UI & Cài đặt 18 ADO.NET Repository, \texttt{SqlUnitOfWork}, ClosedXML, QuestPDF. \\
+        \texttt{Pharmacy.Infrastructure} & \texttt{Shared}, \texttt{Inventory}, \texttt{Sales} & \texttt{AspNetCore.Mvc}, React/UI & Cài đặt 20 ADO.NET Repository, \texttt{SqlUnitOfWork}, ClosedXML, QuestPDF. \\
         \addlinespace
-        \texttt{Pharmacy.WebApi} & Cả 4 project trên & Truy vấn SQL trực tiếp & Chứa 20 Controllers mỏng, \texttt{PharmacyComposition.cs} (DI), Middleware. \\
+        \texttt{Pharmacy.WebApi} & Cả 4 project trên & Truy vấn SQL trực tiếp & Chứa 21 Controllers mỏng, \texttt{PharmacyComposition.cs} (DI), Middleware. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -126,6 +126,8 @@ Sơ đồ lớp của PharmCare Pro thể hiện đầy đủ 6 loại quan hệ
 % ==============================================================================
 \section{Sơ đồ Hành vi Động và Đối chiếu Call Stack}\label{sec:hanhvidong}
 % ==============================================================================
+
+Nhóm đặc tả đầy đủ \textbf{4 sơ đồ hành vi động} chia đều trên hai phân hệ TV1 và TV2, bao gồm: \textbf{1 Sơ đồ Tuần tự (Sequence Diagram)} cho luồng bán hàng POS--FEFO xuyên phân hệ TV2 $\leftrightarrow$ TV1 trong một giao dịch ACID, và \textbf{3 Sơ đồ Trạng thái (State Diagram)} cho các thực thể trọng tâm (\texttt{Invoice}, \texttt{DrugBatch}, \texttt{DisposalReceipt}).
 
 \subsection{Sơ đồ Tuần tự giao dịch bán thuốc ACID và đối chiếu Call Stack}
 
@@ -216,7 +218,7 @@ Bốn trụ cột của lập trình hướng đối tượng được vận d�
         \toprule
         \textbf{Nguyên lý} & \textbf{Thành phần minh chứng} & \textbf{Cách áp dụng cụ thể} \\
         \midrule
-        \textbf{SRP} (Đơn trách nhiệm) & \texttt{FefoAllocator}, \texttt{CheckoutValidationHelper}, \texttt{DomainExceptionMiddleware} & Tách riêng thuật toán phân bổ lô FEFO khỏi \texttt{InventoryService}; tách kiểm tra đầu vào khỏi \texttt{PharmacyCheckoutFacade}; tách ánh xạ lỗi HTTP khỏi 20 Controllers. \\
+        \textbf{SRP} (Đơn trách nhiệm) & \texttt{FefoAllocator}, \texttt{CheckoutValidationHelper}, \texttt{DomainExceptionMiddleware} & Tách riêng thuật toán phân bổ lô FEFO khỏi \texttt{InventoryService}; tách kiểm tra đầu vào khỏi \texttt{PharmacyCheckoutFacade}; tách ánh xạ lỗi HTTP khỏi 21 Controllers. \\
         \addlinespace
         \textbf{OCP} (Đóng/Mở) & \texttt{ReportExporterFactory}, \texttt{DiscountStrategyResolver} & Hệ thống đóng với việc sửa đổi lớp điều phối nhưng mở cho phép thêm định dạng xuất mới hoặc chiến lược giảm giá mới qua đăng ký DI. \\
         \addlinespace

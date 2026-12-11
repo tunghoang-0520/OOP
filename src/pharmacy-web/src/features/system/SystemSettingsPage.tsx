@@ -4,6 +4,7 @@ import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { VietQrSettingsPanel } from '../sales/VietQrSettingsPanel';
 import { AuditLogPanel } from './AuditLogPanel';
 import { BackupRestorePanel } from './BackupRestorePanel';
+import { ExcelReportTemplatePanel } from './settings/ExcelReportTemplatePanel';
 import { PrintPeripheralsPreview } from './settings/PrintPeripheralsPreview';
 import { SettingFieldRenderer } from './settings/SettingFieldRenderer';
 import {
@@ -19,6 +20,7 @@ export function SystemSettingsPage() {
   const ss = useSystemSettings();
   const showSystemSettingsForm = ss.visibleCategories.length > 0;
   const showVietQrSection = Boolean(ss.activeGroupMeta.includesVietQr);
+  const showExcelTemplateSection = Boolean(ss.activeGroupMeta.includesExcelTemplate);
 
   return (
     <div className="space-y-6 animate-fade-slide-in">
@@ -82,6 +84,8 @@ export function SystemSettingsPage() {
           </button>
         </div>
       )}
+
+      {showExcelTemplateSection && <ExcelReportTemplatePanel />}
 
       {showSystemSettingsForm && (
         <form
@@ -250,6 +254,8 @@ export function SystemSettingsPage() {
           </div>
         </section>
       )}
+
+      {showExcelTemplateSection && <ExcelReportTemplatePanel />}
 
       {showSystemSettingsForm && (
         <div

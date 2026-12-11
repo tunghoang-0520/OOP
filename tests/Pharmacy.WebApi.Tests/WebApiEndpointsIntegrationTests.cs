@@ -18,6 +18,7 @@ public sealed class PharmacyWebApiFactory : WebApplicationFactory<Program>
 {
     private const string TestDbName = "PharmacyManagementDB_WebApiTests";
     private string? _tempConfigPath;
+    private string? _tempTemplateDir;
 
     public void EnsureIsolatedDatabase()
     {
@@ -66,8 +67,11 @@ public sealed class PharmacyWebApiFactory : WebApplicationFactory<Program>
         EnsureIsolatedDatabase();
         builder.UseEnvironment("Testing");
         Environment.SetEnvironmentVariable("PHARMACY_NO_BROWSER", "1");
+        _tempTemplateDir = Path.Combine(Path.GetTempPath(), $"pharmacy_webapi_tpl_{Guid.NewGuid():N}");
         builder.ConfigureServices(services =>
         {
+            services.AddSingleton<Pharmacy.Shared.Contracts.IExcelReportTemplateProvider>(_ =>
+                new Pharmacy.Infrastructure.Exporters.FileSystemExcelReportTemplateProvider(_tempTemplateDir));
             services.AddSingleton<Pharmacy.Sales.Contracts.IPrescriptionOcrProvider>(sp =>
             {
                 Pharmacy.Infrastructure.Config.PharmacyAppConfig cfg = sp.GetRequiredService<Pharmacy.Infrastructure.Config.PharmacyAppConfig>();
@@ -95,6 +99,18 @@ public sealed class PharmacyWebApiFactory : WebApplicationFactory<Program>
             catch
             {
                 // Bỏ qua lỗi dọn file tạm
+            }
+        }
+
+        if (disposing && _tempTemplateDir is not null && Directory.Exists(_tempTemplateDir))
+        {
+            try
+            {
+                Directory.Delete(_tempTemplateDir, recursive: true);
+            }
+            catch
+            {
+                // Bỏ qua lỗi dọn thư mục khung mẫu tạm
             }
         }
     }
@@ -255,5 +271,76 @@ public sealed class WebApiEndpointsIntegrationTests : IClassFixture<PharmacyWebA
         byte[] pdfBytes = await client.GetByteArrayAsync("/api/reports/export/bc01?format=PDF");
         Assert.True(pdfBytes.Length > 100);
         Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
+    }
+
+    [Fact]
+    public async Task ExcelReportTemplate_AdminCrudAndExport_WorksAndBlocksNonAdminWith403()
+    {
+        using var khoClient = CreateCookieClient();
+        await LoginAsync(khoClient, "kho01", "Kho@123");
+        HttpResponseMessage khoTplRes = await khoClient.GetAsync("/api/reports/excel-template");
+        Assert.Equal(HttpStatusCode.Forbidden, khoTplRes.StatusCode);
+
+        using var salesClient = CreateCookieClient();
+        await LoginAsync(salesClient, "banhang01", "BanHang@123");
+        HttpResponseMessage salesTplRes = await salesClient.GetAsync("/api/reports/excel-template");
+        Assert.Equal(HttpStatusCode.Forbidden, salesTplRes.StatusCode);
+
+        using var adminClient = CreateCookieClient();
+        await LoginAsync(adminClient, "admin", "Admin@123");
+
+        HttpResponseMessage infoRes = await adminClient.GetAsync("/api/reports/excel-template");
+        Assert.Equal(HttpStatusCode.OK, infoRes.StatusCode);
+        string infoJson = await infoRes.Content.ReadAsStringAsync();
+        Assert.Contains("DEFAULT", infoJson);
+
+        HttpResponseMessage updateRes = await adminClient.PutAsJsonAsync(
+            "/api/reports/excel-template/builder-config",
+            new
+            {
+                sheetName = "BaoCaoCustom",
+                organizationTitle = "PHARMCARE TEST TEMPLATE",
+                headerSubline = "Hà Nội",
+                primaryColorHex = "#1D4ED8",
+                accentBackgroundHex = "#EFF6FF",
+                fontFamily = "Arial",
+                baseFontSize = 10,
+                includeRowNumbers = true,
+                enableZebraStriping = true,
+                includeSignatureBlock = true,
+                leftSignatureTitle = "Người lập",
+                centerSignatureTitle = "Dược sĩ",
+                rightSignatureTitle = "Giám đốc",
+                footerNote = "Test footer"
+            });
+        Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
+        string updatedJson = await updateRes.Content.ReadAsStringAsync();
+        Assert.Contains("BUILDER", updatedJson);
+
+        byte[] templateBytes = await adminClient.GetByteArrayAsync("/api/reports/excel-template/download");
+        Assert.True(templateBytes.Length > 100);
+        Assert.Equal((byte)'P', templateBytes[0]);
+        Assert.Equal((byte)'K', templateBytes[1]);
+
+        byte[] previewBytes = await adminClient.GetByteArrayAsync("/api/reports/excel-template/preview-export");
+        Assert.True(previewBytes.Length > 100);
+        Assert.Equal((byte)'P', previewBytes[0]);
+
+        using var uploadContent = new MultipartFormDataContent();
+        using var fileContent = new ByteArrayContent(templateBytes);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        uploadContent.Add(fileContent, "file", "khung-upload-test.xlsx");
+        HttpResponseMessage uploadRes = await adminClient.PostAsync("/api/reports/excel-template/upload", uploadContent);
+        Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
+        Assert.Contains("UPLOADED_XLSX", await uploadRes.Content.ReadAsStringAsync());
+
+        byte[] bc01Bytes = await adminClient.GetByteArrayAsync("/api/reports/export/bc01?format=EXCEL");
+        Assert.True(bc01Bytes.Length > 100);
+        Assert.Equal((byte)'P', bc01Bytes[0]);
+
+        HttpResponseMessage resetRes = await adminClient.PostAsync("/api/reports/excel-template/reset", null);
+        Assert.Equal(HttpStatusCode.OK, resetRes.StatusCode);
+        Assert.Contains("DEFAULT", await resetRes.Content.ReadAsStringAsync());
     }
 }

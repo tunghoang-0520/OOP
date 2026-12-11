@@ -1,14 +1,14 @@
 # DEFENSE CHEAT-SHEET 10/10 — PharmCare Pro (MI4090)
 
 > **Tài liệu đối chiếu trực tiếp khi bảo vệ:** Mọi số trang (`Tr.xx`) dưới đây được trích xuất trực tiếp từ `docs/baocao/main.aux` (khớp 100% với `docs/baocao/main.pdf`).  
-> **Trạng thái kiểm thử mới nhất (Verified 100% PASS):** `Pharmacy.UnitTests` **161/161 PASS** (Headless, 0 DB) + `Pharmacy.IntegrationTests` **15/15 PASS** (SQL Server thật) + `Pharmacy.WebApi.Tests` **16/16 PASS** (`WebApplicationFactory<Program>`) = **192/192 PASS (0 failed, 0 skipped)**.
+> **Trạng thái kiểm thử mới nhất (Verified 100% PASS):** `Pharmacy.UnitTests` **165/165 PASS** (Headless, 0 DB) + `Pharmacy.IntegrationTests` **15/15 PASS** (SQL Server thật) + `Pharmacy.WebApi.Tests` **17/17 PASS** (`WebApplicationFactory<Program>`) = **197/197 PASS (0 failed, 0 skipped)**.
 
 ---
 
 ## 1. Tự kê khai khối lượng (Copy–Paste vào Trang 1 `Checklist_BTL_HTTTQL_v2026.pdf`)
 
 ```text
-PharmCare Pro (Nhà thuốc GPP) | 5 nhánh BFD (3 cấp), 14 UC (UC01–UC14), 15 BR (BR01–BR15) | 35 bảng DDL (31 hoạt động, 118 FKs, 68 indexes, 7 bảng n-n) | 31 lớp Domain (0 Anemic), 5 GoF + 2 Live OCP, 20 Controllers, 20 SQL Repos, 23 trang React (≥5 Master-Detail), 5 báo cáo BC01–BC05 (.xlsx/.pdf) | Seed đa kỳ: 102 thuốc, 104 lô, 8 hóa đơn, 2 đổi trả, 2 xuất hủy, 3 TT công nợ NCC | 192/192 xUnit PASS (161 Unit + 15 Integration + 16 WebApi, 0 failed/skipped) | 83 non-merge commits (TV1: 41 / TV2: 42 — 49.4%/50.6%) | Clean-Room ≤ 3 phút (ResetDatabase.ps1 UTF-8 BOM + appsettings.example.json).
+PharmCare Pro (Nhà thuốc GPP) | 5 nhánh BFD cấp 1 (≥18 nhánh cấp 2, 3 cấp), 14 UC (UC01–UC14), 15 BR (BR01–BR15) | 35 bảng DDL (31 hoạt động, 118 FKs, 68 indexes, 7 bảng n-n) | 31 lớp Domain (0 Anemic), 5 GoF + 2 Live OCP, 21 Controllers, 20 SQL Repos, 23 trang React (≥5 Master-Detail), 5 báo cáo BC01–BC05 (.xlsx theo khung mẫu Admin tùy biến / .pdf) | Seed đa kỳ: 102 thuốc, 104 lô, 8 hóa đơn, 2 đổi trả, 2 xuất hủy, 3 TT công nợ NCC | 197/197 xUnit PASS (165 Unit + 15 Integration + 17 WebApi, 0 failed/skipped) | 83+ non-merge commits (TV1: 49.4% / TV2: 50.6%) | Clean-Room ≤ 3 phút (ResetDatabase.ps1 UTF-8 BOM + appsettings.example.json).
 ```
 
 ---
@@ -19,25 +19,25 @@ PharmCare Pro (Nhà thuốc GPP) | 5 nhánh BFD (3 cấp), 14 UC (UC01–UC14), 
 
 | Mã | Tiêu chí | Nội dung Cột H (Ready-to-paste vào Excel) |
 | :--- | :--- | :--- |
-| **1.1** | Quy mô BFD, UC, Form & RBAC | `[TV1+TV2] Tr.9-11 | BFD, UC01-UC14, MainShellLayout.tsx, RoleGuard.cs | 5 nhánh BFD 3 cấp, 14 UC, 23 trang React (≤40% danh mục), 3 vai trò RBAC` |
-| **1.2** | Master-Detail, Lọc & ≥ 5 Báo cáo | `[TV1+TV2] Tr.37, 65-66 | Import/Disposal/POS/Return/Drug, BC01-BC05 | ≥5 màn Master-Detail, 5 báo cáo .xlsx (ClosedXML) & .pdf (QuestPDF arial.ttf)` |
+| **1.1** | Quy mô BFD, UC, Form & RBAC | `[TV1+TV2] Tr.9-11 | BFD, UC01-UC14, MainShellLayout.tsx, RoleGuard.cs | 5 nhánh BFD cấp 1 (≥18 nhánh cấp 2), 14 UC, 23 trang React (≤40% danh mục), 3 vai trò RBAC` |
+| **1.2** | Master-Detail, Lọc & ≥ 5 Báo cáo | `[TV1+TV2] Tr.37, 65-66 | Import/Disposal/POS/Return/Drug, BC01-BC05 | ≥5 màn Master-Detail, 5 báo cáo .xlsx (ClosedXML theo khung mẫu) & .pdf (QuestPDF arial.ttf)` |
 | **1.3** | Seed Data ≥ 120 bản ghi liên thông | `[TV1+TV2] Tr.54-55 | 02_SeedData_120Plus.sql, 14_SeedBoundaryTestData.sql | 102 thuốc, 104 lô, 8 hóa đơn, 2 đổi trả, 2 xuất hủy, 3 TT công nợ NCC (3 kỳ)` |
 | **1.4** | Đóng gói Clean-Room & Git nhóm | `[TV1+TV2] Tr.iv, 54-55 | README.md, ResetDatabase.ps1 (UTF-8 BOM), appsettings.example.json | Cài ≤3 phút, 83 commits (41 TV1 / 42 TV2 — 49.4%/50.6%)` |
 | **2.1** | UI/UX 1 Shell & Validation 2 lớp | `[TV1+TV2] Tr.37-38 | MainShellLayout.tsx, DomainExceptionMiddleware.cs | 1 Shell đồng nhất 23 trang (#,##0; dd/MM/yyyy), Validation Form + Server` |
 | **2.2** | Ổn định, Bảo mật & ACID xuyên PH | `[TV1+TV2] Tr.44-45 | PharmacyDomainException, Pbkdf2PasswordHasher, SqlUnitOfWork | 0 catch {}, PBKDF2-SHA256, 100% SqlParameter, Rollback ACID thật` |
 | **2.3** | Hiệu năng JOIN & Config thống nhất | `[TV1+TV2] Tr.36, 44-45 | AppConfigLoader.cs, appsettings.json, ResetDatabase.ps1 | 68 indexes tối ưu JOIN không N+1, 1 file cấu hình, 1-click reset DB` |
-| **2.4** | Clean Code & Đồng nhất 2 thành viên | `[TV1+TV2] Tr.41-43 | PharmCarePro.sln (8 .csproj) | Naming Convention thống nhất, 0 dead code, PR review chéo TV1↔TV2` |
+| **2.4** | Clean Code & Đồng nhất 2 thành viên | `[TV1+TV2] Tr.41-43 | PharmacyManagement.sln (8 .csproj) | Naming Convention thống nhất, 0 dead code, PR review chéo TV1↔TV2` |
 | **3.1** | Khảo sát 4W1H, Biểu mẫu, BFD & UC | `[TV1+TV2] Tr.3-9 | BM01-BM04, BFD, UC01-UC14 | 4W+1H, 4 biểu mẫu gốc, ≥6 nhánh BFD cấp 2 & 14 UC ánh xạ 100% Form/Service` |
 | **3.2** | ERD thống nhất (≥ 3 n–n) & Domain chung | `[TV1+TV2] Tr.17-19 | erd_3nf.png, Pharmacy.Shared, Domain | 7 bảng liên kết n–n lưu giá lịch sử, 31 lớp Domain dùng chung không trùng lặp` |
 | **3.3** | Quy tắc nghiệp vụ (≥ 8) & RBAC (≥ 3) | `[TV1+TV2] Tr.20-21 | BR01-BR15, RoleGuard.cs | 15 quy tắc nghiệp vụ trong Domain/Service + RoleGuard chặn 3 vai trò tại BLL` |
 | **4.1** | UML Tổng (≥ 20), 6 Quan hệ & CSDL 3NF | `[TV1+TV2] Tr.26-28, 36-37 | Domain_Core.pdf, Domain_Sale.pdf, 01_Schema.sql | 31 lớp Domain, đủ 6 quan hệ UML, 35 bảng DDL (31 hoạt động, 118 FKs)` |
-| **4.2** | Sơ đồ hành vi động & Debug xuyên PH | `[TV1+TV2] Tr.29-31 | sequence_pos_acid.png, state_diagrams.png, State Guard | Call Stack TV2→TV1 (SalesController→CheckoutFacade→InventoryService→FefoAllocator→SqlUnitOfWork)` |
+| **4.2** | Sơ đồ hành vi động & Debug xuyên PH | `[TV1+TV2] Tr.29-31 | 4 sơ đồ (sequence_pos_acid.png + 3 State trong state_diagrams.png) | Call Stack TV2→TV1 (SalesController→CheckoutFacade→InventoryService→FefoAllocator→SqlUnitOfWork)` |
 | **4.3** | Kiến trúc 3 tầng, Chia module & Đánh đổi | `[TV1+TV2] Tr.22-25 | Infrastructure.pdf, tab:dependency_audit | 3-Layer Modular Monolith, 0 Circular Dependency, 0 SQL/UI trong lõi, phản biện Why not Y` |
 | **4.4** | Bất biến Domain chung & Cross-Module LSP | `[TV1+TV2] Tr.31-32, 47-48 | DrugBatch.cs, BaseDocument.cs, DocumentAuditEngine.cs | private set, IReadOnlyList, DocumentAuditEngine đa hình 6 chứng từ TV1/TV2 (0 cast)` |
 | **4.5** | SOLID cấu trúc & Hợp đồng TV1↔TV2 | `[TV1+TV2] Tr.31-33 | IInventoryService, IInventoryQueryService, PharmacyComposition.cs | Tách ISP đọc/ghi liên phân hệ, DI Composition Root duy nhất` |
 | **4.6** | ≥ 3 Mẫu GoF (cầu nối) & Live OCP | `[TV1+TV2] Tr.33-35, 49-53 | Facade, Strategy, Observer, Factory, Builder, PharmacyComposition.cs | 5 GoF vận hành thực + 2 điểm Live OCP 1 dòng (0 sửa code cũ) + Trade-offs` |
-| **5.1** | Ma trận Test & ≥ 18 Unit Tests (Mock chéo) | `[TV1+TV2] Tr.57-62 | Pharmacy.UnitTests (Moq) | 161/161 UnitTests PASS (Headless 0 DB, Mock cô lập TV1↔TV2)` |
-| **5.2** | Integration Test (≥ 8), Rollback & RBAC | `[TV1+TV2] Tr.60-62 | Pharmacy.IntegrationTests, Pharmacy.WebApi.Tests | 15/15 Integration + 16/16 WebApi PASS (SQL thật, ACID Rollback, RBAC 403, BC01-05)` |
+| **5.1** | Ma trận Test & ≥ 18 Unit Tests (Mock chéo) | `[TV1+TV2] Tr.57-62 | Pharmacy.UnitTests (Moq) | 165/165 UnitTests PASS (Headless 0 DB, Mock cô lập TV1↔TV2)` |
+| **5.2** | Integration Test (≥ 8), Rollback & RBAC | `[TV1+TV2] Tr.60-62 | Pharmacy.IntegrationTests, Pharmacy.WebApi.Tests | 15/15 Integration + 17/17 WebApi PASS (SQL thật, ACID Rollback, RBAC 403, BC01-05)` |
 | **5.3** | Live Fault-Injection, Debug & Hỏi chéo | `[TV1+TV2] Tr.63-64 | FefoAllocator.cs, ProcurementService.cs, StockDisposalService.cs | Tiêm & tiêu diệt 3/3 đột biến + Debug Call Stack trực tiếp` |
 
 ---

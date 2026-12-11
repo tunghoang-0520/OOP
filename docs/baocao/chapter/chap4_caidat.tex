@@ -45,10 +45,10 @@ PharmCarePro/
 |   +-- pharmacy-web/              (React 19 + TypeScript + Tailwind CSS v4 + Vite 6)
 |       +-- src/features/{inventory,sales,system}/
 |-- tests/
-|   |-- Pharmacy.Inventory.Tests/  (1/3 test: Unit & Domain Tests TV1)
-|   |-- Pharmacy.Sales.Tests/      (2/3 test: Unit & Pattern Tests TV2)
-|   +-- Pharmacy.Integration.Tests/(3/3 test: E2E, Cross-Module LSP, ACID & Security)
-+-- PharmCarePro.sln
+|   |-- Pharmacy.UnitTests/        (1/3 test: Unit & Domain Tests TV1-TV2, Moq)
+|   |-- Pharmacy.IntegrationTests/ (2/3 test: SQL Server, ACID Rollback, BC01-BC05)
+|   +-- Pharmacy.WebApi.Tests/     (3/3 test: WebApplicationFactory, RBAC, Live OCP, Export)
++-- PharmacyManagement.sln
 \end{lstlisting}
 
 \subsection{Quy ước Coding/Naming và Quy trình Git}
@@ -260,6 +260,8 @@ public DocumentAuditReport GenerateAuditSummary(IEnumerable<BaseDocument> docume
 \subsection{Khởi tạo bộ xuất báo cáo \texttt{ReportExporterFactory} (Factory Method + Live OCP)}
 
 Áp dụng mẫu thiết kế \textit{Factory Method} \cite{gamma_gof}, lớp \texttt{ReportExporterFactory} quản lý từ điển đăng ký các bộ xuất \texttt{IReportExporter} (như \texttt{ExcelReportExporter} dùng \texttt{ClosedXML} và \texttt{PdfReportExporter} dùng \texttt{QuestPDF}). Khi cần bổ sung định dạng mới (ví dụ \texttt{CSV}), hệ thống chỉ cần gọi \texttt{Register(...)} mà không phải sửa đổi mã nguồn lõi của Factory (tuân thủ Live OCP).
+
+Đặc biệt, \texttt{ExcelReportExporter} vận hành theo cơ chế \textbf{khung mẫu dùng chung (\texttt{.xlsx} Template)} thông qua giao diện \texttt{IExcelReportTemplateProvider} và \texttt{FileSystemExcelReportTemplateProvider}. Mỗi khi xuất bất kỳ báo cáo nào (\texttt{BC01--BC05}, Dự báo, Xả kho), bộ xuất chỉ việc nạp tệp khung mẫu hiện hành, thay thế các thẻ thông tin (\texttt{\{\{PHARMACY\_NAME\}\}}, \texttt{\{\{REPORT\_TITLE\}\}}, \texttt{\{\{GENERATED\_AT\}\}}...) và chèn dòng dữ liệu động tại \texttt{\{\{TABLE\_HEADER\}\}}/\texttt{\{\{TABLE\_DATA\}\}} mà không làm đè khối tổng kết (\texttt{\{\{SUMMARY\_START\}\}}) và chữ ký cuối trang. Quản trị viên (\texttt{Admin}) có thể chỉnh sửa khung mẫu này trực tiếp trên giao diện \textit{Quản lý Cấu hình} (tab \textit{Mẫu báo cáo Excel}) bằng cả hai hình thức: chỉnh nhanh màu sắc/font/đầu trang/chữ ký trên Web UI hoặc tải về -- chỉnh sửa bằng Excel -- tải lên tệp \texttt{.xlsx} tùy biến qua \texttt{ExcelReportTemplateController}, mà không làm ảnh hưởng đến giao diện hay luồng xuất của các báo cáo hiện hữu.
 
 \begin{lstlisting}[style=csharpstyle, caption={ReportExporterFactory hỗ trợ mở rộng định dạng xuất báo cáo theo Live OCP}]
 public class ReportExporterFactory

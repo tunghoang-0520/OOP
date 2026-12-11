@@ -58,10 +58,16 @@ public static class PharmacyComposition
         services.AddSingleton<DocumentAuditEngine>();
         services.AddSingleton<FefoAllocator>();
 
+        string templateStorageDir = Path.Combine(contentRootPath, "App_Data", "ReportTemplates");
+        services.AddSingleton<IExcelReportTemplateProvider>(_ =>
+            new FileSystemExcelReportTemplateProvider(templateStorageDir));
+
         // GoF Factory Method — Live OCP #1 (TV1): thêm CsvReportExporter chỉ cần 1 dòng tại đây
-        services.AddSingleton(_ => new ReportExporterFactory(
+        services.AddSingleton(sp => new ReportExporterFactory(
         [
-            new ExcelReportExporter(),
+            new ExcelReportExporter(
+                sp.GetRequiredService<IExcelReportTemplateProvider>(),
+                sp.GetRequiredService<ISystemConfigProvider>()),
             new PdfReportExporter()
         ]));
 
