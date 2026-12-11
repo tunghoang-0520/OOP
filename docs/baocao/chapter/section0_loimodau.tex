@@ -4,23 +4,30 @@
 \chapter*{Lời mở đầu}
 \addcontentsline{toc}{chapter}{Lời mở đầu}
 
-Trong kiến trúc máy tính hiện đại, sự chênh lệch ngày càng lớn giữa tốc độ xử lý của bộ vi xử lý (CPU) và tốc độ truy cập của bộ nhớ chính (DRAM) tạo ra hiện tượng nghẽn cổ chai được gọi là ``bức tường bộ nhớ'' (\textit{Memory Wall}). Nếu CPU phải trực tiếp chờ đợi bộ nhớ chính trong mọi thao tác đọc và ghi, hiệu năng toàn hệ thống sẽ suy giảm nghiêm trọng bất chấp tần số xung nhịp hay độ rộng đường ống lệnh. Chính vì vậy, bộ nhớ đệm (\textit{Cache Memory}) đóng vai trò then chốt trong hệ thống phân cấp bộ nhớ, giúp rút ngắn thời gian truy cập trung bình nhờ khai thác hiệu quả nguyên lý cục bộ về thời gian (\textit{Temporal Locality}) và không gian (\textit{Spatial Locality}).
+Trong bối cảnh ngành bán lẻ dược phẩm tại Việt Nam ngày càng chuẩn hóa theo quy định \textit{Thực hành tốt cơ sở bán lẻ thuốc} (GPP) của Bộ Y tế (Thông tư 02/2018/TT-BYT~\cite{tt02_2018_gpp}), các nhà thuốc bán lẻ đối mặt với yêu cầu kép: vừa phải phục vụ nhanh chóng tại quầy bán hàng (POS), vừa phải kiểm soát nghiêm ngặt tính an toàn lâm sàng và tính pháp lý của từng lô thuốc. Việc quản lý thủ công bằng sổ sách hoặc bảng tính rời rạc dễ dẫn đến sai sót trong theo dõi hạn dùng theo nguyên tắc xuất trước cho hàng hết hạn trước (FEFO), nhầm lẫn giá vốn lịch sử theo từng lô nhập, bỏ sót cảnh báo dị ứng thuốc trên đơn bác sĩ (Rx), cũng như thiếu dấu vết kiểm toán (\textit{Audit Log}) và phân quyền nhân sự.
 
-Xuất phát từ tầm quan trọng đó, nhóm chúng em lựa chọn đề tài \textbf{Thiết kế và mô phỏng bộ điều khiển Cache 4\,KB 2-Way Set-Associative bằng ngôn ngữ mô tả phần cứng Verilog} cho báo cáo bài tập nhóm môn học \textit{Kiến trúc máy tính} (Nhóm 3, mã lớp \texttt{174382}). Mục tiêu của đề tài là chuyển hóa các nguyên lý tổ chức Cache lý thuyết thành một hệ thống vi kiến trúc mức truyền thanh ghi (\textit{Register-Transfer Level} -- RTL) hoàn chỉnh, tuân thủ chuẩn Verilog tổng hợp được đối với các khối điều khiển và lưu trữ chính, đồng thời kiểm chứng hoạt động từng chu kỳ thông qua mô phỏng số.
+Xuất phát từ bài toán thực tế đó, nhóm chúng em lựa chọn đề tài \textbf{``Xây dựng Hệ thống Thông tin Quản lý Nhà thuốc Chuẩn GPP (PharmCare Pro)''} cho đồ án môn học \textit{Lập trình Hướng đối tượng (MI4090)} (Nhóm 6 -- Mã lớp \texttt{174374}). Thay vì thiết kế theo lối mô hình miền nghèo nàn (\textit{Anemic Domain Model}) chỉ chứa dữ liệu thuần túy, hệ thống được kiến trúc theo mô hình \textit{3-Layer kết hợp Modular Monolith} trên nền tảng \texttt{.NET 8}~\cite{dotnet8_docs}, \texttt{React 19}~\cite{react19_docs} và \texttt{SQL Server} chuẩn 3NF~\cite{sqlserver_docs}. Toàn bộ 15 quy tắc nghiệp vụ cốt lõi (\texttt{BR01--BR15}) được đóng gói trực tiếp vào 31 lớp miền giàu hành vi (\textit{Rich Domain Entities}), áp dụng chặt chẽ các nguyên lý SOLID~\cite{martin_clean_arch} và 5 mẫu thiết kế GoF~\cite{gamma_gof} (\textit{Factory Method}, \textit{Observer}, \textit{Facade}, \textit{Strategy}, \textit{Builder}) trên hai phân hệ độc lập là Kho thuốc (\texttt{Pharmacy.Inventory}) và Bán hàng (\texttt{Pharmacy.Sales}). Hệ thống đạt quy mô 35 bảng DDL (31 bảng hoạt động và 4 bảng dự phòng), 20 \textit{Controllers}, 20 \textit{SQL Repositories}, 23 trang giao diện \texttt{React} cùng bộ kiểm thử tự động 192 ca kiểm thử \texttt{xUnit}~\cite{xunit_moq_docs}.
 
-Trong quá trình thực hiện, nhóm đã thiết kế đồng bộ các mảng lưu trữ \textit{Tag}, \textit{Valid}, \textit{Dirty} và \textit{Data}, tích hợp bộ điều khiển máy trạng thái hữu hạn 5 trạng thái (\textit{Finite State Machine} -- FSM) áp dụng chính sách ghi \textit{Write-Back} kết hợp \textit{Write-Allocate}, thuật toán thay thế \textit{True LRU} 1-bit trên mỗi tập hợp (\textit{Set}), cùng mô hình hành vi bộ nhớ chính DRAM có độ trễ 6 chu kỳ và cơ chế bắt tay chống giao dịch ảo. Toàn bộ hệ thống được kiểm thử tự động qua 8 kịch bản tiêu chuẩn bằng công cụ Icarus Verilog và quan sát dạng sóng trên GTKWave.
+Nội dung báo cáo được tổ chức thành 5 chương theo trình tự phương pháp luận phân tích và thiết kế hệ thống thông tin quản lý~\cite{thang_htttql}:
+\begin{itemize}
+	\item \textbf{Chương 1 -- Khảo sát Hệ thống:} Phân tích hiện trạng, đối chiếu 5 phần mềm nhà thuốc thực tế, xác định phạm vi qua mô hình 4W+1H và thu thập các đầu ra khảo sát (\texttt{BM01--BM04}, \texttt{BC01--BC05}, phân nhóm dữ liệu và 4 quy trình nghiệp vụ cốt lõi).
+	\item \textbf{Chương 2 -- Phân tích Hệ thống Hướng đối tượng:} Xây dựng mô hình Use Case tổng quát và phân rã chức năng, đặc tả quy tắc nghiệp vụ \texttt{BR01--BR15}, mô hình miền, biểu đồ lớp phân tích, biểu đồ tuần tự và biểu đồ trạng thái.
+	\item \textbf{Chương 3 -- Thiết kế Hệ thống:} Trình bày kiến trúc 3-Layer Modular Monolith, thiết kế cơ sở dữ liệu quan hệ chuẩn 3NF (35 bảng DDL), thiết kế giao diện người dùng (23 trang \texttt{React}) và cơ chế bảo mật RBAC.
+	\item \textbf{Chương 4 -- Cài đặt và Áp dụng Mẫu thiết kế:} Trình bày chi tiết cài đặt các lớp miền, các mẫu thiết kế GoF, cơ chế đa hình Liskov liên phân hệ (\texttt{DocumentAuditEngine}) và tính năng xuất báo cáo \texttt{ClosedXML}/\texttt{QuestPDF}~\cite{closedxml_questpdf}.
+	\item \textbf{Chương 5 -- Kiểm thử và Đánh giá:} Tổng hợp kết quả chạy 192 ca kiểm thử tự động (\texttt{161} Unit + \texttt{15} Integration + \texttt{16} WebApi), đối chiếu đáp ứng nghiệp vụ và hướng phát triển tiếp theo.
+\end{itemize}
 
-Báo cáo này trình bày có hệ thống từ cơ sở lý thuyết, thiết kế đường dữ liệu và các mảng SRAM, kiến trúc bộ điều khiển FSM, thuật toán thay thế LRU và mô hình DRAM, đến kết quả mô phỏng kiểm chứng và đánh giá hiệu năng định lượng qua chỉ số thời gian truy cập bộ nhớ trung bình (\textit{Average Memory Access Time} -- AMAT).
-
-Cuối cùng, nhóm chúng em xin bày tỏ lòng biết ơn sâu sắc tới \textbf{PGS.TS. Nguyễn Đình Hân} đã tận tình giảng dạy, định hướng kiến thức và góp ý quý báu để nhóm hoàn thành tốt đồ án môn học này. Dù đã cố gắng kiểm tra và đối chiếu kỹ lưỡng giữa mã nguồn và tài liệu, báo cáo khó tránh khỏi những thiếu sót nhất định; nhóm rất mong nhận được sự nhận xét của thầy để hoàn thiện hơn.
+Nhóm chúng em xin chân thành cảm ơn \textbf{TS. Trần Ngọc Thăng} đã tận tình giảng dạy, cung cấp khung phương pháp luận bài bản~\cite{thang_htttql} và định hướng chuyên môn giúp nhóm hoàn thành tốt đồ án môn học này. Trong quá trình thực hiện không tránh khỏi những hạn chế nhất định, nhóm rất mong nhận được ý kiến đóng góp của thầy.
 
 \begin{flushright}
-\textit{Nhóm chúng em xin chân thành cảm ơn!}
+\textit{Nhóm 6 xin trân trọng cảm ơn!}
 \end{flushright}
 
 \newpage
-\chapter*{Đánh giá thành viên trong nhóm}
-\addcontentsline{toc}{chapter}{Đánh giá thành viên trong nhóm}
+\chapter*{Phân công và Đánh giá Thành viên}
+\addcontentsline{toc}{chapter}{Phân công và Đánh giá Thành viên}
+
+Nhóm thực hiện gồm 02 thành viên, phân công theo chiều dọc (\textit{Vertical Slice}) từ tầng miền nghiệp vụ (\textit{Domain}), mẫu thiết kế (\textit{Design Patterns}), truy xuất dữ liệu (\textit{Repository}), API (\textit{Controller}), giao diện (\textit{React UI}) đến kiểm thử tự động (\textit{xUnit}) cho từng phân hệ độc lập. Tỷ lệ đóng góp được kiểm chứng trực tiếp qua lịch sử quản lý mã nguồn Git với tổng cộng 83 commit hợp lệ (không tính merge commit).
 
 \begin{table}[H]
 \centering
@@ -28,19 +35,42 @@ Cuối cùng, nhóm chúng em xin bày tỏ lòng biết ơn sâu sắc tới \t
 \renewcommand{\arraystretch}{1.35}
 \begin{tabularx}{\textwidth}{|c|l|c|X|c|c|}
 \hline
-\textbf{STT} & \textbf{Tên thành viên} & \textbf{MSSV} & \textbf{Nhiệm vụ phân công} & \textbf{Đánh giá} & \textbf{Chữ ký} \\
+\textbf{STT} & \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Phạm vi phân công theo chiều dọc} & \textbf{Đánh giá} & \textbf{Chữ ký} \\
 \hline
-1 & Hoàng Vũ Tùng & 202419012 & Nghiên cứu cơ sở lý thuyết, phân hoạch địa chỉ, tính toán ngân sách SRAM; thiết kế RTL đường dữ liệu (\texttt{cache\_defines.vh}, \texttt{tag\_array.v}, \texttt{data\_array.v}, \texttt{cache\_top.v}); soạn slide và báo cáo Chương 2. & 10/10 & \\
+1 & Lâm Quý Đô & 202418868 &
+\textbf{Phân hệ Kho thuốc (\texttt{Pharmacy.Inventory}):} Danh mục thuốc \& quy đổi đơn vị; Nhà cung cấp \& công nợ NCC; Nhập kho \& sinh lô tự động; Bộ phân bổ \textit{FEFO Allocator}; Kiểm kê \& Xuất hủy; Báo cáo \texttt{BC01--BC02}; Áp dụng mẫu \textit{Factory Method}, \textit{AlertObserver} và đa hình liên phân hệ (\texttt{DocumentAuditEngine}); Cài đặt Repository, Controller, UI và Unit/Integration Tests liên quan (\texttt{41/83} commits -- \texttt{49,4\%}). &
+10/10 & \\
 \hline
-2 & Ngô Trường Phúc & 202418964 & Thiết kế bộ điều khiển trung tâm FSM 5 trạng thái và mạch trộn từ Write-Allocate (\texttt{cache\_controller.v}); phân tích định thời chu kỳ; soạn slide và báo cáo Chương 3. & 10/10 & \\
-\hline
-3 & Lâm Quý Đô & 202418868 & Thiết kế khối thay thế True LRU (\texttt{lru\_logic.v}) và mô hình hành vi DRAM 256\,KB (\texttt{main\_memory\_model.v}); biên tập tổng hợp báo cáo; soạn slide và báo cáo Chương 4. & 10/10 & \\
-\hline
-4 & Nguyễn Thiện Nhân & 202418956 & Xây dựng testbench tự kiểm tra 8 kịch bản (\texttt{tb\_cache\_top.v}), chạy mô phỏng Icarus Verilog/GTKWave, phân tích dạng sóng và hiệu năng AMAT; soạn slide và báo cáo Chương 5. & 10/10 & \\
+2 & Hoàng Vũ Tùng & 202419012 &
+\textbf{Phân hệ Bán hàng (\texttt{Pharmacy.Sales}):} Xác thực PBKDF2 \& phân quyền RBAC 3 vai trò; Khách hàng \& cảnh báo dị ứng lâm sàng; Khuyến mãi \& Bảng giá; Đơn thuốc Rx \& OCR/QR; Bán hàng POS; Ca làm việc \& Dòng tiền; Đổi trả; Dự báo/Xả kho cận date; Báo cáo tổng hợp \texttt{BC03--BC05}; Áp dụng mẫu \textit{Facade}, \textit{Strategy}, \textit{EventBus}, \textit{Builder}; Cài đặt Repository, Controller, UI và Unit/WebApi Tests liên quan (\texttt{42/83} commits -- \texttt{50,6\%}). &
+10/10 & \\
 \hline
 \end{tabularx}
-\caption{Bảng phân công và đánh giá thành viên Nhóm 3}
+\caption{Bảng phân công nhiệm vụ theo chiều dọc và đánh giá thành viên Nhóm 6}
 \label{tab:phancong}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|c|X|c|c|c|c|c|l|}
+\hline
+\textbf{STT} & \textbf{Nội dung công việc chính} & \textbf{T1} & \textbf{T2} & \textbf{T3} & \textbf{T4} & \textbf{T5} & \textbf{Sản phẩm bàn giao} \\
+\hline
+1 & Khảo sát hiện trạng nhà thuốc GPP, thu thập biểu mẫu \texttt{BM01--BM04}, phân tích 4W+1H và xác định phạm vi hệ thống. & $\times$ & & & & & Hồ sơ khảo sát, danh mục \texttt{BR01--BR15}, 4 quy trình. \\
+\hline
+2 & Phân tích hướng đối tượng: sơ đồ Use Case, đặc tả ca sử dụng, mô hình miền, biểu đồ lớp phân tích, tuần tự và trạng thái. & & $\times$ & & & & Bộ biểu đồ UML phân tích, đặc tả 2 phân hệ. \\
+\hline
+3 & Thiết kế CSDL chuẩn 3NF (\texttt{35} bảng DDL) và thiết kế giao diện người dùng (\texttt{23} trang React). & & & $\times$ & & & Lược đồ ERD 3NF, script DDL, mockup UI. \\
+\hline
+4 & Cài đặt Giai đoạn 1: lõi Domain (\texttt{31} lớp giàu hành vi), \texttt{20} SQL Repositories, \texttt{20} Controllers và 5 mẫu GoF. & & & & $\times$ & & Mã nguồn Backend \texttt{.NET 8} hoàn chỉnh API. \\
+\hline
+5 & Cài đặt Giai đoạn 2 (tích hợp React 19, xuất báo cáo \texttt{BC01--BC05}), kiểm thử tự động \texttt{192} ca \texttt{xUnit} và hoàn thiện báo cáo. & & & & & $\times$ & Hệ thống hoàn chỉnh, báo cáo kiểm thử, tài liệu. \\
+\hline
+\end{tabularx}
+\caption{Kế hoạch và tiến độ thực hiện đồ án trong 5 tuần (\texttt{T1--T5})}
+\label{tab:tiendo}
 \end{table}
 
 \end{document}

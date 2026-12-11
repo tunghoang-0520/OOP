@@ -1,0 +1,331 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Kiểm thử, Kiểm chứng và Tự đánh giá theo Checklist}\label{chap:kiemthu}
+
+Chương này trình bày toàn diện chiến lược kiểm thử đa tầng, ma trận truy vết $192$ ca kiểm thử trên $3$ dự án xUnit, kết quả kiểm chứng đột biến (\textit{Mutation Check}) kết hợp truy vết ngăn xếp gọi hàm (\textit{Debugger Call Stack}), kiểm chứng đầu ra $5$ báo cáo thống kê (\texttt{BC01--BC05}), và cuối cùng là bảng tự kê khai, kiểm toán $5$ khóa chặn cùng bảng đối chiếu $20$ tiêu chí của Checklist môn học.
+
+\section{Chiến lược Kiểm thử và 5 Cổng Chất lượng}\label{sec:chienluoc_test}
+
+Để đảm bảo hệ thống \textbf{PharmCare Pro} vừa đạt độ tin cậy nghiệp vụ chuẩn GPP~\cite{tt02_2018_gpp} vừa chứng minh được tính độc lập mô-đun theo nguyên lý OOP/SOLID~\cite{martin_clean_arch}, nhóm áp dụng quy trình kiểm thử theo hai chuẩn mực cốt lõi:
+\begin{itemize}
+    \item \textbf{Cấu trúc ca kiểm thử AAA (\textit{Arrange -- Act -- Assert}):} Mọi phương thức kiểm thử đều tách bạch rõ $3$ pha: khởi tạo dữ liệu giả lập/ngữ cảnh (\textit{Arrange}), thực thi đúng một hành vi mục tiêu (\textit{Act}), và khẳng định kết quả kỳ vọng hoặc ngoại lệ (\textit{Assert}).
+    \item \textbf{Nguyên lý F.I.R.S.T.:} \textit{Fast} (chạy hoàn toàn trên bộ nhớ đối với tầng Unit Test), \textit{Independent} (không phụ thuộc thứ tự thực thi hay trạng thái dùng chung), \textit{Repeatable} (kết quả nhất quán trên mọi môi trường), \textit{Self-Validating} (tự động kết luận PASS/FAIL), và \textit{Timely} (viết song hành cùng quá trình cài đặt từng Use Case).
+\end{itemize}
+
+\noindent\textbf{Kỹ thuật thiết kế ca kiểm thử:} Nhóm kết hợp $4$ kỹ thuật đặc tả hộp đen và hộp trắng~\cite{xunit_moq_docs}:
+\begin{enumerate}
+    \item \textbf{Phân vùng tương đương (\textit{Equivalence Partitioning -- EP}):} Phân chia dữ liệu đầu vào hợp lệ/không hợp lệ cho các quy tắc nghiệp vụ \texttt{BR01--BR15} (ví dụ: đơn thuốc OTC không cần thông tin bác sĩ, đơn Rx bắt buộc đủ họ tên bệnh nhân, mã đơn và bác sĩ kê đơn).
+    \item \textbf{Phân tích giá trị biên (\textit{Boundary Value Analysis -- BVA}):} Kiểm tra tại các ngưỡng tới hạn như tồn kho khả dụng bằng đúng số lượng yêu cầu ($\text{qty} = \text{available}$), cận hạn sử dụng ($0$ ngày, $1$ ngày, $180$ ngày), và ngưỡng giảm giá VIP/thanh toán công nợ.
+    \item \textbf{Kiểm thử chuyển trạng thái (\textit{State Transition Testing}):} Xác minh vòng đời lô thuốc (\texttt{Active} $\to$ \texttt{Expired} / \texttt{Recalled} / \texttt{Depleted}), trạng thái phiếu nhập, hóa đơn bán hàng và phiếu đổi trả.
+    \item \textbf{Kiểm thử ngoại lệ (\textit{Exception Testing}):} Ép phát sinh \texttt{InvalidOperationException}, \texttt{ArgumentException}, \texttt{UnauthorizedAccessException} khi vi phạm ràng buộc nghiệp vụ hoặc phân quyền RBAC.
+\end{enumerate}
+
+\noindent\textbf{Cô lập chéo mô-đun bằng Mock/Stub (\texttt{Moq}):} Trong tầng \texttt{Pharmacy.UnitTests}, toàn bộ các phụ thuộc vào cơ sở dữ liệu (\texttt{IUnitOfWork}, các \texttt{IRepository}) và dịch vụ liên phân hệ (giữa TV1 -- Kho/Nhập hàng và TV2 -- Bán hàng/Lâm sàng/Báo cáo) được thay thế bằng đối tượng giả lập qua thư viện \texttt{Moq}~\cite{xunit_moq_docs}. Nhờ vậy, bộ kiểm thử đơn vị của TV1 chạy hoàn toàn \textit{Headless} ($0$ kết nối SQL Server) mà không phụ thuộc vào tầng cài đặt của TV2 và ngược lại.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|c|l|X|l|}
+\hline
+\textbf{Cổng} & \textbf{Tên cổng chất lượng} & \textbf{Tiêu chí vượt cổng (\textit{Pass Criteria})} & \textbf{Công cụ / Phạm vi} \\
+\hline
+Gate 1 & Unit Test (Headless) & $100\%$ ca kiểm thử Domain, Allocator, Strategy, Facade PASS với $0$ DB. & xUnit + Moq ($161$ cases) \\
+\hline
+Gate 2 & Integration Test (Real DB) & Xác minh Rollback ACID, RBAC $3$ vai trò, \texttt{DocumentAuditEngine} và \texttt{BC01--BC05} trên SQL Server thật. & xUnit + SQL Server ($15$ cases) \\
+\hline
+Gate 3 & WebAPI Contract Test & Xác minh xác thực PBKDF2, HTTP $403$ RBAC, Live OCP endpoints và xuất \texttt{.xlsx}/\texttt{.pdf}. & \texttt{WebApplicationFactory} ($16$ cases) \\
+\hline
+Gate 4 & Mutation \& Call Stack & Tiêm lỗi đột biến vào mã nguồn thật, bắt buộc bộ test phát hiện $3/3$ lỗi; đối chiếu Call Stack qua Debugger. & Visual Studio / Rider Debugger \\
+\hline
+Gate 5 & Output \& Cleanroom & Đối chiếu $100\%$ số liệu $5$ báo cáo \texttt{BC01--BC05} với tính tay từ Seed; kiểm tra magic bytes \texttt{PK} / \texttt{\%PDF-}. & ClosedXML + QuestPDF \\
+\hline
+\end{tabularx}
+\caption{Năm cổng kiểm soát chất lượng (\textit{Test Quality Gates}) của hệ thống PharmCare Pro}
+\label{tab:test_gates}
+\end{table}
+
+\section{Ma trận Ca kiểm thử và Kết quả Thực thi}\label{sec:matran_test}
+
+Tổng hợp toàn bộ giải pháp \texttt{PharmCarePro.sln} gồm $3$ dự án kiểm thử với tổng cộng \textbf{$192$ ca kiểm thử} (\textit{test cases}), bao phủ từ tầng Domain thuần túy đến tầng Web API tích hợp cơ sở dữ liệu SQL Server~\cite{dotnet8_docs, sqlserver_docs}. Trong phiên kiểm chứng trực tiếp trước khi đóng gói báo cáo, dự án \texttt{Pharmacy.UnitTests} đạt kết quả \textbf{$161 / 161$ PASS} ($0$ lỗi, $0$ bỏ qua, chạy \textit{Headless} $0$ DB).
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|l|c|l|X|}
+\hline
+\textbf{Dự án kiểm thử} & \textbf{Số ca} & \textbf{Môi trường} & \textbf{Phạm vi kiểm chứng chính} \\
+\hline
+\texttt{Pharmacy.UnitTests} & $161$ & Headless ($0$ DB, Moq) & Thực thể Domain (0 Anemic), \texttt{FefoAllocator}, $5$ GoF Patterns, Strategy giảm giá, Facade thanh toán, Đổi trả, Lâm sàng, Dự báo. \textbf{Kết quả xác minh trực tiếp: $161 / 161$ PASS ($0$ failed, $0$ skipped).} \\
+\hline
+\texttt{Pharmacy.IntegrationTests} & $15$ & SQL Server thật & Giao dịch ACID Rollback khi lỗi giữa chừng, kiểm soát RBAC $3$ vai trò, \texttt{DocumentAuditEngine}, truy vấn tổng hợp \texttt{BC01--BC05}. \\
+\hline
+\texttt{Pharmacy.WebApi.Tests} & $16$ & \texttt{WebApplicationFactory<Program>} & Xác thực PBKDF2, chặn quyền HTTP $403$, Live OCP (\texttt{/api/reports/export-formats}, \texttt{/api/sales/discount-strategies}), xuất \texttt{.xlsx}/\texttt{.pdf}. \\
+\hline
+\textbf{Tổng toàn Solution} & \textbf{$192$} & \textbf{Đa tầng} & \textbf{Bao phủ đầy đủ \texttt{UC01--UC14}, \texttt{BR01--BR15} và \texttt{BC01--BC05}.} \\
+\hline
+\end{tabularx}
+\caption{Tổng hợp $3$ dự án kiểm thử tự động trong giải pháp PharmCare Pro}
+\label{tab:test_summary}
+\end{table}
+
+Bảng~\ref{tab:test_matrix} trình bày ma trận truy vết chi tiết các nhóm ca kiểm thử tiêu biểu theo phân công của hai thành viên \texttt{[TV1]} và \texttt{[TV2]}, gắn kết trực tiếp tới từng Use Case và Quy tắc nghiệp vụ.
+
+\begin{longtable}{|p{4.3cm}|c|p{2.2cm}|p{4.8cm}|c|}
+\caption{Ma trận truy vết ca kiểm thử tiêu biểu theo phân hệ TV1 và TV2} \label{tab:test_matrix} \\
+\hline
+\textbf{Lớp / Nhóm kiểm thử} & \textbf{Phụ trách} & \textbf{UC / BR} & \textbf{Kỹ thuật \& Kịch bản trọng tâm} & \textbf{Trạng thái} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Lớp / Nhóm kiểm thử} & \textbf{Phụ trách} & \textbf{UC / BR} & \textbf{Kỹ thuật \& Kịch bản trọng tâm} & \textbf{Trạng thái} \\
+\hline
+\endhead
+\hline
+\endfoot
+\texttt{FefoAllocatorTests} & TV1 & UC04, BR01, BR02 & BVA \& EP: Ưu tiên lô hết hạn sớm nhất, tách đa lô khi lô đầu không đủ, loại bỏ lô hết hạn/thu hồi. & PASS \\
+\hline
+\texttt{DrugBatchTests} & TV1 & UC02, UC03, BR03 & State \& Exception: Trừ tồn kho âm, khóa lô thu hồi, tính số ngày còn lại trước hạn dùng. & PASS \\
+\hline
+\texttt{DebtPaymentAndBatchServiceTests} & TV1 & UC06, UC07, BR05 & EP \& Mock: Thanh toán công nợ nhà cung cấp không vượt số dư nợ, hủy lô hết hạn có kiểm tra quyền. & PASS \\
+\hline
+\texttt{ImportReceiptAndPatternsTests} & TV1 & UC05, GoF & Factory/State/Observer: Tạo phiếu nhập kho, cập nhật giá vốn bình quân, phát sự kiện cảnh báo tồn kho. & PASS \\
+\hline
+\texttt{InventoryIntegrationTests} & TV1 & UC02--UC07 & SQL Server thật: Nhập kho tăng tồn lô, xuất hủy ghi nhật ký kiểm toán \texttt{DocumentAuditEngine}. & $15$ cases \\
+\hline
+\texttt{PharmacyCheckoutFacadeTests} & TV2 & UC08, UC09, BR06--BR09 & Facade \& Mock: Điều phối bán hàng OTC/Rx, kiểm tra đơn bác sĩ với thuốc Rx, trừ tồn FEFO và ghi nhận hóa đơn. & PASS \\
+\hline
+\texttt{CustomerAndDiscountStrategyTests} & TV2 & UC10, BR10, GoF & Strategy (OCP): Tính chiết khấu khách hàng Thường, VIP, Thành viên và tích lũy điểm sau thanh toán. & PASS \\
+\hline
+\texttt{ReturnExchangeTests} & TV2 & UC11, BR11, BR12 & BVA \& State: Đổi trả trong hạn cho phép, chặn trả quá số lượng đã mua, hoàn tồn đúng lô xuất ban đầu. & PASS \\
+\hline
+\texttt{ClinicalSafetyAndForecastTests} & TV2 & UC12, UC13, BR13 & EP \& Exception: Cảnh báo tương tác thuốc chống chỉ định, dự báo nhu cầu nhập hàng theo lịch sử bán. & PASS \\
+\hline
+\texttt{SalesAcidRollbackIntegrationTests} & TV2 & UC08, UC09, ACID & SQL Server thật: Giả lập lỗi ghi chi tiết hóa đơn ở bước cuối, xác minh Rollback toàn bộ tồn kho lô. & $15$ cases \\
+\hline
+\texttt{ConsolidatedReportAndRbacIntegrationTests} & TV2 & UC14, BR14, BR15 & SQL Server thật: Kiểm tra RBAC $3$ vai trò và đối chiếu số liệu tổng hợp $5$ báo cáo \texttt{BC01--BC05}. & $15$ cases \\
+\hline
+\texttt{WebApiEndpointsIntegrationTests} & TV2 & Auth, Live OCP, Export & \texttt{WebApplicationFactory<Program>}: Đăng nhập PBKDF2, HTTP $403$, Live OCP (\texttt{/api/reports/export-formats}, \texttt{/api/sales/discount-strategies}), tải file \texttt{.xlsx}/\texttt{.pdf}. & $16$ cases \\
+\hline
+\end{longtable}
+
+\section{Kiểm chứng Đột biến (Mutation Check) và Debug Call Stack}\label{sec:mutation_debug}
+
+Nhằm chống lại hiện tượng ``viết test đối phó'' (ca kiểm thử luôn xanh dù logic nghiệp vụ sai), nhóm thực hiện kiểm chứng đột biến (\textit{Fault Injection / Mutation Check}) trên $3$ điểm nút quan trọng của hệ thống. Mỗi đột biến được cấy có chủ đích vào mã nguồn sản phẩm, chạy lại bộ kiểm thử để xác nhận đột biến bị tiêu diệt (\textit{Killed}), sau đó hoàn tác nguyên trạng.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{|c|l|X|X|c|}
+\hline
+\textbf{STT} & \textbf{Tệp mục tiêu} & \textbf{Đột biến cấy vào (\textit{Mutant})} & \textbf{Ca kiểm thử phát hiện (\textit{Killed by})} & \textbf{Kết quả} \\
+\hline
+M1 & \texttt{FefoAllocator.cs} & Đổi toán tử biên \texttt{>=} thành \texttt{>} khi so sánh tồn khả dụng với số lượng cần xuất. & \texttt{FefoAllocatorTests}: Ca kiểm thử biên lấy vừa khít toàn bộ tồn của $1$ lô thất bại ngay lập tức. & Killed ($1/1$) \\
+\hline
+M2 & \texttt{ProcurementService.cs} & Xóa lệnh \texttt{\_uow.Rollback()} trong khối \texttt{catch} khi lập phiếu nhập hàng gặp lỗi ghi chi tiết. & Kiểm thử tích hợp ACID Rollback: Dữ liệu tồn kho lô bị ghi dở dang không được khôi phục, phép khẳng định thất bại. & Killed ($1/1$) \\
+\hline
+M3 & \texttt{StockDisposalService.cs} & Vô hiệu hóa lời gọi \texttt{RoleGuard} kiểm tra vai trò Dược sĩ trưởng/Admin trước khi xuất hủy lô thuốc. & Kiểm thử RBAC \& HTTP $403$: Tài khoản Thu ngân thực hiện xuất hủy không ném \texttt{UnauthorizedAccessException}. & Killed ($1/1$) \\
+\hline
+\end{tabularx}
+\caption{Kết quả kiểm chứng đột biến (\textit{Mutation Check}) đạt tỷ lệ tiêu diệt $3/3$ đột biến}
+\label{tab:mutation_check}
+\end{table}
+
+\noindent\textbf{Quy trình xác minh Debugger Call Stack liên tầng:} Trong quá trình kiểm chứng hộp trắng, nhóm đặt điểm dừng (\textit{Breakpoint}) tại Controller (\texttt{SalesController.Checkout}) và theo dõi toàn bộ ngăn xếp gọi hàm (\textit{Call Stack}) xuyên suốt các tầng:
+\begin{enumerate}
+    \item \textbf{Tầng Web API:} \texttt{SalesController.Checkout} nhận DTO đầu vào, xác thực JWT Claims (vai trò và mã nhân viên) trước khi ủy quyền xuống tầng nghiệp vụ.
+    \item \textbf{Tầng Application (Facade):} \texttt{PharmacyCheckoutFacade.ProcessCheckoutAsync} mở giao dịch thông qua \texttt{IUnitOfWork.BeginTransaction()}, gọi tuần tự kiểm tra lâm sàng Rx, áp dụng chiến lược chiết khấu (\texttt{IDiscountStrategy}), và gọi phân bổ lô.
+    \item \textbf{Tầng Domain:} \texttt{FefoAllocator.Allocate} sắp xếp các đối tượng \texttt{DrugBatch} theo ngày hết hạn tăng dần, thực hiện trừ tồn trên Domain Entity có bảo vệ bất biến (\textit{Invariants}).
+    \item \textbf{Tầng Infrastructure:} \texttt{SqlSaleInvoiceRepository} và \texttt{SqlDrugBatchRepository} thực thi câu lệnh SQL tham số hóa (\textit{Parameterized Query}) trong cùng phiên \texttt{SqlTransaction} và \texttt{Commit()} khi toàn bộ bước thành công.
+\end{enumerate}
+
+\section{Kiểm chứng Đầu ra 5 Báo cáo Thống kê (BC01--BC05)}\label{sec:kiemchung_bc}
+
+Hệ thống hỗ trợ $5$ báo cáo nghiệp vụ chuẩn quản trị nhà thuốc GPP (\texttt{BC01--BC05}), cho phép xem trực quan trên giao diện React và xuất tệp Excel (\texttt{.xlsx}) qua ClosedXML cùng PDF (\texttt{.pdf}) tiếng Việt có dấu qua QuestPDF với phông chữ \texttt{arial.ttf}~\cite{closedxml_questpdf}. Hình~\ref{fig:bc_reports_1_4} và Hình~\ref{fig:bc_report_5} minh họa kết quả hiển thị thực tế của cả $5$ báo cáo trên dữ liệu sạch (\textit{Cleanroom Seed}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{bc01_ton_kho_lo.png}
+        \caption*{\small (a) \texttt{BC01}: Tồn kho theo lô \& Cận hạn}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{bc02_nhap_cong_no.png}
+        \caption*{\small (b) \texttt{BC02}: Nhập hàng \& Công nợ NCC}
+    \end{minipage}
+    \\[0.8em]
+    \begin{minipage}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{bc03_doanh_thu_otc_rx.png}
+        \caption*{\small (c) \texttt{BC03}: Doanh thu theo OTC / Rx}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{bc04_khach_hang_rx.png}
+        \caption*{\small (d) \texttt{BC04}: Khách hàng \& Đơn thuốc Rx}
+    \end{minipage}
+    \caption{Ảnh chụp kiểm chứng $4$ báo cáo thống kê đầu tiên (\texttt{BC01--BC04}) trên hệ thống}
+    \label{fig:bc_reports_1_4}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[b]{0.55\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{bc05_nhap_xuat_ton.png}
+    \end{minipage}
+    \caption{Ảnh chụp kiểm chứng báo cáo tổng hợp Xuất -- Nhập -- Tồn (\texttt{BC05})}
+    \label{fig:bc_report_5}
+\end{figure}
+
+Để khẳng định tính chính xác tuyệt đối của số liệu, nhóm tính tay độc lập từ bộ dữ liệu khởi tạo chuẩn (\textit{Cleanroom Seed}) và đối chiếu với đầu ra API, đồng thời kiểm tra chữ ký nhị phân (\textit{Magic Bytes}) của tệp xuất ra trong \texttt{Pharmacy.WebApi.Tests}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|c|l|X|c|c|}
+\hline
+\textbf{Mã BC} & \textbf{Tên báo cáo} & \textbf{Tiêu chí đối chiếu số liệu tính tay} & \textbf{Định dạng xuất} & \textbf{Kết quả} \\
+\hline
+\texttt{BC01} & Tồn kho theo lô & Khớp $100\%$ số lượng tồn khả dụng, ngày hết hạn và phân nhóm cảnh báo cận hạn của từng lô. & \texttt{.xlsx} (\texttt{PK}), \texttt{.pdf} (\texttt{\%PDF-}) & Khớp $100\%$ \\
+\hline
+\texttt{BC02} & Nhập hàng \& Công nợ & Khớp $100\%$ tổng giá trị phiếu nhập, số tiền đã thanh toán và công nợ còn lại theo từng NCC. & \texttt{.xlsx} (\texttt{PK}), \texttt{.pdf} (\texttt{\%PDF-}) & Khớp $100\%$ \\
+\hline
+\texttt{BC03} & Doanh thu OTC / Rx & Khớp $100\%$ doanh thu thuần, số hóa đơn tách biệt giữa nhóm không kê đơn (OTC) và kê đơn (Rx). & \texttt{.xlsx} (\texttt{PK}), \texttt{.pdf} (\texttt{\%PDF-}) & Khớp $100\%$ \\
+\hline
+\texttt{BC04} & Khách hàng \& Đơn Rx & Khớp $100\%$ chi tiêu khách hàng, điểm tích lũy và danh sách truy vết bác sĩ kê đơn Rx. & \texttt{.xlsx} (\texttt{PK}), \texttt{.pdf} (\texttt{\%PDF-}) & Khớp $100\%$ \\
+\hline
+\texttt{BC05} & Xuất -- Nhập -- Tồn & Khớp $100\%$ đẳng thức $\text{Tồn cuối} = \text{Tồn đầu} + \text{Nhập} - \text{Xuất bán} - \text{Xuất hủy} + \text{Hoàn trả}$. & \texttt{.xlsx} (\texttt{PK}), \texttt{.pdf} (\texttt{\%PDF-}) & Khớp $100\%$ \\
+\hline
+\end{tabularx}
+\caption{Bảng kiểm chứng độ chính xác số liệu và định dạng tệp xuất cho $5$ báo cáo \texttt{BC01--BC05}}
+\label{tab:bc_verification}
+\end{table}
+
+\section{Bảng Tự kê khai, Kiểm toán 5 Khóa chặn và Đối chiếu 20 Tiêu chí Checklist}\label{sec:tukekhai_checklist}
+
+Phần này tổng hợp bảng tự kê khai khối lượng theo mẫu trang đầu của \textit{Checklist BTL HTTTQL}, kết quả kiểm toán $5$ khóa chặn chống đối phó cùng $2$ cổng kiểm định tổng thể, và bảng đối chiếu chi tiết $20$ tiêu chí kèm số trang minh chứng trong toàn bộ báo cáo.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\textwidth}{|l|l|X|}
+\hline
+\textbf{Hạng mục kê khai} & \textbf{Chỉ số định lượng} & \textbf{Ghi chú xác minh} \\
+\hline
+Tên đề tài \& Hệ thống & PharmCare Pro (GPP) & Hệ thống quản lý nhà thuốc bán lẻ chuẩn GPP~\cite{tt02_2018_gpp}. \\
+\hline
+Phân tích BFD \& Use Case & $5$ nhánh BFD ($3$ cấp); $14$ UC & \texttt{UC01--UC14}, kèm đặc tả luồng chính/phụ và $15$ quy tắc \texttt{BR01--BR15}. \\
+\hline
+Kiến trúc \& Lớp Domain & $31$ lớp Domain ($0$ Anemic) & $100\%$ thực thể chứa hành vi và bảo vệ bất biến; $5$ mẫu GoF + Live OCP. \\
+\hline
+API \& Tầng dữ liệu & $20$ Controllers; $20$ SQL Repos & Tách bạch Interface (\texttt{I*Repository}) và cài đặt SQL Server thuần. \\
+\hline
+Cơ sở dữ liệu (3NF) & $35$ bảng DDL ($31$ bảng hoạt động); $118$ FKs & Chuẩn hóa 3NF, chỉ mục khóa ngoại và ràng buộc toàn vẹn tham chiếu đầy đủ. \\
+\hline
+Giao diện người dùng (UI) & $23$ trang React ($\ge 5$ Master-Detail) & Hỗ trợ đầy đủ quy trình nhập kho, bán hàng OTC/Rx, đổi trả, báo cáo~\cite{react19_docs}. \\
+\hline
+Báo cáo thống kê & $5$ báo cáo (\texttt{BC01--BC05}) & Xuất \texttt{.xlsx} (ClosedXML) và \texttt{.pdf} (QuestPDF, \texttt{arial.ttf}). \\
+\hline
+Kiểm thử tự động & $192$ ca kiểm thử ($3$ dự án xUnit) & $161/161$ UnitTests PASS (Headless), $15$ IntegrationTests, $16$ WebApiTests. \\
+\hline
+Lịch sử Git (21/11--11/12/2026) & $83$ non-merge commits & TV1: $41$ commits ($49.4\%$); TV2: $42$ commits ($50.6\%$). \\
+\hline
+\end{tabularx}
+\caption{Bảng Tự kê khai Khối lượng thực hiện đồ án MI4090}
+\label{tab:tukekhai}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|c|l|X|c|}
+\hline
+\textbf{Khóa} & \textbf{Tên khóa chặn chống đối phó} & \textbf{Bằng chứng kiểm toán thực tế} & \textbf{Trạng thái} \\
+\hline
+K1 & Chống Domain rỗng (\textit{Anti-Anemic}) & $31/31$ lớp Domain có phương thức nghiệp vụ và bảo vệ bất biến; đạt $100\%$ LSP/ISP/DIP. & ĐẠT \\
+\hline
+K2 & Chống mẫu hình thức (\textit{Live OCP}) & $5$ mẫu GoF vận hành thực; kiểm chứng Live OCP qua endpoint \texttt{/api/reports/export-formats} và \texttt{/api/sales/discount-strategies}. & ĐẠT \\
+\hline
+K3 & Chống giao dịch giả (\textit{Real ACID \& RBAC}) & Giao dịch \texttt{SqlTransaction} Rollback thật trên SQL Server; xác thực PBKDF2, $3$ vai trò RBAC, chặn HTTP $403$. & ĐẠT \\
+\hline
+K4 & Chống test phụ thuộc (\textit{Headless \& Mutation}) & $161/161$ UnitTest chạy không cần DB nhờ \texttt{Moq}; tiêu diệt $3/3$ đột biến trong kiểm chứng Mutation. & ĐẠT \\
+\hline
+K5 & Chống gian lận đóng góp (\textit{Git \& Epistemic}) & $83$ non-merge commits cân bằng ($41$ TV1 / $42$ TV2); toàn bộ số liệu đối chiếu khớp mã nguồn và đầu ra chạy thật. & ĐẠT \\
+\hline
+\multicolumn{3}{|>{\raggedleft\arraybackslash}p{11.2cm}|}{\textbf{Kết quả Cổng kiểm định Sản phẩm ($G_{\text{Product}}$) \& Cổng Tri thức ($G_{\text{Epistemic}}$):}} & \textbf{PASS} \\
+\hline
+\end{tabularx}
+\caption{Kết quả kiểm toán $5$ khóa chặn chống đối phó và $2$ cổng kiểm định chất lượng}
+\label{tab:audit_5locks}
+\end{table}
+
+Cuối cùng, Bảng~\ref{tab:checklist_20} đối chiếu toàn bộ $20$ tiêu chí đánh giá của đồ án (\texttt{1.1--5.3}), chỉ rõ thành viên phụ trách, tệp/lớp minh chứng, chỉ số định lượng và số trang tham chiếu chính xác trong báo cáo.
+
+{\footnotesize
+\begin{longtable}{|c|p{3.9cm}|p{7.7cm}|c|}
+\caption{Bảng đối chiếu đầy đủ $20$ tiêu chí Checklist đánh giá đồ án MI4090} \label{tab:checklist_20} \\
+\hline
+\textbf{Mã} & \textbf{Nhóm \& Tiêu chí} & \textbf{Minh chứng ([TV1]/[TV2], Tệp/Lớp, Chỉ số \& Trang)} & \textbf{Mức} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Mã} & \textbf{Nhóm \& Tiêu chí} & \textbf{Minh chứng ([TV1]/[TV2], Tệp/Lớp, Chỉ số \& Trang)} & \textbf{Mức} \\
+\hline
+\endhead
+\hline
+\endfoot
+1.1 & \textbf{Trục I:} Quy mô BFD, UC, Form \& RBAC & [TV1+TV2] $5$ nhánh BFD ($3$ cấp), $14$ UC (\texttt{UC01--14}), $23$ trang React ($\le 40\%$ danh mục), $3$ vai trò RBAC; xem Mục~\ref{sec:bfd}, \ref{sec:usecase} (Tr.~\pageref{sec:bfd}--\pageref{sec:usecase}). & A \\
+\hline
+1.2 & \textbf{Trục I:} Master-Detail, Lọc \& $\ge 5$ Báo cáo & [TV1+TV2] $\ge 5$ màn Master-Detail (\texttt{Import}, \texttt{Disposal}, \texttt{POS}, \texttt{Return}, \texttt{Drug}), $5$ báo cáo \texttt{BC01--05} xuất Excel/PDF sạch font; xem Mục~\ref{sec:thietke_ui}, \ref{sec:kiemchung_bc} (Tr.~\pageref{sec:thietke_ui}, \pageref{sec:kiemchung_bc}). & A \\
+\hline
+1.3 & \textbf{Trục I:} Seed Data $\ge 120$ bản ghi liên thông & [TV1+TV2] \texttt{02\_SeedData\_120Plus.sql} \& \texttt{14\_SeedBoundaryTestData.sql} phủ $3$ kỳ, $3$ vai trò, đủ biên trạng thái; xem Mục~\ref{sec:seed_cleanroom} (Tr.~\pageref{sec:seed_cleanroom}). & A \\
+\hline
+1.4 & \textbf{Trục I:} Đóng gói Clean-Room \& Git nhóm & [TV1+TV2] \texttt{README.md} cài đặt $\le 3$p, $83$ non-merge commits rải $3$ tuần ($41$ TV1 / $42$ TV2 -- $49.4\%/50.6\%$); xem Bảng~\ref{tab:phancong}, Mục~\ref{sec:seed_cleanroom} (Tr.~\pageref{tab:phancong}, \pageref{sec:seed_cleanroom}). & A \\
+\hline
+2.1 & \textbf{Trục I:} UI/UX 1 Shell \& Validation 2 lớp & [TV1+TV2] \texttt{MainShellLayout.tsx} đồng nhất $23$ trang (\texttt{\#,\#\#0}, \texttt{dd/MM/yyyy}), Form + \texttt{DomainExceptionMiddleware}; xem Mục~\ref{sec:thietke_ui} (Tr.~\pageref{sec:thietke_ui}). & A \\
+\hline
+2.2 & \textbf{Trục I:} Ổn định, Bảo mật \& ACID xuyên PH & [TV1+TV2] Cây \texttt{PharmacyDomainException} ($0$ \texttt{catch \{\}}), PBKDF2-SHA256, $100\%$ \texttt{SqlParameter}, \texttt{SqlUnitOfWork} Rollback; xem Mục~\ref{sec:acid_baomat} (Tr.~\pageref{sec:acid_baomat}). & A \\
+\hline
+2.3 & \textbf{Trục I:} Hiệu năng JOIN \& Config thống nhất & [TV1+TV2] $68$ indexes tối ưu JOIN không N+1, $1$ cấu hình \texttt{appsettings.json}, \texttt{ResetDatabase.ps1} 1-click; xem Mục~\ref{sec:csdl_3nf}, \ref{sec:acid_baomat} (Tr.~\pageref{sec:csdl_3nf}, \pageref{sec:acid_baomat}). & A \\
+\hline
+2.4 & \textbf{Trục I:} Clean Code \& Đồng nhất 2 thành viên & [TV1+TV2] Chuẩn cây Solution $8$ \texttt{.csproj}, Naming Convention thống nhất, $0$ dead code, PR review chéo; xem Mục~\ref{sec:solution_naming} (Tr.~\pageref{sec:solution_naming}). & A \\
+\hline
+3.1 & \textbf{Trục II:} Khảo sát 4W1H, Biểu mẫu, BFD \& UC & [TV1+TV2] Khảo sát 4W+1H, biểu mẫu \texttt{BM01--04}, BFD $\ge 6$ nhánh cấp 2 \& $14$ UC ánh xạ $100\%$ Form/Service; xem Mục~\ref{sec:4w1h}, \ref{sec:bieumau_quytrinh}, \ref{sec:bfd} (Tr.~\pageref{sec:4w1h}--\pageref{sec:bfd}). & A \\
+\hline
+3.2 & \textbf{Trục II:} ERD thống nhất ($\ge 3$ n--n) \& Domain chung & [TV1+TV2] \texttt{erd\_3nf.png} ($7$ bảng liên kết n--n lưu giá lịch sử), $31$ lớp Domain dùng chung không trùng lặp; xem Mục~\ref{sec:erd} (Tr.~\pageref{sec:erd}). & A \\
+\hline
+3.3 & \textbf{Trục II:} Quy tắc nghiệp vụ ($\ge 8$) \& RBAC ($\ge 3$) & [TV1+TV2] $15$ quy tắc \texttt{BR01--15} trong Domain/Service + \texttt{RoleGuard} chặn $3$ vai trò tại BLL; xem Mục~\ref{sec:br_rbac} (Tr.~\pageref{sec:br_rbac}). & A \\
+\hline
+4.1 & \textbf{Trục II:} UML Tổng ($\ge 20$), 6 Quan hệ \& CSDL 3NF & [TV1+TV2] \texttt{Domain\_Core.pdf} \& \texttt{Domain\_Sale.pdf} ($31$ Domain, đủ $6$ quan hệ UML), $35$ bảng DDL ($118$ FKs); xem Mục~\ref{sec:uml_6quanhe}, \ref{sec:csdl_3nf} (Tr.~\pageref{sec:uml_6quanhe}, \pageref{sec:csdl_3nf}). & A \\
+\hline
+4.2 & \textbf{Trục II:} Sơ đồ hành vi động \& Debug xuyên PH & [TV1+TV2] \texttt{sequence\_pos\_acid.png}, \texttt{state\_diagrams.png}, Call Stack \texttt{TV2->TV1} \& State Guard; xem Mục~\ref{sec:hanhvidong} (Tr.~\pageref{sec:hanhvidong}). & A \\
+\hline
+4.3 & \textbf{Trục II:} Kiến trúc 3 tầng, Chia module \& Đánh đổi & [TV1+TV2] \texttt{Infrastructure.pdf}, $0$ Circular Dependency, $0$ SQL/UI trong lõi, phản biện đánh đổi; xem Mục~\ref{sec:kientruc3tang} (Tr.~\pageref{sec:kientruc3tang}). & A \\
+\hline
+4.4 & \textbf{Trục II:} Bất biến Domain chung \& Cross-Module LSP & [TV1+TV2] \texttt{private set}, \texttt{IReadOnlyList}, \texttt{DocumentAuditEngine} đa hình $6$ chứng từ TV1/TV2 ($0$ cast); xem Mục~\ref{sec:oop_solid_lsp} (Tr.~\pageref{sec:oop_solid_lsp}). & A \\
+\hline
+4.5 & \textbf{Trục II:} SOLID cấu trúc \& Hợp đồng TV1$\leftrightarrow$TV2 & [TV1+TV2] \texttt{IInventoryService} vs \texttt{IInventoryQueryService} (ISP), DI tại \texttt{PharmacyComposition.cs}; xem Mục~\ref{sec:oop_solid_lsp} (Tr.~\pageref{sec:oop_solid_lsp}). & A \\
+\hline
+4.6 & \textbf{Trục II:} $\ge 3$ Mẫu GoF (cầu nối) \& Live OCP & [TV1+TV2] $5$ mẫu GoF (\texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory}, \texttt{Builder}) + $2$ điểm Live OCP + đánh đổi; xem Mục~\ref{sec:gof_liveocp} (Tr.~\pageref{sec:gof_liveocp}). & A \\
+\hline
+5.1 & \textbf{Trục II:} Ma trận Test \& $\ge 18$ Unit Tests (Mock chéo) & [TV1+TV2] Ma trận kiểm thử + $161/161$ UnitTests PASS (Headless, \texttt{Moq} độc lập TV1/TV2); xem Mục~\ref{sec:chienluoc_test}, \ref{sec:matran_test} (Tr.~\pageref{sec:chienluoc_test}--\pageref{sec:matran_test}). & A \\
+\hline
+5.2 & \textbf{Trục II:} Integration Test ($\ge 8$), Rollback \& RBAC & [TV1+TV2] $15$ IntegrationTests + $16$ WebApiTests (SQL thật, ACID Rollback, RBAC $403$, khớp \texttt{BC01--05}); xem Mục~\ref{sec:matran_test} (Tr.~\pageref{sec:matran_test}). & A \\
+\hline
+5.3 & \textbf{Trục II:} Live Fault-Injection, Debug \& Hỏi chéo & [TV1+TV2] Tiêm \& diệt $3/3$ đột biến (\texttt{FefoAllocator}, \texttt{ProcurementService}, \texttt{StockDisposalService}); xem Mục~\ref{sec:mutation_debug} (Tr.~\pageref{sec:mutation_debug}). & A \\
+\hline
+\end{longtable}
+}
+
+\end{document}

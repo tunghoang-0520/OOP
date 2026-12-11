@@ -6,21 +6,28 @@
 \pagenumbering{gobble}
 \subfile{chapter/title}
 
-\subfile{chapter/section0_loimodau}
-\newpage
-
-\tableofcontents
-\newpage
-
 \clearpage
 \hypersetup{pageanchor=true}
+\pagenumbering{roman}
+\subfile{chapter/section0_loimodau}
+
+\clearpage
+\tableofcontents
+
+\clearpage
+\listoffigures
+
+\clearpage
+\listoftables
+
+\clearpage
 \pagenumbering{arabic}
 
-\subfile{chapter/section1_abstract}
-\subfile{chapter/tung}
-\subfile{chapter/phuc}
-\subfile{chapter/do}
-\subfile{chapter/nhan}
+\subfile{chapter/chap1_khaosat}
+\subfile{chapter/chap2_phantich}
+\subfile{chapter/chap3_thietke}
+\subfile{chapter/chap4_caidat}
+\subfile{chapter/chap5_kiemthu}
 \subfile{chapter/ketluan}
 
 \nocite{*}

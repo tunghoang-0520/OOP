@@ -31,7 +31,7 @@
 | **Frontend SPA** | **React 19 + TypeScript + Tailwind CSS v4 + Vite 6**, **23 màn hình** `*Page.tsx` (tổ chức theo feature module `types` + custom hook `use*` + sub-components), 100% Offline `@fontsource` + `lucide-react`, Recharts, `pdfjs-dist`, `@zxing`/`jsqr`, chuẩn ngày `dd/MM/yyyy` |
 | **Cơ sở dữ liệu** | **SQL Server 3NF**: **31 bảng nền tảng** trong [`01_CreateSchema_3NF.sql`](Database/01_CreateSchema_3NF.sql) + **4 bảng mở rộng** qua migration (`SystemSetting`, `DrugUnitConversion`, `SystemAuditLog`, `WorkShiftCashFlow` — tổng **35 bảng**), kèm [`02_SeedData_120Plus.sql`](Database/02_SeedData_120Plus.sql) và migration `03–16` |
 | **Kiểm thử tự động** | **xUnit (192 test cases)**: `161` Unit Tests ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) + `15` Integration Tests ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) + `16` WebApi Integration Tests ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) |
-| **Tài liệu ôn tập & thiết kế** | [`OOP_STUDY_GUIDE.md`](docs/OOP_STUDY_GUIDE.md), [`REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md), [`docs/Diagrams/`](docs/Diagrams), [`docs/require/`](docs/require), [`docs/slide/main.pdf`](docs/slide/main.pdf) |
+| **Tài liệu ôn tập, báo cáo & thiết kế** | [`Báo cáo đồ án (PDF)`](docs/baocao/main.pdf), [`OOP_STUDY_GUIDE.md`](docs/OOP_STUDY_GUIDE.md), [`REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md), [`docs/Diagrams/`](docs/Diagrams), [`docs/require/`](docs/require), [`docs/slide/main.pdf`](docs/slide/main.pdf) |
 
 ---
 
@@ -57,7 +57,7 @@ flowchart TB
     CORE["Core Contracts & Domain Base<br/>Pharmacy.Shared (Entities, Interfaces, DomainEvents, Exceptions, RoleGuard)"]
     INV["Business Logic — TV1<br/>Pharmacy.Inventory (FEFO, Kho, PO, Nhập/Hủy/Trả NCC)"]
     SAL["Business Logic — TV2<br/>Pharmacy.Sales (POS Facade, Strategy, OCR/QR, Ca, Đổi trả)"]
-    INFRA["Infrastructure / DAL<br/>Pharmacy.Infrastructure (22 ADO.NET Repositories, SqlUnitOfWork, FileServices, AI, Backup)"]
+    INFRA["Infrastructure / DAL<br/>Pharmacy.Infrastructure (20 ADO.NET Repositories, SqlUnitOfWork, FileServices, AI, Backup)"]
     DB[("SQL Server 3NF<br/>35 Bảng")]
 
     UI --> INV
@@ -73,7 +73,7 @@ flowchart TB
 - **Quy tắc phụ thuộc**:
   - `Pharmacy.Inventory` và `Pharmacy.Sales` **không tham chiếu chéo trực tiếp** lẫn nhau; mọi giao tiếp xuyên phân hệ đi qua `interface` và `DomainEvent` trong [`Pharmacy.Shared`](src/Pharmacy.Shared) (`IInventoryService`, `IInventoryQueryService`, `IPharmacyEventBus`, `IUnitOfWork`).
   - Toàn bộ dependency được lắp ráp tại một Composition Root duy nhất: [`PharmacyComposition.cs`](src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs).
-  - Tầng DAL ([`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure)) dùng **100% ADO.NET thuần với `SqlParameter`** (22 Repositories: 10 Inventory + 10 Sales + 2 System) và quản lý ACID transaction qua `SqlUnitOfWork`.
+  - Tầng DAL ([`Pharmacy.Infrastructure`](src/Pharmacy.Infrastructure)) dùng **100% ADO.NET thuần với `SqlParameter`** (20 Repositories: 8 Inventory + 10 Sales + 2 System) và quản lý ACID transaction qua `SqlUnitOfWork`.
 
 ---
 
@@ -219,12 +219,13 @@ PharmacyManagement/
 ├── docs/                               # Tài liệu thiết kế, ôn thi & báo cáo
 │   ├── OOP_STUDY_GUIDE.md              # Bảng tra cứu OOP, SOLID & Design Patterns ôn thi
 │   ├── REFACTOR_PLAN.md                # Kế hoạch & kết quả Deep Refactor Đợt 0–3
+│   ├── baocao/                         # Báo cáo đồ án cuối kỳ MI4090 (main.pdf & nguồn LaTeX)
 │   ├── Diagrams/                       # BFD.pdf, diagram.drawio & Class_Diagrams.md
 │   ├── require/                        # Checklist & hướng dẫn chấm điểm BTL
 │   └── slide/                          # Slide bảo vệ (main.pdf & nguồn LaTeX)
 ├── src/                                # Mã nguồn 3-Layer + Modular Monolith
 │   ├── Pharmacy.Shared/                # Lõi dùng chung: Entities, Contracts, DomainEvents, Exceptions, Security
-│   ├── Pharmacy.Infrastructure/        # 22 SQL Repositories (ADO.NET), Config, Backup, AI OCR, FileServices (Excel/PDF)
+│   ├── Pharmacy.Infrastructure/        # 20 SQL Repositories (ADO.NET), Config, Backup, AI OCR, FileServices (Excel/PDF)
 │   ├── Pharmacy.Inventory/             # Phân hệ Kho thuốc, FEFO, Nhập/Kiểm kê/Hủy, Công nợ NCC (TV1)
 │   ├── Pharmacy.Sales/                 # Phân hệ POS, Khuyến mãi, Đổi trả, Ca làm việc, Báo cáo tổng hợp (TV2)
 │   ├── Pharmacy.WebApi/                # ASP.NET Core Web API (20 Controllers theo Sales/Inventory/System, Contracts, Services, SSE)

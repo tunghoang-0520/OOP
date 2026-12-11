@@ -1,0 +1,255 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Khảo sát Hệ thống}\label{chap:khaosat}
+
+\section{Đặt vấn đề, hiện trạng và ý nghĩa đề tài}\label{sec:hientrang}
+
+Tại Việt Nam, hoạt động bán lẻ thuốc chịu sự điều chỉnh trực tiếp của Thông tư số 02/2018/TT-BYT quy định về \textit{Thực hành tốt cơ sở bán lẻ thuốc (GPP)}~\cite{tt02_2018_gpp}. Theo quy định này, nhà thuốc không chỉ thực hiện giao dịch thương mại thông thường mà còn phải đảm bảo an toàn dược lý, truy xuất nguồn gốc theo từng số lô -- hạn dùng và lưu trữ đầy đủ hồ sơ kiểm soát xuất nhập tồn. Qua khảo sát thực tế tại mô hình nhà thuốc bán lẻ độc lập, quy trình vận hành thủ công bằng sổ sách hoặc bảng tính rời rạc đang bộc lộ bốn điểm nghẽn nghiêm trọng:
+
+\begin{enumerate}
+	\item \textbf{Khó khăn trong theo dõi lô thuốc và hạn dùng (Batch \& Expiry Tracking):} Một mặt hàng thuốc thường có nhiều lô nhập tại các thời điểm khác nhau với hạn sử dụng (HSD) khác nhau. Khi bán hàng thủ công, dược sĩ khó thực hiện chính xác nguyên tắc \textit{FEFO (First Expired, First Out -- Hết hạn trước xuất trước)}, dẫn đến tồn đọng hàng cận date, quá hạn gây thất thoát tài chính hoặc nguy cơ bán nhầm thuốc hết hạn cho người bệnh.
+	\item \textbf{Thiếu kiểm soát đơn thuốc kê đơn (Rx) và dị ứng lâm sàng:} Thuốc kê đơn đòi hỏi thông tin bác sĩ kê đơn, cơ sở khám chữa bệnh và mã đơn thuốc hợp lệ. Nếu không có cơ chế kiểm tra tự động giữa thành phần thuốc với tiền sử dị ứng của khách hàng, nhân viên quầy thuốc rất dễ bỏ sót cảnh báo chống chỉ định khi phục vụ giờ cao điểm.
+	\item \textbf{Sai lệch giá vốn lịch sử theo từng lô nhập:} Giá nhập từ nhà cung cấp (NCC) và giá niêm yết bán lẻ biến động theo từng đợt nhập hàng. Việc lưu trữ đơn giá duy nhất ở bảng danh mục làm sai lệch hoàn toàn biên lợi nhuận gộp khi tính toán trên hóa đơn bán hoặc phiếu đổi trả phát sinh sau nhiều tháng.
+	\item \textbf{Thiếu phân quyền nhân sự (RBAC) và dấu vết kiểm toán (Audit Log):} Khi nhiều nhân viên (Chủ nhà thuốc, Dược sĩ, Thu ngân) sử dụng chung một tài khoản hoặc không khóa ca làm việc, hệ thống không thể quy trách nhiệm khi thất thoát tiền mặt tại két, sửa xóa chứng từ nhập kho hay xuất hủy thuốc.
+\end{enumerate}
+
+\textbf{Ý nghĩa đề tài:} Việc xây dựng hệ thống \textbf{PharmCare Pro} giải quyết đồng thời bốn bài toán trên thông qua kiến trúc hướng đối tượng chặt chẽ. Mọi quy tắc nghiệp vụ cốt lõi (\texttt{BR01--BR15}) được hiện thực hóa thành các ràng buộc bất biến trong tầng miền (\textit{Rich Domain Model}), đảm bảo tính toàn vẹn dữ liệu, tuân thủ chuẩn GPP và hỗ trợ ra quyết định nhập hàng -- xả kho cận date kịp thời.
+
+\section{Khảo sát các hệ thống nhà thuốc hiện có}\label{sec:sosanh5hethong}
+
+Để định vị giải pháp phù hợp, nhóm tiến hành khảo sát và đối chiếu năm phần mềm quản lý nhà thuốc phổ biến tại Việt Nam theo các tiêu chí nghiệp vụ GPP và khả năng kiểm soát nội bộ.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\textwidth}{|c|l|X|X|}
+\hline
+\textbf{Mã} & \textbf{Hệ thống khảo sát} & \textbf{Ưu điểm chính} & \textbf{Hạn chế / Khoảng trống nghiệp vụ} \\
+\hline
+\textbf{P1} & KiotViet Nhà Thuốc & Giao diện POS thân thiện, hỗ trợ quét mã vạch nhanh, liên thông Cổng Dược Quốc gia. & Cơ chế FEFO còn thụ động; thiếu cảnh báo dị ứng lâm sàng gắn hồ sơ khách hàng; khó tùy biến quy tắc nghiệp vụ nội bộ. \\
+\hline
+\textbf{P2} & Viettel PMS & Độ ổn định hạ tầng cao, đáp ứng tốt các biểu mẫu chuẩn GPP cơ bản và tra cứu dược thư. & Giao diện phức tạp cho thu ngân mới; thiếu module dự báo nhập hàng và gợi ý xả kho cận date tự động. \\
+\hline
+\textbf{P3} & VNPT Pharmacy & Hỗ trợ tốt liên thông đơn thuốc điện tử và quản lý chuỗi nhà thuốc lớn. & Chi phí triển khai theo thuê bao định kỳ cao; thiếu cơ chế lưu tách bạch giá vốn lịch sử theo từng lô khi đổi trả. \\
+\hline
+\textbf{P4} & Web Nhà Thuốc & Chuyên sâu nghiệp vụ dược, hỗ trợ tính quy đổi nhiều đơn vị tính (Hộp/Vỉ/Viên). & Thiếu kiểm soát ca làm việc kết hợp đối soát dòng tiền két; phân quyền kiểm toán thao tác chưa chi tiết. \\
+\hline
+\textbf{P5} & Sapo POS & Mạnh về bán hàng đa kênh, tích hợp thanh toán và quản lý khuyến mãi linh hoạt. & Thiết kế thiên về bán lẻ tổng quát, chưa chuyên biệt cho quản lý lô -- hạn dùng FEFO và kiểm duyệt đơn thuốc Rx chuẩn GPP. \\
+\hline
+\end{tabularx}
+\caption{Bảng so sánh 5 hệ thống quản lý nhà thuốc hiện có}
+\label{tab:sosanh5hethong}
+\end{table}
+
+Từ bảng đối chiếu~\ref{tab:sosanh5hethong}, có thể thấy nhu cầu thực tế là một hệ thống vừa gọn nhẹ cho nhà thuốc bán lẻ độc lập, vừa kiểm soát chặt chẽ chuỗi nghiệp vụ \textit{Lô thuốc -- FEFO -- Đơn Rx/Dị ứng -- Giá vốn lịch sử -- Ca làm việc \& Kiểm toán}.
+
+\section{Đề xuất hệ thống mới, phạm vi và khảo sát 4W + 1H}\label{sec:4w1h}
+
+\subsection{Phạm vi hệ thống đề xuất}
+Hệ thống \textbf{PharmCare Pro} được thiết kế cho mô hình \textbf{01 nhà thuốc bán lẻ chuẩn GPP độc lập}, vận hành trên mạng nội bộ (LAN) hoặc máy trạm cục bộ (\texttt{localhost:5000}). Phạm vi bài toán bao gồm toàn bộ chu trình kho thuốc (Danh mục, Quy đổi đơn vị, NCC \& Công nợ, Nhập kho sinh lô, FEFO, Kiểm kê, Xuất hủy) và chu trình bán hàng (POS, Đơn thuốc Rx/OCR/QR, Khách hàng \& Dị ứng, Khuyến mãi, Ca làm việc \& Dòng tiền, Đổi trả, Dự báo/Xả kho cận date, Báo cáo \texttt{BC01--BC05}). Hệ thống \textbf{không} bao gồm phát hành Hóa đơn điện tử kết nối Tổng cục Thuế và đồng bộ đa chi nhánh.
+
+\subsection{Mô hình khảo sát 4W + 1H}
+Hình~\ref{fig:4w1h} và Bảng~\ref{tab:4w1h} tổng hợp kết quả khảo sát năm khía cạnh cốt lõi (\textit{What, Who, Where, When, How}) theo khung phương pháp luận xây dựng hệ thống thông tin quản lý~\cite{thang_htttql}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.4cm,
+    centerbox/.style={rectangle, rounded corners=6pt, draw=hustblue, fill=hustblue!12, line width=1.2pt, text width=3.4cm, align=center, font=\bfseries\small, minimum height=1.2cm},
+    satbox/.style={rectangle, rounded corners=4pt, draw=pharmteal, fill=softbg, line width=0.9pt, text width=4.3cm, align=left, font=\footnotesize, inner sep=6pt},
+    conn/.style={-{Stealth[length=2.5mm]}, thick, hustblue}
+]
+    \node[centerbox] (core) {PharmCare Pro\\(Hệ thống Quản lý\\Nhà thuốc GPP)};
+
+    \node[satbox, above left=0.8cm and 1.2cm of core] (what) {\textbf{WHAT (Làm gì?)}\\Quản lý kho lô/FEFO, nhập xuất hủy, bán hàng POS, đơn Rx, công nợ NCC, ca làm việc, báo cáo \texttt{BC01--BC05}.};
+    \node[satbox, above right=0.8cm and 1.2cm of core] (who) {\textbf{WHO (Ai dùng?)}\\3 vai trò RBAC: Chủ nhà thuốc (\texttt{Admin}), Dược sĩ (\texttt{Pharmacist}), Thu ngân (\texttt{Cashier}).};
+    \node[satbox, below left=0.8cm and 1.2cm of core] (where) {\textbf{WHERE (Ở đâu?)}\\01 nhà thuốc bán lẻ độc lập; vận hành trên LAN nội bộ tại quầy POS và kho thuốc (\texttt{localhost:5000}).};
+    \node[satbox, below right=0.8cm and 1.2cm of core] (when) {\textbf{WHEN (Khi nào?)}\\Thời gian thực khi nhập kho, bán hàng, mở/đóng ca; định kỳ ngày/tháng với kiểm kê và báo cáo.};
+    \node[satbox, below=1.8cm of core, text width=6.2cm] (how) {\textbf{HOW (Như thế nào?)}\\Kiến trúc 3-Layer Modular Monolith (\texttt{.NET 8} + \texttt{React 19} + \texttt{SQL Server 3NF}), 15 quy tắc \texttt{BR01--BR15}, 5 GoF Patterns.};
+
+    \draw[conn] (core) -- (what);
+    \draw[conn] (core) -- (who);
+    \draw[conn] (core) -- (where);
+    \draw[conn] (core) -- (when);
+    \draw[conn] (core) -- (how);
+\end{tikzpicture}
+\caption{Sơ đồ tổng hợp khảo sát 4W + 1H cho hệ thống PharmCare Pro}
+\label{fig:4w1h}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\textwidth}{|l|l|X|}
+\hline
+\textbf{Trục} & \textbf{Câu hỏi khảo sát} & \textbf{Nội dung xác định cho PharmCare Pro} \\
+\hline
+\textbf{What} & Hệ thống quản lý những gì? & Quản lý danh mục thuốc \& quy đổi đơn vị, lô nhập \& hạn dùng FEFO, công nợ NCC, bán hàng POS, đơn thuốc Rx, hồ sơ dị ứng khách hàng, ca làm việc \& dòng tiền, đổi trả, kiểm kê, xuất hủy và 5 báo cáo \texttt{BC01--BC05}. \\
+\hline
+\textbf{Who} & Ai là người sử dụng? & Ba nhóm người dùng phân quyền RBAC: \textbf{Chủ nhà thuốc} (toàn quyền quản trị, duyệt xuất hủy, cấu hình, báo cáo), \textbf{Dược sĩ} (nhập kho, kiểm kê, duyệt đơn Rx, tư vấn dị ứng, bán hàng), \textbf{Thu ngân} (mở/đóng ca, bán hàng POS, thu tiền, đổi trả trong hạn mức). \\
+\hline
+\textbf{Where} & Triển khai ở đâu? & Tại 01 cơ sở nhà thuốc bán lẻ chuẩn GPP trên hạ tầng mạng nội bộ LAN hoặc máy chủ cục bộ (\texttt{localhost:5000}), phục vụ đồng thời quầy thu ngân và khu vực kho. \\
+\hline
+\textbf{When} & Vận hành vào lúc nào? & Tức thời (real-time) tại thời điểm phát sinh giao dịch nhập, bán, đổi trả, mở/đóng ca; định kỳ theo tuần/tháng đối với kiểm kê kho, đối soát công nợ NCC và xuất báo cáo quản trị. \\
+\hline
+\textbf{How} & Thực hiện bằng cách nào? & Sử dụng Web App \texttt{React 19} kết nối REST API \texttt{.NET 8} và CSDL \texttt{SQL Server 3NF}; áp dụng Rich Domain Model, kiểm soát giao dịch nguyên tử (ACID) và lưu vết kiểm toán tự động. \\
+\hline
+\end{tabularx}
+\caption{Bảng chi tiết khảo sát 4W + 1H}
+\label{tab:4w1h}
+\end{table}
+
+\section{Thu thập đầu ra khảo sát: Biểu mẫu, Báo cáo, Dữ liệu và Quy trình}\label{sec:bieumau_quytrinh}
+
+Theo hướng dẫn thực hành phân tích hệ thống~\cite{thang_htttql}, kết quả khảo sát được chuẩn hóa thành bốn đầu ra cụ thể: Bộ biểu mẫu gốc (\texttt{BM01--BM04}), Danh mục báo cáo (\texttt{BC01--BC05}), Phân nhóm dữ liệu và Các quy trình nghiệp vụ cốt lõi.
+
+\subsection{Biểu mẫu gốc nghiệp vụ (\texttt{BM01--BM04})}
+Hệ thống thu thập bốn chứng từ gốc đại diện cho toàn bộ vòng đời thuốc từ khi nhập vào kho đến khi bán ra hoặc tiêu hủy. Hình~\ref{fig:bm01_bm02} và Hình~\ref{fig:bm03_bm04} minh họa bốn biểu mẫu đã được chuẩn hóa trong hệ thống.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{bm01_phieu_nhap_kho.png}
+    \caption*{\footnotesize (a) \texttt{BM01}: Phiếu nhập kho \& sinh lô}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{bm02_hoa_don_pos.png}
+    \caption*{\footnotesize (b) \texttt{BM02}: Hóa đơn bán lẻ POS}
+\end{minipage}
+\caption{Biểu mẫu \texttt{BM01} (Phiếu nhập kho) và \texttt{BM02} (Hóa đơn bán hàng POS)}
+\label{fig:bm01_bm02}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{bm03_don_thuoc_rx.png}
+    \caption*{\footnotesize (a) \texttt{BM03}: Đơn thuốc kê đơn (Rx)}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{bm04_kiem_ke_tieu_huy.png}
+    \caption*{\footnotesize (b) \texttt{BM04}: Biên bản kiểm kê / Xuất hủy}
+\end{minipage}
+\caption{Biểu mẫu \texttt{BM03} (Đơn thuốc Rx) và \texttt{BM04} (Kiểm kê \& Xuất hủy)}
+\label{fig:bm03_bm04}
+\end{figure}
+
+Bảng~\ref{tab:phantich_bm} phân tích các trường thông tin trọng yếu trên từng biểu mẫu, đặc biệt làm rõ lý do nghiệp vụ bắt buộc phải tách biệt đơn giá lịch sử khỏi đơn giá hiện hành trên danh mục.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\textwidth}{|c|l|X|X|}
+\hline
+\textbf{Mã} & \textbf{Tên biểu mẫu} & \textbf{Trường dữ liệu trọng yếu} & \textbf{Ý nghĩa thiết kế \& tách giá lịch sử} \\
+\hline
+\textbf{BM01} & Phiếu nhập kho & Mã phiếu, NCC, Số lô (\texttt{BatchNumber}), Ngày SX, Hạn dùng (\texttt{ExpiryDate}), Số lượng nhập, Đơn giá nhập (\texttt{UnitImportPrice}). & Lưu cứng \texttt{UnitImportPrice} trên từng lô (\textit{Batch}) để cố định giá vốn nhập của lô đó, không bị ảnh hưởng khi bảng giá NCC thay đổi về sau. \\
+\hline
+\textbf{BM02} & Hóa đơn POS & Số hóa đơn, Ca làm việc, Khách hàng, Chiết khấu/KM, Đơn giá bán lịch sử (\texttt{HistoricalUnitPrice}), Chi tiết phân bổ lô FEFO. & Lưu \texttt{HistoricalUnitPrice} tại thời điểm xuất hóa đơn giúp tính chính xác doanh thu, lợi nhuận gộp và số tiền hoàn lại khi khách đổi trả dù giá niêm yết đã thay đổi. \\
+\hline
+\textbf{BM03} & Đơn thuốc Rx & Mã đơn thuốc, Bác sĩ kê đơn, Cơ sở y tế, Chẩn đoán, Danh sách thuốc kê, Kết quả quét OCR/QR, Xác nhận dược sĩ. & Gắn chặt với kiểm tra dị ứng khách hàng (\texttt{Allergy}) và điều kiện bắt buộc trước khi thanh toán thuốc thuộc nhóm kê đơn. \\
+\hline
+\textbf{BM04} & Phiếu kiểm kê / Xuất hủy & Mã biên bản, Loại phiếu (Kiểm kê / Xuất hủy), Số lô, Tồn hệ thống, Tồn thực tế, Chênh lệch, Lý do hủy, Người duyệt. & Mọi điều chỉnh tăng/giảm tồn kho đều đi qua chứng từ duyệt hai cấp, tự động ghi nhận vào nhật ký kiểm toán (\texttt{DocumentAuditEngine}). \\
+\hline
+\end{tabularx}
+\caption{Phân tích trường dữ liệu trọng yếu và nguyên tắc giá lịch sử trên \texttt{BM01--BM04}}
+\label{tab:phantich_bm}
+\end{table}
+
+\subsection{Danh mục 5 báo cáo nghiệp vụ (\texttt{BC01--BC05}) và chức năng dự báo}
+Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa (hỗ trợ xem trực tuyến và xuất tệp Excel/PDF qua \texttt{ClosedXML} và \texttt{QuestPDF}~\cite{closedxml_questpdf}) cùng chức năng phân tích dự báo nhập hàng và xả kho cận date.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\textwidth}{|c|l|X|l|}
+\hline
+\textbf{Mã} & \textbf{Tên báo cáo / Chức năng} & \textbf{Chỉ tiêu thống kê chính} & \textbf{Phân hệ phụ trách} \\
+\hline
+\textbf{BC01} & Báo cáo Tồn kho \& Cảnh báo lô & Tổng tồn theo thuốc và lô, ngưỡng tồn tối thiểu, danh sách lô cận date (30/60/90 ngày) và lô hết hạn. & \texttt{Pharmacy.Inventory} \\
+\hline
+\textbf{BC02} & Báo cáo Nhập -- Xuất -- Tồn theo lô & Tồn đầu kỳ, tổng nhập trong kỳ, tổng xuất bán/xuất hủy, tồn cuối kỳ và giá trị tồn kho theo \texttt{UnitImportPrice}. & \texttt{Pharmacy.Inventory} \\
+\hline
+\textbf{BC03} & Báo cáo Doanh thu \& Lợi nhuận gộp & Doanh thu thuần, giảm giá khuyến mãi, giá vốn hàng bán theo lô FEFO, lợi nhuận gộp theo ngày/ca/nhân viên. & \texttt{Pharmacy.Sales} \\
+\hline
+\textbf{BC04} & Báo cáo Công nợ Nhà cung cấp & Dư nợ đầu kỳ, phát sinh nợ từ \texttt{BM01}, tổng thanh toán trong kỳ, dư nợ cuối kỳ theo từng NCC. & \texttt{Pharmacy.Inventory} \\
+\hline
+\textbf{BC05} & Báo cáo Tổng hợp Đổi trả \& Xuất hủy & Thống kê số lượng và giá trị hàng trả lại theo hóa đơn, giá trị thuốc tiêu hủy theo lý do (hết hạn, hư hỏng). & \texttt{Pharmacy.Sales} \\
+\hline
+\textbf{--} & Dự báo nhập hàng \& Xả kho cận date & Tính tốc độ tiêu thụ bình quân theo ngày để gợi ý lượng đặt hàng lại (Reorder) và đề xuất giảm giá xả kho lô cận date. & \texttt{Pharmacy.Sales} \\
+\hline
+\end{tabularx}
+\caption{Danh mục 5 báo cáo nghiệp vụ (\texttt{BC01--BC05}) và chức năng dự báo}
+\label{tab:baocao}
+\end{table}
+
+\subsection{Phân nhóm dữ liệu nghiệp vụ cốt lõi}
+Từ các biểu mẫu và báo cáo trên, dữ liệu của hệ thống được phân thành 6 nhóm logic làm cơ sở cho thiết kế CSDL 3NF ở Chương 3:
+\begin{enumerate}
+	\item \textbf{Nhóm Danh mục thuốc \& Quy đổi đơn vị:} Thuốc, hoạt chất, nhóm thuốc, phân loại kê đơn (Rx/OTC), đơn vị cơ sở và hệ số quy đổi (\textit{Hộp $\rightarrow$ Vỉ $\rightarrow$ Viên}).
+	\item \textbf{Nhóm Kho thuốc \& Lô hàng:} Lô thuốc (\textit{Batch}), số lượng khả dụng, ngày sản xuất, hạn sử dụng, đơn giá nhập lịch sử, ngưỡng cảnh báo.
+	\item \textbf{Nhóm Nhà cung cấp \& Công nợ:} Thông tin NCC, phiếu nhập kho, chi tiết phiếu nhập, phiếu thanh toán công nợ NCC.
+	\item \textbf{Nhóm Bán hàng POS, Đơn Rx \& Khuyến mãi:} Khách hàng, tiền sử dị ứng, đơn thuốc Rx, bảng giá, chương trình khuyến mãi, hóa đơn bán, chi tiết phân bổ lô và đổi trả.
+	\item \textbf{Nhóm Ca làm việc \& Dòng tiền:} Phiên làm việc (\textit{Shift}), tiền đầu ca, thu chi trong ca, đối soát tiền mặt cuối ca.
+	\item \textbf{Nhóm Bảo mật \& Kiểm toán:} Tài khoản người dùng (mật khẩu băm \texttt{PBKDF2}), vai trò RBAC, nhật ký thao tác và lịch sử duyệt chứng từ.
+\end{enumerate}
+
+\subsection{Các quy trình nghiệp vụ cốt lõi}
+Hình~\ref{fig:4quytrinh} mô tả bốn quy trình nghiệp vụ khép kín trong nhà thuốc \textbf{PharmCare Pro}, làm nền tảng cho việc xác định ca sử dụng và quy tắc nghiệp vụ ở Chương 2.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    proc/.style={rectangle, rounded corners=3pt, draw=hustblue, fill=softbg, font=\scriptsize, text width=2.45cm, align=center, minimum height=0.82cm},
+    titlebox/.style={rectangle, fill=hustblue, text=white, font=\bfseries\scriptsize, rounded corners=2pt, minimum width=2.45cm, minimum height=0.55cm, align=center},
+    arr/.style={-{Stealth[length=2mm]}, thick, pharmteal}
+]
+    % Row 1: Nhap kho & Cong no
+    \node[titlebox] (t1) {QT1: Nhập kho\\\& Công nợ};
+    \node[proc, right=of t1] (p11) {Lập phiếu nhập \texttt{BM01}, chọn NCC};
+    \node[proc, right=of p11] (p12) {Sinh lô mới, lưu \texttt{UnitImportPrice}};
+    \node[proc, right=of p12] (p13) {Cộng tồn kho \& ghi tăng công nợ NCC};
+    \draw[arr] (p11) -- (p12);
+    \draw[arr] (p12) -- (p13);
+
+    % Row 2: Kiem ke & Xuat huy
+    \node[titlebox, below=0.9cm of t1] (t2) {QT2: Kiểm kê\\\& Xuất hủy};
+    \node[proc, right=of t2] (p21) {Cảnh báo lô hết hạn / kiểm đếm thực tế};
+    \node[proc, right=of p21] (p22) {Lập phiếu \texttt{BM04} ghi nhận chênh lệch};
+    \node[proc, right=of p22] (p23) {Duyệt phiếu, trừ lô \& ghi Audit Log};
+    \draw[arr] (p21) -- (p22);
+    \draw[arr] (p22) -- (p23);
+
+    % Row 3: Ban hang POS & Don Rx
+    \node[titlebox, below=0.9cm of t2] (t3) {QT3: Bán hàng\\POS \& Đơn Rx};
+    \node[proc, right=of t3] (p31) {Mở ca, quét thuốc, kiểm tra đơn Rx/dị ứng};
+    \node[proc, right=of p31] (p32) {Phân bổ lô FEFO, tính giá \& khuyến mãi};
+    \node[proc, right=of p32] (p33) {Thu tiền, in \texttt{BM02} \& lưu giá lịch sử};
+    \draw[arr] (p31) -- (p32);
+    \draw[arr] (p32) -- (p33);
+
+    % Row 4: Doi tra & Bao cao ky
+    \node[titlebox, below=0.9cm of t3] (t4) {QT4: Đổi trả\\\& Báo cáo kỳ};
+    \node[proc, right=of t4] (p41) {Tra cứu \texttt{BM02}, đối chiếu hạn đổi trả};
+    \node[proc, right=of p41] (p42) {Hoàn tiền theo \texttt{HistoricalUnitPrice}};
+    \node[proc, right=of p42] (p43) {Đóng ca, xuất báo cáo \texttt{BC01--BC05}};
+    \draw[arr] (p41) -- (p42);
+    \draw[arr] (p42) -- (p43);
+\end{tikzpicture}
+\caption{Sơ đồ 4 quy trình nghiệp vụ cốt lõi tại nhà thuốc PharmCare Pro}
+\label{fig:4quytrinh}
+\end{figure}
+
+\end{document}

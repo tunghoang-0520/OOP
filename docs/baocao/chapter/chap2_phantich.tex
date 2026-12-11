@@ -1,0 +1,368 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\chapter{Phân tích Hệ thống}\label{chap:phantich}
+
+Dựa trên kết quả khảo sát hiện trạng và yêu cầu nghiệp vụ của nhà thuốc bán lẻ chuẩn GPP~\cite{tt02_2018_gpp}, chương này trình bày quá trình phân tích hệ thống \textbf{PharmCare Pro} theo hướng tiếp cận kết hợp giữa phương pháp phân tích hệ thống thông tin quản lý truyền thống (BFD, DFD, ERD)~\cite{thang_htttql} và phân tích hướng đối tượng (Use Case, Quy tắc nghiệp vụ, Ma trận phân quyền RBAC). Toàn bộ phạm vi chức năng và dữ liệu được phân tách rạch ròi theo mô hình Modular Monolith gồm hai phân hệ nghiệp vụ chính: \textbf{TV1} (\texttt{Pharmacy.Inventory} -- Lâm Quý Đô, MSSV \texttt{202418868}) và \textbf{TV2} (\texttt{Pharmacy.Sales} -- Hoàng Vũ Tùng, MSSV \texttt{202419012}).
+
+% ==============================================================================
+\section{Sơ đồ Phân cấp Chức năng (BFD)}\label{sec:bfd}
+% ==============================================================================
+
+Sơ đồ Phân cấp Chức năng (Business Function Diagram -- BFD) mô tả cấu trúc phân rã từ trên xuống (top-down) các chức năng nghiệp vụ của hệ thống nhà thuốc. Hệ thống được tổ chức thành \textbf{5 nhánh chức năng cấp 1} và phân rã chi tiết qua \textbf{3 mức} (đáp ứng trên 6 nhánh con cấp 2 trải đều trên cả hai phân hệ TV1 và TV2):
+
+\begin{itemize}
+  \item \textbf{F1.1 -- Quản trị hệ thống:} Bao gồm quản lý tài khoản người dùng, xác thực PBKDF2-SHA256 và khôi phục mật khẩu qua OTP, cấu hình ma trận phân quyền RBAC động, cấu hình tham số hệ thống, nhật ký kiểm toán (\textit{Audit Log}) và sao lưu/phục hồi dữ liệu.
+  \item \textbf{F1.2 -- Quản lý danh mục:} Quản lý danh mục nhóm thuốc, danh mục thuốc kèm quy đổi đa đơn vị tính (\textit{Hộp/Vỉ/Viên}), nhà cung cấp (NCC), khách hàng (kèm tiền sử dị ứng và hạng thành viên), bảng giá và chương trình khuyến mãi.
+  \item \textbf{F1.3 -- Nghiệp vụ Kho \& Cung ứng [TV1]:} Gồm các nhánh cấp 2: (i) Đặt hàng và Nhập kho theo lô (sinh số lô, NSX, HSD, giá vốn lịch sử); (ii) Quản lý lô tồn kho và truy vết FEFO; (iii) Kiểm kê chênh lệch và Xuất hủy lô hết hạn/hư hỏng (có bước phê duyệt); (iv) Trả hàng NCC và Thanh toán công nợ NCC.
+  \item \textbf{F1.4 -- Nghiệp vụ Bán hàng POS \& Khách hàng [TV2]:} Gồm các nhánh cấp 2: (i) Bán hàng tại quầy POS (hỗ trợ đơn OTC/Rx, kiểm tra dị ứng, tính chiết khấu theo Strategy, thanh toán tiền mặt/VietQR); (ii) Quản lý đơn thuốc mẫu và quét đơn thuốc OCR/QR; (iii) Quản lý hóa đơn và Đổi trả hàng trong 7 ngày; (iv) Quản lý ca làm việc và dòng tiền thu/chi trong ca.
+  \item \textbf{F1.5 -- Báo cáo thống kê \& Dự báo:} Tổng hợp 5 nhóm báo cáo trọng tâm (\texttt{BC01--BC05}), bảng điều khiển thời gian thực (SSE) và phân tích dự báo nhập hàng theo \textit{DaysOfSupply} kết hợp đề xuất xả kho lô cận date.
+\end{itemize}
+
+Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể của hệ thống.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.65\textheight,keepaspectratio]{BFD.pdf}
+  \caption{Sơ đồ Phân cấp Chức năng (BFD) hệ thống PharmCare Pro.}
+  \label{fig:bfd}
+\end{figure}
+
+Để đảm bảo tính nhất quán xuyên suốt từ giai đoạn phân tích đến cài đặt, Bảng~\ref{tab:bfd_traceability} cung cấp ma trận truy vết đầy đủ từ các chức năng lá trên BFD tới phân hệ phụ trách, \textit{API Controller} ở tầng Backend (.NET 8), màn hình giao diện React 19 và biểu mẫu khảo sát/báo cáo tương ứng.
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.22}
+\begin{longtable}{p{3.4cm} c p{3.3cm} p{3.6cm} p{2.1cm}}
+  \caption{Ma trận truy vết từ chức năng lá BFD đến Controller, màn hình React và Biểu mẫu.}
+  \label{tab:bfd_traceability} \\
+  \toprule
+  \textbf{Chức năng lá (BFD)} & \textbf{Phân hệ} & \textbf{API Controller} & \textbf{Màn hình React} & \textbf{Biểu mẫu / BC} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Chức năng lá (BFD)} & \textbf{Phân hệ} & \textbf{API Controller} & \textbf{Màn hình React} & \textbf{Biểu mẫu / BC} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  Đăng nhập, đổi MK, OTP & System & \texttt{AuthController} & \texttt{LoginPage} & -- \\
+  Quản lý tài khoản & System & \texttt{UsersController} & \texttt{UserManagementPage} & -- \\
+  Ma trận phân quyền RBAC & System & \texttt{RbacMatrixController} & \texttt{PermissionManagementPage} & -- \\
+  Cấu hình hệ thống & System & \texttt{SystemSettingsController} & \texttt{SystemSettingsPage} & -- \\
+  Sao lưu \& Phục hồi DB & System & \texttt{SystemSettingsController} & \texttt{BackupRestorePage} & -- \\
+  Cấu hình VietQR & TV2 & \texttt{VietQrController} & \texttt{VietQrSettingsPage} & -- \\
+  \midrule
+  Danh mục thuốc \& Quy đổi & TV1 & \texttt{CatalogController} & \texttt{DrugCatalogPage} & -- \\
+  Danh mục Nhà cung cấp & TV1 & \texttt{CatalogController} & \texttt{SupplierCatalogPage} & -- \\
+  Danh mục Khách hàng & TV2 & \texttt{CustomersController} & \texttt{CustomerCatalogPage} & -- \\
+  Bảng giá bán & TV2 & \texttt{PriceBooksController} & \texttt{PriceBookPage} & -- \\
+  Chương trình khuyến mãi & TV2 & \texttt{PromotionsController} & \texttt{PromotionCatalogPage} & -- \\
+  \midrule
+  Nhập kho \& Sinh lô & TV1 & \texttt{ImportsController} & \texttt{ImportReceiptPage} & \texttt{BM01} \\
+  Quản lý lô tồn \& Cận date & TV1 & \texttt{BatchesController} & \texttt{DrugBatchManagementPage} & \texttt{BC01} \\
+  Kiểm kê \& Xuất hủy lô & TV1 & \texttt{DisposalsController} & \texttt{StockDisposalPage} & \texttt{BM04} \\
+  Thanh toán công nợ NCC & TV1 & \texttt{DebtPaymentsController} & \texttt{SupplierDebtPaymentPage} & \texttt{BC02} \\
+  \midrule
+  Bán hàng POS \& Đơn Rx & TV2 & \texttt{SalesController} & \texttt{PosCheckoutPage} & \texttt{BM02, BM03} \\
+  Mẫu đơn \& Quét OCR/QR & TV2 & \texttt{PrescriptionTemplatesController} & \texttt{PosCheckoutPage} & \texttt{BM03} \\
+  Quản lý \& Hủy hóa đơn & TV2 & \texttt{SalesController} & \texttt{InvoiceManagementPage} & \texttt{BM02} \\
+  Đổi trả hàng 7 ngày & TV2 & \texttt{ReturnsController} & \texttt{ReturnExchangePage} & \texttt{BM02} \\
+  Ca làm việc \& Dòng tiền & TV2 & \texttt{ShiftsController} & \texttt{ShiftManagementPage} & -- \\
+  \midrule
+  Dashboard \& Sự kiện SSE & System & \texttt{DashboardController}, \texttt{EventsController} & \texttt{DashboardPage} & -- \\
+  Báo cáo Kho \& Lô & TV1 & \texttt{ReportsController} & \texttt{InventoryReportsPage} & \texttt{BC01, BC02} \\
+  Báo cáo Doanh thu \& Lãi & TV2 & \texttt{ReportsController} & \texttt{RevenueProfitReportPage} & \texttt{BC03--BC05} \\
+  Dự báo \& Xả kho cận date & TV2 & \texttt{SalesController} & \texttt{ForecastAndClearancePage} & \texttt{BC05} \\
+\end{longtable}
+\end{center}
+
+% ==============================================================================
+\section{Đặc tả Use Case cốt lõi và Luồng liên phân hệ}\label{sec:usecase}
+% ==============================================================================
+
+\subsection{Tổng hợp danh sách Use Case (UC01--UC14)}
+
+Hệ thống được mô hình hóa thành \textbf{14 Use Case} cốt lõi, bao phủ toàn bộ quy trình từ quản trị hệ thống, nhập kho cung ứng đến bán hàng tại quầy và báo cáo phân tích. Bảng~\ref{tab:uc_summary} tổng hợp danh sách các Use Case cùng tác nhân, phân hệ và mức độ phức tạp.
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.22}
+\begin{longtable}{c p{5.4cm} p{3.2cm} c c}
+  \caption{Bảng tổng hợp 14 Use Case của hệ thống PharmCare Pro.}
+  \label{tab:uc_summary} \\
+  \toprule
+  \textbf{Mã UC} & \textbf{Tên Use Case} & \textbf{Tác nhân chính} & \textbf{Phân hệ} & \textbf{Độ phức tạp} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Mã UC} & \textbf{Tên Use Case} & \textbf{Tác nhân chính} & \textbf{Phân hệ} & \textbf{Độ phức tạp} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \texttt{UC01} & Đăng nhập, đổi mật khẩu \& khôi phục OTP & Admin, Thủ kho, Dược sĩ & System & Cơ bản \\
+  \texttt{UC02} & Quản lý người dùng, RBAC \& cấu hình & Admin & System & Trung bình \\
+  \texttt{UC03} & Quản lý danh mục thuốc \& quy đổi đơn vị & Admin, Thủ kho & \texttt{[TV1]} & Trung bình \\
+  \texttt{UC04} & Quản lý nhà cung cấp \& đặt hàng nhập & Admin, Thủ kho & \texttt{[TV1]} & Trung bình \\
+  \texttt{UC05} & Nhập kho theo lô, sinh lô \& công nợ NCC & Admin, Thủ kho & \texttt{[TV1]} & \textbf{Phức tạp} \\
+  \texttt{UC06} & Theo dõi lô tồn \& thanh toán công nợ NCC & Admin, Thủ kho & \texttt{[TV1]} & Trung bình \\
+  \texttt{UC07} & Kiểm kê \& duyệt xuất hủy lô hết hạn & Thủ kho, Admin & \texttt{[TV1]} & \textbf{Phức tạp} \\
+  \texttt{UC08} & Quản lý khách hàng, bảng giá \& khuyến mãi & Admin, Dược sĩ & \texttt{[TV2]} & Trung bình \\
+  \texttt{UC09} & Thanh toán POS đơn Rx, dị ứng \& FEFO ACID & Dược sĩ, Admin & \texttt{Liên PH} & \textbf{Rất phức tạp} \\
+  \texttt{UC10} & Quản lý \& hủy hóa đơn trong 24h hoàn tồn & Admin & \texttt{Liên PH} & Phức tạp \\
+  \texttt{UC11} & Đổi trả hàng 7 ngày \& hoàn tồn đúng lô & Dược sĩ, Admin & \texttt{Liên PH} & \textbf{Phức tạp} \\
+  \texttt{UC12} & Quản lý ca làm việc, dòng tiền \& VietQR & Dược sĩ, Admin & \texttt{[TV2]} & Trung bình \\
+  \texttt{UC13} & Quét đơn thuốc OCR/QR \& mẫu đơn thuốc & Dược sĩ, Admin & \texttt{[TV2]} & Trung bình \\
+  \texttt{UC14} & Báo cáo \texttt{BC01--BC05}, dự báo \& sao lưu & Admin, Thủ kho, Dược sĩ & \texttt{Liên PH} & Phức tạp \\
+\end{longtable}
+\end{center}
+
+\subsection{Đặc tả chi tiết 4 Use Case phức tạp và liên phân hệ}
+
+Dưới đây là đặc tả chi tiết cho 4 Use Case trọng tâm đại diện cho luồng nghiệp vụ kho (\texttt{UC05}, \texttt{UC07}) và luồng tương tác liên phân hệ \texttt{TV2 $\rightarrow$ TV1} (\texttt{UC09}, \texttt{UC11}).
+
+\subsubsection*{UC05: Nhập kho theo lô, sinh lô tồn và ghi nhận công nợ NCC [TV1]}
+\begin{itemize}
+  \item \textbf{Tác nhân:} Thủ kho (\texttt{WarehouseManager}), Quản trị viên (\texttt{Admin}).
+  \item \textbf{Tiền điều kiện:} Người dùng đã đăng nhập với quyền hợp lệ; Nhà cung cấp và Danh mục thuốc đã tồn tại trong hệ thống.
+  \item \textbf{Luồng sự kiện chính:}
+    \begin{enumerate}
+      \item Thủ kho chọn chức năng Nhập kho, chọn Nhà cung cấp (hoặc liên kết từ Đơn đặt hàng \texttt{PurchaseOrder} nếu có) và nhập thông tin hóa đơn đầu vào.
+      \item Với mỗi dòng thuốc nhập, Thủ kho nhập: số lượng, đơn giá nhập (\texttt{UnitImportPrice}), số lô (\texttt{BatchNumber}), ngày sản xuất (\texttt{ManufactureDate}) và hạn sử dụng (\texttt{ExpiryDate}).
+      \item Hệ thống kiểm tra bất biến miền: số lượng $> 0$, đơn giá $\ge 0$, \texttt{ExpiryDate > ManufactureDate} và \texttt{ExpiryDate} còn hiệu lực.
+      \item Trong một giao dịch ACID (\texttt{SqlUnitOfWork}), \texttt{ProcurementService} lưu chứng từ \texttt{ImportReceipt} cùng các \texttt{ImportReceiptItem}, tự động sinh bản ghi \texttt{DrugBatch} mới với giá vốn lịch sử và cộng tồn khả dụng (\texttt{QuantityOnHand}).
+      \item Hệ thống cập nhật tăng công nợ hiện tại (\texttt{CurrentDebt}) của Nhà cung cấp tương ứng với phần chưa thanh toán.
+    \end{enumerate}
+  \item \textbf{Luồng ngoại lệ:} Nếu ngày hết hạn không hợp lệ hoặc trùng mã lô đang xung đột quy tắc, hệ thống ném \texttt{ValidationDomainException}, hoàn tác giao dịch (rollback) và hiển thị thông báo lỗi.
+  \item \textbf{Hậu điều kiện:} Phiếu nhập ở trạng thái hoàn tất; lô thuốc mới sẵn sàng cho bộ phân bổ FEFO; công nợ NCC được ghi nhận chính xác.
+\end{itemize}
+
+\subsubsection*{UC07: Kiểm kê chênh lệch và Duyệt xuất hủy lô hết hạn [TV1]}
+\begin{itemize}
+  \item \textbf{Tác nhân:} Thủ kho (người lập), Quản trị viên (người duyệt).
+  \item \textbf{Tiền điều kiện:} Có lô thuốc hết hạn, hư hỏng hoặc có nhu cầu kiểm kê thực tế tại kho.
+  \item \textbf{Luồng sự kiện chính:}
+    \begin{enumerate}
+      \item Thủ kho kiểm kê thực tế theo từng lô; nếu có sai lệch số lượng, lập \texttt{StockAdjustmentReceipt} ghi nhận \texttt{QuantityDelta} kèm lý do.
+      \item Đối với các lô hết hạn hoặc hỏng cần tiêu hủy, Thủ kho lập phiếu \texttt{DisposalReceipt} ở trạng thái Nháp (\texttt{Draft}) chứa danh sách \texttt{DisposalReceiptItem} gắn \texttt{DrugBatchId}.
+      \item Quản trị viên (\texttt{Admin}) xem xét phiếu xuất hủy và thực hiện thao tác Duyệt (\texttt{Approve}).
+      \item Hệ thống kiểm tra \texttt{RoleGuard} (chỉ \texttt{Admin}) và quy tắc tách bạch nhiệm vụ (\texttt{ApprovedByUserId != CreatedByUserId}).
+      \item Trong giao dịch ACID, \texttt{StockDisposalService} chuyển trạng thái phiếu sang \texttt{Approved}, trừ tồn kho tại \texttt{DrugBatch} theo giá vốn lịch sử và ghi nhận \texttt{SystemAuditLog}.
+    \end{enumerate}
+  \item \textbf{Luồng ngoại lệ:} Nếu người lập phiếu cố tình tự duyệt (\texttt{Admin} tự duyệt phiếu của chính mình) hoặc tồn kho của lô không đủ để hủy, hệ thống chặn và ném \texttt{BusinessRuleException}.
+  \item \textbf{Hậu điều kiện:} Tồn kho thực tế của lô giảm đúng số lượng hủy; giá trị tổn thất được hạch toán vào báo cáo kho.
+\end{itemize}
+
+\subsubsection*{UC09: Thanh toán POS kê đơn Rx, kiểm tra dị ứng và trừ kho FEFO ACID [Liên PH]}
+\begin{itemize}
+  \item \textbf{Tác nhân:} Dược sĩ bán hàng (\texttt{Pharmacist}), Quản trị viên (\texttt{Admin}).
+  \item \textbf{Tiền điều kiện:} Ca làm việc (\texttt{WorkShift}) đang mở; tồn tại thuốc còn hạn sử dụng trong kho TV1.
+  \item \textbf{Luồng sự kiện chính:}
+    \begin{enumerate}
+      \item Dược sĩ chọn khách hàng (nếu có) và thêm thuốc vào giỏ hàng POS (hoặc nạp nhanh từ Mẫu đơn / Quét đơn OCR/QR).
+      \item Nếu giỏ hàng có thuốc kê đơn (\texttt{IsPrescriptionRequired = true}), hệ thống yêu cầu thông tin đơn thuốc (tên bác sĩ, mã đơn, ngày kê) và kiểm tra hiệu lực đơn không quá 5 ngày (\texttt{BR07}).
+      \item \texttt{ClinicalSafetyAdvisor} đối chiếu hoạt chất của thuốc với tiền sử dị ứng của khách hàng để phát cảnh báo lâm sàng hoặc chặn dị ứng chéo (\texttt{BR11}).
+      \item \texttt{DiscountStrategyResolver} áp dụng chiến lược giảm giá phù hợp (hạng thẻ, số lượng lớn, khuyến mãi \texttt{BR14}, hoặc kết hợp).
+      \item Dược sĩ xác nhận thanh toán (Tiền mặt hoặc VietQR). \texttt{PharmacyCheckoutFacade} mở \texttt{SqlUnitOfWork}: gọi \texttt{IInventoryService} (TV1) chạy \texttt{FefoAllocator} chọn và trừ tồn kho từ các lô có HSD gần nhất; lưu \texttt{Invoice} và các \texttt{InvoiceItem} gắn chặt \texttt{DrugBatchId} và giá vốn lịch sử; cộng điểm tích lũy khách hàng (\texttt{BR10}).
+      \item Sau khi \texttt{Commit} thành công, \texttt{IPharmacyEventBus} phát \texttt{InvoiceCompletedEvent} để cập nhật Dashboard và cảnh báo tồn kho thấp.
+    \end{enumerate}
+  \item \textbf{Luồng ngoại lệ:} Nếu tồn khả dụng không đủ khi trừ kho đồng thời, \texttt{InsufficientStockException} được ném ra và toàn bộ giao dịch POS bị rollback, đảm bảo không xảy ra tồn âm.
+  \item \textbf{Hậu điều kiện:} Hóa đơn hoàn tất; tồn kho từng lô giảm chính xác theo FEFO; điểm thành viên và doanh thu ca được cập nhật.
+\end{itemize}
+
+\subsubsection*{UC11: Đổi trả hàng trong 7 ngày và hoàn tồn đúng lô [Liên PH]}
+\begin{itemize}
+  \item \textbf{Tác nhân:} Dược sĩ bán hàng (\texttt{Pharmacist}), Quản trị viên (\texttt{Admin}).
+  \item \textbf{Tiền điều kiện:} Hóa đơn gốc đã hoàn tất và chưa bị hủy.
+  \item \textbf{Luồng sự kiện chính:}
+    \begin{enumerate}
+      \item Dược sĩ tra cứu hóa đơn gốc và chọn các mặt hàng khách hàng yêu cầu trả lại cùng số lượng trả.
+      \item \texttt{ReturnExchangeService} kiểm tra thời hạn đổi trả: ngày hiện tại không vượt quá 7 ngày kể từ ngày lập hóa đơn gốc (\texttt{BR15}), và tổng số lượng trả không vượt quá số lượng đã mua.
+      \item Trong giao dịch ACID, hệ thống tạo \texttt{ReturnReceipt} và \texttt{ReturnReceiptItem} tham chiếu trực tiếp tới \texttt{DrugBatchId} đã xuất trên \texttt{InvoiceItem} gốc.
+      \item \texttt{ReturnExchangeService} gọi \texttt{IInventoryService.RestoreBatchesAsync(...)} (TV1) để hoàn trả đúng số lượng về đúng lô đã xuất, đồng thời khấu trừ điểm tích lũy tương ứng của khách hàng và ghi nhận dòng tiền hoàn trả.
+    \end{enumerate}
+  \item \textbf{Luồng ngoại lệ:} Nếu quá 7 ngày hoặc số lượng trả vượt quá số lượng khả dụng còn lại của hóa đơn, hệ thống từ chối và thông báo lỗi nghiệp vụ. Nếu \texttt{Admin} hủy phiếu đổi trả trong vòng 24 giờ, hệ thống trừ ngược lại tồn kho của lô tương ứng.
+  \item \textbf{Hậu điều kiện:} Tồn kho của đúng lô gốc được khôi phục; doanh thu thuần và công nợ/tiền mặt hoàn trả được ghi nhận nhất quán.
+\end{itemize}
+
+\subsection{Phân tích nhiễu loạn ($\Delta$) khi thay đổi luồng ở ranh giới TV1 $\leftrightarrow$ TV2}
+
+Trong thực tế vận hành nhà thuốc, yêu cầu nghiệp vụ có thể phát sinh thêm một bước kiểm duyệt trung gian tại ranh giới giữa phân hệ Kho (\texttt{TV1}) và phân hệ Bán hàng (\texttt{TV2}) -- ví dụ: yêu cầu \textit{Dược sĩ trưởng phê duyệt trước khi xuất kho lô thuốc kiểm soát đặc biệt} hoặc \textit{Thủ kho xác nhận nhập lại kho đối với phiếu đổi trả giá trị cao}. Nhờ kiến trúc tách biệt qua hợp đồng giao tiếp (\texttt{IInventoryService} trong \texttt{Pharmacy.Shared}), phạm vi tác động của thay đổi ($\Delta$) được cô lập rõ ràng trên 3 tầng:
+\begin{itemize}
+  \item \textbf{Trên BFD:} Bổ sung thêm 1 nút lá duyệt chứng từ tại nhánh \texttt{F1.3} hoặc \texttt{F1.4} mà không làm thay đổi cấu trúc 5 nhánh cấp 1.
+  \item \textbf{Trên DTO / Domain:} Bổ sung trường trạng thái trung gian (ví dụ \texttt{PendingApproval}) cùng cặp thuộc tính \texttt{ApprovedByUserId} và \texttt{ApprovedAt} vào DTO/Entity liên quan.
+  \item \textbf{Trên Service / Contract:} \texttt{PharmacyCheckoutFacade} (TV2) không cần sửa thuật toán nội bộ; chỉ cần bổ sung bước kiểm tra điều kiện duyệt tại \texttt{CheckoutValidationHelper} hoặc điều chỉnh cài đặt phía \texttt{InventoryService} (TV1) thông qua \texttt{RoleGuard}, giữ nguyên tính ổn định của các ca sử dụng khác.
+\end{itemize}
+
+% ==============================================================================
+\section{Sơ đồ Luồng Dữ liệu (DFD)}\label{sec:dfd}
+% ==============================================================================
+
+Theo tài liệu hướng dẫn xây dựng hệ thống thông tin quản lý~\cite{thang_htttql}, Sơ đồ Luồng Dữ liệu (Data Flow Diagram -- DFD) sử dụng \textbf{4 thành phần chuẩn}:
+\begin{enumerate}
+  \item \textbf{Xử lý (Process):} Biểu diễn các chức năng biến đổi dữ liệu đầu vào thành đầu ra (ví dụ: Nhập kho, Bán hàng POS, Kiểm kê/Xuất hủy, Tổng hợp báo cáo).
+  \item \textbf{Dòng dữ liệu (Data Flow):} Biểu diễn hướng di chuyển của gói thông tin giữa các tác nhân, tiến trình và kho dữ liệu.
+  \item \textbf{Kho dữ liệu (Data Store):} Nơi lưu trữ dữ liệu bền vững phục vụ các tiến trình (ví dụ: Kho Thuốc \& Lô tồn, Kho Chứng từ Nhập/Hủy, Kho Hóa đơn \& Đổi trả, Kho Khách hàng \& Khuyến mãi).
+  \item \textbf{Tác nhân ngoài (External Entity):} Các đối tượng nằm ngoài ranh giới phần mềm nhưng tương tác trực tiếp với hệ thống (Khách hàng, Nhà cung cấp, Bác sĩ kê đơn, Thủ kho, Dược sĩ, Quản trị viên).
+\end{enumerate}
+
+Hình~\ref{fig:dfd0} trình bày Sơ đồ Luồng Dữ liệu mức 0 (DFD Level 0) mô tả bức tranh luồng dữ liệu tổng thể của hệ thống PharmCare Pro.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{dfd_level0.png}
+  \caption{Sơ đồ Luồng Dữ liệu mức 0 (DFD Level 0) của hệ thống PharmCare Pro.}
+  \label{fig:dfd0}
+\end{figure}
+
+\textbf{Phân tích luồng dữ liệu xuyên phân hệ TV1 $\leftrightarrow$ TV2:}
+\begin{itemize}
+  \item \textbf{Luồng cung ứng vào kho (TV1):} Dữ liệu từ \textit{Nhà cung cấp} (hóa đơn nhập, số lô, hạn dùng, giá vốn) đi qua tiến trình Nhập kho để cập nhật vào Kho Thuốc/Lô tồn và Kho Công nợ NCC.
+  \item \textbf{Luồng cung cấp thông tin tồn \& trừ kho FEFO (TV1 $\leftrightarrow$ TV2):} Khi \textit{Dược sĩ} thực hiện bán hàng POS (TV2), tiến trình Bán hàng đọc dữ liệu giá bán, tồn khả dụng và hạn sử dụng từ Kho Thuốc/Lô tồn (TV1) thông qua \texttt{IInventoryQueryService}; sau khi xác nhận thanh toán, luồng yêu cầu trừ kho FEFO (\texttt{BatchDeductRequest}) đi sang TV1 và nhận về kết quả phân bổ lô (\texttt{BatchAllocationResult}) kèm giá vốn lịch sử để lưu vào \texttt{InvoiceItem}.
+  \item \textbf{Luồng hoàn tồn đổi trả (TV2 $\rightarrow$ TV1):} Khi phát sinh đổi trả (\texttt{UC11}) hoặc hủy hóa đơn (\texttt{UC10}), TV2 gửi yêu cầu \texttt{BatchRestoreRequest} chứa đúng \texttt{DrugBatchId} về TV1 để khôi phục tồn kho chính xác.
+  \item \textbf{Luồng tổng hợp báo cáo (TV1 + TV2 $\rightarrow$ BC01--BC05):} Tiến trình Báo cáo kết hợp dữ liệu giá vốn lô từ TV1 với dữ liệu doanh thu thuần, giảm giá và đổi trả từ TV2 để tính toán chính xác lãi gộp theo từng mặt hàng và từng ca làm việc.
+\end{itemize}
+
+% ==============================================================================
+\section{Mô hình Thực thể Liên kết (ERD) và Miền dữ liệu chung}\label{sec:erd}
+% ==============================================================================
+
+\subsection{Phân loại thực thể và Mô hình ERD chuẩn 3NF}
+
+Cơ sở dữ liệu của hệ thống gồm \textbf{35 bảng} chuẩn hóa ở dạng chuẩn 3 (3NF)~\cite{sqlserver_docs} (31 bảng nền tảng và 4 bảng mở rộng qua migration). Về mặt mô hình hóa miền dữ liệu, các thực thể được phân thành hai nhóm rõ rệt:
+\begin{itemize}
+  \item \textbf{Nhóm thực thể cụ thể (Danh mục/Đối tượng nền):} \texttt{User}, \texttt{DrugCategory}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{DrugBatch}, \texttt{SupplierGroup}, \texttt{Supplier}, \texttt{CustomerGroup}, \texttt{Customer}. Đây là các thực thể lưu giữ trạng thái danh mục và đối tượng tác nghiệp lâu dài.
+  \item \textbf{Nhóm thực thể trừu tượng / giao dịch (Chứng từ/Sự kiện):} \texttt{PurchaseOrder}, \texttt{ImportReceipt}, \texttt{DisposalReceipt}, \texttt{StockAdjustmentReceipt}, \texttt{SupplierReturnReceipt}, \texttt{SupplierDebtPayment}, \texttt{Invoice}, \texttt{ReturnReceipt}, \texttt{WorkShift}, \texttt{WorkShiftCashFlow}, \texttt{Promotion}, \texttt{PriceBook}, \texttt{PrescriptionTemplate}, \texttt{CustomerDebtPayment}, cùng các bảng hệ thống \texttt{SystemSetting}, \texttt{SystemAuditLog}, \texttt{VietQrSetting}.
+\end{itemize}
+
+Hình~\ref{fig:erd} thể hiện sơ đồ Thực thể Liên kết (ERD 3NF) tổng thể của toàn hệ thống.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.65\textheight,keepaspectratio]{erd_3nf.png}
+  \caption{Sơ đồ Thực thể Liên kết (ERD) chuẩn 3NF của hệ thống PharmCare Pro.}
+  \label{fig:erd}
+\end{figure}
+
+\subsection{Phân tích liên kết và các thực thể kết nối ($n$--$n$)}
+
+Hệ thống sử dụng đầy đủ 3 dạng liên kết chuẩn:
+\begin{itemize}
+  \item \textbf{Liên kết $1$--$1$ / $1$--$0..1$:} Ví dụ một \texttt{PurchaseOrder} có thể được thực hiện bởi một hoặc nhiều \texttt{ImportReceipt}, hay cấu hình \texttt{VietQrSetting} gắn với người cập nhật cuối.
+  \item \textbf{Liên kết $1$--$n$:} Phổ biến giữa nhóm và phần tử (\texttt{DrugCategory} -- \texttt{Drug}, \texttt{SupplierGroup} -- \texttt{Supplier}, \texttt{CustomerGroup} -- \texttt{Customer}), giữa chứng từ nhập và lô sinh ra (\texttt{ImportReceipt} -- \texttt{DrugBatch}), giữa ca làm việc và hóa đơn (\texttt{WorkShift} -- \texttt{Invoice}), hoặc giữa hóa đơn gốc và phiếu đổi trả (\texttt{Invoice} -- \texttt{ReturnReceipt}).
+  \item \textbf{Liên kết $n$--$n$ được tách thành thực thể kết nối (Associative Entity) có thuộc tính lịch sử:} Để đạt chuẩn 3NF và bảo toàn dữ liệu kế toán khi giá bán/giá vốn thay đổi theo thời gian, mọi quan hệ $n$--$n$ giữa chứng từ và thuốc/lô đều được tách thành bảng chi tiết lưu kèm thuộc tính lịch sử:
+    \begin{enumerate}
+      \item \texttt{ImportReceiptItem} (\texttt{ImportReceipt} $\leftrightarrow$ \texttt{Drug}): lưu \texttt{BatchNumber}, \texttt{Quantity}, \texttt{UnitImportPrice} (giá vốn lịch sử).
+      \item \texttt{InvoiceItem} (\texttt{Invoice} $\leftrightarrow$ \texttt{Drug} / \texttt{DrugBatch}): lưu \texttt{Quantity}, \texttt{HistoricalUnitPrice} và \texttt{DrugBatchId} đã trừ theo FEFO.
+      \item \texttt{DisposalReceiptItem} (\texttt{DisposalReceipt} $\leftrightarrow$ \texttt{DrugBatch}): lưu \texttt{DisposedQuantity} để truy vết giá trị tiêu hủy theo lô.
+      \item \texttt{StockAdjustmentItem} (\texttt{StockAdjustmentReceipt} $\leftrightarrow$ \texttt{Drug} / \texttt{DrugBatch}): lưu \texttt{QuantityDelta} kiểm kê.
+      \item \texttt{ReturnReceiptItem} (\texttt{ReturnReceipt} $\leftrightarrow$ \texttt{Drug} / \texttt{DrugBatch}): lưu \texttt{ReturnedQuantity} và lô được hoàn tồn.
+      \item \texttt{PriceBookItem} (\texttt{PriceBook} $\leftrightarrow$ \texttt{Drug}): lưu \texttt{CustomPrice} áp dụng cho từng nhóm khách hàng.
+      \item \texttt{PrescriptionTemplateItem} (\texttt{PrescriptionTemplate} $\leftrightarrow$ \texttt{Drug}): lưu \texttt{Quantity} chuẩn theo phác đồ mẫu.
+    \end{enumerate}
+\end{itemize}
+
+\textbf{Các khóa ngoại (Foreign Keys) kết nối liên phân hệ TV2 $\rightarrow$ TV1:}
+Phân hệ \texttt{TV2} không sở hữu bảng thuốc và lô mà tham chiếu sang miền dữ liệu gốc của \texttt{TV1} thông qua các khóa ngoại:
+\texttt{InvoiceItem.DrugId} $\rightarrow$ \texttt{Drug(DrugId)},
+\texttt{InvoiceItem.DrugBatchId} $\rightarrow$ \texttt{DrugBatch(DrugBatchId)},
+\texttt{ReturnReceiptItem.DrugId} $\rightarrow$ \texttt{Drug(DrugId)},
+\texttt{ReturnReceiptItem.DrugBatchId} $\rightarrow$ \texttt{DrugBatch(DrugBatchId)},
+\texttt{PriceBookItem.DrugId} $\rightarrow$ \texttt{Drug(DrugId)},
+\texttt{PrescriptionTemplateItem.DrugId} $\rightarrow$ \texttt{Drug(DrugId)},
+\texttt{Promotion.TargetDrugId} $\rightarrow$ \texttt{Drug(DrugId)} và
+\texttt{Promotion.TargetCategoryId} $\rightarrow$ \texttt{DrugCategory(DrugCategoryId)}.
+
+\subsection{Phân tích nhiễu loạn ($\Delta$) khi đổi quan hệ $1$--$n$ thành $n$--$n$ tại ranh giới TV1 $\leftrightarrow$ TV2}
+
+Giả sử phát sinh yêu cầu chuyển đổi một liên kết $1$--$n$ hiện tại thành $n$--$n$ ở ranh giới giữa bán hàng (TV2) và kho (TV1) -- điển hình như: \textit{một dòng hàng trên hóa đơn POS có thể tách thanh toán đa phương thức} hoặc \textit{một dòng \texttt{ReturnReceiptItem} cần hoàn về nhiều lô khác nhau thay vì 1 lô cố định}. Khi đó, tác động ($\Delta$) được kiểm soát như sau:
+\begin{itemize}
+  \item \textbf{Tầng CSDL (ERD):} Tách thêm một bảng trung gian mới (ví dụ \texttt{InvoicePaymentSplit} hoặc \texttt{ReturnBatchAllocation}) mang cặp khóa ngoại tới hai bảng đầu cuối, giữ nguyên cấu trúc bảng \texttt{Invoice} và \texttt{DrugBatch} hiện có.
+  \item \textbf{Tầng Contract (\texttt{Pharmacy.Shared}):} \texttt{BatchDeductRequest} / \texttt{BatchRestoreRequest} đã được thiết kế dưới dạng danh sách phân bổ lô (\texttt{BatchAllocationResult}), nên giao diện hợp đồng giữa TV2 và TV1 gần như không bị phá vỡ.
+  \item \textbf{Tầng DAL/BLL:} Chỉ cần cập nhật Repository của bảng chi tiết tương ứng và vòng lặp trong \texttt{PharmacyCheckoutFacade} hoặc \texttt{ReturnExchangeService}, không ảnh hưởng đến các bảng danh mục và logic FEFO cốt lõi của TV1.
+\end{itemize}
+
+% ==============================================================================
+\section{Quy tắc Nghiệp vụ (BR01--BR15) và Phân quyền RBAC}\label{sec:br_rbac}
+% ==============================================================================
+
+\subsection{Hệ thống 15 Quy tắc Nghiệp vụ (BR01--BR15)}
+
+Khác với mô hình dữ liệu thụ động (\textit{Anemic Domain Model}), toàn bộ 15 quy tắc nghiệp vụ cốt lõi (\texttt{BR01--BR15}) của PharmCare Pro được cài đặt trực tiếp bên trong các lớp Domain Entity và Business Service của hai phân hệ TV1 và TV2. Bảng~\ref{tab:business_rules} tổng hợp chi tiết các quy tắc cùng lớp thực thi tương ứng.
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.22}
+\begin{longtable}{c c p{6.8cm} p{3.8cm}}
+  \caption{Bảng tổng hợp 15 Quy tắc Nghiệp vụ (BR01--BR15) và lớp Domain/Service thực thi.}
+  \label{tab:business_rules} \\
+  \toprule
+  \textbf{Mã BR} & \textbf{Phân hệ} & \textbf{Mô tả quy tắc \& Tiền/Hậu điều kiện} & \textbf{Lớp Domain / Service thực thi} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Mã BR} & \textbf{Phân hệ} & \textbf{Mô tả quy tắc \& Tiền/Hậu điều kiện} & \textbf{Lớp Domain / Service thực thi} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \texttt{BR01} & \texttt{[TV1]} & Nhập kho bắt buộc theo lô; kiểm tra \texttt{ExpiryDate > ManufactureDate} và lô còn hạn dùng khi nhập. & \texttt{ImportReceipt}, \texttt{DrugBatch}, \texttt{ProcurementService} \\
+  \texttt{BR02} & \texttt{[TV1]} & Lưu giá vốn lịch sử theo từng lô (\texttt{UnitImportPrice}) và cập nhật tồn khả dụng của lô mới. & \texttt{DrugBatch}, \texttt{ImportReceiptItem}, \texttt{ProcurementService} \\
+  \texttt{BR03} & \texttt{[TV1]} & Xuất kho tự động theo nguyên tắc \textbf{FEFO}: ưu tiên lô có hạn sử dụng gần nhất còn tồn và chưa hết hạn. & \texttt{FefoAllocator}, \texttt{InventoryService}, \texttt{DrugBatch.Deduct} \\
+  \texttt{BR04} & \texttt{[TV1]} & Kiểm kê chênh lệch theo lô; phiếu xuất hủy bắt buộc do \texttt{Admin} duyệt và chặn người lập tự duyệt. & \texttt{StockAdjustmentReceipt}, \texttt{DisposalReceipt.Approve}, \texttt{StockDisposalService} \\
+  \texttt{BR05} & \texttt{[TV1]} & Kiểm soát chuyển trạng thái chứng từ và hoàn/trừ ngược tồn kho lô khi hủy phiếu nhập hoặc trả NCC. & \texttt{BaseDocument}, \texttt{ProcurementService}, \texttt{InventoryService} \\
+  \texttt{BR06} & \texttt{[TV1]} & Giám sát ngưỡng tồn tối thiểu (\texttt{MinStockLevel}) và ngưỡng cận hạn dùng để phát cảnh báo kho. & \texttt{LowStockAlertObserver}, \texttt{NearExpiryAlertObserver} \\
+  \texttt{BR07} & \texttt{[TV2]} & Thuốc kê đơn (Rx) bắt buộc có thông tin đơn thuốc và đơn chỉ có hiệu lực tối đa \textbf{5 ngày} kể từ ngày kê. & \texttt{ClinicalSafetyAdvisor}, \texttt{CheckoutValidationHelper} \\
+  \texttt{BR08} & \texttt{Liên PH} & Thanh toán POS thực hiện trọn vẹn trong 1 giao dịch ACID: kiểm tra, giảm giá, trừ kho FEFO và ghi hóa đơn. & \texttt{PharmacyCheckoutFacade}, \texttt{Invoice.Complete}, \texttt{SqlUnitOfWork} \\
+  \texttt{BR09} & \texttt{Liên PH} & Chỉ \texttt{Admin} được hủy hóa đơn trong vòng \textbf{24 giờ}; hệ thống tự động hoàn tồn kho đúng lô đã xuất. & \texttt{Invoice.Cancel}, \texttt{PharmacyCheckoutFacade}, \texttt{RoleGuard} \\
+  \texttt{BR10} & \texttt{[TV2]} & Hệ thống 4 hạng thẻ thành viên (\textit{Standard, Silver, Gold, Platinum}) tích điểm theo doanh số và tự động nâng hạng. & \texttt{Customer.EarnPoints}, \texttt{MemberTierDiscountStrategy} \\
+  \texttt{BR11} & \texttt{[TV2]} & Kiểm tra tiền sử dị ứng hoạt chất của khách hàng và phát cảnh báo tương tác/dị ứng chéo tại quầy POS. & \texttt{ClinicalSafetyAdvisor}, \texttt{PharmacyCheckoutFacade} \\
+  \texttt{BR12} & \texttt{[TV2]} & Dự báo nhập hàng thông minh theo \texttt{DaysOfSupply} và đề xuất chiến lược xả kho cho các lô cận date. & \texttt{SmartReorderForecastService}, \texttt{NearExpiryClearanceStrategy} \\
+  \texttt{BR13} & \texttt{[TV1]} & Cập nhật tăng công nợ NCC khi nhập kho và giảm trừ công nợ khi lập/hủy phiếu chi thanh toán NCC. & \texttt{Supplier}, \texttt{SupplierDebtPayment}, \texttt{SupplierDebtPaymentService} \\
+  \texttt{BR14} & \texttt{[TV2]} & Khuyến mãi chỉ áp dụng trong khoảng thời gian hiệu lực, đạt giá trị đơn tối thiểu, còn lượt dùng và theo mức trần. & \texttt{Promotion}, \texttt{CatalogPromotionDiscountStrategy}, \texttt{PromotionService} \\
+  \texttt{BR15} & \texttt{Liên PH} & Đổi trả hàng trong vòng \textbf{7 ngày} (hủy phiếu đổi trả trong \textbf{24 giờ}); hoàn tồn đúng \texttt{DrugBatchId} và khấu trừ doanh thu. & \texttt{ReturnReceipt}, \texttt{ReturnExchangeService}, \texttt{InventoryService} \\
+\end{longtable}
+\end{center}
+
+\subsection{Ma trận Phân quyền RBAC và Bảo vệ tại BLL (\texttt{RoleGuard})}
+
+Hệ thống định nghĩa 3 vai trò RBAC chuẩn: \texttt{Admin} (Quản trị viên), \texttt{WarehouseManager} (Thủ kho) và \texttt{Pharmacist} (Dược sĩ bán hàng). Điểm mấu chốt về bảo mật là quyền hạn không chỉ dừng ở việc ẩn/hiện nút trên giao diện React mà được \textbf{cưỡng chế nghiêm ngặt tại tầng BLL} thông qua lớp \texttt{RoleGuard} (thuộc \texttt{Pharmacy.Shared.Security}) kết hợp với ngữ cảnh người dùng hiện tại (\texttt{ICurrentUserContext}). Bất kỳ lời gọi API trái phép nào đều bị chặn ngay tại Service với ngoại lệ \texttt{UnauthorizedAccessDomainException} (HTTP 403).
+
+Bảng~\ref{tab:rbac_matrix} trình bày ma trận phân quyền chi tiết cho 3 vai trò.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \renewcommand{\arraystretch}{1.22}
+  \caption{Ma trận Phân quyền RBAC theo 3 vai trò, cưỡng chế tại BLL qua \texttt{RoleGuard}.}
+  \label{tab:rbac_matrix}
+  \begin{tabular}{p{6.2cm} c c c}
+    \toprule
+    \textbf{Nhóm chức năng / Quyền nghiệp vụ} & \textbf{\texttt{Admin}} & \textbf{\texttt{WarehouseManager}} & \textbf{\texttt{Pharmacist}} \\
+    \midrule
+    Quản lý User, RBAC Matrix, Cấu hình \& Backup & \checkmark & -- & -- \\
+    Danh mục Thuốc, Quy đổi đơn vị, NCC & \checkmark & \checkmark & Xem \\
+    Nhập kho, Quản lý lô, Kiểm kê \& Lập phiếu hủy & \checkmark & \checkmark & -- \\
+    \textbf{Duyệt phiếu xuất hủy (\texttt{BR04})} & \checkmark & -- (Chặn tự duyệt) & -- \\
+    Thanh toán công nợ NCC (\texttt{BR13}) & \checkmark & \checkmark & -- \\
+    \midrule
+    Quản lý Khách hàng, Bảng giá, Mẫu đơn & \checkmark & -- & \checkmark \\
+    CRUD Chương trình Khuyến mãi (\texttt{BR14}) & \checkmark & -- & Xem / Áp dụng \\
+    Bán hàng POS, Quét đơn OCR/QR, Ca làm việc & \checkmark & -- & \checkmark \\
+    \textbf{Hủy hóa đơn / Hủy phiếu đổi trả trong 24h (\texttt{BR09, BR15})} & \checkmark & -- & -- \\
+    Đổi trả hàng trong 7 ngày (\texttt{BR15}) & \checkmark & -- & \checkmark \\
+    \midrule
+    Báo cáo Kho \& Cảnh báo (\texttt{BC01--BC02}) & \checkmark & \checkmark & -- \\
+    Báo cáo Doanh thu \& Lãi gộp (\texttt{BC03--BC04}) & \checkmark & -- & \checkmark \\
+    Báo cáo Tổng hợp \& Dự báo (\texttt{BC05}) & \checkmark & Dự báo & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\end{document}
