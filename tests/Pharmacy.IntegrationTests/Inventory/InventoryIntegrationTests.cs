@@ -43,7 +43,7 @@ public sealed class InventoryIntegrationTests
             drugId: 12,
             batchNumber: "LOT-IT01-FEFO",
             manufactureDate: new DateTime(2026, 6, 1),
-            expiryDate: new DateTime(2027, 1, 10), // Sớm hơn lô #13 (2027-02-10) và > +30 ngày (BR01)
+            expiryDate: new DateTime(2027, 1, 10), // Sớm hơn lô #12 (2028-06-12) và > +30 ngày (BR01)
             quantity: 20,
             unitImportPrice: 58_000m,
             now: FixedRefDate);
@@ -101,7 +101,7 @@ public sealed class InventoryIntegrationTests
         var disposalService = new StockDisposalService(disposalRepo, batchRepo, drugRepo, uow, userContext, eventBus);
         var inventoryService = new InventoryService(drugRepo, batchRepo, new FefoAllocator(), eventBus);
 
-        // Act 1: Admin duyệt phiếu xuất hủy #2 (lô hết hạn #3 và #7)
+        // Act 1: Admin duyệt phiếu xuất hủy #2 (lô hết hạn #103 LC26-EXP-01)
         disposalService.ApproveDisposal(disposalReceiptId: 2, now: FixedRefDate);
 
         // Assert DB sau duyệt xuất hủy
@@ -109,22 +109,18 @@ public sealed class InventoryIntegrationTests
         Assert.NotNull(approvedDoc);
         Assert.Equal(DocumentStatus.Completed, approvedDoc.Status);
 
-        DrugBatch? disposedBatch3 = batchRepo.GetById(3);
-        DrugBatch? disposedBatch7 = batchRepo.GetById(7);
-        Assert.NotNull(disposedBatch3);
-        Assert.NotNull(disposedBatch7);
-        Assert.Equal(BatchStatus.Disposed, disposedBatch3.Status);
-        Assert.Equal(0, disposedBatch3.QuantityOnHand);
-        Assert.Equal(BatchStatus.Disposed, disposedBatch7.Status);
-        Assert.Equal(0, disposedBatch7.QuantityOnHand);
+        DrugBatch? disposedBatch103 = batchRepo.GetById(103);
+        Assert.NotNull(disposedBatch103);
+        Assert.Equal(BatchStatus.Disposed, disposedBatch103.Status);
+        Assert.Equal(0, disposedBatch103.QuantityOnHand);
 
-        // Act 2 & Assert: Drug #3 chỉ còn 15 ĐVT ở lô #20; gọi trừ 16 bị chặn (lô #3 Disposed không được tính)
+        // Act 2 & Assert: Drug #101 chỉ còn 57 ĐVT ở lô #101; gọi trừ 58 bị chặn (lô #103 Disposed không được tính)
         uow.BeginTransaction();
         InsufficientStockException ex = Assert.Throws<InsufficientStockException>(() =>
-            inventoryService.AllocateAndDeductFefo(drugId: 3, quantity: 16, saleDate: FixedRefDate, uow: uow));
+            inventoryService.AllocateAndDeductFefo(drugId: 101, quantity: 58, saleDate: FixedRefDate, uow: uow));
         uow.Rollback();
 
-        Assert.Equal(15, ex.AvailableQuantity);
+        Assert.Equal(57, ex.AvailableQuantity);
     }
 
     [Fact]
@@ -145,19 +141,19 @@ public sealed class InventoryIntegrationTests
         using var uow = new SqlUnitOfWork(factory);
         var procurementService = new ProcurementService(importReceiptRepo, batchRepo, faultySupplierRepo, drugRepo, uow, userContext, eventBus);
 
-        // Act: Duyệt phiếu nháp #8 (PN-202611-003) -> lỗi xảy ra sau bước INSERT DrugBatch khi Update công nợ NCC
+        // Act: Duyệt phiếu nháp #5 (PN-202612-005) -> lỗi xảy ra sau bước INSERT DrugBatch khi Update công nợ NCC
         decimal initialDebt = realSupplierRepo.GetById(1)!.CurrentDebt;
         Assert.Throws<DataAccessException>(() =>
-            procurementService.ApproveImport(importReceiptId: 8, now: FixedRefDate));
+            procurementService.ApproveImport(importReceiptId: 5, now: FixedRefDate));
 
         // Assert Rollback sạch (kiểm tra ngay HasActiveTransaction trước khi Dispose UoW)
         Assert.False(uow.HasActiveTransaction);
 
-        ImportReceipt? receipt8 = importReceiptRepo.GetById(8);
-        Assert.NotNull(receipt8);
-        Assert.Equal(DocumentStatus.Draft, receipt8.Status);
+        ImportReceipt? receipt5 = importReceiptRepo.GetById(5);
+        Assert.NotNull(receipt5);
+        Assert.Equal(DocumentStatus.Draft, receipt5.Status);
 
-        IReadOnlyList<DrugBatch> orphanBatches = batchRepo.GetByImportReceiptId(8);
+        IReadOnlyList<DrugBatch> orphanBatches = batchRepo.GetByImportReceiptId(5);
         Assert.Empty(orphanBatches);
 
         Supplier? supplier1 = realSupplierRepo.GetById(1);
@@ -189,20 +185,20 @@ public sealed class InventoryIntegrationTests
             fromDate: new DateTime(2026, 9, 1),
             toDate: new DateTime(2026, 12, 1, 23, 59, 59));
 
-        // Assert BC01 khớp bảng tính tay trong docs/02_DuLieu_Va_KiemThu/SeedData_ExpectedReports.md
-        Assert.Equal(22, bc01_30.TotalBatches);
-        Assert.Equal(3, bc01_30.NearExpiryBatchCount);
-        Assert.Equal(4, bc01_60.NearExpiryBatchCount);
-        Assert.Equal(5, bc01_90.NearExpiryBatchCount);
-        Assert.Equal(2, bc01_30.ExpiredBatchCount);
-        Assert.Equal(685, bc01_30.TotalUnitsInStock);
-        Assert.Equal(32_406_000m, bc01_30.TotalStockCostValue);
+        // Assert BC01 khớp Seed Data 102 thuốc / 104 lô
+        Assert.Equal(104, bc01_30.TotalBatches);
+        Assert.Equal(0, bc01_30.NearExpiryBatchCount);
+        Assert.Equal(0, bc01_60.NearExpiryBatchCount);
+        Assert.Equal(0, bc01_90.NearExpiryBatchCount);
+        Assert.Equal(1, bc01_30.ExpiredBatchCount);
+        Assert.Equal(5591, bc01_30.TotalUnitsInStock);
+        Assert.Equal(392_805_375m, bc01_30.TotalStockCostValue);
 
-        // Assert BC02 khớp bảng tính tay (51,593,000 nhập - 19,000,000 đã trả = 32,593,000 công nợ hiện tại)
-        Assert.Equal(6, bc02.TotalCompletedImports);
-        Assert.Equal(51_593_000m, bc02.TotalImportAmount);
-        Assert.Equal(19_000_000m, bc02.TotalDebtPaidInPeriod);
-        Assert.Equal(32_593_000m, bc02.TotalOutstandingDebt);
+        // Assert BC02 khớp Seed Data (394,273,125 nhập - 35,000,000 đã trả = 359,273,125 công nợ hiện tại)
+        Assert.Equal(5, bc02.TotalCompletedImports);
+        Assert.Equal(394_273_125m, bc02.TotalImportAmount);
+        Assert.Equal(35_000_000m, bc02.TotalDebtPaidInPeriod);
+        Assert.Equal(359_273_125m, bc02.TotalOutstandingDebt);
 
         // Assert xuất file Excel & PDF sạch dấu tiếng Việt không lỗi
         string tempDir = Path.Combine(Path.GetTempPath(), $"PharmacyIT08_{Guid.NewGuid():N}");
@@ -229,8 +225,8 @@ public sealed class InventoryIntegrationTests
                 ]).ToList(),
                 SummaryTotals: new Dictionary<string, string>
                 {
-                    ["Tổng tồn"] = "685 ĐVT",
-                    ["Tổng giá trị vốn"] = "32,406,000 VNĐ"
+                    ["Tổng tồn"] = "5,591 ĐVT",
+                    ["Tổng giá trị vốn"] = "392,805,375 VNĐ"
                 });
 
             new ExcelReportExporter().Export(exportRequest, xlsxPath);
@@ -268,7 +264,7 @@ public sealed class InventoryIntegrationTests
 
         // Act 1: Pharmacist (banhang01) gọi thẳng Service nhập kho & xuất hủy
         userContext.SetCurrentUser(3, "banhang01", "Lê Dược Sĩ", UserRole.Pharmacist);
-        Assert.Throws<UnauthorizedAccessDomainException>(() => procurementService.ApproveImport(8, FixedRefDate));
+        Assert.Throws<UnauthorizedAccessDomainException>(() => procurementService.ApproveImport(5, FixedRefDate));
         Assert.Throws<UnauthorizedAccessDomainException>(() => disposalService.ApproveDisposal(2, FixedRefDate));
 
         // Act 2: WarehouseManager (kho01) cố duyệt xuất hủy (BR04 chỉ Admin được duyệt)
@@ -276,11 +272,11 @@ public sealed class InventoryIntegrationTests
         Assert.Throws<UnauthorizedAccessDomainException>(() => disposalService.ApproveDisposal(2, FixedRefDate));
 
         // Assert: Cả hai chứng từ nháp trong SQL hoàn toàn không bị thay đổi
-        ImportReceipt? receipt8 = importReceiptRepo.GetById(8);
+        ImportReceipt? receipt5 = importReceiptRepo.GetById(5);
         DisposalReceipt? disposal2 = disposalRepo.GetById(2);
-        Assert.NotNull(receipt8);
+        Assert.NotNull(receipt5);
         Assert.NotNull(disposal2);
-        Assert.Equal(DocumentStatus.Draft, receipt8.Status);
+        Assert.Equal(DocumentStatus.Draft, receipt5.Status);
         Assert.Equal(DocumentStatus.Draft, disposal2.Status);
     }
 
@@ -302,25 +298,25 @@ public sealed class InventoryIntegrationTests
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             service.PaySupplierDebt("PCN-IT11-DENY", 1, 500_000m, paymentDate: FixedRefDate));
 
-        // Act 2: WarehouseManager thanh toán 3,160,000đ cho NCC01 (nợ 15,160,000 -> còn 12,000,000)
+        // Act 2: WarehouseManager thanh toán 3,375,500đ cho NCC01 (nợ 77,375,500 -> còn 74,000,000)
         userContext.SetCurrentUser(2, "kho01", "Trần Thủ Kho", UserRole.WarehouseManager);
         SupplierDebtPayment created = service.PaySupplierDebt(
             paymentCode: "PCN-IT11-01",
             supplierId: 1,
-            paymentAmount: 3_160_000m,
+            paymentAmount: 3_375_500m,
             paymentMethod: PaymentMethod.BankTransfer,
             referenceNumber: "UNC-IT11-01",
             notes: "Thanh toán kiểm thử IT11",
             paymentDate: FixedRefDate);
 
         Assert.Equal(DocumentStatus.Completed, created.Status);
-        Assert.Equal(12_000_000m, supplierRepo.GetById(1)!.CurrentDebt);
+        Assert.Equal(74_000_000m, supplierRepo.GetById(1)!.CurrentDebt);
 
-        // Act 3: Admin hủy phiếu chi trong vòng 24h -> hoàn lại đúng 15,160,000đ
+        // Act 3: Admin hủy phiếu chi trong vòng 24h -> hoàn lại đúng 77,375,500đ
         userContext.SetCurrentUser(1, "admin", "Nguyễn Quản Trị", UserRole.Admin);
         SupplierDebtPayment cancelled = service.CancelPayment(created.Id, "Hủy kiểm thử IT11", FixedRefDate.AddHours(2));
         Assert.Equal(DocumentStatus.Cancelled, cancelled.Status);
-        Assert.Equal(15_160_000m, supplierRepo.GetById(1)!.CurrentDebt);
+        Assert.Equal(77_375_500m, supplierRepo.GetById(1)!.CurrentDebt);
 
         // Act 4: Tiêm lỗi sau khi INSERT SupplierDebtPayment -> Rollback sạch 100% (0 phiếu rác, giữ nguyên nợ)
         var faultyService = new SupplierDebtPaymentService(paymentRepo, new FaultInjectingSupplierRepo(supplierRepo), uow, userContext);
@@ -329,7 +325,7 @@ public sealed class InventoryIntegrationTests
 
         Assert.False(uow.HasActiveTransaction);
         Assert.Null(paymentRepo.GetByCode("PCN-IT11-FAULT"));
-        Assert.Equal(15_160_000m, supplierRepo.GetById(1)!.CurrentDebt);
+        Assert.Equal(77_375_500m, supplierRepo.GetById(1)!.CurrentDebt);
     }
 
     [Fact]
@@ -351,31 +347,31 @@ public sealed class InventoryIntegrationTests
         var reportService = new InventoryReportService(batchRepo, importReceiptRepo, supplierRepo, userContext, debtPaymentRepo);
         var batchService = new InventoryBatchService(batchRepo, drugRepo, uow, userContext, eventBus);
 
-        // Act 1: Kiểm chứng BC02 từng NCC khớp Seed Data (19M đã trả, 32.593M nợ hiện tại)
+        // Act 1: Kiểm chứng BC02 từng NCC khớp Seed Data (35M đã trả, 359.273125M nợ hiện tại)
         ProcurementDebtReportResult bc02 = reportService.GetProcurementAndDebtReport(
             fromDate: new DateTime(2026, 9, 1),
             toDate: new DateTime(2026, 12, 1, 23, 59, 59));
 
         SupplierDebtSummary supplier1 = Assert.Single(bc02.SupplierSummaries, s => s.SupplierCode == "NCC01");
-        Assert.Equal(25_160_000m, supplier1.TotalImportAmountInPeriod);
-        Assert.Equal(10_000_000m, supplier1.TotalPaidInPeriod);
-        Assert.Equal(15_160_000m, supplier1.CurrentDebt);
+        Assert.Equal(97_375_500m, supplier1.TotalImportAmountInPeriod);
+        Assert.Equal(20_000_000m, supplier1.TotalPaidInPeriod); // PCNCC-202611-002 (5M) đã Cancelled không được tính
+        Assert.Equal(77_375_500m, supplier1.CurrentDebt);
 
         SupplierDebtSummary supplier4 = Assert.Single(bc02.SupplierSummaries, s => s.SupplierCode == "NCC04");
-        Assert.Equal(5_660_000m, supplier4.TotalImportAmountInPeriod);
-        Assert.Equal(0m, supplier4.TotalPaidInPeriod); // PCN-202611-002 đã Cancelled không được tính
-        Assert.Equal(5_660_000m, supplier4.CurrentDebt);
+        Assert.Equal(106_926_000m, supplier4.TotalImportAmountInPeriod);
+        Assert.Equal(0m, supplier4.TotalPaidInPeriod);
+        Assert.Equal(106_926_000m, supplier4.CurrentDebt);
 
-        // Act 2: Kiểm chứng quản lý lô & quét lô hết hạn tại ngày 2026-12-20 (lô #2 HSD 2026-12-18 phải chuyển Expired)
+        // Act 2: Kiểm chứng quản lý lô & quét lô hết hạn tại ngày 2026-12-20 (lô #103 LC26-EXP-01 HSD 2026-11-15 phải chuyển Expired)
         DateTime scanDate = new(2026, 12, 20);
-        BatchManagementResult beforeScan = batchService.SearchBatches(scanDate, warningDays: 30, keyword: "LOT-EF-2609A");
-        BatchManagementItem batch2Before = Assert.Single(beforeScan.Items);
-        Assert.Equal(BatchStatus.Active, batch2Before.Row.Status);
-        Assert.Equal("PN-202609-001", batch2Before.Row.ImportReceiptCode);
+        BatchManagementResult beforeScan = batchService.SearchBatches(scanDate, warningDays: 30, keyword: "LC26-EXP-01");
+        BatchManagementItem batch103Before = Assert.Single(beforeScan.Items);
+        Assert.Equal(BatchStatus.Active, batch103Before.Row.Status);
+        Assert.Equal("PN-202609-001", batch103Before.Row.ImportReceiptCode);
 
         int markedExpired = batchService.MarkExpiredBatches(scanDate, scanDate);
         Assert.Equal(1, markedExpired);
-        Assert.Equal(BatchStatus.Expired, batchRepo.GetById(2)!.Status);
+        Assert.Equal(BatchStatus.Expired, batchRepo.GetById(103)!.Status);
         Assert.Single(eventBus.StockChangedEvents);
     }
 }

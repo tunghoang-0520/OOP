@@ -1,5 +1,7 @@
 # Sơ đồ Thực thể Liên kết (ERD — 3NF) — `PharmacyManagement`
 
+> **Lưu ý**: 4 bảng DDL dự phòng (`PurchaseOrder`, `PurchaseOrderItem`, `SupplierReturnReceipt`, `SupplierReturnReceiptItem`) vẫn được giữ lại trong `01_CreateSchema_3NF.sql` để tương thích ngược khi migrate schema (tổng `35` bảng DDL, gồm `31` bảng vận hành hiện hành).
+
 ## 1. ERD 1: Danh mục cốt lõi & Hệ thống (`Catalog & System`)
 
 ```mermaid
@@ -93,7 +95,7 @@ erDiagram
 
 ---
 
-## 2. ERD 2: Đặt hàng, Nhập kho & Quản lý Lô (`Procurement & Batches`)
+## 2. ERD 2: Nhập kho & Quản lý Lô (`Imports & Batches`)
 
 ```mermaid
 erDiagram
@@ -107,27 +109,9 @@ erDiagram
         int DrugId PK
     }
 
-    PurchaseOrder {
-        int PurchaseOrderId PK
-        int SupplierId FK
-        int CreatedByUserId FK
-        int ApprovedByUserId FK
-        nvarchar DocumentCode
-        tinyint OrderStatus
-    }
-
-    PurchaseOrderItem {
-        int PurchaseOrderItemId PK
-        int PurchaseOrderId FK
-        int DrugId FK
-        int OrderedQuantity
-        int ReceivedQuantity
-    }
-
     ImportReceipt {
         int ImportReceiptId PK
         int SupplierId FK
-        int PurchaseOrderId FK
         int CreatedByUserId FK
         nvarchar DocumentCode
         tinyint Status
@@ -152,12 +136,6 @@ erDiagram
         tinyint Status
     }
 
-    Supplier ||--o{ PurchaseOrder : "receives_po"
-    User ||--o{ PurchaseOrder : "creates_approves"
-    PurchaseOrder ||--|{ PurchaseOrderItem : "has_items"
-    Drug ||--o{ PurchaseOrderItem : "ordered_in"
-
-    PurchaseOrder |o--o{ ImportReceipt : "fulfilled_by"
     Supplier ||--o{ ImportReceipt : "supplies"
     User ||--o{ ImportReceipt : "creates"
     ImportReceipt ||--|{ ImportReceiptItem : "has_items"
@@ -169,7 +147,7 @@ erDiagram
 
 ---
 
-## 3. ERD 3: Kiểm kê, Xuất hủy, Trả hàng & Công nợ NCC (`Stock Control & Supplier Finance`)
+## 3. ERD 3: Kiểm kê, Xuất hủy & Công nợ NCC (`Stock Control & Supplier Finance`)
 
 ```mermaid
 erDiagram
@@ -216,22 +194,6 @@ erDiagram
         int QuantityDelta
     }
 
-    SupplierReturnReceipt {
-        int SupplierReturnReceiptId PK
-        int SupplierId FK
-        int CreatedByUserId FK
-        int CancelledByUserId FK
-        nvarchar DocumentCode
-    }
-
-    SupplierReturnReceiptItem {
-        int SupplierReturnReceiptItemId PK
-        int SupplierReturnReceiptId FK
-        int DrugId FK
-        int DrugBatchId FK
-        int Quantity
-    }
-
     SupplierDebtPayment {
         int SupplierDebtPaymentId PK
         int SupplierId FK
@@ -248,12 +210,6 @@ erDiagram
     StockAdjustmentReceipt ||--|{ StockAdjustmentItem : "has_items"
     Drug ||--o{ StockAdjustmentItem : "adjusted_drug"
     DrugBatch ||--o{ StockAdjustmentItem : "adjusted_batch"
-
-    Supplier ||--o{ SupplierReturnReceipt : "receives_return"
-    User ||--o{ SupplierReturnReceipt : "creates_cancels"
-    SupplierReturnReceipt ||--|{ SupplierReturnReceiptItem : "has_items"
-    Drug ||--o{ SupplierReturnReceiptItem : "returned_drug"
-    DrugBatch ||--o{ SupplierReturnReceiptItem : "returned_batch"
 
     Supplier ||--o{ SupplierDebtPayment : "paid_by"
     User ||--o{ SupplierDebtPayment : "creates_cancels"

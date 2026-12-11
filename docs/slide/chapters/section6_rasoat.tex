@@ -10,17 +10,17 @@
       \toprule
       \textbf{Hạng mục} & \textbf{Số liệu kiểm toán thực tế} & \textbf{Hạng mục} & \textbf{Số liệu kiểm toán thực tế} \\
       \midrule
-      \textbf{BFD} & \textbf{5} đỉnh -- \textbf{3} cấp / \textbf{18/18} lá DONE & \textbf{Entity/UML} & \textbf{21} Domain (\textbf{0} Anemic) / \textbf{70+} lớp \\
-      \textbf{Use Case} & \textbf{14} UC (\texttt{UC01--14}, liên PH TV1$\leftrightarrow$TV2) & \textbf{Bảng 3NF} & \textbf{18} bảng (\textbf{5} n--n, \textbf{31} FK, \textbf{5} FK nối) \\
-      \textbf{UI \& API} & \textbf{17} màn hình (\textbf{5} M-D, \textbf{26.7\%} DM) & \textbf{Quy tắc} & \textbf{15} quy tắc (\texttt{BR01--BR15}) + 3 RBAC \\
-      \textbf{Báo cáo} & \textbf{5} (\texttt{BC01--05}) + Dự báo/Xả kho & \textbf{GoF} & \textbf{4} mẫu đủ 3 nhóm (có cầu nối TV1$\leftrightarrow$TV2) \\
-      \textbf{Seed Data} & \textbf{190} dòng / \textbf{18} bảng 3NF (3 tháng) & \textbf{Tests} & \textbf{73/73 PASS} (\textbf{49} Unit + \textbf{15} Int + \textbf{9} WebApi) \\
-      \textbf{Sơ đồ} & \texttt{BFD.pdf}, \texttt{diagram.drawio}, \texttt{Class\_Diagrams} & \textbf{Git nhóm} & \textbf{56} commits (\textbf{30} TV2 / \textbf{26} TV1 -- \textbf{53.6/46.4\%}) \\
+      \textbf{BFD} & \textbf{5} đỉnh -- \textbf{3} cấp / \textbf{18/18} lá DONE & \textbf{Entity/UML} & \textbf{31} Domain (\textbf{0} Anemic) / \textbf{70+} lớp \\
+      \textbf{Use Case} & \textbf{14} UC (\texttt{UC01--14}, liên PH TV1$\leftrightarrow$TV2) & \textbf{Bảng 3NF} & \textbf{35} DDL (\textbf{31} hoạt động, \textbf{118} FK) \\
+      \textbf{UI \& API} & \textbf{23} React (\textbf{$\ge$ 5} M-D) / \textbf{20} Ctrl, \textbf{20} Repo & \textbf{Quy tắc} & \textbf{15} quy tắc (\texttt{BR01--BR15}) + 3 RBAC \\
+      \textbf{Báo cáo} & \textbf{5} (\texttt{BC01--05}) + Dự báo/Xả kho & \textbf{GoF} & \textbf{5} mẫu GoF + \texttt{DocumentAuditEngine} (LSP) \\
+      \textbf{Seed Data} & \textbf{102} thuốc (\texttt{TH001--102}), \textbf{104} lô, \textbf{8} HĐ & \textbf{Tests} & \textbf{192/192 PASS} (\textbf{161} Unit + \textbf{15} Int + \textbf{16} WebApi) \\
+      \textbf{Sơ đồ} & \texttt{BFD.pdf}, \texttt{diagram.drawio}, \texttt{Class\_Diagrams} & \textbf{Git nhóm} & \textbf{84+} commits (\textbf{49.4\%} TV1 / \textbf{50.6\%} TV2) \\
       \bottomrule
     \end{tabular}}
   \end{center}
   \vspace{0.15em}
-  \notecallout{\textbf{Đối chiếu Phiếu chấm (\texttt{Checklist\_BTL\_HTTTQL\_v2026.pdf}):} Toàn bộ chỉ số định lượng đều vượt ngưỡng trần yêu cầu; tỷ lệ danh mục đơn đạt \textbf{27.8\%} bảng (\texttt{5/18}) và \textbf{26.7\%} màn hình (\texttt{4/15}), thấp hơn nhiều mức giới hạn $\le \mathbf{40\%}$.}
+  \notecallout{\textbf{Đối chiếu Phiếu chấm (\texttt{Checklist\_BTL\_HTTTQL\_v2026.pdf}):} Toàn bộ chỉ số định lượng đều vượt ngưỡng yêu cầu (\textbf{23} màn React, $\ge$ \textbf{5} Master-Detail ACID, \textbf{31/35} bảng DDL hoạt động với \textbf{118} FK, tỷ lệ danh mục $\le \mathbf{40\%}$).}
 \end{frame}
 
 \subsection{6.2 Rà soát Trục I --- Hoàn thiện Sản phẩm 1.1 -- 2.4}
@@ -33,12 +33,12 @@
       \toprule
       \textbf{Mã} & \textbf{Tiêu chí Trục I} & \textbf{Minh chứng kiểm toán (TV1 / TV2 / Chung)} & \textbf{Mức} & \textbf{Điểm} \\
       \midrule
-      \textbf{1.1} & Quy mô BFD, UC, Form \& RBAC & \texttt{[TV1]} 7 Page Kho; \texttt{[TV2]} 8 Page + Login; đủ \textbf{18/18} CN \texttt{BFD.pdf}, 3 vai trò RBAC. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{1.2} & Master-Detail, Lọc \& Báo cáo & \textbf{5} M-D (\texttt{Import}, \texttt{Disposal}, \texttt{Rx}, \texttt{POS}, \texttt{Return}); \texttt{BC01--05} xuất Excel/PDF sạch font. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{1.3} & Seed Data liên thông 2 PH & \texttt{02\_SeedData\_120Plus.sql}: \textbf{190} dòng / \textbf{18} bảng, 3 kỳ, khớp 100\% tính tay \texttt{BC01--05}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{1.4} & Đóng gói, Hồ sơ \& Git nhóm & Build 0 Warn/Err, \texttt{README} $\le$3p, 56 commits; \textcolor{hustred}{\textit{cần bổ sung Video 3--5p \& số trang BC}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
-      \textbf{2.1} & UI/UX 1 Shell \& Validation 2 lớp & \texttt{MainShellLayout} đồng nhất 17 màn hình React; Client form + \texttt{DomainExceptionMiddleware}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{2.2} & Ổn định, Bảo mật \& ACID & \textbf{0} \texttt{catch \{\}}, 100\% \texttt{SqlParameter} (13/13 Repo), PBKDF2+Salt, Rollback xuyên bảng. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{1.1} & Quy mô BFD, UC, Form \& RBAC & \texttt{[TV1]} 7 Page Kho; \texttt{[TV2]} 11 Page; \texttt{[Chung]} 5 Page (\textbf{23} màn); đủ \textbf{18/18} CN \texttt{BFD.pdf}, 3 vai trò RBAC. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{1.2} & Master-Detail, Lọc \& Báo cáo & \textbf{$\ge$ 5} M-D (\texttt{Import}, \texttt{Disposal}, \texttt{Rx}, \texttt{POS}, \texttt{Return}); \texttt{BC01--05} xuất Excel/PDF sạch font. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{1.3} & Seed Data liên thông 2 PH & \texttt{02\_SeedData\_120Plus.sql}: \textbf{102} thuốc (\texttt{TH001--102}), \textbf{104} lô, \textbf{8} HĐ, \textbf{2} đổi trả, \textbf{2} hủy, \textbf{3} chi NCC. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{1.4} & Đóng gói, Hồ sơ \& Git nhóm & Build 0 Warn/Err, \texttt{README} $\le$3p, \textbf{84+} commits (21/11--11/12/2026); \textcolor{hustred}{\textit{đang quay Video Demo 3--5p \& chốt số trang BC}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
+      \textbf{2.1} & UI/UX 1 Shell \& Validation 2 lớp & \texttt{MainShellLayout} đồng nhất \textbf{23} màn hình React; Client form + \texttt{DomainExceptionMiddleware}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{2.2} & Ổn định, Bảo mật \& ACID & \textbf{0} \texttt{catch \{\}}, 100\% \texttt{SqlParameter} (\textbf{20/20} Repo, \textbf{20} Ctrl), PBKDF2+Salt, Rollback xuyên bảng. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{2.3} & Hiệu năng JOIN \& Config & \textbf{1} \texttt{appsettings.example.json} (0 hard-code), CTE+JOIN không N+1, \texttt{ResetDatabase.ps1}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{2.4} & Clean Code \& Đồng nhất 2 TV & Chuẩn cây Solution, 0 dead code/helper trùng lặp, PR review chéo trước khi merge. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \bottomrule
@@ -59,11 +59,11 @@
       \textbf{Mã} & \textbf{Tiêu chí Trục II (3.1--4.3)} & \textbf{Minh chứng kiểm toán (A $\leftrightarrow$ B)} & \textbf{Mức} & \textbf{Điểm} \\
       \midrule
       \textbf{3.1} & Khảo sát, Biểu mẫu, BFD \& UC & \texttt{System\_Survey}, \texttt{BFD.pdf} (18/18 CN), \texttt{BM01--06}, \texttt{UC01--14} ánh xạ 100\% Form/Service. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{3.2} & ERD \& 21 Lớp Domain chung & \textbf{18} bảng 3NF (\textbf{5} n--n), \textbf{21} lớp Domain dùng chung TV1--TV2, \textbf{0} Anemic, \textbf{0} trùng tên. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{3.2} & ERD \& 31 Lớp Domain chung & \textbf{35} bảng DDL (\textbf{31} hoạt động), \textbf{31} lớp Domain dùng chung TV1--TV2, \textbf{0} Anemic, \textbf{0} trùng tên. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{3.3} & 15 Quy tắc \& RBAC tại BLL & \texttt{BR01--BR15} cài trong Domain/Service + \texttt{RoleGuard.cs} chặn 3 vai trò tại BLL (\texttt{IT09--14}). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{4.1} & UML Tổng \& CSDL 3NF & \texttt{diagram.drawio} + \texttt{Class\_Diagrams.md} (\textbf{70+} lớp), \textbf{31} FK (\textbf{5} FK nối TV2$\rightarrow$TV1). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{4.1} & UML Tổng \& CSDL 3NF & \texttt{diagram.drawio} + \texttt{Class\_Diagrams.md} (\textbf{70+} lớp), \textbf{118} FK trên \textbf{35} bảng DDL. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.2} & Sequence/State \& Call Stack & \texttt{Sequence} \texttt{ReturnExchange\_BR15}, State Guard trên \texttt{ImportReceipt}/\texttt{Invoice}/\texttt{ReturnReceipt}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{4.3} & Kiến trúc 3 tầng \& Headless & 8 \texttt{.csproj} tách \texttt{Shared}/\texttt{Inventory}/\texttt{Sales}/\texttt{Infra}/\texttt{WebApi}; \textbf{0} Circular Dep; \textbf{49/49} Unit PASS. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{4.3} & Kiến trúc 3 tầng \& Headless & 8 \texttt{.csproj} tách \texttt{Shared}/\texttt{Inventory}/\texttt{Sales}/\texttt{Infra}/\texttt{WebApi}; \textbf{0} Circular Dep; \textbf{161/161} Unit PASS. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \bottomrule
     \end{tabular}}
   \end{center}
@@ -83,9 +83,9 @@
       \midrule
       \textbf{4.4} & Bất biến \& Cross-Module LSP & \textbf{0} \texttt{public set} mutable, \texttt{IReadOnlyList<T>}, \texttt{DocumentAuditEngine} đa hình 6 chứng từ (\textbf{0} cast). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.5} & SOLID \& Hợp đồng Interface & \texttt{IInventoryService}/\texttt{IInventoryQueryService} (ISP), 100\% Constructor Injection tại \texttt{PharmacyComposition}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{4.6} & 4 GoF Patterns \& Live OCP & \texttt{Factory}, \texttt{Strategy}, \texttt{Observer}, \texttt{Facade}; \textcolor{hustred}{\textit{cần diễn tập thêm Live OCP 2--3p tắt AI cho cả 2 TV}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
-      \textbf{5.1} & Ma trận Test \& Unit (Mock) & \texttt{Test\_Matrix.md} (\texttt{UT01--36}); \textbf{49/49 PASS} Headless, Mock chéo \texttt{IPharmacyEventBus}/\texttt{IInventoryService}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{15/15} Integration + \textbf{9/9} WebApi PASS trên SQL Server thật; Fault-Injection Rollback \& RBAC 403. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{4.6} & 5 GoF Patterns \& Live OCP & \texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory}, \texttt{Builder}; \textcolor{hustred}{\textit{cần diễn tập thêm Live OCP 2--3p tắt AI cho cả 2 TV}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
+      \textbf{5.1} & Ma trận Test \& Unit (Mock) & \texttt{Test\_Matrix.md}; \textbf{161/161 PASS} Headless, Mock chéo \texttt{IPharmacyEventBus}/\texttt{IInventoryService}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{15/15} Integration + \textbf{16/16} WebApi PASS trên SQL Server thật; Fault-Injection Rollback \& RBAC 403. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{5.3} & Mutation, Debug \& Hỏi chéo & Diệt \textbf{3/3} đột biến (\texttt{Mutation\_Check\_Log.md}); \textcolor{hustred}{\textit{cần diễn tập thêm Fault-Injection \& hỏi chéo TV1$\leftrightarrow$TV2}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
       \bottomrule
     \end{tabular}}
@@ -146,19 +146,19 @@
       \textbf{Thành viên} & \textbf{Phạm vi công việc đảm nhiệm (Phân công dọc)} & \textbf{Git} & \textbf{Hệ số} & \textbf{Điểm (Lần 1)} \\
       \midrule
       \textbf{TV1: Lâm Quý Đô} \newline (\texttt{202418868}) &
-      Phân hệ \textbf{Kho thuốc, Lô FEFO, Nhập hàng, Xuất hủy \& Công nợ NCC}: \texttt{7} Page, \texttt{2} M-D, \texttt{BC01--02}, \texttt{Factory}, \texttt{AlertObserver}, \texttt{BaseDocument}/\texttt{DocumentAuditEngine}, \texttt{15} Unit + \texttt{7} Integration Tests. &
-      \textbf{26} \newline (46.4\%) &
+      Phân hệ \textbf{Kho thuốc, Lô FEFO, Nhập hàng, Xuất hủy \& Công nợ NCC}: \texttt{7} Page Kho, \texttt{2+} M-D, \texttt{BC01--02}, \texttt{Factory}, \texttt{AlertObserver}, \texttt{BaseDocument}/\texttt{DocumentAuditEngine}. &
+      \textbf{49.4\%} &
       \textbf{1.00} &
       \textbf{\textcolor{hustblue}{9.5 / 10.0}} \\
       \midrule
       \textbf{TV2: Hoàng Vũ Tùng} \newline (\texttt{202419012}) &
-      Phân hệ \textbf{Bán thuốc POS, Khuyến mãi, Đơn Rx, Đổi trả, KH \& Báo cáo/Dự báo}: \texttt{9} Page, \texttt{3} M-D, \texttt{BC03--05}, \texttt{4} \texttt{Strategy}, \texttt{Facade}, \texttt{EventBus}, \texttt{19} Unit + \texttt{8} Int + \texttt{9} WebApi Tests. &
-      \textbf{30} \newline (53.6\%) &
+      Phân hệ \textbf{Bán thuốc POS, Khuyến mãi, Đơn Rx, Đổi trả, KH \& Báo cáo/Dự báo}: \texttt{11} Page Bán hàng, \texttt{3+} M-D, \texttt{BC03--05}, \texttt{Strategy}, \texttt{Facade}, \texttt{Builder}, \texttt{EventBus}. &
+      \textbf{50.6\%} &
       \textbf{1.00} &
       \textbf{\textcolor{hustblue}{9.5 / 10.0}} \\
       \bottomrule
     \end{tabular}}
   \end{center}
   \vspace{0.15em}
-  \notecallout{\textbf{Đánh giá đóng góp \& Chuẩn bị vấn đáp cá nhân:} Tỷ lệ commit đạt chuẩn \textbf{40--60\%} (\textbf{46.4\% / 53.6\%}), hoàn thành 100\% phần việc dọc và review chéo PR. Mục tiêu bảo vệ: TV1 mở rộng Live OCP \texttt{CsvReportExporter}; TV2 mở rộng Live OCP \texttt{HolidayDiscountStrategy} để giữ hệ số \textbf{1.00} và nâng tổng điểm lên \textbf{10.0}.}
+  \notecallout{\textbf{Đánh giá đóng góp \& Chuẩn bị vấn đáp cá nhân:} Tỷ lệ commit đạt chuẩn \textbf{40--60\%} (\textbf{49.4\% / 50.6\%} trên \textbf{84+} non-merge commits, 21/11--11/12/2026), hoàn thành 100\% phần việc dọc và \textbf{192/192} test PASS. Mục tiêu bảo vệ: TV1 mở rộng Live OCP \texttt{CsvReportExporter}; TV2 mở rộng Live OCP \texttt{HolidayDiscountStrategy} để giữ hệ số \textbf{1.00} và nâng tổng điểm lên \textbf{10.0}.}
 \end{frame}

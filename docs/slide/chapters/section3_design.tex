@@ -5,17 +5,17 @@
   \small
   \begin{itemize}
     \setlength{\itemsep}{4pt}
-    \item Hệ thống (6 màn): Đăng nhập, Dashboard, Nhân sự, RBAC, Cấu hình, Sao lưu.
-    \item Kho --- TV1 (9 màn): Thuốc, NCC, Đặt hàng, Nhập kho, Lô FEFO, Kiểm kê, Hủy, Trả NCC, Công nợ, \texttt{BC01--02}.
-    \item Bán hàng --- TV2 (10 màn): POS, Hóa đơn, Đổi trả, Ca làm việc, Khách hàng, CTKM, Bảng giá, VietQR, Dự báo, \texttt{BC03--05}.
+    \item Hệ thống \& Chung (5 màn): Đăng nhập, Dashboard, Nhân sự, RBAC, Cấu hình \& Sao lưu.
+    \item Kho --- TV1 (7 màn): Thuốc, NCC, Nhập kho, Lô FEFO, Kiểm kê \& Hủy, Công nợ, \texttt{BC01--02}.
+    \item Bán hàng --- TV2 (11 màn): POS, Đơn Rx, Hóa đơn, Đổi trả, Ca làm việc, Khách hàng, CTKM, Bảng giá, VietQR, Dự báo, \texttt{BC03--05}.
   \end{itemize}
 
   \vspace{0.6em}
-  \underline{Hai màn hình trọng tâm \texttt{Master-Detail}}
+  \underline{Hai màn hình trọng tâm \texttt{Master-Detail} (trong $\ge 5$ màn hình Master-Detail)}
   \vspace{0.2em}
   \begin{itemize}
     \setlength{\itemsep}{4pt}
     \item \texttt{PosCheckoutPage}: Master (khách hàng, ca làm việc, quét đơn OCR/QR) --- Detail (phân bổ lô \texttt{FEFO}, quy đổi đơn vị, chốt \texttt{ACID}).
-    \item \texttt{ImportReceiptPage}: Master (NCC, đơn đặt hàng, VAT, chiết khấu) --- Detail (lô, NSX, HSD, số lượng, đơn giá, sinh \texttt{DrugBatch}).
+    \item \texttt{ImportReceiptPage}: Master (NCC, số chứng từ, VAT, chiết khấu) --- Detail (lô, NSX, HSD, số lượng, đơn giá, sinh \texttt{DrugBatch}).
   \end{itemize}
 \end{frame}

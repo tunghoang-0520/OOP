@@ -1,9 +1,10 @@
-param(
+﻿param(
     [string]$ServerInstance = ".\SQLEXPRESS",
     [string]$DatabaseName = "PharmacyManagementDB",
     [string]$Username = "",
     [string]$Password = "",
-    [switch]$SkipSeed
+    [switch]$SkipSeed,
+    [switch]$SkipExtendedSeed
 )
 
 $ErrorActionPreference = "Stop"
@@ -80,7 +81,7 @@ else {
     Write-Host "[3/4] Đã bật -SkipSeed — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
 }
 
-Write-Host "[4/5] Áp dụng các script migration bổ sung (03–17)..." -ForegroundColor Cyan
+Write-Host "[4/5] Áp dụng các script migration bổ sung (03–16)..." -ForegroundColor Cyan
 $migrationFiles = @(
     "03_AddVietQrSetting.sql",
     "04_AddDrugBarcode.sql",
@@ -97,10 +98,11 @@ $migrationFiles = @(
     "11_UpgradeBranch2Catalog.sql",
     "12_UpgradeCommercialGaps.sql",
     "13_UpgradeWorkShiftCashFlow.sql",
-    "16_UpgradeBranch3Inventory.sql",
-    "14_SeedBoundaryTestData.sql",
-    "15_ConvertTabletDrugsToBasePill.sql"
+    "16_UpgradeBranch3Inventory.sql"
 )
+if (-not $SkipExtendedSeed) {
+    $migrationFiles += @("14_SeedBoundaryTestData.sql", "15_ConvertTabletDrugsToBasePill.sql")
+}
 foreach ($migration in $migrationFiles) {
     $migrationPath = Join-Path $PSScriptRoot $migration
     if (Test-Path $migrationPath) {

@@ -31,7 +31,9 @@
 | **Frontend SPA** | **React 19 + TypeScript + Tailwind CSS v4 + Vite 6**, **23 màn hình** `*Page.tsx` (tổ chức theo feature module `types` + custom hook `use*` + sub-components), 100% Offline `@fontsource` + `lucide-react`, Recharts, `pdfjs-dist`, `@zxing`/`jsqr`, chuẩn ngày `dd/MM/yyyy` |
 | **Cơ sở dữ liệu** | **SQL Server 3NF**: **31 bảng nền tảng** trong [`01_CreateSchema_3NF.sql`](Database/01_CreateSchema_3NF.sql) + **4 bảng mở rộng** qua migration (`SystemSetting`, `DrugUnitConversion`, `SystemAuditLog`, `WorkShiftCashFlow` — tổng **35 bảng**), kèm [`02_SeedData_120Plus.sql`](Database/02_SeedData_120Plus.sql) và migration `03–16` |
 | **Kiểm thử tự động** | **xUnit (192 test cases)**: `161` Unit Tests ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) + `15` Integration Tests ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) + `16` WebApi Integration Tests ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) |
-| **Tài liệu ôn tập, báo cáo & thiết kế** | [`Báo cáo đồ án (PDF)`](docs/baocao/main.pdf), [`OOP_STUDY_GUIDE.md`](docs/OOP_STUDY_GUIDE.md), [`REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md), [`docs/Diagrams/`](docs/Diagrams), [`docs/require/`](docs/require), [`docs/slide/main.pdf`](docs/slide/main.pdf) |
+| **Tài liệu ôn tập, báo cáo & thiết kế** | [`Báo cáo đồ án (PDF)`](docs/baocao/main.pdf), [`DEFENSE_CHECKLIST_10_OF_10.md`](docs/DEFENSE_CHECKLIST_10_OF_10.md), [`OOP_STUDY_GUIDE.md`](docs/OOP_STUDY_GUIDE.md), [`REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md), [`docs/Diagrams/`](docs/Diagrams), [`docs/require/`](docs/require), [`docs/slide/main.pdf`](docs/slide/main.pdf) |
+
+Video Demo (3–5 phút): _(Đang cập nhật link sau khi quay)_
 
 ---
 
@@ -55,7 +57,7 @@ Hệ thống tách biệt hai phân hệ nghiệp vụ `Pharmacy.Inventory` (`TV
 flowchart TB
     UI["Presentation Layer<br/>React 19 SPA (pharmacy-web) + ASP.NET Core Controllers (Pharmacy.WebApi)"]
     CORE["Core Contracts & Domain Base<br/>Pharmacy.Shared (Entities, Interfaces, DomainEvents, Exceptions, RoleGuard)"]
-    INV["Business Logic — TV1<br/>Pharmacy.Inventory (FEFO, Kho, PO, Nhập/Hủy/Trả NCC)"]
+    INV["Business Logic — TV1<br/>Pharmacy.Inventory (FEFO, Kho, Nhập/Kiểm kê/Hủy, Công nợ NCC)"]
     SAL["Business Logic — TV2<br/>Pharmacy.Sales (POS Facade, Strategy, OCR/QR, Ca, Đổi trả)"]
     INFRA["Infrastructure / DAL<br/>Pharmacy.Infrastructure (20 ADO.NET Repositories, SqlUnitOfWork, FileServices, AI, Backup)"]
     DB[("SQL Server 3NF<br/>35 Bảng")]
@@ -146,14 +148,14 @@ flowchart TB
 - **SQL Server** (Express / Developer / LocalDB) và công cụ dòng lệnh `sqlcmd`
 
 ### Quy trình 3 bước
-1. **Khởi tạo CSDL 3NF & Dữ liệu mẫu (script `01–17`)**:
+1. **Khởi tạo CSDL 3NF & Dữ liệu mẫu (script `01–16`)**:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\Database\ResetDatabase.ps1
    ```
    *(Mặc định kết nối `.\SQLEXPRESS`, DB `PharmacyManagementDB`, Windows Auth. Có thể truyền `-ServerInstance "..." -Username "..." -Password "..."` nếu dùng SQL Login, hoặc `-SkipSeed` để bỏ qua seed.)*
 
 2. **Kiểm tra cấu hình & Build giao diện React**:
-   - Kiểm tra `ConnectionStrings:PharmacyDb` trong [`src/Pharmacy.WebApi/appsettings.json`](src/Pharmacy.WebApi/appsettings.json) (có thể cấu hình thêm `GeminiAi`, `OtpSettings`, `GoogleDrive` nếu dùng OCR/Email OTP/Backup Drive).
+   - [`src/Pharmacy.WebApi/appsettings.example.json`](src/Pharmacy.WebApi/appsettings.example.json) đã được đóng gói sẵn để chạy Clean-Room trực tiếp trên `.\SQLEXPRESS`; hoặc copy `appsettings.example.json` thành `appsettings.json` để tùy chỉnh `ConnectionStrings:PharmacyDb` và các key tùy chọn (`GeminiAi`, `OtpSettings`, `GoogleDrive`).
    - Build bundle tĩnh ra `src/Pharmacy.WebApi/wwwroot`:
      ```powershell
      cd .\src\pharmacy-web; npm install; npm run build; cd ..\..
@@ -166,6 +168,8 @@ flowchart TB
 
 > **Chế độ Phát triển (Hot-Reload Dev Mode)**:
 > Chạy song song Backend (`dotnet run --project .\src\Pharmacy.WebApi\Pharmacy.WebApi.csproj`) ở cổng `5000` và Frontend (`cd .\src\pharmacy-web; npm run dev`) ở cổng `5173` (đã proxy `/api` và `/uploads` → `http://localhost:5000` trong [`vite.config.ts`](src/pharmacy-web/vite.config.ts)). Đặt `PHARMACY_NO_BROWSER=1` nếu không muốn tự mở trình duyệt.
+
+Video Demo (3–5 phút): _(Đang cập nhật link sau khi quay)_
 
 ---
 
@@ -192,7 +196,7 @@ Tất cả tài khoản seed trong [`02_SeedData_120Plus.sql`](Database/02_SeedD
 | **WebApi Tests** ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) | **16** | `dotnet test .\tests\Pharmacy.WebApi.Tests\Pharmacy.WebApi.Tests.csproj --configuration Release` | `WebApplicationFactory<Program>`: Cookie Auth PBKDF2 & chặn `nv_nghi`, RBAC `403` qua `RoleGuard`, 2 điểm Live OCP (`/api/reports/export-formats`, `/api/sales/discount-strategies`), Cross-Module LSP `/api/reports/audit-documents`, stream `.xlsx`/`.pdf`, endpoints POS/Khách hàng/Ca |
 | **Toàn bộ Solution** | **192** | `dotnet test PharmacyManagement.sln --configuration Release` | Chạy gộp cả Unit + Integration + WebApi Tests |
 
-> **Lưu ý**: `IntegrationTests` và `WebApi.Tests` yêu cầu SQL Server đang chạy với DB đã khởi tạo qua `ResetDatabase.ps1`, và cần tắt tiến trình `Pharmacy.WebApi` đang chạy nền (nếu có) trước khi build/test để tránh khóa tệp `.dll`.
+> **Lưu ý**: `IntegrationTests` và `WebApi.Tests` yêu cầu SQL Server đang chạy với DB đã khởi tạo qua `ResetDatabase.ps1`, nên chạy tuần tự từng project (không chạy song song trên cùng một DB), và cần tắt tiến trình `Pharmacy.WebApi` đang chạy nền (nếu có) trước khi build/test để tránh khóa tệp `.dll`. Trạng thái kiểm thử đã xác nhận trực tiếp: `161/161 Unit + 15/15 Integration + 16/16 WebApi = 192/192 PASS`.
 
 ---
 
@@ -217,6 +221,7 @@ PharmacyManagement/
 │   ├── 03..16_*.sql                    # Migration mở rộng (VietQR, Barcode, SystemSetting, UnitConversion, AuditLog, WorkShift, PriceBook...)
 │   └── ResetDatabase.ps1               # Script reset DB & chạy migration 03–16
 ├── docs/                               # Tài liệu thiết kế, ôn thi & báo cáo
+│   ├── DEFENSE_CHECKLIST_10_OF_10.md   # Checklist bảo vệ đồ án 10/10 ([xem chi tiết](docs/DEFENSE_CHECKLIST_10_OF_10.md))
 │   ├── OOP_STUDY_GUIDE.md              # Bảng tra cứu OOP, SOLID & Design Patterns ôn thi
 │   ├── REFACTOR_PLAN.md                # Kế hoạch & kết quả Deep Refactor Đợt 0–3
 │   ├── baocao/                         # Báo cáo đồ án cuối kỳ MI4090 (main.pdf & nguồn LaTeX)

@@ -25,8 +25,6 @@ classDiagram
     class DrugBatch
     class SupplierGroup
     class Supplier
-    class PurchaseOrder
-    class PurchaseOrderItem
     class ImportReceipt
     class ImportReceiptItem
     class DisposalReceipt
@@ -34,8 +32,6 @@ classDiagram
     class StockAdjustmentReceipt
     class StockAdjustmentItem
     class SupplierDebtPayment
-    class SupplierReturnReceipt
-    class SupplierReturnReceiptItem
 
     BaseEntity <|-- BaseDocument
     BaseEntity <|-- PersonBase
@@ -48,28 +44,21 @@ classDiagram
     PersonBase <|-- User
     PersonBase <|-- Supplier
 
-    BaseDocument <|-- PurchaseOrder
     BaseDocument <|-- ImportReceipt
     BaseDocument <|-- DisposalReceipt
     BaseDocument <|-- StockAdjustmentReceipt
     BaseDocument <|-- SupplierDebtPayment
-    BaseDocument <|-- SupplierReturnReceipt
 
-    PurchaseOrder *-- PurchaseOrderItem
     ImportReceipt *-- ImportReceiptItem
     DisposalReceipt *-- DisposalReceiptItem
     StockAdjustmentReceipt *-- StockAdjustmentItem
-    SupplierReturnReceipt *-- SupplierReturnReceiptItem
 
     DrugCategory "1" --> "*" Drug
     Drug "1" --> "*" DrugUnitConversion
     Drug "1" --> "*" DrugBatch
     SupplierGroup "0..1" --> "*" Supplier
-    Supplier "1" --> "*" PurchaseOrder
     Supplier "1" --> "*" ImportReceipt
     Supplier "1" --> "*" SupplierDebtPayment
-    Supplier "1" --> "*" SupplierReturnReceipt
-    PurchaseOrder "0..1" --> "*" ImportReceipt
 ```
 
 ---

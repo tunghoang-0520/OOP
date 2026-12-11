@@ -164,6 +164,34 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         ExecuteSqlScriptFile(SchemaScriptPath);
         ExecuteSqlScriptFile(SeedScriptPath);
 
+        string[] schemaMigrations =
+        [
+            "03_AddVietQrSetting.sql",
+            "04_AddDrugBarcode.sql",
+            "04_AddUserDegree.sql",
+            "05_AddSystemSetting.sql",
+            "06_AddPharmacyProfileSettings.sql",
+            "07_AddInventoryRulesAndUnitConversions.sql",
+            "07_AddUserDegreeDetails.sql",
+            "08_AddPrintAndPeripheralSettings.sql",
+            "08_AddSalesPricingTaxSettings.sql",
+            "09_AddSecurityAuditBackupSettings.sql",
+            "10_AddGoogleDriveBackupSettings.sql",
+            "10_AddWorkShiftManagement.sql",
+            "11_UpgradeBranch2Catalog.sql",
+            "12_UpgradeCommercialGaps.sql",
+            "13_UpgradeWorkShiftCashFlow.sql",
+            "16_UpgradeBranch3Inventory.sql"
+        ];
+        foreach (string migration in schemaMigrations)
+        {
+            string migrationPath = Path.Combine(RepositoryRoot, "Database", migration);
+            if (File.Exists(migrationPath))
+            {
+                ExecuteSqlScriptFile(migrationPath);
+            }
+        }
+
         SqlConnection.ClearAllPools();
     }
 

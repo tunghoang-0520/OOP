@@ -54,13 +54,16 @@ public sealed class RbacMatrixActionFilter : IAsyncActionFilter
             return;
         }
 
-        IReadOnlyList<UserRole> allowedRoles = _rbacMatrixProvider.GetAllowedRoles(featureAttr.FeatureKey);
+        IReadOnlyList<UserRole> allowedRoles = ResolveAllowedRolesForRequest(
+            featureAttr.FeatureKey,
+            context.HttpContext.Request.Method);
+
         if (!allowedRoles.Contains(_userContext.Role.Value))
         {
             throw new UnauthorizedAccessDomainException(
                 allowedRoles,
                 _userContext.Role,
-                $"Vai trò '{_userContext.Role.Value}' không có quyền truy cập chức năng '{featureAttr.FeatureKey}' theo ma trận phân quyền hiện tại.");
+                $"Vai trò '{_userContext.Role.Value}' không có quyền thực hiện thao tác trên chức năng '{featureAttr.FeatureKey}' theo ma trận phân quyền hiện tại.");
         }
 
         using (RoleGuard.BeginDynamicFeatureScope(allowedRoles))
@@ -68,4 +71,41 @@ public sealed class RbacMatrixActionFilter : IAsyncActionFilter
             await next();
         }
     }
+
+    private IReadOnlyList<UserRole> ResolveAllowedRolesForRequest(string featureKey, string httpMethod)
+    {
+        if (!IsMutatingMethod(httpMethod))
+        {
+            return _rbacMatrixProvider.GetAllowedRoles(featureKey);
+        }
+
+        RbacMatrixEntry? entry = _rbacMatrixProvider.Current
+            .FirstOrDefault(e => string.Equals(e.FeatureKey, featureKey, StringComparison.OrdinalIgnoreCase));
+
+        if (entry is null)
+        {
+            return _rbacMatrixProvider.GetAllowedRoles(featureKey);
+        }
+
+        var writeRoles = new List<UserRole>(3);
+        foreach (UserRole role in new[] { UserRole.Admin, UserRole.WarehouseManager, UserRole.Pharmacist })
+        {
+            if (HasWriteAccess(entry.GetAccessForRole(role)))
+            {
+                writeRoles.Add(role);
+            }
+        }
+
+        return writeRoles;
+    }
+
+    private static bool IsMutatingMethod(string httpMethod) =>
+        HttpMethods.IsPost(httpMethod) ||
+        HttpMethods.IsPut(httpMethod) ||
+        HttpMethods.IsPatch(httpMethod) ||
+        HttpMethods.IsDelete(httpMethod);
+
+    private static bool HasWriteAccess(string? access) =>
+        !string.IsNullOrWhiteSpace(access) &&
+        !string.Equals(access.Trim(), "Xem", StringComparison.OrdinalIgnoreCase);
 }

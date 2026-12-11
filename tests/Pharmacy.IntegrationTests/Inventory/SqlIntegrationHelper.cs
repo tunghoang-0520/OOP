@@ -45,7 +45,7 @@ internal static class SqlIntegrationHelper
         var psi = new ProcessStartInfo
         {
             FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\" -SkipExtendedSeed",
             WorkingDirectory = root,
             RedirectStandardOutput = true,
             RedirectStandardError = true,

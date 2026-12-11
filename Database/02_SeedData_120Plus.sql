@@ -157,18 +157,22 @@ VALUES
     (97, N'TH097', N'00500102', N'SHAMPOO CICLOPIROX VCP 100ML - DẦU GỘI TRỊ NẤM', 9, N'Ciclopirox 1g', N'Hộp', 230000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
     (98, N'TH098', N'00048773', N'OTRERA 0.1% AN THIÊN 10ML', 10, N'Xylometazoline hydrochloride 0.1%', N'Hộp', 25000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
     (99, N'TH099', N'00047549', N'THUỐC VIÊM XOANG CAP ABIPHA 3X10', 10, N'Bạch chỉ 225mg, Thương nhĩ tử 300mg, Phòng phong 225mg, Hoàng kỳ 375mg, Tân di hoa 225mg, Bạc hà 75mg', N'Hộp', 105000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
-    (100, N'TH100', N'00007748', N'V.ROHTO VITAMIN 13ML', 10, N'Natri chondroitin sulfat 13.0mg, Chlorphenamine 3.9mg, Vitamin B6 13.0mg, Vitamin E 6.5mg', N'Chai', 55000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00');
+    (100, N'TH100', N'00007748', N'V.ROHTO VITAMIN 13ML', 10, N'Natri chondroitin sulfat 13.0mg, Chlorphenamine 3.9mg, Vitamin B6 13.0mg, Vitamin E 6.5mg', N'Chai', 55000.00, 20, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (101, N'TH101', N'00033991', N'AMOXICILLIN 500MG DHG 10X10', 9, N'Amoxicillin 500mg', N'Hộp', 65000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00'),
+    (102, N'TH102', N'00033992', N'SMECTA DIOSMECTITE 3G IPSEN 30 GÓI', 8, N'Diosmectite 3g', N'Hộp', 120000.00, 10, N'Thường', 1, 1, '2026-12-01 08:00:00');
 SET IDENTITY_INSERT dbo.Drug OFF;
 
--- 5. IMPORT RECEIPTS (dbo.ImportReceipt — 4 Completed rows)
+-- 5. IMPORT RECEIPTS (dbo.ImportReceipt — 5 Completed + 1 Draft)
 SET IDENTITY_INSERT dbo.ImportReceipt ON;
 INSERT INTO dbo.ImportReceipt
     (ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId, Status, TotalImportAmount, Notes, CreatedAt, UpdatedAt)
 VALUES
-    (1, N'PN-202612-001', '2026-12-01 08:00:00', 1, 2, 2, 93565500.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC01 (dữ liệu Long Châu)', '2026-12-01 08:00:00', '2026-12-01 08:00:00'),
-    (2, N'PN-202612-002', '2026-12-01 09:00:00', 2, 2, 2, 76180125.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC02 (dữ liệu Long Châu)', '2026-12-01 09:00:00', '2026-12-01 09:00:00'),
+    (1, N'PN-202612-001', '2026-12-01 08:00:00', 1, 2, 2, 96445500.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC01 (dữ liệu Long Châu + Amoxicillin)', '2026-12-01 08:00:00', '2026-12-01 08:00:00'),
+    (2, N'PN-202612-002', '2026-12-01 09:00:00', 2, 2, 2, 80680125.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC02 (dữ liệu Long Châu + Diosmectite)', '2026-12-01 09:00:00', '2026-12-01 09:00:00'),
     (3, N'PN-202612-003', '2026-12-01 10:00:00', 3, 2, 2, 109291500.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC03 (dữ liệu Long Châu)', '2026-12-01 10:00:00', '2026-12-01 10:00:00'),
-    (4, N'PN-202612-004', '2026-12-01 11:00:00', 4, 2, 2, 106926000.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC04 (dữ liệu Long Châu)', '2026-12-01 11:00:00', '2026-12-01 11:00:00');
+    (4, N'PN-202612-004', '2026-12-01 11:00:00', 4, 2, 2, 106926000.00, N'Nhập kho lô hàng ban đầu từ nhà cung cấp NCC04 (dữ liệu Long Châu)', '2026-12-01 11:00:00', '2026-12-01 11:00:00'),
+    (5, N'PN-202612-005', '2026-12-01 14:00:00', 1, 2, 1, 300000.00, N'Phiếu nhập nháp chờ duyệt bổ sung lô TH001', '2026-12-01 14:00:00', '2026-12-01 14:00:00'),
+    (6, N'PN-202609-001', '2026-09-05 08:00:00', 1, 2, 2, 930000.00, N'Nhập kho kỳ tháng 09/2026 (phục vụ theo dõi lô cận/hết hạn)', '2026-09-05 08:00:00', '2026-09-05 08:00:00');
 SET IDENTITY_INSERT dbo.ImportReceipt OFF;
 
 -- 6. IMPORT RECEIPT ITEMS (dbo.ImportReceiptItem — 100 rows)
@@ -275,7 +279,12 @@ VALUES
     (97, 1, 97, N'LC26-097', '2026-06-08', '2028-06-07', 40, 172500.00),
     (98, 2, 98, N'LC26-098', '2026-06-09', '2028-06-08', 50, 18750.00),
     (99, 3, 99, N'LC26-099', '2026-06-10', '2028-06-09', 60, 78750.00),
-    (100, 4, 100, N'LC26-100', '2026-06-11', '2028-06-10', 70, 41250.00);
+    (100, 4, 100, N'LC26-100', '2026-06-11', '2028-06-10', 70, 41250.00),
+    (101, 1, 101, N'LC26-101', '2026-06-15', '2028-06-15', 60, 48000.00),
+    (102, 2, 102, N'LC26-102', '2026-06-20', '2028-06-20', 50, 90000.00),
+    (103, 5, 1, N'LC26-DRAFT-01', '2026-06-01', '2028-06-01', 20, 15000.00),
+    (104, 6, 101, N'LC26-EXP-01', '2024-11-01', '2026-11-15', 10, 48000.00),
+    (105, 6, 102, N'LC26-EXP-02', '2024-10-01', '2026-10-20', 5, 90000.00);
 SET IDENTITY_INSERT dbo.ImportReceiptItem OFF;
 
 -- 7. DRUG BATCHES (dbo.DrugBatch — 100 Active FEFO batches)
@@ -382,7 +391,11 @@ VALUES
     (97, 97, 1, N'LC26-097', '2026-06-08', '2028-06-07', 40, 40, 172500.00, 1, '2026-12-01 08:30:00'),
     (98, 98, 2, N'LC26-098', '2026-06-09', '2028-06-08', 50, 50, 18750.00, 1, '2026-12-01 08:30:00'),
     (99, 99, 3, N'LC26-099', '2026-06-10', '2028-06-09', 60, 60, 78750.00, 1, '2026-12-01 08:30:00'),
-    (100, 100, 4, N'LC26-100', '2026-06-11', '2028-06-10', 70, 70, 41250.00, 1, '2026-12-01 08:30:00');
+    (100, 100, 4, N'LC26-100', '2026-06-11', '2028-06-10', 70, 70, 41250.00, 1, '2026-12-01 08:30:00'),
+    (101, 101, 1, N'LC26-101', '2026-06-15', '2028-06-15', 60, 57, 48000.00, 1, '2026-12-01 08:30:00'),
+    (102, 102, 2, N'LC26-102', '2026-06-20', '2028-06-20', 50, 48, 90000.00, 1, '2026-12-01 08:30:00'),
+    (103, 101, 6, N'LC26-EXP-01', '2024-11-01', '2026-11-15', 10, 10, 48000.00, 1, '2026-09-05 08:30:00'),
+    (104, 102, 6, N'LC26-EXP-02', '2024-10-01', '2026-10-20', 5, 0, 90000.00, 3, '2026-09-05 08:30:00');
 SET IDENTITY_INSERT dbo.DrugBatch OFF;
 
 -- 8. CUSTOMERS (dbo.Customer — 12 rows)
@@ -532,21 +545,7 @@ SET IDENTITY_INSERT dbo.PriceBookItem OFF;
 
 UPDATE dbo.Customer SET CurrentDebt = 250000.00 WHERE CustomerId = 10;
 
--- 17. BRANCH 3 INVENTORY UPGRADES (Sample Draft SupplierReturn & StockAdjustment)
-SET IDENTITY_INSERT dbo.SupplierReturnReceipt ON;
-INSERT INTO dbo.SupplierReturnReceipt
-    (SupplierReturnReceiptId, ReturnCode, DocumentDate, SupplierId, CreatedByUserId, Status, TotalReturnAmount, Reason, Notes, CreatedAt)
-VALUES
-    (1, N'THNCC-202612-001', '2026-12-01 10:00:00', 1, 2, 1, 300000.00, N'Hàng móp vỏ hộp ngoài khi giao nhận', N'Phiếu nháp mẫu chờ kiểm tra trả NCC', '2026-12-01 10:00:00');
-SET IDENTITY_INSERT dbo.SupplierReturnReceipt OFF;
-
-SET IDENTITY_INSERT dbo.SupplierReturnReceiptItem ON;
-INSERT INTO dbo.SupplierReturnReceiptItem
-    (SupplierReturnReceiptItemId, SupplierReturnReceiptId, DrugId, DrugBatchId, Quantity, UnitReturnPrice)
-VALUES
-    (1, 1, 1, 1, 20, 15000.00);
-SET IDENTITY_INSERT dbo.SupplierReturnReceiptItem OFF;
-
+-- 17. STOCK ADJUSTMENT, DISPOSAL RECEIPTS, SUPPLIER DEBT PAYMENTS, INVOICES & RETURNS (Multi-month 3NF Seed)
 SET IDENTITY_INSERT dbo.StockAdjustmentReceipt ON;
 INSERT INTO dbo.StockAdjustmentReceipt
     (StockAdjustmentReceiptId, AdjustmentCode, DocumentDate, CreatedByUserId, Reason, Status, Notes, CreatedAt)
@@ -558,24 +557,96 @@ SET IDENTITY_INSERT dbo.StockAdjustmentItem ON;
 INSERT INTO dbo.StockAdjustmentItem
     (StockAdjustmentItemId, StockAdjustmentReceiptId, DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice)
 VALUES
-    (1, 1, 5, 5, 100, 102, 2, 28000.00);
+    (1, 1, 5, 5, 75, 77, 2, 30000.00);
 SET IDENTITY_INSERT dbo.StockAdjustmentItem OFF;
 
--- 18. SAMPLE PURCHASE ORDER (Approved — Hàng đang về)
-SET IDENTITY_INSERT dbo.PurchaseOrder ON;
-INSERT INTO dbo.PurchaseOrder
-    (PurchaseOrderId, OrderCode, DocumentDate, ExpectedDeliveryDate, SupplierId, CreatedByUserId, ApprovedByUserId, ApprovedAt, Status, TotalEstimatedAmount, Notes, CreatedAt)
+-- 18. DISPOSAL RECEIPTS (1 Completed + 1 Draft)
+SET IDENTITY_INSERT dbo.DisposalReceipt ON;
+INSERT INTO dbo.DisposalReceipt
+    (DisposalReceiptId, DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, DisposalType, DisposalReason, Status, TotalLossAmount, CreatedAt)
 VALUES
-    (1, N'DDH-202612-001', '2026-12-02 09:00:00', '2026-12-05', 1, 2, 1, '2026-12-02 09:30:00', 2, 1750000.00, N'Đơn đặt bổ sung tồn kho tháng 12/2026', '2026-12-02 09:00:00');
-SET IDENTITY_INSERT dbo.PurchaseOrder OFF;
+    (1, N'XH-202610-001', '2026-10-25 15:00:00', 2, 1, 1, N'Xuất hủy lô thuốc Smecta hết hạn sử dụng tháng 10/2026', 2, 450000.00, '2026-10-25 15:00:00'),
+    (2, N'XH-202612-001', '2026-12-01 10:00:00', 2, NULL, 1, N'Phiếu nháp xuất hủy lô Amoxicillin LC26-EXP-01 hết hạn 15/11/2026', 1, 480000.00, '2026-12-01 10:00:00');
+SET IDENTITY_INSERT dbo.DisposalReceipt OFF;
 
-SET IDENTITY_INSERT dbo.PurchaseOrderItem ON;
-INSERT INTO dbo.PurchaseOrderItem
-    (PurchaseOrderItemId, PurchaseOrderId, DrugId, OrderedQuantity, ReceivedQuantity, EstimatedUnitPrice)
+SET IDENTITY_INSERT dbo.DisposalReceiptItem ON;
+INSERT INTO dbo.DisposalReceiptItem
+    (DisposalReceiptItemId, DisposalReceiptId, DrugBatchId, DisposedQuantity, HistoricalCostPrice)
 VALUES
-    (1, 1, 1, 50, 0, 25000.00),
-    (2, 1, 5, 20, 0, 25000.00);
-SET IDENTITY_INSERT dbo.PurchaseOrderItem OFF;
+    (1, 1, 104, 5, 90000.00),
+    (2, 2, 103, 10, 48000.00);
+SET IDENTITY_INSERT dbo.DisposalReceiptItem OFF;
+
+-- 19. SUPPLIER DEBT PAYMENTS (2 Completed + 1 Cancelled) & DEBT RECONCILIATION
+SET IDENTITY_INSERT dbo.SupplierDebtPayment ON;
+INSERT INTO dbo.SupplierDebtPayment
+    (SupplierDebtPaymentId, PaymentCode, SupplierId, CreatedByUserId, PaymentDate, PaymentAmount, PaymentMethod, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt)
+VALUES
+    (1, N'PCNCC-202610-001', 1, 2, '2026-10-15 10:00:00', 20000000.00, 2, 2, NULL, NULL, NULL, N'Thanh toán công nợ kỳ 1 cho DHG', '2026-10-15 10:00:00'),
+    (2, N'PCNCC-202611-001', 2, 2, '2026-11-15 10:00:00', 15000000.00, 2, 2, NULL, NULL, NULL, N'Thanh toán công nợ kỳ 1 cho Traphaco', '2026-11-15 10:00:00'),
+    (3, N'PCNCC-202611-002', 1, 2, '2026-11-20 10:00:00',  5000000.00, 1, 3, N'Nhập nhầm số tiền', 1, '2026-11-20 10:30:00', N'Phiếu chi đã hủy', '2026-11-20 10:00:00');
+SET IDENTITY_INSERT dbo.SupplierDebtPayment OFF;
+
+UPDATE dbo.Supplier SET CurrentDebt =  77375500.00 WHERE SupplierId = 1;
+UPDATE dbo.Supplier SET CurrentDebt =  65680125.00 WHERE SupplierId = 2;
+UPDATE dbo.Supplier SET CurrentDebt = 109291500.00 WHERE SupplierId = 3;
+UPDATE dbo.Supplier SET CurrentDebt = 106926000.00 WHERE SupplierId = 4;
+
+-- 20. INVOICES & ITEMS (8 Invoices across Sep-Dec 2026: Completed + Cancelled, OTC + Rx)
+SET IDENTITY_INSERT dbo.Invoice ON;
+INSERT INTO dbo.Invoice
+    (InvoiceId, InvoiceCode, DocumentDate, CustomerId, CreatedByUserId,
+     PaymentMethod, DiscountStrategyCode, Subtotal, DiscountAmount, TotalAmount,
+     EarnedPoints, Status, CancelReason, CancelledByUserId, CancelledAt, Notes, CreatedAt)
+VALUES
+    (1, N'HD-202609-001', '2026-09-15 09:30:00', 1, 3, 1, N'NONE', 100000.00, 0.00, 100000.00, 10, 2, NULL, NULL, NULL, N'Bán lẻ OTC tháng 09', '2026-09-15 09:30:00'),
+    (2, N'HD-202609-002', '2026-09-25 14:15:00', 2, 3, 2, N'NONE', 135000.00, 0.00, 135000.00, 13, 2, NULL, NULL, NULL, N'Bán lẻ chuyển khoản tháng 09', '2026-09-25 14:15:00'),
+    (3, N'HD-202610-001', '2026-10-10 10:20:00', 2, 5, 1, N'NONE', 195000.00, 0.00, 195000.00, 19, 2, NULL, NULL, NULL, N'Bán kháng sinh tháng 10', '2026-10-10 10:20:00'),
+    (4, N'HD-202610-002', '2026-10-20 16:00:00', 3, 5, 2, N'NONE', 240000.00, 0.00, 240000.00, 24, 2, NULL, NULL, NULL, N'Bán lẻ Smecta tháng 10', '2026-10-20 16:00:00'),
+    (5, N'HD-202611-001', '2026-11-05 11:00:00', 4, 3, 1, N'NONE', 150000.00, 0.00, 150000.00, 0, 3, N'Khách đổi ý không lấy thuốc', 1, '2026-11-05 11:15:00', N'Hóa đơn đã hủy mẫu', '2026-11-05 11:00:00'),
+    (6, N'HD-202611-002', '2026-11-18 15:30:00', 5, 3, 1, N'CATALOG_PROMOTION', 300000.00, 30000.00, 270000.00, 27, 2, NULL, NULL, NULL, N'Áp dụng KM-THANG11-10', '2026-11-18 15:30:00'),
+    (7, N'HD-202611-003', '2026-11-28 09:45:00', 6, 1, 1, N'NONE', 200000.00, 0.00, 200000.00, 20, 2, NULL, NULL, NULL, N'Admin bán kiểm tra quầy', '2026-11-28 09:45:00'),
+    (8, N'HD-202612-001', '2026-12-01 09:00:00', 2, 3, 2, N'CATALOG_PROMOTION', 250000.00, 25000.00, 225000.00, 22, 2, NULL, NULL, NULL, N'Hóa đơn trong 24h phục vụ kiểm thử hủy/đổi trả', '2026-12-01 09:00:00');
+SET IDENTITY_INSERT dbo.Invoice OFF;
+
+SET IDENTITY_INSERT dbo.InvoiceItem ON;
+INSERT INTO dbo.InvoiceItem
+    (InvoiceItemId, InvoiceId, DrugId, DrugBatchId, Quantity, HistoricalUnitPrice, HistoricalCostPrice)
+VALUES
+    (1, 1,   1,   1, 5,  20000.00, 15000.00),
+    (2, 2,   2,   2, 5,  27000.00, 20250.00),
+    (3, 3, 101, 101, 3,  65000.00, 48000.00),
+    (4, 4, 102, 102, 2, 120000.00, 90000.00),
+    (5, 5,  62,  62, 3,  50000.00, 37500.00),
+    (6, 6,   4,   4, 5,  60000.00, 45000.00),
+    (7, 7,   5,   5, 5,  40000.00, 30000.00),
+    (8, 8,  62,  62, 5,  50000.00, 37500.00);
+SET IDENTITY_INSERT dbo.InvoiceItem OFF;
+
+-- Sync Batch QuantityOnHand after net completed sales & returns
+UPDATE dbo.DrugBatch SET QuantityOnHand = 35 WHERE DrugBatchId = 1;
+UPDATE dbo.DrugBatch SET QuantityOnHand = 45 WHERE DrugBatchId = 2;
+UPDATE dbo.DrugBatch SET QuantityOnHand = 66 WHERE DrugBatchId = 4;
+UPDATE dbo.DrugBatch SET QuantityOnHand = 75 WHERE DrugBatchId = 5;
+UPDATE dbo.DrugBatch SET QuantityOnHand = 45 WHERE DrugBatchId = 62;
+
+-- 21. RETURN RECEIPTS & ITEMS (1 Completed + 1 Cancelled)
+SET IDENTITY_INSERT dbo.ReturnReceipt ON;
+INSERT INTO dbo.ReturnReceipt
+    (ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId,
+     DocumentDate, TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt)
+VALUES
+    (1, N'TH-202611-001', 6, 5, 3, '2026-11-20 10:00:00', 1, N'Khách trả bớt 1 hộp Exopadin dư liều', 60000.00, 2, N'Hoàn tiền mặt & hoàn tồn kho lô 4', '2026-11-20 10:00:00'),
+    (2, N'TH-202611-002', 7, 6, 3, '2026-11-29 11:00:00', 1, N'Phiếu trả lập nhầm đã hủy', 40000.00, 3, N'Đã hủy phiếu đổi trả', '2026-11-29 11:00:00');
+SET IDENTITY_INSERT dbo.ReturnReceipt OFF;
+
+SET IDENTITY_INSERT dbo.ReturnReceiptItem ON;
+INSERT INTO dbo.ReturnReceiptItem
+    (ReturnReceiptItemId, ReturnReceiptId, DrugId, DrugBatchId, ReturnedQuantity, HistoricalRefundUnitPrice, RestockToInventory)
+VALUES
+    (1, 1, 4, 4, 1, 60000.00, 1),
+    (2, 2, 5, 5, 1, 40000.00, 1);
+SET IDENTITY_INSERT dbo.ReturnReceiptItem OFF;
 
 COMMIT TRANSACTION;
 GO

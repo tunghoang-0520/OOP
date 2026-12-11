@@ -61,10 +61,10 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
         HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
         Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
 
-        // TH001 (1: Paracetamol+Caffeine), TH002 (2: Paracetamol), TH004 (4: Amoxicillin), TH010 (10: Diosmectite)
+        // TH062 (62: Paracetamol), TH063 (63: Paracetamol), TH101 (101: Amoxicillin), TH102 (102: Diosmectite)
         HttpResponseMessage res = await client.PostAsJsonAsync("/api/sales/clinical-safety", new
         {
-            drugIds = new[] { 1, 2, 4, 10 }
+            drugIds = new[] { 62, 63, 101, 102 }
         });
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
 

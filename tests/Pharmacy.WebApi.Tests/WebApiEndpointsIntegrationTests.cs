@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Pharmacy.WebApi.Tests;
 
@@ -65,6 +66,21 @@ public sealed class PharmacyWebApiFactory : WebApplicationFactory<Program>
         EnsureIsolatedDatabase();
         builder.UseEnvironment("Testing");
         Environment.SetEnvironmentVariable("PHARMACY_NO_BROWSER", "1");
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<Pharmacy.Sales.Contracts.IPrescriptionOcrProvider>(sp =>
+            {
+                Pharmacy.Infrastructure.Config.PharmacyAppConfig cfg = sp.GetRequiredService<Pharmacy.Infrastructure.Config.PharmacyAppConfig>();
+                Pharmacy.Infrastructure.Config.PharmacyAppConfig offlineCfg = cfg with
+                {
+                    GeminiAi = new Pharmacy.Infrastructure.Config.GeminiAiConfig(string.Empty, "gemini-3.5-flash-lite", 20, true)
+                };
+                return new Pharmacy.Infrastructure.Ai.GeminiPrescriptionOcrProvider(
+                    new HttpClient(),
+                    offlineCfg,
+                    systemConfigProvider: null);
+            });
+        });
     }
 
     protected override void Dispose(bool disposing)
@@ -102,7 +118,7 @@ public sealed class PharmacyWebApiFactory : WebApplicationFactory<Program>
         var psi = new ProcessStartInfo
         {
             FileName = "powershell",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\" -DatabaseName \"{databaseName}\"",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\" -DatabaseName \"{databaseName}\" -SkipExtendedSeed",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

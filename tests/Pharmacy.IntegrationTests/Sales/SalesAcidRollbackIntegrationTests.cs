@@ -23,22 +23,20 @@ public sealed class SalesAcidRollbackIntegrationTests
     [Fact]
     public void IT02_CancelCompletedInvoice_RestoresTv1BatchStockAndDeductsCustomerPointsInRealDb()
     {
-        // Arrange — Nạp sạch Seed Data 190 dòng; HD #18 (HD-202611-007) lập 2026-11-30 22:00,
-        // bán Lô #1 (SL 6, tồn seed 65) + Lô #2 (SL 4, tồn seed 22), KH #2 (KH002, 240 điểm Silver, cộng 56 điểm)
+        // Arrange — Nạp sạch Seed Data; HD #8 (HD-202612-001) lập 2026-12-01 09:00,
+        // bán Lô #62 (TH062, SL 5, tồn seed 45), KH #2 (KH002, 240 điểm Silver, cộng 22 điểm)
         _db.ResetToCleanSeed();
 
-        DbInvoiceSnapshot? invoiceBefore = _db.GetInvoiceSnapshot(18);
-        DbBatchSnapshot batch1Before = _db.GetBatchSnapshot(1);
-        DbBatchSnapshot batch2Before = _db.GetBatchSnapshot(2);
+        DbInvoiceSnapshot? invoiceBefore = _db.GetInvoiceSnapshot(8);
+        DbBatchSnapshot batch62Before = _db.GetBatchSnapshot(62);
         DbCustomerSnapshot customerBefore = _db.GetCustomerSnapshot(2);
 
         Assert.NotNull(invoiceBefore);
-        Assert.Equal("HD-202611-007", invoiceBefore.InvoiceCode);
+        Assert.Equal("HD-202612-001", invoiceBefore.InvoiceCode);
         Assert.Equal(DocumentStatus.Completed, invoiceBefore.Status);
-        Assert.Equal(564_540m, invoiceBefore.TotalAmount);
-        Assert.Equal(56, invoiceBefore.EarnedPoints);
-        Assert.Equal(65, batch1Before.QuantityOnHand);
-        Assert.Equal(22, batch2Before.QuantityOnHand);
+        Assert.Equal(225_000m, invoiceBefore.TotalAmount);
+        Assert.Equal(22, invoiceBefore.EarnedPoints);
+        Assert.Equal(45, batch62Before.QuantityOnHand);
         Assert.Equal(240, customerBefore.LoyaltyPoints);
         Assert.Equal(CustomerTier.Silver, customerBefore.MemberTier);
 
@@ -48,13 +46,13 @@ public sealed class SalesAcidRollbackIntegrationTests
         var cancelledObserver = new RecordingObserver<InvoiceCancelledEvent>();
         scope.EventBus.Subscribe(cancelledObserver);
 
-        var cancelTime = new DateTime(2026, 12, 1, 10, 0, 0); // Sau 12 giờ (<= biên 24h BR09)
-        const string reason = "Khách yêu cầu trả hàng trong 12 giờ (IT02)";
+        var cancelTime = new DateTime(2026, 12, 1, 10, 0, 0); // Sau 1 giờ (<= biên 24h BR09)
+        const string reason = "Khách yêu cầu trả hàng trong 1 giờ (IT02)";
 
         // Act — Admin gọi hủy hóa đơn Completed xuyên phân hệ TV2 -> TV1 trên SQL Server thật
         try
         {
-            scope.SalesService.CancelInvoice(invoiceId: 18, reason: reason, cancelTime: cancelTime);
+            scope.SalesService.CancelInvoice(invoiceId: 8, reason: reason, cancelTime: cancelTime);
         }
         finally
         {
@@ -62,9 +60,8 @@ public sealed class SalesAcidRollbackIntegrationTests
         }
 
         // Assert — Đọc lại từ kết nối SQL độc lập khẳng định Commit đầy đủ cả TV1 và TV2
-        DbInvoiceSnapshot? invoiceAfter = _db.GetInvoiceSnapshot(18);
-        DbBatchSnapshot batch1After = _db.GetBatchSnapshot(1);
-        DbBatchSnapshot batch2After = _db.GetBatchSnapshot(2);
+        DbInvoiceSnapshot? invoiceAfter = _db.GetInvoiceSnapshot(8);
+        DbBatchSnapshot batch62After = _db.GetBatchSnapshot(62);
         DbCustomerSnapshot customerAfter = _db.GetCustomerSnapshot(2);
 
         Assert.NotNull(invoiceAfter);
@@ -73,42 +70,39 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.Equal(cancelTime, invoiceAfter.CancelledAt);
         Assert.Equal(reason, invoiceAfter.CancelReason);
 
-        // Tồn kho từng lô bên TV1 hoàn đủ 65 + 6 = 71 và 22 + 4 = 26
-        Assert.Equal(71, batch1After.QuantityOnHand);
-        Assert.Equal(BatchStatus.Active, batch1After.Status);
-        Assert.Equal(26, batch2After.QuantityOnHand);
-        Assert.Equal(BatchStatus.Active, batch2After.Status);
+        // Tồn kho từng lô bên TV1 hoàn đủ 45 + 5 = 50
+        Assert.Equal(50, batch62After.QuantityOnHand);
+        Assert.Equal(BatchStatus.Active, batch62After.Status);
 
-        // Điểm khách hàng giảm chính xác 240 - 56 = 184 (vẫn Silver >= 100)
-        Assert.Equal(184, customerAfter.LoyaltyPoints);
+        // Điểm khách hàng giảm chính xác 240 - 22 = 218 (vẫn Silver >= 100)
+        Assert.Equal(218, customerAfter.LoyaltyPoints);
         Assert.Equal(CustomerTier.Silver, customerAfter.MemberTier);
 
         // Observer phát sự kiện đúng 1 lần sau Commit
         InvoiceCancelledEvent published = Assert.Single(cancelledObserver.Events);
-        Assert.Equal(18, published.InvoiceId);
-        Assert.Equal("HD-202611-007", published.InvoiceCode);
-        Assert.Equal(564_540m, published.TotalAmount);
+        Assert.Equal(8, published.InvoiceId);
+        Assert.Equal("HD-202612-001", published.InvoiceCode);
+        Assert.Equal(225_000m, published.TotalAmount);
 
         // Kiểm chứng thêm State Guard BR09 trên DB thật: hủy lần 2 phải ném InvalidStateTransitionException và không hoàn kho đúp
         Assert.Throws<InvalidStateTransitionException>(() =>
-            scope.SalesService.CancelInvoice(invoiceId: 18, reason: "Hủy lặp lần 2", cancelTime: cancelTime.AddMinutes(5)));
-        Assert.Equal(71, _db.GetBatchSnapshot(1).QuantityOnHand);
-        Assert.Equal(26, _db.GetBatchSnapshot(2).QuantityOnHand);
-        Assert.Equal(184, _db.GetCustomerSnapshot(2).LoyaltyPoints);
+            scope.SalesService.CancelInvoice(invoiceId: 8, reason: "Hủy lặp lần 2", cancelTime: cancelTime.AddMinutes(5)));
+        Assert.Equal(50, _db.GetBatchSnapshot(62).QuantityOnHand);
+        Assert.Equal(218, _db.GetCustomerSnapshot(2).LoyaltyPoints);
     }
 
     [Fact]
     public void IT04_CompleteSale_WhenFaultInjectedAtLoyaltyStep_RollsBackTv1StockAndLeavesZeroOrphanRecords()
     {
         // Arrange — Nạp sạch Seed Data; bán cho KH008 (740đ Gold)
-        // TH007 (SL 6 -> trừ Lô #15 tồn 48) và TH008 (SL 4 -> trừ Lô #11 tồn 25).
+        // TH007 (SL 6 -> trừ Lô #7 tồn 40) và TH008 (SL 4 -> trừ Lô #8 tồn 50).
         // Tiêm FaultInjectingCustomerRepository nổ ở bước cuối UpdateLoyalty sau khi TV1 đã trừ kho & TV2 đã ghi HĐ.
         _db.ResetToCleanSeed();
 
-        Assert.Equal(48, _db.GetBatchSnapshot(15).QuantityOnHand);
-        Assert.Equal(25, _db.GetBatchSnapshot(11).QuantityOnHand);
-        Assert.Equal(18, _db.GetInvoiceCount());
-        Assert.Equal(36, _db.GetInvoiceLineCount());
+        Assert.Equal(40, _db.GetBatchSnapshot(7).QuantityOnHand);
+        Assert.Equal(50, _db.GetBatchSnapshot(8).QuantityOnHand);
+        Assert.Equal(8, _db.GetInvoiceCount());
+        Assert.Equal(8, _db.GetInvoiceLineCount());
         Assert.Equal(740, _db.GetCustomerSnapshot(8).LoyaltyPoints);
 
         FaultInjectingCustomerRepository? faultDecorator = null;
@@ -154,10 +148,10 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.False(scope.UnitOfWork.HasActiveTransaction);
 
         // Kiểm tra trực tiếp trên kết nối SQL độc lập: 0 dòng mồ côi, tồn TV1 & Customer giữ nguyên 100%
-        Assert.Equal(48, _db.GetBatchSnapshot(15).QuantityOnHand);
-        Assert.Equal(25, _db.GetBatchSnapshot(11).QuantityOnHand);
-        Assert.Equal(18, _db.GetInvoiceCount());
-        Assert.Equal(36, _db.GetInvoiceLineCount());
+        Assert.Equal(40, _db.GetBatchSnapshot(7).QuantityOnHand);
+        Assert.Equal(50, _db.GetBatchSnapshot(8).QuantityOnHand);
+        Assert.Equal(8, _db.GetInvoiceCount());
+        Assert.Equal(8, _db.GetInvoiceLineCount());
         Assert.False(_db.InvoiceCodeExists("HD-IT04-ROLLBACK"));
 
         DbCustomerSnapshot customerAfter = _db.GetCustomerSnapshot(8);
@@ -171,13 +165,12 @@ public sealed class SalesAcidRollbackIntegrationTests
     [Fact]
     public void IT06_CancelInvoice_WhenFaultInjectedAtLoyaltyStep_RollsBackInvoiceStatusAndTv1RestoredStock()
     {
-        // Arrange — Nạp sạch Seed Data; hủy HD #18 (Completed) với FaultInjectingCustomerRepository nổ ở bước trừ điểm KH
-        // sau khi SqlInvoiceRepository đã đổi Invoice=Cancelled và TV1 InventoryService đã hoàn tồn Lô #1 & Lô #2.
+        // Arrange — Nạp sạch Seed Data; hủy HD #8 (Completed) với FaultInjectingCustomerRepository nổ ở bước trừ điểm KH
+        // sau khi SqlInvoiceRepository đã đổi Invoice=Cancelled và TV1 InventoryService đã hoàn tồn Lô #62.
         _db.ResetToCleanSeed();
 
-        Assert.Equal(DocumentStatus.Completed, _db.GetInvoiceSnapshot(18)!.Status);
-        Assert.Equal(65, _db.GetBatchSnapshot(1).QuantityOnHand);
-        Assert.Equal(22, _db.GetBatchSnapshot(2).QuantityOnHand);
+        Assert.Equal(DocumentStatus.Completed, _db.GetInvoiceSnapshot(8)!.Status);
+        Assert.Equal(45, _db.GetBatchSnapshot(62).QuantityOnHand);
         Assert.Equal(240, _db.GetCustomerSnapshot(2).LoyaltyPoints);
 
         FaultInjectingCustomerRepository? faultDecorator = null;
@@ -197,7 +190,7 @@ public sealed class SalesAcidRollbackIntegrationTests
         {
             ex = Assert.Throws<DataAccessException>(() =>
                 scope.SalesService.CancelInvoice(
-                    invoiceId: 18,
+                    invoiceId: 8,
                     reason: "Kiểm chứng ACID Rollback hủy hóa đơn IT06",
                     cancelTime: new DateTime(2026, 12, 1, 10, 0, 0)));
         }
@@ -213,14 +206,13 @@ public sealed class SalesAcidRollbackIntegrationTests
         Assert.False(scope.UnitOfWork.HasActiveTransaction);
 
         // Đọc lại từ SQL Server độc lập: Invoice giữ nguyên Completed, tồn kho TV1 không bị cộng đúp, điểm KH giữ nguyên
-        DbInvoiceSnapshot invoiceAfter = _db.GetInvoiceSnapshot(18)!;
+        DbInvoiceSnapshot invoiceAfter = _db.GetInvoiceSnapshot(8)!;
         Assert.Equal(DocumentStatus.Completed, invoiceAfter.Status);
         Assert.Null(invoiceAfter.CancelledByUserId);
         Assert.Null(invoiceAfter.CancelledAt);
         Assert.Null(invoiceAfter.CancelReason);
 
-        Assert.Equal(65, _db.GetBatchSnapshot(1).QuantityOnHand);
-        Assert.Equal(22, _db.GetBatchSnapshot(2).QuantityOnHand);
+        Assert.Equal(45, _db.GetBatchSnapshot(62).QuantityOnHand);
 
         DbCustomerSnapshot customerAfter = _db.GetCustomerSnapshot(2);
         Assert.Equal(240, customerAfter.LoyaltyPoints);
