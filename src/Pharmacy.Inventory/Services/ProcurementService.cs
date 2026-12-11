@@ -20,7 +20,6 @@ public sealed class ProcurementService
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
-    private readonly IPurchaseOrderRepository? _purchaseOrderRepo;
 
     public ProcurementService(
         IImportReceiptRepository importReceiptRepo,
@@ -29,8 +28,7 @@ public sealed class ProcurementService
         IDrugRepository drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
-        IPharmacyEventBus eventBus,
-        IPurchaseOrderRepository? purchaseOrderRepo = null)
+        IPharmacyEventBus eventBus)
     {
         ArgumentNullException.ThrowIfNull(importReceiptRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -47,7 +45,6 @@ public sealed class ProcurementService
         _uow = uow;
         _userContext = userContext;
         _eventBus = eventBus;
-        _purchaseOrderRepo = purchaseOrderRepo;
     }
 
     public IReadOnlyList<ImportReceipt> GetImports(
@@ -160,24 +157,6 @@ public sealed class ProcurementService
             {
                 supplier.IncreaseDebt(debtDelta, effectiveNow);
                 _supplierRepo.Update(supplier, _uow);
-            }
-
-            if (importDoc.PurchaseOrderId is int poId && _purchaseOrderRepo is not null)
-            {
-                PurchaseOrder? po = _purchaseOrderRepo.GetById(poId, _uow);
-                if (po is not null)
-                {
-                    var poDrugIds = po.Items.Select(i => i.DrugId).ToHashSet();
-                    foreach (ImportReceiptItem item in importDoc.Items)
-                    {
-                        if (poDrugIds.Contains(item.DrugId))
-                        {
-                            po.RecordReceipt(item.DrugId, item.Quantity, effectiveNow);
-                        }
-                    }
-
-                    _purchaseOrderRepo.Update(po, _uow);
-                }
             }
 
             _uow.Commit();

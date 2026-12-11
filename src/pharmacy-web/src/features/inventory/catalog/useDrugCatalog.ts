@@ -40,7 +40,6 @@ export function useDrugCatalog() {
   const [listPrice, setListPrice] = useState('0');
   const [minimumStockLevel, setMinimumStockLevel] = useState('10');
   const [maximumStockLevel, setMaximumStockLevel] = useState('');
-  const [pendingReceiveQuantity, setPendingReceiveQuantity] = useState(0);
   const [isReturnable, setIsReturnable] = useState(true);
   const [selectedIsActive, setSelectedIsActive] = useState(true);
 
@@ -132,7 +131,6 @@ export function useDrugCatalog() {
     setListPrice('0');
     setMinimumStockLevel(String(rules.defaultMinStockThreshold));
     setMaximumStockLevel('');
-    setPendingReceiveQuantity(0);
     setIsReturnable(true);
     setSelectedIsActive(true);
     setIsPrescriptionDrug(false);
@@ -161,7 +159,6 @@ export function useDrugCatalog() {
     setListPrice(String(d.listPrice));
     setMinimumStockLevel(String(d.minimumStockLevel));
     setMaximumStockLevel(d.maximumStockLevel != null ? String(d.maximumStockLevel) : '');
-    setPendingReceiveQuantity(d.pendingReceiveQuantity ?? 0);
     setIsReturnable(d.isReturnable ?? true);
     setSelectedIsActive(d.isActive);
     setIsPrescriptionDrug(Boolean(d.isPrescriptionDrug));
@@ -284,7 +281,7 @@ export function useDrugCatalog() {
     drugCode, setDrugCode, drugName, setDrugName, shortName, setShortName,
     barcode, setBarcode, drugGroupId, setDrugGroupId, activeIngredient, setActiveIngredient,
     unit, setUnit, listPrice, setListPrice, minimumStockLevel, setMinimumStockLevel,
-    maximumStockLevel, setMaximumStockLevel, pendingReceiveQuantity,
+    maximumStockLevel, setMaximumStockLevel,
     isReturnable, setIsReturnable, selectedIsActive,
     isPrescriptionDrug, setIsPrescriptionDrug, nationalDrugCode, setNationalDrugCode,
     registrationNumber, setRegistrationNumber, dosageForm, setDosageForm,

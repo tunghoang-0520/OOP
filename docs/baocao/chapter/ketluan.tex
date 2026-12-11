@@ -1,0 +1,32 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Kết luận và Hướng phát triển}
+\label{chap:conclusion}
+
+\section{Kết luận chung}
+Qua quá trình nghiên cứu, thiết kế và kiểm chứng thực nghiệm, nhóm đã hoàn thành trọn vẹn các mục tiêu đề ra của đồ án \textbf{Thiết kế và mô phỏng bộ điều khiển Cache 4\,KB 2-Way Set-Associative bằng ngôn ngữ Verilog}. Những kết quả nổi bật đạt được bao gồm:
+\begin{itemize}
+    \item \textbf{Hoàn thiện kiến trúc phần cứng RTL đồng bộ và tham số hóa:} Xây dựng thành công toàn bộ 6 module tổng hợp được (\texttt{cache\_defines.vh}, \texttt{tag\_array.v}, \texttt{data\_array.v}, \texttt{lru\_logic.v}, \texttt{cache\_controller.v}, \texttt{cache\_top.v}) với tổng ngân sách SRAM $38{,}784\,\text{bits}$ ($\approx 4.73\,\text{KiB}$), tối ưu không lưu trữ $7$ bit Index.
+    \item \textbf{Đảm bảo tốc độ đáp ứng Hit 1 chu kỳ và tối ưu hóa Miss:} Nhờ đọc tổ hợp, so sánh Tag song song trên cả hai Way, mạch trộn từ \texttt{merged\_line} và mạch \textit{Refill Bypass}, hệ thống phục vụ \textit{Read/Write Hit} trong đúng $1$ chu kỳ, \textit{Clean Miss} trong $10$ chu kỳ và \textit{Dirty Miss} trong $18$ chu kỳ.
+    \item \textbf{Hiện thực hóa chính xác chính sách Write-Back, Write-Allocate và True LRU:} Cờ \texttt{Dirty} được tách biệt rõ ràng giúp bỏ qua pha \textit{Write-Back} đối với nạn nhân sạch, trong khi khối \texttt{lru\_logic.v} sử dụng đúng $1$ bit mỗi Set kết hợp 3 mức ưu tiên chọn nạn nhân giúp giảm xung đột \textit{ping-pong}.
+    \item \textbf{Xây dựng mô hình DRAM và kiểm chứng thành công 100\% kịch bản:} Mô hình \texttt{main\_memory\_model.v} ($256\,\text{KB}$, \texttt{LATENCY\_CYCLES = 6}) phối hợp cơ chế chống giao dịch ảo 2 lớp với \texttt{cache\_controller} đã vượt qua toàn bộ $8$ kịch bản kiểm thử ($26$ giao dịch) trong \texttt{tb\_cache\_top.v} với $0$ lỗi và chỉ số $\text{AMAT} = 5.42$ chu kỳ ($54.23\,\text{ns}$ ở $100\,\text{MHz}$).
+\end{itemize}
+
+\section{Các giả định và hạn chế của thiết kế hiện tại}
+Bên cạnh các kết quả đạt được, hệ thống hiện tại vẫn tồn tại một số giả định thiết kế và giới hạn phạm vi sau đây:
+\begin{enumerate}
+    \item \textbf{Truy cập căn chỉnh theo Word (\textit{Word-Aligned}):} Giao diện phía CPU hiện mặc định đọc và ghi trọn vẹn một từ $32\text{-bit}$, hai bit \textit{Byte Offset} \texttt{[1:0]} chưa được sử dụng để chọn từng byte lẻ; hệ thống chưa hỗ trợ tín hiệu \textit{Byte Enable} (\texttt{cpu\_be[3:0]}) cho các lệnh ghi một byte hoặc nửa từ (\texttt{SB}, \texttt{SH}).
+    \item \textbf{Chưa có bộ đệm ghi trả (\textit{Write-Back / Victim Buffer}):} Khi xảy ra \textit{Dirty Conflict Miss}, CPU phải tạm dừng chờ hoàn tất toàn bộ pha \texttt{STATE\_WRITE\_BACK} ($8$ chu kỳ) trước khi bắt đầu nạp dòng mới ở \texttt{STATE\_FETCH\_MEM}, làm độ trễ Miss lên tới $18$ chu kỳ.
+    \item \textbf{Mô hình bộ nhớ chính ở mức hành vi:} Module \texttt{main\_memory\_model.v} phục vụ mục đích mô phỏng kiểm chứng chức năng (\textit{non-synthesizable} do chứa khối \texttt{initial} khởi tạo mảng nhớ $256\,\text{KB}$ và độ trễ cố định), chưa phải bộ điều khiển DRAM vật lý theo chuẩn giao tiếp công nghiệp (AXI4, Avalon hoặc DDR SDRAM PHY) để nạp trực tiếp lên bo mạch FPGA.
+\end{enumerate}
+
+\section{Hướng phát triển mở rộng}
+Từ nền tảng vi kiến trúc đã xây dựng và kiểm chứng vững chắc, đề tài có thể tiếp tục được mở rộng theo ba hướng thực tiễn sau:
+\begin{enumerate}
+    \item \textbf{Bổ sung bộ đệm ghi trả (\textit{Write-Back Buffer}):} Tách riêng một thanh ghi đệm $128\text{-bit}$ kèm địa chỉ cho dòng nạn nhân bẩn; khi có \textit{Dirty Miss}, dòng bẩn được đẩy nhanh vào bộ đệm này để \texttt{STATE\_FETCH\_MEM} thực hiện nạp dòng mới ngay lập tức, giúp rút ngắn độ trễ \textit{Dirty Miss} từ $18$ chu kỳ xuống ngang mức \textit{Clean Miss} ($10$ chu kỳ).
+    \item \textbf{Hỗ trợ tín hiệu Byte Enable (\texttt{cpu\_be[3:0]}):} Bổ sung mặt nạ chọn byte tại tầng ghi của \texttt{data\_array.v} và mạch trộn \texttt{merged\_line} để tương thích hoàn toàn với tập lệnh chuẩn RISC-V RV32I hoặc MIPS32.
+    \item \textbf{Mở rộng lên 4-Way Set-Associative và tích hợp vào CPU Pipeline trên FPGA:} Nâng cấp kiến trúc lên 4 đường mỗi tập hợp sử dụng thuật toán thay thế \textit{Pseudo-LRU} cây nhị phân $3\text{-bit/Set}$, tích hợp làm L1 Instruction/Data Cache cho bộ xử lý RISC-V Pipeline và thực hiện tổng hợp (\textit{Synthesis}), đóng gói trên nền tảng FPGA thực tế kèm cầu nối giao thức AXI4.
+\end{enumerate}
+
+\end{document}

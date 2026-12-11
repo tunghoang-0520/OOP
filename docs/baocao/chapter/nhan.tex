@@ -1,0 +1,209 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter{Kiểm thử, Mô phỏng và Đánh giá hiệu năng}
+\label{chap:verification}
+
+Chương 5 trình bày phương pháp xây dựng môi trường mô phỏng, bộ testbench tự kiểm tra (\textit{Self-Checking Testbench}) trong \texttt{sim/tb\_cache\_top.v}, phân tích chi tiết 8 kịch bản kiểm thử gắn liền với các ảnh chụp dạng sóng thực tế từ GTKWave, và tổng hợp đánh giá hiệu năng hệ thống thông qua chỉ số AMAT.
+
+\section{Môi trường mô phỏng và kiến trúc Self-Checking Testbench}
+Quá trình kiểm chứng chức năng và định thời toàn hệ thống được thực hiện trên bộ công cụ mã nguồn mở \textbf{Icarus Verilog} (\texttt{iverilog} và \texttt{vvp}) \cite{iverilog_docs} kết hợp trình quan sát dạng sóng \textbf{GTKWave} \cite{gtkwave_docs}. Xung nhịp hệ thống trong testbench \texttt{sim/tb\_cache\_top.v} được tạo ở tần số $100\,\text{MHz}$ (chu kỳ $T_{\text{clk}} = 10\,\text{ns}$ thông qua lệnh \texttt{always \#5 clk = \textasciitilde{}clk}). Thiết kế cần kiểm tra (\textit{Device Under Test} -- DUT) là \texttt{cache\_top} được kết nối trực tiếp với mô hình DRAM \texttt{main\_memory\_model} cấu hình \texttt{LATENCY\_CYCLES = 6}.
+
+Để tự động hóa việc xác thực toàn bộ 26 giao dịch mà không phụ thuộc vào kiểm tra thủ công bằng mắt, testbench xây dựng hai tác vụ chuẩn hóa (\textit{tasks}) là \texttt{cpu\_read(addr, expected\_data, read\_val, cycles)} và \texttt{cpu\_write(addr, wdata, cycles)}. Đặc biệt, testbench giải quyết triệt để nguy cơ xung đột lấy mẫu (\textit{race condition}) giữa tín hiệu kích thích và đáp ứng của DUT bằng kỹ thuật chờ sau sườn lên xung nhịp một khoảng trễ delta \texttt{\#1} trước khi kiểm tra \texttt{cpu\_ready} và đối chiếu \texttt{cpu\_rdata}. Mỗi khi dữ liệu đọc về sai khác giá trị kỳ vọng, biến \texttt{test\_errors} tự động tăng lên và in thông báo lỗi; đồng thời các bộ đếm phần cứng (\texttt{total\_accesses}, \texttt{hit\_count}, \texttt{miss\_count}, \texttt{wb\_count}, \texttt{total\_cycles}, \texttt{stall\_cycles}) liên tục tích lũy số liệu để xuất báo cáo tổng kết cuối bài mô phỏng.
+
+Listing~\ref{lst:tb_selfcheck} trích dẫn đoạn mã chuẩn hóa kiểm tra độ trễ và đối chiếu dữ liệu trong \texttt{sim/tb\_cache\_top.v}, cùng hai lệnh biên dịch và chạy mô phỏng thực tế trên Icarus Verilog.
+
+\begin{lstlisting}[style=verilogstyle, caption={Cơ chế lấy mẫu \texttt{\#1} chống race condition và tự kiểm tra trong \texttt{sim/tb\_cache\_top.v}}, label={lst:tb_selfcheck}]
+@(posedge clk);
+#1;
+while (!cpu_ready) begin
+    @(posedge clk);
+    #1;
+    cycles = cycles + 1;
+end
+
+if (cpu_rdata !== expected_data) begin
+    $display("    => [ERROR] Addr 0x%08h: expected 0x%08h, got 0x%08h",
+             addr, expected_data, cpu_rdata);
+    test_errors = test_errors + 1;
+end
+\end{lstlisting}
+
+Lệnh biên dịch, chạy mô phỏng tạo tệp dạng sóng \texttt{cache\_sim.vcd} và mở GTKWave từ thư mục gốc dự án:
+\begin{verbatim}
+iverilog -I rtl -o sim/cache_sim.out rtl/cache_top.v rtl/cache_controller.v \
+    rtl/tag_array.v rtl/data_array.v rtl/lru_logic.v \
+    sim/main_memory_model.v sim/tb_cache_top.v
+vvp sim/cache_sim.out
+gtkwave cache_sim.vcd
+\end{verbatim}
+
+\section{Ma trận tổng quan và phân tích chi tiết 8 kịch bản kiểm thử}
+Nhằm bao phủ đầy đủ mọi nhánh chuyển trạng thái của FSM 5 trạng thái, các tình huống trúng/trượt của chính sách \textit{Write-Back}, \textit{Write-Allocate}, giải thuật \textit{True LRU} cũng như ranh giới giải mã địa chỉ, nhóm đã thiết kế 8 kịch bản kiểm thử gồm tổng cộng $26$ giao dịch như tóm tắt trong Bảng~\ref{tab:test_matrix}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{c l l X}
+\toprule
+\textbf{Mã} & \textbf{Kịch bản kiểm thử} & \textbf{Truy cập tiêu biểu} & \textbf{Kết quả kỳ vọng \& Đo được} \\
+\midrule
+1 & Cold Miss (Compulsory) & Đọc \texttt{0x0000\_1000} & Miss, nạp \texttt{Set 0 / Way 0} trong đúng $10$ chu kỳ. \\
+2 & Read Hit \& Spatial Locality & Đọc \texttt{0x1000..0x100C} ($4$ Words) & $4$ Hit liên tiếp, mỗi lần $1$ chu kỳ ($0$ stall). \\
+3 & Write Hit (Write-Back) & Ghi \texttt{0xCAFE\_BABE} $\to$ \texttt{0x1000} & Write Hit $1$ chu kỳ, \texttt{dirty0 = 1}, DRAM giữ \texttt{0x1000\_1000}. \\
+4 & Write Miss (Write-Allocate) & Ghi \texttt{0xDEAD\_BEEF} $\to$ \texttt{0x2000} & Miss $10$ chu kỳ, nạp Way 1, trộn Word 0, \texttt{dirty1 = 1}. \\
+5 & Conflict Miss \& Dirty WB & Đọc \texttt{0x3000}, đọc lại \texttt{0x1000} & $2$ Dirty Miss, mỗi lần $18$ chu kỳ, ghi trả đúng về DRAM. \\
+6 & Conflict Miss, Clean Victim & Đọc \texttt{0x4000} (đuổi \texttt{0x3000} sạch) & Bỏ qua Write-Back, hoàn thành trong $10$ chu kỳ. \\
+7 & Benchmark Mục 5.4 (Set 10) & Chuỗi $A \to B \to A \to C \to B$ & $4$ Miss, $1$ Hit (khác với $5$ Miss của Direct-Mapped). \\
+8 & Kiểm thử biên Set 63 \& 127 & $4$ Words tại \texttt{0x03F0}, \texttt{0x07F0} & Mỗi Set $1$ Cold Miss ($10$c) + $3$ Spatial Hit ($1$c). \\
+\bottomrule
+\end{tabularx}
+\caption{Ma trận tổng quan 8 kịch bản kiểm thử trên \texttt{sim/tb\_cache\_top.v}}
+\label{tab:test_matrix}
+\end{table}
+
+\subsection{Kịch bản 1: Cold Miss (Compulsory Miss)}
+\textbf{Bối cảnh và mục tiêu:} Ngay sau khi hệ thống nhả tín hiệu reset (\texttt{rst\_n = 1}), toàn bộ $128$ tập hợp trong Cache đang ở trạng thái rỗng hoàn toàn (\texttt{valid0 = 0}, \texttt{valid1 = 0}). Kịch bản kiểm tra lỗi trượt bắt buộc khi CPU đọc lần đầu tại địa chỉ \texttt{0x0000\_1000} (\texttt{Tag = 0x00002}, \texttt{Index = 0}, \texttt{Word = 0}).
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Quan sát Hình~\ref{fig:wave_kb1}, tại trạng thái \texttt{STATE\_COMPARE\_TAG} đầu tiên, \texttt{hit = 0} nên tín hiệu \texttt{miss\_out} được xác nhận. Khối \texttt{u\_lru\_logic} ưu tiên chọn \texttt{victim\_way = 0} đang trống và \texttt{victim\_dirty = 0}, do đó FSM bỏ qua Write-Back và chuyển sang \texttt{STATE\_FETCH\_MEM} giữ \texttt{mem\_req = 1} trong 8 chu kỳ để tải dòng $128\text{-bit}$ từ DRAM. Tại chu kỳ thứ 10 (\texttt{STATE\_REFILL\_UPDATE}), dòng dữ liệu được nạp vào \texttt{Set 0, Way 0} với \texttt{valid0 = 1, dirty0 = 0}, đồng thời đường \textit{Bypass} trả đúng giá trị \texttt{0x1000\_1000} về \texttt{cpu\_rdata}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb1_cold_miss_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 1: Cold Miss tại địa chỉ \texttt{0x0000\_1000} (10 chu kỳ)}
+\label{fig:wave_kb1}
+\end{figure}
+
+\subsection{Kịch bản 2: Read Hit và Spatial Locality}
+\textbf{Bối cảnh và mục tiêu:} Sau Kịch bản 1, cả khối 16\,Bytes từ \texttt{0x0000\_1000} đến \texttt{0x0000\_100C} đã nằm trọn trong \texttt{Set 0, Way 0}. Testbench thực hiện đọc lại Word 0 (\texttt{0x1000}) để kiểm chứng tính cục bộ thời gian (\textit{Temporal Locality}), và đọc tiếp ba Word liền kề (\texttt{0x1004}, \texttt{0x1008}, \texttt{0x100C}) để kiểm chứng tính cục bộ không gian (\textit{Spatial Locality}).
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Trên Hình~\ref{fig:wave_kb2}, cả 4 lần truy cập đều khớp Tag tại Way 0 (\texttt{hit\_out = 1}). FSM chỉ chuyển \texttt{IDLE} $\to$ \texttt{COMPARE\_TAG} $\to$ \texttt{IDLE}, hoàn tất mỗi lần đọc chỉ trong đúng \textbf{1 chu kỳ} và hoàn toàn không kích hoạt bất kỳ giao dịch nào tới DRAM (\texttt{mem\_req = 0}). Các giá trị trả về lần lượt khớp chính xác là \texttt{0x1000\_1000}, \texttt{0x1000\_1004}, \texttt{0x1000\_1008} và \texttt{0x1000\_100C}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb2_read_hit_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 2: Bốn lần Read Hit liên tiếp trong 1 chu kỳ/lần}
+\label{fig:wave_kb2}
+\end{figure}
+
+\subsection{Kịch bản 3: Write Hit -- Chính sách Write-Back}
+\textbf{Bối cảnh và mục tiêu:} Địa chỉ \texttt{0x0000\_1000} đang cư trú ở trạng thái sạch (\texttt{dirty0 = 0}) trong \texttt{Set 0, Way 0}. CPU phát lệnh ghi giá trị \texttt{0xCAFE\_BABE} vào địa chỉ này để chứng minh cơ chế \textit{Write-Back}: hoàn tất ghi trong $1$ chu kỳ và trì hoãn việc cập nhật bộ nhớ chính.
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Như thể hiện trên Hình~\ref{fig:wave_kb3}, quá trình ghi trúng vào Way 0 kết thúc ngay tại \texttt{STATE\_COMPARE\_TAG} (1 chu kỳ), ghi đè Word 0 thành \texttt{0xCAFE\_BABE} và bật cờ \texttt{dirty0 = 1}. Testbench trực tiếp đọc kiểm tra mảng nhớ \texttt{u\_main\_memory.mem\_storage} xác nhận DRAM vẫn giữ giá trị cũ \texttt{0x1000\_1000}, trong khi lần đọc lại từ CPU ngay sau đó nhận được ngay \texttt{0xCAFE\_BABE} từ Cache.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb3_write_hit_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 3: Write Hit cập nhật Cache và bật cờ \texttt{dirty = 1}}
+\label{fig:wave_kb3}
+\end{figure}
+
+\subsection{Kịch bản 4: Write Miss -- Chính sách Write-Allocate}
+\textbf{Bối cảnh và mục tiêu:} Tại thời điểm này, \texttt{Set 0} có Way 0 đang chứa dòng \texttt{0x1000} bẩn (\texttt{valid0 = 1, dirty0 = 1}) còn Way 1 đang trống (\texttt{valid1 = 0}). Testbench ghi dữ liệu \texttt{0xDEAD\_BEEF} vào địa chỉ mới \texttt{0x0000\_2000} (\texttt{Tag = 0x00004, Index = 0}) để kiểm tra hai cơ chế: \texttt{lru\_logic} ưu tiên cấp phát vào Way 1 trống và mạch \texttt{merged\_line} trộn chính xác Word mới vào dòng nạp từ DRAM.
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Quan sát Hình~\ref{fig:wave_kb4}, khi Miss xảy ra, \texttt{victim\_way = 1} được chọn nên dòng bẩn ở Way 0 không bị ảnh hưởng. Cache đọc khối $128\text{-bit}$ của \texttt{0x2000} từ DRAM, sau đó mạch \texttt{merged\_line} thay thế Word 0 thành \texttt{0xDEAD\_BEEF} trong khi vẫn giữ nguyên ba Word còn lại (\texttt{0x1000\_2004}, \texttt{0x1000\_2008}, \texttt{0x1000\_200C}), nạp vào Way 1 và bật \texttt{valid1 = 1, dirty1 = 1} sau tổng cộng 10 chu kỳ. Các lần đọc kiểm chứng ngay sau đó tại \texttt{0x2000} và \texttt{0x2004} đều đạt Hit trong 1 chu kỳ với đúng dữ liệu \texttt{0xDEAD\_BEEF} và \texttt{0x1000\_2004}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb4_write_miss_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 4: Write Miss (Write-Allocate) nạp vào Way 1 trống (10 chu kỳ)}
+\label{fig:wave_kb4}
+\end{figure}
+
+\subsection{Kịch bản 5: Conflict Miss, thay thế LRU và Dirty Write-Back}
+\textbf{Bối cảnh và mục tiêu:} Sau Kịch bản 4, \texttt{Set 0} đã đầy hoàn toàn với hai dòng đều ở trạng thái bẩn: Way 0 giữ \texttt{0x1000} (\texttt{0xCAFE\_BABE}) và Way 1 giữ \texttt{0x2000} (\texttt{0xDEAD\_BEEF}). Do Way 1 vừa được truy cập gần nhất, \texttt{lru\_bit = 0} chỉ định Way 0 là nạn nhân LRU. Testbench liên tiếp đọc \texttt{0x0000\_3000} rồi đọc lại \texttt{0x0000\_1000} nhằm kiểm chứng khả năng chọn đúng nạn nhân LRU và ghi trả đầy đủ hai dòng bẩn về DRAM.
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Hình~\ref{fig:wave_kb5} thể hiện rõ hai đợt \textit{Dirty Conflict Miss} diễn ra nối tiếp nhau, mỗi đợt kéo dài đúng \textbf{18 chu kỳ}:
+\begin{itemize}
+    \item \textbf{Đợt 1 (đọc \texttt{0x3000}):} Vì \texttt{lru\_bit = 0} và \texttt{dirty0 = 1}, FSM thực hiện \texttt{STATE\_WRITE\_BACK} (8 chu kỳ) ghi trả \texttt{0xCAFE\_BABE} của khối \texttt{0x1000} về \texttt{mem\_storage}, tiếp theo chuyển sang \texttt{STATE\_FETCH\_MEM} (8 chu kỳ) đọc khối \texttt{0x3000} nạp vào Way 0 (\texttt{dirty0 = 0}), và lật \texttt{lru\_bit} sang \texttt{1}.
+    \item \textbf{Đợt 2 (đọc lại \texttt{0x1000}):} Lúc này \texttt{lru\_bit = 1} trỏ sang Way 1 đang giữ dòng \texttt{0x2000} bẩn. FSM tiếp tục ghi trả \texttt{0xDEAD\_BEEF} về DRAM tại \texttt{0x2000}, sau đó đọc lại khối \texttt{0x1000} từ DRAM lên Way 1 và trả chính xác giá trị \texttt{0xCAFE\_BABE} đã được bảo toàn trước đó.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb5_dirty_wb_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 5: Dirty Conflict Miss thực hiện hai pha Write-Back và Fetch (18 chu kỳ)}
+\label{fig:wave_kb5}
+\end{figure}
+
+\subsection{Kịch bản 6: Conflict Miss với nạn nhân sạch (Clean Victim Eviction)}
+\textbf{Bối cảnh và mục tiêu:} Sau Kịch bản 5, cả hai Way của \texttt{Set 0} (\texttt{0x3000} ở Way 0 đang là LRU, \texttt{0x1000} ở Way 1 đang là MRU) đều mới được nạp từ DRAM nên đều sạch (\texttt{dirty0 = 0, dirty1 = 0}). Kịch bản đọc \texttt{0x0000\_4000} để xác nhận bộ điều khiển tối ưu hóa bằng cách bỏ qua \texttt{STATE\_WRITE\_BACK} khi nạn nhân sạch.
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Trên Hình~\ref{fig:wave_kb6}, tại \texttt{STATE\_COMPARE\_TAG}, mạch xác định \texttt{victim\_way = 0} nhưng \texttt{victim\_dirty = 0}. FSM lập tức nhảy thẳng từ \texttt{COMPARE\_TAG} sang \texttt{FETCH\_MEM}, hoàn toàn không phát lệnh ghi DRAM và kết thúc giao dịch chỉ trong \textbf{10 chu kỳ} (tiết kiệm 8 chu kỳ so với Dirty Miss).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb6_clean_evict_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 6: Clean Eviction bỏ qua \texttt{STATE\_WRITE\_BACK} (10 chu kỳ)}
+\label{fig:wave_kb6}
+\end{figure}
+
+\subsection{Kịch bản 7: Benchmark Mục 5.4 Patterson \& Hennessy trên Set 10}
+\textbf{Bối cảnh và mục tiêu:} Để khẳng định ưu thế của tổ chức 2-Way Set-Associative sử dụng True LRU so với kiến trúc Direct-Mapped, testbench chạy chuỗi truy cập kinh điển trong tài liệu \cite{patterson_hennessy_cod} trên \texttt{Set 10} (\texttt{index = 0x0A}) gồm 3 khối có cùng Index nhưng khác Tag: $A$ (\texttt{0x0000\_00A0}), $B$ (\texttt{0x0000\_08A0}) và $C$ (\texttt{0x0000\_10A0}) theo đúng trình tự:
+\[
+A \longrightarrow B \longrightarrow A \longrightarrow C \longrightarrow B
+\]
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Với kiến trúc Direct-Mapped, $A$ và $B$ liên tục đè lên nhau nên cả 5 lần truy cập đều bị Miss ($0$ Hit). Trái lại, trên Hình~\ref{fig:wave_kb7} của thiết kế 2-Way LRU: $A$ được nạp vào Way 0, $B$ được nạp vào Way 1; đến lần đọc $A$ thứ hai, cả hai khối vẫn cùng tồn tại trong \texttt{Set 10} nên giao dịch đạt \textbf{Hit trong 1 chu kỳ} và cập nhật $B$ thành nạn nhân LRU. Khi $C$ xuất hiện, bộ điều khiển trục xuất $B$ để giữ $A$, và lần đọc $B$ cuối cùng bị Miss. Kết quả tổng cộng đạt \textbf{4 Miss, 1 Hit}, triệt tiêu hoàn toàn hiện tượng xung đột lặp \textit{ping-pong} giữa hai luồng truy cập $A$ và $B$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb7_set10_lru_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 7: Chuỗi benchmark $A \to B \to A \to C \to B$ trên Set 10}
+\label{fig:wave_kb7}
+\end{figure}
+
+\subsection{Kịch bản 8: Kiểm thử biên giải mã Index tại Set 63 và Set 127}
+\textbf{Bối cảnh và mục tiêu:} Bảy kịch bản đầu mới tác động lên \texttt{Set 0} và \texttt{Set 10}. Kịch bản cuối cùng kiểm tra điểm giữa không gian tập hợp tại \texttt{Set 63} (\texttt{0x0000\_03F0..0x03FC}) và giới hạn biên trên cùng tại \texttt{Set 127} (\texttt{0x0000\_07F0..0x07FC}) nhằm phát hiện sớm mọi lỗi cắt sai lát bit \texttt{Index [10:4]} hoặc thiếu kích thước mảng SRAM \texttt{[0:127]}.
+
+\textbf{Diễn biến phần cứng và dạng sóng:} Hình~\ref{fig:wave_kb8} cho thấy tại mỗi Set biên, thao tác đọc Word 0 gây \textit{Cold Miss} (10 chu kỳ) và ba thao tác đọc kế tiếp tại Word 1, Word 2, Word 3 đều đạt \textit{Spatial Read Hit} (1 chu kỳ/lần), không có hiện tượng nhiễu chéo dữ liệu giữa \texttt{Set 63}, \texttt{Set 127} và các tập hợp trước đó.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{anhcuanhan/kb8_boundary_wave.png}
+\caption{Dạng sóng GTKWave của Kịch bản 8: Kiểm thử giải mã biên tại Set 63 và Set 127}
+\label{fig:wave_kb8}
+\end{figure}
+
+\section{Tổng hợp kết quả định lượng và đánh giá hiệu năng AMAT}
+Sau khi hoàn tất toàn bộ $26$ giao dịch của 8 kịch bản kiểm thử, testbench xuất ra bảng thống kê định lượng như chụp lại trên Hình~\ref{fig:tb_summary} và tổng hợp trong Bảng~\ref{tab:perf_summary}. Toàn bộ chương trình chạy với **0 lỗi kiểm chứng (\texttt{Verification Errors : 0})** và thông báo \texttt{ALL 8 SCENARIOS PASSED SUCCESSFULLY!}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{anhcuanhan/tb_summary_output.png}
+\caption{Kết quả thực thi thực tế từ \texttt{vvp sim/cache\_sim.out} cho thấy 0 lỗi và đạt tất cả 8 kịch bản}
+\label{fig:tb_summary}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{l r l}
+\toprule
+\textbf{Chỉ số đo lường} & \textbf{Giá trị đo được} & \textbf{Ghi chú phân tích} \\
+\midrule
+Tổng số truy cập bộ nhớ (\textit{Total Accesses}) & $26$ & Gồm $24$ lệnh đọc và $2$ lệnh ghi. \\
+Số lần trúng / trượt (\textit{Hits / Misses}) & $15 / 11$ & Trong $11$ Miss có $9$ Clean Miss và $2$ Dirty WB. \\
+Tỷ lệ trúng / trượt (\textit{Hit Rate / Miss Rate}) & $57.69\% / 42.31\%$ & Do kịch bản kiểm thử cố tình tạo nhiều Miss để test biên. \\
+Tổng số chu kỳ truy cập (\textit{Total Cycles}) & $141\text{ chu kỳ}$ & Bao gồm thời gian xử lý Hit và chờ DRAM. \\
+Tổng số chu kỳ dừng chờ (\textit{Memory-Stall Cycles}) & $115\text{ chu kỳ}$ & Trung bình $10.45$ chu kỳ stall cho mỗi lần Miss. \\
+Thời gian truy cập trung bình (\textit{Measured AMAT}) & $\mathbf{5.42\text{ chu kỳ}}$ & Tương đương $\mathbf{54.23\,\text{ns}}$ ở xung nhịp $100\,\text{MHz}$. \\
+Số lỗi kiểm chứng (\textit{Verification Errors}) & $\mathbf{0}$ & Chính xác $100\%$ ở mọi kịch bản kiểm thử. \\
+\bottomrule
+\end{tabular}
+\caption{Tổng hợp kết quả hiệu năng định lượng từ \texttt{sim/tb\_cache\_top.v}}
+\label{tab:perf_summary}
+\end{table}
+
+\noindent\textbf{Kiểm chứng đối chiếu giải tích:} Trong $26$ lần truy cập của toàn bài testbench có đúng $15$ lần Hit ($1$ chu kỳ/lần), $9$ lần Clean Miss ($10$ chu kỳ/lần) và $2$ lần Dirty Write-Back Miss ($18$ chu kỳ/lần). Áp dụng công thức định lượng đã thiết lập ở Chương 1:
+\[
+\text{Total Cycles} = 15 \times 1 + 9 \times 10 + 2 \times 18 = 15 + 90 + 36 = 141\text{ chu kỳ}
+\]
+\[
+\text{AMAT} = \frac{141}{26} \approx 5.423\text{ chu kỳ} \quad (\text{hay } 5.423 \times 10\,\text{ns} = 54.23\,\text{ns} \text{ tại } 100\,\text{MHz}).
+\]
+So sánh định lượng cho thấy: dù kịch bản kiểm thử có mật độ Miss nhân tạo rất cao ($42.31\%$) nhằm ép hệ thống qua mọi nhánh xung đột, cơ chế \textit{Write-Back} kết hợp với \textit{Clean Victim Eviction} (tiết kiệm $8$ chu kỳ ở mỗi nạn nhân sạch), \textit{Refill Bypass} (tiết kiệm $1$ chu kỳ đọc lại SRAM) và thuật toán \textit{True LRU} đã giữ thời gian truy cập trung bình ở mức $5.42$ chu kỳ -- cải thiện gần gấp đôi so với trường hợp không có Cache hoặc phải truy cập DRAM trực tiếp ($8$–$10$ chu kỳ mỗi thao tác).
+
+\end{document}

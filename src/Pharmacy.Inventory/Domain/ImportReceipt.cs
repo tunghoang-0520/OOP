@@ -11,7 +11,6 @@ public sealed class ImportReceipt : BaseDocument
     private readonly List<ImportReceiptItem> _items = new();
 
     public int SupplierId { get; private set; }
-    public int? PurchaseOrderId { get; private set; }
     public decimal DiscountAmount { get; private set; }
     public decimal VatPercent { get; private set; }
     public decimal VatAmount { get; private set; }
@@ -34,18 +33,12 @@ public sealed class ImportReceipt : BaseDocument
         decimal discountAmount = 0m,
         decimal vatPercent = 0m,
         decimal vatAmount = 0m,
-        decimal paidAmount = 0m,
-        int? purchaseOrderId = null)
+        decimal paidAmount = 0m)
         : base(importReceiptCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
         if (supplierId <= 0)
         {
             throw new ValidationDomainException("Nhà cung cấp của phiếu nhập phải lớn hơn 0.");
-        }
-
-        if (purchaseOrderId is <= 0)
-        {
-            throw new ValidationDomainException("Mã đơn đặt hàng liên kết phải lớn hơn 0.");
         }
 
         if (discountAmount < 0m)
@@ -69,7 +62,6 @@ public sealed class ImportReceipt : BaseDocument
         }
 
         SupplierId = supplierId;
-        PurchaseOrderId = purchaseOrderId;
         DiscountAmount = discountAmount;
         VatPercent = vatPercent;
         VatAmount = vatAmount;

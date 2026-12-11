@@ -34,8 +34,7 @@ public sealed class ImportsController : ControllerBase
         IReadOnlyList<ImportLineInput> Items,
         decimal DiscountAmount = 0m,
         decimal VatPercent = 0m,
-        decimal PaidAmount = 0m,
-        int? PurchaseOrderId = null);
+        decimal PaidAmount = 0m);
 
     public sealed record CancelImportRequest(string? Reason);
 
@@ -86,8 +85,7 @@ public sealed class ImportsController : ControllerBase
             supplierId: request.SupplierId,
             createdByUserId: userId,
             status: DocumentStatus.Draft,
-            notes: request.Notes,
-            purchaseOrderId: request.PurchaseOrderId);
+            notes: request.Notes);
 
         foreach (ImportLineInput item in request.Items)
         {
@@ -123,8 +121,7 @@ public sealed class ImportsController : ControllerBase
             createdByUserId: userId,
             status: DocumentStatus.Draft,
             notes: request.Notes,
-            id: id,
-            purchaseOrderId: request.PurchaseOrderId);
+            id: id);
 
         foreach (ImportLineInput item in request.Items)
         {

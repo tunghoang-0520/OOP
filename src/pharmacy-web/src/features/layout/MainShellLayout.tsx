@@ -9,7 +9,6 @@ import {
   Boxes,
   Camera,
   ChevronDown,
-  ClipboardList,
   CreditCard,
   DatabaseBackup,
   FileText,
@@ -65,12 +64,10 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'shifts', to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
-  { featureKey: 'purchase-orders', to: '/purchase-orders', label: 'Đặt hàng NCC', group: 'INV', icon: <ClipboardList className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'imports', to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'batches', to: '/batches', label: 'Quản lý Lô thuốc', group: 'INV', icon: <Boxes className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
   { featureKey: 'disposals', to: '/disposals', label: 'Kiểm kê & Xuất hủy', group: 'INV', icon: <Trash2 className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'debt-payments', to: '/debt-payments', label: 'Thanh toán Công nợ NCC', group: 'INV', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'supplier-returns', to: '/supplier-returns', label: 'Trả hàng NCC', group: 'INV', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'debt-payments', to: '/debt-payments', label: 'Thanh toán Công nợ', group: 'INV', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 2. Quản lý thông tin danh mục (BFD)
   { featureKey: 'drugs', to: '/drugs', label: 'Quản lý Danh mục Thuốc', group: 'CAT', icon: <Pill className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
@@ -79,10 +76,10 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'promotions', to: '/promotions', label: 'Quản lý Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
   // 5. Báo cáo thống kê (BFD)
-  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'BC Doanh thu & Lợi nhuận', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'BC Tồn kho & Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'BC Nhập hàng & Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-forecast', to: '/reports/forecast', label: 'Dự báo nhập hàng, xả kho', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-forecast', to: '/reports/forecast', label: 'Dự báo', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 1. Quản trị hệ thống (BFD)
   { featureKey: 'users', to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
@@ -95,7 +92,7 @@ const SECTIONS: SectionSpec[] = [
   { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
-  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo & Thống kê', subtitle: 'Doanh thu, tồn kho, công nợ, dự báo', icon: <BarChart3 className="w-4 h-4" /> },
+  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo', subtitle: 'Doanh thu, tồn kho, công nợ, dự báo', icon: <BarChart3 className="w-4 h-4" /> },
   { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, phân quyền, cấu hình & VietQR', icon: <Settings className="w-4 h-4" /> },
 ];
 
@@ -341,48 +338,48 @@ export function MainShellLayout() {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              title="Cảnh báo tồn kho & cận date"
-              className="relative p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-low transition-colors cursor-pointer"
-            >
-              <Bell className="w-5 h-5" />
-              {alerts.length > 0 && (
-                <span
-                  className={cn(
-                    'absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-surface-lowest',
-                    criticalCount > 0 ? 'bg-error' : 'bg-warning'
-                  )}
-                >
-                  {alerts.length}
-                </span>
-              )}
-            </button>
-
-            <div className="h-6 w-px bg-outline-variant/60" />
-
-            <button
-              type="button"
-              onClick={() => setAccountModalTab('profile')}
-              title="Quản lý tài khoản cá nhân"
-              className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl border border-transparent hover:bg-surface-low hover:border-border-hairline transition-all cursor-pointer"
-            >
-              <div className="text-right hidden sm:block">
-                <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>
-                <div className="text-[11px] font-medium text-primary">{translateRole(user?.role)}</div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-xs font-bold text-primary relative shrink-0 overflow-hidden">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt={user?.fullName ?? 'Avatar'} className="w-full h-full object-cover" />
-                ) : (
-                  initials
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            title="Cảnh báo tồn kho & cận date"
+            className="relative p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-low transition-colors cursor-pointer"
+          >
+            <Bell className="w-5 h-5" />
+            {alerts.length > 0 && (
+              <span
+                className={cn(
+                  'absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-surface-lowest',
+                  criticalCount > 0 ? 'bg-error' : 'bg-warning'
                 )}
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
-              </div>
-            </button>
-          </div>
-        </header>
+              >
+                {alerts.length}
+              </span>
+            )}
+          </button>
+
+          <div className="h-6 w-px bg-outline-variant/60" />
+
+          <button
+            type="button"
+            onClick={() => setAccountModalTab('profile')}
+            title="Quản lý tài khoản cá nhân"
+            className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl border border-transparent hover:bg-surface-low hover:border-border-hairline transition-all cursor-pointer"
+          >
+            <div className="text-right hidden sm:block">
+              <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>
+              <div className="text-[11px] font-medium text-primary">{translateRole(user?.role)}</div>
+            </div>
+            <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-xs font-bold text-primary relative shrink-0 overflow-hidden">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={user?.fullName ?? 'Avatar'} className="w-full h-full object-cover" />
+              ) : (
+                initials
+              )}
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
+            </div>
+          </button>
+        </div>
+      </header>
 
       {/* Main Workspace */}
       <main

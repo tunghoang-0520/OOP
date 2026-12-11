@@ -87,3 +87,15 @@ docs/slide/*.vrb
 docs/slide/*.fdb_latexmk
 docs/slide/*.fls
 docs/slide/*.synctex.gz
+docs/baocao/*.aux
+docs/baocao/*.bbl
+docs/baocao/*.bcf
+docs/baocao/*.blg
+docs/baocao/*.out
+docs/baocao/*.run.xml
+docs/baocao/*.toc
+docs/baocao/*.lof
+docs/baocao/*.lot
+docs/baocao/*.fdb_latexmk
+docs/baocao/*.fls
+docs/baocao/*.synctex.gz

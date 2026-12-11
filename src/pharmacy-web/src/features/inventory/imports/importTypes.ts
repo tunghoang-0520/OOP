@@ -27,8 +27,6 @@ export interface ImportReceiptDto {
   importReceiptCode: string;
   documentDate: string;
   supplierId: number;
-  purchaseOrderId?: number | null;
-  purchaseOrderCode?: string | null;
   status: DocumentStatus;
   notes: string | null;
   discountAmount?: number;
@@ -37,20 +35,6 @@ export interface ImportReceiptDto {
   paidAmount?: number;
   totalImportAmount?: number;
   items: ImportReceiptItemDto[];
-}
-
-export interface FromPurchaseOrderItem {
-  drugId: number;
-  remainingQuantity: number;
-  estimatedUnitPrice: number;
-}
-
-export interface FromPurchaseOrderState {
-  purchaseOrderId: number;
-  orderCode: string;
-  supplierId: number;
-  notes?: string | null;
-  items: FromPurchaseOrderItem[];
 }
 
 export type ImportExcelResponse =

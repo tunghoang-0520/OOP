@@ -1,0 +1,46 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter*{Lời mở đầu}
+\addcontentsline{toc}{chapter}{Lời mở đầu}
+
+Trong kiến trúc máy tính hiện đại, sự chênh lệch ngày càng lớn giữa tốc độ xử lý của bộ vi xử lý (CPU) và tốc độ truy cập của bộ nhớ chính (DRAM) tạo ra hiện tượng nghẽn cổ chai được gọi là ``bức tường bộ nhớ'' (\textit{Memory Wall}). Nếu CPU phải trực tiếp chờ đợi bộ nhớ chính trong mọi thao tác đọc và ghi, hiệu năng toàn hệ thống sẽ suy giảm nghiêm trọng bất chấp tần số xung nhịp hay độ rộng đường ống lệnh. Chính vì vậy, bộ nhớ đệm (\textit{Cache Memory}) đóng vai trò then chốt trong hệ thống phân cấp bộ nhớ, giúp rút ngắn thời gian truy cập trung bình nhờ khai thác hiệu quả nguyên lý cục bộ về thời gian (\textit{Temporal Locality}) và không gian (\textit{Spatial Locality}).
+
+Xuất phát từ tầm quan trọng đó, nhóm chúng em lựa chọn đề tài \textbf{Thiết kế và mô phỏng bộ điều khiển Cache 4\,KB 2-Way Set-Associative bằng ngôn ngữ mô tả phần cứng Verilog} cho báo cáo bài tập nhóm môn học \textit{Kiến trúc máy tính} (Nhóm 3, mã lớp \texttt{174382}). Mục tiêu của đề tài là chuyển hóa các nguyên lý tổ chức Cache lý thuyết thành một hệ thống vi kiến trúc mức truyền thanh ghi (\textit{Register-Transfer Level} -- RTL) hoàn chỉnh, tuân thủ chuẩn Verilog tổng hợp được đối với các khối điều khiển và lưu trữ chính, đồng thời kiểm chứng hoạt động từng chu kỳ thông qua mô phỏng số.
+
+Trong quá trình thực hiện, nhóm đã thiết kế đồng bộ các mảng lưu trữ \textit{Tag}, \textit{Valid}, \textit{Dirty} và \textit{Data}, tích hợp bộ điều khiển máy trạng thái hữu hạn 5 trạng thái (\textit{Finite State Machine} -- FSM) áp dụng chính sách ghi \textit{Write-Back} kết hợp \textit{Write-Allocate}, thuật toán thay thế \textit{True LRU} 1-bit trên mỗi tập hợp (\textit{Set}), cùng mô hình hành vi bộ nhớ chính DRAM có độ trễ 6 chu kỳ và cơ chế bắt tay chống giao dịch ảo. Toàn bộ hệ thống được kiểm thử tự động qua 8 kịch bản tiêu chuẩn bằng công cụ Icarus Verilog và quan sát dạng sóng trên GTKWave.
+
+Báo cáo này trình bày có hệ thống từ cơ sở lý thuyết, thiết kế đường dữ liệu và các mảng SRAM, kiến trúc bộ điều khiển FSM, thuật toán thay thế LRU và mô hình DRAM, đến kết quả mô phỏng kiểm chứng và đánh giá hiệu năng định lượng qua chỉ số thời gian truy cập bộ nhớ trung bình (\textit{Average Memory Access Time} -- AMAT).
+
+Cuối cùng, nhóm chúng em xin bày tỏ lòng biết ơn sâu sắc tới \textbf{PGS.TS. Nguyễn Đình Hân} đã tận tình giảng dạy, định hướng kiến thức và góp ý quý báu để nhóm hoàn thành tốt đồ án môn học này. Dù đã cố gắng kiểm tra và đối chiếu kỹ lưỡng giữa mã nguồn và tài liệu, báo cáo khó tránh khỏi những thiếu sót nhất định; nhóm rất mong nhận được sự nhận xét của thầy để hoàn thiện hơn.
+
+\begin{flushright}
+\textit{Nhóm chúng em xin chân thành cảm ơn!}
+\end{flushright}
+
+\newpage
+\chapter*{Đánh giá thành viên trong nhóm}
+\addcontentsline{toc}{chapter}{Đánh giá thành viên trong nhóm}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{|c|l|c|X|c|c|}
+\hline
+\textbf{STT} & \textbf{Tên thành viên} & \textbf{MSSV} & \textbf{Nhiệm vụ phân công} & \textbf{Đánh giá} & \textbf{Chữ ký} \\
+\hline
+1 & Hoàng Vũ Tùng & 202419012 & Nghiên cứu cơ sở lý thuyết, phân hoạch địa chỉ, tính toán ngân sách SRAM; thiết kế RTL đường dữ liệu (\texttt{cache\_defines.vh}, \texttt{tag\_array.v}, \texttt{data\_array.v}, \texttt{cache\_top.v}); soạn slide và báo cáo Chương 2. & 10/10 & \\
+\hline
+2 & Ngô Trường Phúc & 202418964 & Thiết kế bộ điều khiển trung tâm FSM 5 trạng thái và mạch trộn từ Write-Allocate (\texttt{cache\_controller.v}); phân tích định thời chu kỳ; soạn slide và báo cáo Chương 3. & 10/10 & \\
+\hline
+3 & Lâm Quý Đô & 202418868 & Thiết kế khối thay thế True LRU (\texttt{lru\_logic.v}) và mô hình hành vi DRAM 256\,KB (\texttt{main\_memory\_model.v}); biên tập tổng hợp báo cáo; soạn slide và báo cáo Chương 4. & 10/10 & \\
+\hline
+4 & Nguyễn Thiện Nhân & 202418956 & Xây dựng testbench tự kiểm tra 8 kịch bản (\texttt{tb\_cache\_top.v}), chạy mô phỏng Icarus Verilog/GTKWave, phân tích dạng sóng và hiệu năng AMAT; soạn slide và báo cáo Chương 5. & 10/10 & \\
+\hline
+\end{tabularx}
+\caption{Bảng phân công và đánh giá thành viên Nhóm 3}
+\label{tab:phancong}
+\end{table}
+
+\end{document}

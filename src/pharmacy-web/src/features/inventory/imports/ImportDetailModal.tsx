@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle, ClipboardList, Copy, FileSpreadsheet, Printer, Save, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Copy, FileSpreadsheet, Printer, Save, Trash2, XCircle } from 'lucide-react';
 import { formatDate, formatNumber, formatVnd, translateDocumentStatus } from '../../../lib/formatters';
 import { Modal } from '../../../components/ui/Modal';
 import { NumberInput } from '../../../components/ui/NumberInput';
@@ -13,7 +13,7 @@ export function ImportDetailModal({ state }: { state: ImportState }) {
   const {
     excelInputRef, detailModalOpen, setDetailModalOpen,
     selectedId, currentStatus, receiptCode, setReceiptCode, documentDate, setDocumentDate,
-    supplierId, setSupplierId, purchaseOrderId, setPurchaseOrderId, linkedOrderCode, setLinkedOrderCode,
+    supplierId, setSupplierId,
     notes, setNotes, discountAmount, setDiscountAmount, vatPercent, setVatPercent, paidAmount, setPaidAmount,
     lines, setLines, error,
     lineDrugId, setLineDrugId, lineConversionFactor, setLineConversionFactor,
@@ -53,20 +53,6 @@ export function ImportDetailModal({ state }: { state: ImportState }) {
         </div>
 
         <FormErrorBanner message={error} />
-
-        {purchaseOrderId && (
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-secondary-fixed/40 border border-teal-200 text-xs">
-            <div className="flex items-center gap-2 text-on-secondary-fixed">
-              <ClipboardList className="w-4 h-4 text-primary shrink-0" />
-              <span>Đang liên kết với Đơn đặt hàng: <strong className="font-mono-data">{linkedOrderCode || `#${purchaseOrderId}`}</strong></span>
-            </div>
-            {isEditable && (
-              <button type="button" onClick={() => { setPurchaseOrderId(null); setLinkedOrderCode(null); }} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-lowest border border-input-border text-[11px] font-medium text-outline hover:text-error cursor-pointer">
-                <X className="w-3 h-3" /> Gỡ liên kết
-              </button>
-            )}
-          </div>
-        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>

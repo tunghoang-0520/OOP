@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$ServerInstance = ".\SQLEXPRESS",
     [string]$DatabaseName = "PharmacyManagementDB",
     [string]$Username = "",
@@ -98,7 +98,6 @@ $migrationFiles = @(
     "12_UpgradeCommercialGaps.sql",
     "13_UpgradeWorkShiftCashFlow.sql",
     "16_UpgradeBranch3Inventory.sql",
-    "17_AddPurchaseOrder.sql",
     "14_SeedBoundaryTestData.sql",
     "15_ConvertTabletDrugsToBasePill.sql"
 )

@@ -87,9 +87,7 @@ public static class PharmacyComposition
         services.AddSingleton<IImportReceiptRepository, SqlImportReceiptRepository>();
         services.AddSingleton<IDisposalReceiptRepository, SqlDisposalReceiptRepository>();
         services.AddSingleton<ISupplierDebtPaymentRepository, SqlSupplierDebtPaymentRepository>();
-        services.AddSingleton<ISupplierReturnRepository, SqlSupplierReturnRepository>();
         services.AddSingleton<IStockAdjustmentRepository, SqlStockAdjustmentRepository>();
-        services.AddSingleton<IPurchaseOrderRepository, SqlPurchaseOrderRepository>();
 
         services.AddSingleton<IUserRepository, SqlUserRepository>();
         services.AddSingleton<ICustomerRepository, SqlCustomerRepository>();
@@ -121,10 +119,8 @@ public static class PharmacyComposition
         services.AddScoped<IInventoryQueryService>(sp => sp.GetRequiredService<InventoryService>());
         services.AddScoped<CatalogService>();
         services.AddScoped<ProcurementService>();
-        services.AddScoped<PurchaseOrderService>();
         services.AddScoped<StockDisposalService>();
         services.AddScoped<SupplierDebtPaymentService>();
-        services.AddScoped<SupplierReturnService>();
         services.AddScoped<InventoryBatchService>();
         services.AddScoped<InventoryReportService>();
 

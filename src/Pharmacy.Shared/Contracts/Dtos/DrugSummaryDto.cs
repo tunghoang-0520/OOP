@@ -26,5 +26,4 @@ public sealed record DrugSummaryDto(
     string? CountryOfOrigin = null,
     bool IsPrescriptionDrug = false,
     string? ShortName = null,
-    string? StorageLocation = null,
-    int PendingReceiveQuantity = 0);
+    string? StorageLocation = null);

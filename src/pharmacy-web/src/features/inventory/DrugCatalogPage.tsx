@@ -74,7 +74,6 @@ export function DrugCatalogPage() {
         const isBelowMin = r.totalAvailableStock <= r.minimumStockLevel;
         const isOverMax = effMax > 0 && r.totalAvailableStock >= effMax;
         const multiLevel = formatMultiLevelStock(r.totalAvailableStock, r.unit, unitConversionsByDrug[r.drugId]);
-        const pendingQty = r.pendingReceiveQuantity ?? 0;
         return (
           <div className="text-right">
             {multiLevel ? (
@@ -92,13 +91,6 @@ export function DrugCatalogPage() {
               </span>
             )}
             {effMax > 0 && <div className="text-xs text-outline font-mono-data">Tối đa: {formatNumber(effMax)}</div>}
-            {pendingQty > 0 && (
-              <div className="mt-1">
-                <span className="inline-flex items-center px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-xs font-mono-data font-semibold">
-                  Đang về: +{formatNumber(pendingQty)}
-                </span>
-              </div>
-            )}
           </div>
         );
       },

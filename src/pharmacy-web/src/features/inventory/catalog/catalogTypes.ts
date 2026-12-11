@@ -10,7 +10,6 @@ export interface DrugSummaryDto {
   unit: string;
   listPrice: number;
   totalAvailableStock: number;
-  pendingReceiveQuantity?: number;
   minimumStockLevel: number;
   maximumStockLevel?: number | null;
   isActive: boolean;

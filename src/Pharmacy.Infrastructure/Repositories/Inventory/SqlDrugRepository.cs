@@ -200,15 +200,7 @@ public sealed class SqlDrugRepository : IDrugRepository
                        d.Manufacturer, d.CountryOfOrigin, d.IsPrescriptionDrug, d.ShortName, d.StorageLocation,
                        COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
-                           THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock,
-                       COALESCE((
-                           SELECT SUM(poi.OrderedQuantity - poi.ReceivedQuantity)
-                           FROM dbo.PurchaseOrderItem poi
-                           INNER JOIN dbo.PurchaseOrder po ON po.PurchaseOrderId = poi.PurchaseOrderId
-                           WHERE poi.DrugId = d.DrugId
-                             AND po.Status IN (2, 3)
-                             AND poi.OrderedQuantity > poi.ReceivedQuantity
-                       ), 0) AS PendingReceiveQuantity
+                           THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
                 FROM dbo.Drug d
                 LEFT JOIN dbo.DrugBatch db ON db.DrugId = d.DrugId
                 WHERE d.DrugId = @DrugId
@@ -251,15 +243,7 @@ public sealed class SqlDrugRepository : IDrugRepository
                        d.Manufacturer, d.CountryOfOrigin, d.IsPrescriptionDrug, d.ShortName, d.StorageLocation,
                        COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
-                           THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock,
-                       COALESCE((
-                           SELECT SUM(poi.OrderedQuantity - poi.ReceivedQuantity)
-                           FROM dbo.PurchaseOrderItem poi
-                           INNER JOIN dbo.PurchaseOrder po ON po.PurchaseOrderId = poi.PurchaseOrderId
-                           WHERE poi.DrugId = d.DrugId
-                             AND po.Status IN (2, 3)
-                             AND poi.OrderedQuantity > poi.ReceivedQuantity
-                       ), 0) AS PendingReceiveQuantity
+                           THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
                 FROM dbo.Drug d
                 LEFT JOIN dbo.DrugBatch db ON db.DrugId = d.DrugId
                 WHERE (@IncludeInactive = 1 OR d.IsActive = 1)
@@ -482,7 +466,6 @@ public sealed class SqlDrugRepository : IDrugRepository
             CountryOfOrigin: reader.IsDBNull(reader.GetOrdinal("CountryOfOrigin")) ? null : reader.GetString(reader.GetOrdinal("CountryOfOrigin")),
             IsPrescriptionDrug: reader.GetBoolean(reader.GetOrdinal("IsPrescriptionDrug")),
             ShortName: reader.IsDBNull(reader.GetOrdinal("ShortName")) ? null : reader.GetString(reader.GetOrdinal("ShortName")),
-            StorageLocation: reader.IsDBNull(reader.GetOrdinal("StorageLocation")) ? null : reader.GetString(reader.GetOrdinal("StorageLocation")),
-            PendingReceiveQuantity: reader.GetInt32(reader.GetOrdinal("PendingReceiveQuantity")));
+            StorageLocation: reader.IsDBNull(reader.GetOrdinal("StorageLocation")) ? null : reader.GetString(reader.GetOrdinal("StorageLocation")));
     }
 }

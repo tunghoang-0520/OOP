@@ -26,7 +26,7 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, PurchaseOrderId, CreatedByUserId,
+                SELECT ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId,
                        Status, TotalImportAmount, DiscountAmount, VatPercent, VatAmount, PaidAmount,
                        Notes, CreatedAt, UpdatedAt
                 FROM dbo.ImportReceipt
@@ -77,7 +77,7 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string headerSql = """
-                SELECT ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, PurchaseOrderId, CreatedByUserId,
+                SELECT ImportReceiptId, ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId,
                        Status, TotalImportAmount, DiscountAmount, VatPercent, VatAmount, PaidAmount,
                        Notes, CreatedAt, UpdatedAt
                 FROM dbo.ImportReceipt
@@ -146,11 +146,11 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         {
             const string insertHeaderSql = """
                 INSERT INTO dbo.ImportReceipt
-                    (ImportReceiptCode, DocumentDate, SupplierId, PurchaseOrderId, CreatedByUserId, Status, TotalImportAmount,
+                    (ImportReceiptCode, DocumentDate, SupplierId, CreatedByUserId, Status, TotalImportAmount,
                      DiscountAmount, VatPercent, VatAmount, PaidAmount, Notes, CreatedAt, UpdatedAt)
                 OUTPUT INSERTED.ImportReceiptId
                 VALUES
-                    (@ImportReceiptCode, @DocumentDate, @SupplierId, @PurchaseOrderId, @CreatedByUserId, @Status, @TotalImportAmount,
+                    (@ImportReceiptCode, @DocumentDate, @SupplierId, @CreatedByUserId, @Status, @TotalImportAmount,
                      @DiscountAmount, @VatPercent, @VatAmount, @PaidAmount, @Notes, @CreatedAt, @UpdatedAt);
                 """;
 
@@ -160,7 +160,6 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
                 SqlRepositoryHelper.AddParam(cmd, "@ImportReceiptCode", SqlDbType.NVarChar, importReceipt.ImportReceiptCode);
                 SqlRepositoryHelper.AddParam(cmd, "@DocumentDate", SqlDbType.DateTime2, importReceipt.DocumentDate);
                 SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, importReceipt.SupplierId);
-                SqlRepositoryHelper.AddParam(cmd, "@PurchaseOrderId", SqlDbType.Int, importReceipt.PurchaseOrderId);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, importReceipt.CreatedByUserId);
                 SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)importReceipt.Status);
                 SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalImportAmount", importReceipt.CalculateTotalAmount());
@@ -190,7 +189,6 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
             const string updateHeaderSql = """
                 UPDATE dbo.ImportReceipt
                 SET SupplierId = @SupplierId,
-                    PurchaseOrderId = @PurchaseOrderId,
                     Status = @Status,
                     TotalImportAmount = @TotalImportAmount,
                     DiscountAmount = @DiscountAmount,
@@ -206,7 +204,6 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
             {
                 SqlRepositoryHelper.AddParam(cmd, "@ImportReceiptId", SqlDbType.Int, importReceipt.Id);
                 SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, importReceipt.SupplierId);
-                SqlRepositoryHelper.AddParam(cmd, "@PurchaseOrderId", SqlDbType.Int, importReceipt.PurchaseOrderId);
                 SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)importReceipt.Status);
                 SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalImportAmount", importReceipt.CalculateTotalAmount());
                 SqlRepositoryHelper.AddDecimalParam(cmd, "@DiscountAmount", importReceipt.DiscountAmount);
@@ -340,8 +337,7 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
             discountAmount: reader.GetDecimal(reader.GetOrdinal("DiscountAmount")),
             vatPercent: reader.GetDecimal(reader.GetOrdinal("VatPercent")),
             vatAmount: reader.GetDecimal(reader.GetOrdinal("VatAmount")),
-            paidAmount: reader.GetDecimal(reader.GetOrdinal("PaidAmount")),
-            purchaseOrderId: reader.IsDBNull(reader.GetOrdinal("PurchaseOrderId")) ? null : reader.GetInt32(reader.GetOrdinal("PurchaseOrderId")));
+            paidAmount: reader.GetDecimal(reader.GetOrdinal("PaidAmount")));
     }
 
     private static ImportReceiptItem MapLine(SqlDataReader reader)

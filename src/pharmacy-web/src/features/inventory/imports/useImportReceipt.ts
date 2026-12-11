@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../../lib/apiClient';
 import { addDays, toIsoDateInput, type DocumentStatus } from '../../../lib/formatters';
 import type { DrugUnitConversionDto } from '../useInventoryRules';
-import type { DrugDto, FromPurchaseOrderState, ImportExcelResponse, ImportReceiptDto, SupplierDto, WorkingImportLine } from './importTypes';
+import type { DrugDto, ImportExcelResponse, ImportReceiptDto, SupplierDto, WorkingImportLine } from './importTypes';
 import { printImportReceipt } from './importPrint';
 
 export function useImportReceipt() {
   const qc = useQueryClient();
-  const location = useLocation();
   const excelInputRef = useRef<HTMLInputElement>(null);
 
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -25,8 +23,6 @@ export function useImportReceipt() {
   const [receiptCode, setReceiptCode] = useState(`PNK-${Date.now().toString().slice(-6)}`);
   const [documentDate, setDocumentDate] = useState(toIsoDateInput(new Date()));
   const [supplierId, setSupplierId] = useState(0);
-  const [purchaseOrderId, setPurchaseOrderId] = useState<number | null>(null);
-  const [linkedOrderCode, setLinkedOrderCode] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [discountAmount, setDiscountAmount] = useState(0);
   const [vatPercent, setVatPercent] = useState(0);
@@ -104,33 +100,13 @@ export function useImportReceipt() {
   const startNew = () => {
     setSelectedId(null); setCurrentStatus('Draft'); setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
     setDocumentDate(toIsoDateInput(new Date())); setSupplierId(suppliers[0]?.id || 0);
-    setPurchaseOrderId(null); setLinkedOrderCode(null); setNotes('');
+    setNotes('');
     setDiscountAmount(0); setVatPercent(0); setPaidAmount(0); setLines([]); setError(null);
   };
-
-  useEffect(() => {
-    const po = (location.state as { fromPurchaseOrder?: FromPurchaseOrderState } | null)?.fromPurchaseOrder;
-    if (!po) return;
-    const today = toIsoDateInput(new Date());
-    const nextYear = toIsoDateInput(addDays(new Date(), 365));
-    const tsSuffix = Date.now().toString().slice(-4);
-    setSelectedId(null); setCurrentStatus('Draft'); setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
-    setDocumentDate(today); setPurchaseOrderId(po.purchaseOrderId); setLinkedOrderCode(po.orderCode);
-    setSupplierId(po.supplierId); setNotes(`Nhập theo đơn đặt ${po.orderCode}`);
-    setDiscountAmount(0); setVatPercent(0); setPaidAmount(0);
-    setLines(po.items.map((item) => ({
-      drugId: item.drugId, batchNumber: `LOT-${item.drugId}-${tsSuffix}`,
-      manufactureDate: today, expiryDate: nextYear, quantity: item.remainingQuantity, unitImportPrice: item.estimatedUnitPrice,
-    })));
-    setError(null); setDetailModalOpen(true);
-    window.history.replaceState({}, document.title);
-  }, [location.state]);
 
   const selectReceipt = (r: ImportReceiptDto) => {
     setSelectedId(r.id); setCurrentStatus(r.status); setReceiptCode(r.importReceiptCode);
     setDocumentDate(toIsoDateInput(new Date(r.documentDate))); setSupplierId(r.supplierId);
-    setPurchaseOrderId(r.purchaseOrderId ?? null);
-    setLinkedOrderCode(r.purchaseOrderCode ?? (r.purchaseOrderId ? `#${r.purchaseOrderId}` : null));
     setNotes(r.notes || ''); setDiscountAmount(r.discountAmount ?? 0);
     setVatPercent(r.vatPercent ?? 0); setPaidAmount(r.paidAmount ?? 0);
     setLines(r.items.map((i) => ({
@@ -155,7 +131,7 @@ export function useImportReceipt() {
 
     setSelectedId(null); setCurrentStatus('Draft'); setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
     setDocumentDate(toIsoDateInput(new Date())); setSupplierId(source ? source.supplierId : supplierId);
-    setPurchaseOrderId(null); setLinkedOrderCode(null); setNotes(source ? source.notes || '' : notes);
+    setNotes(source ? source.notes || '' : notes);
     setDiscountAmount(source ? (source.discountAmount ?? 0) : effectiveDiscount);
     setVatPercent(source ? (source.vatPercent ?? 0) : effectiveVatPercent);
     setPaidAmount(source ? (source.paidAmount ?? 0) : effectivePaid);
@@ -193,7 +169,7 @@ export function useImportReceipt() {
       if (lines.length === 0) throw new Error('Phiếu nhập phải có ít nhất 1 dòng thuốc.');
       const payload = {
         importReceiptCode: receiptCode.trim(), documentDate, supplierId,
-        purchaseOrderId: purchaseOrderId ?? null, notes: notes.trim() || null,
+        notes: notes.trim() || null,
         discountAmount: effectiveDiscount, vatPercent: effectiveVatPercent, paidAmount: effectivePaid, items: lines,
       };
       if (selectedId) { await apiPut(`/api/imports/${selectedId}`, payload); return selectedId; }
@@ -209,7 +185,7 @@ export function useImportReceipt() {
     onSuccess: () => {
       toast.success('Duyệt nhập kho thành công! Đã sinh lô FEFO và cập nhật công nợ NCC.');
       setCurrentStatus('Completed');
-      ['imports', 'batches', 'dashboard', 'purchase-orders', 'catalog-drugs', 'catalog-drugs-all'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ['imports', 'batches', 'dashboard', 'catalog-drugs', 'catalog-drugs-all'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi duyệt nhập kho.'),
   });
@@ -258,7 +234,7 @@ export function useImportReceipt() {
     filterFrom, setFilterFrom, filterTo, setFilterTo, filterStatus, setFilterStatus,
     filterSupplierId, setFilterSupplierId, filterKeyword, setFilterKeyword,
     selectedId, currentStatus, receiptCode, setReceiptCode, documentDate, setDocumentDate,
-    supplierId, setSupplierId, purchaseOrderId, setPurchaseOrderId, linkedOrderCode, setLinkedOrderCode,
+    supplierId, setSupplierId,
     notes, setNotes, discountAmount, setDiscountAmount, vatPercent, setVatPercent, paidAmount, setPaidAmount,
     lines, setLines, error,
     lineDrugId, setLineDrugId, lineConversionFactor, setLineConversionFactor,

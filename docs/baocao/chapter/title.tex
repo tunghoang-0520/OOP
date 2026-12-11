@@ -1,0 +1,59 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+	\begin{titlepage}
+		\begin{tikzpicture}[remember picture, overlay]
+			% 1. Vẽ khung ngoài (Đậm)
+			\draw [line width=2pt] 
+			($ (current page.north west) + (3cm, -2.0cm) $) % Lề trái 3cm để đóng gáy, lề trên 2cm
+			rectangle 
+			($ (current page.south east) + (-2.0cm, 2.0cm) $); % Lề phải 2.0cm, lề dưới 2cm
+			
+			% 2. Vẽ khung trong (Mảnh) - cách khung ngoài 2mm
+			\draw [line width=0.5pt] 
+			($ (current page.north west) + (3.1cm, -2.1cm) $) 
+			rectangle 
+			($ (current page.south east) + (-2.1cm, 2.1cm) $);
+		\end{tikzpicture}
+		
+		\centering 
+		{\bfseries \large ĐẠI HỌC BÁCH KHOA HÀ NỘI \par}
+		{\bfseries \large KHOA TOÁN-TIN \par}
+		
+		\vspace{0.4cm}
+		{-}{-}{-}{-}{-}{-}o0o{-}{-}{-}{-}{-}{-}
+		
+		\vspace{1cm}
+		\includegraphics[width=0.4\textwidth]{logofami.png}
+		
+		\vspace{1cm}
+		{\bfseries \Large BÁO CÁO BÀI TẬP NHÓM \par}
+		
+		\vspace{0.4cm}
+		{\bfseries \Large Mô phỏng Cache bằng Verilog \par}
+		
+		\vspace{0.4cm}
+		{\bfseries \Large Nhóm 3--Mã lớp:174382 \par}
+		
+		\vspace{0.4cm}
+	\begin{flushleft}
+		\hspace{2cm} % Giữ lề trái 3cm như ý định của bạn
+		{\large 
+			\renewcommand{\arraystretch}{0.8} 
+			\begin{tabular}{l l}
+				\textbf{Giảng viên hướng dẫn:} & \textbf{PGS.TS. Nguyễn Đình Hân}\\
+				
+				\textbf{Sinh viên thực hiện}  & \textbf{MSSV} \\
+				Lâm Quý Đô        & 202418868 \\
+				Nguyễn Thiện Nhân & 202418956 \\
+				Ngô Trường Phúc   & 202418964 \\
+				Hoàng Vũ Tùng     & 202419012 \\
+				
+			\end{tabular} 
+			\par}
+	\end{flushleft}
+		
+		\vfill
+		{\bfseries \large Hà Nội, tháng 12 năm 2026 \par}
+		\vspace{0.5cm}
+	\end{titlepage}
+\end{document}

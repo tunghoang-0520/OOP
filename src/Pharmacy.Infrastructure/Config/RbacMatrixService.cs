@@ -27,12 +27,10 @@ public sealed class RbacMatrixService
         new("promotions", "Quản lý Danh mục", "Quản lý Khuyến mãi (/promotions)", "/promotions", "Toàn quyền", "Xem", "Xem"),
 
         // 3. Quản lý Kho thuốc
-        new("purchase-orders", "Quản lý Kho thuốc", "Đặt hàng NCC (/purchase-orders)", "/purchase-orders", "Toàn quyền", "Toàn quyền", null),
         new("imports", "Quản lý Kho thuốc", "Quản lý Nhập kho (/imports)", "/imports", "Toàn quyền", "Toàn quyền", null),
         new("batches", "Quản lý Kho thuốc", "Quản lý Lô thuốc (/batches)", "/batches", "Toàn quyền", "Toàn quyền", "Xem"),
         new("disposals", "Quản lý Kho thuốc", "Kiểm kê & Xuất hủy (/disposals)", "/disposals", "Toàn quyền", "Toàn quyền", null),
         new("debt-payments", "Quản lý Kho thuốc", "Thanh toán Công nợ NCC (/debt-payments)", "/debt-payments", "Toàn quyền", "Toàn quyền", null),
-        new("supplier-returns", "Quản lý Kho thuốc", "Trả hàng NCC (/supplier-returns)", "/supplier-returns", "Toàn quyền", "Toàn quyền", null),
 
         // 4. Quản lý Bán thuốc
         new("pos", "Quản lý Bán thuốc", "Bán thuốc (/pos)", "/pos", "Toàn quyền", null, "Toàn quyền"),
@@ -40,11 +38,11 @@ public sealed class RbacMatrixService
         new("returns", "Quản lý Bán thuốc", "Đổi trả (/returns)", "/returns", "Toàn quyền", null, "Toàn quyền"),
         new("shifts", "Quản lý Bán thuốc", "Quản lý Ca (/shifts)", "/shifts", "Toàn quyền", null, "Toàn quyền"),
 
-        // 5. Báo cáo & Thống kê
-        new("reports-revenue", "Báo cáo & Thống kê", "BC Doanh thu & Lợi nhuận (/reports/revenue)", "/reports/revenue", "Toàn quyền", null, "Xem"),
-        new("reports-inventory", "Báo cáo & Thống kê", "BC Tồn kho & Cận date (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
-        new("reports-procurement", "Báo cáo & Thống kê", "BC Nhập hàng & Công nợ (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
-        new("reports-forecast", "Báo cáo & Thống kê", "Dự báo nhập hàng, xả kho (/reports/forecast)", "/reports/forecast", "Toàn quyền", "Toàn quyền", null),
+        // 5. Báo cáo
+        new("reports-revenue", "Báo cáo", "Doanh thu (/reports/revenue)", "/reports/revenue", "Toàn quyền", null, "Xem"),
+        new("reports-inventory", "Báo cáo", "Cận date (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
+        new("reports-procurement", "Báo cáo", "Công nợ (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
+        new("reports-forecast", "Báo cáo", "Dự báo (/reports/forecast)", "/reports/forecast", "Toàn quyền", "Toàn quyền", null),
     ];
 
     private readonly IRbacMatrixRepository _repository;

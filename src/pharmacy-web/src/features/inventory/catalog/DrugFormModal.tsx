@@ -1,6 +1,5 @@
 import { Barcode, Layers, Lock, Search, Sparkles, Unlock } from 'lucide-react';
 import { cn } from '../../../lib/cn';
-import { formatNumber } from '../../../lib/formatters';
 import { Modal } from '../../../components/ui/Modal';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
@@ -15,7 +14,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
     drugCode, setDrugCode, drugName, setDrugName, shortName, setShortName,
     barcode, setBarcode, drugGroupId, setDrugGroupId, activeIngredient, setActiveIngredient,
     unit, setUnit, listPrice, setListPrice, minimumStockLevel, setMinimumStockLevel,
-    maximumStockLevel, setMaximumStockLevel, pendingReceiveQuantity,
+    maximumStockLevel, setMaximumStockLevel,
     isReturnable, setIsReturnable, selectedIsActive,
     isPrescriptionDrug, setIsPrescriptionDrug, nationalDrugCode, setNationalDrugCode,
     registrationNumber, setRegistrationNumber, dosageForm, setDosageForm,
@@ -216,24 +215,13 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
             </div>
 
             {selectedId !== null && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5 text-on-surface">Hàng đang về</label>
-                  <input
-                    type="text"
-                    disabled
-                    value={`${formatNumber(pendingReceiveQuantity)} ${unit}`}
-                    className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data disabled:bg-surface-low"
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Trạng thái</label>
+                <div className="h-10 flex items-center">
+                  <StatusBadge
+                    label={selectedIsActive ? 'Hoạt động' : 'Đã khóa'}
+                    tone={selectedIsActive ? 'safe' : 'neutral'}
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5 text-on-surface">Trạng thái</label>
-                  <div className="h-10 flex items-center">
-                    <StatusBadge
-                      label={selectedIsActive ? 'Hoạt động' : 'Đã khóa'}
-                      tone={selectedIsActive ? 'safe' : 'neutral'}
-                    />
-                  </div>
                 </div>
               </div>
             )}
