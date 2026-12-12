@@ -1,4 +1,6 @@
-import { Plus, Search } from 'lucide-react';
+import { useState } from 'react';
+import { PackagePlus, Plus, RotateCcw, Search } from 'lucide-react';
+import { cn } from '../../lib/cn';
 import { formatDate, formatNumber, translateDocumentStatus } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -6,8 +8,10 @@ import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useImportReceipt } from './imports/useImportReceipt';
 import { ImportDetailModal } from './imports/ImportDetailModal';
 import type { ImportReceiptDto } from './imports/importTypes';
+import { SupplierReturnSection } from './supplier-returns/SupplierReturnSection';
 
 export function ImportReceiptPage() {
+  const [activeTab, setActiveTab] = useState<'imports' | 'returns'>('imports');
   const state = useImportReceipt();
   const {
     detailModalOpen, setDetailModalOpen,
@@ -48,54 +52,81 @@ export function ImportReceiptPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Nhập kho</h2>
-        <button type="button" onClick={() => { startNew(); setDetailModalOpen(true); }} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer">
-          <Plus className="w-4 h-4" /> Tạo phiếu nhập mới
+        {activeTab === 'imports' && (
+          <button type="button" onClick={() => { startNew(); setDetailModalOpen(true); }} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer">
+            <Plus className="w-4 h-4" /> Tạo phiếu nhập mới
+          </button>
+        )}
+      </div>
+
+      <div className="inline-flex p-1 rounded-xl bg-surface-low border border-border-hairline gap-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('imports')}
+          className={cn('inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors', activeTab === 'imports' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:bg-surface-container')}
+        >
+          <PackagePlus className="w-4 h-4" />
+          <span>Phiếu nhập kho</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('returns')}
+          className={cn('inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors', activeTab === 'returns' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:bg-surface-container')}
+        >
+          <RotateCcw className="w-4 h-4" />
+          <span>Trả hàng NCC</span>
         </button>
       </div>
 
-      <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input type="text" value={filterKeyword} onChange={(e) => setFilterKeyword(e.target.value)} placeholder="Tìm mã phiếu, tên NCC..." className="h-9 pl-8 pr-3 w-52 rounded-md border border-input-border bg-surface-lowest text-xs" />
+      {activeTab === 'imports' ? (
+        <div key="imports" className="space-y-4 animate-tab-transition">
+          <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input type="text" value={filterKeyword} onChange={(e) => setFilterKeyword(e.target.value)} placeholder="Tìm mã phiếu, tên NCC..." className="h-9 pl-8 pr-3 w-52 rounded-md border border-input-border bg-surface-lowest text-xs" />
+            </div>
+            <DateInputVi value={filterFrom} onChange={setFilterFrom} className="w-36" />
+            <span className="text-xs text-outline">đến</span>
+            <DateInputVi value={filterTo} onChange={setFilterTo} className="w-36" />
+            <select value={filterSupplierId} onChange={(e) => setFilterSupplierId(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[200px]">
+              <option value="">Tất cả nhà cung cấp</option>
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.supplierName}</option>)}
+            </select>
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs">
+              <option value="">Tất cả trạng thái</option>
+              <option value="Draft">Nháp</option>
+              <option value="Completed">Hoàn tất</option>
+              <option value="Cancelled">Đã hủy</option>
+            </select>
+            <span className="text-[11px] text-outline ml-auto">Nhấp vào một phiếu để xem chi tiết</span>
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={filteredReceipts}
+            rowKey={(r) => r.id}
+            loading={isLoading}
+            onRowClick={selectReceipt}
+            rowClassName={(r) => (selectedId === r.id && detailModalOpen ? 'bg-secondary-fixed/25' : '')}
+            pageSize={12}
+            renderFooter={(rows) => {
+              const completed = rows.filter((r) => r.status === 'Completed');
+              const total = completed.reduce((sum, r) => sum + (r.totalImportAmount ?? r.items.reduce((s, i) => s + i.quantity * i.unitImportPrice, 0)), 0);
+              return (
+                <tr>
+                  <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">Tổng tiền (Trạng thái Hoàn tất: {completed.length} phiếu)</td>
+                  <td className="py-3 px-4 text-right font-mono-data font-bold text-primary whitespace-nowrap">{formatNumber(total)}</td>
+                  <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
+                </tr>
+              );
+            }}
+          />
+
+          <ImportDetailModal state={state} />
         </div>
-        <DateInputVi value={filterFrom} onChange={setFilterFrom} className="w-36" />
-        <span className="text-xs text-outline">đến</span>
-        <DateInputVi value={filterTo} onChange={setFilterTo} className="w-36" />
-        <select value={filterSupplierId} onChange={(e) => setFilterSupplierId(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[200px]">
-          <option value="">Tất cả nhà cung cấp</option>
-          {suppliers.map((s) => <option key={s.id} value={s.id}>{s.supplierName}</option>)}
-        </select>
-        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs">
-          <option value="">Tất cả trạng thái</option>
-          <option value="Draft">Nháp</option>
-          <option value="Completed">Hoàn tất</option>
-          <option value="Cancelled">Đã hủy</option>
-        </select>
-        <span className="text-[11px] text-outline ml-auto">Nhấp vào một phiếu để xem chi tiết</span>
-      </div>
-
-      <DataTable
-        columns={columns}
-        data={filteredReceipts}
-        rowKey={(r) => r.id}
-        loading={isLoading}
-        onRowClick={selectReceipt}
-        rowClassName={(r) => (selectedId === r.id && detailModalOpen ? 'bg-secondary-fixed/25' : '')}
-        pageSize={12}
-        renderFooter={(rows) => {
-          const completed = rows.filter((r) => r.status === 'Completed');
-          const total = completed.reduce((sum, r) => sum + (r.totalImportAmount ?? r.items.reduce((s, i) => s + i.quantity * i.unitImportPrice, 0)), 0);
-          return (
-            <tr>
-              <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">Tổng tiền (Trạng thái Hoàn tất: {completed.length} phiếu)</td>
-              <td className="py-3 px-4 text-right font-mono-data font-bold text-primary whitespace-nowrap">{formatNumber(total)}</td>
-              <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
-            </tr>
-          );
-        }}
-      />
-
-      <ImportDetailModal state={state} />
+      ) : (
+        <SupplierReturnSection />
+      )}
     </div>
   );
 }
