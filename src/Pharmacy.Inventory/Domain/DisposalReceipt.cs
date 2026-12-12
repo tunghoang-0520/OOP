@@ -128,6 +128,12 @@ public sealed class DisposalReceipt : BaseDocument
             throw new ValidationDomainException("Mã người duyệt xuất hủy phải lớn hơn 0.");
         }
 
+        // Enforce BR04 separation of duties: creator cannot self-approve their own disposal receipt.
+        if (approvedByUserId == CreatedByUserId)
+        {
+            throw new BusinessRuleException("Người lập phiếu xuất hủy không được tự duyệt phiếu của chính mình (BR04).");
+        }
+
         ValidateBusinessInvariants();
 
         ApprovedByUserId = approvedByUserId;
