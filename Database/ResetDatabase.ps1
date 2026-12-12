@@ -40,7 +40,7 @@ function Invoke-SqlCmdChecked {
         [string]$InputFile
     )
 
-    $args = @("-S", $ServerInstance, "-d", $Database, "-I", "-b") + $authArgs
+    $args = @("-S", $ServerInstance, "-d", $Database, "-I", "-b", "-C") + $authArgs
     if (-not [string]::IsNullOrWhiteSpace($InputFile)) {
         $args += @("-f", "65001", "-i", $InputFile)
     }
@@ -54,7 +54,7 @@ function Invoke-SqlCmdChecked {
     }
 }
 
-Write-Host "[1/4] Tái tạo sạch cơ sở dữ liệu '$DatabaseName' trên '$ServerInstance'..." -ForegroundColor Cyan
+Write-Host "[1/5] Tái tạo sạch cơ sở dữ liệu '$DatabaseName' trên '$ServerInstance'..." -ForegroundColor Cyan
 $recreateSql = @"
 IF DB_ID(N'$DatabaseName') IS NOT NULL
 BEGIN
@@ -65,20 +65,20 @@ CREATE DATABASE [$DatabaseName];
 "@
 Invoke-SqlCmdChecked -Database "master" -Query $recreateSql
 
-Write-Host "[2/4] Nạp lược đồ 3NF & Indexes từ 01_CreateSchema_3NF.sql..." -ForegroundColor Cyan
+Write-Host "[2/5] Nạp lược đồ 3NF & Indexes từ 01_CreateSchema_3NF.sql..." -ForegroundColor Cyan
 Invoke-SqlCmdChecked -Database $DatabaseName -InputFile $schemaFile
 
 if (-not $SkipSeed) {
     if (Test-Path $seedFile) {
-        Write-Host "[3/4] Nạp dữ liệu mẫu từ 02_SeedData_120Plus.sql..." -ForegroundColor Cyan
+        Write-Host "[3/5] Nạp dữ liệu mẫu từ 02_SeedData_120Plus.sql..." -ForegroundColor Cyan
         Invoke-SqlCmdChecked -Database $DatabaseName -InputFile $seedFile
     }
     else {
-        Write-Host "[3/4] Chưa có tệp 02_SeedData_120Plus.sql — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
+        Write-Host "[3/5] Chưa có tệp 02_SeedData_120Plus.sql — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
     }
 }
 else {
-    Write-Host "[3/4] Đã bật -SkipSeed — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
+    Write-Host "[3/5] Đã bật -SkipSeed — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
 }
 
 Write-Host "[4/5] Áp dụng các script migration bổ sung (03–16)..." -ForegroundColor Cyan
@@ -100,7 +100,7 @@ $migrationFiles = @(
     "13_UpgradeWorkShiftCashFlow.sql",
     "16_UpgradeBranch3Inventory.sql"
 )
-if (-not $SkipExtendedSeed) {
+if (-not $SkipSeed -and -not $SkipExtendedSeed) {
     $migrationFiles += @("14_SeedBoundaryTestData.sql", "15_ConvertTabletDrugsToBasePill.sql")
 }
 foreach ($migration in $migrationFiles) {
