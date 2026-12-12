@@ -1,45 +1,47 @@
 \documentclass[../main.tex]{subfiles}
 \begin{document}
 
-\chapter{Kết luận và Hướng phát triển}\label{chap:ketluan}
+\chapter*{Kết luận và Hướng phát triển}\label{chap:ketluan}
+\addcontentsline{toc}{chapter}{Kết luận và Hướng phát triển}
+\markboth{Kết luận và Hướng phát triển}{}
 
-\section{Kết luận chung}
+\section*{1. Kết luận chung}
 
 Qua quá trình khảo sát, phân tích, thiết kế, cài đặt và kiểm thử nghiêm ngặt, nhóm đã hoàn thành toàn diện đồ án môn học MI4090 với hệ thống \textbf{PharmCare Pro -- Hệ thống Quản lý Nhà thuốc Chuẩn GPP}~\cite{tt02_2018_gpp}. Thành quả của đồ án được khẳng định vững chắc trên cả hai trục đánh giá cốt lõi:
 
-\begin{itemize}
-    \item \textbf{Trên trục Sản phẩm phần mềm (\textit{Product Axis}):}
-    \begin{itemize}
-        \item Hoàn thiện đầy đủ chuỗi phân tích thiết kế gồm $5$ nhánh BFD cấp 1 ($\ge 18$ nhánh cấp 2, $3$ cấp độ), $14$ Use Case (\texttt{UC01--UC14}), $15$ quy tắc nghiệp vụ (\texttt{BR01--BR15}) và $3$ vai trò phân quyền RBAC~\cite{thang_htttql}.
-        \item Xây dựng thành công hệ thống Full-stack trên nền tảng .NET 8~\cite{dotnet8_docs}, SQL Server~\cite{sqlserver_docs} và React 19~\cite{react19_docs} với $35$ bảng DDL ($31$ bảng hoạt động, $118$ khóa ngoại đạt chuẩn 3NF), $21$ Controllers, $20$ SQL Repositories và $23$ trang giao diện React (trong đó có $\ge 5$ màn hình Master-Detail).
-        \item Đảm bảo vận hành chính xác các nghiệp vụ đặc thù ngành dược: xuất kho theo hạn dùng FEFO (\texttt{FefoAllocator}), kiểm soát đơn thuốc kê đơn Rx, quản lý đổi trả hoàn tồn đúng lô, giao dịch ACID Rollback thực tế, băm mật khẩu PBKDF2, và $5$ báo cáo thống kê (\texttt{BC01--BC05}) xuất chuẩn \texttt{.xlsx} (điền tự động vào khung mẫu tùy biến bởi Admin) và \texttt{.pdf} tiếng Việt~\cite{closedxml_questpdf}.
-        \item Đóng góp thực chất và cân bằng giữa hai thành viên qua lịch sử Git ($21/11/2026$--$11/12/2026$) với $83$ non-merge commits: TV1 đạt $41$ commits ($49.4\%$) và TV2 đạt $42$ commits ($50.6\%$).
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Trên trục Sản phẩm phần mềm:}
+    \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+        \item Hoàn thiện đầy đủ chuỗi phân tích thiết kế gồm 5 nhánh BFD cấp 1 với $\ge 18$ nhánh cấp 2 ở 3 cấp độ, 14 Use Case \texttt{UC01--UC14}, 15 quy tắc nghiệp vụ \texttt{BR01--BR15} và 3 vai trò phân quyền RBAC~\cite{thang_htttql}.
+        \item Xây dựng thành công hệ thống Full-stack trên nền tảng .NET 8~\cite{dotnet8_docs}, SQL Server~\cite{sqlserver_docs} và React 19~\cite{react19_docs} với 35 bảng DDL gồm 31 bảng hoạt động và 63 khóa ngoại đạt chuẩn 3NF, 21 Controllers, 20 SQL Repositories cùng 23 trang giao diện React, trong đó có $\ge 5$ màn hình Master-Detail.
+        \item Đảm bảo vận hành chính xác các nghiệp vụ đặc thù ngành dược: xuất kho theo hạn dùng FEFO qua \texttt{FefoAllocator}, kiểm soát đơn thuốc kê đơn Rx, quản lý đổi trả hoàn tồn đúng lô, giao dịch ACID Rollback thực tế, xác thực Cookie \texttt{PharmCare.Session} kết hợp PBKDF2, mã thanh toán VietQR động qua \texttt{VietQrPayloadBuilder}, quét mã vạch trình duyệt bằng \texttt{@zxing/browser}, in nhiệt K58/K80, và 5 báo cáo thống kê \texttt{BC01--BC05} xuất chuẩn \texttt{.xlsx} điền tự động vào khung mẫu tùy biến bởi Admin cùng tệp \texttt{.pdf} tiếng Việt~\cite{closedxml_questpdf}.
+        \item Đóng góp thực chất và cân bằng giữa hai thành viên qua lịch sử Git giai đoạn 21/11/2026--11/12/2026 với 86 non-merge commits: TV1 đạt 44 commits, chiếm 51,2\%, và TV2 đạt 42 commits, chiếm 48,8\%.
     \end{itemize}
 
-    \item \textbf{Trên trục Độ hiểu sâu kỹ thuật (\textit{Epistemic Axis}):}
-    \begin{itemize}
-        \item Áp dụng triệt để tư duy hướng đối tượng thực chất với $31$ lớp Domain ($0$ lớp Anemic), bảo vệ bất biến ngay tại tầng thực thể và tuân thủ các nguyên lý SOLID (đặc biệt là LSP, ISP, DIP) theo kiến trúc sạch~\cite{martin_clean_arch}.
-        \item Hiện thực hóa $5$ mẫu thiết kế GoF (\textit{Strategy, Factory Method, Builder, Observer, Facade})~\cite{gamma_gof} gắn với khả năng mở rộng động (\textit{Live OCP}) được kiểm chứng trực tiếp qua API.
-        \item Xây dựng hệ thống kiểm thử tự động $197$ ca kiểm thử trên $3$ dự án xUnit~\cite{xunit_moq_docs}: \texttt{Pharmacy.UnitTests} đạt \textbf{$165/165$ PASS} (chạy \textit{Headless} $0$ DB nhờ cô lập chéo bằng \texttt{Moq}), \texttt{Pharmacy.IntegrationTests} ($15$ ca trên SQL Server thật) và \texttt{Pharmacy.WebApi.Tests} ($17$ ca qua \texttt{WebApplicationFactory<Program>}).
-        \item Vượt qua kiểm chứng đột biến (\textit{Mutation Check}) với $3/3$ đột biến bị tiêu diệt và đối chiếu tường minh ngăn xếp gọi hàm liên tầng (\textit{Debugger Call Stack}), khẳng định chất lượng thực chất và nói không với kiểm thử đối phó.
+    \item \textbf{Trên trục Độ hiểu sâu kỹ thuật:}
+    \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+        \item Áp dụng triệt để tư duy hướng đối tượng thực chất với 31 lớp Domain và 0 lớp Anemic, bảo vệ bất biến ngay tại tầng thực thể và tuân thủ các nguyên lý SOLID, đặc biệt là LSP, ISP, DIP theo kiến trúc sạch~\cite{martin_clean_arch}.
+        \item Hiện thực hóa 5 mẫu thiết kế GoF gồm Strategy, Factory Method, Builder, Observer và Facade~\cite{gamma_gof}, gắn với khả năng mở rộng động Live OCP được kiểm chứng trực tiếp qua API.
+        \item Xây dựng hệ thống kiểm thử tự động 197 ca kiểm thử trên 3 dự án xUnit~\cite{xunit_moq_docs}: \texttt{Pharmacy.UnitTests} đạt \textbf{165/165 PASS} khi chạy độc lập với 0 DB nhờ cô lập chéo bằng \texttt{Moq}, \texttt{Pharmacy.IntegrationTests} đạt \textbf{15/15 PASS} trên SQL Server thật và \texttt{Pharmacy.WebApi.Tests} đạt \textbf{17/17 PASS} qua \texttt{WebApplicationFactory<Program>}, tổng cộng đạt \textbf{197/197 PASS}, 0 failed và 0 skipped.
+        \item Vượt qua kiểm chứng đột biến với 3/3 đột biến bị tiêu diệt và đối chiếu tường minh ngăn xếp gọi hàm liên tầng qua trình gỡ lỗi, khẳng định chất lượng thực chất và nói không với kiểm thử đối phó.
     \end{itemize}
 \end{itemize}
 
-\section{Giả định và Hạn chế hiện tại}
+\section*{2. Giả định và Hạn chế hiện tại}
 
 Bên cạnh những kết quả đã đạt được, trong khuôn khổ thời gian và phạm vi đồ án môn học, hệ thống hiện tại vẫn đặt ra một số giả định và tồn tại các giới hạn sau:
-\begin{enumerate}
-    \item \textbf{Phạm vi vận hành đơn điểm (\textit{Single-Pharmacy / Single-Tenant}):} Cơ sở dữ liệu và luồng nghiệp vụ hiện thiết kế cho mô hình $1$ nhà thuốc bán lẻ độc lập với $1$ kho nội bộ, chưa hỗ trợ đồng bộ tồn kho hoặc điều chuyển hàng hóa giữa nhiều chi nhánh trong cùng chuỗi.
-    \item \textbf{Chưa tích hợp liên thông bên ngoài theo thời gian thực:} Hệ thống mới dừng ở mức lưu trữ và xuất báo cáo nội bộ chuẩn GPP; chưa kết nối trực tiếp API với Cổng Dữ liệu Dược Quốc gia (Cục Quản lý Dược) và hệ thống Hóa đơn điện tử (HĐĐT) của Tổng cục Thuế.
-    \item \textbf{Chưa kết nối thiết bị phần cứng chuyên dụng tại quầy:} Các thao tác quét mã vạch lô thuốc 2D GS1 hoặc in hóa đơn nhiệt hiện thực hiện qua nhập liệu chuẩn và xuất PDF trình duyệt, chưa giao tiếp trực tiếp qua cổng Serial/WebHID hoặc chuẩn lệnh máy in ESC/POS.
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Phạm vi vận hành đơn điểm cho một nhà thuốc độc lập:} Cơ sở dữ liệu và luồng nghiệp vụ hiện thiết kế cho mô hình 1 nhà thuốc bán lẻ độc lập với 1 kho nội bộ, chưa hỗ trợ đồng bộ tồn kho hoặc điều chuyển hàng hóa giữa nhiều chi nhánh trong cùng chuỗi.
+    \item \textbf{Chưa tích hợp liên thông bên ngoài theo thời gian thực:} Hệ thống mới dừng ở mức lưu trữ và xuất báo cáo nội bộ chuẩn GPP; chưa kết nối trực tiếp API với Cổng Dữ liệu Dược Quốc gia thuộc Cục Quản lý Dược và hệ thống Hóa đơn điện tử của Tổng cục Thuế.
+    \item \textbf{Giới hạn giải mã GS1 2D và driver phần cứng trực tiếp tại quầy:} Dù hệ thống đã hỗ trợ quét mã vạch/QR qua camera bằng \texttt{@zxing/browser} và mẫu in nhiệt K58/K80 HTML qua \texttt{printPharmacyReceipt.ts}, việc giải mã chuẩn 2D GS1 DataMatrix tách tự động số lô/hạn dùng và điều khiển trực tiếp máy in nhiệt qua cổng Serial/WebHID hoặc tập lệnh ESC/POS phần cứng vẫn chưa được tích hợp.
 \end{enumerate}
 
-\section{Hướng phát triển mở rộng}
+\section*{3. Hướng phát triển mở rộng}
 
 Từ nền tảng kiến trúc tách tầng rõ ràng và độ phủ kiểm thử cao đã xây dựng, hệ thống \textbf{PharmCare Pro} có thể tiếp tục mở rộng theo ba hướng thực tiễn sau:
-\begin{enumerate}
-    \item \textbf{Mở rộng kiến trúc đa chi nhánh (\textit{Multi-Branch}):} Bổ sung định danh chi nhánh (\texttt{BranchId}) vào mô hình dữ liệu và ngữ cảnh phân quyền, hỗ trợ phiếu điều chuyển kho nội bộ liên chi nhánh và bảng tổng hợp doanh thu, tồn kho toàn chuỗi.
-    \item \textbf{Tích hợp liên thông chuẩn quốc gia và thanh toán số:} Xây dựng các bộ chuyển đổi (\textit{Adapter}) theo chuẩn OCP để đồng bộ dữ liệu xuất/nhập/đơn thuốc lên Cổng Dược Quốc gia, phát hành hóa đơn điện tử tự động và tích hợp cổng thanh toán không tiền mặt (VietQR/VNPay).
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Mở rộng kiến trúc đa chi nhánh:} Bổ sung định danh chi nhánh \texttt{BranchId} vào mô hình dữ liệu và ngữ cảnh phân quyền, hỗ trợ phiếu điều chuyển kho nội bộ liên chi nhánh và bảng tổng hợp doanh thu, tồn kho toàn chuỗi.
+    \item \textbf{Tích hợp liên thông chuẩn quốc gia và đối soát thanh toán tự động:} Xây dựng các bộ chuyển đổi theo mẫu Adapter tuân thủ chuẩn OCP để đồng bộ dữ liệu xuất, nhập và đơn thuốc lên Cổng Dược Quốc gia, phát hành hóa đơn điện tử tự động, và tích hợp đối soát tự động theo thời gian thực qua Webhook với các cổng thanh toán số như VNPay, MoMo, PayOS hoặc Open Banking thay cho xác nhận thủ công trên mã VietQR động hiện có từ \texttt{VietQrPayloadBuilder} và \texttt{VietQrPaymentModal.tsx}.
     \item \textbf{Hỗ trợ quyết định lâm sàng và dự báo thông minh:} Nâng cấp phân hệ dự báo nhu cầu nhập hàng bằng mô hình chuỗi thời gian theo mùa vụ dịch bệnh, đồng thời mở rộng cơ sở tri thức cảnh báo tương tác thuốc -- bệnh lý nền nhằm hỗ trợ dược sĩ tư vấn an toàn hơn tại quầy.
 \end{enumerate}
 
