@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiDelete, apiDownload, apiGet, apiPost, apiPostForm, ApiError } from '../../lib/apiClient';
+import { formatDateTime } from '../../lib/formatters';
 import { Modal } from '../../components/ui/Modal';
 
 interface GoogleDriveStatusDto {
@@ -454,7 +455,7 @@ export function BackupRestorePanel() {
                     </td>
                     <td className="px-3 py-2 font-mono text-[11px]">{formatSize(file.sizeBytes)}</td>
                     <td className="px-3 py-2 font-mono text-[11px] text-outline">
-                      {new Date(file.createdAt).toLocaleString('vi-VN')}
+                      {formatDateTime(file.createdAt)}
                     </td>
                     <td className="px-3 py-2 text-right">
                       <div className="inline-flex items-center gap-1.5">

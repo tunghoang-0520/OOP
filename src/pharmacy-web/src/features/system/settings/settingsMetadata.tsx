@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
+import { formatDateTime, formatVnd } from '../../../lib/formatters';
 
 export type SettingCategory =
   | 'PHARMACY_PROFILE'
@@ -384,21 +385,12 @@ export const CATEGORY_META: {
 
 export function formatDateTimeVi(iso: string | null): string {
   if (!iso) return 'Chưa có lịch sử cập nhật';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+  return formatDateTime(iso);
 }
 
 export function formatPresetLabel(value: number, unit: string): string {
   if (unit === 'VNĐ') {
-    return `${value.toLocaleString('vi-VN')}đ`;
+    return formatVnd(value);
   }
   return unit ? `${value} ${unit}` : String(value);
 }

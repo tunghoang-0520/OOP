@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, History, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
+import { formatDateTime } from '../../lib/formatters';
 
 interface AuditLogEntryDto {
   id: number;
@@ -113,7 +114,7 @@ export function AuditLogPanel() {
                   <span className="text-red-900">{a.message}</span>
                 </div>
                 <span className="text-[11px] font-mono text-red-700 shrink-0">
-                  {new Date(a.triggeredAt).toLocaleString('vi-VN')}
+                  {formatDateTime(a.triggeredAt)}
                 </span>
               </div>
             ))}
@@ -142,7 +143,7 @@ export function AuditLogPanel() {
               data.logs.map((log) => (
                 <tr key={log.id} className={log.isAnomaly ? 'bg-red-50/40' : ''}>
                   <td className="px-3 py-2 font-mono text-[11px] text-outline whitespace-nowrap">
-                    {new Date(log.createdAt).toLocaleString('vi-VN')}
+                    {formatDateTime(log.createdAt)}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <span
