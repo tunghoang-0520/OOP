@@ -85,7 +85,7 @@ public static class PharmacyComposition
             autoSubscribe: true));
         services.AddSingleton<RealtimeEventBroadcaster>();
 
-        // 18 core ADO.NET repositories (plus SystemSetting and RbacMatrix registered above = 20 total)
+        // 19 core ADO.NET repositories (plus SystemSetting and RbacMatrix registered above = 21 total)
         services.AddSingleton<IDrugRepository, SqlDrugRepository>();
         services.AddSingleton<IDrugUnitConversionRepository, SqlDrugUnitConversionRepository>();
         services.AddSingleton<IDrugBatchRepository, SqlDrugBatchRepository>();
@@ -93,6 +93,7 @@ public static class PharmacyComposition
         services.AddSingleton<IImportReceiptRepository, SqlImportReceiptRepository>();
         services.AddSingleton<IDisposalReceiptRepository, SqlDisposalReceiptRepository>();
         services.AddSingleton<ISupplierDebtPaymentRepository, SqlSupplierDebtPaymentRepository>();
+        services.AddSingleton<ISupplierReturnRepository, SqlSupplierReturnRepository>();
         services.AddSingleton<IStockAdjustmentRepository, SqlStockAdjustmentRepository>();
 
         services.AddSingleton<IUserRepository, SqlUserRepository>();
@@ -127,6 +128,7 @@ public static class PharmacyComposition
         services.AddScoped<ProcurementService>();
         services.AddScoped<StockDisposalService>();
         services.AddScoped<SupplierDebtPaymentService>();
+        services.AddScoped<SupplierReturnService>();
         services.AddScoped<InventoryBatchService>();
         services.AddScoped<InventoryReportService>();
 
