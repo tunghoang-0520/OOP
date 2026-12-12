@@ -85,7 +85,7 @@ public static class PharmacyComposition
             autoSubscribe: true));
         services.AddSingleton<RealtimeEventBroadcaster>();
 
-        // 13 ADO.NET Repositories (stateless, dùng SqlConnectionFactory)
+        // 18 core ADO.NET repositories (plus SystemSetting and RbacMatrix registered above = 20 total)
         services.AddSingleton<IDrugRepository, SqlDrugRepository>();
         services.AddSingleton<IDrugUnitConversionRepository, SqlDrugUnitConversionRepository>();
         services.AddSingleton<IDrugBatchRepository, SqlDrugBatchRepository>();

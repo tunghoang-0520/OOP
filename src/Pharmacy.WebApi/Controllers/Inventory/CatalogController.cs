@@ -310,6 +310,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(_catalogService.GetSuppliers(keyword, includeInactive, supplierGroupId));
     }
 
+    [RbacFeature("suppliers")]
     [HttpGet("suppliers/export")]
     public IActionResult ExportSuppliers(
         [FromQuery] string? keyword = null,
@@ -330,6 +331,7 @@ public sealed class CatalogController : ControllerBase
             $"danh-muc-nha-cung-cap-{timestamp}.xlsx");
     }
 
+    [RbacFeature("suppliers")]
     [HttpPost("suppliers/import")]
     public IActionResult ImportSuppliers(IFormFile? file)
     {
