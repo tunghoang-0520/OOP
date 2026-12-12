@@ -8,9 +8,10 @@ namespace Pharmacy.Infrastructure.Data;
 /// <summary>
 /// Thực thi Unit of Work quản lý 1 SqlConnection + 1 SqlTransaction xuyên bảng TV1 ↔ TV2 (ACID).
 /// </summary>
-public sealed class SqlUnitOfWork : IUnitOfWork
+public sealed class SqlUnitOfWork : IUnitOfWork, IPostCommitHookRegistrar
 {
     private readonly SqlConnectionFactory _connectionFactory;
+    private readonly List<Action> _afterCommitCallbacks = [];
     private SqlConnection? _connection;
     private SqlTransaction? _transaction;
     private bool _disposed;
@@ -79,10 +80,26 @@ public sealed class SqlUnitOfWork : IUnitOfWork
         {
             var connection = EnsureOpenConnection();
             _transaction = connection.BeginTransaction();
+            _afterCommitCallbacks.Clear();
         }
         catch (SqlException ex)
         {
             throw new DataAccessException($"Không thể bắt đầu giao dịch CSDL: {ex.Message}", ex);
+        }
+    }
+
+    public void RegisterAfterCommit(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        ThrowIfDisposed();
+
+        if (_transaction is not null)
+        {
+            _afterCommitCallbacks.Add(callback);
+        }
+        else
+        {
+            callback();
         }
     }
 
@@ -95,9 +112,18 @@ public sealed class SqlUnitOfWork : IUnitOfWork
             throw new BusinessRuleException("Không có giao dịch CSDL nào đang mở để Commit.");
         }
 
+        List<Action> callbacksToRun = [];
+        bool committed = false;
+
         try
         {
             _transaction.Commit();
+            committed = true;
+
+            if (_afterCommitCallbacks.Count > 0)
+            {
+                callbacksToRun.AddRange(_afterCommitCallbacks);
+            }
         }
         catch (SqlException ex)
         {
@@ -105,8 +131,17 @@ public sealed class SqlUnitOfWork : IUnitOfWork
         }
         finally
         {
+            _afterCommitCallbacks.Clear();
             _transaction.Dispose();
             _transaction = null;
+        }
+
+        if (committed)
+        {
+            foreach (Action callback in callbacksToRun)
+            {
+                callback();
+            }
         }
     }
 
@@ -116,6 +151,7 @@ public sealed class SqlUnitOfWork : IUnitOfWork
 
         if (_transaction is null)
         {
+            _afterCommitCallbacks.Clear();
             return;
         }
 
@@ -132,6 +168,7 @@ public sealed class SqlUnitOfWork : IUnitOfWork
         }
         finally
         {
+            _afterCommitCallbacks.Clear();
             _transaction.Dispose();
             _transaction = null;
         }
@@ -143,6 +180,8 @@ public sealed class SqlUnitOfWork : IUnitOfWork
         {
             return;
         }
+
+        _afterCommitCallbacks.Clear();
 
         _transaction?.Dispose();
         _transaction = null;

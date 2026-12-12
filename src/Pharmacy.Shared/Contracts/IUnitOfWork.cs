@@ -12,3 +12,11 @@ public interface IUnitOfWork : IDisposable
     void Commit();
     void Rollback();
 }
+
+/// <summary>
+/// Optional post-commit hook contract for deferring domain event publication until an ACID transaction commits.
+/// </summary>
+public interface IPostCommitHookRegistrar
+{
+    void RegisterAfterCommit(Action callback);
+}

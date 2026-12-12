@@ -100,7 +100,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             _batchRepo.Update(batch, uow);
         }
 
-        PublishStockSnapshot(drug, sellableBatches, $"Xuất bán theo {strategy}", saleDate);
+        PublishStockSnapshot(drug, sellableBatches, $"Xuất bán theo {strategy}", saleDate, uow);
         return allocations;
     }
 
@@ -225,7 +225,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             }
 
             IReadOnlyList<DrugBatch> sellableBatches = _batchRepo.GetSellableBatchesByDrugId(drugId, referenceDate, uow);
-            PublishStockSnapshot(drug, sellableBatches, reason, referenceDate);
+            PublishStockSnapshot(drug, sellableBatches, reason, referenceDate, uow);
         }
     }
 
@@ -312,7 +312,8 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         Drug drug,
         IReadOnlyList<DrugBatch> batches,
         string reason,
-        DateTime occurredAt)
+        DateTime occurredAt,
+        IUnitOfWork? uow = null)
     {
         int remainingStock = 0;
         DateTime? nearestExpiry = null;
@@ -331,13 +332,22 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             }
         }
 
-        _eventBus.Publish(new StockChangedEvent(
+        var stockEvent = new StockChangedEvent(
             DrugId: drug.Id,
             DrugName: drug.DrugName,
             CurrentStockQuantity: remainingStock,
             MinimumStockLevel: drug.MinimumStockLevel,
             Reason: reason,
             OccurredAt: occurredAt,
-            NearestExpiryDate: nearestExpiry));
+            NearestExpiryDate: nearestExpiry);
+
+        if (uow is IPostCommitHookRegistrar postCommitRegistrar && uow.HasActiveTransaction)
+        {
+            postCommitRegistrar.RegisterAfterCommit(() => _eventBus.Publish(stockEvent));
+        }
+        else
+        {
+            _eventBus.Publish(stockEvent);
+        }
     }
 }
