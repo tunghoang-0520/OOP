@@ -148,4 +148,24 @@ public sealed class RbacMatrixServiceTests
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             RoleGuard.RequireRoles(warehouse, UserRole.Admin, UserRole.Pharmacist));
     }
+
+    [Theory]
+    [InlineData(UserRole.WarehouseManager)]
+    [InlineData(UserRole.Pharmacist)]
+    public void RoleGuard_DynamicFeatureScope_NeverEscalatesAdminOnlyGuard(UserRole nonAdminRole)
+    {
+        var nonAdmin = new FakeUserContext { UserId = 4, Username = "staff", FullName = "Staff", Role = nonAdminRole };
+        var admin = new FakeUserContext { UserId = 1, Username = "admin", FullName = "Admin", Role = UserRole.Admin };
+
+        using (RoleGuard.BeginDynamicFeatureScope([UserRole.Admin, UserRole.WarehouseManager, UserRole.Pharmacist]))
+        {
+            Assert.Throws<UnauthorizedAccessDomainException>(() =>
+                RoleGuard.RequireRoles(nonAdmin, UserRole.Admin));
+            Assert.False(RoleGuard.HasAnyRole(nonAdmin, UserRole.Admin));
+
+            // Admin remains permitted inside the dynamic scope
+            RoleGuard.RequireRoles(admin, UserRole.Admin);
+            Assert.True(RoleGuard.HasAnyRole(admin, UserRole.Admin));
+        }
+    }
 }

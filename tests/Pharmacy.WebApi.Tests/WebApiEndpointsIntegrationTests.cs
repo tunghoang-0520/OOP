@@ -343,4 +343,30 @@ public sealed class WebApiEndpointsIntegrationTests : IClassFixture<PharmacyWebA
         Assert.Equal(HttpStatusCode.OK, resetRes.StatusCode);
         Assert.Contains("DEFAULT", await resetRes.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public async Task AdminOnlyMutatingEndpoints_RejectNonAdminRolesEvenWithinFeatureScope()
+    {
+        using HttpClient warehouseClient = CreateCookieClient();
+        await LoginAsync(warehouseClient, "kho01", "Kho@123");
+
+        // BR04: WarehouseManager has access to "disposals" feature but must NOT approve disposals
+        HttpResponseMessage approveDisposalRes = await warehouseClient.PostAsync("/api/disposals/2/approve", null);
+        Assert.Equal(HttpStatusCode.Forbidden, approveDisposalRes.StatusCode);
+
+        // BR13: WarehouseManager has access to "debt-payments" feature but must NOT cancel debt payments
+        HttpResponseMessage cancelDebtRes = await warehouseClient.PostAsJsonAsync(
+            "/api/debt-payments/1/cancel",
+            new { reason = "Unauthorized cancel attempt" });
+        Assert.Equal(HttpStatusCode.Forbidden, cancelDebtRes.StatusCode);
+
+        using HttpClient pharmacistClient = CreateCookieClient();
+        await LoginAsync(pharmacistClient, "banhang01", "BanHang@123");
+
+        // BR15: Pharmacist has access to "returns" feature but must NOT cancel return receipts
+        HttpResponseMessage cancelReturnRes = await pharmacistClient.PostAsJsonAsync(
+            "/api/returns/1/cancel",
+            new { reason = "Unauthorized cancel attempt" });
+        Assert.Equal(HttpStatusCode.Forbidden, cancelReturnRes.StatusCode);
+    }
 }

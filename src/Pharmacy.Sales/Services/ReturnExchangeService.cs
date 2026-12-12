@@ -161,7 +161,7 @@ public sealed class ReturnExchangeService
 
         DateTime effectiveCancelTime = cancelTime ?? DateTime.Now;
         bool wasCompleted = returnDoc.Status == DocumentStatus.Completed;
-        returnDoc.Cancel(UserRole.Admin, effectiveCancelTime, reason, _systemConfigProvider?.Current.InvoiceCancelWindowHours);
+        returnDoc.Cancel(_userContext.Role!.Value, effectiveCancelTime, reason, _systemConfigProvider?.Current.InvoiceCancelWindowHours);
 
         List<BatchDeductRequest> deductRequests = wasCompleted
             ? returnDoc.Items.Where(i => i.RestockToInventory).Select(i => new BatchDeductRequest(i.BatchId, i.ReturnedQuantity)).ToList()

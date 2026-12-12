@@ -44,16 +44,20 @@ public static class RoleGuard
             throw new ArgumentException("Phải chỉ định ít nhất một vai trò hợp lệ.", nameof(allowedRoles));
         }
 
+        // Never allow feature-level dynamic RBAC scope to escalate an Admin-only governance guard.
+        bool isAdminOnlyGuard = allowedRoles.Length == 1 && allowedRoles[0] == UserRole.Admin;
         IReadOnlySet<UserRole>? dynamicRoles = DynamicFeatureAllowedRoles.Value;
-        bool isAllowed = dynamicRoles is not null
-            ? dynamicRoles.Contains(context.Role!.Value)
-            : allowedRoles.Contains(context.Role!.Value);
+        bool isAllowed = isAdminOnlyGuard
+            ? context.Role!.Value == UserRole.Admin
+            : (dynamicRoles is not null
+                ? dynamicRoles.Contains(context.Role!.Value)
+                : allowedRoles.Contains(context.Role!.Value));
 
         if (!isAllowed)
         {
-            UserRole[] effectiveExpected = dynamicRoles is not null
-                ? dynamicRoles.ToArray()
-                : allowedRoles;
+            UserRole[] effectiveExpected = isAdminOnlyGuard || dynamicRoles is null
+                ? allowedRoles
+                : dynamicRoles.ToArray();
             throw new UnauthorizedAccessDomainException(effectiveExpected, context.Role);
         }
     }
@@ -75,6 +79,12 @@ public static class RoleGuard
         if (context is null || !context.IsAuthenticated || context.Role is null || allowedRoles is null || allowedRoles.Length == 0)
         {
             return false;
+        }
+
+        bool isAdminOnlyGuard = allowedRoles.Length == 1 && allowedRoles[0] == UserRole.Admin;
+        if (isAdminOnlyGuard)
+        {
+            return context.Role.Value == UserRole.Admin;
         }
 
         IReadOnlySet<UserRole>? dynamicRoles = DynamicFeatureAllowedRoles.Value;
