@@ -2,8 +2,9 @@ import { Check, Copy, Lock, Sparkles, Tag, Trash2, Unlock } from 'lucide-react';
 import { formatDate, formatVnd, type PromotionDiscountType } from '../../../lib/formatters';
 import { Modal } from '../../../components/ui/Modal';
 import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
+import { DateInputVi } from '../../../components/ui/DateInputVi';
 import { cn } from '../../../lib/cn';
-import { DateInputDdMmYyyy, PresetDropdownInput, UsageProgress } from './PromotionInputs';
+import { PresetDropdownInput, UsageProgress } from './PromotionInputs';
 import {
   FIXED_AMOUNT_PRESETS,
   formatMoneyInput,
@@ -368,15 +369,21 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-semibold mb-1.5 text-on-surface">Từ ngày</label>
-              <DateInputDdMmYyyy disabled={!isAdmin} value={startDate} onChange={onStartDateChange} />
+              <DateInputVi
+                disabled={!isAdmin}
+                value={startDate}
+                onChange={onStartDateChange}
+                className="w-full h-11 px-3 rounded-lg text-base"
+              />
             </div>
             <div>
               <label className="block text-sm font-semibold mb-1.5 text-on-surface">Đến ngày</label>
-              <DateInputDdMmYyyy
+              <DateInputVi
                 disabled={!isAdmin}
                 min={startDate}
                 value={endDate}
                 onChange={onEndDateChange}
+                className="w-full h-11 px-3 rounded-lg text-base"
               />
             </div>
           </div>
