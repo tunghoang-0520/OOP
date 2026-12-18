@@ -1,5 +1,4 @@
 using Pharmacy.Sales.Domain;
-using Pharmacy.Shared.Domain;
 
 namespace Pharmacy.Sales.Services;
 

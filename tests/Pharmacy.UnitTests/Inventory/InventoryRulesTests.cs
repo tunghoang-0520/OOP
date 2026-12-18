@@ -78,23 +78,6 @@ public sealed class InventoryRulesTests
             allocator.Allocate(5, 5, saleDate, [lockedBatch], nearExpiryLockDays: 30));
     }
 
-    [Theory]
-    [InlineData(1.2, "ROUND_UP", 2)]
-    [InlineData(1.2, "ROUND_NEAREST", 1)]
-    [InlineData(1.5, "ROUND_NEAREST", 2)]
-    [InlineData(2.0, "NONE", 2)]
-    public void DoseRoundingHelper_RoundsAccordingToMode(decimal raw, string mode, int expected)
-    {
-        Assert.Equal(expected, DoseRoundingHelper.RoundBaseQuantity(raw, mode));
-    }
-
-    [Fact]
-    public void DoseRoundingHelper_ThrowsWhenNoneAndFractional()
-    {
-        Assert.Throws<ValidationDomainException>(() =>
-            DoseRoundingHelper.RoundBaseQuantity(1.5m, "NONE"));
-    }
-
     [Fact]
     public void AllocateAndDeductFefo_WithPostCommitRegistrar_DefersEventUntilCommitAndDropsOnRollback()
     {

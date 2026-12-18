@@ -10,11 +10,13 @@ using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
 using Pharmacy.WebApi.Contracts;
+using Pharmacy.WebApi.Middleware;
 using Pharmacy.WebApi.Services;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("drugs")]
 [ApiController]
 [Route("api/catalog")]
 public sealed class CatalogController : ControllerBase
@@ -298,6 +300,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(new { message = "Cập nhật trạng thái nhóm nhà cung cấp thành công." });
     }
 
+    [RbacFeature("suppliers")]
     [HttpGet("suppliers")]
     public ActionResult<IReadOnlyList<Supplier>> GetSuppliers(
         [FromQuery] string? keyword = null,
@@ -307,6 +310,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(_catalogService.GetSuppliers(keyword, includeInactive, supplierGroupId));
     }
 
+    [RbacFeature("suppliers")]
     [HttpGet("suppliers/export")]
     public IActionResult ExportSuppliers(
         [FromQuery] string? keyword = null,
@@ -327,6 +331,7 @@ public sealed class CatalogController : ControllerBase
             $"danh-muc-nha-cung-cap-{timestamp}.xlsx");
     }
 
+    [RbacFeature("suppliers")]
     [HttpPost("suppliers/import")]
     public IActionResult ImportSuppliers(IFormFile? file)
     {
@@ -348,6 +353,7 @@ public sealed class CatalogController : ControllerBase
         });
     }
 
+    [RbacFeature("suppliers")]
     [HttpPost("suppliers")]
     public IActionResult CreateSupplier([FromBody] CreateSupplierRequest request)
     {
@@ -366,6 +372,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(new { id });
     }
 
+    [RbacFeature("suppliers")]
     [HttpPut("suppliers/{id:int}")]
     public IActionResult UpdateSupplier(int id, [FromBody] UpdateSupplierRequest request)
     {
@@ -383,6 +390,7 @@ public sealed class CatalogController : ControllerBase
         return Ok(new { message = "Cập nhật nhà cung cấp thành công." });
     }
 
+    [RbacFeature("suppliers")]
     [HttpPatch("suppliers/{id:int}/active")]
     public IActionResult SetSupplierActive(int id, [FromBody] SetActiveRequest request)
     {

@@ -48,18 +48,6 @@ export function useInventoryRules() {
   };
 }
 
-export function roundDoseToBaseUnits(rawBaseQty: number, mode: string): number {
-  if (rawBaseQty <= 0) return 1;
-  switch ((mode || 'ROUND_UP').toUpperCase()) {
-    case 'ROUND_NEAREST':
-      return Math.max(1, Math.round(rawBaseQty));
-    case 'NONE':
-      return Math.max(1, rawBaseQty);
-    default:
-      return Math.max(1, Math.ceil(rawBaseQty));
-  }
-}
-
 export function formatMultiLevelStock(
   quantityInBase: number,
   baseUnit: string,

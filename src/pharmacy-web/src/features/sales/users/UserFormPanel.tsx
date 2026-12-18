@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import type { UserRole } from '../../../lib/formatters';
 import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
-import { DateInputVi } from '../../../components/ui/DateInputVi';
 
 interface UserFormPanelProps {
   selectedId: number | null;
@@ -32,12 +31,6 @@ interface UserFormPanelProps {
   onEmailChange: (v: string) => void;
   degree: string;
   onDegreeChange: (v: string) => void;
-  degreeNumber: string;
-  onDegreeNumberChange: (v: string) => void;
-  degreeIssuedDate: string;
-  onDegreeIssuedDateChange: (v: string) => void;
-  degreeIssuedBy: string;
-  onDegreeIssuedByChange: (v: string) => void;
   degreeImageUrl: string | null;
   onClearDegreeImage: () => void;
   onPreviewDegreeImage: (img: { url: string; title: string }) => void;
@@ -69,12 +62,6 @@ export function UserFormPanel(props: UserFormPanelProps) {
     onEmailChange,
     degree,
     onDegreeChange,
-    degreeNumber,
-    onDegreeNumberChange,
-    degreeIssuedDate,
-    onDegreeIssuedDateChange,
-    degreeIssuedBy,
-    onDegreeIssuedByChange,
     degreeImageUrl,
     onClearDegreeImage,
     onPreviewDegreeImage,
@@ -215,38 +202,6 @@ export function UserFormPanel(props: UserFormPanelProps) {
             <option value="Chứng chỉ hành nghề Dược" />
             <option value="Cử nhân Kinh tế / Kế toán" />
           </datalist>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label className="block text-[11px] font-semibold mb-1">Số hiệu / Số chứng chỉ</label>
-            <input
-              type="text"
-              value={degreeNumber}
-              onChange={(e) => onDegreeNumberChange(e.target.value)}
-              placeholder="VD: CCHN-012345"
-              className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs font-mono-data"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold mb-1">Ngày cấp</label>
-            <DateInputVi
-              value={degreeIssuedDate}
-              onChange={onDegreeIssuedDateChange}
-              className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-[11px] font-semibold mb-1">Nơi cấp</label>
-          <input
-            type="text"
-            value={degreeIssuedBy}
-            onChange={(e) => onDegreeIssuedByChange(e.target.value)}
-            placeholder="VD: Sở Y tế Hà Nội"
-            className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
-          />
         </div>
 
         <div>

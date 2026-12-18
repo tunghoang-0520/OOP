@@ -13,7 +13,7 @@ Dựa trên kết quả khảo sát hiện trạng và yêu cầu nghiệp vụ 
 Sơ đồ Phân cấp Chức năng BFD mô tả cấu trúc phân rã từ trên xuống các chức năng nghiệp vụ của hệ thống nhà thuốc. Hệ thống được tổ chức thành \textbf{5 nhánh chức năng cấp 1} và phân rã chi tiết qua \textbf{3 mức}, với trên 6 nhánh con cấp 2 trải đều trên cả hai phân hệ TV1 và TV2:
 
 \begin{itemize}
-  \item \textbf{F1.1 -- Quản trị hệ thống:} Tập trung vào 5 chức năng cốt lõi gồm: đăng nhập/đăng xuất xác thực mật khẩu băm \texttt{PBKDF2-SHA256}, đổi mật khẩu \& cập nhật hồ sơ cá nhân, quản lý tài khoản \& gán vai trò, kiểm soát phân quyền 3 vai trò RBAC (\texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist}) tại tầng BLL và giao diện, cùng cấu hình hệ thống tập trung qua một tệp \texttt{appsettings.json} duy nhất.
+  \item \textbf{F1.1 -- Quản trị hệ thống:} Gồm các chức năng: đăng nhập/đăng xuất xác thực mật khẩu băm \texttt{PBKDF2-SHA256}, đổi mật khẩu \& cập nhật hồ sơ cá nhân, quản lý tài khoản người dùng, phân quyền động theo ma trận RBAC (\texttt{RbacMatrix} -- 3 vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist}), cùng cấu hình hệ thống tập trung qua một tệp \texttt{appsettings.json} duy nhất.
   \item \textbf{F1.2 -- Quản lý danh mục:} Quản lý danh mục nhóm thuốc, danh mục thuốc kèm quy đổi đa đơn vị tính như Hộp, Vỉ và Viên, nhà cung cấp, khách hàng cùng tiền sử dị ứng và hạng thành viên, bảng giá và chương trình khuyến mãi.
   \item \textbf{F1.3 -- Nghiệp vụ Kho \& Cung ứng của phân hệ TV1:} Gồm bốn nhánh cấp 2 là đặt hàng và nhập kho theo lô với đầy đủ số lô, ngày sản xuất, hạn sử dụng và giá vốn lịch sử; quản lý lô tồn kho và truy vết FEFO; kiểm kê chênh lệch và xuất hủy lô hết hạn hoặc hư hỏng có phê duyệt; cùng với trả hàng và thanh toán công nợ nhà cung cấp.
   \item \textbf{F1.4 -- Nghiệp vụ Bán hàng POS \& Khách hàng của phân hệ TV2:} Gồm bốn nhánh cấp 2 là bán hàng tại quầy POS hỗ trợ đơn OTC/Rx, kiểm tra dị ứng, tính chiết khấu theo mẫu Strategy và thanh toán tiền mặt hoặc VietQR; quản lý đơn thuốc mẫu và đối chiếu đơn Rx; quản lý hóa đơn và đổi trả hàng trong 7 ngày; cùng với quản lý ca làm việc và dòng tiền thu chi trong ca.
@@ -51,8 +51,8 @@ Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể c
   Đăng nhập, đổi MK, OTP & System & \texttt{AuthController} & \texttt{LoginPage} & -- \\
   Quản lý tài khoản & System & \texttt{UsersController} & \texttt{UserManagement\-Page} & -- \\
   Ma trận phân quyền RBAC & System & \texttt{RbacMatrixController} & \texttt{PermissionManagement\-Page} & -- \\
-  Cấu hình hệ thống & System & \texttt{SystemSettings\-Controller} & \texttt{SystemSettings\-Page} & -- \\
-  Mẫu báo cáo Excel & System & \texttt{ExcelReportTemplate\-Controller} & \texttt{SystemSettings\-Page}, tab Mẫu báo cáo Excel & \texttt{BC01--BC05} \\
+  Cấu hình hệ thống & System & \texttt{SystemConfigProvider} (\texttt{appsettings.json}) & Tệp cấu hình ngoài & -- \\
+  Mẫu báo cáo Excel & System & \texttt{ExcelReportTemplate\-Controller} & \texttt{ExcelReportTemplate\-Page} & \texttt{BC01--BC05} \\
   Cấu hình VietQR & TV2 & \texttt{VietQrController} & \texttt{VietQrSettings\-Page} & -- \\
   \midrule
   Danh mục thuốc \& Quy đổi & TV1 & \texttt{CatalogController} & \texttt{DrugCatalog\-Page} & -- \\

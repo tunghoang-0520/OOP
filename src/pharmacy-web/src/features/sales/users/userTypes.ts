@@ -1,4 +1,4 @@
-import { formatDate, type UserRole } from '../../../lib/formatters';
+import type { UserRole } from '../../../lib/formatters';
 
 export interface UserDto {
   id: number;
@@ -10,20 +10,6 @@ export interface UserDto {
   email: string | null;
   address: string | null;
   degree: string | null;
-  degreeNumber: string | null;
-  degreeIssuedBy: string | null;
-  degreeIssuedDate: string | null;
   degreeImageUrl: string | null;
   isActive: boolean;
-}
-
-export function toDateInputValue(isoOrDate: string | null | undefined): string {
-  if (!isoOrDate) return '';
-  return isoOrDate.slice(0, 10);
-}
-
-export function formatDegreeDate(isoOrDate: string | null | undefined): string {
-  if (!isoOrDate) return '';
-  const formatted = formatDate(isoOrDate);
-  return formatted === '—' ? isoOrDate.slice(0, 10) : formatted;
 }

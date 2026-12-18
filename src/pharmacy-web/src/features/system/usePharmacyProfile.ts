@@ -11,7 +11,7 @@ export interface PharmacyProfileDto {
 }
 
 export const DEFAULT_PHARMACY_PROFILE: PharmacyProfileDto = {
-  pharmacyName: 'PharmCare Pro — Nhà thuốc GPP',
+  pharmacyName: 'PharmCare Pro',
   pharmacyAddress: 'Chi nhánh Trung tâm - Hà Nội',
   pharmacyHotline: '1900 1234',
   pharmacyEmail: '',

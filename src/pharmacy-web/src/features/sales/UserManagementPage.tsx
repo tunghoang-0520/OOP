@@ -1,11 +1,12 @@
-import { KeyRound, Lock, Plus, Search, Trash2, Unlock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock } from 'lucide-react';
 import { translateRole } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { UserFormPanel } from './users/UserFormPanel';
 import { UserModals } from './users/UserModals';
 import { useUserManagement } from './users/useUserManagement';
-import { formatDegreeDate, type UserDto } from './users/userTypes';
+import type { UserDto } from './users/userTypes';
 
 export function UserManagementPage() {
   const um = useUserManagement();
@@ -40,7 +41,7 @@ export function UserManagementPage() {
       key: 'degree',
       header: 'Bằng cấp / Chứng chỉ',
       render: (u) => {
-        if (!u.degree && !u.degreeNumber && !u.degreeIssuedBy && !u.degreeImageUrl) {
+        if (!u.degree && !u.degreeImageUrl) {
           return <span className="text-xs text-outline">—</span>;
         }
         return (
@@ -65,21 +66,8 @@ export function UserManagementPage() {
                 />
               </button>
             )}
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-on-surface truncate">
-                {u.degree || 'Đã có thông tin chứng chỉ'}
-              </div>
-              {(u.degreeNumber || u.degreeIssuedBy || u.degreeIssuedDate) && (
-                <div className="text-[11px] text-outline truncate">
-                  {[
-                    u.degreeNumber ? `Số: ${u.degreeNumber}` : null,
-                    u.degreeIssuedBy,
-                    u.degreeIssuedDate ? formatDegreeDate(u.degreeIssuedDate) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
-              )}
+            <div className="text-xs font-medium text-on-surface truncate">
+              {u.degree || 'Đã có ảnh chứng chỉ'}
             </div>
           </div>
         );
@@ -156,6 +144,13 @@ export function UserManagementPage() {
             <Plus className="w-4 h-4" />
             <span>Thêm mới</span>
           </button>
+          <Link
+            to="/permissions"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary text-xs font-semibold text-primary transition-colors"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Đi tới Phân quyền</span>
+          </Link>
         </div>
       </div>
 
@@ -204,12 +199,6 @@ export function UserManagementPage() {
             onEmailChange={um.setEmail}
             degree={um.degree}
             onDegreeChange={um.setDegree}
-            degreeNumber={um.degreeNumber}
-            onDegreeNumberChange={um.setDegreeNumber}
-            degreeIssuedDate={um.degreeIssuedDate}
-            onDegreeIssuedDateChange={um.setDegreeIssuedDate}
-            degreeIssuedBy={um.degreeIssuedBy}
-            onDegreeIssuedByChange={um.setDegreeIssuedBy}
             degreeImageUrl={um.degreeImageUrl}
             onClearDegreeImage={() => um.setDegreeImageUrl(null)}
             onPreviewDegreeImage={um.setPreviewImage}

@@ -16,21 +16,13 @@ public sealed class AuthController : ControllerBase
 {
     public sealed record LoginRequest(string Username, string Password);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
-    public sealed record UpdateProfileRequest(string FullName, string? PhoneNumber, string? Email, string? Address);
+    public sealed record RequestPasswordResetOtpRequest(string Username, OtpChannel Channel);
+    public sealed record ResetPasswordWithOtpRequest(string Username, string OtpCode, string NewPassword);
     public sealed record UserSessionDto(
         int UserId,
         string Username,
         string FullName,
         UserRole Role);
-    public sealed record UserProfileDto(
-        int UserId,
-        string UserCode,
-        string Username,
-        string FullName,
-        UserRole Role,
-        string? PhoneNumber,
-        string? Email,
-        string? Address);
 
     private readonly AuthUserService _authUserService;
     private readonly ICurrentUserContext _userContext;
@@ -83,34 +75,29 @@ public sealed class AuthController : ControllerBase
     }
 
     [Authorize]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [HttpGet("profile")]
-    public ActionResult<UserProfileDto> GetProfile()
-    {
-        User user = _authUserService.GetCurrentUserProfile();
-        return Ok(ToProfileDto(user));
-    }
-
-    [Authorize]
-    [HttpPut("profile")]
-    public async Task<ActionResult<UserProfileDto>> UpdateProfile([FromBody] UpdateProfileRequest request)
-    {
-        User user = _authUserService.UpdateOwnProfile(
-            request.FullName,
-            request.PhoneNumber,
-            request.Email,
-            request.Address);
-
-        await SignInCookieAsync(user);
-        return Ok(ToProfileDto(user));
-    }
-
-    [Authorize]
     [HttpPost("change-password")]
     public IActionResult ChangePassword([FromBody] ChangePasswordRequest request)
     {
         _authUserService.ChangeOwnPassword(request.CurrentPassword, request.NewPassword);
         return Ok(new { message = "Đổi mật khẩu cá nhân thành công." });
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-login")]
+    [HttpPost("forgot-password/request-otp")]
+    public ActionResult<OtpRequestResult> RequestPasswordResetOtp([FromBody] RequestPasswordResetOtpRequest request)
+    {
+        OtpRequestResult result = _authUserService.RequestPasswordResetOtp(request.Username, request.Channel);
+        return Ok(result);
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-login")]
+    [HttpPost("forgot-password/reset")]
+    public IActionResult ResetPasswordWithOtp([FromBody] ResetPasswordWithOtpRequest request)
+    {
+        _authUserService.ResetPasswordWithOtp(request.Username, request.OtpCode, request.NewPassword);
+        return Ok(new { message = "Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại." });
     }
 
     private async Task SignInCookieAsync(User user)
@@ -131,15 +118,4 @@ public sealed class AuthController : ControllerBase
             principal,
             new AuthenticationProperties { IsPersistent = true });
     }
-
-    private static UserProfileDto ToProfileDto(User user) =>
-        new(
-            user.Id,
-            user.UserCode,
-            user.Username,
-            user.FullName,
-            user.Role,
-            user.PhoneNumber,
-            user.Email,
-            user.Address);
 }

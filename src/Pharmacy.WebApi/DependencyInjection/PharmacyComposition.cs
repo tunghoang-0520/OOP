@@ -3,6 +3,7 @@ using Pharmacy.Infrastructure.Data;
 using Pharmacy.Infrastructure.Exporters;
 using Pharmacy.Infrastructure.Repositories.Inventory;
 using Pharmacy.Infrastructure.Repositories.Sales;
+using Pharmacy.Infrastructure.Repositories.System;
 using Pharmacy.Infrastructure.Security;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
@@ -36,6 +37,14 @@ public static class PharmacyComposition
         services.AddSingleton<SqlConnectionFactory>();
         services.AddSingleton<ISystemConfigProvider>(_ =>
             new SystemConfigProvider(SystemConfigProvider.FromAppConfig(config)));
+        services.AddSingleton<IRbacMatrixRepository, SqlRbacMatrixRepository>();
+        services.AddSingleton<IRbacMatrixProvider>(sp =>
+        {
+            IRbacMatrixRepository repo = sp.GetRequiredService<IRbacMatrixRepository>();
+            IReadOnlyList<RbacMatrixEntry> dbEntries = repo.GetAll(out DateTime? lastUpdatedAt, out string? lastUpdatedByName);
+            IReadOnlyList<RbacMatrixEntry> initial = RbacMatrixProvider.BuildInitialEntries(RbacMatrixService.DefaultEntries, dbEntries);
+            return new RbacMatrixProvider(initial, lastUpdatedAt, lastUpdatedByName);
+        });
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IPharmacyEventBus, PharmacyEventBus>();
         services.AddSingleton<DocumentAuditEngine>();
@@ -68,7 +77,7 @@ public static class PharmacyComposition
             autoSubscribe: true));
         services.AddSingleton<RealtimeEventBroadcaster>();
 
-        // 19 core ADO.NET repositories (plus SystemSetting and RbacMatrix registered above = 21 total)
+        // 19 core ADO.NET repositories (plus RbacMatrix registered above = 20 total)
         services.AddSingleton<IDrugRepository, SqlDrugRepository>();
         services.AddSingleton<IDrugUnitConversionRepository, SqlDrugUnitConversionRepository>();
         services.AddSingleton<IDrugBatchRepository, SqlDrugBatchRepository>();
@@ -119,6 +128,8 @@ public static class PharmacyComposition
         services.AddScoped<PharmacyCheckoutFacade>();
 
         // Services TV2 (Sales & Consolidated Reports)
+        services.AddSingleton<IPasswordResetOtpStore, InMemoryPasswordResetOtpStore>();
+        services.AddSingleton<IOtpSender>(_ => new SmtpAndDemoOtpSender());
         services.AddScoped<AuthUserService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();
@@ -129,6 +140,7 @@ public static class PharmacyComposition
         services.AddScoped<ConsolidatedReportService>();
         services.AddScoped<ClinicalSafetyAdvisor>();
         services.AddScoped<VietQrService>();
+        services.AddScoped<RbacMatrixService>();
         services.AddScoped<PriceBookService>();
         services.AddHostedService<GppAutoEnrichmentHostedService>();
 

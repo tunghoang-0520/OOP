@@ -68,30 +68,3 @@ public sealed class DrugUnitConversion : BaseEntity
         SortOrder = sortOrder;
     }
 }
-
-/// <summary>
-/// Hỗ trợ làm tròn số lượng lẻ khi bán lẻ theo liều hoặc quy đổi đơn vị.
-/// </summary>
-public static class DoseRoundingHelper
-{
-    public static int RoundBaseQuantity(decimal rawQuantity, string? roundingMode)
-    {
-        if (rawQuantity <= 0m)
-        {
-            throw new ValidationDomainException("Số lượng bán phải lớn hơn 0.");
-        }
-
-        string mode = (roundingMode ?? "ROUND_UP").Trim().ToUpperInvariant();
-        decimal rounded = mode switch
-        {
-            "ROUND_NEAREST" => Math.Round(rawQuantity, 0, MidpointRounding.AwayFromZero),
-            "NONE" => rawQuantity == Math.Truncate(rawQuantity)
-                ? rawQuantity
-                : throw new ValidationDomainException(
-                    $"Số lượng quy đổi ({rawQuantity:0.##}) là số lẻ và cấu hình hiện tại không cho phép tự động làm tròn."),
-            _ => Math.Ceiling(rawQuantity)
-        };
-
-        return Math.Max(1, (int)rounded);
-    }
-}

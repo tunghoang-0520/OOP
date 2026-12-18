@@ -4,6 +4,7 @@ import { Activity, Eye, EyeOff, Lock, ShieldCheck, Sparkles, User as UserIcon } 
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../lib/apiClient';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
 
 export function LoginPage() {
@@ -14,6 +15,7 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -93,15 +95,18 @@ export function LoginPage() {
             <div className="mt-6 space-y-3">
               <FeatureBadge
                 icon={<ShieldCheck className="w-4 h-4 text-secondary-fixed" />}
-                title="Quản lý Kho & Xuất nhập Chuẩn GPP"
+                title="Kho thuốc chuẩn GPP"
+                subtitle="Quản lý lô nhập, xuất hủy FEFO"
               />
               <FeatureBadge
                 icon={<Sparkles className="w-4 h-4 text-secondary-fixed" />}
-                title="Bán hàng & Tư vấn Lâm sàng AI"
+                title="Bán hàng thông minh"
+                subtitle="Tư vấn lâm sàng, cảnh báo dị ứng"
               />
               <FeatureBadge
                 icon={<Activity className="w-4 h-4 text-secondary-fixed" />}
-                title="Báo cáo & Cảnh báo Thời gian thực"
+                title="Báo cáo thời gian thực"
+                subtitle="Cảnh báo tồn kho, cận date tức thì"
               />
             </div>
           </div>
@@ -147,9 +152,18 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">
-                Mật khẩu
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Mật khẩu
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(true)}
+                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -180,11 +194,17 @@ export function LoginPage() {
           </form>
         </div>
       </div>
+
+      <ForgotPasswordModal
+        open={forgotOpen}
+        initialUsername={username}
+        onClose={() => setForgotOpen(false)}
+      />
     </div>
   );
 }
 
-function FeatureBadge({ icon, title }: { icon: React.ReactNode; title: string }) {
+function FeatureBadge({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
     <div className="group flex items-center gap-3 p-2.5 rounded-xl bg-white/10 border border-white/10 transition-all duration-300 hover:translate-x-1.5 hover:bg-white/15 hover:border-white/25 hover:shadow-md cursor-default">
       <div className="w-8 h-8 rounded-lg bg-secondary-fixed/20 flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:bg-secondary-fixed/30">
@@ -192,6 +212,7 @@ function FeatureBadge({ icon, title }: { icon: React.ReactNode; title: string })
       </div>
       <div className="min-w-0">
         <div className="text-xs font-bold text-white truncate transition-colors duration-300 group-hover:text-teal-50">{title}</div>
+        <div className="text-[11px] text-teal-100/80 truncate">{subtitle}</div>
       </div>
     </div>
   );

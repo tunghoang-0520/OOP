@@ -37,33 +37,33 @@ export function ExcelTemplateBuilderForm({
       <div className="flex items-center justify-between border-b border-border-hairline pb-2.5">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-primary" />
-          <h4 className="font-headline text-[15px] font-bold text-on-surface">
+          <h4 className="font-headline text-sm font-bold text-on-surface">
             Chỉnh nhanh bố cục khung mẫu trên Web
           </h4>
         </div>
-        <span className="text-xs text-outline">Áp dụng tức thì cho mọi báo cáo</span>
+        <span className="text-[11px] text-outline">Áp dụng tức thì cho mọi báo cáo</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="space-y-1">
           <label className="block text-xs font-semibold text-on-surface">Tên trang tính (Sheet)</label>
           <input
             type="text"
             maxLength={31}
             value={form.sheetName}
             onChange={(e) => setForm((p) => ({ ...p, sheetName: e.target.value }))}
-            className="w-full px-3 py-2 rounded-xl border border-border-hairline bg-surface-base/40 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+            className="w-full h-9 px-3 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
             placeholder="BaoCao"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="block text-xs font-semibold text-on-surface">Font chữ</label>
             <select
               value={form.fontFamily}
               onChange={(e) => setForm((p) => ({ ...p, fontFamily: e.target.value }))}
-              className="w-full px-2.5 py-2 rounded-xl border border-border-hairline bg-surface-base/40 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+              className="w-full h-9 px-2.5 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
             >
               {FONT_OPTIONS.map((f) => (
                 <option key={f} value={f}>
@@ -72,7 +72,7 @@ export function ExcelTemplateBuilderForm({
               ))}
             </select>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="block text-xs font-semibold text-on-surface">Cỡ chữ (pt)</label>
             <input
               type="number"
@@ -85,13 +85,13 @@ export function ExcelTemplateBuilderForm({
                   baseFontSize: Math.min(16, Math.max(8, Number(e.target.value) || 10)),
                 }))
               }
-              className="w-full px-3 py-2 rounded-xl border border-border-hairline bg-surface-base/40 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+              className="w-full h-9 px-3 rounded-lg border border-input-border bg-surface-lowest font-mono-data text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
             />
           </div>
         </div>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label className="block text-xs font-semibold text-on-surface">
           Tiêu đề đơn vị đầu trang{' '}
           <span className="font-normal text-outline">(Để trống = tự lấy Tên nhà thuốc)</span>
@@ -101,12 +101,12 @@ export function ExcelTemplateBuilderForm({
           maxLength={200}
           value={form.organizationTitle}
           onChange={(e) => setForm((p) => ({ ...p, organizationTitle: e.target.value }))}
-          className="w-full px-3 py-2 rounded-xl border border-border-hairline bg-surface-base/40 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+          className="w-full h-9 px-3 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
           placeholder="Mặc định: {{PHARMACY_NAME}}"
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label className="block text-xs font-semibold text-on-surface">
           Thông tin phụ đầu trang{' '}
           <span className="font-normal text-outline">(Để trống = tự lấy Địa chỉ &amp; Hotline)</span>
@@ -116,7 +116,7 @@ export function ExcelTemplateBuilderForm({
           maxLength={250}
           value={form.headerSubline}
           onChange={(e) => setForm((p) => ({ ...p, headerSubline: e.target.value }))}
-          className="w-full px-3 py-2 rounded-xl border border-border-hairline bg-surface-base/40 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+          className="w-full h-9 px-3 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
           placeholder="Mặc định: Địa chỉ: {{PHARMACY_ADDRESS}} | Hotline: {{PHARMACY_PHONE}}"
         />
       </div>
@@ -144,37 +144,37 @@ export function ExcelTemplateBuilderForm({
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border-hairline bg-surface-base/40">
+          <div className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-input-border bg-surface-lowest">
             <input
               type="color"
               value={previewPrimary}
               onChange={(e) =>
                 setForm((p) => ({ ...p, primaryColorHex: e.target.value.toUpperCase() }))
               }
-              className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
+              className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent shrink-0"
             />
             <input
               type="text"
               value={form.primaryColorHex}
               onChange={(e) => setForm((p) => ({ ...p, primaryColorHex: e.target.value }))}
-              className="w-full bg-transparent text-xs font-mono focus:outline-none"
+              className="w-full bg-transparent text-xs font-mono-data focus:outline-none"
               placeholder="#0F766E"
             />
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border-hairline bg-surface-base/40">
+          <div className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-input-border bg-surface-lowest">
             <input
               type="color"
               value={previewAccent}
               onChange={(e) =>
                 setForm((p) => ({ ...p, accentBackgroundHex: e.target.value.toUpperCase() }))
               }
-              className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
+              className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent shrink-0"
             />
             <input
               type="text"
               value={form.accentBackgroundHex}
               onChange={(e) => setForm((p) => ({ ...p, accentBackgroundHex: e.target.value }))}
-              className="w-full bg-transparent text-xs font-mono focus:outline-none"
+              className="w-full bg-transparent text-xs font-mono-data focus:outline-none"
               placeholder="#F0FDFA"
             />
           </div>
@@ -182,7 +182,7 @@ export function ExcelTemplateBuilderForm({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-        <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border-hairline bg-surface-base/30 text-xs font-medium cursor-pointer">
+        <label className="flex items-center gap-2 h-9 px-3 rounded-lg border border-border-hairline bg-surface-low/60 hover:border-primary/40 text-xs font-medium cursor-pointer transition-colors">
           <input
             type="checkbox"
             checked={form.includeRowNumbers}
@@ -191,7 +191,7 @@ export function ExcelTemplateBuilderForm({
           />
           <span>Thêm cột STT</span>
         </label>
-        <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border-hairline bg-surface-base/30 text-xs font-medium cursor-pointer">
+        <label className="flex items-center gap-2 h-9 px-3 rounded-lg border border-border-hairline bg-surface-low/60 hover:border-primary/40 text-xs font-medium cursor-pointer transition-colors">
           <input
             type="checkbox"
             checked={form.enableZebraStriping}
@@ -200,7 +200,7 @@ export function ExcelTemplateBuilderForm({
           />
           <span>Tô nền xen kẽ dòng</span>
         </label>
-        <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border-hairline bg-surface-base/30 text-xs font-medium cursor-pointer">
+        <label className="flex items-center gap-2 h-9 px-3 rounded-lg border border-border-hairline bg-surface-low/60 hover:border-primary/40 text-xs font-medium cursor-pointer transition-colors">
           <input
             type="checkbox"
             checked={form.includeSignatureBlock}
@@ -220,7 +220,7 @@ export function ExcelTemplateBuilderForm({
               maxLength={80}
               value={form.leftSignatureTitle}
               onChange={(e) => setForm((p) => ({ ...p, leftSignatureTitle: e.target.value }))}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-border-hairline bg-surface-base/40 text-xs"
+              className="w-full h-8 px-2.5 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
             />
           </div>
           <div className="space-y-1">
@@ -230,7 +230,7 @@ export function ExcelTemplateBuilderForm({
               maxLength={80}
               value={form.centerSignatureTitle}
               onChange={(e) => setForm((p) => ({ ...p, centerSignatureTitle: e.target.value }))}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-border-hairline bg-surface-base/40 text-xs"
+              className="w-full h-8 px-2.5 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
             />
           </div>
           <div className="space-y-1">
@@ -240,20 +240,20 @@ export function ExcelTemplateBuilderForm({
               maxLength={80}
               value={form.rightSignatureTitle}
               onChange={(e) => setForm((p) => ({ ...p, rightSignatureTitle: e.target.value }))}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-border-hairline bg-surface-base/40 text-xs"
+              className="w-full h-8 px-2.5 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
             />
           </div>
         </div>
       )}
 
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label className="block text-xs font-semibold text-on-surface">Ghi chú chân trang</label>
         <input
           type="text"
           maxLength={300}
           value={form.footerNote}
           onChange={(e) => setForm((p) => ({ ...p, footerNote: e.target.value }))}
-          className="w-full px-3 py-2 rounded-xl border border-border-hairline bg-surface-base/40 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+          className="w-full h-9 px-3 rounded-lg border border-input-border bg-surface-lowest text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
         />
       </div>
 
@@ -261,9 +261,9 @@ export function ExcelTemplateBuilderForm({
         <button
           type="submit"
           disabled={isLoading || isSaving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg btn-primary-gradient btn-shine text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
         >
-          <Save className="w-4 h-4" />
+          <Save className="w-3.5 h-3.5" />
           {isSaving ? 'Đang áp dụng...' : 'Lưu & Áp dụng khung mẫu'}
         </button>
       </div>

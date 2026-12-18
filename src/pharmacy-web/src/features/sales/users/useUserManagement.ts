@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { apiDelete, apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../../lib/apiClient';
 import type { UserRole } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
-import { toDateInputValue, type UserDto } from './userTypes';
+import type { UserDto } from './userTypes';
 
 export function useUserManagement() {
   const { user: currentUser } = useAuth();
@@ -22,9 +22,6 @@ export function useUserManagement() {
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [degree, setDegree] = useState('');
-  const [degreeNumber, setDegreeNumber] = useState('');
-  const [degreeIssuedBy, setDegreeIssuedBy] = useState('');
-  const [degreeIssuedDate, setDegreeIssuedDate] = useState('');
   const [degreeImageUrl, setDegreeImageUrl] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,9 +58,6 @@ export function useUserManagement() {
     setEmail('');
     setAddress('');
     setDegree('');
-    setDegreeNumber('');
-    setDegreeIssuedBy('');
-    setDegreeIssuedDate('');
     setDegreeImageUrl(null);
     setError(null);
   };
@@ -80,9 +74,6 @@ export function useUserManagement() {
     setEmail(u.email || '');
     setAddress(u.address || '');
     setDegree(u.degree || '');
-    setDegreeNumber(u.degreeNumber || '');
-    setDegreeIssuedBy(u.degreeIssuedBy || '');
-    setDegreeIssuedDate(toDateInputValue(u.degreeIssuedDate));
     setDegreeImageUrl(u.degreeImageUrl || null);
     setError(null);
   };
@@ -126,9 +117,6 @@ export function useUserManagement() {
       if (!fullName.trim()) throw new Error('Họ tên không được để trống.');
       const payloadDegree = {
         degree: degree.trim() || null,
-        degreeNumber: degreeNumber.trim() || null,
-        degreeIssuedBy: degreeIssuedBy.trim() || null,
-        degreeIssuedDate: degreeIssuedDate || null,
         degreeImageUrl: degreeImageUrl || null,
       };
       if (selectedId) {
@@ -225,12 +213,6 @@ export function useUserManagement() {
     setEmail,
     degree,
     setDegree,
-    degreeNumber,
-    setDegreeNumber,
-    degreeIssuedBy,
-    setDegreeIssuedBy,
-    degreeIssuedDate,
-    setDegreeIssuedDate,
     degreeImageUrl,
     setDegreeImageUrl,
     previewImage,

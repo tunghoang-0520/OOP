@@ -25,12 +25,12 @@ export function ExcelTemplatePreviewCard({
   return (
     <div className="xl:col-span-6 space-y-5">
       {/* Live sheet layout preview */}
-      <div className="rounded-2xl border border-border-hairline bg-surface-base/30 p-4 space-y-3">
+      <div className="rounded-xl border border-border-hairline bg-surface-low/50 p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-outline">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-outline">
             Xem trước bố cục khung Excel ({form.sheetName || 'BaoCao'})
           </span>
-          <span className="text-[11px] text-outline">
+          <span className="font-mono-data text-[11px] text-outline">
             {form.fontFamily} • {form.baseFontSize}pt
           </span>
         </div>
@@ -117,9 +117,9 @@ export function ExcelTemplatePreviewCard({
       </div>
 
       {/* Supported placeholder tokens for custom .xlsx uploads */}
-      <div className="rounded-2xl border border-border-hairline bg-surface-base/30 p-4 space-y-2.5">
+      <div className="rounded-xl border border-border-hairline bg-surface-low/50 p-4 space-y-2.5">
         <div className="flex items-center justify-between">
-          <h5 className="text-xs font-bold uppercase tracking-wider text-on-surface">
+          <h5 className="text-[11px] font-bold uppercase tracking-wider text-on-surface">
             Thẻ điền tự động (Placeholder) cho tệp .xlsx tự thiết kế
           </h5>
           <span className="text-[11px] text-outline">Bấm để sao chép</span>
@@ -129,11 +129,11 @@ export function ExcelTemplatePreviewCard({
             <div key={p.token} className="py-1.5 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <code className="text-[11px] font-mono font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                  <code className="text-[11px] font-mono-data font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
                     {p.token}
                   </code>
                   {p.required && (
-                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-500/15 px-1.5 py-0.2 rounded">
+                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded">
                       Bắt buộc 1 thẻ bảng
                     </span>
                   )}
@@ -143,11 +143,11 @@ export function ExcelTemplatePreviewCard({
               <button
                 type="button"
                 onClick={() => onCopyToken(p.token)}
-                className="p-1.5 rounded-lg border border-border-hairline hover:bg-surface-container shrink-0 cursor-pointer"
+                className="p-1.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:text-primary shrink-0 cursor-pointer transition-colors"
                 title={`Sao chép ${p.token}`}
               >
                 {copiedToken === p.token ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <Check className="w-3.5 h-3.5 text-tertiary" />
                 ) : (
                   <Copy className="w-3.5 h-3.5 text-outline" />
                 )}

@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Domain;
 
+using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("shifts")]
 [ApiController]
 [Route("api/shifts")]
 public sealed class ShiftsController : ControllerBase

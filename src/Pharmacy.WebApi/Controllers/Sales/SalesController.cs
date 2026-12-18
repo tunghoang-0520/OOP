@@ -9,6 +9,7 @@ using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Security;
 
+using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
@@ -138,6 +139,7 @@ public sealed class SalesController : ControllerBase
             MaxLoyaltyRedeemPercent: cfg.MaxLoyaltyRedeemPercent));
     }
 
+    [RbacFeature("pos")]
     [HttpGet("discount-strategies")]
     public ActionResult<IReadOnlyList<DiscountStrategyOptionDto>> GetDiscountStrategies([FromQuery] DateTime? asOfDate = null)
     {
@@ -147,6 +149,7 @@ public sealed class SalesController : ControllerBase
         return Ok(strategies);
     }
 
+    [RbacFeature("pos")]
     [HttpPost("preview-discount")]
     public ActionResult<DiscountPreviewResult> PreviewDiscount([FromBody] PreviewDiscountRequest request)
     {
@@ -158,6 +161,7 @@ public sealed class SalesController : ControllerBase
             request.Items));
     }
 
+    [RbacFeature("pos")]
     [HttpPost("clinical-safety")]
     public ActionResult<ClinicalSafetyReport> EvaluateClinicalSafety([FromBody] ClinicalSafetyRequest request)
     {
@@ -167,6 +171,7 @@ public sealed class SalesController : ControllerBase
             request.AllergyNotes));
     }
 
+    [RbacFeature("invoices")]
     [HttpGet("invoices")]
     public ActionResult<IReadOnlyList<Invoice>> SearchInvoices(
         [FromQuery] DateTime? fromDate = null,
@@ -185,6 +190,7 @@ public sealed class SalesController : ControllerBase
             keyword));
     }
 
+    [RbacFeature("invoices")]
     [HttpGet("invoices/{id:int}")]
     public ActionResult<Invoice> GetInvoiceById(int id)
     {
@@ -192,6 +198,7 @@ public sealed class SalesController : ControllerBase
         return invoice is null ? NotFound() : Ok(invoice);
     }
 
+    [RbacFeature("invoices")]
     [HttpGet("invoices/management")]
     public ActionResult<IReadOnlyList<InvoiceManagementSummaryDto>> SearchInvoicesForManagement(
         [FromQuery] DateTime? fromDate = null,
@@ -224,6 +231,7 @@ public sealed class SalesController : ControllerBase
         return Ok(result);
     }
 
+    [RbacFeature("invoices")]
     [HttpGet("invoices/{id:int}/detail")]
     public ActionResult<InvoiceManagementDetailDto> GetInvoiceManagementDetail(int id)
     {
@@ -320,6 +328,7 @@ public sealed class SalesController : ControllerBase
             ItemCount: inv.Items.Count);
     }
 
+    [RbacFeature("pos")]
     [HttpPost("invoices")]
     public ActionResult<CompleteSaleResult> CompleteSale([FromBody] CompleteSaleRequest request)
     {

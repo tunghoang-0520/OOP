@@ -1,33 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
   Archive,
   BarChart3,
-  Bell,
   Boxes,
   ChevronDown,
   CreditCard,
   FileText,
+  KeyRound,
+  LogOut,
   PackageCheck,
   Pill,
   RotateCcw,
   Settings,
+  ShieldCheck,
   ShoppingCart,
+  SlidersHorizontal,
   Tag,
   Trash2,
   TrendingUp,
   Truck,
+  User,
   Users,
   Wallet,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useAlertStream } from '../../context/AlertStreamContext';
 import { translateRole, type UserRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
-import { AccountSettingsModal, type AccountSettingsTab } from '../auth/AccountSettingsModal';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
+import { getAllowedRolesFromMatrix, useRbacMatrix } from '../system/useRbacMatrix';
 
 type GroupCode = 'SAL' | 'INV' | 'CAT' | 'RPT' | 'SYS';
 
@@ -58,7 +59,7 @@ const NAV_ITEMS: NavSpec[] = [
   // 3. Quản lý kho thuốc (BFD)
   { featureKey: 'imports', to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'batches', to: '/batches', label: 'Quản lý Lô thuốc', group: 'INV', icon: <Boxes className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
-  { featureKey: 'disposals', to: '/disposals', label: 'Kiểm kê & Xuất hủy', group: 'INV', icon: <Trash2 className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'disposals', to: '/disposals', label: 'Kiểm kê và Xuất hủy', group: 'INV', icon: <Trash2 className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'debt-payments', to: '/debt-payments', label: 'Thanh toán Công nợ', group: 'INV', icon: <CreditCard className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 2. Quản lý thông tin danh mục (BFD)
@@ -68,34 +69,34 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'promotions', to: '/promotions', label: 'Quản lý Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
   // 5. Báo cáo thống kê (BC01–BC05)
-  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho & Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Nhập hàng & Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-customers', to: '/reports/customers', label: 'Báo cáo Khách hàng', group: 'RPT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-profit', to: '/reports/profit', label: 'Báo cáo Lợi nhuận', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Nhập hàng và Công nợ NCC', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu theo ca', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-customers', to: '/reports/customers', label: 'Báo cáo Khách hàng và Đơn Rx', group: 'RPT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-profit', to: '/reports/profit', label: 'Báo cáo Tổng hợp Lợi nhuận', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin'] },
 
   // 1. Quản trị hệ thống (BFD)
   { featureKey: 'users', to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'permissions', to: '/permissions', label: 'Phân quyền', group: 'SYS', icon: <ShieldCheck className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'profile', to: '/change-password', label: 'Đổi mật khẩu', group: 'SYS', icon: <KeyRound className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
 ];
 
 const SECTIONS: SectionSpec[] = [
   { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
-  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo', subtitle: 'Tồn kho, công nợ, doanh thu, khách hàng, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
-  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, vai trò & phân quyền RBAC', icon: <Settings className="w-4 h-4" /> },
+  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo thống kê', subtitle: 'Tồn kho, công nợ, doanh thu, khách hàng, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
+  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, vai trò và phân quyền RBAC', icon: <Settings className="w-4 h-4" /> },
 ];
 
 export function MainShellLayout() {
-  const { user, avatarUrl, logout } = useAuth();
-  const { alerts } = useAlertStream();
+  const { user, logout } = useAuth();
   const { profile: pharmacyProfile } = usePharmacyProfile();
+  const { data: rbacMatrix } = useRbacMatrix();
   const navigate = useNavigate();
   const location = useLocation();
   const navRef = useRef<HTMLDivElement>(null);
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [accountModalTab, setAccountModalTab] = useState<AccountSettingsTab | null>(null);
   const [openGroup, setOpenGroup] = useState<GroupCode | null>(null);
 
   useEffect(() => {
@@ -126,33 +127,28 @@ export function MainShellLayout() {
     navigate('/login', { replace: true });
   };
 
-  const initials = (user?.fullName || 'PC')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(-2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('');
-
-  const criticalCount = alerts.filter((a) => a.severity === 'Critical').length;
-
   const handleGroupClick = (secCode: GroupCode, items: NavSpec[]) => {
-    if (items.length === 1) {
+    if (secCode !== 'SYS' && items.length === 1) {
       navigate(items[0].to);
       setOpenGroup(null);
       return;
     }
-    if (items.length > 1) {
+    if (secCode === 'SYS' || items.length > 1) {
       setOpenGroup((prev) => (prev === secCode ? null : secCode));
     }
   };
 
   const renderTopSection = (sec: SectionSpec) => {
-    const items = NAV_ITEMS.filter((i) => i.group === sec.code && !!user && i.roles.includes(user.role));
-    if (items.length === 0) return null;
+    const items = NAV_ITEMS.filter((i) => {
+      if (i.group !== sec.code || !user) return false;
+      const allowedRoles = getAllowedRolesFromMatrix(rbacMatrix?.entries, i.featureKey, i.roles) ?? i.roles;
+      return allowedRoles.includes(user.role);
+    });
+    if (sec.code !== 'SYS' && items.length === 0) return null;
 
     const hasActiveChild = items.some((i) => location.pathname.startsWith(i.to));
-    const isOpen = items.length > 1 && openGroup === sec.code;
-    const isSingleItem = items.length === 1;
+    const isSingleItem = sec.code !== 'SYS' && items.length === 1;
+    const isOpen = !isSingleItem && openGroup === sec.code;
 
     return (
       <div
@@ -204,6 +200,40 @@ export function MainShellLayout() {
                   <span className="truncate">{item.label}</span>
                 </NavLink>
               ))}
+              {sec.code === 'SYS' && user?.role === 'Admin' && (
+                <NavLink
+                  to="/settings"
+                  onClick={() => setOpenGroup(null)}
+                  className={({ isActive }) => {
+                    const isConfigActive =
+                      isActive ||
+                      location.pathname.startsWith('/reports/excel-template') ||
+                      location.pathname.startsWith('/vietqr-settings');
+                    return cn(
+                      'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all',
+                      isConfigActive
+                        ? 'bg-primary-container text-white font-semibold shadow-xs'
+                        : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface font-medium'
+                    );
+                  }}
+                >
+                  <SlidersHorizontal className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Quản lý Cấu hình</span>
+                </NavLink>
+              )}
+              {sec.code === 'SYS' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenGroup(null);
+                    void handleLogout();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-low hover:text-on-surface transition-all cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Đăng xuất</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -263,46 +293,16 @@ export function MainShellLayout() {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            title="Cảnh báo tồn kho & cận date"
-            className="relative p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-low transition-colors cursor-pointer"
-          >
-            <Bell className="w-5 h-5" />
-            {alerts.length > 0 && (
-              <span
-                className={cn(
-                  'absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-surface-lowest',
-                  criticalCount > 0 ? 'bg-error' : 'bg-warning'
-                )}
-              >
-                {alerts.length}
-              </span>
-            )}
-          </button>
-
-          <div className="h-6 w-px bg-outline-variant/60" />
-
-          <button
-            type="button"
-            onClick={() => setAccountModalTab('profile')}
-            title="Quản lý tài khoản cá nhân"
-            className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl border border-transparent hover:bg-surface-low hover:border-border-hairline transition-all cursor-pointer"
-          >
+          <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl">
             <div className="text-right hidden sm:block">
               <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>
               <div className="text-[11px] font-medium text-primary">{translateRole(user?.role)}</div>
             </div>
-            <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-xs font-bold text-primary relative shrink-0 overflow-hidden">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt={user?.fullName ?? 'Avatar'} className="w-full h-full object-cover" />
-              ) : (
-                initials
-              )}
+            <div className="w-9 h-9 rounded-full bg-surface-low border-2 border-primary/25 flex items-center justify-center text-primary relative shrink-0">
+              <User className="w-4 h-4" />
               <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
             </div>
-          </button>
+          </div>
         </div>
       </header>
 
@@ -313,63 +313,6 @@ export function MainShellLayout() {
       >
         <Outlet />
       </main>
-
-      {/* Alert Slide-Over Drawer (Observer Realtime) */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/25 backdrop-blur-[1px]">
-          <div className="w-full max-w-md bg-surface-lowest h-full shadow-clinical-lg border-l border-border-hairline flex flex-col">
-            <div className="px-5 py-4 border-b border-surface-container flex items-center justify-between">
-              <div>
-                <h3 className="font-headline text-sm font-bold text-primary uppercase tracking-wide">
-                  Cảnh báo Tồn kho & Cận date
-                </h3>
-                <p className="text-xs text-outline mt-0.5">
-                  Đồng bộ thời gian thực từ LowStock & NearExpiry Observer
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                className="p-1.5 rounded-lg text-outline hover:bg-surface-low cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-surface">
-              {alerts.length === 0 ? (
-                <div className="text-center py-12 text-sm text-outline">
-                  Hiện chưa có cảnh báo tồn kho hay cận date.
-                </div>
-              ) : (
-                alerts.map((a, idx) => (
-                  <div
-                    key={`${a.category}-${a.drugId}-${idx}`}
-                    className={cn(
-                      'p-3 rounded-xl border text-xs',
-                      a.severity === 'Critical'
-                        ? 'bg-rose-50/70 border-rose-200 text-on-error-container'
-                        : 'bg-warning-soft border-warning-border text-warning-text'
-                    )}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{a.title}</span>
-                    </div>
-                    <p className="mt-1 text-on-surface-variant">{a.message}</p>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <AccountSettingsModal
-        open={accountModalTab !== null}
-        initialTab={accountModalTab ?? 'profile'}
-        onClose={() => setAccountModalTab(null)}
-        onLogout={handleLogout}
-      />
     </div>
   );
 }

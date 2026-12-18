@@ -37,22 +37,22 @@ export function ExcelReportTemplatePanel() {
   } = useExcelReportTemplate();
 
   return (
-    <div className="space-y-6 animate-fade-slide-in">
+    <div className="space-y-4 animate-fade-slide-in">
       <FormErrorBanner message={bannerError} />
 
       {/* Status summary and template action bar */}
-      <section className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden">
-        <div className="px-6 py-4 bg-gradient-to-r from-surface-base/80 to-surface-lowest border-b border-border-hairline flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <section className="card-elevated overflow-hidden">
+        <div className="px-5 py-4 bg-surface-low/60 border-b border-border-hairline flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="w-5 h-5 text-primary" />
+            <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-4 h-4" />
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-headline text-base sm:text-lg font-bold text-on-surface">
+                <h3 className="font-headline text-sm sm:text-base font-bold text-on-surface">
                   Khung mẫu báo cáo Excel (.xlsx) dùng chung
                 </h3>
-                <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${modeBadge.cls}`}>
+                <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${modeBadge.cls}`}>
                   {modeBadge.text}
                 </span>
               </div>
@@ -60,8 +60,8 @@ export function ExcelReportTemplatePanel() {
                 Mọi báo cáo (BC01–BC05, Dự báo nhập hàng, Xả kho) khi xuất Excel đều tự động điền dữ liệu vào khung mẫu này.
               </p>
               {info && (
-                <p className="text-xs text-outline">
-                  Tệp hiện hành: <strong className="text-on-surface">{info.fileName}</strong> (
+                <p className="text-[11px] text-outline">
+                  Tệp hiện hành: <strong className="font-mono-data text-on-surface">{info.fileName}</strong> (
                   {(info.fileSizeBytes / 1024).toFixed(1)} KB)
                   {info.updatedAt && (
                     <>
@@ -80,9 +80,9 @@ export function ExcelReportTemplatePanel() {
               type="button"
               disabled={isLoading || downloadingKey !== null}
               onClick={() => handleDownload('preview')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/30 bg-primary/5 text-primary text-xs sm:text-sm font-semibold hover:bg-primary/10 transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-primary/30 bg-primary/5 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors cursor-pointer disabled:opacity-50"
             >
-              <FlaskConical className="w-4 h-4" />
+              <FlaskConical className="w-3.5 h-3.5" />
               {downloadingKey === 'preview' ? 'Đang xuất thử...' : 'Xuất thử mẫu'}
             </button>
 
@@ -90,9 +90,9 @@ export function ExcelReportTemplatePanel() {
               type="button"
               disabled={isLoading || downloadingKey !== null}
               onClick={() => handleDownload('download')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-hairline bg-surface-lowest text-on-surface text-xs sm:text-sm font-semibold hover:bg-surface-container transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border-hairline bg-surface-lowest text-on-surface text-xs font-semibold hover:border-primary hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-3.5 h-3.5" />
               {downloadingKey === 'download' ? 'Đang tải...' : 'Tải khung (.xlsx)'}
             </button>
 
@@ -113,9 +113,9 @@ export function ExcelReportTemplatePanel() {
               type="button"
               disabled={isLoading || isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg btn-primary-gradient btn-shine text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              <Upload className="w-4 h-4" />
+              <Upload className="w-3.5 h-3.5" />
               {isUploading ? 'Đang tải lên...' : 'Tải lên khung (.xlsx)'}
             </button>
 
@@ -123,22 +123,22 @@ export function ExcelReportTemplatePanel() {
               type="button"
               disabled={isLoading || isResetting || !info?.isCustom}
               onClick={resetTemplate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border-hairline text-on-surface-variant text-xs sm:text-sm font-semibold hover:bg-surface-container transition-colors cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border-hairline bg-surface-lowest text-on-surface-variant text-xs font-semibold hover:bg-surface-low transition-colors cursor-pointer disabled:opacity-40"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
               Khôi phục mặc định
             </button>
           </div>
         </div>
 
         {info?.mode === 'UPLOADED_XLSX' && (
-          <div className="px-6 py-3 bg-indigo-50/70 border-b border-indigo-200/70 text-xs text-indigo-800">
-            Hệ thống đang dùng tệp <strong>.xlsx</strong> do Admin tự thiết kế và tải lên. Nếu bạn bấm{' '}
-            <strong>Lưu &amp; Áp dụng cấu hình nhanh</strong> bên dưới, hệ thống sẽ tạo lại khung chuẩn theo thông số trên web.
+          <div className="px-5 py-2.5 bg-primary/5 border-b border-primary/20 text-xs text-on-surface">
+            Hệ thống đang dùng tệp <strong className="text-primary">.xlsx</strong> do Admin tự thiết kế và tải lên. Nếu bạn bấm{' '}
+            <strong>Lưu &amp; Áp dụng khung mẫu</strong> bên dưới, hệ thống sẽ tạo lại khung chuẩn theo thông số trên web.
           </div>
         )}
 
-        <div className="p-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="p-5 grid grid-cols-1 xl:grid-cols-12 gap-5">
           <ExcelTemplateBuilderForm
             form={form}
             setForm={setForm}

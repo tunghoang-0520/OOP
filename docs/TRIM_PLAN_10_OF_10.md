@@ -3,9 +3,9 @@
 > **Nhánh thực hiện:** `main` (commit đã push `43bed55` + bản tách 5 trang báo cáo `BC01–BC05` đang ở local)  
 > **Nguyên tắc:** **Xóa vật lý (không ẩn)** từng mục sau khi bạn duyệt, đồng bộ sạch cả 5 tầng (`Database` $\to$ `Backend` $\to$ `Frontend` $\to$ `Tests` $\to$ `Docs/Report`), luôn bảo toàn mức **A (10/10 — Nhóm 2 SV — N2)** theo [Checklist_BTL_HTTTQL_v2026.pdf](file:///b:/OOP/docs/require/Checklist_BTL_HTTTQL_v2026.pdf) và [huongdanchamdiem.pdf](file:///b:/OOP/docs/require/huongdanchamdiem.pdf).  
 > **Tiến độ thực tế:**
-> **Đã hoàn tất xóa:** Mục 7 (`BackupRestore` + Google Drive), phần **AI OCR / QR** của Mục 3, phần **Dự báo & Xả kho** của Mục 6, **Mục 8** (`RbacMatrix` UI động) và **Mục 9** (Cấu hình động DB `SystemSetting`, `AuditLog` & `OTP quên mật khẩu`).
-> - **Đã hoàn tất chuẩn hóa:** Nhánh `Quản trị Hệ thống (F1.1)` gọn còn đúng 5 chức năng lõi, tách 5 trang báo cáo độc lập `BC01–BC05`, giữ `ExcelReportTemplate` (`/reports/excel-template`) & `VietQrSettings` (`/vietqr-settings`).
-> - **Còn lại có thể xóa tiếp:** **91 tệp / 16.628 dòng mã** (9 mục còn lại, ứng với **7 Controllers** không lõi).
+> **Đã hoàn tất xóa:** Mục 7 (`BackupRestore` + Google Drive), phần **AI OCR / QR** của Mục 3, phần **Dự báo & Xả kho** của Mục 6, và **Mục 9** (Cấu hình động DB `SystemSetting`, `AuditLog` & `OTP quên mật khẩu`).
+> - **Đã hoàn tất chuẩn hóa:** Nhánh `Quản trị Hệ thống (F1.1)` gồm: Đăng nhập/Đăng xuất PBKDF2-SHA256, Hồ sơ & Đổi mật khẩu, Quản lý Tài khoản, Ma trận Phân quyền động (`RbacMatrix` — `/permissions`), và cấu hình ngoài `appsettings.json`; tách 5 trang báo cáo độc lập `BC01–BC05`, giữ `ExcelReportTemplate` (`/reports/excel-template`) & `VietQrSettings` (`/vietqr-settings`).
+> - **Còn lại có thể xóa tiếp:** **105 tệp / 18.418 dòng mã** (10 mục còn lại, ứng với **8 Controllers** không lõi).
 
 ---
 
@@ -15,13 +15,13 @@
 | :--- | :---: | :---: | :---: | :---: |
 | Nhánh BFD cấp 2 ($\ge 3$/TV) | $\ge 6$ | 18+ | **8–10 nhánh lõi** | Đạt mức A |
 | Use Cases ($\ge 4$/TV, $\ge 2$ liên PH) | $\ge 8$ | 14 | **10 UC lõi** | Đạt mức A |
-| Form / Trang UI ($\ge 4$/TV, $\ge 4$ M-D, $\le 40\%$ danh mục) | $\ge 9$ ($\ge 4$ M-D) | 23 trang / 20 Controllers | **16–17 trang lõi (5 M-D, 5 BC, $\le 40\%$ danh mục) / 13 Controllers** | Đạt mức A |
+| Form / Trang UI ($\ge 4$/TV, $\ge 4$ M-D, $\le 40\%$ danh mục) | $\ge 9$ ($\ge 4$ M-D) | 24 trang / 21 Controllers | **16–17 trang lõi (5 M-D, 5 BC, $\le 40\%$ danh mục) / 13 Controllers** | Đạt mức A |
 | Báo cáo thống kê ($\ge 2$/TV + $\ge 1$ tổng hợp, Excel/PDF) | $\ge 5$ | 5 trang BC độc lập `BC01–BC05` | **Đúng 5 trang báo cáo `BC01–BC05`** | Đạt mức A |
 | Bảng CSDL 3NF ($\ge 3$ $n\text{--}n$, $\ge 2$ FK nối TV1–TV2) | $\ge 11$ | 33 bảng (14 file SQL) | **17 bảng (4 $n\text{--}n$, 6 FK nối, 2 file SQL)** | Đạt mức A |
 | Entity / UML tổng ($\ge 13$ Entity, $\ge 20$ lớp thực chất) | $\ge 13$ / $\ge 20$ | 31+ lớp Domain | **20 lớp Domain (0 Anemic), 40+ lớp UML lõi** | Đạt mức A |
 | Quy tắc nghiệp vụ ($\ge 4$/TV, $\ge 2$ liên PH) & RBAC | $\ge 8$ BR, $\ge 3$ vai trò | 15 BR, 3 vai trò | **10 BR lõi + `RoleGuard` 3 vai trò tại BLL** | Đạt mức A |
 | Mẫu GoF ($\ge 2$ nhóm, cầu nối TV1–TV2, 2 Live OCP) | $\ge 3$ mẫu | 5 mẫu | **4 mẫu đủ 3 nhóm** (`Factory Method`, `Facade`, `Strategy`, `Observer`) | Đạt mức A |
-| Kiểm thử tự động ($\ge 18$ Unit Mock + $\ge 8$ Integration) | $\ge 26$ tests | **161 tests PASS** (`129` Unit + `15` Int + `17` WebApi) | **~110–130 tests lõi PASS 100%** (đủ 3 đột biến) | Đạt mức A |
+| Kiểm thử tự động ($\ge 18$ Unit Mock + $\ge 8$ Integration) | $\ge 26$ tests | **171 tests PASS** (`139` Unit + `15` Int + `17` WebApi) | **~110–130 tests lõi PASS 100%** (đủ 3 đột biến) | Đạt mức A |
 
 ---
 
@@ -59,13 +59,14 @@
 | **Ưu tiên cao** | **Mục 5** | Trả hàng NCC & Kiểm kê điều chỉnh tồn | 21 | 4.123 | 4 bảng kiểm kê & trả NCC / `SupplierReturnsController` |
 | **Ưu tiên cao** | **Mục 1** | Ca làm việc & Thu chi ca (`WorkShift`) | 16 | 2.710 | `WorkShift`, `WorkShiftCashFlow` / `ShiftsController` |
 | **Ưu tiên cao** | **Mục 3** *(còn lại)* | Đơn mẫu bác sĩ & Quét/In Barcode | 10 | 2.059 | `PrescriptionTemplate*` / `PrescriptionTemplatesController` + npm barcode/camera |
+| **Ưu tiên cao** | **Mục 8** | Ma trận phân quyền động trên UI (`RbacMatrix`) | 14 | 1.790 | `RbacMatrix` / `RbacMatrixController` *(đã chọn GIỮ)* |
 | **Ưu tiên TB** | **Mục 10** | SSE Realtime & Import Excel danh mục | 8 | 2.123 | `EventsController` + `FileServices` import |
 | **Ưu tiên TB** | **Mục 2** | Thanh toán VietQR & Mẫu Builder | 10 | 1.249 | `VietQrSetting` / `VietQrController` |
 | **Ưu tiên TB** | **Mục 4** | Bảng giá động (`PriceBook`) | 6 | 1.036 | `PriceBook`, `PriceBookItem` / `PriceBooksController` |
 | **Ưu tiên TB** | **Mục 6** *(còn lại)* | Tra cứu thuốc quốc gia, GPP Auto-Enrichment & Nhóm phụ | 6 | 862 | `SupplierGroup`, `CustomerGroup`, `CustomerDebtPayment`, `PurchaseOrder*` |
 | **Ưu tiên TB** | **Mục 12** *(mới)* | Cảnh báo tương tác lâm sàng & Chiến lược xả cận hạn | 3 | 526 | `ClinicalSafetyAdvisor`, `NearExpiryClearanceStrategy` |
 | **Cân nhắc riêng** | **Mục 11** | Khung mẫu Excel tùy biến (`ExcelReportTemplate`) | 11 | 1.940 | `ExcelReportTemplateController` *(tùy chọn giữ làm điểm cộng DIP)* |
-| **Tổng cộng** | **9 mục còn lại** | *(Đã xóa xong Mục 7, 8, 9)* | **91** | **16.628** | **7 Controllers không lõi** |
+| **Tổng cộng** | **10 mục còn lại** | *(Đã xóa xong Mục 7, 9; đã giữ Mục 8)* | **105** | **18.418** | **8 Controllers không lõi** |
 
 ---
 
@@ -172,8 +173,9 @@
 ---
 
 ### Mục 8 / 12 — Ma trận phân quyền động trên UI (`RbacMatrix`)
-- **Quyết định:** `[x] ĐÃ XÓA HOÀN TẤT`
-- **Đã xóa:** `IRbacMatrixRepository.cs`, `RbacMatrixProvider.cs`, `RbacMatrixService.cs`, `SqlRbacMatrixRepository.cs`, `RbacMatrixController.cs`, `RbacMatrixActionFilter.cs`, `PermissionManagementPage.tsx`, `useRbacMatrix.ts`, `features/system/permissions/*` và `RbacMatrixServiceTests.cs`. Phân quyền 3 vai trò (`Admin`, `WarehouseManager`, `Pharmacist`) chạy gọn bằng `RoleGuard` (BLL) + `RoleRouteGuard` (UI).
+- **Quyết định:** `[ ] XÓA` | `[x] GIỮ` *(Đã khôi phục đầy đủ `/permissions` theo yêu cầu nhánh `F1.1`)*
+- **Khối lượng:** **14 tệp / 1.790 dòng** + bảng `dbo.RbacPermissionMatrix`.
+- **Thành phần:** `IRbacMatrixRepository.cs`, `RbacMatrixProvider.cs`, `RbacMatrixService.cs`, `SqlRbacMatrixRepository.cs`, `RbacMatrixController.cs`, `RbacMatrixActionFilter.cs`, `PermissionManagementPage.tsx`, `useRbacMatrix.ts`, `features/system/permissions/*`, `RbacMatrixServiceTests.cs`.
 
 ---
 

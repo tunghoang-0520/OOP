@@ -4,10 +4,12 @@ using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Domain;
 
+using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("returns")]
 [ApiController]
 [Route("api/returns")]
 public sealed class ReturnsController : ControllerBase

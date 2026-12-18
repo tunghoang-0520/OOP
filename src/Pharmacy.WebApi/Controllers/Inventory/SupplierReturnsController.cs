@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Shared.Domain;
+using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("imports")]
 [ApiController]
 [Route("api/supplier-returns")]
 public sealed class SupplierReturnsController : ControllerBase

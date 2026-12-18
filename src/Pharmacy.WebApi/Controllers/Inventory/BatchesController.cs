@@ -4,10 +4,12 @@ using Pharmacy.Inventory.Services;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Domain;
 
+using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("batches")]
 [ApiController]
 [Route("api/batches")]
 public sealed class BatchesController : ControllerBase
