@@ -7,7 +7,6 @@ import { translateRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { Modal } from '../../components/ui/Modal';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
-import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 export type AccountSettingsTab = 'profile' | 'password';
 
@@ -38,7 +37,6 @@ export function AccountSettingsModal({ open, initialTab, onClose, onLogout }: Ac
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
-  const [forgotOpen, setForgotOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -159,7 +157,6 @@ export function AccountSettingsModal({ open, initialTab, onClose, onLogout }: Ac
   };
 
   return (
-    <>
     <Modal
       open={open}
       onClose={onClose}
@@ -353,16 +350,7 @@ export function AccountSettingsModal({ open, initialTab, onClose, onLogout }: Ac
           <FormErrorBanner message={pwError} />
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-semibold text-on-surface-variant">Mật khẩu hiện tại</label>
-              <button
-                type="button"
-                onClick={() => setForgotOpen(true)}
-                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-              >
-                Quên mật khẩu?
-              </button>
-            </div>
+            <label className="block text-xs font-semibold text-on-surface-variant mb-1">Mật khẩu hiện tại</label>
             <input
               type="password"
               value={currentPassword}
@@ -427,12 +415,5 @@ export function AccountSettingsModal({ open, initialTab, onClose, onLogout }: Ac
         </form>
       )}
     </Modal>
-
-    <ForgotPasswordModal
-      open={forgotOpen}
-      initialUsername={user?.username ?? ''}
-      onClose={() => setForgotOpen(false)}
-    />
-    </>
   );
 }

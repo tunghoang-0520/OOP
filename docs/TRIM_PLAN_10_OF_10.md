@@ -1,25 +1,27 @@
 # Kế hoạch Rút gọn Dự án PharmCare Pro — Chuẩn 10/10 (MI4090)
 
-> **Nhánh thực hiện:** `main` (đã đồng bộ mới nhất với `origin/main` tại commit `eec8809`)  
+> **Nhánh thực hiện:** `main` (commit đã push `43bed55` + bản tách 5 trang báo cáo `BC01–BC05` đang ở local)  
 > **Nguyên tắc:** **Xóa vật lý (không ẩn)** từng mục sau khi bạn duyệt, đồng bộ sạch cả 5 tầng (`Database` $\to$ `Backend` $\to$ `Frontend` $\to$ `Tests` $\to$ `Docs/Report`), luôn bảo toàn mức **A (10/10 — Nhóm 2 SV — N2)** theo [Checklist_BTL_HTTTQL_v2026.pdf](file:///b:/OOP/docs/require/Checklist_BTL_HTTTQL_v2026.pdf) và [huongdanchamdiem.pdf](file:///b:/OOP/docs/require/huongdanchamdiem.pdf).  
-> **Tổng khối lượng có thể cắt gọn (cả 11 mục):** **163 tệp / 29.089 dòng mã**.  
-> **Khuyến nghị an toàn trước khi bắt đầu xóa trên `main`:** chạy `git tag backup-full-before-trim eec8809` để có điểm khôi phục cục bộ nếu cần đối chiếu lại bản đầy đủ.
+> **Tiến độ thực tế:**
+> **Đã hoàn tất xóa:** Mục 7 (`BackupRestore` + Google Drive), phần **AI OCR / QR** của Mục 3, phần **Dự báo & Xả kho** của Mục 6, **Mục 8** (`RbacMatrix` UI động) và **Mục 9** (Cấu hình động DB `SystemSetting`, `AuditLog` & `OTP quên mật khẩu`).
+> - **Đã hoàn tất chuẩn hóa:** Nhánh `Quản trị Hệ thống (F1.1)` gọn còn đúng 5 chức năng lõi, tách 5 trang báo cáo độc lập `BC01–BC05`, giữ `ExcelReportTemplate` (`/reports/excel-template`) & `VietQrSettings` (`/vietqr-settings`).
+> - **Còn lại có thể xóa tiếp:** **91 tệp / 16.628 dòng mã** (9 mục còn lại, ứng với **7 Controllers** không lõi).
 
 ---
 
-## 1. Bảng đối chiếu khối lượng Sau rút gọn vs. Định mức 10/10 (Nhóm 2 SV — N2)
+## 1. Bảng đối chiếu khối lượng (Hiện tại vs. Sau rút gọn hết vs. Định mức 10/10 N2)
 
-| Tiêu chí Rubric (Mức A — 10đ) | Định mức tối thiểu | Trước rút gọn | Sau rút gọn (11 mục) | Trạng thái |
+| Tiêu chí Rubric (Mức A — 10đ) | Định mức tối thiểu | Hiện tại (sau đợt 1) | Sau rút gọn hết (12 mục) | Trạng thái |
 | :--- | :---: | :---: | :---: | :---: |
 | Nhánh BFD cấp 2 ($\ge 3$/TV) | $\ge 6$ | 18+ | **8–10 nhánh lõi** | Đạt mức A |
 | Use Cases ($\ge 4$/TV, $\ge 2$ liên PH) | $\ge 8$ | 14 | **10 UC lõi** | Đạt mức A |
-| Form / Trang UI ($\ge 4$/TV, $\ge 4$ M-D, $\le 40\%$ danh mục) | $\ge 9$ ($\ge 4$ M-D) | 21–23 trang / 22 Controllers | **13–14 trang (5 M-D, ~30% danh mục) / 13 Controllers** | Đạt mức A |
-| Báo cáo thống kê ($\ge 2$/TV + $\ge 1$ tổng hợp, Excel/PDF) | $\ge 5$ | 5 BC + Dự báo + Xả kho | **Đúng 5 báo cáo `BC01–BC05`** | Đạt mức A |
-| Bảng CSDL 3NF ($\ge 3$ $n\text{--}n$, $\ge 2$ FK nối TV1–TV2) | $\ge 11$ | 35 bảng (18 file SQL) | **17 bảng (4 $n\text{--}n$, 6 FK nối, 2 file SQL)** | Đạt mức A |
+| Form / Trang UI ($\ge 4$/TV, $\ge 4$ M-D, $\le 40\%$ danh mục) | $\ge 9$ ($\ge 4$ M-D) | 23 trang / 20 Controllers | **16–17 trang lõi (5 M-D, 5 BC, $\le 40\%$ danh mục) / 13 Controllers** | Đạt mức A |
+| Báo cáo thống kê ($\ge 2$/TV + $\ge 1$ tổng hợp, Excel/PDF) | $\ge 5$ | 5 trang BC độc lập `BC01–BC05` | **Đúng 5 trang báo cáo `BC01–BC05`** | Đạt mức A |
+| Bảng CSDL 3NF ($\ge 3$ $n\text{--}n$, $\ge 2$ FK nối TV1–TV2) | $\ge 11$ | 33 bảng (14 file SQL) | **17 bảng (4 $n\text{--}n$, 6 FK nối, 2 file SQL)** | Đạt mức A |
 | Entity / UML tổng ($\ge 13$ Entity, $\ge 20$ lớp thực chất) | $\ge 13$ / $\ge 20$ | 31+ lớp Domain | **20 lớp Domain (0 Anemic), 40+ lớp UML lõi** | Đạt mức A |
 | Quy tắc nghiệp vụ ($\ge 4$/TV, $\ge 2$ liên PH) & RBAC | $\ge 8$ BR, $\ge 3$ vai trò | 15 BR, 3 vai trò | **10 BR lõi + `RoleGuard` 3 vai trò tại BLL** | Đạt mức A |
 | Mẫu GoF ($\ge 2$ nhóm, cầu nối TV1–TV2, 2 Live OCP) | $\ge 3$ mẫu | 5 mẫu | **4 mẫu đủ 3 nhóm** (`Factory Method`, `Facade`, `Strategy`, `Observer`) | Đạt mức A |
-| Kiểm thử tự động ($\ge 18$ Unit Mock + $\ge 8$ Integration) | $\ge 26$ tests | ~207 tests | **~110–130 tests lõi PASS 100%** (đủ 3 đột biến) | Đạt mức A |
+| Kiểm thử tự động ($\ge 18$ Unit Mock + $\ge 8$ Integration) | $\ge 26$ tests | **161 tests PASS** (`129` Unit + `15` Int + `17` WebApi) | **~110–130 tests lõi PASS 100%** (đủ 3 đột biến) | Đạt mức A |
 
 ---
 
@@ -31,21 +33,47 @@
   - TV2 Bán hàng & Lâm sàng (6): `dbo.Customer`, `dbo.Promotion`, `dbo.Invoice`, `dbo.InvoiceItem` ($n\text{--}n$), `dbo.ReturnReceipt`, `dbo.ReturnReceiptItem` ($n\text{--}n$)
 - **20 lớp Domain lõi** (`BaseEntity`, `BaseDocument`, `PersonBase`, `User`, `Drug`, `DrugUnitConversion`, `DrugCategory`, `Supplier`, `DrugBatch`, `ImportReceipt`, `ImportReceiptItem`, `DisposalReceipt`, `DisposalReceiptItem`, `SupplierDebtPayment`, `Customer`, `Promotion`, `Invoice`, `InvoiceItem`, `ReturnReceipt`, `ReturnReceiptItem`) + `RoleGuard` (3 vai trò: `Admin`, `WarehouseManager`, `Pharmacist`).
 - **13 Controllers & 13 ADO.NET Repositories lõi**: `Auth`, `Dashboard`, `Users`, `Reports`, `Catalog`, `Batches`, `Imports`, `Disposals`, `DebtPayments`, `Customers`, `Promotions`, `Sales`, `Returns`.
-- **13–14 trang React lõi** trên 1 `MainShellLayout` (`Login`, `Dashboard`, `DrugCatalog`, `SupplierCatalog`, `ImportReceipt`, `DrugBatchManagement`, `StockDisposal`, `SupplierDebtPayment`, `InventoryReports`, `CustomerCatalog`, `PromotionCatalog`, `PosCheckout`, `InvoiceManagement`, `ReturnExchange`, `RevenueProfitReport`, `UserManagement`).
+- **Trang React lõi** trên 1 `MainShellLayout`:
+  - Chung & Quản trị: `LoginPage`, `DashboardPage`, `UserManagementPage`
+  - TV1 Kho & Nhập: `DrugCatalogPage`, `SupplierCatalogPage`, `ImportReceiptPage`, `DrugBatchManagementPage`, `StockDisposalPage`, `SupplierDebtPaymentPage`
+  - TV2 Bán hàng: `CustomerCatalogPage`, `PromotionCatalogPage`, `PosCheckoutPage`, `InvoiceManagementPage`, `ReturnExchangePage`
+  - **5 trang báo cáo độc lập (`BC01–BC05`):**
+    1. `StockExpiryReportPage` (BC01, TV1)
+    2. `ProcurementDebtReportPage` (BC02, TV1)
+    3. `RevenueReportPage` (BC03, TV2)
+    4. `CustomerReportPage` (BC04, TV2)
+    5. `ProfitSummaryReportPage` (BC05, tổng hợp liên phân hệ TV1 $\leftrightarrow$ TV2, kèm `DocumentAuditEngine` kiểm toán LSP)
 - **4 mẫu GoF đủ 3 nhóm + 2 điểm Live OCP**:
   1. `Factory Method`: `ReportExporterFactory`, `IReportExporter` (**Live OCP #1** — thêm `CsvReportExporter` trong `PharmacyComposition.cs`).
   2. `Facade`: `PharmacyCheckoutFacade` (cầu nối ACID TV2 $\to$ TV1 qua `IInventoryService` & `SqlUnitOfWork`).
   3. `Strategy`: `IDiscountStrategy`, `DiscountStrategyResolver` (**Live OCP #2** — thêm `HolidayDiscountStrategy` trong `PharmacyComposition.cs`).
   4. `Observer`: `IPharmacyEventBus`, `PharmacyEventBus`, `LowStockAlertObserver`, `NearExpiryAlertObserver`, `DashboardMetricsObserver` (phát sau `Commit()`).
-- **5 báo cáo `BC01–BC05`** (`.xlsx` & `.pdf`) + **3 đột biến Mutation Check** (`FefoAllocator`, `ProcurementService`, `StockDisposalService`) + **Call Stack 5 bước** (`SalesController` $\to$ `PharmacyCheckoutFacade` $\to$ `InventoryService` $\to$ `FefoAllocator` $\to$ `SqlUnitOfWork`).
+- **3 đột biến Mutation Check** (`FefoAllocator`, `ProcurementService`, `StockDisposalService`) + **Call Stack 5 bước** (`SalesController` $\to$ `PharmacyCheckoutFacade` $\to$ `InventoryService` $\to$ `FefoAllocator` $\to$ `SqlUnitOfWork`).
 
 ---
 
-## 3. Danh sách 11 Mục Ứng viên Rút gọn (Duyệt từng mục một)
+## 3. Tóm tắt nhanh những gì CÒN CÓ THỂ XÓA (Xếp theo độ ưu tiên học thi)
+
+| Nhóm ưu tiên | Mục | Nội dung có thể xóa tiếp | Số tệp | Số dòng | Bảng / Controller bỏ được |
+| :--- | :---: | :--- | :---: | :---: | :--- |
+| **Ưu tiên cao** | **Mục 5** | Trả hàng NCC & Kiểm kê điều chỉnh tồn | 21 | 4.123 | 4 bảng kiểm kê & trả NCC / `SupplierReturnsController` |
+| **Ưu tiên cao** | **Mục 1** | Ca làm việc & Thu chi ca (`WorkShift`) | 16 | 2.710 | `WorkShift`, `WorkShiftCashFlow` / `ShiftsController` |
+| **Ưu tiên cao** | **Mục 3** *(còn lại)* | Đơn mẫu bác sĩ & Quét/In Barcode | 10 | 2.059 | `PrescriptionTemplate*` / `PrescriptionTemplatesController` + npm barcode/camera |
+| **Ưu tiên TB** | **Mục 10** | SSE Realtime & Import Excel danh mục | 8 | 2.123 | `EventsController` + `FileServices` import |
+| **Ưu tiên TB** | **Mục 2** | Thanh toán VietQR & Mẫu Builder | 10 | 1.249 | `VietQrSetting` / `VietQrController` |
+| **Ưu tiên TB** | **Mục 4** | Bảng giá động (`PriceBook`) | 6 | 1.036 | `PriceBook`, `PriceBookItem` / `PriceBooksController` |
+| **Ưu tiên TB** | **Mục 6** *(còn lại)* | Tra cứu thuốc quốc gia, GPP Auto-Enrichment & Nhóm phụ | 6 | 862 | `SupplierGroup`, `CustomerGroup`, `CustomerDebtPayment`, `PurchaseOrder*` |
+| **Ưu tiên TB** | **Mục 12** *(mới)* | Cảnh báo tương tác lâm sàng & Chiến lược xả cận hạn | 3 | 526 | `ClinicalSafetyAdvisor`, `NearExpiryClearanceStrategy` |
+| **Cân nhắc riêng** | **Mục 11** | Khung mẫu Excel tùy biến (`ExcelReportTemplate`) | 11 | 1.940 | `ExcelReportTemplateController` *(tùy chọn giữ làm điểm cộng DIP)* |
+| **Tổng cộng** | **9 mục còn lại** | *(Đã xóa xong Mục 7, 8, 9)* | **91** | **16.628** | **7 Controllers không lõi** |
+
+---
+
+## 4. Chi tiết từng Mục Rút gọn (Duyệt từng mục một)
 
 > Cách dùng: Đánh dấu `[x] XÓA` hoặc `[x] GIỮ` ở từng mục, sau đó ra lệnh xóa theo từng mục hoặc từng nhóm.
 
-### Mục 1 / 11 — Ca làm việc & Thu chi ca (`WorkShift`)
+### Mục 1 / 12 — Ca làm việc & Thu chi ca (`WorkShift`)
 - **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
 - **Khối lượng:** **16 tệp / 2.710 dòng** + 2 bảng (`WorkShift`, `WorkShiftCashFlow`), enum `WorkShiftStatus`.
 - **Danh sách tệp xóa:**
@@ -62,7 +90,7 @@
 
 ---
 
-### Mục 2 / 11 — Thanh toán VietQR & Mẫu Builder (`VietQr`)
+### Mục 2 / 12 — Thanh toán VietQR & Mẫu Builder (`VietQr`)
 - **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
 - **Khối lượng:** **10 tệp / 1.249 dòng** + 1 bảng (`VietQrSetting`).
 - **Danh sách tệp xóa:**
@@ -77,37 +105,36 @@
 
 ---
 
-### Mục 3 / 11 — Đơn mẫu bác sĩ & Quét đơn AI OCR / QR / Barcode
-- **Quyết định:** `[~] XÓA 1 PHẦN` *(Đã xóa toàn bộ phần **Quét đơn AI OCR / QR**: `GeminiPrescriptionOcrProvider`, `PrescriptionScanService`, `PrescriptionQrParserStrategies`, `PrescriptionScannerModal`, cấu hình `GeminiAi` & tests; giữ lại `PrescriptionTemplate` và `BarcodeScannerPanel`)* | `[ ] GIỮ phần còn lại`
-- **Khối lượng:** **22 tệp / 4.613 dòng** + 2 bảng (`PrescriptionTemplate`, `PrescriptionTemplateItem`) + **5 gói npm nặng**.
-- **Danh sách tệp xóa:**
+### Mục 3 / 12 — Đơn mẫu bác sĩ & Quét/In Barcode
+- **Quyết định:** `[~] ĐÃ XÓA PHẦN AI OCR / QR` | `[ ] XÓA PHẦN CÒN LẠI` | `[ ] GIỮ`
+- **Đã xóa xong:** `GeminiPrescriptionOcrProvider.cs`, `PrescriptionScanService.cs`, `PrescriptionScanModels.cs`, `PrescriptionDrugMatcher.cs`, `IPrescriptionOcrProvider.cs`, `PrescriptionQrParserStrategies.cs`, `PrescriptionScannerModal.tsx`, `features/sales/scanner/*`, `PrescriptionScanTests.cs` và cấu hình `GeminiAi`.
+- **Phần còn lại có thể xóa:** **10 tệp / 2.059 dòng** + 2 bảng (`PrescriptionTemplate`, `PrescriptionTemplateItem`) + gỡ các gói npm barcode/camera nếu không dùng.
+- **Danh sách tệp xóa tiếp:**
   - `src/Pharmacy.Sales/Domain/PrescriptionTemplate.cs`, `PrescriptionTemplateItem.cs`
-  - `src/Pharmacy.Sales/Contracts/IPrescriptionOcrProvider.cs`, `Patterns/PrescriptionQrParserStrategies.cs`
   - `src/Pharmacy.Sales/Repositories/IPrescriptionTemplateRepository.cs`
-  - `src/Pharmacy.Sales/Services/PrescriptionTemplateService.cs`, `PrescriptionScanService.cs`, `PrescriptionScanModels.cs`, `PrescriptionDrugMatcher.cs`
-  - `src/Pharmacy.Infrastructure/Ai/GeminiPrescriptionOcrProvider.cs`, `Repositories/Sales/SqlPrescriptionTemplateRepository.cs`
+  - `src/Pharmacy.Sales/Services/PrescriptionTemplateService.cs`
+  - `src/Pharmacy.Infrastructure/Repositories/Sales/SqlPrescriptionTemplateRepository.cs`
   - `src/Pharmacy.WebApi/Controllers/Sales/PrescriptionTemplatesController.cs`
-  - `src/pharmacy-web/src/features/sales/PrescriptionScannerModal.tsx`, `BarcodeScannerPanel.tsx`, `features/sales/scanner/*` (4 tệp), `features/inventory/BarcodeLabelModal.tsx`, `lib/cameraUtils.ts`
-  - `tests/Pharmacy.UnitTests/Sales/DoctorAndPrescriptionTemplateTests.cs`, `PrescriptionScanTests.cs`
-- **Điểm dính líu cần gỡ (`[MODIFY]`):** `SalesController.cs`, `PharmacyComposition.cs`, `PosCheckoutPage.tsx`, `DrugCatalogPage.tsx`, `package.json` (gỡ `@zxing/browser`, `@zxing/library`, `jsqr`, `pdfjs-dist`, `qrcode.react`).
+  - `src/pharmacy-web/src/features/sales/BarcodeScannerPanel.tsx`, `features/inventory/BarcodeLabelModal.tsx`, `lib/cameraUtils.ts`
+  - `tests/Pharmacy.UnitTests/Sales/DoctorAndPrescriptionTemplateTests.cs`
+- **Điểm dính líu cần gỡ (`[MODIFY]`):** `SalesController.cs`, `PharmacyComposition.cs`, `PosCheckoutPage.tsx`, `DrugCatalogPage.tsx`, `package.json` (gỡ `@zxing/browser`, `@zxing/library`, `jsqr`, `qrcode.react` nếu còn).
 - **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng.** Thông tin đơn kê `Rx` vẫn lưu và kiểm tra hợp lệ trực tiếp trên `Invoice` (`BR07`).
 
 ---
 
-### Mục 4 / 11 — Bảng giá động (`PriceBook`)
+### Mục 4 / 12 — Bảng giá động (`PriceBook`)
 - **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
-- **Khối lượng:** **7 tệp / 1.447 dòng** + 2 bảng (`PriceBook`, `PriceBookItem`).
+- **Khối lượng:** **6 tệp / 1.036 dòng** + 2 bảng (`PriceBook`, `PriceBookItem`).
 - **Danh sách tệp xóa:**
   - `src/Pharmacy.Sales/Domain/PriceBook.cs`, `PriceBookItem.cs`, `Repositories/IPriceBookRepository.cs`, `Services/PriceBookService.cs`
   - `src/Pharmacy.Infrastructure/Repositories/Sales/SqlPriceBookRepository.cs`
   - `src/Pharmacy.WebApi/Controllers/Sales/PriceBooksController.cs`
-  - `tests/Pharmacy.UnitTests/Sales/CommercialGapsTests.cs` *(tách giữ lại các ca kiểm tra `Invoice` nếu cần, bỏ phần `PriceBook`)*
-- **Điểm dính líu cần gỡ (`[MODIFY]`):** `PharmacyComposition.cs`, `01_CreateSchema_3NF.sql` (gần như độc lập hoàn toàn).
+- **Điểm dính líu cần gỡ (`[MODIFY]`):** `PharmacyComposition.cs`, `01_CreateSchema_3NF.sql`, `tests/Pharmacy.UnitTests/Sales/CommercialGapsTests.cs` *(giữ phần kiểm tra `Invoice`, bỏ phần `PriceBook`)*.
 - **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng.** Giá bán & khuyến mãi đã có `Drug.SalePrice` + `Promotion` + `IDiscountStrategy`.
 
 ---
 
-### Mục 5 / 11 — Trả hàng NCC & Kiểm kê điều chỉnh tồn (`SupplierReturn` & `StockAdjustment`)
+### Mục 5 / 12 — Trả hàng NCC & Kiểm kê điều chỉnh tồn (`SupplierReturn` & `StockAdjustment`)
 - **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
 - **Khối lượng:** **21 tệp / 4.123 dòng** + 4 bảng (`SupplierReturnReceipt`, `SupplierReturnReceiptItem`, `StockAdjustmentReceipt`, `StockAdjustmentItem`).
 - **Danh sách tệp xóa:**
@@ -117,72 +144,46 @@
   - `src/Pharmacy.Inventory/Services/SupplierReturnService.cs`, `StockDisposalService.StockCount.cs`
   - `src/Pharmacy.Infrastructure/Repositories/Inventory/SqlSupplierReturnRepository.cs`, `SqlStockAdjustmentRepository.cs`
   - `src/Pharmacy.WebApi/Controllers/Inventory/SupplierReturnsController.cs`
-  - `src/pharmacy-web/src/features/inventory/supplier-returns/*` (5 tệp), `features/inventory/disposal/StockAdjustmentModal.tsx`, `StockCountPanel.tsx`
+  - `src/pharmacy-web/src/features/inventory/supplier-returns/*` (2 tệp), `features/inventory/disposal/StockAdjustmentModal.tsx`, `StockCountPanel.tsx`
   - `tests/Pharmacy.UnitTests/Inventory/SupplierReturnTests.cs`, `Branch3InventoryUpgradesTests.cs`
 - **Điểm dính líu cần gỡ (`[MODIFY]`):** `StockDisposalService.cs`, `StockDisposalModels.cs`, `DisposalsController.cs`, `ImportReceiptPage.tsx` (bỏ tab Trả hàng NCC), `StockDisposalPage.tsx` (bỏ tab Kiểm kê), `PharmacyComposition.cs`.
 - **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng.** TV1 đã đủ 2 luồng Master-Detail cốt lõi là `ImportReceipt` và `DisposalReceipt`; TV2 đã có `ReturnReceipt` (Đổi trả khách hàng).
 
 ---
 
-### Mục 6 / 11 — Dự báo nhu cầu, Tra cứu thuốc quốc gia & Nhóm phụ
-- **Quyết định:** `[~] XÓA 1 PHẦN` *(Đã xóa hoàn toàn phần **Dự báo nhu cầu & Xả kho**: `SmartReorderForecastService.cs`, `ForecastAndClearancePage.tsx`, endpoints & tests)* | `[ ] GIỮ phần còn lại`
-- **Khối lượng:** **8 tệp / 1.412 dòng** + các bảng nhóm/dự phòng (`SupplierGroup`, `CustomerGroup`, `CustomerDebtPayment`, `PurchaseOrder`, `PurchaseOrderItem`).
-- **Danh sách tệp xóa:**
-  - `src/Pharmacy.Sales/Services/SmartReorderForecastService.cs`
+### Mục 6 / 12 — Tra cứu thuốc quốc gia, GPP Auto-Enrichment & Nhóm phụ
+- **Quyết định:** `[~] ĐÃ XÓA PHẦN DỰ BÁO & XẢ KHO` | `[ ] XÓA PHẦN CÒN LẠI` | `[ ] GIỮ`
+- **Đã xóa xong:** `SmartReorderForecastService.cs`, `ForecastAndClearancePage.tsx`, endpoint dự báo/xả kho trong `ReportsController.cs` và test dự báo trong `ClinicalSafetyAndForecastTests.cs`.
+- **Phần còn lại có thể xóa:** **6 tệp / 862 dòng** + các bảng nhóm/dự phòng (`SupplierGroup`, `CustomerGroup`, `CustomerDebtPayment`, `PurchaseOrder`, `PurchaseOrderItem`).
+- **Danh sách tệp xóa tiếp:**
   - `src/Pharmacy.Infrastructure/FileServices/NationalDrugReferenceProvider.cs`
   - `src/Pharmacy.WebApi/BackgroundServices/GppAutoEnrichmentHostedService.cs`
   - `src/Pharmacy.Inventory/Domain/SupplierGroup.cs`, `src/Pharmacy.Sales/Domain/CustomerGroup.cs`
-  - `src/pharmacy-web/src/features/sales/ForecastAndClearancePage.tsx`
   - `src/pharmacy-web/src/features/inventory/catalog/NationalDrugRefModal.tsx`, `features/inventory/suppliers/SupplierGroupModal.tsx`
-- **Điểm dính líu cần gỡ (`[MODIFY]`):** `CatalogService.cs`, `CatalogController.cs`, `Supplier.cs`, `ISupplierRepository.cs`, `SqlSupplierRepository.cs`, `Customer.cs`, `CustomerService.cs`, `ICustomerRepository.cs`, `SqlCustomerRepository.cs`, `ReportsController.cs`, `PharmacyComposition.cs`, `App.tsx`, `MainShellLayout.tsx`, `ClinicalSafetyAndForecastTests.cs` (giữ phần `ClinicalSafety`, bỏ phần `Forecast`).
+- **Điểm dính líu cần gỡ (`[MODIFY]`):** `CatalogService.cs`, `CatalogController.cs`, `Supplier.cs`, `ISupplierRepository.cs`, `SqlSupplierRepository.cs`, `Customer.cs`, `CustomerService.cs`, `ICustomerRepository.cs`, `SqlCustomerRepository.cs`, `PharmacyComposition.cs`, `DrugCatalogPage.tsx`, `SupplierCatalogPage.tsx`.
 - **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng** — thậm chí giúp giảm tỷ lệ bảng danh mục đơn xuống sâu dưới ngưỡng $\le 40\%$ (Khóa chặn 2).
 
 ---
 
-### Mục 7 / 11 — Sao lưu / Phục hồi & Google Drive (`BackupRestore`)
-- **Quyết định:** `[x] XÓA (Đã hoàn tất)` | `[ ] GIỮ`
-- **Khối lượng:** **16 tệp / 2.704 dòng**.
-- **Danh sách tệp xóa:**
-  - `Database/09_AddSecurityAuditBackupSettings.sql`, `Database/10_AddGoogleDriveBackupSettings.sql`
-  - `src/Pharmacy.Infrastructure/Config/BackupEncryptionHelper.cs`, `BackupRestoreDtos.cs`, `BackupRestoreService.cs`, `BackupRetentionPolicyHelper.cs`, `BackupSqlExecutor.cs`, `GoogleDriveBackupStorage.cs`
-  - `src/pharmacy-web/src/features/system/BackupRestorePage.tsx`, `BackupRestorePanel.tsx`, `features/system/backup/*` (5 tệp)
-  - `tests/Pharmacy.UnitTests/System/SecurityAuditBackupTests.cs`
-- **Điểm dính líu cần gỡ (`[MODIFY]`):** `SystemSettingsController.cs` (hoặc xóa cùng Mục 9), `PharmacyComposition.cs`, `App.tsx`, `MainShellLayout.tsx`.
-- **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng.** Rubric chỉ yêu cầu script `ResetDatabase.ps1` tái lập CSDL 1-click và đóng gói Clean-Room $\le 3$ phút.
+### Mục 7 / 12 — Sao lưu / Phục hồi & Google Drive (`BackupRestore`)
+- **Quyết định:** `[x] ĐÃ XÓA HOÀN TẤT` *(commit `43bed55`)*
+- **Đã xóa:** Toàn bộ `BackupEncryptionHelper.cs`, `BackupRestoreDtos.cs`, `BackupRestoreService.cs`, `BackupRetentionPolicyHelper.cs`, `BackupSqlExecutor.cs`, `GoogleDriveBackupStorage.cs`, `Database/10_AddGoogleDriveBackupSettings.sql`, `BackupRestorePage.tsx`, `BackupRestorePanel.tsx`, `features/system/backup/*` và các cấu hình/endpoint liên quan.
 
 ---
 
-### Mục 8 / 11 — Ma trận phân quyền động trên UI (`RbacMatrix`)
-- **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
-- **Khối lượng:** **14 tệp / 1.790 dòng** + bảng `RbacMatrix`.
-- **Danh sách tệp xóa:**
-  - `src/Pharmacy.Shared/Contracts/IRbacMatrixRepository.cs`
-  - `src/Pharmacy.Infrastructure/Config/RbacMatrixProvider.cs`, `RbacMatrixService.cs`, `Repositories/System/SqlRbacMatrixRepository.cs`
-  - `src/Pharmacy.WebApi/Controllers/System/RbacMatrixController.cs`, `Middleware/RbacMatrixActionFilter.cs`
-  - `src/pharmacy-web/src/features/system/PermissionManagementPage.tsx`, `useRbacMatrix.ts`, `features/system/permissions/*` (5 tệp)
-  - `tests/Pharmacy.UnitTests/System/RbacMatrixServiceTests.cs`
-- **Điểm dính líu cần gỡ (`[MODIFY]`):** `Program.cs` (bỏ `RbacMatrixActionFilter`), `PharmacyComposition.cs`, `RoleRouteGuard.tsx` (chỉ kiểm tra theo `allowedRoles` của 3 vai trò), `App.tsx`, `MainShellLayout.tsx`.
-- **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng** — phân quyền RBAC 3 vai trò (`Admin`, `WarehouseManager`, `Pharmacist`) vẫn được `RoleGuard.RequireRoles(...)` chặn chặt tại tầng BLL/Service và kiểm chứng bằng HTTP `403` trong `WebApi.Tests` (đạt đúng Tiêu chí 3.3 & 5.2).
+### Mục 8 / 12 — Ma trận phân quyền động trên UI (`RbacMatrix`)
+- **Quyết định:** `[x] ĐÃ XÓA HOÀN TẤT`
+- **Đã xóa:** `IRbacMatrixRepository.cs`, `RbacMatrixProvider.cs`, `RbacMatrixService.cs`, `SqlRbacMatrixRepository.cs`, `RbacMatrixController.cs`, `RbacMatrixActionFilter.cs`, `PermissionManagementPage.tsx`, `useRbacMatrix.ts`, `features/system/permissions/*` và `RbacMatrixServiceTests.cs`. Phân quyền 3 vai trò (`Admin`, `WarehouseManager`, `Pharmacist`) chạy gọn bằng `RoleGuard` (BLL) + `RoleRouteGuard` (UI).
 
 ---
 
-### Mục 9 / 11 — Cấu hình động DB, AuditLog DB & OTP quên mật khẩu
-- **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
-- **Khối lượng:** **30 tệp / 4.978 dòng** + 2 bảng (`SystemSetting`, `SystemAuditLog`).
-- **Danh sách tệp xóa:**
-  - `Database/05_AddSystemSetting.sql`, `06_AddPharmacyProfileSettings.sql`, `08_AddPrintAndPeripheralSettings.sql`, `08_AddSalesPricingTaxSettings.sql`
-  - `src/Pharmacy.Shared/Contracts/ISystemSettingRepository.cs`, `IAuditLogService.cs`
-  - `src/Pharmacy.Infrastructure/Config/AuditLogService.cs`, `SystemSettingDtos.cs`, `SystemSettingKeys.cs`, `SystemSettingService.cs`, `SystemSettingSnapshotBuilder.cs`, `SystemSettingValidator.cs`, `SystemSettingWriteMapper.cs`, `Repositories/System/SqlSystemSettingRepository.cs`
-  - `src/Pharmacy.Sales/Services/AuthSecurityModels.cs`, `AuthSecurityTracker.cs`, `AuthUserService.PasswordAndOtp.cs`, `InMemoryPasswordResetOtpStore.cs`, `PasswordResetOtpContracts.cs`
-  - `src/Pharmacy.WebApi/Controllers/System/SystemSettingsController.cs`
-  - `src/pharmacy-web/src/features/system/SystemSettingsPage.tsx`, `AuditLogPanel.tsx`, `usePharmacyProfile.ts`, `usePrintSettings.ts`, `features/system/settings/{PrintPeripheralsPreview,SettingFieldRenderer,settingsMetadata,useSystemSettings}.*`, `features/auth/ForgotPasswordModal.tsx`
-  - `tests/Pharmacy.UnitTests/System/SystemSettingServiceTests.cs`
-- **Điểm dính líu cần gỡ (`[MODIFY]`):** `SystemConfigProvider.cs` (rút gọn chỉ đọc từ `PharmacyAppConfig` / `appsettings.json` — chuẩn **1 hệ cấu hình ngoài duy nhất** ở Tiêu chí 2.3), `AuthUserService.cs`, `AuthController.cs`, `PharmacyComposition.cs`, `LoginPage.tsx`, `App.tsx`, `MainShellLayout.tsx`.
-- **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng.** Ngược lại giúp `appsettings.json` là nguồn cấu hình ngoài duy nhất, cực kỳ dễ giải thích khi vấn đáp Tiêu chí 2.3.
+### Mục 9 / 12 — Cấu hình động DB, AuditLog DB & OTP quên mật khẩu
+- **Quyết định:** `[x] ĐÃ XÓA HOÀN TẤT`
+- **Đã xóa:** 5 file SQL (`05`, `06`, `08_Print`, `08_Sales`, `09`) + `MERGE dbo.SystemSetting` trong `07`, toàn bộ `SystemSettingService*`, `AuditLogService*`, `AuthSecurityTracker*`, `AuthUserService.PasswordAndOtp.cs`, `SmtpAndDemoOtpSender.cs`, `SystemSettingsController.cs`, `SystemSettingsPage.tsx`, `AuditLogPanel.tsx`, `ForgotPasswordModal.tsx`, `SystemSettingServiceTests.cs`, `SecurityAuditBackupTests.cs` và test `UT37`. Cấu hình đọc duy nhất từ `appsettings.json` qua `SystemConfigProvider`.
 
 ---
 
-### Mục 10 / 11 — SSE Realtime & Import Excel danh mục
+### Mục 10 / 12 — SSE Realtime & Import Excel danh mục
 - **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
 - **Khối lượng:** **8 tệp / 2.123 dòng**.
 - **Danh sách tệp xóa:**
@@ -194,28 +195,40 @@
 
 ---
 
-### Mục 11 / 11 — Khung mẫu Excel tùy biến (`ExcelReportTemplate`)
+### Mục 11 / 12 — Khung mẫu Excel tùy biến (`ExcelReportTemplate`)
 - **Quyết định:** `[ ] XÓA` | `[ ] GIỮ` *(Điểm cần cân nhắc riêng)*
 - **Khối lượng:** **11 tệp / 1.940 dòng**.
 - **Danh sách tệp xóa (nếu chọn XÓA):**
   - `src/Pharmacy.Shared/Contracts/IExcelReportTemplateProvider.cs`, `Contracts/Dtos/ExcelReportTemplateDtos.cs`
   - `src/Pharmacy.Infrastructure/Exporters/DefaultExcelTemplateBuilder.cs`, `FileSystemExcelReportTemplateProvider.cs`
   - `src/Pharmacy.WebApi/Controllers/System/ExcelReportTemplateController.cs`
-  - `src/pharmacy-web/src/features/system/settings/ExcelReportTemplatePanel.tsx`, `features/system/settings/excelTemplate/*` (4 tệp)
+  - `src/pharmacy-web/src/features/system/settings/ExcelReportTemplatePanel.tsx`, `features/system/settings/excelTemplate/*` (2 tệp)
   - `tests/Pharmacy.UnitTests/ExcelReportTemplateTests.cs`
-- **Điểm dính líu cần gỡ (`[MODIFY]`):** `ExcelReportExporter.cs` (rút gọn thành xuất thẳng `.xlsx` bằng `ClosedXML`), `InventoryReportsPage.tsx` / `RevenueProfitReportPage.tsx` (bỏ nút link tới trang cấu hình mẫu), `PharmacyComposition.cs`, `WebApiEndpointsIntegrationTests.cs`.
+- **Điểm dính líu cần gỡ (`[MODIFY]`):** `ExcelReportExporter.cs` (rút gọn thành xuất thẳng `.xlsx` bằng `ClosedXML`), `PharmacyComposition.cs`, `WebApiEndpointsIntegrationTests.cs`, `SystemSettingsPage.tsx` / `settingsMetadata.tsx` (bỏ tab `Mẫu báo cáo Excel`).
 - **Lưu ý quyết định:**
   - Nếu **XÓA**: code xuất Excel cực ngắn gọn, không phụ thuộc `SystemSettingsPage`.
-  - Nếu **GIỮ**: giữ 1 tab nhỏ hoặc API `ExcelReportTemplateController` làm điểm cộng DIP (`IExcelReportTemplateProvider`) cho `BC01–BC05`.
+  - Nếu **GIỮ**: giữ làm điểm cộng DIP (`IExcelReportTemplateProvider`) cho 5 trang `BC01–BC05`.
 
 ---
 
-## 4. Thứ tự Thực thi Khuyến nghị & Lệnh Kiểm chứng
+### Mục 12 / 12 — Cảnh báo tương tác lâm sàng & Chiến lược xả cận hạn *(Mục mới rà soát thêm)*
+- **Quyết định:** `[ ] XÓA` | `[ ] GIỮ`
+- **Khối lượng:** **3 tệp / 526 dòng**.
+- **Danh sách tệp xóa:**
+  - `src/Pharmacy.Sales/Services/ClinicalSafetyAdvisor.cs`
+  - `src/Pharmacy.Sales/Patterns/NearExpiryClearanceStrategy.cs`
+  - `tests/Pharmacy.UnitTests/Sales/ClinicalSafetyAndForecastTests.cs` *(đã bỏ phần Forecast trước đó, phần còn lại chỉ test `ClinicalSafetyAdvisor`)*
+- **Điểm dính líu cần gỡ (`[MODIFY]`):** `SalesController.cs` (bỏ field `_clinicalSafetyAdvisor` và endpoint `evaluate-cart`), `PharmacyComposition.cs` (bỏ `AddScoped<ClinicalSafetyAdvisor>()` và `new NearExpiryClearanceStrategy()`), `PosCheckoutPage.tsx` / `PosCartPanel.tsx` (nếu có gọi `evaluate-cart`).
+- **Ảnh hưởng điểm 10/10:** **Không ảnh hưởng.** Mẫu `Strategy` vẫn còn 3 chiến lược chuẩn (`NoDiscountStrategy`, `MemberTierDiscountStrategy`, `MemberTierAndPromotionDiscountStrategy`) + điểm mở rộng **Live OCP #2**; quy tắc kê đơn `BR07` vẫn chạy trực tiếp trong `Invoice` & `PharmacyCheckoutFacade`.
+
+---
+
+## 5. Thứ tự Thực thi Khuyến nghị & Lệnh Kiểm chứng
 
 Khi bạn đã chốt danh sách các mục cần xóa, quá trình thực thi nên chia làm **4 pha tuần tự**:
 
-1. **Pha 1 — Xóa các module ít phụ thuộc trước:** Mục 4 (`PriceBook`) $\to$ Mục 2 (`VietQr`) $\to$ Mục 3 (`PrescriptionTemplate`/OCR/QR) $\to$ Mục 6 (`Forecast`/`NationalDrug`/Groups) $\to$ Mục 7 (`BackupRestore`).
-2. **Pha 2 — Xóa các module có gắn vào luồng lõi:** Mục 1 (`WorkShift`) $\to$ Mục 5 (`SupplierReturn`/`StockAdjustment`) $\to$ Mục 8 (`RbacMatrix`) $\to$ Mục 9 (`SystemSettings`/`AuditLog`/`OTP`) $\to$ Mục 10 (`SSE`/`FileServices`) $\to$ Mục 11 (`ExcelReportTemplate` nếu chọn xóa).
+1. **Pha 1 — Xóa các module ít phụ thuộc trước:** Mục 12 (`ClinicalSafety` / `NearExpiryClearance`) $\to$ Mục 4 (`PriceBook`) $\to$ Mục 2 (`VietQr`) $\to$ Mục 3 phần còn lại (`PrescriptionTemplate` / Barcode) $\to$ Mục 6 phần còn lại (`NationalDrug` / Groups).
+2. **Pha 2 — Xóa các module có gắn vào luồng lõi:** Mục 1 (`WorkShift`) $\to$ Mục 5 (`SupplierReturn` / `StockAdjustment`) $\to$ Mục 8 (`RbacMatrix`) $\to$ Mục 9 (`SystemSettings` / `AuditLog` / `OTP`) $\to$ Mục 10 (`SSE` / `FileServices`) $\to$ Mục 11 (`ExcelReportTemplate` nếu chọn xóa).
 3. **Pha 3 — Hợp nhất Database & Chạy kiểm chứng toàn hệ thống:**
    - Gộp [01_CreateSchema_3NF.sql](file:///b:/OOP/Database/01_CreateSchema_3NF.sql), [02_SeedData_120Plus.sql](file:///b:/OOP/Database/02_SeedData_120Plus.sql), [ResetDatabase.ps1](file:///b:/OOP/Database/ResetDatabase.ps1), xóa các file `.sql` lẻ.
    - Chạy kiểm chứng:

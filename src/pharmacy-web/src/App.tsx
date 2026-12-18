@@ -13,7 +13,8 @@ import { ImportReceiptPage } from './features/inventory/ImportReceiptPage';
 import { DrugBatchManagementPage } from './features/inventory/DrugBatchManagementPage';
 import { StockDisposalPage } from './features/inventory/StockDisposalPage';
 import { SupplierDebtPaymentPage } from './features/inventory/SupplierDebtPaymentPage';
-import { InventoryReportsPage } from './features/inventory/InventoryReportsPage';
+import { StockExpiryReportPage } from './features/inventory/StockExpiryReportPage';
+import { ProcurementDebtReportPage } from './features/inventory/ProcurementDebtReportPage';
 import { UserManagementPage } from './features/sales/UserManagementPage';
 import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
 import { PromotionCatalogPage } from './features/sales/PromotionCatalogPage';
@@ -21,9 +22,11 @@ import { PosCheckoutPage } from './features/sales/PosCheckoutPage';
 import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
 import { ShiftManagementPage } from './features/sales/ShiftManagementPage';
 import { InvoiceManagementPage } from './features/sales/InvoiceManagementPage';
-import { RevenueProfitReportPage } from './features/sales/RevenueProfitReportPage';
-import { SystemSettingsPage } from './features/system/SystemSettingsPage';
-import { PermissionManagementPage } from './features/system/PermissionManagementPage';
+import { RevenueReportPage } from './features/sales/RevenueReportPage';
+import { CustomerReportPage } from './features/sales/CustomerReportPage';
+import { ProfitSummaryReportPage } from './features/sales/ProfitSummaryReportPage';
+import { VietQrSettingsPage } from './features/sales/VietQrSettingsPage';
+import { ExcelReportTemplatePage } from './features/system/ExcelReportTemplatePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,28 +60,16 @@ export function App() {
                 <Route
                   path="users"
                   element={
-                    <RoleRouteGuard featureKey="users" allowedRoles={['Admin']}>
+                    <RoleRouteGuard allowedRoles={['Admin']}>
                       <UserManagementPage />
                     </RoleRouteGuard>
                   }
                 />
                 <Route
-                  path="permissions"
-                  element={
-                    <RoleRouteGuard featureKey="permissions" allowedRoles={['Admin']}>
-                      <PermissionManagementPage />
-                    </RoleRouteGuard>
-                  }
-                />
-                <Route
                   path="vietqr-settings"
-                  element={<Navigate to="/system-settings?category=VIETQR" replace />}
-                />
-                <Route
-                  path="system-settings"
                   element={
-                    <RoleRouteGuard featureKey="system-settings" allowedRoles={['Admin']}>
-                      <SystemSettingsPage />
+                    <RoleRouteGuard allowedRoles={['Admin']}>
+                      <VietQrSettingsPage />
                     </RoleRouteGuard>
                   }
                 />
@@ -87,7 +78,7 @@ export function App() {
                 <Route
                   path="drugs"
                   element={
-                    <RoleRouteGuard featureKey="drugs" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
                       <DrugCatalogPage />
                     </RoleRouteGuard>
                   }
@@ -95,7 +86,7 @@ export function App() {
                 <Route
                   path="suppliers"
                   element={
-                    <RoleRouteGuard featureKey="suppliers" allowedRoles={['Admin', 'WarehouseManager']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
                       <SupplierCatalogPage />
                     </RoleRouteGuard>
                   }
@@ -103,7 +94,7 @@ export function App() {
                 <Route
                   path="customers"
                   element={
-                    <RoleRouteGuard featureKey="customers" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
                       <CustomerCatalogPage />
                     </RoleRouteGuard>
                   }
@@ -111,7 +102,7 @@ export function App() {
                 <Route
                   path="promotions"
                   element={
-                    <RoleRouteGuard featureKey="promotions" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
                       <PromotionCatalogPage />
                     </RoleRouteGuard>
                   }
@@ -121,7 +112,7 @@ export function App() {
                 <Route
                   path="imports"
                   element={
-                    <RoleRouteGuard featureKey="imports" allowedRoles={['Admin', 'WarehouseManager']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
                       <ImportReceiptPage />
                     </RoleRouteGuard>
                   }
@@ -129,7 +120,7 @@ export function App() {
                 <Route
                   path="batches"
                   element={
-                    <RoleRouteGuard featureKey="batches" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
                       <DrugBatchManagementPage />
                     </RoleRouteGuard>
                   }
@@ -137,7 +128,7 @@ export function App() {
                 <Route
                   path="disposals"
                   element={
-                    <RoleRouteGuard featureKey="disposals" allowedRoles={['Admin', 'WarehouseManager']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
                       <StockDisposalPage />
                     </RoleRouteGuard>
                   }
@@ -145,7 +136,7 @@ export function App() {
                 <Route
                   path="debt-payments"
                   element={
-                    <RoleRouteGuard featureKey="debt-payments" allowedRoles={['Admin', 'WarehouseManager']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
                       <SupplierDebtPaymentPage />
                     </RoleRouteGuard>
                   }
@@ -155,7 +146,7 @@ export function App() {
                 <Route
                   path="pos"
                   element={
-                    <RoleRouteGuard featureKey="pos" allowedRoles={['Admin', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
                       <PosCheckoutPage />
                     </RoleRouteGuard>
                   }
@@ -163,7 +154,7 @@ export function App() {
                 <Route
                   path="invoices"
                   element={
-                    <RoleRouteGuard featureKey="invoices" allowedRoles={['Admin', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
                       <InvoiceManagementPage />
                     </RoleRouteGuard>
                   }
@@ -171,7 +162,7 @@ export function App() {
                 <Route
                   path="returns"
                   element={
-                    <RoleRouteGuard featureKey="returns" allowedRoles={['Admin', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
                       <ReturnExchangePage />
                     </RoleRouteGuard>
                   }
@@ -179,34 +170,58 @@ export function App() {
                 <Route
                   path="shifts"
                   element={
-                    <RoleRouteGuard featureKey="shifts" allowedRoles={['Admin', 'Pharmacist']}>
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
                       <ShiftManagementPage />
                     </RoleRouteGuard>
                   }
                 />
 
-                {/* 5. Báo cáo & Dự báo */}
-                <Route
-                  path="reports/revenue"
-                  element={
-                    <RoleRouteGuard featureKey="reports-revenue" allowedRoles={['Admin', 'Pharmacist']}>
-                      <RevenueProfitReportPage />
-                    </RoleRouteGuard>
-                  }
-                />
+                {/* 5. Báo cáo thống kê (BC01–BC05) */}
                 <Route
                   path="reports/inventory"
                   element={
-                    <RoleRouteGuard featureKey="reports-inventory" allowedRoles={['Admin', 'WarehouseManager']}>
-                      <InventoryReportsPage initialTab="bc01" />
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <StockExpiryReportPage />
                     </RoleRouteGuard>
                   }
                 />
                 <Route
                   path="reports/procurement"
                   element={
-                    <RoleRouteGuard featureKey="reports-procurement" allowedRoles={['Admin', 'WarehouseManager']}>
-                      <InventoryReportsPage initialTab="bc02" />
+                    <RoleRouteGuard allowedRoles={['Admin', 'WarehouseManager']}>
+                      <ProcurementDebtReportPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="reports/revenue"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <RevenueReportPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="reports/customers"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin', 'Pharmacist']}>
+                      <CustomerReportPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="reports/profit"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin']}>
+                      <ProfitSummaryReportPage />
+                    </RoleRouteGuard>
+                  }
+                />
+                <Route
+                  path="reports/excel-template"
+                  element={
+                    <RoleRouteGuard allowedRoles={['Admin']}>
+                      <ExcelReportTemplatePage />
                     </RoleRouteGuard>
                   }
                 />

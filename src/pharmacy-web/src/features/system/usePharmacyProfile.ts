@@ -1,6 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import { apiGet } from '../../lib/apiClient';
-
 export interface PharmacyProfileDto {
   pharmacyName: string;
   pharmacyAddress: string;
@@ -26,15 +23,8 @@ export const DEFAULT_PHARMACY_PROFILE: PharmacyProfileDto = {
 };
 
 export function usePharmacyProfile() {
-  const query = useQuery({
-    queryKey: ['pharmacy-profile'],
-    queryFn: () => apiGet<PharmacyProfileDto>('/api/system-settings/pharmacy-profile'),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
-
   return {
-    ...query,
-    profile: query.data ?? DEFAULT_PHARMACY_PROFILE,
+    profile: DEFAULT_PHARMACY_PROFILE,
+    isLoading: false,
   };
 }

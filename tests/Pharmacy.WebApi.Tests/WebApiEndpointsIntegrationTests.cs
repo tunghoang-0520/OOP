@@ -203,12 +203,24 @@ public sealed class WebApiEndpointsIntegrationTests : IClassFixture<PharmacyWebA
         HttpResponseMessage auditRes = await khoClient.GetAsync("/api/reports/audit-documents");
         Assert.Equal(HttpStatusCode.Forbidden, auditRes.StatusCode);
 
+        HttpResponseMessage khoBc04Res = await khoClient.GetAsync("/api/reports/bc04");
+        Assert.Equal(HttpStatusCode.Forbidden, khoBc04Res.StatusCode);
+
+        HttpResponseMessage khoBc05Res = await khoClient.GetAsync("/api/reports/bc05");
+        Assert.Equal(HttpStatusCode.Forbidden, khoBc05Res.StatusCode);
+
         using var salesClient = CreateCookieClient();
         HttpResponseMessage salesLogin = await LoginAsync(salesClient, "banhang01", "BanHang@123");
         Assert.Equal(HttpStatusCode.OK, salesLogin.StatusCode);
 
         HttpResponseMessage bc01Res = await salesClient.GetAsync("/api/reports/bc01");
         Assert.Equal(HttpStatusCode.Forbidden, bc01Res.StatusCode);
+
+        HttpResponseMessage salesBc04Res = await salesClient.GetAsync("/api/reports/bc04");
+        Assert.Equal(HttpStatusCode.OK, salesBc04Res.StatusCode);
+
+        HttpResponseMessage salesBc05Res = await salesClient.GetAsync("/api/reports/bc05");
+        Assert.Equal(HttpStatusCode.Forbidden, salesBc05Res.StatusCode);
     }
 
     [Fact]

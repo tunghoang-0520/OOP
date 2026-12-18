@@ -67,7 +67,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
                 </button>
               )}
               {isAdmin && (
-                <button type="button" onClick={() => navigate('/system-settings?category=VIETQR')} className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant hover:text-primary cursor-pointer">
+                <button type="button" onClick={() => navigate('/vietqr-settings')} className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant hover:text-primary cursor-pointer">
                   <Settings className="w-3 h-3" /> Cài đặt TK
                 </button>
               )}
@@ -90,7 +90,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-error text-[11px] space-y-1.5">
               <div>{inlineQrError instanceof ApiError || inlineQrError instanceof Error ? inlineQrError.message : 'Không thể tạo mã VietQR.'}</div>
               {isAdmin && (
-                <button type="button" onClick={() => navigate('/system-settings?category=VIETQR')} className="inline-flex items-center gap-1 font-semibold underline cursor-pointer">
+                <button type="button" onClick={() => navigate('/vietqr-settings')} className="inline-flex items-center gap-1 font-semibold underline cursor-pointer">
                   <Settings className="w-3 h-3" /> Thiết lập tài khoản ngân hàng ngay
                 </button>
               )}

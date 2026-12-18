@@ -3,7 +3,6 @@ using Pharmacy.Infrastructure.Data;
 using Pharmacy.Infrastructure.Exporters;
 using Pharmacy.Infrastructure.Repositories.Inventory;
 using Pharmacy.Infrastructure.Repositories.Sales;
-using Pharmacy.Infrastructure.Repositories.System;
 using Pharmacy.Infrastructure.Security;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
@@ -35,22 +34,8 @@ public static class PharmacyComposition
 
         services.AddSingleton(config);
         services.AddSingleton<SqlConnectionFactory>();
-        services.AddSingleton<ISystemSettingRepository, SqlSystemSettingRepository>();
-        services.AddSingleton<ISystemConfigProvider>(sp =>
-        {
-            ISystemSettingRepository repo = sp.GetRequiredService<ISystemSettingRepository>();
-            IReadOnlyList<SystemSettingRecord> dbSettings = repo.GetAll();
-            SystemBusinessConfig initial = SystemConfigProvider.BuildInitialConfig(config, dbSettings);
-            return new SystemConfigProvider(initial);
-        });
-        services.AddSingleton<IRbacMatrixRepository, SqlRbacMatrixRepository>();
-        services.AddSingleton<IRbacMatrixProvider>(sp =>
-        {
-            IRbacMatrixRepository repo = sp.GetRequiredService<IRbacMatrixRepository>();
-            IReadOnlyList<RbacMatrixEntry> dbEntries = repo.GetAll(out DateTime? lastUpdatedAt, out string? lastUpdatedByName);
-            IReadOnlyList<RbacMatrixEntry> initial = RbacMatrixProvider.BuildInitialEntries(RbacMatrixService.DefaultEntries, dbEntries);
-            return new RbacMatrixProvider(initial, lastUpdatedAt, lastUpdatedByName);
-        });
+        services.AddSingleton<ISystemConfigProvider>(_ =>
+            new SystemConfigProvider(SystemConfigProvider.FromAppConfig(config)));
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IPharmacyEventBus, PharmacyEventBus>();
         services.AddSingleton<DocumentAuditEngine>();
@@ -134,14 +119,6 @@ public static class PharmacyComposition
         services.AddScoped<PharmacyCheckoutFacade>();
 
         // Services TV2 (Sales & Consolidated Reports)
-        services.AddSingleton<IPasswordResetOtpStore, InMemoryPasswordResetOtpStore>();
-        services.AddSingleton<IOtpSender>(sp =>
-        {
-            IConfiguration? cfg = sp.GetService<IConfiguration>();
-            var otpSettings = new OtpSettings();
-            cfg?.GetSection("OtpSettings").Bind(otpSettings);
-            return new SmtpAndDemoOtpSender(otpSettings, sp.GetRequiredService<ISystemConfigProvider>());
-        });
         services.AddScoped<AuthUserService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();
@@ -152,11 +129,6 @@ public static class PharmacyComposition
         services.AddScoped<ConsolidatedReportService>();
         services.AddScoped<ClinicalSafetyAdvisor>();
         services.AddScoped<VietQrService>();
-        services.AddSingleton<AuthSecurityTracker>();
-        services.AddSingleton<AuditLogService>();
-        services.AddSingleton<IAuditLogService>(sp => sp.GetRequiredService<AuditLogService>());
-        services.AddScoped<SystemSettingService>();
-        services.AddScoped<RbacMatrixService>();
         services.AddScoped<PriceBookService>();
         services.AddHostedService<GppAutoEnrichmentHostedService>();
 

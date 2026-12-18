@@ -1,6 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import { apiGet } from '../../lib/apiClient';
-
 export interface PrintPeripheralsConfigDto {
   receiptPaperSize: 'K80' | 'K58' | 'A5' | string;
   receiptGreetingMessage: string;
@@ -34,15 +31,8 @@ export const DEFAULT_PRINT_PERIPHERALS: PrintPeripheralsConfigDto = {
 };
 
 export function usePrintSettings() {
-  const query = useQuery({
-    queryKey: ['print-peripherals'],
-    queryFn: () => apiGet<PrintPeripheralsConfigDto>('/api/system-settings/print-peripherals'),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
-
   return {
-    ...query,
-    settings: query.data ?? DEFAULT_PRINT_PERIPHERALS,
+    settings: DEFAULT_PRINT_PERIPHERALS,
+    isLoading: false,
   };
 }

@@ -14,19 +14,14 @@ namespace Pharmacy.WebApi.Controllers;
 [Route("api/auth")]
 public sealed class AuthController : ControllerBase
 {
-    public sealed record LoginRequest(string Username, string Password, string? OtpCode = null);
+    public sealed record LoginRequest(string Username, string Password);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public sealed record UpdateProfileRequest(string FullName, string? PhoneNumber, string? Email, string? Address);
-    public sealed record RequestPasswordResetOtpRequest(string Username, OtpChannel Channel);
-    public sealed record ResetPasswordWithOtpRequest(string Username, string OtpCode, string NewPassword);
     public sealed record UserSessionDto(
         int UserId,
         string Username,
         string FullName,
-        UserRole Role,
-        bool PasswordExpired = false,
-        bool RequiresTwoFactor = false,
-        OtpRequestResult? TwoFactorChallenge = null);
+        UserRole Role);
     public sealed record UserProfileDto(
         int UserId,
         string UserCode,
@@ -51,35 +46,13 @@ public sealed class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<ActionResult<UserSessionDto>> Login([FromBody] LoginRequest request)
     {
-        string? clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
-        string? deviceId = Request.Headers["X-Device-Id"].FirstOrDefault();
-
-        LoginSecurityResult result = _authUserService.LoginWithSecurity(
-            request.Username,
-            request.Password,
-            clientIp: clientIp,
-            deviceId: deviceId,
-            otpCode: request.OtpCode);
-
-        if (result.RequiresTwoFactor || result.User is null)
-        {
-            return Ok(new UserSessionDto(
-                UserId: 0,
-                Username: request.Username.Trim(),
-                FullName: string.Empty,
-                Role: UserRole.Admin,
-                PasswordExpired: false,
-                RequiresTwoFactor: true,
-                TwoFactorChallenge: result.TwoFactorChallenge));
-        }
-
-        await SignInCookieAsync(result.User);
+        User user = _authUserService.Login(request.Username, request.Password);
+        await SignInCookieAsync(user);
         return Ok(new UserSessionDto(
-            result.User.Id,
-            result.User.Username,
-            result.User.FullName,
-            result.User.Role,
-            PasswordExpired: result.PasswordExpired));
+            user.Id,
+            user.Username,
+            user.FullName,
+            user.Role));
     }
 
     [Authorize]
@@ -138,24 +111,6 @@ public sealed class AuthController : ControllerBase
     {
         _authUserService.ChangeOwnPassword(request.CurrentPassword, request.NewPassword);
         return Ok(new { message = "Đổi mật khẩu cá nhân thành công." });
-    }
-
-    [AllowAnonymous]
-    [EnableRateLimiting("auth-login")]
-    [HttpPost("forgot-password/request-otp")]
-    public ActionResult<OtpRequestResult> RequestPasswordResetOtp([FromBody] RequestPasswordResetOtpRequest request)
-    {
-        OtpRequestResult result = _authUserService.RequestPasswordResetOtp(request.Username, request.Channel);
-        return Ok(result);
-    }
-
-    [AllowAnonymous]
-    [EnableRateLimiting("auth-login")]
-    [HttpPost("forgot-password/reset")]
-    public IActionResult ResetPasswordWithOtp([FromBody] ResetPasswordWithOtpRequest request)
-    {
-        _authUserService.ResetPasswordWithOtp(request.Username, request.OtpCode, request.NewPassword);
-        return Ok(new { message = "Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại." });
     }
 
     private async Task SignInCookieAsync(User user)

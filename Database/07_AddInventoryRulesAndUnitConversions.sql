@@ -35,19 +35,3 @@ BEGIN
     CREATE INDEX IX_DrugUnitConversion_Barcode ON dbo.DrugUnitConversion(Barcode) WHERE Barcode IS NOT NULL;
 END
 GO
-
-MERGE dbo.SystemSetting AS target
-USING (VALUES
-    ('NearExpiryLockDays',              N'0',                                  N'Số ngày trước khi hết hạn sẽ báo đỏ và khóa xuất bán tại quầy POS (0 = chỉ khóa khi đã hết hạn)'),
-    ('AllowAdminOverrideNearExpiryLock',N'true',                               N'Cho phép Admin mở khóa xuất bán đối với lô đang bị khóa cận date'),
-    ('DefaultMinStockThreshold',        N'20',                                 N'Ngưỡng tồn kho tối thiểu mặc định toàn hệ thống để gợi ý nhập hàng'),
-    ('DefaultMaxStockThreshold',        N'500',                                N'Ngưỡng tồn kho tối đa mặc định toàn hệ thống để cảnh báo đọng vốn'),
-    ('DefaultStockOutStrategy',         N'FEFO',                               N'Nguyên tắc ưu tiên xuất kho mặc định: FEFO (Hết hạn trước xuất trước) hoặc FIFO (Nhập trước xuất trước)'),
-    ('StandardUnits',                   N'Hộp,Vỉ,Viên,Chai,Tuýp,Gói,Ống,Lọ',  N'Danh mục đơn vị tính chuẩn dùng khi khai báo thuốc và quy đổi'),
-    ('DoseRoundingMode',                N'ROUND_UP',                           N'Quy tắc làm tròn số lẻ khi bán lẻ theo liều: ROUND_UP, ROUND_NEAREST hoặc NONE')
-) AS source (SettingKey, SettingValue, Description)
-ON target.SettingKey = source.SettingKey
-WHEN NOT MATCHED THEN
-    INSERT (SettingKey, SettingValue, Description, UpdatedAt)
-    VALUES (source.SettingKey, source.SettingValue, source.Description, SYSDATETIME());
-GO

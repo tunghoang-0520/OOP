@@ -66,14 +66,12 @@ public sealed class WorkShiftService
     private readonly IUserRepository _userRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
-    private readonly IAuditLogService? _auditLogService;
 
     public WorkShiftService(
         IWorkShiftRepository shiftRepo,
         IUserRepository userRepo,
         IUnitOfWork uow,
-        ICurrentUserContext userContext,
-        IAuditLogService? auditLogService = null)
+        ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(shiftRepo);
         ArgumentNullException.ThrowIfNull(userRepo);
@@ -84,7 +82,6 @@ public sealed class WorkShiftService
         _userRepo = userRepo;
         _uow = uow;
         _userContext = userContext;
-        _auditLogService = auditLogService;
     }
 
     public WorkShiftDetailDto? GetCurrentOpenShift()
@@ -177,14 +174,6 @@ public sealed class WorkShiftService
             throw;
         }
 
-        _auditLogService?.Record(
-            eventType: "SHIFT_OPEN",
-            severity: "Info",
-            actionSummary: $"Mở ca làm việc {createdShift.ShiftCode} với tiền đầu ca {createdShift.OpeningCash:#,##0} VNĐ",
-            actorUserId: actorUserId,
-            actorUsername: _userContext.Username,
-            details: createdShift.OpenNotes);
-
         return BuildDetailDto(createdShift);
     }
 
@@ -243,14 +232,6 @@ public sealed class WorkShiftService
             throw;
         }
 
-        _auditLogService?.Record(
-            eventType: "SHIFT_CLOSE",
-            severity: shift.CashVariance is not null && shift.CashVariance != 0m ? "Warning" : "Info",
-            actionSummary: $"Đóng ca {shift.ShiftCode}: Lý thuyết {shift.ExpectedCash:#,##0} đ, Thực kiểm {shift.ActualClosingCash:#,##0} đ, Chênh lệch {shift.CashVariance:#,##0} đ",
-            actorUserId: actorUserId,
-            actorUsername: _userContext.Username,
-            details: shift.CloseNotes);
-
         return BuildDetailDto(shift, metrics);
     }
 
@@ -295,15 +276,6 @@ public sealed class WorkShiftService
             _uow.Rollback();
             throw;
         }
-
-        string flowLabel = createdFlow.FlowType == CashFlowType.CashIn ? "Thu nội bộ (nộp tiền lẻ)" : "Chi nội bộ";
-        _auditLogService?.Record(
-            eventType: "SHIFT_CASH_FLOW",
-            severity: "Info",
-            actionSummary: $"{flowLabel} ca {shiftId}: {createdFlow.Amount:#,##0} VNĐ",
-            actorUserId: actorUserId,
-            actorUsername: _userContext.Username,
-            details: createdFlow.Reason);
 
         return new WorkShiftCashFlowDto(
             Id: createdFlow.Id,

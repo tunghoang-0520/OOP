@@ -52,11 +52,6 @@ public sealed partial class AuthUserService
             throw new BusinessRuleException($"Tên đăng nhập '{username.Trim()}' đã tồn tại.");
         }
 
-        if (_configProvider is not null)
-        {
-            AuthSecurityTracker.ValidatePasswordComplexity(plainPassword, _configProvider.Current);
-        }
-
         User user = User.CreateWithPlainPassword(
             effectiveUserCode, username, plainPassword, fullName, role, _passwordHasher,
             phoneNumber, email, address, DateTime.Now, degree, degreeNumber, degreeIssuedBy, degreeIssuedDate, degreeImageUrl);
@@ -103,15 +98,8 @@ public sealed partial class AuthUserService
         }
 
         User user = LoadNonAdminUser(userId, "Không thể thay đổi vai trò của tài khoản Quản trị viên (Admin).");
-        UserRole oldRole = user.Role;
         user.ChangeRole(newRole, DateTime.Now);
         _userRepo.Update(user);
-
-        if (oldRole != newRole)
-        {
-            _auditLogService?.Record("ROLE_CHANGED", "INFO", $"Admin đổi vai trò tài khoản '{user.Username}' từ {oldRole} sang {newRole}.", _userContext.UserId, _userContext.Username);
-        }
-
         return user;
     }
 
@@ -120,10 +108,8 @@ public sealed partial class AuthUserService
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
         User user = LoadNonAdminUser(userId, "Không thể đặt lại mật khẩu tài khoản Quản trị viên (Admin) tại màn hình quản lý nhân viên.");
 
-        ValidatePasswordPolicyAndHistory(user, newPlainPassword);
         user.ResetPassword(newPlainPassword, _passwordHasher, DateTime.Now);
         _userRepo.Update(user);
-        _securityTracker.RecordPasswordHash(user.Id, user.PasswordHash);
     }
 
     public User LockUser(int userId)
@@ -144,8 +130,6 @@ public sealed partial class AuthUserService
 
         user.UnlockAccount(DateTime.Now);
         _userRepo.Update(user);
-        _securityTracker.ResetFailedAttempts(user.Username);
-        _auditLogService?.Record("ACCOUNT_UNLOCKED", "INFO", $"Admin mở khóa tài khoản '{user.Username}'.", _userContext.UserId, _userContext.Username);
         return user;
     }
 
@@ -156,8 +140,6 @@ public sealed partial class AuthUserService
 
         User user = LoadNonAdminUser(userId, "Không thể xóa tài khoản Quản trị viên (Admin) tại màn hình quản lý nhân viên.");
         _userRepo.Delete(userId);
-        _securityTracker.ResetFailedAttempts(user.Username);
-        _auditLogService?.Record("ACCOUNT_DELETED", "WARNING", $"Admin xóa tài khoản '{user.Username}'.", _userContext.UserId, _userContext.Username);
     }
 
     private User LoadNonAdminUser(int userId, string adminErrorMessage)

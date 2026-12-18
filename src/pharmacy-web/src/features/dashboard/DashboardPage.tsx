@@ -14,7 +14,6 @@ import {
   MapPin,
   Phone,
   Pill,
-  Settings,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -71,10 +70,10 @@ const QUICK_LINKS: QuickLinkItem[] = [
     roles: ['Admin', 'WarehouseManager'],
   },
   {
-    title: 'Cấu hình Thông tin Nhà thuốc',
-    description: 'Cập nhật tên, địa chỉ, hotline, giấy phép GPP & dược sĩ phụ trách',
-    to: '/system-settings',
-    icon: <Settings className="w-6 h-6" />,
+    title: 'Quản lý Tài khoản & Phân quyền',
+    description: 'Quản lý nhân sự và phân quyền 3 vai trò Admin, Thủ kho, Dược sĩ',
+    to: '/users',
+    icon: <ShieldCheck className="w-6 h-6" />,
     roles: ['Admin'],
   },
 ];
@@ -111,7 +110,6 @@ export function DashboardPage() {
   const { user } = useAuth();
   const { profile, isLoading } = usePharmacyProfile();
 
-  const isAdmin = user?.role === 'Admin';
   const visibleQuickLinks = QUICK_LINKS.filter(
     (item) => !user?.role || item.roles.includes(user.role)
   ).slice(0, 5);
@@ -204,16 +202,6 @@ export function DashboardPage() {
                 <span>{primaryAction.label}</span>
                 <ArrowRight className="w-6 h-6 transition-transform duration-300 ease-out group-hover/btn:translate-x-1.5" />
               </button>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/system-settings')}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-surface-lowest/95 backdrop-blur-md text-on-surface border border-border-hairline text-lg sm:text-xl font-bold hover:bg-white hover:border-primary/35 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer shadow-xs active:scale-[0.98]"
-                >
-                  <Settings className="w-5 h-5 text-primary" />
-                  <span>Cập nhật thông tin</span>
-                </button>
-              )}
             </div>
           </div>
         </div>

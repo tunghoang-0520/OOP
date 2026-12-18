@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-import { KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock } from 'lucide-react';
+import { KeyRound, Lock, Plus, Search, Trash2, Unlock } from 'lucide-react';
 import { translateRole } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -157,13 +156,6 @@ export function UserManagementPage() {
             <Plus className="w-4 h-4" />
             <span>Thêm mới</span>
           </button>
-          <Link
-            to="/permissions"
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary text-xs font-semibold text-primary transition-colors"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>Đi tới Phân quyền</span>
-          </Link>
         </div>
       </div>
 

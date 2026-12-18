@@ -1,13 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Archive,
   BarChart3,
   Bell,
   Boxes,
-  Camera,
   ChevronDown,
   CreditCard,
   FileText,
@@ -15,25 +13,21 @@ import {
   Pill,
   RotateCcw,
   Settings,
-  ShieldCheck,
   ShoppingCart,
-  SlidersHorizontal,
   Tag,
   Trash2,
+  TrendingUp,
   Truck,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { useAlertStream } from '../../context/AlertStreamContext';
-import { apiPostForm, ApiError } from '../../lib/apiClient';
 import { translateRole, type UserRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { AccountSettingsModal, type AccountSettingsTab } from '../auth/AccountSettingsModal';
-import { usePharmacyProfile, type PharmacyProfileDto } from '../system/usePharmacyProfile';
-import { getAllowedRolesFromMatrix, useRbacMatrix } from '../system/useRbacMatrix';
+import { usePharmacyProfile } from '../system/usePharmacyProfile';
 
 type GroupCode = 'SAL' | 'INV' | 'CAT' | 'RPT' | 'SYS';
 
@@ -73,30 +67,29 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'customers', to: '/customers', label: 'Quản lý Khách hàng', group: 'CAT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
   { featureKey: 'promotions', to: '/promotions', label: 'Quản lý Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
-  // 5. Báo cáo thống kê (BFD)
+  // 5. Báo cáo thống kê (BC01–BC05)
+  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho & Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Nhập hàng & Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-customers', to: '/reports/customers', label: 'Báo cáo Khách hàng', group: 'RPT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-profit', to: '/reports/profit', label: 'Báo cáo Lợi nhuận', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin'] },
 
   // 1. Quản trị hệ thống (BFD)
   { featureKey: 'users', to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
-  { featureKey: 'permissions', to: '/permissions', label: 'Phân quyền', group: 'SYS', icon: <ShieldCheck className="w-4 h-4" />, roles: ['Admin'] },
-  { featureKey: 'system-settings', to: '/system-settings', label: 'Quản lý Cấu hình', group: 'SYS', icon: <SlidersHorizontal className="w-4 h-4" />, roles: ['Admin'] },
 ];
 
 const SECTIONS: SectionSpec[] = [
   { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
-  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo', subtitle: 'Doanh thu, tồn kho, công nợ', icon: <BarChart3 className="w-4 h-4" /> },
-  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, phân quyền, cấu hình & VietQR', icon: <Settings className="w-4 h-4" /> },
+  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo', subtitle: 'Tồn kho, công nợ, doanh thu, khách hàng, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
+  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, vai trò & phân quyền RBAC', icon: <Settings className="w-4 h-4" /> },
 ];
 
 export function MainShellLayout() {
   const { user, avatarUrl, logout } = useAuth();
   const { alerts } = useAlertStream();
   const { profile: pharmacyProfile } = usePharmacyProfile();
-  const { data: rbacMatrix } = useRbacMatrix();
   const navigate = useNavigate();
   const location = useLocation();
   const navRef = useRef<HTMLDivElement>(null);
@@ -104,25 +97,6 @@ export function MainShellLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [accountModalTab, setAccountModalTab] = useState<AccountSettingsTab | null>(null);
   const [openGroup, setOpenGroup] = useState<GroupCode | null>(null);
-
-  const qc = useQueryClient();
-  const isAdmin = user?.role === 'Admin';
-
-  const logoUploadMutation = useMutation({
-    mutationFn: (file: File) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      return apiPostForm<PharmacyProfileDto>('/api/system-settings/pharmacy-logo', formData);
-    },
-    onSuccess: () => {
-      toast.success('Đã cập nhật logo nhà thuốc.');
-      qc.invalidateQueries({ queryKey: ['pharmacy-profile'] });
-      qc.invalidateQueries({ queryKey: ['system-settings'] });
-    },
-    onError: (e) => {
-      toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể tải lên logo nhà thuốc.');
-    },
-  });
 
   useEffect(() => {
     setOpenGroup(null);
@@ -173,11 +147,7 @@ export function MainShellLayout() {
   };
 
   const renderTopSection = (sec: SectionSpec) => {
-    const items = NAV_ITEMS.filter((i) => {
-      if (i.group !== sec.code || !user) return false;
-      const allowedRoles = getAllowedRolesFromMatrix(rbacMatrix?.entries, i.featureKey, i.roles) ?? i.roles;
-      return allowedRoles.includes(user.role);
-    });
+    const items = NAV_ITEMS.filter((i) => i.group === sec.code && !!user && i.roles.includes(user.role));
     if (items.length === 0) return null;
 
     const hasActiveChild = items.some((i) => location.pathname.startsWith(i.to));
@@ -248,67 +218,26 @@ export function MainShellLayout() {
         {/* Brand + Horizontal Function Tabs */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="flex items-center gap-2.5 shrink-0">
-            {isAdmin ? (
-              <label
-                title="Bấm vào logo để đổi ảnh nhà thuốc (PNG/JPG/WEBP ≤ 2MB)"
-                className="relative group/logo cursor-pointer shrink-0"
-              >
-                {pharmacyProfile.pharmacyLogoUrl ? (
-                  <img
-                    src={pharmacyProfile.pharmacyLogoUrl}
-                    alt={pharmacyProfile.pharmacyName}
-                    className="w-9 h-9 rounded-xl object-contain bg-white border border-border-hairline p-0.5 shadow-sm"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm">
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                      <path d="M12 4v16M4 12h16" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                )}
-                <span className="absolute inset-0 rounded-xl bg-black/45 text-white flex items-center justify-center opacity-0 group-hover/logo:opacity-100 transition-opacity">
-                  <Camera className="w-4 h-4" />
-                </span>
-                <input
-                  type="file"
-                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  disabled={logoUploadMutation.isPending}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      if (file.size > 2 * 1024 * 1024) {
-                        toast.error('Kích thước logo không được vượt quá 2 MB.');
-                      } else {
-                        logoUploadMutation.mutate(file);
-                      }
-                    }
-                    e.target.value = '';
-                  }}
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              title={`${pharmacyProfile.pharmacyName} — Tổng quan`}
+              className="cursor-pointer shrink-0"
+            >
+              {pharmacyProfile.pharmacyLogoUrl ? (
+                <img
+                  src={pharmacyProfile.pharmacyLogoUrl}
+                  alt={pharmacyProfile.pharmacyName}
+                  className="w-9 h-9 rounded-xl object-contain bg-white border border-border-hairline p-0.5 shadow-sm"
                 />
-              </label>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate('/')}
-                title={`${pharmacyProfile.pharmacyName} — Tổng quan`}
-                className="cursor-pointer shrink-0"
-              >
-                {pharmacyProfile.pharmacyLogoUrl ? (
-                  <img
-                    src={pharmacyProfile.pharmacyLogoUrl}
-                    alt={pharmacyProfile.pharmacyName}
-                    className="w-9 h-9 rounded-xl object-contain bg-white border border-border-hairline p-0.5 shadow-sm"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm">
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                      <path d="M12 4v16M4 12h16" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                )}
-              </button>
-            )}
+              ) : (
+                <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                    <path d="M12 4v16M4 12h16" strokeLinecap="round" />
+                  </svg>
+                </div>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => navigate('/')}

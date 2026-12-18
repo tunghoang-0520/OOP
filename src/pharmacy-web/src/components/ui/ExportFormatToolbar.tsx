@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '../../context/AuthContext';
 import { apiDownload, apiGet, ApiError } from '../../lib/apiClient';
 
 export interface ReportFormatOption {
@@ -21,6 +23,7 @@ export function ExportFormatToolbar({
   queryParams = {},
   label = 'Xuất báo cáo',
 }: ExportFormatToolbarProps) {
+  const { user } = useAuth();
   const { data: formats = [] } = useQuery({
     queryKey: ['report-export-formats'],
     queryFn: () => apiGet<ReportFormatOption[]>('/api/reports/export-formats'),
@@ -76,6 +79,16 @@ export function ExportFormatToolbar({
         <Download className="w-3.5 h-3.5 text-primary" />
         <span>{exporting ? 'Đang xuất...' : label}</span>
       </button>
+      {user?.role === 'Admin' && (
+        <Link
+          to="/reports/excel-template"
+          title="Chỉnh sửa khung mẫu Excel cho 5 báo cáo"
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-surface-lowest border border-border-hairline text-xs font-semibold text-on-surface-variant hover:border-primary hover:text-primary transition-colors"
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5" />
+          <span>Khung mẫu</span>
+        </Link>
+      )}
     </div>
   );
 }

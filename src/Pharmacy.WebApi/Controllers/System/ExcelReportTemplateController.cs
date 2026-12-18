@@ -6,7 +6,6 @@ using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
-using Pharmacy.WebApi.Middleware;
 using Pharmacy.WebApi.Services;
 
 namespace Pharmacy.WebApi.Controllers;
@@ -14,7 +13,6 @@ namespace Pharmacy.WebApi.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/reports/excel-template")]
-[RbacFeature("system-settings")]
 public sealed class ExcelReportTemplateController : ControllerBase
 {
     private const long MaxUploadBytes = 5 * 1024 * 1024;
@@ -23,18 +21,15 @@ public sealed class ExcelReportTemplateController : ControllerBase
     private readonly IExcelReportTemplateProvider _templateProvider;
     private readonly ReportExporterFactory _exporterFactory;
     private readonly ICurrentUserContext _userContext;
-    private readonly IAuditLogService _auditLogService;
 
     public ExcelReportTemplateController(
         IExcelReportTemplateProvider templateProvider,
         ReportExporterFactory exporterFactory,
-        ICurrentUserContext userContext,
-        IAuditLogService auditLogService)
+        ICurrentUserContext userContext)
     {
         _templateProvider = templateProvider;
         _exporterFactory = exporterFactory;
         _userContext = userContext;
-        _auditLogService = auditLogService;
     }
 
     [HttpGet]
@@ -59,7 +54,6 @@ public sealed class ExcelReportTemplateController : ControllerBase
         CancellationToken cancellationToken)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-        int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
 
         if (file is null || file.Length == 0)
         {
@@ -76,13 +70,6 @@ public sealed class ExcelReportTemplateController : ControllerBase
         string actorName = _userContext.FullName ?? _userContext.Username ?? "Admin";
 
         ExcelTemplateInfoDto info = _templateProvider.SaveUploadedTemplate(ms.ToArray(), file.FileName, actorName);
-        _auditLogService.Record(
-            "EXCEL_TEMPLATE_UPLOADED",
-            "INFO",
-            $"Admin tải lên khung mẫu báo cáo Excel mới: {info.FileName} ({info.FileSizeBytes} bytes).",
-            actorUserId: actorUserId,
-            actorUsername: _userContext.Username);
-
         return Ok(info);
     }
 
@@ -90,19 +77,10 @@ public sealed class ExcelReportTemplateController : ControllerBase
     public ActionResult<ExcelTemplateInfoDto> SaveBuilderConfig([FromBody] ExcelTemplateBuilderConfigDto config)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-        int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
         ArgumentNullException.ThrowIfNull(config);
 
         string actorName = _userContext.FullName ?? _userContext.Username ?? "Admin";
         ExcelTemplateInfoDto info = _templateProvider.SaveBuilderConfig(config, actorName);
-
-        _auditLogService.Record(
-            "EXCEL_TEMPLATE_CONFIG_UPDATED",
-            "INFO",
-            $"Admin cập nhật cấu hình khung mẫu báo cáo Excel (Sheet: {info.BuilderConfig.SheetName}, Màu: {info.BuilderConfig.PrimaryColorHex}).",
-            actorUserId: actorUserId,
-            actorUsername: _userContext.Username);
-
         return Ok(info);
     }
 
@@ -110,17 +88,9 @@ public sealed class ExcelReportTemplateController : ControllerBase
     public ActionResult<ExcelTemplateInfoDto> ResetToDefault()
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-        int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
         string actorName = _userContext.FullName ?? _userContext.Username ?? "Admin";
 
         ExcelTemplateInfoDto info = _templateProvider.ResetToDefault(actorName);
-        _auditLogService.Record(
-            "EXCEL_TEMPLATE_RESET",
-            "INFO",
-            "Admin khôi phục khung mẫu báo cáo Excel về mặc định.",
-            actorUserId: actorUserId,
-            actorUsername: _userContext.Username);
-
         return Ok(info);
     }
 

@@ -7,7 +7,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
-import { formatDateTimeVi } from './settingsMetadata';
+import { formatDateTime } from '../../../lib/formatters';
 import { ExcelTemplateBuilderForm } from './excelTemplate/ExcelTemplateBuilderForm';
 import { ExcelTemplatePreviewCard } from './excelTemplate/ExcelTemplatePreviewCard';
 import { useExcelReportTemplate } from './excelTemplate/useExcelReportTemplate';
@@ -67,7 +67,7 @@ export function ExcelReportTemplatePanel() {
                     <>
                       {' '}
                       • Cập nhật: <strong className="text-on-surface">{info.updatedByName || 'Admin'}</strong> (
-                      {formatDateTimeVi(info.updatedAt)})
+                      {formatDateTime(info.updatedAt)})
                     </>
                   )}
                 </p>

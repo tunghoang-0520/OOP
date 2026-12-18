@@ -29,8 +29,8 @@
 | **Kiến trúc & Mẫu thiết kế** | **3-Layer + Modular Monolith**, **4 GoF Design Patterns** (*Factory Method*, *Facade*, *Strategy*, *Observer*) + *Repository & Unit of Work* + *Cross-Module LSP* (`DocumentAuditEngine`) + *ISP* (`IInventoryQueryService`, `IPostCommitHookRegistrar`) |
 | **Backend & Web API** | **.NET 8 ASP.NET Core**, **22 Controllers** chia theo 3 nhóm (`Inventory/`, `Sales/`, `System/`), **21 SQL Repositories** (ADO.NET thuần), **33 lớp Domain** (`0 public set`), Cookie Auth PBKDF2-SHA256, RBAC 3 vai trò động chống leo quyền Admin-only, SSE Realtime, VietQR, Khung mẫu Báo cáo Excel tùy biến, Cấu hình hệ thống & Audit Log |
 | **Frontend SPA** | **React 19 + TypeScript + Tailwind CSS v4 + Vite 6**, **21 màn hình** `*Page.tsx` (tổ chức theo feature module `types` + custom hook `use*` + sub-components, **0 tệp > 500 dòng** trên toàn bộ C# & TS/TSX), 100% Offline `@fontsource` + `lucide-react`, Recharts, `pdfjs-dist`, `@zxing`/`jsqr`, chuẩn ngày `dd/MM/yyyy` |
-| **Cơ sở dữ liệu** | **SQL Server 3NF**: **31 bảng nền tảng** trong [`01_CreateSchema_3NF.sql`](Database/01_CreateSchema_3NF.sql) + **4 bảng mở rộng** qua migration (`SystemSetting`, `DrugUnitConversion`, `SystemAuditLog`, `WorkShiftCashFlow` — tổng **35 bảng DDL**, gồm `32` bảng đang vận hành), seed đa kỳ **425 bản ghi / 26 bảng** qua [`02_SeedData_120Plus.sql`](Database/02_SeedData_120Plus.sql) & migration `03–16` |
-| **Kiểm thử tự động** | **xUnit (207 test cases — 100% PASS)**: `174` Unit Tests ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) + `15` Integration Tests ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) + `18` WebApi Integration Tests ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) |
+| **Cơ sở dữ liệu** | **SQL Server 3NF**: **31 bảng nền tảng** trong [`01_CreateSchema_3NF.sql`](Database/01_CreateSchema_3NF.sql) + bảng mở rộng qua migration (`DrugUnitConversion`, `WorkShiftCashFlow` — tổng **33 bảng DDL**), seed đa kỳ **425 bản ghi / 26 bảng** qua [`02_SeedData_120Plus.sql`](Database/02_SeedData_120Plus.sql) & migration `03–16` |
+| **Kiểm thử tự động** | **xUnit (161 test cases — 100% PASS)**: `129` Unit Tests ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) + `15` Integration Tests ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) + `17` WebApi Integration Tests ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) |
 | **Tài liệu ôn tập, báo cáo & thiết kế** | [`Báo cáo đồ án (PDF)`](docs/baocao/main.pdf), [`DEFENSE_CHECKLIST_10_OF_10.md`](docs/DEFENSE_CHECKLIST_10_OF_10.md), [`OOP_STUDY_GUIDE.md`](docs/OOP_STUDY_GUIDE.md), [`REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md), [`docs/Diagrams/`](docs/Diagrams), [`docs/require/`](docs/require), [`docs/slide/main.pdf`](docs/slide/main.pdf) |
 
 Video Demo (3–5 phút): _(Đang cập nhật link sau khi quay)_
@@ -91,7 +91,7 @@ flowchart TB
 4. **Trừu tượng hóa (Abstraction)**: BLL chỉ làm việc qua `interface` trong `Pharmacy.Shared` (`IUnitOfWork`, `IInventoryService`, `IInvoiceRepository`, `ISystemConfigProvider`) mà không phụ thuộc chi tiết SQL Server hay thư viện xuất file.
 
 ### 4.2. Năm nguyên lý SOLID
-- **SRP (Single Responsibility)**: Controller chỉ nhận HTTP & kiểm tra quyền; nghiệp vụ tách xuống Service/Facade; `CatalogController` tách vòng lặp import sang `CatalogImportCoordinator.cs` và DTO sang `CatalogRequests.cs`; các service lớn (`SystemSettingService`, `BackupRestoreService`, `AuthUserService`, `StockDisposalService`) tách riêng DTO, Validator và Helper.
+- **SRP (Single Responsibility)**: Controller chỉ nhận HTTP & kiểm tra quyền; nghiệp vụ tách xuống Service/Facade; `CatalogController` tách vòng lặp import sang `CatalogImportCoordinator.cs` và DTO sang `CatalogRequests.cs`; các service lớn (`AuthUserService`, `StockDisposalService`) tách riêng phần User Management và Stock Count.
 - **OCP (Open/Closed)**: Thêm định dạng xuất báo cáo qua `IReportExporter` + `ReportExporterFactory`, hoặc thêm chiến lược chiết khấu qua `IDiscountStrategy` + `DiscountStrategyResolver` mà không sửa code gọi.
 - **LSP (Liskov Substitution)**: Các cài đặt `IDiscountStrategy`, `IReportExporter`, hay các chứng từ kế thừa `BaseDocument` (`DocumentAuditEngine`) thay thế cho nhau an toàn.
 - **ISP (Interface Segregation)**: Tách `IInventoryQueryService` (chỉ đọc) khỏi `IInventoryService` (cập nhật/trừ kho FEFO), đồng thời tách `IPostCommitHookRegistrar` khỏi `IUnitOfWork` để mỗi module/mock chỉ phụ thuộc đúng hợp đồng mình cần.
@@ -129,14 +129,14 @@ flowchart TB
 ### 6.1. Backend — 22 Web API Controllers (`src/Pharmacy.WebApi/Controllers/`)
 - **`Inventory/` (6)**: `BatchesController`, `CatalogController`, `DebtPaymentsController`, `DisposalsController`, `ImportsController`, `SupplierReturnsController` *(dùng chung `[RbacFeature("imports")]`)*
 - **`Sales/` (8)**: `CustomersController`, `PrescriptionTemplatesController`, `PriceBooksController`, `PromotionsController`, `ReturnsController`, `SalesController`, `ShiftsController`, `VietQrController`
-- **`System/` (8)**: `AuthController`, `DashboardController`, `EventsController` (SSE Realtime), `ExcelReportTemplateController`, `RbacMatrixController`, `ReportsController`, `SystemSettingsController`, `UsersController`
+- **`System/` (6)**: `AuthController`, `DashboardController`, `EventsController` (SSE Realtime), `ExcelReportTemplateController`, `ReportsController`, `UsersController`
 
-### 6.2. Frontend — 19 Màn hình React (`src/pharmacy-web/src/features/`)
+### 6.2. Frontend — 22 Màn hình React (`src/pharmacy-web/src/features/`)
 - **`auth/` (1)**: `LoginPage.tsx`
 - **`dashboard/` (1)**: `DashboardPage.tsx`
-- **`inventory/` (7)**: `DrugCatalogPage.tsx`, `SupplierCatalogPage.tsx`, `ImportReceiptPage.tsx` *(gồm 2 tab: Phiếu nhập kho & Trả hàng NCC)*, `DrugBatchManagementPage.tsx`, `StockDisposalPage.tsx`, `SupplierDebtPaymentPage.tsx`, `InventoryReportsPage.tsx`
-- **`sales/` (8)**: `PosCheckoutPage.tsx`, `InvoiceManagementPage.tsx`, `ReturnExchangePage.tsx`, `ShiftManagementPage.tsx`, `CustomerCatalogPage.tsx`, `PromotionCatalogPage.tsx`, `UserManagementPage.tsx`, `RevenueProfitReportPage.tsx`
-- **`system/` (2)**: `SystemSettingsPage.tsx` *(gồm VietQR & Khung mẫu Báo cáo Excel)*, `PermissionManagementPage.tsx`
+- **`inventory/` (8)**: `DrugCatalogPage.tsx`, `SupplierCatalogPage.tsx`, `ImportReceiptPage.tsx` *(gồm 2 tab: Phiếu nhập kho & Trả hàng NCC)*, `DrugBatchManagementPage.tsx`, `StockDisposalPage.tsx`, `SupplierDebtPaymentPage.tsx`, `StockExpiryReportPage.tsx` (`BC01`), `ProcurementDebtReportPage.tsx` (`BC02`)
+- **`sales/` (10)**: `PosCheckoutPage.tsx`, `InvoiceManagementPage.tsx`, `ReturnExchangePage.tsx`, `ShiftManagementPage.tsx`, `CustomerCatalogPage.tsx`, `PromotionCatalogPage.tsx`, `UserManagementPage.tsx`, `RevenueReportPage.tsx` (`BC03`), `CustomerReportPage.tsx` (`BC04`), `ProfitSummaryReportPage.tsx` (`BC05`)
+- **`system/` (1)**: `ExcelReportTemplatePage.tsx` *(cùng `VietQrSettingsPage.tsx` trong `sales/`)*
 
 ---
 
@@ -155,7 +155,7 @@ flowchart TB
    *(Mặc định kết nối `.\SQLEXPRESS`, DB `PharmacyManagementDB`, Windows Auth, đã bật cờ `-C` tương thích ODBC 18. Có thể truyền `-ServerInstance "..." -Username "..." -Password "..."` nếu dùng SQL Login, `-SkipSeed` để tạo CSDL trắng không nạp seed, hoặc `-SkipExtendedSeed` để bỏ qua script biên `14–15`.)*
 
 2. **Kiểm tra cấu hình & Build giao diện React**:
-   - [`src/Pharmacy.WebApi/appsettings.example.json`](src/Pharmacy.WebApi/appsettings.example.json) đã được đóng gói sẵn để chạy Clean-Room trực tiếp trên `.\SQLEXPRESS`; hoặc copy `appsettings.example.json` thành `appsettings.json` để tùy chỉnh `ConnectionStrings:PharmacyDb` và các key tùy chọn (`GeminiAi`, `OtpSettings`, `GoogleDrive`).
+   - [`src/Pharmacy.WebApi/appsettings.example.json`](src/Pharmacy.WebApi/appsettings.example.json) đã được đóng gói sẵn để chạy Clean-Room trực tiếp trên `.\SQLEXPRESS`; hoặc copy `appsettings.example.json` thành `appsettings.json` để tùy chỉnh `ConnectionStrings:PharmacyDb` và các tham số `AppSettings`.
    - Build bundle tĩnh ra `src/Pharmacy.WebApi/wwwroot`:
      ```powershell
      cd .\src\pharmacy-web; npm install; npm run build; cd ..\..
@@ -191,12 +191,12 @@ Tất cả tài khoản seed trong [`02_SeedData_120Plus.sql`](Database/02_SeedD
 
 | Bộ kiểm thử | Số lượng | Lệnh chạy | Phạm vi kiểm thử |
 | :--- | :---: | :--- | :--- |
-| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **165** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock): FEFO `BR03`, Entity invariants & BR04 chống tự duyệt, Trả hàng NCC (`SupplierReturnTests`), Post-Commit Event Atomicity, Khung mẫu Excel (`ExcelReportTemplateTests`), an toàn lâm sàng `BR07+/BR11`, Strategy `BR12`, công nợ `BR13`, khuyến mãi `BR14`, đổi trả `BR15`, bảng giá, mẫu đơn, ca làm việc, kiểm kê, quy đổi đơn vị, RBAC chống leo quyền/Audit, Facade, Factory Method, Cross-Module LSP |
+| **Unit Tests** ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) | **129** | `dotnet test .\tests\Pharmacy.UnitTests\Pharmacy.UnitTests.csproj --configuration Release` | Headless (In-Memory / Mock): FEFO `BR03`, Entity invariants & BR04 chống tự duyệt, Trả hàng NCC (`SupplierReturnTests`), Post-Commit Event Atomicity, Khung mẫu Excel (`ExcelReportTemplateTests`), an toàn lâm sàng `BR07+/BR11`, Strategy `BR12`, công nợ `BR13`, khuyến mãi `BR14`, đổi trả `BR15`, bảng giá, mẫu đơn, ca làm việc, kiểm kê, quy đổi đơn vị, RBAC (`RoleGuard`), Facade, Factory Method, Cross-Module LSP |
 | **Integration Tests** ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) | **15** | `dotnet test .\tests\Pharmacy.IntegrationTests\Pharmacy.IntegrationTests.csproj --configuration Release` | SQL Server thực: `IUnitOfWork` ACID Rollback (Fault Injection), duyệt nhập/xuất hủy/chi công nợ, quét lô hết hạn, CRUD khuyến mãi, đổi trả & hoàn ngược kho khi hủy, đối soát `DocumentAuditEngine`, RBAC 3 vai trò, đối chiếu `BC01–BC05` & xuất `.xlsx`/`.pdf` |
-| **WebApi Tests** ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) | **18** | `dotnet test .\tests\Pharmacy.WebApi.Tests\Pharmacy.WebApi.Tests.csproj --configuration Release` | `WebApplicationFactory<Program>`: Cookie Auth PBKDF2 & chặn `nv_nghi`, RBAC `403` qua `RoleGuard` (gồm kiểm thử chống leo quyền Admin-only trên `disposals/approve`, `debt-payments/cancel`, `returns/cancel`), CRUD/upload/preview Khung mẫu Excel, 2 điểm Live OCP (`/api/reports/export-formats`, `/api/sales/discount-strategies`), Cross-Module LSP `/api/reports/audit-documents`, stream `.xlsx`/`.pdf`, endpoints POS/Khách hàng/Ca |
-| **Toàn bộ Solution** | **207** | `dotnet test PharmacyManagement.sln --configuration Release -m:1` | Chạy tuần tự (`-m:1`) gộp cả Unit + Integration + WebApi Tests |
+| **WebApi Tests** ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) | **17** | `dotnet test .\tests\Pharmacy.WebApi.Tests\Pharmacy.WebApi.Tests.csproj --configuration Release` | `WebApplicationFactory<Program>`: Cookie Auth PBKDF2 & chặn `nv_nghi`, RBAC `403` qua `RoleGuard` (gồm kiểm thử chống leo quyền Admin-only trên `disposals/approve`, `debt-payments/cancel`, `returns/cancel`, `bc04`/`bc05`), CRUD/upload/preview Khung mẫu Excel, 2 điểm Live OCP (`/api/reports/export-formats`, `/api/sales/discount-strategies`), Cross-Module LSP `/api/reports/audit-documents`, stream `.xlsx`/`.pdf`, endpoints POS/Khách hàng/Ca |
+| **Toàn bộ Solution** | **161** | `dotnet test PharmacyManagement.sln --configuration Release -m:1` | Chạy tuần tự (`-m:1`) gộp cả Unit + Integration + WebApi Tests |
 
-> **Lưu ý**: `IntegrationTests` và `WebApi.Tests` yêu cầu SQL Server đang chạy với DB đã khởi tạo qua `ResetDatabase.ps1`, nên chạy tuần tự (`-m:1` hoặc từng project, không chạy song song trên cùng một DB), và cần tắt tiến trình `Pharmacy.WebApi` đang chạy nền (nếu có) trước khi build/test để tránh khóa tệp `.dll`. Trạng thái kiểm thử đã xác nhận trực tiếp: **`174/174` Unit + `15/15` Integration + `18/18` WebApi = `207/207 PASS`**.
+> **Lưu ý**: `IntegrationTests` và `WebApi.Tests` yêu cầu SQL Server đang chạy với DB đã khởi tạo qua `ResetDatabase.ps1`, nên chạy tuần tự (`-m:1` hoặc từng project, không chạy song song trên cùng một DB), và cần tắt tiến trình `Pharmacy.WebApi` đang chạy nền (nếu có) trước khi build/test để tránh khóa tệp `.dll`. Trạng thái kiểm thử đã xác nhận trực tiếp: **`129/129` Unit + `15/15` Integration + `17/17` WebApi = `161/161 PASS`**.
 
 ---
 
@@ -235,8 +235,8 @@ PharmacyManagement/
 │   ├── Pharmacy.Sales/                 # Phân hệ POS, Khuyến mãi, Đổi trả, Ca làm việc, Báo cáo tổng hợp (TV2)
 │   ├── Pharmacy.WebApi/                # ASP.NET Core Web API (22 Controllers theo Inventory/Sales/System, Contracts, Services, SSE)
 │   └── pharmacy-web/                   # React 19 + TS + Tailwind v4 (21 màn hình tổ chức theo features/<domain>/<feature>/)
-└── tests/                              # Kiểm thử tự động xUnit (207 test cases — 100% PASS)
-    ├── Pharmacy.UnitTests/             # 174 Unit Tests
+└── tests/                              # Kiểm thử tự động xUnit (161 test cases — 100% PASS)
+    ├── Pharmacy.UnitTests/             # 129 Unit Tests
     ├── Pharmacy.IntegrationTests/      # 15 SQL Integration Tests
-    └── Pharmacy.WebApi.Tests/          # 18 WebApi Integration Tests
+    └── Pharmacy.WebApi.Tests/          # 17 WebApi Integration Tests
 ```

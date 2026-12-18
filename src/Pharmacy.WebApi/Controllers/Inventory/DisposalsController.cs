@@ -7,12 +7,10 @@ using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
-using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
-[RbacFeature("disposals")]
 [ApiController]
 [Route("api/disposals")]
 public sealed class DisposalsController : ControllerBase
