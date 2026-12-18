@@ -1,4 +1,4 @@
-import { ScanBarcode, Search, Sparkles } from 'lucide-react';
+import { ScanBarcode, Search } from 'lucide-react';
 import { cn } from '../../../lib/cn';
 import { formatNumber, formatVnd } from '../../../lib/formatters';
 import { formatMultiLevelStock, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
@@ -6,9 +6,8 @@ import { BarcodeScannerPanel } from '../BarcodeScannerPanel';
 import type { DrugDto } from './posTypes';
 
 interface PosDrugSearchPanelProps {
-  addMode: 'barcode' | 'search' | 'ai';
-  onAddModeChange: (mode: 'barcode' | 'search' | 'ai') => void;
-  onOpenScanner: () => void;
+  addMode: 'barcode' | 'search';
+  onAddModeChange: (mode: 'barcode' | 'search') => void;
   drugSearch: string;
   onDrugSearchChange: (val: string) => void;
   drugs: DrugDto[];
@@ -21,7 +20,6 @@ interface PosDrugSearchPanelProps {
 export function PosDrugSearchPanel({
   addMode,
   onAddModeChange,
-  onOpenScanner,
   drugSearch,
   onDrugSearchChange,
   drugs,
@@ -33,7 +31,7 @@ export function PosDrugSearchPanel({
   return (
     <div className="lg:col-span-7 space-y-4">
       <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 space-y-3">
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surface-low border border-border-hairline">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-low border border-border-hairline">
           <button
             type="button"
             onClick={() => onAddModeChange('barcode')}
@@ -55,20 +53,6 @@ export function PosDrugSearchPanel({
           >
             <Search className="w-4 h-4 shrink-0" />
             <span className="truncate">Tra cứu</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onAddModeChange('ai');
-              onOpenScanner();
-            }}
-            className={cn(
-              'h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors',
-              addMode === 'ai' ? 'bg-gradient-to-r from-primary to-primary-container text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-lowest/60'
-            )}
-          >
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span className="truncate">AI đọc đơn</span>
           </button>
         </div>
 
@@ -117,28 +101,6 @@ export function PosDrugSearchPanel({
               ))}
             </div>
           </>
-        )}
-
-        {addMode === 'ai' && (
-          <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="space-y-1 text-center sm:text-left">
-              <div className="text-sm font-bold text-on-surface flex items-center justify-center sm:justify-start gap-1.5">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <span>Tích hợp AI đọc đơn thuốc bệnh viện</span>
-              </div>
-              <p className="text-xs text-outline">
-                Tải ảnh, dán ảnh (Ctrl+V) hoặc chụp đơn thuốc / mã QR bệnh viện để tự động đối chiếu thuốc vào giỏ hàng.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenScanner}
-              className="h-10 px-4 rounded-lg bg-gradient-to-r from-primary to-primary-container text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-sm hover:opacity-95 cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Mở trình quét đơn AI</span>
-            </button>
-          </div>
         )}
       </div>
     </div>

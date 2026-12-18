@@ -11,11 +11,6 @@ public static class SystemSettingKeys
     public const string BulkOrderDiscountPercent = "BulkOrderDiscountPercent";
     public const string BulkOrderMaxDiscountCap = "BulkOrderMaxDiscountCap";
 
-    public const string GeminiApiKey = "GeminiApiKey";
-    public const string GeminiModel = "GeminiModel";
-    public const string GeminiTimeoutSeconds = "GeminiTimeoutSeconds";
-    public const string GeminiEnableDemoFallback = "GeminiEnableDemoFallback";
-
     public const string CommandTimeoutSeconds = "CommandTimeoutSeconds";
     public const string LogDirectory = "LogDirectory";
 
@@ -92,16 +87,4 @@ public static class SystemSettingKeys
     public const string AnomalyAlertHighValueCancelThreshold = "AnomalyAlertHighValueCancelThreshold";
     public const string WorkingHoursStart = "WorkingHoursStart";
     public const string WorkingHoursEnd = "WorkingHoursEnd";
-
-    public const string BackupDailyRetentionCount = "BackupDailyRetentionCount";
-    public const string BackupWeeklyRetentionCount = "BackupWeeklyRetentionCount";
-    public const string BackupEncryptionEnabled = "BackupEncryptionEnabled";
-    public const string BackupEncryptionPassword = "BackupEncryptionPassword";
-    public const string RestoreRequireSuperAdmin = "RestoreRequireSuperAdmin";
-    public const string RestoreRequirePasswordReauth = "RestoreRequirePasswordReauth";
-    public const string GoogleDriveAutoUpload = "GoogleDriveAutoUpload";
-    public const string GoogleDriveFolderName = "GoogleDriveFolderName";
-    public const string GoogleDriveFolderId = "GoogleDriveFolderId";
-    public const string GoogleDriveConnectedEmail = "GoogleDriveConnectedEmail";
-    public const string GoogleDriveEncryptedRefreshToken = "GoogleDriveEncryptedRefreshToken";
 }

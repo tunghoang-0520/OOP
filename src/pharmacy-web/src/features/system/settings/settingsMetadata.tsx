@@ -2,14 +2,12 @@ import type { ReactNode } from 'react';
 import {
   BadgePercent,
   Building2,
-  DatabaseBackup,
   FileSearch,
   FileSpreadsheet,
   Mail,
   PackageCheck,
   Percent,
   Printer,
-  QrCode,
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -25,15 +23,13 @@ export type SettingCategory =
   | 'EMAIL_SMTP'
   | 'SYSTEM'
   | 'SECURITY_ACCESS'
-  | 'AUDIT_LOG'
-  | 'BACKUP_RESTORE';
+  | 'AUDIT_LOG';
 
 export type SettingGroupCode =
   | 'PHARMACY_PROFILE'
   | 'PRINT_PERIPHERALS'
   | 'EXCEL_TEMPLATE'
   | 'INVENTORY_BUSINESS'
-  | 'SALES_VIETQR'
   | 'SYSTEM_SECURITY';
 
 export type ActiveGroup = SettingGroupCode;
@@ -93,8 +89,6 @@ export const PRESET_OPTIONS: Record<string, number[]> = {
   PasswordHistoryCount: [0, 3, 5, 10],
   AuditLogRetentionDays: [30, 90, 180, 365],
   AnomalyAlertHighValueCancelThreshold: [500_000, 1_000_000, 2_000_000, 5_000_000],
-  BackupDailyRetentionCount: [3, 7, 14, 30],
-  BackupWeeklyRetentionCount: [0, 4, 8, 12],
 };
 
 export const SELECT_OPTION_LABELS: Record<string, string> = {
@@ -125,8 +119,6 @@ export const HIDDEN_SETTING_KEYS = new Set<string>([
   'PasswordHistoryCount',
   'PasswordExpirationDays',
   'RequireOtpForHighRiskActions',
-  'RestoreRequireSuperAdmin',
-  'RestoreRequirePasswordReauth',
 ]);
 
 export const SHORT_LABELS: Record<string, string> = {
@@ -197,12 +189,6 @@ export const SHORT_LABELS: Record<string, string> = {
   AnomalyAlertHighValueCancelThreshold: 'Ngưỡng hủy đơn lớn',
   WorkingHoursStart: 'Bắt đầu',
   WorkingHoursEnd: 'Kết thúc',
-  BackupDailyRetentionCount: 'Bản lưu theo ngày',
-  BackupWeeklyRetentionCount: 'Bản lưu theo tuần',
-  BackupEncryptionEnabled: 'Bật mã hóa',
-  BackupEncryptionPassword: 'Mật khẩu mã hóa',
-  GoogleDriveAutoUpload: 'Tự động tải lên',
-  GoogleDriveFolderName: 'Thư mục lưu',
 };
 
 export const GROUPED_FIELDS: Partial<
@@ -300,23 +286,6 @@ export const GROUPED_FIELDS: Partial<
       ],
     },
   ],
-  BACKUP_RESTORE: [
-    {
-      id: 'backup-retention',
-      title: 'Lưu trữ bản sao lưu',
-      keys: ['BackupDailyRetentionCount', 'BackupWeeklyRetentionCount'],
-    },
-    {
-      id: 'backup-encryption',
-      title: 'Mã hóa sao lưu',
-      keys: ['BackupEncryptionEnabled', 'BackupEncryptionPassword'],
-    },
-    {
-      id: 'google-drive-sync',
-      title: 'Đồng bộ Google Drive',
-      keys: ['GoogleDriveAutoUpload', 'GoogleDriveFolderName'],
-    },
-  ],
 };
 
 export const TEXT_PRESET_OPTIONS: Record<string, string[]> = {
@@ -376,11 +345,6 @@ export const CATEGORY_META: {
     title: 'Nhật ký & Cảnh báo',
     icon: <FileSearch className="w-5 h-5 text-primary" />,
   },
-  {
-    code: 'BACKUP_RESTORE',
-    title: 'Sao lưu & Phục hồi',
-    icon: <DatabaseBackup className="w-5 h-5 text-primary" />,
-  },
 ];
 
 export function formatDateTimeVi(iso: string | null): string {
@@ -417,7 +381,7 @@ export const GROUP_META: {
   },
   {
     code: 'EXCEL_TEMPLATE',
-    title: 'Mẫu báo cáo Excel',
+    title: 'Báo cáo',
     icon: <FileSpreadsheet className="w-4 h-4" />,
     categories: [],
     includesExcelTemplate: true,
@@ -426,20 +390,14 @@ export const GROUP_META: {
     code: 'INVENTORY_BUSINESS',
     title: 'Nghiệp vụ',
     icon: <PackageCheck className="w-4 h-4" />,
-    categories: ['INVENTORY_RULES', 'BUSINESS'],
-  },
-  {
-    code: 'SALES_VIETQR',
-    title: 'Bán hàng',
-    icon: <QrCode className="w-4 h-4" />,
-    categories: ['SALES_PRICING_TAX', 'LOYALTY_DISCOUNT'],
+    categories: ['INVENTORY_RULES', 'BUSINESS', 'SALES_PRICING_TAX', 'LOYALTY_DISCOUNT'],
     includesVietQr: true,
   },
   {
     code: 'SYSTEM_SECURITY',
     title: 'Hệ thống',
     icon: <ShieldCheck className="w-4 h-4" />,
-    categories: ['SECURITY_ACCESS', 'EMAIL_SMTP', 'AUDIT_LOG', 'BACKUP_RESTORE'],
+    categories: ['SECURITY_ACCESS', 'EMAIL_SMTP', 'AUDIT_LOG'],
   },
 ];
 
@@ -448,7 +406,7 @@ export const DEFAULT_GROUP: ActiveGroup = 'PHARMACY_PROFILE';
 export function resolveActiveGroup(rawParam: string | null | undefined): ActiveGroup {
   const upper = rawParam?.trim().toUpperCase();
   if (!upper || upper === 'ALL') return DEFAULT_GROUP;
-  if (upper === 'VIETQR') return 'SALES_VIETQR';
+  if (upper === 'VIETQR' || upper === 'SALES_VIETQR') return 'INVENTORY_BUSINESS';
   const directGroup = GROUP_META.find((g) => g.code === upper);
   if (directGroup) return directGroup.code;
   const legacyGroup = GROUP_META.find((g) => g.categories.includes(upper as SettingCategory));

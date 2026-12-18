@@ -10,7 +10,6 @@ import { usePharmacyProfile } from '../../system/usePharmacyProfile';
 import { usePrintSettings } from '../../system/usePrintSettings';
 import { useInventoryRules, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
 import type { VietQrPayloadDto } from '../VietQrPaymentModal';
-import type { ScannedCartItem } from '../PrescriptionScannerModal';
 import type { CurrentWorkShiftResponse } from '../ShiftManagementPage';
 import type {
   CartLine,
@@ -37,7 +36,7 @@ export function usePosCheckout() {
   const navigate = useNavigate();
 
   const [tab] = useState<'pos' | 'history'>('pos');
-  const [addMode, setAddMode] = useState<'barcode' | 'search' | 'ai'>('search');
+  const [addMode, setAddMode] = useState<'barcode' | 'search'>('search');
   const [drugSearch, setDrugSearch] = useState('');
   const [invoiceCode, setInvoiceCode] = useState(`HD-${Date.now().toString().slice(-6)}`);
 
@@ -82,7 +81,6 @@ export function usePosCheckout() {
 
   const [error, setError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [scannerOpen, setScannerOpen] = useState(false);
   const [completedReceipt, setCompletedReceipt] = useState<CompleteSaleResultDto | null>(null);
   const [quickOpenShiftModal, setQuickOpenShiftModal] = useState(false);
 
@@ -328,27 +326,6 @@ export function usePosCheckout() {
     });
   };
 
-  const handleApplyScannedItems = (scannedItems: ScannedCartItem[], summaryNote?: string) => {
-    setCart((prev) => {
-      const next = [...prev];
-      for (const item of scannedItems) {
-        const idx = next.findIndex((c) => c.drugId === item.drug.drugId);
-        if (idx >= 0) {
-          next[idx] = { ...next[idx], quantity: Math.min(next[idx].quantity + item.quantity, item.drug.totalAvailableStock) };
-        } else {
-          next.push({
-            drugId: item.drug.drugId, drugCode: item.drug.drugCode, drugName: item.drug.drugName,
-            activeIngredient: item.drug.activeIngredient, unit: item.drug.unit, unitPrice: item.drug.listPrice,
-            quantity: Math.min(item.quantity, item.drug.totalAvailableStock), maxStock: item.drug.totalAvailableStock,
-          });
-        }
-      }
-      return next;
-    });
-    if (summaryNote && !notes.trim()) setNotes(summaryNote);
-    toast.success(`Đã nạp ${scannedItems.length} thuốc từ quét đơn AI/QR vào giỏ hàng.`);
-  };
-
   const clearCustomerSelection = () => {
     setPhoneInput(''); setMatchedCustomer(null); setPhoneLookupStatus('idle'); setPhoneLookupError(null); setNewCustomerName('');
   };
@@ -483,14 +460,14 @@ export function usePosCheckout() {
     discountMode, setDiscountMode, redeemPointsInput, setRedeemPointsInput,
     promoCodeInput, setPromoCodeInput, appliedPromo, manualPromoOverride, setManualPromoOverride, promoError, checkingPromo,
     paymentMethod, setPaymentMethod, overrideNearExpiryLock, setOverrideNearExpiryLock,
-    cart, setCart, error, setError, qrModalOpen, setQrModalOpen, scannerOpen, setScannerOpen,
+    cart, setCart, error, setError, qrModalOpen, setQrModalOpen,
     completedReceipt, setCompletedReceipt, quickOpenShiftModal, setQuickOpenShiftModal,
     loadingShift, hasOpenShift, activeShift, drugs, unitConversionsByDrug, salesRules,
     invoices, loadingInvoices, drugMap, filteredDrugs, cartQuantities,
     subtotal, effectivePointValue, effectiveMaxRedeemPercent, maxRedeemablePoints, parsedRedeemPoints,
     discountAmount, finalTotal, estimatedPoints, medicalSupplyCategoryIds, includedVatAmount,
     inlineVietQr, loadingInlineQr, inlineQrError,
-    copyText, addDrugToCart, handleApplyScannedItems, clearCustomerSelection, lookupCustomerByPhone,
+    copyText, addDrugToCart, clearCustomerSelection, lookupCustomerByPhone,
     quickCreateCustomer, clearPromoCode, applyPromoCode, checkoutMutation, cancelInvoiceMutation,
   };
 }

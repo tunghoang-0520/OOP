@@ -75,7 +75,7 @@ public sealed class SystemSettingServiceTests
         Assert.Equal(7, provider.Current.PrescriptionValidityDays);
         Assert.Equal(48, provider.Current.InvoiceCancelWindowHours);
         Assert.Equal(14, provider.Current.ReturnWindowDays);
-        Assert.Equal(88, snapshot.Items.Count);
+        Assert.Equal(76, snapshot.Items.Count);
         Assert.Equal("Admin Test", snapshot.LastUpdatedByName);
     }
 
@@ -126,7 +126,7 @@ public sealed class SystemSettingServiceTests
         Assert.Equal(5, provider.Current.PrescriptionValidityDays);
         Assert.Equal(24, provider.Current.InvoiceCancelWindowHours);
         Assert.Equal(7, provider.Current.ReturnWindowDays);
-        repo.Verify(r => r.UpsertMany(It.Is<IReadOnlyList<SystemSettingWriteItem>>(w => w.Count == 91), 1, It.IsAny<DateTime>()), Times.Once);
+        repo.Verify(r => r.UpsertMany(It.Is<IReadOnlyList<SystemSettingWriteItem>>(w => w.Count == 76), 1, It.IsAny<DateTime>()), Times.Once);
     }
 
     [Fact]
@@ -417,13 +417,7 @@ public sealed class SystemSettingServiceTests
             AnomalyAlertRecipient: "-100123456789",
             AnomalyAlertHighValueCancelThreshold: 5_000_000,
             WorkingHoursStart: "07:30",
-            WorkingHoursEnd: "21:30",
-            BackupDailyRetentionCount: 14,
-            BackupWeeklyRetentionCount: 8,
-            BackupEncryptionEnabled: true,
-            BackupEncryptionPassword: "SuperSecretBackupKey!1",
-            RestoreRequireSuperAdmin: true,
-            RestoreRequirePasswordReauth: true));
+            WorkingHoursEnd: "21:30"));
 
         Assert.Equal(3, provider.Current.MaxFailedLoginAttempts);
         Assert.Equal(30, provider.Current.AccountLockoutDurationMinutes);
@@ -438,9 +432,5 @@ public sealed class SystemSettingServiceTests
         Assert.Equal("TELEGRAM", provider.Current.AnomalyAlertChannel);
         Assert.Equal("07:30", provider.Current.WorkingHoursStart);
         Assert.Equal("21:30", provider.Current.WorkingHoursEnd);
-        Assert.Equal(14, provider.Current.BackupDailyRetentionCount);
-        Assert.Equal(8, provider.Current.BackupWeeklyRetentionCount);
-        Assert.True(provider.Current.BackupEncryptionEnabled);
-        Assert.Contains(snapshot.Items, i => i.Key == SystemSettingKeys.BackupEncryptionPassword && i.HasSecretValue);
     }
 }

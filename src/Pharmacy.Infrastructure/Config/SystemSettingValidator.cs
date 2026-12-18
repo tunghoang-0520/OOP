@@ -6,7 +6,6 @@ namespace Pharmacy.Infrastructure.Config;
 
 internal static class SystemSettingValidator
 {
-    public static readonly string[] GeminiModelOptions = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro"];
     public static readonly string[] StockOutStrategyOptions = ["FEFO", "FIFO"];
     public static readonly string[] DoseRoundingModeOptions = ["ROUND_UP", "ROUND_NEAREST", "NONE"];
     public static readonly string[] ReceiptPaperSizeOptions = ["K80", "K58", "A5"];
@@ -46,15 +45,6 @@ internal static class SystemSettingValidator
             throw new ValidationDomainException("Thư mục lưu log không được vượt quá 150 ký tự.");
         }
 
-        string geminiModel = string.IsNullOrWhiteSpace(request.GeminiModel) ? prev.GeminiModel : request.GeminiModel.Trim();
-        if (geminiModel.Length > 100)
-        {
-            throw new ValidationDomainException("Tên model Gemini không được vượt quá 100 ký tự.");
-        }
-
-        int geminiTimeout = ValidateRange(request.GeminiTimeoutSeconds ?? prev.GeminiTimeoutSeconds, 5, 120, "Thời gian chờ Gemini AI (giây)");
-        string geminiApiKey = ResolveSecret(request.ClearGeminiApiKey, request.GeminiApiKey, prev.GeminiApiKey);
-
         string smtpHost = request.SmtpHost is null ? prev.SmtpHost : request.SmtpHost.Trim();
         if (smtpHost.Length > 150)
         {
@@ -77,10 +67,6 @@ internal static class SystemSettingValidator
             BulkOrderMaxDiscountCap = bulkCap,
             CommandTimeoutSeconds = cmdTimeout,
             LogDirectory = logDir,
-            GeminiApiKey = geminiApiKey,
-            GeminiModel = geminiModel,
-            GeminiTimeoutSeconds = geminiTimeout,
-            GeminiEnableDemoFallback = request.GeminiEnableDemoFallback ?? prev.GeminiEnableDemoFallback,
             SmtpHost = smtpHost,
             SmtpPort = smtpPort,
             SmtpUser = smtpUser,
@@ -225,11 +211,6 @@ internal static class SystemSettingValidator
         SystemBusinessConfig prev)
     {
         string anomalyAlertChannel = ValidateOption(request.AnomalyAlertChannel, prev.AnomalyAlertChannel, AnomalyAlertChannelOptions, uppercase: true, "Kênh cảnh báo bất thường chỉ hỗ trợ EMAIL, TELEGRAM hoặc ZALO.");
-        string backupEncryptionPassword = ResolveSecret(request.ClearBackupEncryptionPassword, request.BackupEncryptionPassword, prev.BackupEncryptionPassword);
-        if (backupEncryptionPassword.Length > 200)
-        {
-            throw new ValidationDomainException("Mật khẩu mã hóa file sao lưu không được vượt quá 200 ký tự.");
-        }
 
         return cfg with
         {
@@ -239,15 +220,7 @@ internal static class SystemSettingValidator
             AnomalyAlertRecipient = ValidateOptionalText(request.AnomalyAlertRecipient, prev.AnomalyAlertRecipient, 250, "Người nhận cảnh báo bất thường"),
             AnomalyAlertHighValueCancelThreshold = ValidateRange(request.AnomalyAlertHighValueCancelThreshold ?? prev.AnomalyAlertHighValueCancelThreshold, 100_000, 500_000_000, "Ngưỡng giá trị hủy hóa đơn kích hoạt cảnh báo (VNĐ)"),
             WorkingHoursStart = ValidateTimeOfDay(request.WorkingHoursStart, prev.WorkingHoursStart, "Giờ bắt đầu ca làm việc chuẩn"),
-            WorkingHoursEnd = ValidateTimeOfDay(request.WorkingHoursEnd, prev.WorkingHoursEnd, "Giờ kết thúc ca làm việc chuẩn"),
-            BackupDailyRetentionCount = ValidateRange(request.BackupDailyRetentionCount ?? prev.BackupDailyRetentionCount, 1, 90, "Số bản sao lưu theo ngày giữ lại tối đa"),
-            BackupWeeklyRetentionCount = ValidateRange(request.BackupWeeklyRetentionCount ?? prev.BackupWeeklyRetentionCount, 0, 52, "Số bản sao lưu theo tuần giữ lại tối đa"),
-            BackupEncryptionEnabled = request.BackupEncryptionEnabled ?? prev.BackupEncryptionEnabled,
-            BackupEncryptionPassword = backupEncryptionPassword,
-            RestoreRequireSuperAdmin = request.RestoreRequireSuperAdmin ?? prev.RestoreRequireSuperAdmin,
-            RestoreRequirePasswordReauth = request.RestoreRequirePasswordReauth ?? prev.RestoreRequirePasswordReauth,
-            GoogleDriveAutoUpload = request.GoogleDriveAutoUpload ?? prev.GoogleDriveAutoUpload,
-            GoogleDriveFolderName = ValidateRequiredText(request.GoogleDriveFolderName, prev.GoogleDriveFolderName, 120, "Tên thư mục Google Drive")
+            WorkingHoursEnd = ValidateTimeOfDay(request.WorkingHoursEnd, prev.WorkingHoursEnd, "Giờ kết thúc ca làm việc chuẩn")
         };
     }
 

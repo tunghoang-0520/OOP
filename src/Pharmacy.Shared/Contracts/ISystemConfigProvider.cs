@@ -13,10 +13,6 @@ public sealed record SystemBusinessConfig(
     int BulkOrderMaxDiscountCap = SystemBusinessConfig.DefaultBulkOrderMaxDiscountCap,
     int CommandTimeoutSeconds = SystemBusinessConfig.DefaultCommandTimeoutSeconds,
     string LogDirectory = SystemBusinessConfig.DefaultLogDirectory,
-    string GeminiApiKey = "",
-    string GeminiModel = SystemBusinessConfig.DefaultGeminiModel,
-    int GeminiTimeoutSeconds = SystemBusinessConfig.DefaultGeminiTimeoutSeconds,
-    bool GeminiEnableDemoFallback = true,
     string SmtpHost = SystemBusinessConfig.DefaultSmtpHost,
     int SmtpPort = SystemBusinessConfig.DefaultSmtpPort,
     string SmtpUser = "",
@@ -85,19 +81,7 @@ public sealed record SystemBusinessConfig(
     string AnomalyAlertRecipient = "",
     int AnomalyAlertHighValueCancelThreshold = SystemBusinessConfig.DefaultAnomalyAlertHighValueCancelThreshold,
     string WorkingHoursStart = SystemBusinessConfig.DefaultWorkingHoursStart,
-    string WorkingHoursEnd = SystemBusinessConfig.DefaultWorkingHoursEnd,
-    // Nhóm 11: Sao lưu và Phục hồi (Backup và Restore)
-    int BackupDailyRetentionCount = SystemBusinessConfig.DefaultBackupDailyRetentionCount,
-    int BackupWeeklyRetentionCount = SystemBusinessConfig.DefaultBackupWeeklyRetentionCount,
-    bool BackupEncryptionEnabled = SystemBusinessConfig.DefaultBackupEncryptionEnabled,
-    string BackupEncryptionPassword = "",
-    bool RestoreRequireSuperAdmin = SystemBusinessConfig.DefaultRestoreRequireSuperAdmin,
-    bool RestoreRequirePasswordReauth = SystemBusinessConfig.DefaultRestoreRequirePasswordReauth,
-    bool GoogleDriveAutoUpload = SystemBusinessConfig.DefaultGoogleDriveAutoUpload,
-    string GoogleDriveFolderName = SystemBusinessConfig.DefaultGoogleDriveFolderName,
-    string GoogleDriveFolderId = "",
-    string GoogleDriveConnectedEmail = "",
-    string GoogleDriveEncryptedRefreshToken = "")
+    string WorkingHoursEnd = SystemBusinessConfig.DefaultWorkingHoursEnd)
 {
     public const int DefaultNearExpiryWarningDays = 30;
     public const int DefaultPrescriptionValidityDays = 5;
@@ -108,8 +92,6 @@ public sealed record SystemBusinessConfig(
     public const int DefaultBulkOrderMaxDiscountCap = 200_000;
     public const int DefaultCommandTimeoutSeconds = 30;
     public const string DefaultLogDirectory = "logs";
-    public const string DefaultGeminiModel = "gemini-3.5-flash-lite";
-    public const int DefaultGeminiTimeoutSeconds = 20;
     public const string DefaultSmtpHost = "smtp.gmail.com";
     public const int DefaultSmtpPort = 587;
     public const string DefaultPharmacyName = "PharmCare Pro — Nhà thuốc GPP";
@@ -164,13 +146,6 @@ public sealed record SystemBusinessConfig(
     public const int DefaultAnomalyAlertHighValueCancelThreshold = 2_000_000;
     public const string DefaultWorkingHoursStart = "07:00";
     public const string DefaultWorkingHoursEnd = "22:00";
-    public const int DefaultBackupDailyRetentionCount = 7;
-    public const int DefaultBackupWeeklyRetentionCount = 4;
-    public const bool DefaultBackupEncryptionEnabled = true;
-    public const bool DefaultRestoreRequireSuperAdmin = true;
-    public const bool DefaultRestoreRequirePasswordReauth = true;
-    public const bool DefaultGoogleDriveAutoUpload = true;
-    public const string DefaultGoogleDriveFolderName = "PharmCare_Backups";
 
     public static SystemBusinessConfig Default { get; } = new(
         DefaultNearExpiryWarningDays,

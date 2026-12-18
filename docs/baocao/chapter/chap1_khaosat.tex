@@ -60,7 +60,7 @@ Bảng~\ref{tab:sosanh_5hethong} đối chiếu trực tiếp năm hệ thống 
 3. Giá vốn / bán lịch sử theo lô & $\times$ & $\sim$ & $\times$ & $\sim$ & $\times$ & \checkmark \\
 4. Quản lý ca làm việc \& VietQR động & \checkmark & $\times$ & $\times$ & $\times$ & \checkmark & \checkmark \\
 5. Bảo mật RBAC tầng BLL \& Nhật ký kiểm toán & $\sim$ & $\sim$ & \checkmark & $\sim$ & $\sim$ & \checkmark \\
-6. Dự báo nhập hàng \& Xả kho cận date \texttt{BR12} & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & \checkmark \\
+6. Chiến lược xả kho cận date \texttt{BR12} & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & \checkmark \\
 \bottomrule
 \end{tabularx}
 
@@ -73,7 +73,7 @@ Từ kết quả đối chiếu tại Bảng~\ref{tab:sosanh5hethong} và Bảng
 \section{Đề xuất hệ thống mới, phạm vi và khảo sát 4W + 1H}\label{sec:4w1h}
 
 \subsection{Phạm vi hệ thống đề xuất}
-Hệ thống \textbf{PharmCare Pro} được thiết kế cho mô hình \textbf{01 nhà thuốc bán lẻ chuẩn GPP độc lập} theo Thông tư \texttt{02/2018/TT-BYT}, đáp ứng lưu hồ sơ đơn thuốc \texttt{2} năm và ngưỡng cảnh báo cận date \texttt{30/60/90} ngày. Hệ thống vận hành trên mạng nội bộ LAN hoặc máy trạm cục bộ với Backend API \texttt{.NET 8} tại cổng \texttt{5000} và ứng dụng SPA \texttt{React 19} chạy ở cổng \texttt{5173} khi phát triển hoặc đóng gói \texttt{wwwroot} khi triển khai. Phạm vi bài toán bao gồm toàn bộ chu trình kho thuốc gồm Danh mục, Quy đổi đơn vị, NCC \& Công nợ, Nhập kho sinh lô, FEFO, Kiểm kê, Xuất hủy và chu trình bán hàng gồm POS, Đơn thuốc Rx/OCR/QR, Khách hàng \& Dị ứng, Khuyến mãi, Ca làm việc \& Dòng tiền, Đổi trả, Dự báo/Xả kho cận date, Báo cáo \texttt{BC01--BC05}. Hệ thống \textbf{không} bao gồm phát hành Hóa đơn điện tử kết nối Tổng cục Thuế và đồng bộ đa chi nhánh.
+Hệ thống \textbf{PharmCare Pro} được thiết kế cho mô hình \textbf{01 nhà thuốc bán lẻ chuẩn GPP độc lập} theo Thông tư \texttt{02/2018/TT-BYT}, đáp ứng lưu hồ sơ đơn thuốc \texttt{2} năm và ngưỡng cảnh báo cận date \texttt{30/60/90} ngày. Hệ thống vận hành trên mạng nội bộ LAN hoặc máy trạm cục bộ với Backend API \texttt{.NET 8} tại cổng \texttt{5000} và ứng dụng SPA \texttt{React 19} chạy ở cổng \texttt{5173} khi phát triển hoặc đóng gói \texttt{wwwroot} khi triển khai. Phạm vi bài toán bao gồm toàn bộ chu trình kho thuốc gồm Danh mục, Quy đổi đơn vị, NCC \& Công nợ, Nhập kho sinh lô, FEFO, Kiểm kê, Xuất hủy và chu trình bán hàng gồm POS, Đơn thuốc Rx, Khách hàng \& Dị ứng, Khuyến mãi, Ca làm việc \& Dòng tiền, Đổi trả, Chiến lược xả kho cận date, Báo cáo \texttt{BC01--BC05}. Hệ thống \textbf{không} bao gồm phát hành Hóa đơn điện tử kết nối Tổng cục Thuế và đồng bộ đa chi nhánh.
 
 \subsection{Mô hình khảo sát 4W + 1H}
 Hình~\ref{fig:4w1h} và Bảng~\ref{tab:4w1h} tổng hợp kết quả khảo sát năm khía cạnh cốt lõi gồm \textit{What, Who, Where, When, How} theo khung phương pháp luận xây dựng hệ thống thông tin quản lý~\cite{thang_htttql}.
@@ -118,7 +118,7 @@ Hình~\ref{fig:4w1h} và Bảng~\ref{tab:4w1h} tổng hợp kết quả khảo s
 \midrule
 \textbf{What} & Hệ thống quản lý những gì? & Quản lý danh mục thuốc \& quy đổi đơn vị, lô nhập \& hạn dùng FEFO, công nợ NCC, bán hàng POS, đơn thuốc Rx, hồ sơ dị ứng khách hàng, ca làm việc \& dòng tiền, đổi trả, kiểm kê, xuất hủy và 5 báo cáo \texttt{BC01--BC05}. \\
 \addlinespace[3pt]
-\textbf{Who} & Ai là người sử dụng? & Ba vai trò RBAC chuẩn hóa từ mã nguồn gồm: \textbf{\texttt{Admin}} -- Quản trị viên hay Chủ nhà thuốc, phụ trách quản trị tài khoản, cấu hình hệ thống, duyệt xuất hủy \texttt{BR04}, hủy hóa đơn trong 24h \texttt{BR09} và xem \texttt{BC05}; \textbf{\texttt{WarehouseManager}} -- Thủ kho, phụ trách danh mục thuốc/NCC, nhập kho \& sinh lô FEFO, kiểm kê, lập phiếu xuất hủy, thanh toán công nợ NCC, xem \texttt{BC01--BC02} \& Dự báo; \textbf{\texttt{Pharmacist}} -- Dược sĩ bán hàng, phụ trách bán hàng POS OTC/Rx, tư vấn dị ứng lâm sàng, quản lý ca làm việc, đổi trả 7 ngày và xem \texttt{BC03--BC04}. \\
+\textbf{Who} & Ai là người sử dụng? & Ba vai trò RBAC chuẩn hóa từ mã nguồn gồm: \textbf{\texttt{Admin}} -- Quản trị viên hay Chủ nhà thuốc, phụ trách quản trị tài khoản, cấu hình hệ thống, duyệt xuất hủy \texttt{BR04}, hủy hóa đơn trong 24h \texttt{BR09} và xem \texttt{BC05}; \textbf{\texttt{WarehouseManager}} -- Thủ kho, phụ trách danh mục thuốc/NCC, nhập kho \& sinh lô FEFO, kiểm kê, lập phiếu xuất hủy, thanh toán công nợ NCC và xem \texttt{BC01--BC02}; \textbf{\texttt{Pharmacist}} -- Dược sĩ bán hàng, phụ trách bán hàng POS OTC/Rx, tư vấn dị ứng lâm sàng, quản lý ca làm việc, đổi trả 7 ngày và xem \texttt{BC03--BC04}. \\
 \addlinespace[3pt]
 \textbf{Where} & Triển khai ở đâu? & Tại 01 cơ sở nhà thuốc bán lẻ chuẩn GPP theo Thông tư \texttt{02/2018/TT-BYT} trên mạng nội bộ LAN hoặc máy chủ cục bộ, phục vụ đồng thời quầy bán hàng POS và khu vực kho thuốc với Backend API \texttt{.NET 8} ở cổng \texttt{5000} và SPA \texttt{React 19} ở cổng \texttt{5173} khi phát triển hoặc đóng gói \texttt{wwwroot} khi triển khai. \\
 \addlinespace[3pt]
@@ -190,15 +190,15 @@ Bảng~\ref{tab:phantich_bm} phân tích các trường thông tin trọng yếu
 \addlinespace[3pt]
 \textbf{BM02} & Hóa đơn POS & Số hóa đơn, Ca làm việc, Khách hàng, Chiết khấu/KM, Giá bán lịch sử \texttt{HistoricalUnitPrice}, Giá vốn lô FEFO \texttt{HistoricalCostPrice}, Chi tiết phân bổ lô FEFO. & Lưu đồng thời \texttt{HistoricalUnitPrice} và \texttt{HistoricalCostPrice} tại thời điểm xuất hóa đơn giúp tính chính xác doanh thu, lợi nhuận gộp và số tiền hoàn lại khi khách đổi trả dù giá niêm yết hoặc giá nhập lô mới đã thay đổi. \\
 \addlinespace[3pt]
-\textbf{BM03} & Đơn thuốc Rx & Mã đơn thuốc, Bác sĩ kê đơn, Cơ sở y tế, Chẩn đoán, Danh sách thuốc kê, Kết quả quét OCR/QR, Xác nhận dược sĩ. & Gắn chặt với kiểm tra dị ứng khách hàng \texttt{Allergy} và điều kiện hiệu lực đơn Rx \texttt{5} ngày bắt buộc trước khi thanh toán thuốc thuộc nhóm kê đơn. \\
+\textbf{BM03} & Đơn thuốc Rx & Mã đơn thuốc, Bác sĩ kê đơn, Cơ sở y tế, Chẩn đoán, Danh sách thuốc kê, Xác nhận dược sĩ. & Gắn chặt với kiểm tra dị ứng khách hàng \texttt{Allergy} và điều kiện hiệu lực đơn Rx \texttt{5} ngày bắt buộc trước khi thanh toán thuốc thuộc nhóm kê đơn. \\
 \addlinespace[3pt]
 \textbf{BM04} & Phiếu kiểm kê / Xuất hủy & Mã biên bản, Loại phiếu Kiểm kê hoặc Xuất hủy, Số lô, Tồn hệ thống, Tồn thực tế, Chênh lệch, Lý do hủy, Người duyệt. & Mọi điều chỉnh tăng/giảm tồn kho đều đi qua chứng từ duyệt hai cấp, được tổng hợp qua \texttt{DocumentAuditEngine} theo cơ chế kiểm toán chứng từ đa hình LSP và ghi nhận vết thao tác vào \texttt{SystemAuditLog}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{Danh mục 5 báo cáo nghiệp vụ \texttt{BC01--BC05} và chức năng dự báo}
-Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} cùng chức năng phân tích dự báo nhập hàng và đề xuất xả kho cận date thông qua \texttt{ReportsController}. Toàn bộ 5 báo cáo hỗ trợ xem trực tuyến và xuất tệp \texttt{.xlsx} bằng \texttt{ClosedXML} để tự động điền dữ liệu vào khung Excel mẫu do \texttt{Admin} tùy biến, cũng như xuất định dạng \texttt{.pdf} bằng \texttt{QuestPDF} kết hợp font tiếng Việt \texttt{arial.ttf}~\cite{closedxml_questpdf}.
+\subsection{Danh mục 5 báo cáo nghiệp vụ \texttt{BC01--BC05}}
+Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} thông qua \texttt{ReportsController}. Toàn bộ 5 báo cáo hỗ trợ xem trực tuyến và xuất tệp \texttt{.xlsx} bằng \texttt{ClosedXML} để tự động điền dữ liệu vào khung Excel mẫu do \texttt{Admin} tùy biến, cũng như xuất định dạng \texttt{.pdf} bằng \texttt{QuestPDF} kết hợp font tiếng Việt \texttt{arial.ttf}~\cite{closedxml_questpdf}.
 
 \begin{table}[htbp]
 \centering

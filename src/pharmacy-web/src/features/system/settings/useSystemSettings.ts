@@ -98,9 +98,7 @@ export function useSystemSettings() {
     }
 
     const payload: Record<string, unknown> = {
-      clearGeminiApiKey: Boolean(clearSecrets['GeminiApiKey']),
       clearSmtpPassword: Boolean(clearSecrets['SmtpPassword']),
-      clearBackupEncryptionPassword: Boolean(clearSecrets['BackupEncryptionPassword']),
     };
 
     for (const item of snapshot.items) {

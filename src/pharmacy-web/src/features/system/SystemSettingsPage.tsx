@@ -3,7 +3,6 @@ import { ApiError } from '../../lib/apiClient';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { VietQrSettingsPanel } from '../sales/VietQrSettingsPanel';
 import { AuditLogPanel } from './AuditLogPanel';
-import { BackupRestorePanel } from './BackupRestorePanel';
 import { ExcelReportTemplatePanel } from './settings/ExcelReportTemplatePanel';
 import { PrintPeripheralsPreview } from './settings/PrintPeripheralsPreview';
 import { SettingFieldRenderer } from './settings/SettingFieldRenderer';
@@ -227,8 +226,6 @@ export function SystemSettingsPage() {
                     )}
 
                     {cat.code === 'AUDIT_LOG' && <AuditLogPanel />}
-
-                    {cat.code === 'BACKUP_RESTORE' && <BackupRestorePanel />}
                   </div>
                 </section>
               );

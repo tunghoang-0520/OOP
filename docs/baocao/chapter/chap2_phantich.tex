@@ -16,7 +16,7 @@ Sơ đồ Phân cấp Chức năng BFD mô tả cấu trúc phân rã từ trên
   \item \textbf{F1.1 -- Quản trị hệ thống:} Bao gồm quản lý tài khoản người dùng, xác thực PBKDF2-SHA256 và khôi phục mật khẩu qua OTP, cấu hình ma trận phân quyền RBAC động, cấu hình tham số hệ thống, mẫu báo cáo Excel, nhật ký kiểm toán hệ thống và sao lưu/phục hồi dữ liệu.
   \item \textbf{F1.2 -- Quản lý danh mục:} Quản lý danh mục nhóm thuốc, danh mục thuốc kèm quy đổi đa đơn vị tính như Hộp, Vỉ và Viên, nhà cung cấp, khách hàng cùng tiền sử dị ứng và hạng thành viên, bảng giá và chương trình khuyến mãi.
   \item \textbf{F1.3 -- Nghiệp vụ Kho \& Cung ứng của phân hệ TV1:} Gồm bốn nhánh cấp 2 là đặt hàng và nhập kho theo lô với đầy đủ số lô, ngày sản xuất, hạn sử dụng và giá vốn lịch sử; quản lý lô tồn kho và truy vết FEFO; kiểm kê chênh lệch và xuất hủy lô hết hạn hoặc hư hỏng có phê duyệt; cùng với trả hàng và thanh toán công nợ nhà cung cấp.
-  \item \textbf{F1.4 -- Nghiệp vụ Bán hàng POS \& Khách hàng của phân hệ TV2:} Gồm bốn nhánh cấp 2 là bán hàng tại quầy POS hỗ trợ đơn OTC/Rx, kiểm tra dị ứng, tính chiết khấu theo mẫu Strategy và thanh toán tiền mặt hoặc VietQR; quản lý đơn thuốc mẫu và quét đơn thuốc OCR/QR; quản lý hóa đơn và đổi trả hàng trong 7 ngày; cùng với quản lý ca làm việc và dòng tiền thu chi trong ca.
+  \item \textbf{F1.4 -- Nghiệp vụ Bán hàng POS \& Khách hàng của phân hệ TV2:} Gồm bốn nhánh cấp 2 là bán hàng tại quầy POS hỗ trợ đơn OTC/Rx, kiểm tra dị ứng, tính chiết khấu theo mẫu Strategy và thanh toán tiền mặt hoặc VietQR; quản lý đơn thuốc mẫu và đối chiếu đơn Rx; quản lý hóa đơn và đổi trả hàng trong 7 ngày; cùng với quản lý ca làm việc và dòng tiền thu chi trong ca.
   \item \textbf{F1.5 -- Báo cáo thống kê \& Dự báo:} Tổng hợp 5 nhóm báo cáo trọng tâm \texttt{BC01--BC05}, bảng điều khiển thời gian thực qua giao thức SSE và phân tích dự báo nhập hàng theo chỉ số \texttt{DaysOfSupply} kết hợp đề xuất xả kho lô cận date.
 \end{itemize}
 
@@ -53,7 +53,6 @@ Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể c
   Ma trận phân quyền RBAC & System & \texttt{RbacMatrixController} & \texttt{PermissionManagement\-Page} & -- \\
   Cấu hình hệ thống & System & \texttt{SystemSettings\-Controller} & \texttt{SystemSettings\-Page} & -- \\
   Mẫu báo cáo Excel & System & \texttt{ExcelReportTemplate\-Controller} & \texttt{SystemSettings\-Page}, tab Mẫu báo cáo Excel & \texttt{BC01--BC05} \\
-  Sao lưu \& Phục hồi DB & System & \texttt{SystemSettings\-Controller} & \texttt{BackupRestore\-Page} & -- \\
   Cấu hình VietQR & TV2 & \texttt{VietQrController} & \texttt{VietQrSettings\-Page} & -- \\
   \midrule
   Danh mục thuốc \& Quy đổi & TV1 & \texttt{CatalogController} & \texttt{DrugCatalog\-Page} & -- \\
@@ -68,7 +67,7 @@ Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể c
   Thanh toán công nợ NCC & TV1 & \texttt{DebtPayments\-Controller} & \texttt{SupplierDebtPayment\-Page} & \texttt{BC02} \\
   \midrule
   Bán hàng POS \& Đơn Rx & TV2 & \texttt{SalesController} & \texttt{PosCheckoutPage} & \texttt{BM02, BM03} \\
-  Mẫu đơn \& Quét OCR/QR & TV2 & \texttt{PrescriptionTemplates\-Controller} & \texttt{PosCheckoutPage} & \texttt{BM03} \\
+  Mẫu đơn thuốc bác sĩ & TV2 & \texttt{PrescriptionTemplates\-Controller} & \texttt{PosCheckoutPage} & \texttt{BM03} \\
   Quản lý \& Hủy hóa đơn & TV2 & \texttt{SalesController} & \texttt{InvoiceManagement\-Page} & \texttt{BM02} \\
   Đổi trả hàng 7 ngày & TV2 & \texttt{ReturnsController} & \texttt{ReturnExchange\-Page} & \texttt{BM02} \\
   Ca làm việc \& Dòng tiền & TV2 & \texttt{ShiftsController} & \texttt{ShiftManagement\-Page} & -- \\
@@ -76,7 +75,6 @@ Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể c
   Dashboard \& Sự kiện SSE & System & \texttt{DashboardController}, \texttt{EventsController} & \texttt{DashboardPage} & -- \\
   Báo cáo Kho \& Lô & TV1 & \texttt{ReportsController} & \texttt{InventoryReports\-Page} & \texttt{BC01, BC02} \\
   Báo cáo Doanh thu \& Lãi & TV2 & \texttt{ReportsController} & \texttt{RevenueProfitReport\-Page} & \texttt{BC03--BC05} \\
-  Dự báo \& Xả kho cận date & TV2 & \texttt{ReportsController} & \texttt{ForecastAndClearance\-Page} & Dự báo / BR12 \\
 \end{longtable}
 \end{center}
 
@@ -153,11 +151,11 @@ Hệ thống được mô hình hóa thành \textbf{14 Use Case} cốt lõi, bao
     \node[uc] (uc08) at (4.2, 2.4) {\textbf{UC08}: Khách hàng, Bảng giá \& KM};
     \node[uc] (uc09) at (4.2, 1.0) {\textbf{UC09}: Bán hàng POS \& Đơn Rx};
     \node[ucsub, text width=2.4cm] (uc09inc) at (-0.1, 1.0) {Trừ kho FEFO \& Kiểm tra dị ứng};
-    \node[uc] (uc13) at (4.2, -1.4) {\textbf{UC13}: Quét đơn OCR/QR \& Mẫu đơn};
+    \node[uc] (uc13) at (4.2, -1.4) {\textbf{UC13}: Mẫu đơn thuốc Rx};
     \node[uc] (uc10) at (4.2, -2.8) {\textbf{UC10}: Quản lý \& Hủy hóa đơn 24h};
     \node[uc] (uc11) at (4.2, -4.2) {\textbf{UC11}: Đổi trả 7 ngày \& Hoàn lô};
     \node[uc] (uc12) at (0.4, -4.6) {\textbf{UC12}: Ca làm việc \& VietQR};
-    \node[uc] (uc14) at (-2.3, -5.3) {\textbf{UC14}: Báo cáo BC01--BC05 \& Dự báo};
+    \node[uc] (uc14) at (-2.3, -5.3) {\textbf{UC14}: Báo cáo BC01--BC05};
 
     % Associations: Admin (routed cleanly without crossing UC text)
     \draw[assoc] (admin.east) -- (uc01.west);
@@ -224,8 +222,8 @@ Hệ thống được mô hình hóa thành \textbf{14 Use Case} cốt lõi, bao
   \texttt{UC10} & Quản lý \& hủy hóa đơn trong 24h hoàn tồn & Admin & \textbf{Liên PH} & Phức tạp \\
   \texttt{UC11} & Đổi trả hàng 7 ngày \& hoàn tồn đúng lô & Dược sĩ, Admin & \textbf{Liên PH} & \textbf{Phức tạp} \\
   \texttt{UC12} & Quản lý ca làm việc, dòng tiền \& VietQR & Dược sĩ, Admin & \texttt{[TV2]} & Trung bình \\
-  \texttt{UC13} & Quét đơn thuốc OCR/QR \& mẫu đơn thuốc & Dược sĩ, Admin & \texttt{[TV2]} & Trung bình \\
-  \texttt{UC14} & Báo cáo \texttt{BC01--BC05}, dự báo \& sao lưu & Admin, Thủ kho, Dược sĩ & \textbf{Liên PH} & Phức tạp \\
+  \texttt{UC13} & Quản lý mẫu đơn thuốc bác sĩ & Dược sĩ, Admin & \texttt{[TV2]} & Trung bình \\
+  \texttt{UC14} & Báo cáo tổng hợp \texttt{BC01--BC05} & Admin, Thủ kho, Dược sĩ & \textbf{Liên PH} & Phức tạp \\
 \end{longtable}
 \end{center}
 
@@ -305,7 +303,7 @@ Dưới đây là đặc tả chi tiết dạng bảng chuẩn học thuật cho
     \textbf{Mục tiêu} & Hoàn tất giao dịch bán lẻ tại quầy, đảm bảo an toàn lâm sàng về đơn Rx và dị ứng, đồng thời trừ tồn kho nguyên tử theo FEFO \\
     \textbf{Tiền điều kiện} & Ca làm việc \texttt{WorkShift} đang mở; tồn tại thuốc còn hạn sử dụng trong kho TV1 \\
     \textbf{Luồng sự kiện chính} &
-      1. Dược sĩ chọn khách hàng nếu có và thêm thuốc vào giỏ hàng POS, hoặc nạp nhanh từ mẫu đơn hay quét đơn OCR/QR.\newline
+      1. Dược sĩ chọn khách hàng nếu có và thêm thuốc vào giỏ hàng POS, hoặc nạp nhanh từ mẫu đơn hay quét mã vạch.\newline
       2. Nếu có thuốc kê đơn với \texttt{IsPrescriptionRequired = true}, hệ thống yêu cầu thông tin đơn thuốc và kiểm tra hiệu lực không quá 5 ngày theo quy tắc \texttt{BR07}.\newline
       3. \texttt{ClinicalSafetyAdvisor} đối chiếu hoạt chất với tiền sử dị ứng của khách hàng để cảnh báo hoặc chặn dị ứng chéo theo quy tắc \texttt{BR11}.\newline
       4. \texttt{DiscountStrategyResolver} áp dụng chiến lược giảm giá phù hợp theo hạng thẻ, số lượng lớn hoặc khuyến mãi \texttt{BR14}.\newline
@@ -624,7 +622,7 @@ Khác với mô hình dữ liệu thụ động, toàn bộ 15 quy tắc nghiệ
   \texttt{BR09} & \textbf{Liên PH} & Hủy hóa đơn trong \textbf{24 giờ}. \textbf{Pre:} Quyền \texttt{Admin} và chưa quá 24h. \textbf{Post:} Đánh dấu hủy và hoàn tồn đúng lô đã xuất. & \texttt{Invoice.Cancel}, \texttt{PharmacyCheckout\-Facade}, \texttt{RoleGuard} \\
   \texttt{BR10} & \texttt{[TV2]} & Tích điểm và 4 hạng thẻ thành viên gồm Standard, Silver, Gold, Platinum. \textbf{Pre:} Hóa đơn gắn khách hàng. \textbf{Post:} Cộng điểm và tự động nâng hạng. & \texttt{Customer.EarnPoints}, \texttt{MemberTier\-DiscountStrategy} \\
   \texttt{BR11} & \texttt{[TV2]} & Kiểm tra dị ứng hoạt chất. \textbf{Pre:} Khách hàng có tiền sử dị ứng. \textbf{Post:} Phát cảnh báo tương tác/dị ứng chéo tại POS. & \texttt{ClinicalSafetyAdvisor}, \texttt{PharmacyCheckout\-Facade} \\
-  \texttt{BR12} & \texttt{[TV2]} & Dự báo nhập hàng theo \texttt{DaysOfSupply} và xả kho cận date. \textbf{Pre:} Có lịch sử bán và tồn lô. \textbf{Post:} Đề xuất số lượng nhập và mức giảm giá xả kho. & \texttt{SmartReorderForecast\-Service}, \texttt{NearExpiryClearance\-Strategy} \\
+  \texttt{BR12} & \texttt{[TV2]} & Chiến lược giảm giá xả kho cận date tại quầy POS. \textbf{Pre:} Tổng tiền hóa đơn đạt ngưỡng kích hoạt. \textbf{Post:} Áp dụng mức giảm giá xả kho theo trần quy định. & \texttt{NearExpiryClearance\-Strategy} \\
   \texttt{BR13} & \texttt{[TV1]} & Quản lý công nợ NCC. \textbf{Pre:} Phiếu nhập hoặc phiếu chi hợp lệ. \textbf{Post:} Tăng công nợ khi nhập và giảm trừ khi thanh toán/hủy chi. & \texttt{Supplier}, \texttt{SupplierDebtPayment}, \texttt{SupplierDebtPayment\-Service} \\
   \texttt{BR14} & \texttt{[TV2]} & Áp dụng khuyến mãi. \textbf{Pre:} Trong hạn hiệu lực, đạt đơn tối thiểu, còn lượt dùng. \textbf{Post:} Giảm giá theo mức trần quy định. & \texttt{Promotion}, \texttt{CatalogPromotion\-DiscountStrategy}, \texttt{PromotionService} \\
   \texttt{BR15} & \textbf{Liên PH} & Đổi trả hàng trong \textbf{7 ngày} và hủy phiếu đổi trả trong \textbf{24 giờ}. \textbf{Pre:} Hóa đơn chưa hủy, còn số lượng trả. \textbf{Post:} Hoàn tồn đúng \texttt{DrugBatchId} và khấu trừ doanh thu. & \texttt{ReturnReceipt}, \texttt{ReturnExchangeService}, \texttt{InventoryService} \\
@@ -656,14 +654,14 @@ Bảng~\ref{tab:rbac_matrix} trình bày ma trận phân quyền chi tiết cho 
     \midrule
     Quản lý Khách hàng, Bảng giá, Mẫu đơn & \checkmark & -- & \checkmark \\
     CRUD Chương trình Khuyến mãi \texttt{BR14} & \checkmark & -- & Xem / Áp dụng \\
-    Bán hàng POS, Quét đơn OCR/QR, Ca làm việc & \checkmark & -- & \checkmark \\
+    Bán hàng POS, Quét mã vạch, Ca làm việc & \checkmark & -- & \checkmark \\
     \textbf{Hủy hóa đơn / Hủy phiếu đổi trả trong 24h theo \texttt{BR09, BR15}} & \checkmark & -- & -- \\
     Đổi trả hàng trong 7 ngày theo \texttt{BR15} & \checkmark & -- & \checkmark \\
     \midrule
     Báo cáo Kho \& Cảnh báo \texttt{BC01--BC02} & \checkmark & \checkmark & -- \\
     Báo cáo Doanh thu \& Khách hàng/Rx \texttt{BC03--BC04} & \checkmark & -- & \checkmark \\
     Báo cáo Tổng hợp Tài chính \texttt{BC05} & \checkmark & -- & -- \\
-    Dự báo nhập hàng \& Xả kho cận date \texttt{BR12} & \checkmark & \checkmark & -- \\
+    Chiến lược xả kho cận date \texttt{BR12} & \checkmark & \checkmark & -- \\
     \bottomrule
   \end{tabularx}
 \end{table}

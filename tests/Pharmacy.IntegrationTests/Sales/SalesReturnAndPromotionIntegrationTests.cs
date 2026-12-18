@@ -307,42 +307,8 @@ public sealed class SalesReturnAndPromotionIntegrationTests
         Assert.Equal(1_287_750m, bc03.Sum(r => r.TotalCogs));
         Assert.Equal(332_250m, bc03.Sum(r => r.GrossProfit));
 
-        // 5. Kiểm tra xuất file .xlsx và .pdf sạch cho Dự báo nhập hàng & Kịch bản xả kho cận date (Mục 5.4)
-        SmartForecastSummary forecast = scope.SmartReorderForecastService.GenerateReorderForecast(fromDate, toDate, targetCoverDays: 30);
-        Assert.NotEmpty(forecast.Suggestions);
-        ReportExportRequest forecastRequest = scope.SmartReorderForecastService.BuildForecastExportRequest(forecast);
-
-        var clearanceRefDate = new DateTime(2026, 11, 1);
-        StockExpiryReportResult expiryReport = scope.InventoryReportService.GetStockAndNearExpiryReport(
-            referenceDate: clearanceRefDate,
-            warningDays: 30,
-            onlyNearExpiryOrExpired: true);
-        decimal discountFactor = 1m - NearExpiryClearanceStrategy.DiscountRate;
-        List<NearExpiryClearanceExportItem> clearanceItems = expiryReport.Items
-            .Where(i => i.IsNearExpiry)
-            .Select(i =>
-            {
-                decimal clearancePrice = Math.Round(i.Row.ListPrice * discountFactor, 0, MidpointRounding.AwayFromZero);
-                return new NearExpiryClearanceExportItem(
-                    DrugCode: i.Row.DrugCode,
-                    DrugName: i.Row.DrugName,
-                    BatchNumber: i.Row.BatchNumber,
-                    ExpiryDate: i.Row.ExpiryDate,
-                    DaysRemaining: i.DaysRemaining,
-                    QuantityOnHand: i.Row.QuantityOnHand,
-                    HistoricalCostPrice: i.Row.HistoricalCostPrice,
-                    ListPrice: i.Row.ListPrice,
-                    ClearancePrice: clearancePrice,
-                    AtRiskCapital: i.StockValue,
-                    ProjectedRevenue: i.Row.QuantityOnHand * clearancePrice,
-                    Recommendation: $"Bật mã {NearExpiryClearanceStrategy.StrategyCode} (-10%) tại POS");
-            })
-            .ToList();
-        Assert.Single(clearanceItems);
-        ReportExportRequest clearanceRequest = scope.SmartReorderForecastService.BuildNearExpiryClearanceExportRequest(
-            referenceDate: clearanceRefDate,
-            warningDays: 30,
-            items: clearanceItems);
+        // 5. Kiểm tra xuất file .xlsx và .pdf sạch cho BC05
+        ReportExportRequest bc05Request = scope.ConsolidatedReportService.BuildBc05ExportRequest(bc05);
 
         string tempDir = Path.Combine(Path.GetTempPath(), $"Pharmacy_IT14_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
@@ -351,20 +317,14 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             IReportExporter excelExporter = scope.ReportExporterFactory.Create("EXCEL");
             IReportExporter pdfExporter = scope.ReportExporterFactory.Create("PDF");
 
-            string forecastXlsx = Path.Combine(tempDir, "DuBao_NhapHang.xlsx");
-            string forecastPdf = Path.Combine(tempDir, "DuBao_NhapHang.pdf");
-            string clearanceXlsx = Path.Combine(tempDir, "XaKho_CanDate.xlsx");
-            string clearancePdf = Path.Combine(tempDir, "XaKho_CanDate.pdf");
+            string bc05Xlsx = Path.Combine(tempDir, "BC05_TongHop.xlsx");
+            string bc05Pdf = Path.Combine(tempDir, "BC05_TongHop.pdf");
 
-            excelExporter.Export(forecastRequest, forecastXlsx);
-            pdfExporter.Export(forecastRequest, forecastPdf);
-            excelExporter.Export(clearanceRequest, clearanceXlsx);
-            pdfExporter.Export(clearanceRequest, clearancePdf);
+            excelExporter.Export(bc05Request, bc05Xlsx);
+            pdfExporter.Export(bc05Request, bc05Pdf);
 
-            AssertValidZipOfficeFile(forecastXlsx);
-            AssertValidPdfFile(forecastPdf);
-            AssertValidZipOfficeFile(clearanceXlsx);
-            AssertValidPdfFile(clearancePdf);
+            AssertValidZipOfficeFile(bc05Xlsx);
+            AssertValidPdfFile(bc05Pdf);
         }
         finally
         {

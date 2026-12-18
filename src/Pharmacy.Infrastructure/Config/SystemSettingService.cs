@@ -131,7 +131,6 @@ public sealed class SystemSettingService
 
     private SystemBusinessConfig GetDefaultConfig()
     {
-        GeminiAiConfig baseGemini = _baseConfig.EffectiveGeminiAi;
         return new SystemBusinessConfig(
             NearExpiryWarningDays: _baseConfig.NearExpiryWarningDays,
             PrescriptionValidityDays: _baseConfig.PrescriptionValidityDays,
@@ -141,10 +140,6 @@ public sealed class SystemSettingService
             BulkOrderDiscountPercent: SystemBusinessConfig.DefaultBulkOrderDiscountPercent,
             BulkOrderMaxDiscountCap: SystemBusinessConfig.DefaultBulkOrderMaxDiscountCap,
             CommandTimeoutSeconds: _baseConfig.CommandTimeoutSeconds,
-            LogDirectory: _baseConfig.LogDirectory,
-            GeminiApiKey: baseGemini.ApiKey,
-            GeminiModel: baseGemini.Model,
-            GeminiTimeoutSeconds: baseGemini.TimeoutSeconds,
-            GeminiEnableDemoFallback: baseGemini.EnableDemoFallback);
+            LogDirectory: _baseConfig.LogDirectory);
     }
 }

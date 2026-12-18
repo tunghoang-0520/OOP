@@ -20,34 +20,10 @@ namespace Pharmacy.WebApi.Controllers;
 [Route("api/reports")]
 public sealed class ReportsController : ControllerBase
 {
-    public sealed record ClearanceBatchItemDto(
-        string DrugCode,
-        string DrugName,
-        string BatchNumber,
-        DateTime ExpiryDate,
-        int DaysRemaining,
-        int QuantityOnHand,
-        decimal HistoricalCostPrice,
-        decimal ListPrice,
-        decimal ClearancePrice,
-        decimal AtRiskCapital,
-        decimal ProjectedRevenue,
-        string Recommendation);
-
-    public sealed record ClearanceReportDto(
-        DateTime ReferenceDate,
-        int WarningDays,
-        int BatchCount,
-        decimal TotalAtRiskCapital,
-        decimal TotalProjectedRevenue,
-        decimal ProjectedRecoveryRatePercent,
-        IReadOnlyList<ClearanceBatchItemDto> Items);
-
     private readonly ISystemConfigProvider _systemConfigProvider;
     private readonly ICurrentUserContext _userContext;
     private readonly InventoryReportService _inventoryReportService;
     private readonly ConsolidatedReportService _consolidatedReportService;
-    private readonly SmartReorderForecastService _forecastService;
     private readonly ReportExporterFactory _exporterFactory;
     private readonly DocumentAuditEngine _auditEngine;
     private readonly ProcurementService _procurementService;
@@ -61,7 +37,6 @@ public sealed class ReportsController : ControllerBase
         ICurrentUserContext userContext,
         InventoryReportService inventoryReportService,
         ConsolidatedReportService consolidatedReportService,
-        SmartReorderForecastService forecastService,
         ReportExporterFactory exporterFactory,
         DocumentAuditEngine auditEngine,
         ProcurementService procurementService,
@@ -74,7 +49,6 @@ public sealed class ReportsController : ControllerBase
         _userContext = userContext;
         _inventoryReportService = inventoryReportService;
         _consolidatedReportService = consolidatedReportService;
-        _forecastService = forecastService;
         _exporterFactory = exporterFactory;
         _auditEngine = auditEngine;
         _procurementService = procurementService;
@@ -176,31 +150,6 @@ public sealed class ReportsController : ControllerBase
         return Ok(_auditEngine.GenerateAuditSummary(documents));
     }
 
-    [RbacFeature("reports-forecast")]
-    [HttpGet("forecast")]
-    public ActionResult<SmartForecastSummary> GetForecast(
-        [FromQuery] DateTime? fromDate = null,
-        [FromQuery] DateTime? toDate = null,
-        [FromQuery] int targetCoverDays = 30)
-    {
-        DateTime to = (toDate ?? DateTime.Today).Date;
-        DateTime from = (fromDate ?? to.AddDays(-90)).Date;
-        return Ok(_forecastService.GenerateReorderForecast(from, to, targetCoverDays));
-    }
-
-    [RbacFeature("reports-forecast")]
-    [HttpGet("clearance")]
-    public ActionResult<ClearanceReportDto> GetClearance(
-        [FromQuery] DateTime? referenceDate = null,
-        [FromQuery] int? warningDays = null)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        DateTime refDate = (referenceDate ?? DateTime.Today).Date;
-        int warnDays = warningDays ?? _systemConfigProvider.Current.NearExpiryWarningDays;
-
-        return Ok(BuildClearanceReport(refDate, warnDays));
-    }
-
     [HttpGet("export/{reportType}")]
     public IActionResult ExportReport(
         string reportType,
@@ -216,8 +165,7 @@ public sealed class ReportsController : ControllerBase
         [FromQuery] int? drugId = null,
         [FromQuery] int? categoryId = null,
         [FromQuery] BatchStatus? status = null,
-        [FromQuery] bool onlyNearOrExpired = false,
-        [FromQuery] int targetCoverDays = 30)
+        [FromQuery] bool onlyNearOrExpired = false)
     {
         DateTime to = (toDate ?? DateTime.Today).Date;
         DateTime from = (fromDate ?? to.AddMonths(-3)).Date;
@@ -321,34 +269,6 @@ public sealed class ReportsController : ControllerBase
                 prefix = "BC05_TongHop_LoiNhuan";
                 break;
             }
-            case "forecast":
-            {
-                SmartForecastSummary summary = _forecastService.GenerateReorderForecast(from, to, targetCoverDays);
-                exportRequest = _forecastService.BuildForecastExportRequest(summary);
-                prefix = "DuBao_NhapHang";
-                break;
-            }
-            case "clearance":
-            {
-                RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-                ClearanceReportDto clearance = BuildClearanceReport(refDate, warnDays);
-                var exportItems = clearance.Items.Select(x => new NearExpiryClearanceExportItem(
-                    x.DrugCode,
-                    x.DrugName,
-                    x.BatchNumber,
-                    x.ExpiryDate,
-                    x.DaysRemaining,
-                    x.QuantityOnHand,
-                    x.HistoricalCostPrice,
-                    x.ListPrice,
-                    x.ClearancePrice,
-                    x.AtRiskCapital,
-                    x.ProjectedRevenue,
-                    x.Recommendation)).ToList();
-                exportRequest = _forecastService.BuildNearExpiryClearanceExportRequest(refDate, warnDays, exportItems);
-                prefix = "XaKho_CanDate_BR12";
-                break;
-            }
             default:
                 return BadRequest(new { errorCode = "INVALID_REPORT_TYPE", message = $"Loại báo cáo '{reportType}' không được hỗ trợ." });
         }
@@ -360,57 +280,5 @@ public sealed class ReportsController : ControllerBase
             prefix);
 
         return File(bytes, contentType, fileName);
-    }
-
-    private ClearanceReportDto BuildClearanceReport(DateTime refDate, int warnDays)
-    {
-        StockExpiryReportResult stockReport = _inventoryReportService.GetStockAndNearExpiryReport(
-            referenceDate: refDate,
-            warningDays: warnDays,
-            onlyNearExpiryOrExpired: true);
-
-        var items = new List<ClearanceBatchItemDto>();
-        foreach (StockBatchReportItem item in stockReport.Items.Where(i => i.Row.QuantityOnHand > 0))
-        {
-            decimal listPrice = item.Row.ListPrice;
-            decimal clearancePrice = decimal.Round(listPrice * 0.90m, 0, MidpointRounding.AwayFromZero);
-            decimal atRiskCapital = item.Row.QuantityOnHand * item.Row.HistoricalCostPrice;
-            decimal projectedRevenue = item.IsExpired ? 0m : item.Row.QuantityOnHand * clearancePrice;
-
-            string recommendation = item.IsExpired
-                ? "ĐÃ HẾT HẠN — Chuyển lập biên bản xuất hủy (BR04), cấm bán"
-                : item.DaysRemaining <= 15
-                    ? "CẬN DATE KHẨN — Áp dụng ngay BR12 (-10%) + ưu tiên xuất FEFO"
-                    : "SẮP HẾT HẠN — Kích hoạt chiến lược NEAR_EXPIRY_10 (-10%) tại quầy POS";
-
-            items.Add(new ClearanceBatchItemDto(
-                item.Row.DrugCode,
-                item.Row.DrugName,
-                item.Row.BatchNumber,
-                item.Row.ExpiryDate,
-                item.DaysRemaining,
-                item.Row.QuantityOnHand,
-                item.Row.HistoricalCostPrice,
-                listPrice,
-                clearancePrice,
-                atRiskCapital,
-                projectedRevenue,
-                recommendation));
-        }
-
-        decimal totalAtRisk = items.Sum(i => i.AtRiskCapital);
-        decimal totalProjected = items.Sum(i => i.ProjectedRevenue);
-        decimal marginPct = totalAtRisk > 0m
-            ? decimal.Round((totalProjected / totalAtRisk) * 100m, 2, MidpointRounding.AwayFromZero)
-            : 0m;
-
-        return new ClearanceReportDto(
-            ReferenceDate: refDate,
-            WarningDays: warnDays,
-            BatchCount: items.Count,
-            TotalAtRiskCapital: totalAtRisk,
-            TotalProjectedRevenue: totalProjected,
-            ProjectedRecoveryRatePercent: marginPct,
-            Items: items);
     }
 }

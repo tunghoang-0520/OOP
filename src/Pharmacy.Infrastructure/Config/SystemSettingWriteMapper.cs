@@ -15,10 +15,6 @@ internal static class SystemSettingWriteMapper
         new(SystemSettingKeys.BulkOrderMaxDiscountCap, config.BulkOrderMaxDiscountCap.ToString(), "Mức giảm giá tối đa đơn hàng lớn"),
         new(SystemSettingKeys.CommandTimeoutSeconds, config.CommandTimeoutSeconds.ToString(), "Thời gian chờ thực thi câu lệnh SQL (giây)"),
         new(SystemSettingKeys.LogDirectory, config.LogDirectory, "Thư mục lưu nhật ký vận hành"),
-        new(SystemSettingKeys.GeminiApiKey, config.GeminiApiKey, "API Key Google Gemini Vision OCR"),
-        new(SystemSettingKeys.GeminiModel, config.GeminiModel, "Tên model Gemini Vision OCR"),
-        new(SystemSettingKeys.GeminiTimeoutSeconds, config.GeminiTimeoutSeconds.ToString(), "Thời gian chờ phản hồi Gemini AI (giây)"),
-        new(SystemSettingKeys.GeminiEnableDemoFallback, config.GeminiEnableDemoFallback ? "true" : "false", "Bật chế độ Demo Fallback khi chưa có Gemini API Key"),
         new(SystemSettingKeys.SmtpHost, config.SmtpHost, "Máy chủ SMTP gửi Email OTP thật"),
         new(SystemSettingKeys.SmtpPort, config.SmtpPort.ToString(), "Cổng SMTP"),
         new(SystemSettingKeys.SmtpUser, config.SmtpUser, "Tài khoản đăng nhập SMTP"),
@@ -85,17 +81,6 @@ internal static class SystemSettingWriteMapper
         new(SystemSettingKeys.AnomalyAlertRecipient, config.AnomalyAlertRecipient, "Địa chỉ / ID nhận cảnh báo bất thường"),
         new(SystemSettingKeys.AnomalyAlertHighValueCancelThreshold, config.AnomalyAlertHighValueCancelThreshold.ToString(), "Ngưỡng giá trị hủy hóa đơn kích hoạt cảnh báo bất thường (VNĐ)"),
         new(SystemSettingKeys.WorkingHoursStart, config.WorkingHoursStart, "Giờ bắt đầu ca làm việc chuẩn (HH:mm)"),
-        new(SystemSettingKeys.WorkingHoursEnd, config.WorkingHoursEnd, "Giờ kết thúc ca làm việc chuẩn (HH:mm)"),
-        new(SystemSettingKeys.BackupDailyRetentionCount, config.BackupDailyRetentionCount.ToString(), "Số bản sao lưu theo ngày giữ lại tối đa"),
-        new(SystemSettingKeys.BackupWeeklyRetentionCount, config.BackupWeeklyRetentionCount.ToString(), "Số bản sao lưu theo tuần giữ lại tối đa"),
-        new(SystemSettingKeys.BackupEncryptionEnabled, config.BackupEncryptionEnabled ? "true" : "false", "Bật mã hóa mật khẩu file sao lưu"),
-        new(SystemSettingKeys.BackupEncryptionPassword, config.BackupEncryptionPassword, "Mật khẩu mã hóa tệp sao lưu"),
-        new(SystemSettingKeys.RestoreRequireSuperAdmin, config.RestoreRequireSuperAdmin ? "true" : "false", "Chỉ cho phép Super Admin chạy Restore"),
-        new(SystemSettingKeys.RestoreRequirePasswordReauth, config.RestoreRequirePasswordReauth ? "true" : "false", "Bắt buộc xác thực lại mật khẩu khi chạy Restore"),
-        new(SystemSettingKeys.GoogleDriveAutoUpload, config.GoogleDriveAutoUpload ? "true" : "false", "Tự động tải bản sao lưu lên Google Drive sau khi tạo"),
-        new(SystemSettingKeys.GoogleDriveFolderName, config.GoogleDriveFolderName, "Tên thư mục lưu trữ bản sao lưu trên Google Drive"),
-        new(SystemSettingKeys.GoogleDriveFolderId, config.GoogleDriveFolderId, "ID thư mục lưu trữ trên Google Drive"),
-        new(SystemSettingKeys.GoogleDriveConnectedEmail, config.GoogleDriveConnectedEmail, "Email tài khoản Google đã liên kết"),
-        new(SystemSettingKeys.GoogleDriveEncryptedRefreshToken, config.GoogleDriveEncryptedRefreshToken, "Refresh Token OAuth 2.0 đã mã hóa của Google Drive")
+        new(SystemSettingKeys.WorkingHoursEnd, config.WorkingHoursEnd, "Giờ kết thúc ca làm việc chuẩn (HH:mm)")
     ];
 }

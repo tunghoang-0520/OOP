@@ -57,11 +57,6 @@ public sealed record UpdateSystemSettingsRequest(
     int? BulkOrderMaxDiscountCap = null,
     int? CommandTimeoutSeconds = null,
     string? LogDirectory = null,
-    string? GeminiApiKey = null,
-    bool ClearGeminiApiKey = false,
-    string? GeminiModel = null,
-    int? GeminiTimeoutSeconds = null,
-    bool? GeminiEnableDemoFallback = null,
     string? SmtpHost = null,
     int? SmtpPort = null,
     string? SmtpUser = null,
@@ -131,14 +126,4 @@ public sealed record UpdateSystemSettingsRequest(
     string? AnomalyAlertRecipient = null,
     int? AnomalyAlertHighValueCancelThreshold = null,
     string? WorkingHoursStart = null,
-    string? WorkingHoursEnd = null,
-    // Nhóm 11: Sao lưu & Phục hồi (Backup & Restore)
-    int? BackupDailyRetentionCount = null,
-    int? BackupWeeklyRetentionCount = null,
-    bool? BackupEncryptionEnabled = null,
-    string? BackupEncryptionPassword = null,
-    bool ClearBackupEncryptionPassword = false,
-    bool? RestoreRequireSuperAdmin = null,
-    bool? RestoreRequirePasswordReauth = null,
-    bool? GoogleDriveAutoUpload = null,
-    string? GoogleDriveFolderName = null);
+    string? WorkingHoursEnd = null);

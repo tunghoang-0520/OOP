@@ -198,18 +198,6 @@ classDiagram
     IDiscountStrategy <|.. CatalogPromotionDiscountStrategy
     IDiscountStrategy <|.. MemberTierAndPromotionDiscountStrategy
     DiscountStrategyResolver o-- IDiscountStrategy
-
-    class IPrescriptionQrParserStrategy {
-        <<interface>>
-    }
-
-    class JsonPrescriptionQrStrategy
-    class InternalCodePrescriptionQrStrategy
-    class NationalUrlPrescriptionQrStrategy
-
-    IPrescriptionQrParserStrategy <|.. JsonPrescriptionQrStrategy
-    IPrescriptionQrParserStrategy <|.. InternalCodePrescriptionQrStrategy
-    IPrescriptionQrParserStrategy <|.. NationalUrlPrescriptionQrStrategy
 ```
 
 ### 3.3. Observer Pattern (Event Bus & Cảnh báo)

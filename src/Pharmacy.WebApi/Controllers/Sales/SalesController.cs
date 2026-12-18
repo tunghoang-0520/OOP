@@ -34,8 +34,6 @@ public sealed class SalesController : ControllerBase
 
     public sealed record CancelInvoiceRequest(string Reason);
 
-    public sealed record ParsePrescriptionQrRequest(string QrPayload);
-
     public sealed record InvoiceManagementSummaryDto(
         int Id,
         string InvoiceCode,
@@ -92,7 +90,6 @@ public sealed class SalesController : ControllerBase
     private readonly SalesService _salesService;
     private readonly PharmacyCheckoutFacade _checkoutFacade;
     private readonly ClinicalSafetyAdvisor _clinicalSafetyAdvisor;
-    private readonly PrescriptionScanService _scanService;
     private readonly ISystemConfigProvider _systemConfigProvider;
     private readonly ICurrentUserContext _userContext;
     private readonly ICustomerRepository _customerRepo;
@@ -104,7 +101,6 @@ public sealed class SalesController : ControllerBase
         SalesService salesService,
         PharmacyCheckoutFacade checkoutFacade,
         ClinicalSafetyAdvisor clinicalSafetyAdvisor,
-        PrescriptionScanService scanService,
         ISystemConfigProvider systemConfigProvider,
         ICurrentUserContext userContext,
         ICustomerRepository customerRepo,
@@ -115,7 +111,6 @@ public sealed class SalesController : ControllerBase
         _salesService = salesService;
         _checkoutFacade = checkoutFacade;
         _clinicalSafetyAdvisor = clinicalSafetyAdvisor;
-        _scanService = scanService;
         _systemConfigProvider = systemConfigProvider;
         _userContext = userContext;
         _customerRepo = customerRepo;
@@ -346,35 +341,5 @@ public sealed class SalesController : ControllerBase
     {
         Invoice cancelled = _salesService.CancelInvoice(id, request.Reason, DateTime.Now);
         return Ok(cancelled);
-    }
-
-    [RbacFeature("pos")]
-    [HttpPost("parse-prescription-qr")]
-    public ActionResult<PrescriptionScanResult> ParsePrescriptionQr([FromBody] ParsePrescriptionQrRequest request)
-    {
-        return Ok(_scanService.ParseQrPayload(request.QrPayload));
-    }
-
-    [RbacFeature("pos")]
-    [HttpPost("scan-prescription-image")]
-    [RequestSizeLimit(PrescriptionScanService.MaxImageBytes)]
-    public async Task<ActionResult<PrescriptionScanResult>> ScanPrescriptionImage(
-        [FromForm] IFormFile? image,
-        [FromForm] string? extractedQrText = null,
-        CancellationToken cancellationToken = default)
-    {
-        if (image is null || image.Length == 0)
-        {
-            return BadRequest(new { errorCode = "VALIDATION_ERROR", message = "Vui lòng chọn tệp ảnh đơn thuốc." });
-        }
-
-        await using var ms = new MemoryStream();
-        await image.CopyToAsync(ms, cancellationToken);
-        PrescriptionScanResult result = await _scanService.ScanImageAsync(
-            ms.ToArray(),
-            image.ContentType,
-            cancellationToken,
-            extractedQrText);
-        return Ok(result);
     }
 }

@@ -93,7 +93,6 @@ $migrationFiles = @(
     "08_AddPrintAndPeripheralSettings.sql",
     "08_AddSalesPricingTaxSettings.sql",
     "09_AddSecurityAuditBackupSettings.sql",
-    "10_AddGoogleDriveBackupSettings.sql",
     "10_AddWorkShiftManagement.sql",
     "11_UpgradeBranch2Catalog.sql",
     "12_UpgradeCommercialGaps.sql",

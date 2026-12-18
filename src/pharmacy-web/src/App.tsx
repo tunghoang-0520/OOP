@@ -22,10 +22,8 @@ import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
 import { ShiftManagementPage } from './features/sales/ShiftManagementPage';
 import { InvoiceManagementPage } from './features/sales/InvoiceManagementPage';
 import { RevenueProfitReportPage } from './features/sales/RevenueProfitReportPage';
-import { ForecastAndClearancePage } from './features/sales/ForecastAndClearancePage';
 import { SystemSettingsPage } from './features/system/SystemSettingsPage';
 import { PermissionManagementPage } from './features/system/PermissionManagementPage';
-import { BackupRestorePage } from './features/system/BackupRestorePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -81,14 +79,6 @@ export function App() {
                   element={
                     <RoleRouteGuard featureKey="system-settings" allowedRoles={['Admin']}>
                       <SystemSettingsPage />
-                    </RoleRouteGuard>
-                  }
-                />
-                <Route
-                  path="backup-restore"
-                  element={
-                    <RoleRouteGuard featureKey="backup-restore" allowedRoles={['Admin']}>
-                      <BackupRestorePage />
                     </RoleRouteGuard>
                   }
                 />
@@ -217,14 +207,6 @@ export function App() {
                   element={
                     <RoleRouteGuard featureKey="reports-procurement" allowedRoles={['Admin', 'WarehouseManager']}>
                       <InventoryReportsPage initialTab="bc02" />
-                    </RoleRouteGuard>
-                  }
-                />
-                <Route
-                  path="reports/forecast"
-                  element={
-                    <RoleRouteGuard featureKey="reports-forecast" allowedRoles={['Admin', 'WarehouseManager']}>
-                      <ForecastAndClearancePage />
                     </RoleRouteGuard>
                   }
                 />

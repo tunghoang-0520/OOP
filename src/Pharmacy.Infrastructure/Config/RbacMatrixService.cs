@@ -17,7 +17,6 @@ public sealed class RbacMatrixService
         new("users", "Quản trị Hệ thống", "Quản lý Tài khoản (/users)", "/users", "Toàn quyền", null, null, IsAdminLocked: true),
         new("permissions", "Quản trị Hệ thống", "Phân quyền (/permissions)", "/permissions", "Toàn quyền", null, null, IsAdminLocked: true),
         new("system-settings", "Quản trị Hệ thống", "Quản lý Cấu hình (/system-settings)", "/system-settings", "Toàn quyền", null, null),
-        new("backup-restore", "Quản trị Hệ thống", "Sao lưu và Phục hồi (/backup-restore)", "/backup-restore", "Toàn quyền", null, null),
         new("profile", "Quản trị Hệ thống", "Hồ sơ cá nhân & Đổi mật khẩu", null, "Toàn quyền", "Toàn quyền", "Toàn quyền"),
 
         // 2. Quản lý Danh mục
@@ -42,7 +41,6 @@ public sealed class RbacMatrixService
         new("reports-revenue", "Báo cáo", "Doanh thu (/reports/revenue)", "/reports/revenue", "Toàn quyền", null, "Xem"),
         new("reports-inventory", "Báo cáo", "Cận date (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
         new("reports-procurement", "Báo cáo", "Công nợ (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
-        new("reports-forecast", "Báo cáo", "Dự báo (/reports/forecast)", "/reports/forecast", "Toàn quyền", "Toàn quyền", null),
     ];
 
     private readonly IRbacMatrixRepository _repository;

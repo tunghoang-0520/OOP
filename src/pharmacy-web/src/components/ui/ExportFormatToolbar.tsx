@@ -11,7 +11,7 @@ export interface ReportFormatOption {
 }
 
 interface ExportFormatToolbarProps {
-  reportType: 'bc01' | 'bc02' | 'bc03' | 'bc04' | 'bc05' | 'forecast' | 'clearance';
+  reportType: 'bc01' | 'bc02' | 'bc03' | 'bc04' | 'bc05';
   queryParams?: Record<string, string | number | boolean | undefined | null>;
   label?: string;
 }

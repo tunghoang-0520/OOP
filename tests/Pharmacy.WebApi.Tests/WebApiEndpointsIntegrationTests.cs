@@ -72,18 +72,6 @@ public sealed class PharmacyWebApiFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<Pharmacy.Shared.Contracts.IExcelReportTemplateProvider>(_ =>
                 new Pharmacy.Infrastructure.Exporters.FileSystemExcelReportTemplateProvider(_tempTemplateDir));
-            services.AddSingleton<Pharmacy.Sales.Contracts.IPrescriptionOcrProvider>(sp =>
-            {
-                Pharmacy.Infrastructure.Config.PharmacyAppConfig cfg = sp.GetRequiredService<Pharmacy.Infrastructure.Config.PharmacyAppConfig>();
-                Pharmacy.Infrastructure.Config.PharmacyAppConfig offlineCfg = cfg with
-                {
-                    GeminiAi = new Pharmacy.Infrastructure.Config.GeminiAiConfig(string.Empty, "gemini-3.5-flash-lite", 20, true)
-                };
-                return new Pharmacy.Infrastructure.Ai.GeminiPrescriptionOcrProvider(
-                    new HttpClient(),
-                    offlineCfg,
-                    systemConfigProvider: null);
-            });
         });
     }
 

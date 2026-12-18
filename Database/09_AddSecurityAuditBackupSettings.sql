@@ -1,9 +1,8 @@
 -- ============================================================================
 -- 09_AddSecurityAuditBackupSettings.sql
--- Bổ sung 26 khóa cấu hình thuộc 3 nhóm:
+-- Bổ sung 20 khóa cấu hình thuộc 2 nhóm:
 --   - Nhóm 9: Bảo mật & Kiểm soát truy cập (SECURITY_ACCESS)
 --   - Nhóm 10: Nhật ký & Giám sát (AUDIT_LOG)
---   - Nhóm 11: Sao lưu & Phục hồi (BACKUP_RESTORE)
 -- Đồng thời mở rộng SettingValue lên NVARCHAR(1000) và tạo bảng dbo.SystemAuditLog.
 -- ============================================================================
 
@@ -67,14 +66,7 @@ USING (VALUES
     ('AnomalyAlertRecipient',              N'',             N'Địa chỉ / ID nhận cảnh báo bất thường'),
     ('AnomalyAlertHighValueCancelThreshold', N'2000000',    N'Ngưỡng giá trị hủy hóa đơn kích hoạt cảnh báo bất thường (VNĐ)'),
     ('WorkingHoursStart',                  N'07:00',        N'Giờ bắt đầu ca làm việc chuẩn (HH:mm)'),
-    ('WorkingHoursEnd',                    N'22:00',        N'Giờ kết thúc ca làm việc chuẩn (HH:mm)'),
-    -- Nhóm 11: Sao lưu & Phục hồi (Backup & Restore)
-    ('BackupDailyRetentionCount',          N'7',            N'Số bản sao lưu theo ngày giữ lại tối đa'),
-    ('BackupWeeklyRetentionCount',         N'4',            N'Số bản sao lưu theo tuần giữ lại tối đa'),
-    ('BackupEncryptionEnabled',            N'true',         N'Bật mã hóa mật khẩu file sao lưu'),
-    ('BackupEncryptionPassword',           N'',             N'Mật khẩu mã hóa tệp sao lưu'),
-    ('RestoreRequireSuperAdmin',           N'true',         N'Chỉ cho phép Super Admin chạy Restore'),
-    ('RestoreRequirePasswordReauth',       N'true',         N'Bắt buộc xác thực lại mật khẩu khi chạy Restore')
+    ('WorkingHoursEnd',                    N'22:00',        N'Giờ kết thúc ca làm việc chuẩn (HH:mm)')
 ) AS source (SettingKey, SettingValue, Description)
 ON target.SettingKey = source.SettingKey
 WHEN NOT MATCHED THEN

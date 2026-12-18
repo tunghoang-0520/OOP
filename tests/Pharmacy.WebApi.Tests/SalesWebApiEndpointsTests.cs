@@ -153,7 +153,7 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
     [Fact]
     public async Task Rbac_SalesEndpoints_BlockUnauthorizedRolesWith403()
     {
-        // Pharmacist bị chặn tạo khuyến mãi (BR14) và xem dự báo nhập hàng (5.4)
+        // Pharmacist bị chặn tạo khuyến mãi (BR14)
         using var pharmacistClient = CreateCookieClient();
         HttpResponseMessage salesLogin = await LoginAsync(pharmacistClient, "banhang01", "BanHang@123");
         Assert.Equal(HttpStatusCode.OK, salesLogin.StatusCode);
@@ -171,10 +171,6 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
             description = "Kiểm tra chặn Pharmacist"
         });
         Assert.Equal(HttpStatusCode.Forbidden, createPromoRes.StatusCode);
-
-        HttpResponseMessage forecastRes = await pharmacistClient.GetAsync(
-            "/api/reports/forecast?fromDate=2026-09-01&toDate=2026-12-01&targetCoverDays=30");
-        Assert.Equal(HttpStatusCode.Forbidden, forecastRes.StatusCode);
 
         // WarehouseManager bị chặn lập hóa đơn POS (4.2) và lập phiếu đổi trả (4.3)
         using var warehouseClient = CreateCookieClient();
@@ -201,7 +197,7 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
     }
 
     [Fact]
-    public async Task SalesAndForecastExports_Bc03Bc05ForecastAndClearance_ReturnValidExcelAndPdfStreams()
+    public async Task SalesExports_Bc03Bc04AndBc05_ReturnValidExcelAndPdfStreams()
     {
         using var client = CreateCookieClient();
         HttpResponseMessage loginRes = await LoginAsync(client, "admin", "Admin@123");
@@ -210,9 +206,8 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
         (string ReportType, string Query)[] targets =
         [
             ("bc03", "fromDate=2026-09-01&toDate=2026-12-01"),
-            ("bc05", "fromDate=2026-09-01&toDate=2026-12-01"),
-            ("forecast", "fromDate=2026-09-01&toDate=2026-12-01&targetCoverDays=30"),
-            ("clearance", "referenceDate=2026-12-01&warningDays=30")
+            ("bc04", "fromDate=2026-09-01&toDate=2026-12-01"),
+            ("bc05", "fromDate=2026-09-01&toDate=2026-12-01")
         ];
 
         foreach ((string reportType, string query) in targets)
@@ -412,45 +407,5 @@ public sealed class SalesWebApiEndpointsTests : IClassFixture<PharmacyWebApiFact
         Assert.Contains("245000", qrPayload);
         Assert.Contains("PHARMCARE HD-20261201", qrPayload);
         Assert.Equal("PHARMCARE HD-20261201", genRoot.GetProperty("transferContent").GetString());
-    }
-
-    [Fact]
-    public async Task SalesScanEndpoints_ParseQrAndScanImageDemoFallback_ReturnMatchedItems()
-    {
-        using var client = CreateCookieClient();
-        HttpResponseMessage loginRes = await LoginAsync(client, "banhang01", "BanHang@123");
-        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
-
-        string qrJson = """
-            {"bac_si":"BS. Test","co_so_kham_chua_benh":"BV Test","chan_doan":"Cảm cúm","thong_tin_don_thuoc":[{"ten_thuoc":"Paracetamol","ham_luong":"500mg","so_luong":2,"cach_dung":"Ngày 2 lần"}]}
-            """;
-
-        HttpResponseMessage qrRes = await client.PostAsJsonAsync("/api/sales/parse-prescription-qr", new
-        {
-            qrPayload = qrJson
-        });
-        Assert.Equal(HttpStatusCode.OK, qrRes.StatusCode);
-
-        using (var qrDoc = JsonDocument.Parse(await qrRes.Content.ReadAsStringAsync()))
-        {
-            JsonElement root = qrDoc.RootElement;
-            Assert.Equal("QrCode", root.GetProperty("sourceMode").GetString());
-            JsonElement items = root.GetProperty("items");
-            Assert.Equal(1, items.GetArrayLength());
-            Assert.True(items[0].GetProperty("matchedDrugId").GetInt32() > 0);
-        }
-
-        byte[] minimalPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
-        using var form = new MultipartFormDataContent();
-        using var fileContent = new ByteArrayContent(minimalPng);
-        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
-        form.Add(fileContent, "image", "rx.png");
-
-        HttpResponseMessage scanRes = await client.PostAsync("/api/sales/scan-prescription-image", form);
-        Assert.Equal(HttpStatusCode.OK, scanRes.StatusCode);
-
-        using var scanDoc = JsonDocument.Parse(await scanRes.Content.ReadAsStringAsync());
-        JsonElement scanRoot = scanDoc.RootElement;
-        Assert.True(scanRoot.GetProperty("items").GetArrayLength() >= 1);
     }
 }

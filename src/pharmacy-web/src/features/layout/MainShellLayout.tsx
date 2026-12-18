@@ -10,7 +10,6 @@ import {
   Camera,
   ChevronDown,
   CreditCard,
-  DatabaseBackup,
   FileText,
   PackageCheck,
   Pill,
@@ -22,7 +21,6 @@ import {
   Tag,
   Trash2,
   Truck,
-  TrendingUp,
   Users,
   Wallet,
   X,
@@ -79,20 +77,18 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Công nợ', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-forecast', to: '/reports/forecast', label: 'Dự báo', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
 
   // 1. Quản trị hệ thống (BFD)
   { featureKey: 'users', to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
   { featureKey: 'permissions', to: '/permissions', label: 'Phân quyền', group: 'SYS', icon: <ShieldCheck className="w-4 h-4" />, roles: ['Admin'] },
   { featureKey: 'system-settings', to: '/system-settings', label: 'Quản lý Cấu hình', group: 'SYS', icon: <SlidersHorizontal className="w-4 h-4" />, roles: ['Admin'] },
-  { featureKey: 'backup-restore', to: '/backup-restore', label: 'Sao lưu và Phục hồi', group: 'SYS', icon: <DatabaseBackup className="w-4 h-4" />, roles: ['Admin'] },
 ];
 
 const SECTIONS: SectionSpec[] = [
   { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
-  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo', subtitle: 'Doanh thu, tồn kho, công nợ, dự báo', icon: <BarChart3 className="w-4 h-4" /> },
+  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo', subtitle: 'Doanh thu, tồn kho, công nợ', icon: <BarChart3 className="w-4 h-4" /> },
   { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, phân quyền, cấu hình & VietQR', icon: <Settings className="w-4 h-4" /> },
 ];
 

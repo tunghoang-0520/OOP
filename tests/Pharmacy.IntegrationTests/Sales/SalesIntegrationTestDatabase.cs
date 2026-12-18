@@ -176,7 +176,6 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
             "08_AddPrintAndPeripheralSettings.sql",
             "08_AddSalesPricingTaxSettings.sql",
             "09_AddSecurityAuditBackupSettings.sql",
-            "10_AddGoogleDriveBackupSettings.sql",
             "10_AddWorkShiftManagement.sql",
             "11_UpgradeBranch2Catalog.sql",
             "12_UpgradeCommercialGaps.sql",
@@ -480,7 +479,6 @@ public sealed class SalesIntegrationScope : IDisposable
     public SalesService SalesService { get; }
     public ReturnExchangeService ReturnExchangeService { get; }
     public ConsolidatedReportService ConsolidatedReportService { get; }
-    public SmartReorderForecastService SmartReorderForecastService { get; }
 
     public SalesIntegrationScope(
         SqlConnectionFactory connectionFactory,
@@ -571,11 +569,6 @@ public sealed class SalesIntegrationScope : IDisposable
 
         ConsolidatedReportService = new ConsolidatedReportService(
             reportRepo: ConsolidatedReportRepository,
-            userContext: UserContext);
-
-        SmartReorderForecastService = new SmartReorderForecastService(
-            reportRepo: ConsolidatedReportRepository,
-            inventoryQueryService: InventoryQueryService,
             userContext: UserContext);
     }
 

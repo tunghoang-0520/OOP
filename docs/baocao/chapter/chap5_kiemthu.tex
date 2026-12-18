@@ -56,7 +56,7 @@ Tổng hợp toàn bộ giải pháp \texttt{PharmacyManagement.sln} gồm 3 d�
 \toprule
 \textbf{Dự án kiểm thử} & \textbf{Số ca} & \textbf{Môi trường} & \textbf{Phạm vi kiểm chứng chính} \\
 \midrule
-\texttt{Pharmacy.UnitTests} & 165 & Độc lập, 0 DB, Moq & Thực thể Domain với 0 lớp Anemic, \texttt{FefoAllocator}, 5 GoF Patterns, Strategy giảm giá, Facade thanh toán, Đổi trả, Lâm sàng, Dự báo, Khung mẫu Excel, Auth/WorkShift/VietQR/RBAC. \textbf{Kết quả: 165/165 PASS, 0 failed, 0 skipped.} \\
+\texttt{Pharmacy.UnitTests} & 164 & Độc lập, 0 DB, Moq & Thực thể Domain với 0 lớp Anemic, \texttt{FefoAllocator}, GoF Patterns, Strategy giảm giá, Facade thanh toán, Đổi trả, Lâm sàng, Khung mẫu Excel, Auth/WorkShift/VietQR/RBAC. \textbf{Kết quả: PASS 100\%, 0 failed, 0 skipped.} \\
 \texttt{Pharmacy.\-IntegrationTests} & 15 & SQL Server thật & Giao dịch ACID Rollback khi lỗi giữa chừng, kiểm soát RBAC 3 vai trò, \texttt{DocumentAuditEngine}, truy vấn tổng hợp \texttt{BC01--BC05}. \textbf{Kết quả: 15/15 PASS, 0 failed, 0 skipped.} \\
 \texttt{Pharmacy.WebApi.Tests} & 17 & \texttt{WebApplication\-Factory<Program>} & Xác thực Cookie + PBKDF2, chặn quyền HTTP 403, Live OCP tại \texttt{/api/reports/\-export-formats} và \texttt{/api/sales/\-discount-strategies}, CRUD khung mẫu Excel, xuất \texttt{.xlsx}/\texttt{.pdf}. \textbf{Kết quả: 17/17 PASS, 0 failed, 0 skipped.} \\
 \midrule
@@ -93,8 +93,8 @@ Bảng~\ref{tab:test_matrix} trình bày ma trận truy vết chi tiết toàn b
 \texttt{PharmacyCheckoutFacade\-Tests} & TV2 & UC09, UC10, BR07--BR09 & Facade \& Mock: Điều phối bán hàng OTC/Rx, kiểm tra đơn bác sĩ với thuốc Rx, trừ tồn FEFO và ghi nhận hóa đơn. & PASS \\
 \texttt{CustomerAndDiscount\-StrategyTests} & TV2 & UC08, BR10, BR14, GoF & Strategy theo OCP: Tính chiết khấu khách hàng Thường, VIP, Thành viên và tích lũy điểm sau thanh toán. & PASS \\
 \texttt{ReturnExchangeTests} & TV2 & UC11, BR15 & BVA \& State: Đổi trả trong hạn cho phép, chặn trả quá số lượng đã mua, hoàn tồn đúng lô xuất ban đầu. & PASS \\
-\texttt{ClinicalSafetyAnd\-ForecastTests} & TV2 & UC09, UC14, BR11, BR12 & EP \& Exception: Cảnh báo tương tác thuốc chống chỉ định, dự báo nhu cầu nhập hàng theo lịch sử bán. & PASS \\
-\textit{Nhóm UnitTest bổ trợ} gồm \texttt{Auth}, \texttt{WorkShift}, \texttt{VietQR}, \texttt{OCR/QR}, \texttt{RBAC}, \texttt{Settings}, \texttt{Commercial} & TV1+TV2 & UC01--UC14, Auth & Kiểm thử đơn vị phần xác thực PBKDF2, ca làm việc, sinh mã VietQR động, đọc mã vạch/OCR, \texttt{RoleGuard}, cấu hình hệ thống và hóa đơn thương mại; cùng 9 nhóm trên tạo đủ 165 ca UnitTests. & PASS, 165 tổng \\
+\texttt{ClinicalSafetyAnd\-ForecastTests} & TV2 & UC09, BR11, BR12 & EP \& Exception: Cảnh báo tương tác thuốc chống chỉ định và chiến lược giảm giá xả kho cận date. & PASS \\
+\textit{Nhóm UnitTest bổ trợ} gồm \texttt{Auth}, \texttt{WorkShift}, \texttt{VietQR}, \texttt{RBAC}, \texttt{Settings}, \texttt{Commercial} & TV1+TV2 & UC01--UC14, Auth & Kiểm thử đơn vị phần xác thực PBKDF2, ca làm việc, sinh mã VietQR động, \texttt{RoleGuard}, cấu hình hệ thống và hóa đơn thương mại; cùng các nhóm trên tạo đủ bộ UnitTests. & PASS \\
 \midrule
 \texttt{InventoryIntegrationTests} & TV1 & UC04--UC07 & SQL Server thật: Nhập kho tăng tồn lô, thanh toán nợ NCC, xuất hủy ghi nhật ký kiểm toán \texttt{DocumentAuditEngine}. & PASS, 7 ca \\
 \texttt{SalesAcidRollback\-IntegrationTests} & TV2 & UC09, UC10, ACID & SQL Server thật: Giả lập lỗi ghi chi tiết hóa đơn ở bước cuối, xác minh Rollback toàn bộ tồn kho lô. & PASS, 3 ca \\

@@ -48,8 +48,6 @@ public sealed class SystemConfigProvider : ISystemConfigProvider
             s => s.SettingValue,
             StringComparer.OrdinalIgnoreCase);
 
-        GeminiAiConfig baseGemini = baseConfig.EffectiveGeminiAi;
-
         return new SystemBusinessConfig(
             NearExpiryWarningDays: ParseIntOrDefault(
                 lookup.GetValueOrDefault(SystemSettingKeys.NearExpiryWarningDays),
@@ -78,19 +76,6 @@ public sealed class SystemConfigProvider : ISystemConfigProvider
             LogDirectory: ParseStringOrDefault(
                 lookup.GetValueOrDefault(SystemSettingKeys.LogDirectory),
                 baseConfig.LogDirectory),
-            GeminiApiKey: ParseStringOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GeminiApiKey),
-                baseGemini.ApiKey,
-                allowEmpty: true),
-            GeminiModel: ParseStringOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GeminiModel),
-                baseGemini.Model),
-            GeminiTimeoutSeconds: ParseIntOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GeminiTimeoutSeconds),
-                baseGemini.TimeoutSeconds, 5, 120),
-            GeminiEnableDemoFallback: ParseBoolOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GeminiEnableDemoFallback),
-                baseGemini.EnableDemoFallback),
             SmtpHost: ParseStringOrDefault(
                 lookup.GetValueOrDefault(SystemSettingKeys.SmtpHost),
                 SystemBusinessConfig.DefaultSmtpHost,
@@ -309,45 +294,7 @@ public sealed class SystemConfigProvider : ISystemConfigProvider
                 SystemBusinessConfig.DefaultWorkingHoursStart),
             WorkingHoursEnd: ParseStringOrDefault(
                 lookup.GetValueOrDefault(SystemSettingKeys.WorkingHoursEnd),
-                SystemBusinessConfig.DefaultWorkingHoursEnd),
-            // Nhóm 11: Sao lưu & Phục hồi (Backup & Restore)
-            BackupDailyRetentionCount: ParseIntOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.BackupDailyRetentionCount),
-                SystemBusinessConfig.DefaultBackupDailyRetentionCount, 1, 90),
-            BackupWeeklyRetentionCount: ParseIntOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.BackupWeeklyRetentionCount),
-                SystemBusinessConfig.DefaultBackupWeeklyRetentionCount, 0, 52),
-            BackupEncryptionEnabled: ParseBoolOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.BackupEncryptionEnabled),
-                SystemBusinessConfig.DefaultBackupEncryptionEnabled),
-            BackupEncryptionPassword: ParseStringOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.BackupEncryptionPassword),
-                string.Empty,
-                allowEmpty: true),
-            RestoreRequireSuperAdmin: ParseBoolOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.RestoreRequireSuperAdmin),
-                SystemBusinessConfig.DefaultRestoreRequireSuperAdmin),
-            RestoreRequirePasswordReauth: ParseBoolOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.RestoreRequirePasswordReauth),
-                SystemBusinessConfig.DefaultRestoreRequirePasswordReauth),
-            GoogleDriveAutoUpload: ParseBoolOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GoogleDriveAutoUpload),
-                SystemBusinessConfig.DefaultGoogleDriveAutoUpload),
-            GoogleDriveFolderName: ParseStringOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GoogleDriveFolderName),
-                SystemBusinessConfig.DefaultGoogleDriveFolderName),
-            GoogleDriveFolderId: ParseStringOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GoogleDriveFolderId),
-                string.Empty,
-                allowEmpty: true),
-            GoogleDriveConnectedEmail: ParseStringOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GoogleDriveConnectedEmail),
-                string.Empty,
-                allowEmpty: true),
-            GoogleDriveEncryptedRefreshToken: ParseStringOrDefault(
-                lookup.GetValueOrDefault(SystemSettingKeys.GoogleDriveEncryptedRefreshToken),
-                string.Empty,
-                allowEmpty: true));
+                SystemBusinessConfig.DefaultWorkingHoursEnd));
     }
 
     private static int ParseIntOrDefault(string? raw, int fallback, int min, int max)

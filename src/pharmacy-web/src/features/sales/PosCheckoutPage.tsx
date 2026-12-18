@@ -4,7 +4,6 @@ import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { VietQrPaymentModal } from './VietQrPaymentModal';
-import { PrescriptionScannerModal } from './PrescriptionScannerModal';
 import { OpenShiftModal } from './OpenShiftModal';
 import { PosReceiptModal } from './pos/PosReceiptModal';
 import { PosDrugSearchPanel } from './pos/PosDrugSearchPanel';
@@ -20,12 +19,12 @@ export function PosCheckoutPage() {
     isAdmin, pharmacyProfile, printSettings, navigate,
     tab, addMode, setAddMode, drugSearch, setDrugSearch, invoiceCode,
     matchedCustomer, setManualPromoOverride,
-    cart, setCart, error, qrModalOpen, setQrModalOpen, scannerOpen, setScannerOpen,
+    cart, setCart, error, qrModalOpen, setQrModalOpen,
     completedReceipt, setCompletedReceipt, quickOpenShiftModal, setQuickOpenShiftModal,
     loadingShift, hasOpenShift, activeShift, drugs, unitConversionsByDrug, salesRules,
     invoices, loadingInvoices, drugMap, filteredDrugs, cartQuantities,
     finalTotal, medicalSupplyCategoryIds,
-    addDrugToCart, handleApplyScannedItems, checkoutMutation, cancelInvoiceMutation,
+    addDrugToCart, checkoutMutation, cancelInvoiceMutation,
   } = state;
 
   const historyCols: DataTableColumn<InvoiceDto>[] = [
@@ -95,7 +94,6 @@ export function PosCheckoutPage() {
           <PosDrugSearchPanel
             addMode={addMode}
             onAddModeChange={setAddMode}
-            onOpenScanner={() => setScannerOpen(true)}
             drugSearch={drugSearch}
             onDrugSearchChange={setDrugSearch}
             drugs={drugs}
@@ -152,12 +150,6 @@ export function PosCheckoutPage() {
         isSubmitting={checkoutMutation.isPending}
         submitError={error}
         onConfirmPaid={() => checkoutMutation.mutate()}
-      />
-      <PrescriptionScannerModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        drugs={drugs}
-        onApplyToCart={handleApplyScannedItems}
       />
       <OpenShiftModal open={quickOpenShiftModal} onClose={() => setQuickOpenShiftModal(false)} />
     </div>

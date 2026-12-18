@@ -12,10 +12,9 @@ using Pharmacy.Shared.Security;
 namespace Pharmacy.UnitTests.Sales;
 
 /// <summary>
-/// Bộ Unit Tests AAA (100% độc lập SQL Server) kiểm chứng các tính năng mở rộng:
+/// Bộ Unit Tests AAA (100% độc lập SQL Server) kiểm chứng các tính năng lâm sàng và xả kho:
 /// - UT22: BR11 Trợ lý An toàn Lâm sàng (trùng hoạt chất Paracetamol, tương tác Diosmectite ↔ Amoxicillin).
 /// - UT23: BR12 GoF Strategy #4 NearExpiryClearanceStrategy (BVA biên 99,999 vs 100,000, trần 150,000 &amp; OCP Resolver 4 chiến lược).
-/// - UT24: F2.4.2 Dự báo Nhập hàng Thông minh (AvgDailySales, DaysOfSupply, SuggestedReorderQty &amp; RBAC chặn Pharmacist).
 /// </summary>
 public sealed class ClinicalSafetyAndForecastTests
 {
@@ -88,106 +87,6 @@ public sealed class ClinicalSafetyAndForecastTests
         Assert.Equal(4, resolver.GetAllStrategies().Count);
         Assert.Same(nearExpiry, resolver.Resolve("near_expiry_10"));
         Assert.Same(nearExpiry, resolver.Resolve("NEAR_EXPIRY_10"));
-    }
-
-    [Fact]
-    public void UT24_SmartReorderForecastService_CalculatesExactDaysOfSupplyPrioritiesAndEnforcesRbac()
-    {
-        // Arrange — Kỳ phân tích 30 ngày (01/11/2026 – 30/11/2026), mục tiêu phủ tồn 30 ngày
-        var fromDate = new DateTime(2026, 11, 1);
-        var toDate = new DateTime(2026, 11, 30);
-
-        var activeDrugs = new List<DrugSummaryDto>
-        {
-            CreateDrug(1, "TH001", "Panadol Extra", "Paracetamol", false, minStock: 20, availableStock: 15),
-            CreateDrug(2, "TH002", "Efferalgan 500mg", "Paracetamol", false, minStock: 10, availableStock: 40),
-            CreateDrug(3, "TH003", "Berocca", "Vitamin B, C", false, minStock: 10, availableStock: 100)
-        };
-
-        var consolidatedRows = new List<ConsolidatedInventoryProfitRow>
-        {
-            // TH001: Tồn 15 <= Min 20, bán 60/30n = 2.00/ngày, DoS = 7.5 ngày, đề xuất = max(40, 60) - 15 = 45 -> Urgent
-            new(1, "TH001", "Panadol Extra", "Hộp", 100, 1_500_000m, 60, 1_500_000m, 900_000m, 0, 0m, 15),
-            // TH002: Tồn 40 > Min 10, bán 60/30n = 2.00/ngày, DoS = 20.0 ngày (< 30), đề xuất = 60 - 40 = 20 -> ReorderSoon
-            new(2, "TH002", "Efferalgan 500mg", "Hộp", 100, 1_600_000m, 60, 1_800_000m, 960_000m, 0, 0m, 40),
-            // TH003: Tồn 100 > Min 10, bán 60/30n = 2.00/ngày, DoS = 50.0 ngày (>= 30), đề xuất = 0 -> Stable
-            new(3, "TH003", "Berocca", "Tuýp", 160, 3_200_000m, 60, 3_600_000m, 1_200_000m, 0, 0m, 100)
-        };
-
-        var consolidatedSummary = new ConsolidatedProfitSummaryDto(
-            FromDate: fromDate,
-            ToDate: toDate,
-            CompletedInvoiceCount: 12,
-            CancelledInvoiceCount: 0,
-            TotalSubtotal: 6_900_000m,
-            TotalDiscount: 0m,
-            NetRevenue: 6_900_000m,
-            TotalCogs: 3_060_000m,
-            TotalDisposalLoss: 0m,
-            TotalImportValue: 6_300_000m,
-            GrossProfit: 3_840_000m,
-            GrossProfitMarginPercent: 55.65m,
-            DrugDetails: consolidatedRows);
-
-        var reportRepoMock = new Mock<IConsolidatedReportRepository>(MockBehavior.Strict);
-        reportRepoMock.Setup(r => r.GetConsolidatedProfitReport(fromDate, toDate, null)).Returns(consolidatedSummary);
-
-        var inventoryQueryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
-        inventoryQueryMock.Setup(s => s.SearchAvailableDrugs(null, null)).Returns(activeDrugs);
-
-        var userContext = new CurrentUserContext();
-        userContext.SetCurrentUser(1, "admin", "Quản trị viên", UserRole.Admin);
-
-        var forecastService = new SmartReorderForecastService(
-            reportRepoMock.Object,
-            inventoryQueryMock.Object,
-            userContext);
-
-        // Act 1 — Admin chạy dự báo thành công với số liệu khớp tính tay tuyệt đối
-        SmartForecastSummary result = forecastService.GenerateReorderForecast(fromDate, toDate, targetCoverDays: 30);
-
-        // Assert 1
-        Assert.Equal(30, result.PeriodDays);
-        Assert.Equal(1, result.UrgentCount);
-        Assert.Equal(1, result.ReorderSoonCount);
-        Assert.Equal(1, result.StableCount);
-        Assert.Equal(65, result.TotalSuggestedUnits);
-        Assert.Equal(3, result.Suggestions.Count);
-
-        DrugReorderSuggestion urgent = result.Suggestions[0];
-        Assert.Equal("TH001", urgent.DrugCode);
-        Assert.Equal(ReorderPriority.Urgent, urgent.Priority);
-        Assert.Equal(2.00m, urgent.AvgDailySales);
-        Assert.Equal(7.5m, urgent.DaysOfSupply);
-        Assert.Equal(45, urgent.SuggestedReorderQty);
-
-        DrugReorderSuggestion soon = result.Suggestions[1];
-        Assert.Equal("TH002", soon.DrugCode);
-        Assert.Equal(ReorderPriority.ReorderSoon, soon.Priority);
-        Assert.Equal(20.0m, soon.DaysOfSupply);
-        Assert.Equal(20, soon.SuggestedReorderQty);
-
-        DrugReorderSuggestion stable = result.Suggestions[2];
-        Assert.Equal("TH003", stable.DrugCode);
-        Assert.Equal(ReorderPriority.Stable, stable.Priority);
-        Assert.Equal(50.0m, stable.DaysOfSupply);
-        Assert.Equal(0, stable.SuggestedReorderQty);
-
-        // Act & Assert 2 — RBAC chặn Pharmacist gọi thẳng Service (60% Admin / 40% User)
-        var pharmacistContext = new CurrentUserContext();
-        pharmacistContext.SetCurrentUser(3, "duocsi01", "Dược sĩ An", UserRole.Pharmacist);
-
-        var strictRepoMock = new Mock<IConsolidatedReportRepository>(MockBehavior.Strict);
-        var restrictedService = new SmartReorderForecastService(
-            strictRepoMock.Object,
-            inventoryQueryMock.Object,
-            pharmacistContext);
-
-        Assert.Throws<UnauthorizedAccessDomainException>(() =>
-            restrictedService.GenerateReorderForecast(fromDate, toDate, targetCoverDays: 30));
-        strictRepoMock.Verify(
-            r => r.GetConsolidatedProfitReport(It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<IUnitOfWork?>()),
-            Times.Never);
     }
 
     private static DrugSummaryDto CreateDrug(

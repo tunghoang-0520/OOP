@@ -1,4 +1,3 @@
-using Pharmacy.Infrastructure.Ai;
 using Pharmacy.Infrastructure.Config;
 using Pharmacy.Infrastructure.Data;
 using Pharmacy.Infrastructure.Exporters;
@@ -9,7 +8,6 @@ using Pharmacy.Infrastructure.Security;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
-using Pharmacy.Sales.Contracts;
 using Pharmacy.Sales.Patterns;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
@@ -148,33 +146,17 @@ public static class PharmacyComposition
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();
         services.AddScoped<PrescriptionTemplateService>();
-        services.AddScoped<IPrescriptionQrParserStrategy, JsonPrescriptionQrStrategy>();
-        services.AddScoped<IPrescriptionQrParserStrategy, InternalCodePrescriptionQrStrategy>();
-        services.AddScoped<IPrescriptionQrParserStrategy, NationalUrlPrescriptionQrStrategy>();
-        services.AddScoped<PrescriptionDrugMatcher>();
-        services.AddHttpClient<IPrescriptionOcrProvider, GeminiPrescriptionOcrProvider>((sp, client) =>
-        {
-            SystemBusinessConfig sysConfig = sp.GetRequiredService<ISystemConfigProvider>().Current;
-            int timeoutSeconds = sysConfig.GeminiTimeoutSeconds > 0
-                ? sysConfig.GeminiTimeoutSeconds
-                : sp.GetRequiredService<PharmacyAppConfig>().EffectiveGeminiAi.TimeoutSeconds;
-            client.Timeout = TimeSpan.FromSeconds(Math.Max(timeoutSeconds, 120));
-        });
-        services.AddScoped<PrescriptionScanService>();
         services.AddScoped<SalesService>();
         services.AddScoped<WorkShiftService>();
         services.AddScoped<ReturnExchangeService>();
         services.AddScoped<ConsolidatedReportService>();
         services.AddScoped<ClinicalSafetyAdvisor>();
-        services.AddScoped<SmartReorderForecastService>();
         services.AddScoped<VietQrService>();
         services.AddSingleton<AuthSecurityTracker>();
         services.AddSingleton<AuditLogService>();
         services.AddSingleton<IAuditLogService>(sp => sp.GetRequiredService<AuditLogService>());
-        services.AddSingleton<IGoogleDriveBackupStorage, GoogleDriveBackupStorage>();
         services.AddScoped<SystemSettingService>();
         services.AddScoped<RbacMatrixService>();
-        services.AddScoped<BackupRestoreService>();
         services.AddScoped<PriceBookService>();
         services.AddHostedService<GppAutoEnrichmentHostedService>();
 
