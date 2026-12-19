@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Check, Copy, Plus, Search } from 'lucide-react';
 import { formatDate, formatVnd } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
@@ -85,13 +86,13 @@ export function PromotionCatalogPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
-          <h2 className="font-headline text-2xl font-bold text-on-surface">Khuyến mãi</h2>
+          <h2 className="font-headline text-xl font-bold text-on-surface">Khuyến mãi</h2>
         </div>
         {pm.isAdmin && (
           <button
             type="button"
             onClick={pm.startNew}
-            className="btn-primary-gradient btn-shine h-10 px-4 rounded-lg text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+            className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
           >
             <Plus className="w-4 h-4" />
             <span>Thêm khuyến mãi</span>
@@ -99,21 +100,24 @@ export function PromotionCatalogPage() {
         )}
       </div>
 
-      <div className="bg-surface-lowest p-3.5 rounded-2xl border border-border-hairline shadow-clinical flex flex-wrap items-center gap-3 animate-intro-reveal">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={pm.keyword}
             onChange={(e) => pm.setKeyword(e.target.value)}
             placeholder="Tìm mã hoặc tên chương trình khuyến mãi..."
-            className="w-full h-11 pl-10 pr-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
+            className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
         <select
           value={pm.statusFilter}
           onChange={(e) => pm.setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
-          className="h-11 px-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary outline-none transition-all"
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         >
           <option value="all">Tất cả trạng thái</option>
           <option value="active">Đang chạy</option>
@@ -121,7 +125,7 @@ export function PromotionCatalogPage() {
         </select>
       </div>
 
-      <div className="animate-intro-reveal">
+      <div className="animate-intro-reveal" style={{ '--stagger-delay': '80ms' } as CSSProperties}>
         <DataTable
           columns={columns}
           data={pm.promotions}

@@ -1137,3 +1137,24 @@ ALTER TABLE dbo.ImportReceipt
     ADD CONSTRAINT FK_ImportReceipt_PurchaseOrder FOREIGN KEY (PurchaseOrderId)
         REFERENCES dbo.PurchaseOrder(PurchaseOrderId) ON DELETE NO ACTION;
 GO
+
+/* ============================================================================
+   MA TRẬN PHÂN QUYỀN RBAC ĐỘNG (QUẢN TRỊ HỆ THỐNG)
+   ============================================================================ */
+CREATE TABLE dbo.RbacPermissionMatrix
+(
+    FeatureKey              VARCHAR(100)  NOT NULL,
+    SortOrder               INT           NOT NULL CONSTRAINT DF_RbacMatrix_SortOrder DEFAULT (0),
+    GroupName               NVARCHAR(120) NOT NULL,
+    FeatureName             NVARCHAR(200) NOT NULL,
+    RoutePath               VARCHAR(120)  NULL,
+    AdminAccess             NVARCHAR(120) NULL,
+    WarehouseManagerAccess  NVARCHAR(120) NULL,
+    PharmacistAccess        NVARCHAR(120) NULL,
+    IsAdminLocked           BIT           NOT NULL CONSTRAINT DF_RbacMatrix_IsAdminLocked DEFAULT (0),
+    UpdatedByUserId         INT           NULL,
+    UpdatedAt               DATETIME2(0)  NOT NULL CONSTRAINT DF_RbacMatrix_UpdatedAt DEFAULT (SYSDATETIME()),
+
+    CONSTRAINT PK_RbacPermissionMatrix PRIMARY KEY CLUSTERED (FeatureKey)
+);
+GO

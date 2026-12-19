@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, ApiError } from '../../lib/apiClient';
 import { addDays, formatNumber, formatVnd, toIsoDateInput, type CustomerTier } from '../../lib/formatters';
@@ -44,7 +44,7 @@ export function CustomerReportPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">
           Báo cáo Thống kê Khách hàng &amp; Đơn Rx (BC04)
         </h2>
@@ -54,11 +54,14 @@ export function CustomerReportPage() {
         />
       </div>
 
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
-        <DateInputVi value={fromDate} onChange={setFromDate} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal text-xs"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
+        <DateInputVi value={fromDate} onChange={setFromDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
         <span>đến</span>
-        <DateInputVi value={toDate} onChange={setToDate} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
-        <select value={tier} onChange={(e) => setTier(e.target.value)} className="h-8 px-2.5 rounded border border-input-border bg-surface-lowest">
+        <DateInputVi value={toDate} onChange={setToDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
+        <select value={tier} onChange={(e) => setTier(e.target.value)} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
           <option value="">Tất cả hạng</option>
           <option value="Standard">Standard</option>
           <option value="Silver">Silver</option>
@@ -70,7 +73,7 @@ export function CustomerReportPage() {
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           placeholder="Tìm khách hàng..."
-          className="h-8 px-2.5 rounded border border-input-border bg-surface-lowest"
+          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         />
       </div>
 
@@ -79,7 +82,9 @@ export function CustomerReportPage() {
           message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo thống kê khách hàng (BC04). Vui lòng thử lại sau.'}
         />
       ) : (
-        <DataTable columns={cols} data={bc04} rowKey={(r) => r.customerCode} loading={isLoading} />
+        <div className="animate-intro-reveal" style={{ '--stagger-delay': '80ms' } as CSSProperties}>
+          <DataTable columns={cols} data={bc04} rowKey={(r) => r.customerCode} loading={isLoading} />
+        </div>
       )}
     </div>
   );

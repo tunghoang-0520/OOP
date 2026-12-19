@@ -48,12 +48,12 @@ Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể c
   \endhead
   \bottomrule
   \endfoot
-  Đăng nhập, đổi MK, OTP & System & \texttt{AuthController} & \texttt{LoginPage} & -- \\
+  Đăng nhập \& đổi mật khẩu & System & \texttt{AuthController} & \texttt{LoginPage} & -- \\
   Quản lý tài khoản & System & \texttt{UsersController} & \texttt{UserManagement\-Page} & -- \\
   Ma trận phân quyền RBAC & System & \texttt{RbacMatrixController} & \texttt{PermissionManagement\-Page} & -- \\
   Cấu hình hệ thống & System & \texttt{SystemConfigProvider} (\texttt{appsettings.json}) & Tệp cấu hình ngoài & -- \\
-  Mẫu báo cáo Excel & System & \texttt{ExcelReportTemplate\-Controller} & \texttt{ExcelReportTemplate\-Page} & \texttt{BC01--BC05} \\
-  Cấu hình VietQR & TV2 & \texttt{VietQrController} & \texttt{VietQrSettings\-Page} & -- \\
+  Mẫu báo cáo Excel & System & \texttt{ExcelReportTemplate\-Controller} & \texttt{ConfigurationManagement\-Page} & \texttt{BC01--BC05} \\
+  Cấu hình VietQR & TV2 & \texttt{VietQrController} & \texttt{ConfigurationManagement\-Page} & -- \\
   \midrule
   Danh mục thuốc \& Quy đổi & TV1 & \texttt{CatalogController} & \texttt{DrugCatalog\-Page} & -- \\
   Danh mục Nhà cung cấp & TV1 & \texttt{CatalogController} & \texttt{SupplierCatalog\-Page} & -- \\
@@ -139,7 +139,7 @@ Hệ thống được mô hình hóa thành \textbf{14 Use Case} cốt lõi, bao
     };
 
     % Group 1: System (top)
-    \node[uc] (uc01) at (-2.2, 4.3) {\textbf{UC01}: Đăng nhập, MK \& OTP};
+    \node[uc] (uc01) at (-2.2, 4.3) {\textbf{UC01}: Đăng nhập \& Đổi MK};
     \node[uc] (uc02) at (2.1, 4.3) {\textbf{UC02}: Người dùng, RBAC \& Cấu hình};
 
     % Group 2: TV1 Inventory (left-middle)
@@ -213,7 +213,7 @@ Hệ thống được mô hình hóa thành \textbf{14 Use Case} cốt lõi, bao
   \endhead
   \bottomrule
   \endfoot
-  \texttt{UC01} & Đăng nhập, đổi mật khẩu \& khôi phục OTP & Admin, Thủ kho, Dược sĩ & System & Cơ bản \\
+  \texttt{UC01} & Đăng nhập \& đổi mật khẩu & Admin, Thủ kho, Dược sĩ & System & Cơ bản \\
   \texttt{UC02} & Quản lý người dùng, RBAC \& cấu hình & Admin & System & Trung bình \\
   \texttt{UC03} & Quản lý danh mục thuốc \& quy đổi đơn vị & Admin, Thủ kho & \texttt{[TV1]} & Trung bình \\
   \texttt{UC04} & Quản lý nhà cung cấp \& đặt hàng nhập & Admin, Thủ kho & \texttt{[TV1]} & Trung bình \\
@@ -282,7 +282,7 @@ Dưới đây là đặc tả chi tiết dạng bảng chuẩn học thuật cho
       2. Với lô hết hạn hoặc hỏng, Thủ kho lập \texttt{DisposalReceipt} ở trạng thái Nháp \texttt{Draft} chứa các \texttt{DisposalReceiptItem} gắn \texttt{DrugBatchId}.\newline
       3. \texttt{Admin} xem xét phiếu xuất hủy và thực hiện thao tác duyệt \texttt{Approve}.\newline
       4. Hệ thống kiểm tra \texttt{RoleGuard} chỉ cho phép \texttt{Admin} và áp dụng quy tắc chống tự duyệt \texttt{ApprovedByUserId != CreatedByUserId}.\newline
-      5. Trong giao dịch ACID, \texttt{StockDisposalService} chuyển phiếu sang \texttt{Approved}, trừ tồn \texttt{DrugBatch} theo giá vốn lịch sử và ghi \texttt{SystemAuditLog}. \\
+      5. Trong giao dịch ACID, \texttt{StockDisposalService} chuyển phiếu sang \texttt{Approved} và trừ tồn \texttt{DrugBatch} theo giá vốn lịch sử. \\
     \textbf{Luồng rẽ nhánh / Ngoại lệ} & Nếu \texttt{Admin} cố tình tự duyệt phiếu của chính mình hoặc tồn kho lô không đủ để hủy, hệ thống chặn và ném \texttt{BusinessRuleException} \\
     \textbf{Hậu điều kiện} & Tồn kho thực tế của lô giảm đúng số lượng hủy; giá trị tổn thất được hạch toán vào báo cáo kho \\
     \textbf{Quy tắc BR liên quan} & \texttt{BR04}, \texttt{BR05}, \texttt{BR06} \\
@@ -376,7 +376,7 @@ Theo tài liệu hướng dẫn xây dựng hệ thống thông tin quản lý~\
 \begin{enumerate}
   \item \textbf{Xử lý:} Biểu diễn các chức năng biến đổi dữ liệu đầu vào thành đầu ra như nhập kho, bán hàng POS, kiểm kê xuất hủy và tổng hợp báo cáo.
   \item \textbf{Dòng dữ liệu:} Biểu diễn hướng di chuyển của gói thông tin giữa các tác nhân, tiến trình và kho dữ liệu.
-  \item \textbf{Kho dữ liệu:} Nơi lưu trữ dữ liệu bền vững phục vụ các tiến trình, tương ứng 5 nhóm kho dữ liệu chuẩn hóa của 35 bảng.
+  \item \textbf{Kho dữ liệu:} Nơi lưu trữ dữ liệu bền vững phục vụ các tiến trình, tương ứng 5 nhóm kho dữ liệu chuẩn hóa của 34 bảng.
   \item \textbf{Tác nhân ngoài:} Các đối tượng nằm ngoài ranh giới phần mềm nhưng tương tác trực tiếp với hệ thống, bao gồm Quản trị viên, Thủ kho, Dược sĩ bán hàng, Nhà cung cấp và Khách hàng hoặc Bác sĩ.
 \end{enumerate}
 
@@ -408,11 +408,11 @@ Hình~\ref{fig:dfd0} trình bày Sơ đồ Luồng Dữ liệu mức 0 mô tả 
     \node[store] (d2) at (0, 5.9) {\textbf{D2:} Kho \& Lô FEFO};
     \node[store] (d3) at (3.6, 5.9) {\textbf{D3:} Bán hàng POS \& Ca};
     \node[store] (d4) at (-3.2, -5.5) {\textbf{D4:} Công nợ \& Tài chính};
-    \node[store] (d5) at (3.2, -5.5) {\textbf{D5:} Cấu hình, Audit \& Mẫu Excel};
+    \node[store] (d5) at (3.2, -5.5) {\textbf{D5:} Cấu hình \& Mẫu Excel};
 
     % Flows: External <-> Process
     \draw[flow] (admin.east) -- node[flab, above, sloped, pos=0.45] {Phân quyền RBAC,\\Duyệt hủy (BR04, BR09)} (p0.north west);
-    \draw[flow] (p0.north west) to[bend left=22] node[flab, below, sloped, pos=0.52] {Báo cáo BC01--BC05, Audit} (admin.south east);
+    \draw[flow] (p0.north west) to[bend left=22] node[flab, below, sloped, pos=0.52] {Báo cáo BC01--BC05} (admin.south east);
 
     \draw[flow] (wh.east) -- node[flab, above, pos=0.48] {Phiếu nhập (BM01),\\Kiểm kê \& Hủy (BM04)} (p0.west);
     \draw[flow] (p0.west) to[bend left=20] node[flab, below, pos=0.5] {Cảnh báo tồn/cận date\\(BR06), BC01--BC02} (wh.south east);
@@ -431,7 +431,7 @@ Hình~\ref{fig:dfd0} trình bày Sơ đồ Luồng Dữ liệu mức 0 mô tả 
     \draw[flow, <->] (p0) -- node[flab, right] {Sinh lô, FEFO (BR03)} (d2);
     \draw[flow, <->] (p0) -- node[flab, right, pos=0.72] {Hóa đơn, Ca, KM (BR08, BR14)} (d3);
     \draw[flow, <->] (p0) -- node[flab, left, pos=0.72] {Công nợ NCC, Thu/Chi} (d4);
-    \draw[flow, <->] (p0) -- node[flab, right, pos=0.72] {Tham số, Log, Mẫu Excel} (d5);
+    \draw[flow, <->] (p0) -- node[flab, right, pos=0.72] {Tham số, Mẫu Excel} (d5);
   \end{tikzpicture}%
   }
   \caption{Sơ đồ Luồng Dữ liệu mức 0 của hệ thống PharmCare Pro}
@@ -452,13 +452,13 @@ Hình~\ref{fig:dfd0} trình bày Sơ đồ Luồng Dữ liệu mức 0 mô tả 
 
 \subsection{Phân loại thực thể và Mô hình ERD chuẩn 3NF}
 
-Cơ sở dữ liệu của hệ thống gồm \textbf{35 bảng}, trong đó có 31 bảng hoạt động và 4 bảng dự phòng trong DDL, được chuẩn hóa ở dạng chuẩn 3NF~\cite{sqlserver_docs} với tổng cộng \textbf{63 khóa ngoại}. Về mặt mô hình hóa miền dữ liệu, các thực thể được phân thành hai nhóm rõ rệt:
+Cơ sở dữ liệu của hệ thống gồm \textbf{34 bảng} (33 bảng khai báo trong SQL scripts và 1 bảng \texttt{RbacPermissionMatrix} do repository tự tạo), trong đó có 30 bảng hoạt động và 4 bảng dự phòng, được chuẩn hóa ở dạng chuẩn 3NF~\cite{sqlserver_docs} với tổng cộng \textbf{62 khóa ngoại}. Về mặt mô hình hóa miền dữ liệu, các thực thể được phân thành hai nhóm rõ rệt:
 \begin{itemize}
   \item \textbf{Nhóm thực thể cụ thể:} Bao gồm các danh mục và đối tượng nền như \texttt{User}, \texttt{DrugCategory}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{DrugBatch}, \texttt{SupplierGroup}, \texttt{Supplier}, \texttt{CustomerGroup} và \texttt{Customer}, dùng để lưu giữ trạng thái danh mục và đối tượng tác nghiệp lâu dài.
-  \item \textbf{Nhóm thực thể trừu tượng và giao dịch:} Bao gồm các chứng từ và sự kiện như \texttt{Import\-Receipt}, \texttt{Disposal\-Receipt}, \texttt{Stock\-Adjustment\-Receipt}, \texttt{Supplier\-Debt\-Payment}, \texttt{Invoice}, \texttt{Return\-Receipt}, \texttt{WorkShift}, \texttt{WorkShift\-CashFlow}, \texttt{Promotion}, \texttt{PriceBook}, \texttt{Prescription\-Template}, \texttt{Customer\-Debt\-Payment}, các bảng hệ thống \texttt{System\-Setting}, \texttt{System\-AuditLog}, \texttt{VietQr\-Setting}, \texttt{ExcelReport\-Template}, cùng 4 bảng chứng từ dự phòng là \texttt{Purchase\-Order}, \texttt{Purchase\-Order\-Item}, \texttt{Supplier\-Return\-Receipt} và \texttt{Supplier\-Return\-ReceiptItem}.
+  \item \textbf{Nhóm thực thể trừu tượng và giao dịch:} Bao gồm các chứng từ và sự kiện như \texttt{Import\-Receipt}, \texttt{Disposal\-Receipt}, \texttt{Stock\-Adjustment\-Receipt}, \texttt{Supplier\-Debt\-Payment}, \texttt{Invoice}, \texttt{Return\-Receipt}, \texttt{WorkShift}, \texttt{WorkShift\-CashFlow}, \texttt{Promotion}, \texttt{PriceBook}, \texttt{Prescription\-Template}, \texttt{Customer\-Debt\-Payment}, bảng cấu hình thanh toán \texttt{VietQr\-Setting}, bảng phân quyền động \texttt{RbacPermission\-Matrix} (tạo tự động bởi repository khi lưu), cùng 4 bảng chứng từ dự phòng là \texttt{Purchase\-Order}, \texttt{Purchase\-Order\-Item}, \texttt{Supplier\-Return\-Receipt} và \texttt{Supplier\-Return\-ReceiptItem}.
 \end{itemize}
 
-Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF tổng thể gồm 35 bảng và 63 khóa ngoại của hệ thống.
+Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF tổng thể gồm 34 bảng và 62 khóa ngoại của hệ thống.
 
 \begin{figure}[htbp]
   \centering
@@ -472,13 +472,12 @@ Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết
     fk/.style={-{Stealth[length=2.2mm]}, draw=hustred, thick},
     fklab/.style={font=\tiny, fill=white, inner sep=1pt}
   ]
-    % Box 1: Master & Config (11 tables)
+    % Box 1: Master & Config (9 tables)
     \draw[grp] (-7.5, -5.0) rectangle (-3.3, 4.6);
-    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (-5.4, 4.45) {Master \& Config (11 bảng)};
+    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (-5.4, 4.45) {Master \& Config (10 bảng)};
     \node[ent] (m1) at (-5.4, 3.6) {User};
-    \node[ent] (m2) at (-5.4, 2.9) {SystemSetting};
-    \node[ent] (m3) at (-5.4, 2.2) {SystemAuditLog};
-    \node[ent] (m4) at (-5.4, 1.5) {ExcelReportTemplate};
+    \node[ent] (m2) at (-5.4, 2.9) {VietQrSetting};
+    \node[ent] (m3) at (-5.4, 2.2) {RbacPermissionMatrix};
     \node[ent] (m5) at (-5.4, 0.8) {DrugCategory};
     \node[ent] (m6) at (-5.4, 0.1) {Drug};
     \node[ent] (m7) at (-5.4, -0.6) {DrugUnitConversion};
@@ -529,13 +528,13 @@ Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết
 
     % Legend
     \node[anchor=north, font=\scriptsize, align=center] at (0, -5.25) {
-      \textbf{Tổng cộng: 35 bảng (31 hoạt động + 4 dự phòng) | 63 Khóa ngoại (FK)} \quad
+      \textbf{Tổng cộng: 34 bảng (30 hoạt động + 4 dự phòng) | 62 Khóa ngoại (FK)} \quad
       \textcolor{pharmteal}{\textbf{*}} 7 bảng kết nối $n$--$n$ lưu giá lịch sử \quad
       \textcolor{hustred}{$\longrightarrow$} 8 cầu nối FK liên phân hệ \texttt{TV2 $\rightarrow$ TV1}
     };
   \end{tikzpicture}%
   }
-  \caption{Kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF gồm 35 bảng và 63 khóa ngoại}
+  \caption{Kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF gồm 34 bảng và 62 khóa ngoại}
   \label{fig:erd}
 \end{figure}
 
@@ -617,7 +616,7 @@ Khác với mô hình dữ liệu thụ động, toàn bộ 15 quy tắc nghiệ
   \texttt{BR01} & \texttt{[TV1]} & Nhập kho bắt buộc theo lô. \textbf{Pre:} \texttt{ExpiryDate} $>$ \texttt{ManufactureDate}, lô còn hạn dùng. \textbf{Post:} Sinh \texttt{DrugBatch} hợp lệ. & \texttt{ImportReceipt}, \texttt{DrugBatch}, \texttt{ProcurementService} \\
   \texttt{BR02} & \texttt{[TV1]} & Lưu giá vốn lịch sử \texttt{UnitImportPrice} theo từng lô. \textbf{Pre:} Đơn giá $\ge 0$, số lượng $> 0$. \textbf{Post:} Cập nhật tồn khả dụng của lô mới. & \texttt{DrugBatch}, \texttt{ImportReceiptItem}, \texttt{ProcurementService} \\
   \texttt{BR03} & \texttt{[TV1]} & Xuất kho tự động theo \textbf{FEFO}. \textbf{Pre:} Lô còn tồn và chưa hết hạn. \textbf{Post:} Trừ tồn từ các lô có HSD gần nhất. & \texttt{FefoAllocator}, \texttt{InventoryService}, \texttt{DrugBatch.DeductStock} \\
-  \texttt{BR04} & \texttt{[TV1]} & Kiểm kê chênh lệch và xuất hủy lô. \textbf{Pre:} Người duyệt là \texttt{Admin} và khác người lập. \textbf{Post:} Trừ tồn lô hủy và ghi Audit Log. & \texttt{StockAdjustment\-Receipt}, \texttt{DisposalReceipt.Approve}, \texttt{StockDisposalService} \\
+  \texttt{BR04} & \texttt{[TV1]} & Kiểm kê chênh lệch và xuất hủy lô. \textbf{Pre:} Người duyệt là \texttt{Admin} và khác người lập. \textbf{Post:} Trừ tồn lô hủy và cập nhật trạng thái duyệt. & \texttt{StockAdjustment\-Receipt}, \texttt{DisposalReceipt.Approve}, \texttt{StockDisposalService} \\
   \texttt{BR05} & \texttt{[TV1]} & Kiểm soát trạng thái chứng từ kho. \textbf{Pre:} Trạng thái chuyển đổi hợp lệ. \textbf{Post:} Hoàn/trừ ngược tồn kho lô khi hủy phiếu nhập hoặc trả NCC. & \texttt{BaseDocument}, \texttt{ProcurementService}, \texttt{InventoryService} \\
   \texttt{BR06} & \texttt{[TV1]} & Giám sát ngưỡng tồn tối thiểu \texttt{MinStockLevel} và cận hạn dùng. \textbf{Pre:} Sau biến động tồn kho. \textbf{Post:} Phát cảnh báo kho qua Observer. & \texttt{LowStockAlert\-Observer}, \texttt{NearExpiryAlert\-Observer} \\
   \texttt{BR07} & \texttt{[TV2]} & Kiểm soát thuốc kê đơn Rx. \textbf{Pre:} Có thông tin đơn thuốc và ngày kê $\le 5$ ngày. \textbf{Post:} Cho phép thanh toán đơn Rx tại POS. & \texttt{ClinicalSafetyAdvisor}, \texttt{CheckoutValidation\-Helper} \\
@@ -649,7 +648,7 @@ Bảng~\ref{tab:rbac_matrix} trình bày ma trận phân quyền chi tiết cho 
     \toprule
     \textbf{Nhóm chức năng / Quyền nghiệp vụ} & \textbf{\texttt{Admin}} & \textbf{\texttt{WarehouseManager}} & \textbf{\texttt{Pharmacist}} \\
     \midrule
-    Quản lý User, RBAC Matrix, Cấu hình \& Backup & \checkmark & -- & -- \\
+    Quản lý User, RBAC Matrix \& Cấu hình & \checkmark & -- & -- \\
     Danh mục Thuốc, Quy đổi đơn vị, NCC & \checkmark & \checkmark & Xem \\
     Nhập kho, Quản lý lô, Kiểm kê \& Lập phiếu hủy & \checkmark & \checkmark & -- \\
     \textbf{Duyệt phiếu xuất hủy \texttt{BR04}} & \checkmark{} Không tự duyệt & -- & -- \\

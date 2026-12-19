@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   Ban,
   CheckCircle2,
@@ -17,7 +18,6 @@ import {
   translatePaymentMethod,
 } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
-import { KpiCard } from '../../components/ui/KpiCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { DateInputVi } from '../../components/ui/DateInputVi';
 import { InvoiceModals } from './invoices/InvoiceModals';
@@ -98,7 +98,7 @@ export function InvoiceManagementPage() {
             type="button"
             title="Xem chi tiết"
             onClick={() => im.setDetailInvoiceId(i.id)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-low text-primary text-xs font-semibold hover:bg-primary/10 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-low text-primary text-xs font-semibold hover:bg-primary/10 transition-colors cursor-pointer"
           >
             <Eye className="w-3.5 h-3.5" /> Chi tiết
           </button>
@@ -106,7 +106,7 @@ export function InvoiceManagementPage() {
             type="button"
             title="In lại hóa đơn"
             onClick={() => im.setPrintInvoiceId(i.id)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-low text-on-surface text-xs font-semibold hover:bg-surface-high cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-low text-on-surface text-xs font-semibold hover:bg-surface-high transition-colors cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
           </button>
@@ -115,7 +115,7 @@ export function InvoiceManagementPage() {
               type="button"
               title="Lập phiếu Đổi / Trả"
               onClick={() => im.navigate('/returns', { state: { originalInvoiceId: i.id } })}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-sky-50 text-sky-700 text-xs font-semibold hover:bg-sky-100 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Đổi trả
             </button>
@@ -125,7 +125,7 @@ export function InvoiceManagementPage() {
               type="button"
               title="Hủy hóa đơn (≤ 24h)"
               onClick={() => im.openCancelModal(i)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-50 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-50 text-error text-xs font-semibold hover:bg-rose-100 transition-colors cursor-pointer"
             >
               <Ban className="w-3.5 h-3.5" /> Hủy
             </button>
@@ -136,8 +136,8 @@ export function InvoiceManagementPage() {
   ];
 
   return (
-    <div className="space-y-5 animate-fade-slide-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">
             Quản lý Hóa đơn Bán thuốc
@@ -149,86 +149,135 @@ export function InvoiceManagementPage() {
         <button
           type="button"
           onClick={() => im.navigate('/pos')}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl btn-primary-gradient text-white text-xs font-bold cursor-pointer"
+          className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
         >
           <FileText className="w-4 h-4" /> Lập hóa đơn POS mới
         </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard
-          title="Tổng hóa đơn"
-          valueText={formatNumber(im.kpis.totalCount)}
-          subText="Theo bộ lọc hiện tại"
-          icon={<FileText className="w-4 h-4" />}
-        />
-        <KpiCard
-          title="Đã hoàn tất"
-          valueText={formatNumber(im.kpis.completedCount)}
-          subText="Hóa đơn hợp lệ"
-          icon={<CheckCircle2 className="w-4 h-4" />}
-          tone="success"
-        />
-        <KpiCard
-          title="Doanh thu thực thu"
-          valueText={formatVnd(im.kpis.totalRevenue)}
-          subText="Tổng thanh toán Completed"
-          icon={<Wallet className="w-4 h-4" />}
-          tone="primary"
-        />
-        <KpiCard
-          title="Đã hủy"
-          valueText={formatNumber(im.kpis.cancelledCount)}
-          subText="Hoàn tồn kho FEFO"
-          icon={<XCircle className="w-4 h-4" />}
-          tone={im.kpis.cancelledCount > 0 ? 'danger' : 'primary'}
-        />
-      </div>
-
-      <div className="rounded-2xl bg-surface-lowest border border-border-hairline p-4 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <DateInputVi
-            value={im.fromDate}
-            onChange={im.setFromDate}
-            className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
-          />
-          <span className="text-xs text-outline">đến</span>
-          <DateInputVi
-            value={im.toDate}
-            onChange={im.setToDate}
-            className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
-          />
-          <select
-            value={im.statusFilter}
-            onChange={(e) => im.setStatusFilter(e.target.value)}
-            className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="Completed">Hoàn tất</option>
-            <option value="Cancelled">Đã hủy</option>
-            <option value="Draft">Nháp</option>
-          </select>
-          <select
-            value={im.paymentFilter}
-            onChange={(e) => im.setPaymentFilter(e.target.value)}
-            className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
-          >
-            <option value="">Tất cả PTTT</option>
-            <option value="Cash">Tiền mặt</option>
-            <option value="BankTransfer">Chuyển khoản</option>
-          </select>
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={im.keyword}
-              onChange={(e) => im.setKeyword(e.target.value)}
-              placeholder="Tìm mã hóa đơn, tên hoặc SĐT khách hàng..."
-              className="w-full h-9 pl-8 pr-3 rounded-lg border border-input-border text-xs bg-surface-lowest"
-            />
+        <div
+          className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+          style={{ '--stagger-delay': '60ms' } as CSSProperties}
+        >
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-outline uppercase">Tổng hóa đơn</div>
+            <div className="w-7 h-7 rounded-lg bg-surface-low text-on-surface-variant flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+              <FileText className="w-3.5 h-3.5" />
+            </div>
           </div>
+          <div className="font-mono-data text-2xl font-bold text-on-surface mt-1">
+            {formatNumber(im.kpis.totalCount)}
+          </div>
+          <div className="text-[11px] text-outline mt-0.5">Theo bộ lọc hiện tại</div>
         </div>
 
+        <div
+          className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-tertiary/40 hover:shadow-md animate-intro-reveal"
+          style={{ '--stagger-delay': '120ms' } as CSSProperties}
+        >
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-outline uppercase">Đã hoàn tất</div>
+            <div className="w-7 h-7 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            </div>
+          </div>
+          <div className="font-mono-data text-2xl font-bold text-tertiary mt-1">
+            {formatNumber(im.kpis.completedCount)}
+          </div>
+          <div className="text-[11px] text-outline mt-0.5">Hóa đơn hợp lệ</div>
+        </div>
+
+        <div
+          className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+          style={{ '--stagger-delay': '180ms' } as CSSProperties}
+        >
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-outline uppercase">Doanh thu thực thu</div>
+            <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+              <Wallet className="w-3.5 h-3.5" />
+            </div>
+          </div>
+          <div className="font-mono-data text-2xl font-bold text-primary mt-1">
+            {formatVnd(im.kpis.totalRevenue)}
+          </div>
+          <div className="text-[11px] text-outline mt-0.5">Tổng thanh toán Completed</div>
+        </div>
+
+        <div
+          className={`group card-elevated p-3.5 hover:-translate-y-0.5 hover:shadow-md animate-intro-reveal ${
+            im.kpis.cancelledCount > 0 ? 'hover:border-error/40' : 'hover:border-primary/40'
+          }`}
+          style={{ '--stagger-delay': '240ms' } as CSSProperties}
+        >
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-outline uppercase">Đã hủy</div>
+            <div
+              className={`w-7 h-7 rounded-lg flex items-center justify-center transition-transform duration-200 group-hover:scale-110 ${
+                im.kpis.cancelledCount > 0 ? 'bg-error/10 text-error' : 'bg-primary/10 text-primary'
+              }`}
+            >
+              <XCircle className="w-3.5 h-3.5" />
+            </div>
+          </div>
+          <div
+            className={`font-mono-data text-2xl font-bold mt-1 ${
+              im.kpis.cancelledCount > 0 ? 'text-error' : 'text-on-surface'
+            }`}
+          >
+            {formatNumber(im.kpis.cancelledCount)}
+          </div>
+          <div className="text-[11px] text-outline mt-0.5">Hoàn tồn kho FEFO</div>
+        </div>
+      </div>
+
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '260ms' } as CSSProperties}
+      >
+        <DateInputVi
+          value={im.fromDate}
+          onChange={im.setFromDate}
+          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+        />
+        <span className="text-xs text-outline">đến</span>
+        <DateInputVi
+          value={im.toDate}
+          onChange={im.setToDate}
+          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+        />
+        <select
+          value={im.statusFilter}
+          onChange={(e) => im.setStatusFilter(e.target.value)}
+          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+        >
+          <option value="">Tất cả trạng thái</option>
+          <option value="Completed">Hoàn tất</option>
+          <option value="Cancelled">Đã hủy</option>
+          <option value="Draft">Nháp</option>
+        </select>
+        <select
+          value={im.paymentFilter}
+          onChange={(e) => im.setPaymentFilter(e.target.value)}
+          className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+        >
+          <option value="">Tất cả PTTT</option>
+          <option value="Cash">Tiền mặt</option>
+          <option value="BankTransfer">Chuyển khoản</option>
+        </select>
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={im.keyword}
+            onChange={(e) => im.setKeyword(e.target.value)}
+            placeholder="Tìm mã hóa đơn, tên hoặc SĐT khách hàng..."
+            className="w-full h-9 pl-8 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="animate-intro-reveal" style={{ '--stagger-delay': '300ms' } as CSSProperties}>
         <DataTable
           columns={columns}
           data={im.invoices}

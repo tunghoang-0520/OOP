@@ -40,8 +40,8 @@ export function ShiftManagementPage() {
   } = useShiftManagement();
 
   return (
-    <div className="space-y-5 animate-fade-slide-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">
             Quản lý Ca làm việc &amp; Giao ca POS
@@ -54,7 +54,7 @@ export function ShiftManagementPage() {
           <button
             type="button"
             onClick={() => setOpenModalVisible(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-primary-gradient text-white text-xs font-bold cursor-pointer"
+            className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
           >
             <PlayCircle className="w-4 h-4" /> Mở ca làm việc mới
           </button>

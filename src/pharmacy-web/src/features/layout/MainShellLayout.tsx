@@ -277,11 +277,6 @@ export function MainShellLayout() {
               <span className="font-headline text-sm font-bold text-primary leading-tight truncate max-w-[160px]">
                 {pharmacyProfile.pharmacyName}
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant truncate">
-                {pharmacyProfile.gppCertificateNumber
-                  ? `GPP: ${pharmacyProfile.gppCertificateNumber}`
-                  : 'Nhà thuốc GPP'}
-              </span>
             </button>
           </div>
 

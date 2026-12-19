@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { FileSpreadsheet, FolderTree, Plus, Search, Upload } from 'lucide-react';
 import { formatVnd } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
@@ -86,14 +87,14 @@ export function SupplierCatalogPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
-          <h2 className="font-headline text-2xl font-bold text-on-surface">Nhà cung cấp</h2>
+          <h2 className="font-headline text-xl font-bold text-on-surface">Nhà cung cấp</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={sc.isExporting}
             onClick={sc.handleExport}
-            className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
+            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-on-surface transition-all duration-200 cursor-pointer disabled:opacity-45"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>{sc.isExporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
@@ -117,7 +118,7 @@ export function SupplierCatalogPage() {
                 type="button"
                 disabled={sc.importMutation.isPending}
                 onClick={() => sc.importInputRef.current?.click()}
-                className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
+                className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45"
               >
                 <Upload className="w-4 h-4 text-primary" />
                 <span>{sc.importMutation.isPending ? 'Đang nhập...' : 'Nhập tệp'}</span>
@@ -125,7 +126,7 @@ export function SupplierCatalogPage() {
               <button
                 type="button"
                 onClick={() => sc.setGroupModalOpen(true)}
-                className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+                className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer"
               >
                 <FolderTree className="w-4 h-4 text-primary" />
                 <span>Nhóm nhà cung cấp</span>
@@ -133,7 +134,7 @@ export function SupplierCatalogPage() {
               <button
                 type="button"
                 onClick={sc.startNew}
-                className="btn-primary-gradient btn-shine h-10 px-4 rounded-lg text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm nhà cung cấp</span>
@@ -143,21 +144,24 @@ export function SupplierCatalogPage() {
         </div>
       </div>
 
-      <div className="bg-surface-lowest p-3.5 rounded-2xl border border-border-hairline shadow-clinical flex flex-wrap items-center gap-3 animate-intro-reveal">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '60ms' } as CSSProperties}
+      >
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={sc.keyword}
             onChange={(e) => sc.setKeyword(e.target.value)}
             placeholder="Tìm mã NCC, tên nhà cung cấp, số điện thoại..."
-            className="w-full h-11 pl-10 pr-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
+            className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
         <select
           value={sc.supplierGroupFilter}
           onChange={(e) => sc.setSupplierGroupFilter(e.target.value)}
-          className="h-11 px-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary outline-none transition-all"
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         >
           <option value="">Tất cả nhóm NCC</option>
           {sc.supplierGroups.map((g) => (
@@ -167,7 +171,7 @@ export function SupplierCatalogPage() {
             </option>
           ))}
         </select>
-        <label className="inline-flex items-center gap-2 text-base cursor-pointer">
+        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant cursor-pointer">
           <input
             type="checkbox"
             checked={sc.includeInactive}
@@ -177,7 +181,7 @@ export function SupplierCatalogPage() {
         </label>
       </div>
 
-      <div className="animate-intro-reveal">
+      <div className="animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
         <DataTable
           columns={columns}
           data={sc.suppliers}

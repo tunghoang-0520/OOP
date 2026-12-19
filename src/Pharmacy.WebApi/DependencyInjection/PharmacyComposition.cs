@@ -128,8 +128,6 @@ public static class PharmacyComposition
         services.AddScoped<PharmacyCheckoutFacade>();
 
         // Services TV2 (Sales & Consolidated Reports)
-        services.AddSingleton<IPasswordResetOtpStore, InMemoryPasswordResetOtpStore>();
-        services.AddSingleton<IOtpSender>(_ => new SmtpAndDemoOtpSender());
         services.AddScoped<AuthUserService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { apiGet, ApiError } from '../../lib/apiClient';
@@ -53,13 +53,16 @@ export function RevenueReportPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">Báo cáo Doanh thu theo ca (BC03)</h2>
         <ExportFormatToolbar reportType="bc03" queryParams={{ fromDate, toDate }} />
       </div>
 
       {metrics && (
-        <div className="p-3 rounded-xl bg-surface-low border border-border-hairline flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div
+          className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal flex flex-wrap items-center justify-between gap-3 text-xs"
+          style={{ '--stagger-delay': '40ms' } as CSSProperties}
+        >
           <span className="font-semibold text-primary">Phiên Observer thời gian thực (DashboardMetricsObserver):</span>
           <div className="flex flex-wrap gap-4 font-mono-data">
             <span>HĐ hoàn tất: <strong>{metrics.completedInvoiceCount}</strong></span>
@@ -69,10 +72,13 @@ export function RevenueReportPage() {
         </div>
       )}
 
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
-        <DateInputVi value={fromDate} onChange={setFromDate} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal text-xs"
+        style={{ '--stagger-delay': '80ms' } as CSSProperties}
+      >
+        <DateInputVi value={fromDate} onChange={setFromDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
         <span>đến</span>
-        <DateInputVi value={toDate} onChange={setToDate} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+        <DateInputVi value={toDate} onChange={setToDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
       </div>
 
       {isError ? (
@@ -80,20 +86,22 @@ export function RevenueReportPage() {
           message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo doanh thu theo ca (BC03). Vui lòng thử lại sau.'}
         />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-4 animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
           {chartData.length > 0 && (
-            <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-4 h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5eeff" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v: number) => formatVnd(v)} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="netRevenue" name="Doanh thu thuần" fill="#00685f" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="grossProfit" name="Lợi nhuận gộp" fill="#008378" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden">
+              <div className="p-4 h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5eeff" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(v: number) => formatVnd(v)} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="netRevenue" name="Doanh thu thuần" fill="#00685f" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="grossProfit" name="Lợi nhuận gộp" fill="#008378" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
           <DataTable columns={cols} data={bc03} rowKey={(r, i) => `${r.date}-${r.userCode}-${i}`} loading={isLoading} />

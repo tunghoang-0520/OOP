@@ -12,14 +12,14 @@ export interface PharmacyProfileDto {
 
 export const DEFAULT_PHARMACY_PROFILE: PharmacyProfileDto = {
   pharmacyName: 'PharmCare Pro',
-  pharmacyAddress: 'Chi nhánh Trung tâm - Hà Nội',
+  pharmacyAddress: 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
   pharmacyHotline: '1900 1234',
-  pharmacyEmail: '',
+  pharmacyEmail: 'lienhe@pharmcarepro.vn',
   pharmacyLogoUrl: '',
-  pharmacyTaxCode: '',
-  businessLicenseNumber: '',
-  gppCertificateNumber: '',
-  chiefPharmacistName: '',
+  pharmacyTaxCode: '0109876543',
+  businessLicenseNumber: '01G8024567',
+  gppCertificateNumber: 'GPP-HN-2026-0842',
+  chiefPharmacistName: 'DS. Nguyễn Minh Anh',
 };
 
 export function usePharmacyProfile() {

@@ -73,8 +73,8 @@ export function SupplierReturnSection() {
   ];
 
   return (
-    <div className="space-y-4 animate-tab-transition">
-      <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
+    <div key="returns" className="space-y-4 animate-fade-slide-in">
+      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -82,13 +82,13 @@ export function SupplierReturnSection() {
             value={sr.filterKeyword}
             onChange={(e) => sr.setFilterKeyword(e.target.value)}
             placeholder="Tìm mã phiếu trả, tên NCC..."
-            className="h-9 pl-8 pr-3 w-56 rounded-md border border-input-border bg-surface-lowest text-xs"
+            className="h-9 pl-8 pr-3 w-56 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
         <select
           value={sr.filterSupplierId}
           onChange={(e) => sr.setFilterSupplierId(Number(e.target.value))}
-          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[220px]"
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[220px] transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         >
           <option value={0}>-- Tất cả nhà cung cấp --</option>
           {sr.suppliers.map((s) => (
@@ -100,7 +100,7 @@ export function SupplierReturnSection() {
         <select
           value={sr.filterStatus}
           onChange={(e) => sr.setFilterStatus(e.target.value)}
-          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs"
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         >
           <option value="">-- Tất cả trạng thái --</option>
           <option value="Completed">Hoàn tất</option>
@@ -111,7 +111,7 @@ export function SupplierReturnSection() {
         <button
           type="button"
           onClick={sr.startNewReceipt}
-          className="ml-auto inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer"
+          className="ml-auto btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
         >
           <Plus className="w-4 h-4" />
           <span>Tạo phiếu trả hàng NCC</span>

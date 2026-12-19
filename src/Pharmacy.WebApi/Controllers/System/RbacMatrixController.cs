@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Infrastructure.Config;
 using Pharmacy.Shared.Contracts;
+using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
+[RbacFeature("permissions")]
 [ApiController]
 [Route("api/rbac-matrix")]
 public sealed class RbacMatrixController : ControllerBase

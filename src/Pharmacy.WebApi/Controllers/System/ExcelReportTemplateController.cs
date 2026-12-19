@@ -15,7 +15,6 @@ namespace Pharmacy.WebApi.Controllers;
 [Route("api/reports/excel-template")]
 public sealed class ExcelReportTemplateController : ControllerBase
 {
-    private const long MaxUploadBytes = 5 * 1024 * 1024;
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private readonly IExcelReportTemplateProvider _templateProvider;
@@ -45,32 +44,6 @@ public sealed class ExcelReportTemplateController : ControllerBase
         RoleGuard.RequireRoles(_userContext, UserRole.Admin);
         byte[] bytes = _templateProvider.GetCurrentTemplateBytes(out string fileName);
         return File(bytes, ExcelContentType, fileName);
-    }
-
-    [HttpPost("upload")]
-    [RequestSizeLimit(MaxUploadBytes)]
-    public async Task<ActionResult<ExcelTemplateInfoDto>> UploadTemplate(
-        IFormFile? file,
-        CancellationToken cancellationToken)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-
-        if (file is null || file.Length == 0)
-        {
-            throw new ValidationDomainException("Vui lòng chọn tệp khung mẫu Excel (.xlsx) để tải lên.");
-        }
-
-        if (file.Length > MaxUploadBytes)
-        {
-            throw new ValidationDomainException("Kích thước tệp khung mẫu Excel không được vượt quá 5 MB.");
-        }
-
-        await using var ms = new MemoryStream();
-        await file.CopyToAsync(ms, cancellationToken);
-        string actorName = _userContext.FullName ?? _userContext.Username ?? "Admin";
-
-        ExcelTemplateInfoDto info = _templateProvider.SaveUploadedTemplate(ms.ToArray(), file.FileName, actorName);
-        return Ok(info);
     }
 
     [HttpPut("builder-config")]

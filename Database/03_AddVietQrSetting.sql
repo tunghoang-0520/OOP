@@ -26,14 +26,3 @@ BEGIN
     );
 END;
 GO
-
-IF NOT EXISTS (SELECT 1 FROM dbo.VietQrSetting WHERE SingletonKey = 1)
-BEGIN
-    DECLARE @AdminUserId INT = (SELECT TOP 1 UserId FROM dbo.[User] WHERE Role = 1 ORDER BY UserId);
-
-    INSERT INTO dbo.VietQrSetting
-        (SingletonKey, BankBin, BankShortName, AccountNumber, AccountName, TransferPrefix, UpdatedByUserId)
-    VALUES
-        (1, '970436', N'Vietcombank', '0123456789', N'NHA THUOC PHARMCARE PRO', N'PHARMCARE', @AdminUserId);
-END;
-GO

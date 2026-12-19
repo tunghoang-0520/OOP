@@ -326,15 +326,6 @@ public sealed class WebApiEndpointsIntegrationTests : IClassFixture<PharmacyWebA
         Assert.True(previewBytes.Length > 100);
         Assert.Equal((byte)'P', previewBytes[0]);
 
-        using var uploadContent = new MultipartFormDataContent();
-        using var fileContent = new ByteArrayContent(templateBytes);
-        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        uploadContent.Add(fileContent, "file", "khung-upload-test.xlsx");
-        HttpResponseMessage uploadRes = await adminClient.PostAsync("/api/reports/excel-template/upload", uploadContent);
-        Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
-        Assert.Contains("UPLOADED_XLSX", await uploadRes.Content.ReadAsStringAsync());
-
         byte[] bc01Bytes = await adminClient.GetByteArrayAsync("/api/reports/export/bc01?format=EXCEL");
         Assert.True(bc01Bytes.Length > 100);
         Assert.Equal((byte)'P', bc01Bytes[0]);

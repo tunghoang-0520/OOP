@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Download, FileSpreadsheet, FolderTree, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatNumber, formatVnd } from '../../lib/formatters';
@@ -111,13 +112,13 @@ export function DrugCatalogPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
-        <h2 className="font-headline text-2xl font-bold text-on-surface">Thuốc</h2>
+        <h2 className="font-headline text-xl font-bold text-on-surface">Thuốc</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={isExporting} onClick={() => handleExport('xlsx')} className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all">
+          <button type="button" disabled={isExporting} onClick={() => handleExport('xlsx')} className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-on-surface transition-all duration-200 cursor-pointer disabled:opacity-45">
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>Xuất Excel</span>
           </button>
-          <button type="button" disabled={isExporting} onClick={() => handleExport('csv')} className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all">
+          <button type="button" disabled={isExporting} onClick={() => handleExport('csv')} className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45">
             <Download className="w-4 h-4 text-primary" />
             <span>Xuất CSV</span>
           </button>
@@ -137,15 +138,15 @@ export function DrugCatalogPage() {
                   }
                 }}
               />
-              <button type="button" disabled={importMutation.isPending} onClick={() => importInputRef.current?.click()} className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all">
+              <button type="button" disabled={importMutation.isPending} onClick={() => importInputRef.current?.click()} className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45">
                 <Upload className="w-4 h-4 text-primary" />
                 <span>{importMutation.isPending ? 'Đang nhập...' : 'Nhập tệp'}</span>
               </button>
-              <button type="button" onClick={() => setCatModalOpen(true)} className="h-10 px-3.5 rounded-lg border border-input-border bg-surface-lowest hover:border-primary hover:bg-surface-low/60 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all">
+              <button type="button" onClick={() => setCatModalOpen(true)} className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer">
                 <FolderTree className="w-4 h-4 text-primary" />
                 <span>Nhóm thuốc</span>
               </button>
-              <button type="button" onClick={startNew} className="btn-primary-gradient btn-shine h-10 px-4 rounded-lg text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]">
+              <button type="button" onClick={startNew} className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45">
                 <Plus className="w-4 h-4" />
                 <span>Thêm thuốc</span>
               </button>
@@ -154,31 +155,34 @@ export function DrugCatalogPage() {
         </div>
       </div>
 
-      <div className="bg-surface-lowest p-3.5 rounded-2xl border border-border-hairline shadow-clinical flex flex-wrap items-center gap-3 animate-intro-reveal">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '60ms' } as CSSProperties}
+      >
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Tìm mã, tên thuốc, hoạt chất, mã vạch..."
-            className="w-full h-11 pl-10 pr-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
+            className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="h-11 px-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary outline-none transition-all">
+        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
           <option value="">Tất cả nhóm thuốc</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.groupName}</option>)}
         </select>
-        <select value={rxFilter} onChange={(e) => setRxFilter(e.target.value as RxFilter)} className="h-11 px-3.5 bg-surface-low/50 border border-input-border rounded-xl text-base focus:bg-surface-lowest focus:border-primary outline-none transition-all">
+        <select value={rxFilter} onChange={(e) => setRxFilter(e.target.value as RxFilter)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
           <option value="all">Tất cả loại</option>
           <option value="rx">Thuốc kê đơn</option>
           <option value="otc">Thuốc không đơn</option>
         </select>
-        <label className="inline-flex items-center gap-2 text-base cursor-pointer">
+        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant cursor-pointer">
           <input type="checkbox" checked={onlyBelowMin} onChange={(e) => setOnlyBelowMin(e.target.checked)} />
           <span>Dưới định mức</span>
         </label>
-        <label className="inline-flex items-center gap-2 text-base cursor-pointer">
+        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant cursor-pointer">
           <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
           <span>Đã khóa</span>
         </label>
@@ -186,14 +190,14 @@ export function DrugCatalogPage() {
           <button
             type="button"
             onClick={() => { setKeyword(''); setCategoryId(''); setRxFilter('all'); setOnlyBelowMin(false); setIncludeInactive(false); }}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
           >
-            <RefreshCw className="w-4 h-4" /> Đặt lại
+            <RefreshCw className="w-3.5 h-3.5" /> Đặt lại
           </button>
         )}
       </div>
 
-      <div className="animate-intro-reveal">
+      <div className="animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
         <DataTable
           columns={columns}
           data={drugs}

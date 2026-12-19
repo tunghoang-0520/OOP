@@ -59,7 +59,7 @@ Bảng~\ref{tab:sosanh_5hethong} đối chiếu trực tiếp năm hệ thống 
 2. Cảnh báo dị ứng \& kiểm tra đơn Rx 5 ngày & $\times$ & $\sim$ & $\sim$ & $\times$ & $\times$ & \checkmark \\
 3. Giá vốn / bán lịch sử theo lô & $\times$ & $\sim$ & $\times$ & $\sim$ & $\times$ & \checkmark \\
 4. Quản lý ca làm việc \& VietQR động & \checkmark & $\times$ & $\times$ & $\times$ & \checkmark & \checkmark \\
-5. Bảo mật RBAC tầng BLL \& Nhật ký kiểm toán & $\sim$ & $\sim$ & \checkmark & $\sim$ & $\sim$ & \checkmark \\
+5. Bảo mật RBAC tầng BLL & $\sim$ & $\sim$ & \checkmark & $\sim$ & $\sim$ & \checkmark \\
 6. Chiến lược xả kho cận date \texttt{BR12} & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & \checkmark \\
 \bottomrule
 \end{tabularx}
@@ -192,7 +192,7 @@ Bảng~\ref{tab:phantich_bm} phân tích các trường thông tin trọng yếu
 \addlinespace[3pt]
 \textbf{BM03} & Đơn thuốc Rx & Mã đơn thuốc, Bác sĩ kê đơn, Cơ sở y tế, Chẩn đoán, Danh sách thuốc kê, Xác nhận dược sĩ. & Gắn chặt với kiểm tra dị ứng khách hàng \texttt{Allergy} và điều kiện hiệu lực đơn Rx \texttt{5} ngày bắt buộc trước khi thanh toán thuốc thuộc nhóm kê đơn. \\
 \addlinespace[3pt]
-\textbf{BM04} & Phiếu kiểm kê / Xuất hủy & Mã biên bản, Loại phiếu Kiểm kê hoặc Xuất hủy, Số lô, Tồn hệ thống, Tồn thực tế, Chênh lệch, Lý do hủy, Người duyệt. & Mọi điều chỉnh tăng/giảm tồn kho đều đi qua chứng từ duyệt hai cấp, được tổng hợp qua \texttt{DocumentAuditEngine} theo cơ chế kiểm toán chứng từ đa hình LSP và ghi nhận vết thao tác vào \texttt{SystemAuditLog}. \\
+\textbf{BM04} & Phiếu kiểm kê / Xuất hủy & Mã biên bản, Loại phiếu Kiểm kê hoặc Xuất hủy, Số lô, Tồn hệ thống, Tồn thực tế, Chênh lệch, Lý do hủy, Người duyệt. & Mọi điều chỉnh tăng/giảm tồn kho đều đi qua chứng từ duyệt hai cấp và được tổng hợp qua \texttt{DocumentAuditEngine} theo cơ chế kiểm toán chứng từ đa hình LSP. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -233,7 +233,7 @@ Từ các biểu mẫu và báo cáo trên, dữ liệu của hệ thống đư�
 	\item \textbf{Nhóm Nhà cung cấp \& Công nợ:} Thông tin NCC, phiếu nhập kho, chi tiết phiếu nhập, phiếu thanh toán công nợ NCC.
 	\item \textbf{Nhóm Bán hàng POS, Đơn Rx \& Khuyến mãi:} Khách hàng, tiền sử dị ứng, đơn thuốc Rx, bảng giá, chương trình khuyến mãi, hóa đơn bán, chi tiết phân bổ lô và đổi trả.
 	\item \textbf{Nhóm Ca làm việc \& Dòng tiền:} Phiên làm việc, tiền đầu ca, thu chi trong ca, đối soát tiền mặt cuối ca.
-	\item \textbf{Nhóm Bảo mật \& Kiểm toán:} Tài khoản người dùng với mật khẩu băm \texttt{PBKDF2}, vai trò RBAC, nhật ký thao tác \texttt{SystemAuditLog} và lịch sử kiểm toán chứng từ \texttt{DocumentAuditEngine}.
+	\item \textbf{Nhóm Bảo mật \& Kiểm toán chứng từ:} Tài khoản người dùng với mật khẩu băm \texttt{PBKDF2}, vai trò RBAC và lịch sử kiểm toán chứng từ \texttt{DocumentAuditEngine}.
 \end{enumerate}
 
 \subsection{Các quy trình nghiệp vụ cốt lõi}
@@ -261,7 +261,7 @@ Hình~\ref{fig:4quytrinh} mô tả bốn quy trình nghiệp vụ khép kín tro
     \node[titlebox, below=0.85cm of t1] (t2) {QT2: Kiểm kê\\\& Xuất hủy};
     \node[proc, right=of t2] (p21) {Cảnh báo lô hết hạn / kiểm đếm thực tế};
     \node[proc, right=of p21] (p22) {Lập phiếu \texttt{BM04} ghi nhận chênh lệch};
-    \node[proc, right=of p22] (p23) {Duyệt phiếu, trừ lô \& ghi Audit Log};
+    \node[proc, right=of p22] (p23) {Duyệt phiếu \& trừ tồn lô};
     \draw[lead] (t2) -- (p21);
     \draw[arr] (p21) -- (p22);
     \draw[arr] (p22) -- (p23);

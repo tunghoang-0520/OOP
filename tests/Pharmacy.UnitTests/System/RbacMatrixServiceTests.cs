@@ -61,17 +61,24 @@ public sealed class RbacMatrixServiceTests
         // Grant WarehouseManager access to POS, revoke Pharmacist access from reports-revenue
         var request = new UpdateRbacMatrixRequest(
         [
-            new RbacMatrixEntryUpdate("pos", "Toàn quyền", "Xem & Bán hàng", "Toàn quyền"),
-            new RbacMatrixEntryUpdate("reports-revenue", "Toàn quyền & Đối soát", null, null)
+            new RbacMatrixEntryUpdate("pos", "Toàn quyền", "Toàn quyền", "Toàn quyền"),
+            new RbacMatrixEntryUpdate("reports-revenue", "Toàn quyền", null, null)
         ]);
 
         RbacMatrixSnapshotDto updated = service.UpdateMatrix(request);
 
         Assert.True(provider.IsRoleAllowed("pos", UserRole.WarehouseManager));
         Assert.False(provider.IsRoleAllowed("reports-revenue", UserRole.Pharmacist));
-        Assert.Equal("Xem & Bán hàng", updated.Entries.Single(e => e.FeatureKey == "pos").WarehouseManagerAccess);
+        Assert.Equal("Toàn quyền", updated.Entries.Single(e => e.FeatureKey == "pos").WarehouseManagerAccess);
         Assert.Null(updated.Entries.Single(e => e.FeatureKey == "reports-revenue").PharmacistAccess);
         repo.Verify(r => r.SaveAll(It.Is<IReadOnlyList<RbacMatrixEntry>>(list => list.Count == RbacMatrixService.DefaultEntries.Count), 1, It.IsAny<DateTime>()), Times.Once);
+
+        // Reject arbitrary free-text access strings that could bypass read-only checks
+        var invalidRequest = new UpdateRbacMatrixRequest(
+        [
+            new RbacMatrixEntryUpdate("pos", "Toàn quyền", "Chỉ xem", "Toàn quyền")
+        ]);
+        Assert.Throws<ValidationDomainException>(() => service.UpdateMatrix(invalidRequest));
     }
 
     [Theory]

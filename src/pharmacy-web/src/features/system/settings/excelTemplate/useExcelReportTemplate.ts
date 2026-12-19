@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../../../lib/apiClient';
+import { apiGet, apiPost, apiPut, ApiError } from '../../../../lib/apiClient';
 import {
   DEFAULT_BUILDER_CONFIG,
   EXCEL_TEMPLATE_QUERY_KEY,
+  countDirtyBuilderFields,
   downloadBlobFromApi,
+  isBuilderFieldDirty,
   resolvePreviewHex,
   resolveTemplateModeBadge,
   type ExcelTemplateBuilderConfigDto,
@@ -13,11 +15,10 @@ import {
   type ExcelTemplateInfoDto,
 } from './excelTemplateTypes';
 
-/** Manages loading, saving, uploading, previewing, downloading, and resetting the shared Excel report template. */
+/** Manages loading, saving, previewing, downloading, and resetting the shared Excel report template. */
 export function useExcelReportTemplate() {
   const qc = useQueryClient();
   const [form, setForm] = useState<ExcelTemplateBuilderConfigDto>(DEFAULT_BUILDER_CONFIG);
-  const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloadingKey, setDownloadingKey] = useState<ExcelTemplateDownloadMode | null>(null);
 
@@ -47,24 +48,6 @@ export function useExcelReportTemplate() {
     },
     onError: (err) => {
       const msg = err instanceof ApiError || err instanceof Error ? err.message : 'Không thể lưu khung mẫu.';
-      setActionError(msg);
-      toast.error(msg);
-    },
-  });
-
-  const uploadMutation = useMutation({
-    mutationFn: (file: File) => {
-      const fd = new FormData();
-      fd.append('file', file);
-      return apiPostForm<ExcelTemplateInfoDto>('/api/reports/excel-template/upload', fd);
-    },
-    onSuccess: (updated) => {
-      qc.setQueryData(EXCEL_TEMPLATE_QUERY_KEY, updated);
-      setActionError(null);
-      toast.success(`Đã tải lên khung mẫu "${updated.fileName}" thành công.`);
-    },
-    onError: (err) => {
-      const msg = err instanceof ApiError || err instanceof Error ? err.message : 'Không thể tải lên tệp Excel.';
       setActionError(msg);
       toast.error(msg);
     },
@@ -105,27 +88,32 @@ export function useExcelReportTemplate() {
     }
   };
 
-  const handleCopyToken = async (token: string) => {
-    try {
-      await navigator.clipboard.writeText(token);
-      setCopiedToken(token);
-      toast.success(`Đã sao chép ${token}`);
-      setTimeout(() => setCopiedToken((curr) => (curr === token ? null : curr)), 1600);
-    } catch {
-      toast.error('Trình duyệt không cho phép sao chép tự động.');
-    }
-  };
-
   const saveBuilderConfig = () => {
     saveConfigMutation.mutate(form);
   };
 
-  const uploadTemplate = (file: File) => {
-    uploadMutation.mutate(file);
-  };
-
   const resetTemplate = () => {
     resetMutation.mutate();
+  };
+
+  const savedConfig = useMemo(
+    () => info?.builderConfig ?? DEFAULT_BUILDER_CONFIG,
+    [info?.builderConfig],
+  );
+
+  const dirtyFieldCount = useMemo(
+    () => countDirtyBuilderFields(form, savedConfig),
+    [form, savedConfig],
+  );
+
+  const isFieldDirty = useCallback(
+    (key: keyof ExcelTemplateBuilderConfigDto) => isBuilderFieldDirty(key, form, savedConfig),
+    [form, savedConfig],
+  );
+
+  const discardDraft = () => {
+    setForm(savedConfig);
+    setActionError(null);
   };
 
   const bannerError =
@@ -144,20 +132,19 @@ export function useExcelReportTemplate() {
     info,
     form,
     setForm,
+    dirtyFieldCount,
+    isFieldDirty,
+    discardDraft,
     isLoading,
     bannerError,
-    copiedToken,
     downloadingKey,
     isSaving: saveConfigMutation.isPending,
-    isUploading: uploadMutation.isPending,
     isResetting: resetMutation.isPending,
     modeBadge,
     previewPrimary,
     previewAccent,
     saveBuilderConfig,
-    uploadTemplate,
     resetTemplate,
     handleDownload,
-    handleCopyToken,
   };
 }

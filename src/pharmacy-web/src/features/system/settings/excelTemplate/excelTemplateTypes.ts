@@ -1,4 +1,6 @@
-// Shared types, presets, and download helpers for the Excel report template editor.
+import type { BadgeTone } from '../../../../components/ui/StatusBadge';
+
+// Shared types, presets, dirty-state helpers, and download helpers for the Excel report template editor.
 
 export interface ExcelTemplatePlaceholderDto {
   token: string;
@@ -43,6 +45,8 @@ export interface ExcelTemplateColorSwatch {
 
 export interface ExcelTemplateModeBadge {
   text: string;
+  shortText: string;
+  tone: BadgeTone;
   cls: string;
 }
 
@@ -90,15 +94,90 @@ export function resolvePreviewHex(value: string, fallback: string): string {
   return HEX_COLOR_PATTERN.test(value) ? value : fallback;
 }
 
-/** Maps the template mode returned by the backend to its display badge label and Tailwind classes. */
+export const BUILDER_CONFIG_KEYS: (keyof ExcelTemplateBuilderConfigDto)[] = [
+  'sheetName',
+  'organizationTitle',
+  'headerSubline',
+  'primaryColorHex',
+  'accentBackgroundHex',
+  'fontFamily',
+  'baseFontSize',
+  'includeRowNumbers',
+  'enableZebraStriping',
+  'includeSignatureBlock',
+  'leftSignatureTitle',
+  'centerSignatureTitle',
+  'rightSignatureTitle',
+  'footerNote',
+];
+
+/** Returns true when a single builder config field differs from the saved config. */
+export function isBuilderFieldDirty(
+  key: keyof ExcelTemplateBuilderConfigDto,
+  current: ExcelTemplateBuilderConfigDto,
+  saved: ExcelTemplateBuilderConfigDto,
+): boolean {
+  return current[key] !== saved[key];
+}
+
+/** Counts how many fields in the builder draft differ from the saved config. */
+export function countDirtyBuilderFields(
+  current: ExcelTemplateBuilderConfigDto,
+  saved: ExcelTemplateBuilderConfigDto,
+): number {
+  let count = 0;
+  for (const key of BUILDER_CONFIG_KEYS) {
+    if (isBuilderFieldDirty(key, current, saved)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** Builds Tailwind classes for a text/number/select builder input based on dirty state. */
+export function getBuilderFieldClassName(isDirty: boolean, extra = ''): string {
+  const base =
+    'rounded-md border text-xs transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary/20';
+  const state = isDirty
+    ? 'border-amber-400 bg-amber-50/60 text-amber-900 ring-1 ring-amber-300'
+    : 'border-input-border bg-surface-lowest text-on-surface hover:border-primary/50 focus:border-primary';
+  return `${base} ${state} ${extra}`.trim();
+}
+
+/** Builds Tailwind classes for a checkbox card wrapper based on dirty state. */
+export function getBuilderCheckboxCardClassName(isDirty: boolean): string {
+  const base =
+    'flex items-center gap-2 h-9 px-3 rounded-lg border text-xs font-medium cursor-pointer transition-all duration-150';
+  const state = isDirty
+    ? 'border-amber-400 bg-amber-50/60 text-amber-900'
+    : 'border-border-hairline bg-surface-low/60 hover:border-primary/40 text-on-surface';
+  return `${base} ${state}`;
+}
+
+/** Maps the template mode returned by the backend to its display badge label, tone, and Tailwind classes. */
 export function resolveTemplateModeBadge(mode: string | undefined): ExcelTemplateModeBadge {
   if (mode === 'UPLOADED_XLSX') {
-    return { text: 'Khung tùy chỉnh (Upload .xlsx)', cls: 'bg-indigo-500/15 text-indigo-700' };
+    return {
+      text: 'Khung tùy chỉnh (Upload .xlsx)',
+      shortText: 'Upload .xlsx',
+      tone: 'mint',
+      cls: 'bg-indigo-500/15 text-indigo-700',
+    };
   }
   if (mode === 'BUILDER') {
-    return { text: 'Khung tùy chỉnh (Trình dựng nhanh)', cls: 'bg-emerald-500/15 text-emerald-700' };
+    return {
+      text: 'Khung tùy chỉnh (Trình dựng nhanh)',
+      shortText: 'Tùy chỉnh Web',
+      tone: 'safe',
+      cls: 'bg-emerald-500/15 text-emerald-700',
+    };
   }
-  return { text: 'Khung mặc định hệ thống', cls: 'bg-slate-500/15 text-slate-700' };
+  return {
+    text: 'Khung mặc định hệ thống',
+    shortText: 'Mặc định',
+    tone: 'neutral',
+    cls: 'bg-slate-500/15 text-slate-700',
+  };
 }
 
 /** Downloads a binary file from an authenticated API endpoint and triggers a browser file save. */

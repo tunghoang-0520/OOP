@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Eye, Search } from 'lucide-react';
 import { formatDateTime, formatVnd } from '../../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../../components/ui/DataTable';
@@ -136,25 +137,28 @@ export function ShiftHistoryTable({
   ];
 
   return (
-    <div className="rounded-2xl bg-surface-lowest border border-border-hairline p-4 space-y-3">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div className="space-y-3">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3 shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '220ms' } as CSSProperties}
+      >
         <h3 className="font-headline text-sm font-bold text-on-surface">Lịch sử Ca làm việc</h3>
         <div className="flex flex-wrap items-center gap-2">
           <DateInputVi
             value={fromDate}
             onChange={(v) => onFromDateChange(v)}
-            className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
+            className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
           <span className="text-xs text-outline">đến</span>
           <DateInputVi
             value={toDate}
             onChange={(v) => onToDateChange(v)}
-            className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
+            className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
           <select
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value)}
-            className="h-9 px-2.5 rounded-lg border border-input-border text-xs bg-surface-lowest"
+            className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           >
             <option value="">Tất cả trạng thái</option>
             <option value="Open">Đang mở</option>
@@ -167,19 +171,21 @@ export function ShiftHistoryTable({
               value={keyword}
               onChange={(e) => onKeywordChange(e.target.value)}
               placeholder="Tìm mã ca, nhân viên..."
-              className="h-9 pl-8 pr-3 rounded-lg border border-input-border text-xs bg-surface-lowest"
+              className="h-9 pl-8 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
             />
           </div>
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={shifts}
-        rowKey={(s) => s.id}
-        loading={loading}
-        emptyText="Chưa có dữ liệu ca làm việc trong khoảng thời gian đã chọn."
-      />
+      <div className="animate-intro-reveal" style={{ '--stagger-delay': '260ms' } as CSSProperties}>
+        <DataTable
+          columns={columns}
+          data={shifts}
+          rowKey={(s) => s.id}
+          loading={loading}
+          emptyText="Chưa có dữ liệu ca làm việc trong khoảng thời gian đã chọn."
+        />
+      </div>
     </div>
   );
 }

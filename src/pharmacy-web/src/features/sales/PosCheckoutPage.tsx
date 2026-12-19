@@ -53,14 +53,14 @@ export function PosCheckoutPage() {
   ];
 
   return (
-    <div className="space-y-4 animate-fade-slide-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">Bán thuốc</h2>
       </div>
 
       {!loadingShift && (
         hasOpenShift && activeShift ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-sm text-emerald-950">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 rounded-xl bg-emerald-50/80 border border-emerald-200 shadow-clinical text-sm text-emerald-950 animate-intro-reveal">
             <div className="flex flex-wrap items-center gap-4 sm:gap-6">
               <div className="flex items-center gap-2 font-bold text-emerald-800">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -72,17 +72,17 @@ export function PosCheckoutPage() {
                 <div><span className="text-emerald-700">Giờ mở: </span><strong className="font-mono-data">{formatDateTime(activeShift.openedAt)}</strong></div>
               </div>
             </div>
-            <button type="button" onClick={() => navigate('/shifts')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-xs sm:text-sm font-semibold text-emerald-800 hover:bg-emerald-100/60 transition-colors cursor-pointer">
-              <Wallet className="w-4 h-4" /> Quản lý &amp; Giao ca
+            <button type="button" onClick={() => navigate('/shifts')} className="group inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-surface-lowest border border-emerald-200 hover:border-emerald-400 hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-emerald-800 transition-all duration-200 cursor-pointer">
+              <Wallet className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" /> Quản lý &amp; Giao ca
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 shadow-clinical text-xs text-amber-900 animate-intro-reveal">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <span><strong>Chưa có ca làm việc đang mở.</strong> Vui lòng mở ca thu ngân trước khi thanh toán hóa đơn POS.</span>
             </div>
-            <button type="button" onClick={() => setQuickOpenShiftModal(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer">
+            <button type="button" onClick={() => setQuickOpenShiftModal(true)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer">
               <PlayCircle className="w-3.5 h-3.5" /> Mở ca ngay
             </button>
           </div>
@@ -119,11 +119,11 @@ export function PosCheckoutPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center justify-between bg-surface-lowest border border-border-hairline rounded-xl px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-lowest border border-border-hairline rounded-xl px-4 py-3 shadow-clinical">
             <span className="text-xs text-on-surface-variant">
               Hiển thị nhanh hóa đơn 90 ngày gần nhất. Cần lọc nâng cao, xem chi tiết lô FEFO hoặc in lại?
             </span>
-            <button type="button" onClick={() => navigate('/invoices')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:opacity-90 cursor-pointer">
+            <button type="button" onClick={() => navigate('/invoices')} className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98]">
               Mở Quản lý Hóa đơn đầy đủ →
             </button>
           </div>

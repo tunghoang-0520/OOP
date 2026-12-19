@@ -11,7 +11,7 @@
       \textbf{Hạng mục} & \textbf{Số liệu kiểm toán thực tế} & \textbf{Hạng mục} & \textbf{Số liệu kiểm toán thực tế} \\
       \midrule
       \textbf{BFD} & \textbf{5} đỉnh -- \textbf{3} cấp / \textbf{18/18} lá DONE & \textbf{Entity/UML} & \textbf{31} Domain (\textbf{0} Anemic) / \textbf{70+} lớp \\
-      \textbf{Use Case} & \textbf{14} UC (\texttt{UC01--14}, liên PH TV1$\leftrightarrow$TV2) & \textbf{Bảng 3NF} & \textbf{35} DDL (\textbf{31} hoạt động, \textbf{118} FK) \\
+      \textbf{Use Case} & \textbf{14} UC (\texttt{UC01--14}, liên PH TV1$\leftrightarrow$TV2) & \textbf{Bảng 3NF} & \textbf{34} bảng (\textbf{30} hoạt động, \textbf{62} FK) \\
       \textbf{UI \& API} & \textbf{23} React (\textbf{$\ge$ 5} M-D) / \textbf{20} Ctrl, \textbf{20} Repo & \textbf{Quy tắc} & \textbf{15} quy tắc (\texttt{BR01--BR15}) + 3 RBAC \\
       \textbf{Báo cáo} & \textbf{5} (\texttt{BC01--05}) + Dự báo/Xả kho & \textbf{GoF} & \textbf{5} mẫu GoF + \texttt{DocumentAuditEngine} (LSP) \\
       \textbf{Seed Data} & \textbf{102} thuốc (\texttt{TH001--102}), \textbf{104} lô, \textbf{8} HĐ & \textbf{Tests} & \textbf{192/192 PASS} (\textbf{161} Unit + \textbf{15} Int + \textbf{16} WebApi) \\
@@ -20,7 +20,7 @@
     \end{tabular}}
   \end{center}
   \vspace{0.15em}
-  \notecallout{\textbf{Đối chiếu Phiếu chấm (\texttt{Checklist\_BTL\_HTTTQL\_v2026.pdf}):} Toàn bộ chỉ số định lượng đều vượt ngưỡng yêu cầu (\textbf{23} màn React, $\ge$ \textbf{5} Master-Detail ACID, \textbf{31/35} bảng DDL hoạt động với \textbf{118} FK, tỷ lệ danh mục $\le \mathbf{40\%}$).}
+  \notecallout{\textbf{Đối chiếu Phiếu chấm (\texttt{Checklist\_BTL\_HTTTQL\_v2026.pdf}):} Toàn bộ chỉ số định lượng đều vượt ngưỡng yêu cầu (\textbf{23} màn React, $\ge$ \textbf{5} Master-Detail ACID, \textbf{30/34} bảng hoạt động với \textbf{62} FK, tỷ lệ danh mục $\le \mathbf{40\%}$).}
 \end{frame}
 
 \subsection{6.2 Rà soát Trục I --- Hoàn thiện Sản phẩm 1.1 -- 2.4}
@@ -59,9 +59,9 @@
       \textbf{Mã} & \textbf{Tiêu chí Trục II (3.1--4.3)} & \textbf{Minh chứng kiểm toán (A $\leftrightarrow$ B)} & \textbf{Mức} & \textbf{Điểm} \\
       \midrule
       \textbf{3.1} & Khảo sát, Biểu mẫu, BFD \& UC & \texttt{System\_Survey}, \texttt{BFD.pdf} (18/18 CN), \texttt{BM01--06}, \texttt{UC01--14} ánh xạ 100\% Form/Service. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{3.2} & ERD \& 31 Lớp Domain chung & \textbf{35} bảng DDL (\textbf{31} hoạt động), \textbf{31} lớp Domain dùng chung TV1--TV2, \textbf{0} Anemic, \textbf{0} trùng tên. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{3.2} & ERD \& 31 Lớp Domain chung & \textbf{34} bảng (\textbf{30} hoạt động), \textbf{31} lớp Domain dùng chung TV1--TV2, \textbf{0} Anemic, \textbf{0} trùng tên. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{3.3} & 15 Quy tắc \& RBAC tại BLL & \texttt{BR01--BR15} cài trong Domain/Service + \texttt{RoleGuard.cs} chặn 3 vai trò tại BLL (\texttt{IT09--14}). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{4.1} & UML Tổng \& CSDL 3NF & \texttt{diagram.drawio} + \texttt{Class\_Diagrams.md} (\textbf{70+} lớp), \textbf{118} FK trên \textbf{35} bảng DDL. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{4.1} & UML Tổng \& CSDL 3NF & \texttt{diagram.drawio} + \texttt{Class\_Diagrams.md} (\textbf{70+} lớp), \textbf{62} FK trên \textbf{34} bảng CSDL. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.2} & Sequence/State \& Call Stack & \texttt{Sequence} \texttt{ReturnExchange\_BR15}, State Guard trên \texttt{ImportReceipt}/\texttt{Invoice}/\texttt{ReturnReceipt}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.3} & Kiến trúc 3 tầng \& Headless & 8 \texttt{.csproj} tách \texttt{Shared}/\texttt{Inventory}/\texttt{Sales}/\texttt{Infra}/\texttt{WebApi}; \textbf{0} Circular Dep; \textbf{161/161} Unit PASS. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \bottomrule

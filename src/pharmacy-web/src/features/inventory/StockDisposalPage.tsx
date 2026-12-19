@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { ClipboardCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { formatDate, formatNumber, translateDocumentStatus } from '../../lib/formatters';
@@ -46,13 +47,23 @@ export function StockDisposalPage() {
 
   return (
     <div className="space-y-4">
-      <h2 className="font-headline text-xl font-bold text-on-surface">Kiểm kê &amp; Xuất hủy Lô thuốc [Master-Detail #2]</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
+        <h2 className="font-headline text-xl font-bold text-on-surface">Kiểm kê &amp; Xuất hủy Lô thuốc [Master-Detail #2]</h2>
+      </div>
 
-      <div className="inline-flex p-1 rounded-xl bg-surface-low border border-border-hairline gap-1">
+      <div
+        className="flex flex-wrap items-center gap-2 border-b border-border-hairline pb-2 animate-intro-reveal"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
         <button
           type="button"
           onClick={() => setActiveTab('count')}
-          className={cn('inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors', activeTab === 'count' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:bg-surface-container')}
+          className={cn(
+            'inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98]',
+            activeTab === 'count'
+              ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+              : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70',
+          )}
         >
           <ClipboardCheck className="w-4 h-4" />
           <span>1. Kiểm kê Tồn kho theo Lô</span>
@@ -60,7 +71,12 @@ export function StockDisposalPage() {
         <button
           type="button"
           onClick={() => setActiveTab('disposal')}
-          className={cn('inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors', activeTab === 'disposal' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:bg-surface-container')}
+          className={cn(
+            'inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98]',
+            activeTab === 'disposal'
+              ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+              : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70',
+          )}
         >
           <Trash2 className="w-4 h-4" />
           <span>2. Biên bản Xuất hủy (Admin duyệt)</span>
@@ -70,40 +86,42 @@ export function StockDisposalPage() {
       {activeTab === 'count' ? (
         <StockCountPanel state={state} />
       ) : (
-        <div key="disposal" className="space-y-4 animate-tab-transition">
-          <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3">
+        <div key="disposal" className="space-y-4 animate-fade-slide-in">
+          <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3 shadow-clinical animate-intro-reveal">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input type="text" value={disposalSearch} onChange={(e) => setDisposalSearch(e.target.value)} placeholder="Tìm mã biên bản, lý do..." className="h-9 pl-8 pr-3 w-60 rounded-md border border-input-border bg-surface-lowest text-xs" />
+                <input type="text" value={disposalSearch} onChange={(e) => setDisposalSearch(e.target.value)} placeholder="Tìm mã biên bản, lý do..." className="h-9 pl-8 pr-3 w-60 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
               </div>
               <span className="text-[11px] text-outline">Nhấp vào một biên bản để xem chi tiết hoặc duyệt xuất hủy</span>
             </div>
-            <button type="button" onClick={startNewDisposal} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer">
+            <button type="button" onClick={startNewDisposal} className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45">
               <Plus className="w-4 h-4" /> Lập biên bản mới
             </button>
           </div>
 
-          <DataTable
-            columns={disposalColumns}
-            data={filteredDisposals}
-            rowKey={(r) => r.id}
-            loading={loadingDisposals}
-            onRowClick={selectDisposal}
-            rowClassName={(r) => (selectedId === r.id && disposalModalOpen ? 'bg-secondary-fixed/25' : '')}
-            pageSize={12}
-            renderFooter={(rows) => {
-              const completed = rows.filter((r) => r.status === 'Completed');
-              const total = completed.reduce((sum, r) => sum + r.items.reduce((s, i) => s + i.disposedQuantity * i.historicalCostPrice, 0), 0);
-              return (
-                <tr>
-                  <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">Tổng thiệt hại (Trạng thái Hoàn tất: {completed.length} biên bản)</td>
-                  <td className="py-3 px-4 text-right font-mono-data font-bold text-error whitespace-nowrap">{formatNumber(total)}</td>
-                  <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
-                </tr>
-              );
-            }}
-          />
+          <div className="animate-intro-reveal" style={{ '--stagger-delay': '80ms' } as CSSProperties}>
+            <DataTable
+              columns={disposalColumns}
+              data={filteredDisposals}
+              rowKey={(r) => r.id}
+              loading={loadingDisposals}
+              onRowClick={selectDisposal}
+              rowClassName={(r) => (selectedId === r.id && disposalModalOpen ? 'bg-secondary-fixed/25' : '')}
+              pageSize={12}
+              renderFooter={(rows) => {
+                const completed = rows.filter((r) => r.status === 'Completed');
+                const total = completed.reduce((sum, r) => sum + r.items.reduce((s, i) => s + i.disposedQuantity * i.historicalCostPrice, 0), 0);
+                return (
+                  <tr>
+                    <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">Tổng thiệt hại (Trạng thái Hoàn tất: {completed.length} biên bản)</td>
+                    <td className="py-3 px-4 text-right font-mono-data font-bold text-error whitespace-nowrap">{formatNumber(total)}</td>
+                    <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
+                  </tr>
+                );
+              }}
+            />
+          </div>
 
           <DisposalDraftModal state={state} />
         </div>

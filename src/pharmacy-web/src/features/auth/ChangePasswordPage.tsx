@@ -1,14 +1,12 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
+import React, { useState, type CSSProperties } from 'react';
+import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../lib/apiClient';
-import { translateRole } from '../../lib/formatters';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
-import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 export function ChangePasswordPage() {
-  const { user, changeOwnPassword } = useAuth();
+  const { changeOwnPassword } = useAuth();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -18,7 +16,6 @@ export function ChangePasswordPage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [forgotOpen, setForgotOpen] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,127 +49,119 @@ export function ChangePasswordPage() {
   };
 
   return (
-    <div className="max-w-xl mx-auto space-y-5 animate-fade-slide-in">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <KeyRound className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
-              Đổi mật khẩu
-            </h2>
-            <p className="text-xs text-outline">
-              Tài khoản: <span className="font-semibold text-on-surface">{user?.username}</span> ({translateRole(user?.role)})
-            </p>
-          </div>
-        </div>
-        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant bg-surface-lowest border border-border-hairline rounded-xl px-3 py-1.5">
-          <ShieldCheck className="w-4 h-4 text-primary" />
-          <span>PBKDF2-SHA256</span>
+    <div className="max-w-xl mx-auto space-y-4 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
+        <div>
+          <h2 className="font-headline text-xl font-bold text-on-surface">
+            Đổi mật khẩu
+          </h2>
         </div>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical p-6 space-y-4"
+        style={{ '--stagger-delay': '60ms' } as CSSProperties}
+        className="w-full bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden animate-intro-reveal"
       >
-        <FormErrorBanner message={error} />
+        <div className="px-4 py-3 border-b border-border-hairline bg-surface-low/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <KeyRound className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <h3 className="font-headline text-sm font-bold text-on-surface">
+                Cập nhật mật khẩu tài khoản
+              </h3>
+              <p className="text-[11px] text-on-surface-variant">
+                Sử dụng mật khẩu tối thiểu 6 ký tự để bảo vệ tài khoản của bạn
+              </p>
+            </div>
+          </div>
+        </div>
 
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-semibold text-on-surface-variant">
+        <div className="p-4 sm:p-5 space-y-4">
+          <FormErrorBanner message={error} />
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wide text-outline mb-1.5">
               Mật khẩu hiện tại
             </label>
-            <button
-              type="button"
-              onClick={() => setForgotOpen(true)}
-              className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-            >
-              Quên mật khẩu?
-            </button>
+            <div className="relative">
+              <input
+                type={showCurrent ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Nhập mật khẩu hiện tại..."
+                className="w-full h-9 pl-3 pr-10 rounded-md border border-input-border bg-surface-lowest text-xs text-on-surface transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrent((s) => !s)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-1 cursor-pointer transition-colors"
+                tabIndex={-1}
+              >
+                {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
-          <div className="relative">
-            <input
-              type={showCurrent ? 'text' : 'password'}
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Nhập mật khẩu hiện tại..."
-              className="w-full h-10 pl-3 pr-10 rounded-md border border-input-border bg-surface-lowest text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-            <button
-              type="button"
-              onClick={() => setShowCurrent((s) => !s)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-1 cursor-pointer"
-              tabIndex={-1}
-            >
-              {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wide text-outline mb-1.5">
+              Mật khẩu mới (≥ 6 ký tự)
+            </label>
+            <div className="relative">
+              <input
+                type={showNew ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Nhập mật khẩu mới..."
+                className="w-full h-9 pl-3 pr-10 rounded-md border border-input-border bg-surface-lowest text-xs text-on-surface transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew((s) => !s)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-1 cursor-pointer transition-colors"
+                tabIndex={-1}
+              >
+                {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wide text-outline mb-1.5">
+              Nhập lại mật khẩu mới
+            </label>
+            <div className="relative">
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Xác nhận mật khẩu mới..."
+                className="w-full h-9 pl-3 pr-10 rounded-md border border-input-border bg-surface-lowest text-xs text-on-surface transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm((s) => !s)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-1 cursor-pointer transition-colors"
+                tabIndex={-1}
+              >
+                {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">
-            Mật khẩu mới (≥ 6 ký tự)
-          </label>
-          <div className="relative">
-            <input
-              type={showNew ? 'text' : 'password'}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Nhập mật khẩu mới..."
-              className="w-full h-10 pl-3 pr-10 rounded-md border border-input-border bg-surface-lowest text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-            <button
-              type="button"
-              onClick={() => setShowNew((s) => !s)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-1 cursor-pointer"
-              tabIndex={-1}
-            >
-              {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">
-            Nhập lại mật khẩu mới
-          </label>
-          <div className="relative">
-            <input
-              type={showConfirm ? 'text' : 'password'}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Xác nhận mật khẩu mới..."
-              className="w-full h-10 pl-3 pr-10 rounded-md border border-input-border bg-surface-lowest text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirm((s) => !s)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-1 cursor-pointer"
-              tabIndex={-1}
-            >
-              {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-2">
+        <div className="px-4 py-3 border-t border-border-hairline bg-surface-low/60 flex justify-end">
           <button
             type="submit"
             disabled={saving}
-            className="h-10 px-5 rounded-lg bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+            className="btn-primary-gradient btn-shine h-9 px-4 rounded-lg text-white text-xs font-semibold cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all duration-200"
           >
             {saving ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
           </button>
         </div>
       </form>
-
-      <ForgotPasswordModal
-        open={forgotOpen}
-        initialUsername={user?.username ?? ''}
-        onClose={() => setForgotOpen(false)}
-      />
     </div>
   );
 }

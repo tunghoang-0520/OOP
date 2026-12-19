@@ -107,5 +107,5 @@ public sealed class RbacMatrixActionFilter : IAsyncActionFilter
 
     private static bool HasWriteAccess(string? access) =>
         !string.IsNullOrWhiteSpace(access) &&
-        !string.Equals(access.Trim(), "Xem", StringComparison.OrdinalIgnoreCase);
+        string.Equals(access.Trim(), "Toàn quyền", StringComparison.OrdinalIgnoreCase);
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CreditCard, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -223,21 +223,24 @@ export function SupplierDebtPaymentPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Thanh toán Công nợ Nhà cung cấp</h2>
         </div>
         <button
           type="button"
           onClick={startNewPayment}
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer"
+          className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
         >
           <Plus className="w-4 h-4" /> Lập phiếu thanh toán
         </button>
       </div>
 
       {/* Filters */}
-      <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '60ms' } as CSSProperties}
+      >
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -245,13 +248,13 @@ export function SupplierDebtPaymentPage() {
             value={filterKeyword}
             onChange={(e) => setFilterKeyword(e.target.value)}
             placeholder="Tìm mã phiếu chi, NCC, UNC..."
-            className="h-9 pl-8 pr-3 w-56 rounded-md border border-input-border bg-surface-lowest text-xs"
+            className="h-9 pl-8 pr-3 w-56 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
         <select
           value={filterSupplierId}
           onChange={(e) => setFilterSupplierId(e.target.value)}
-          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[220px]"
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[220px] cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         >
           <option value="">Tất cả nhà cung cấp</option>
           {suppliers.map((s) => (
@@ -263,7 +266,7 @@ export function SupplierDebtPaymentPage() {
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
-          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs"
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         >
           <option value="">Tất cả trạng thái</option>
           <option value="Completed">Hoàn tất</option>
@@ -274,6 +277,7 @@ export function SupplierDebtPaymentPage() {
         </span>
       </div>
 
+      <div className="animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
       <DataTable
         columns={columns}
         data={filteredPayments}
@@ -302,6 +306,7 @@ export function SupplierDebtPaymentPage() {
           );
         }}
       />
+      </div>
 
       <Modal
         open={detailModalOpen}
@@ -466,7 +471,7 @@ export function SupplierDebtPaymentPage() {
                 setError(null);
                 payMutation.mutate();
               }}
-              className="w-full h-9 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="btn-primary-gradient btn-shine w-full h-9 rounded-lg text-white text-xs font-semibold cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
             >
               {payMutation.isPending ? 'Đang xử lý...' : 'Xác nhận Thanh toán Công nợ'}
             </button>

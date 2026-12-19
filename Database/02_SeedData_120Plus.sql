@@ -429,11 +429,7 @@ VALUES
     (4, N'KM-NOIBO-20',    N'Ưu đãi nội bộ tạm ngừng (-20%, tối đa 200.000đ)',  1,    20.00, 200000.00, 100000.00, '2026-11-01', '2026-12-31', 0, N'Chương trình đang khóa mềm để kiểm thử BR14.',             '2026-11-01 08:00:00');
 SET IDENTITY_INSERT dbo.Promotion OFF;
 
--- 10. VIETQR SETTING (dbo.VietQrSetting — 1 singleton default row)
-INSERT INTO dbo.VietQrSetting
-    (SingletonKey, BankBin, BankShortName, AccountNumber, AccountName, TransferPrefix, UpdatedByUserId, CreatedAt)
-VALUES
-    (1, '970436', N'Vietcombank', '0123456789', N'NHA THUOC PHARMCARE PRO', N'PHARMCARE', 1, '2026-11-01 08:00:00');
+-- 10. VIETQR SETTING (dbo.VietQrSetting — để trống mặc định, Admin tự cấu hình trên giao diện)
 
 -- 11. SUPPLIER GROUPS & SUPPLIER EXTENSIONS (Branch 2 Catalog Upgrade)
 SET IDENTITY_INSERT dbo.SupplierGroup ON;

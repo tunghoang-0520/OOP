@@ -4,7 +4,6 @@ import { Activity, Eye, EyeOff, Lock, ShieldCheck, Sparkles, User as UserIcon } 
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../lib/apiClient';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
-import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
 
 export function LoginPage() {
@@ -15,7 +14,6 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -145,25 +143,16 @@ export function LoginPage() {
                   autoFocus
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Ví dụ: admin, kho01, banhang01..."
+                  placeholder="Nhập tên đăng nhập..."
                   className="w-full h-10 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-on-surface-variant">
-                  Mật khẩu
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setForgotOpen(true)}
-                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  Quên mật khẩu?
-                </button>
-              </div>
+              <label className="block text-xs font-semibold text-on-surface-variant mb-1.5">
+                Mật khẩu
+              </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -194,12 +183,6 @@ export function LoginPage() {
           </form>
         </div>
       </div>
-
-      <ForgotPasswordModal
-        open={forgotOpen}
-        initialUsername={username}
-        onClose={() => setForgotOpen(false)}
-      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { PackagePlus, Plus, RotateCcw, Search } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { formatDate, formatNumber, translateDocumentStatus } from '../../lib/formatters';
@@ -50,20 +50,28 @@ export function ImportReceiptPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Nhập kho</h2>
         {activeTab === 'imports' && (
-          <button type="button" onClick={() => { startNew(); setDetailModalOpen(true); }} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container cursor-pointer">
+          <button type="button" onClick={() => { startNew(); setDetailModalOpen(true); }} className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45">
             <Plus className="w-4 h-4" /> Tạo phiếu nhập mới
           </button>
         )}
       </div>
 
-      <div className="inline-flex p-1 rounded-xl bg-surface-low border border-border-hairline gap-1">
+      <div
+        className="flex flex-wrap items-center gap-2 border-b border-border-hairline pb-2 animate-intro-reveal"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
         <button
           type="button"
           onClick={() => setActiveTab('imports')}
-          className={cn('inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors', activeTab === 'imports' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:bg-surface-container')}
+          className={cn(
+            'inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98]',
+            activeTab === 'imports'
+              ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+              : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70'
+          )}
         >
           <PackagePlus className="w-4 h-4" />
           <span>Phiếu nhập kho</span>
@@ -71,7 +79,12 @@ export function ImportReceiptPage() {
         <button
           type="button"
           onClick={() => setActiveTab('returns')}
-          className={cn('inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors', activeTab === 'returns' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:bg-surface-container')}
+          className={cn(
+            'inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98]',
+            activeTab === 'returns'
+              ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+              : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70'
+          )}
         >
           <RotateCcw className="w-4 h-4" />
           <span>Trả hàng NCC</span>
@@ -79,20 +92,20 @@ export function ImportReceiptPage() {
       </div>
 
       {activeTab === 'imports' ? (
-        <div key="imports" className="space-y-4 animate-tab-transition">
-          <div className="bg-surface-low p-3 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3">
+        <div key="imports" className="space-y-4 animate-fade-slide-in">
+          <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input type="text" value={filterKeyword} onChange={(e) => setFilterKeyword(e.target.value)} placeholder="Tìm mã phiếu, tên NCC..." className="h-9 pl-8 pr-3 w-52 rounded-md border border-input-border bg-surface-lowest text-xs" />
+              <input type="text" value={filterKeyword} onChange={(e) => setFilterKeyword(e.target.value)} placeholder="Tìm mã phiếu, tên NCC..." className="h-9 pl-8 pr-3 w-52 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
             </div>
             <DateInputVi value={filterFrom} onChange={setFilterFrom} className="w-36" />
             <span className="text-xs text-outline">đến</span>
             <DateInputVi value={filterTo} onChange={setFilterTo} className="w-36" />
-            <select value={filterSupplierId} onChange={(e) => setFilterSupplierId(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[200px]">
+            <select value={filterSupplierId} onChange={(e) => setFilterSupplierId(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[200px] transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
               <option value="">Tất cả nhà cung cấp</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.supplierName}</option>)}
             </select>
-            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs">
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
               <option value="">Tất cả trạng thái</option>
               <option value="Draft">Nháp</option>
               <option value="Completed">Hoàn tất</option>

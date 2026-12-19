@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, ShieldCheck, TrendingUp, Users, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, ApiError } from '../../lib/apiClient';
 import { addDays, formatNumber, formatVnd, toIsoDateInput } from '../../lib/formatters';
-import { KpiCard } from '../../components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
@@ -89,7 +88,7 @@ export function ProfitSummaryReportPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">
           Báo cáo Tổng hợp Nhập–Xuất–Tồn &amp; Lợi nhuận (BC05)
         </h2>
@@ -98,7 +97,7 @@ export function ProfitSummaryReportPage() {
             type="button"
             disabled={auditing}
             onClick={runLspAudit}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-secondary-container text-on-secondary-fixed text-xs font-bold hover:bg-secondary hover:text-white cursor-pointer"
+            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>{auditing ? 'Đang đối soát...' : 'Đối soát Sổ chứng từ (LSP)'}</span>
@@ -107,10 +106,13 @@ export function ProfitSummaryReportPage() {
         </div>
       </div>
 
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
-        <DateInputVi value={fromDate} onChange={setFromDate} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal text-xs"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
+        <DateInputVi value={fromDate} onChange={setFromDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
         <span>đến</span>
-        <DateInputVi value={toDate} onChange={setToDate} className="h-8 px-2 rounded border border-input-border bg-surface-lowest font-mono-data" />
+        <DateInputVi value={toDate} onChange={setToDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest font-mono-data text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
       </div>
 
       {isError ? (
@@ -120,13 +122,66 @@ export function ProfitSummaryReportPage() {
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <KpiCard title="Doanh thu thuần" valueText={formatNumber(bc05?.netRevenue)} unitText="đ" tone="primary" icon={<Wallet className="w-4 h-4" />} />
-            <KpiCard title="Giá vốn bán" valueText={formatNumber(bc05?.totalCogs)} unitText="đ" tone="primaryDark" icon={<BarChart3 className="w-4 h-4" />} />
-            <KpiCard title="Thiệt hại hủy" valueText={formatNumber(bc05?.totalDisposalLoss)} unitText="đ" tone="danger" icon={<Users className="w-4 h-4" />} />
-            <KpiCard title="Lợi nhuận gộp" valueText={formatNumber(bc05?.grossProfit)} unitText="đ" tone="success" icon={<TrendingUp className="w-4 h-4" />} />
-            <KpiCard title="Biên lợi nhuận" valueText={`${bc05?.grossProfitMarginPercent ?? 0}%`} tone="primary" icon={<TrendingUp className="w-4 h-4" />} />
+            {[
+              {
+                label: 'Doanh thu thuần',
+                value: `${formatNumber(bc05?.netRevenue)} đ`,
+                valueClass: 'text-primary',
+                badgeClass: 'bg-primary/10 text-primary',
+                icon: <Wallet className="w-3.5 h-3.5" />,
+                delay: '60ms',
+              },
+              {
+                label: 'Giá vốn bán',
+                value: `${formatNumber(bc05?.totalCogs)} đ`,
+                valueClass: 'text-on-surface',
+                badgeClass: 'bg-primary/10 text-primary',
+                icon: <BarChart3 className="w-3.5 h-3.5" />,
+                delay: '120ms',
+              },
+              {
+                label: 'Thiệt hại hủy',
+                value: `${formatNumber(bc05?.totalDisposalLoss)} đ`,
+                valueClass: 'text-error',
+                badgeClass: 'bg-error/10 text-error',
+                icon: <Users className="w-3.5 h-3.5" />,
+                delay: '180ms',
+              },
+              {
+                label: 'Lợi nhuận gộp',
+                value: `${formatNumber(bc05?.grossProfit)} đ`,
+                valueClass: 'text-tertiary',
+                badgeClass: 'bg-tertiary/10 text-tertiary',
+                icon: <TrendingUp className="w-3.5 h-3.5" />,
+                delay: '240ms',
+              },
+              {
+                label: 'Biên lợi nhuận',
+                value: `${bc05?.grossProfitMarginPercent ?? 0}%`,
+                valueClass: 'text-primary',
+                badgeClass: 'bg-primary/10 text-primary',
+                icon: <TrendingUp className="w-3.5 h-3.5" />,
+                delay: '300ms',
+              },
+            ].map((card) => (
+              <div
+                key={card.label}
+                className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+                style={{ '--stagger-delay': card.delay } as CSSProperties}
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-semibold text-outline uppercase">{card.label}</span>
+                  <div className={`w-7 h-7 rounded-lg ${card.badgeClass} flex items-center justify-center transition-transform duration-200 group-hover:scale-110`}>
+                    {card.icon}
+                  </div>
+                </div>
+                <div className={`font-mono-data text-base font-bold ${card.valueClass}`}>{card.value}</div>
+              </div>
+            ))}
           </div>
-          <DataTable columns={cols} data={bc05?.drugDetails ?? []} rowKey={(r) => r.drugCode} loading={isLoading} />
+          <div className="animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
+            <DataTable columns={cols} data={bc05?.drugDetails ?? []} rowKey={(r) => r.drugCode} loading={isLoading} />
+          </div>
         </div>
       )}
 

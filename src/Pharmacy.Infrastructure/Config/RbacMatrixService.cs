@@ -164,11 +164,17 @@ public sealed class RbacMatrixService
         }
 
         string trimmed = value.Trim();
-        if (trimmed.Length > 120)
+        if (string.Equals(trimmed, "Xem", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ValidationDomainException("Mô tả quyền truy cập không được vượt quá 120 ký tự.");
+            return "Xem";
         }
 
-        return trimmed;
+        if (string.Equals(trimmed, "Toàn quyền", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Toàn quyền";
+        }
+
+        throw new ValidationDomainException(
+            $"Giá trị quyền '{trimmed}' không hợp lệ. Chỉ chấp nhận: để trống (không cấp quyền), 'Xem' hoặc 'Toàn quyền'.");
     }
 }

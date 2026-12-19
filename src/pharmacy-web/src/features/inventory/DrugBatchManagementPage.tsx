@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Boxes, Calendar, CheckCircle2, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
 import { formatDate, formatNumber, formatVnd, toIsoDateInput, translateBatchStatus, type BatchStatus } from '../../lib/formatters';
-import { KpiCard } from '../../components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
@@ -218,7 +217,7 @@ export function DrugBatchManagementPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Lô thuốc &amp; Hạn sử dụng (FEFO)</h2>
         </div>
@@ -227,7 +226,7 @@ export function DrugBatchManagementPage() {
             type="button"
             disabled={markExpiredMutation.isPending}
             onClick={() => markExpiredMutation.mutate()}
-            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-error hover:bg-rose-100 cursor-pointer disabled:opacity-60"
+            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:border-error hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-error transition-all duration-200 cursor-pointer disabled:opacity-45"
           >
             <AlertTriangle className="w-4 h-4" />
             <span>{markExpiredMutation.isPending ? 'Đang quét...' : 'Quét & Đánh dấu lô hết hạn'}</span>
@@ -237,52 +236,104 @@ export function DrugBatchManagementPage() {
 
       {/* 4 KPI Cards */}
       {!isError && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard
-            title="Tổng số lô"
-            valueText={formatNumber(data?.totalBatches)}
-            unitText="lô"
-            badgeText={`${formatNumber(data?.activeBatches)} Active`}
-            tone="primary"
-            icon={<Boxes className="w-4 h-4" />}
-          />
-          <KpiCard
-            title="Tổng ĐVT tồn"
-            valueText={formatNumber(data?.totalUnitsInStock)}
-            unitText="ĐVT"
-            badgeText="Theo sổ lô FEFO"
-            tone="success"
-            icon={<CheckCircle2 className="w-4 h-4" />}
-          />
-          <KpiCard
-            title="Cận date / Hết hạn"
-            valueText={formatNumber((data?.nearExpiryBatchCount ?? 0) + (data?.expiredBatchCount ?? 0))}
-            unitText="lô"
-            badgeText={`${data?.expiredBatchCount ?? 0} hết hạn`}
-            tone={(data?.expiredBatchCount ?? 0) > 0 ? 'danger' : 'warning'}
-            icon={<Calendar className="w-4 h-4" />}
-          />
-          <KpiCard
-            title="Tổng giá trị tồn vốn"
-            valueText={formatNumber(data?.totalStockCostValue)}
-            unitText="đ"
-            badgeText="Historical Cost"
-            tone="primaryDark"
-            icon={<Wallet className="w-4 h-4" />}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div
+            className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+            style={{ '--stagger-delay': '60ms' } as CSSProperties}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-semibold text-outline uppercase">Tổng số lô</span>
+              <span className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                <Boxes className="w-4 h-4 text-primary" />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-data text-2xl font-bold text-on-surface">{formatNumber(data?.totalBatches)}</span>
+              <span className="text-xs text-outline">lô</span>
+            </div>
+            <div className="text-[11px] text-outline mt-1">{formatNumber(data?.activeBatches)} Active</div>
+          </div>
+
+          <div
+            className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+            style={{ '--stagger-delay': '120ms' } as CSSProperties}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-semibold text-outline uppercase">Tổng ĐVT tồn</span>
+              <span className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-data text-2xl font-bold text-on-surface">{formatNumber(data?.totalUnitsInStock)}</span>
+              <span className="text-xs text-outline">ĐVT</span>
+            </div>
+            <div className="text-[11px] text-outline mt-1">Theo sổ lô FEFO</div>
+          </div>
+
+          <div
+            className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+            style={{ '--stagger-delay': '180ms' } as CSSProperties}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-semibold text-outline uppercase">Cận date / Hết hạn</span>
+              <span
+                className={cn(
+                  'w-7 h-7 rounded-lg flex items-center justify-center transition-transform duration-200 group-hover:scale-110',
+                  (data?.expiredBatchCount ?? 0) > 0 ? 'bg-rose-500/10' : 'bg-amber-500/10'
+                )}
+              >
+                <Calendar
+                  className={cn(
+                    'w-4 h-4',
+                    (data?.expiredBatchCount ?? 0) > 0 ? 'text-error' : 'text-amber-600'
+                  )}
+                />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-data text-2xl font-bold text-on-surface">
+                {formatNumber((data?.nearExpiryBatchCount ?? 0) + (data?.expiredBatchCount ?? 0))}
+              </span>
+              <span className="text-xs text-outline">lô</span>
+            </div>
+            <div className={cn('text-[11px] mt-1', (data?.expiredBatchCount ?? 0) > 0 ? 'text-error font-medium' : 'text-outline')}>
+              {data?.expiredBatchCount ?? 0} hết hạn
+            </div>
+          </div>
+
+          <div
+            className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal"
+            style={{ '--stagger-delay': '240ms' } as CSSProperties}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-semibold text-outline uppercase">Tổng giá trị tồn vốn</span>
+              <span className="w-7 h-7 rounded-lg bg-primary-container/10 flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                <Wallet className="w-4 h-4 text-primary" />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-data text-2xl font-bold text-primary">{formatNumber(data?.totalStockCostValue)}</span>
+              <span className="text-xs text-outline">đ</span>
+            </div>
+            <div className="text-[11px] text-outline mt-1">Historical Cost</div>
+          </div>
         </div>
       )}
 
       {/* Filter Bar */}
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '280ms' } as CSSProperties}
+      >
         <div className="md:col-span-4 relative">
-          <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="Tìm số lô, tên thuốc, hoạt chất, NCC..."
-            className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs outline-none focus:border-primary"
+            className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
         <div className="md:col-span-2">
@@ -295,7 +346,7 @@ export function DrugBatchManagementPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="md:col-span-2 h-9 px-2.5 bg-surface-lowest border border-input-border rounded-md text-xs"
+          className="md:col-span-2 h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
         >
           <option value="">Tất cả trạng thái</option>
           <option value="Active">Đang lưu hành</option>
@@ -303,7 +354,7 @@ export function DrugBatchManagementPage() {
           <option value="Depleted">Hết tồn</option>
           <option value="Disposed">Đã xuất hủy</option>
         </select>
-        <div className="md:col-span-4 flex items-center gap-4 text-xs">
+        <div className="md:col-span-4 flex items-center gap-4 text-xs font-medium text-on-surface-variant">
           <label className="inline-flex items-center gap-1.5 cursor-pointer">
             <input type="checkbox" checked={onlyInStock} onChange={(e) => setOnlyInStock(e.target.checked)} />
             <span>Chỉ lô còn tồn</span>
@@ -318,18 +369,20 @@ export function DrugBatchManagementPage() {
       {isError ? (
         <FormErrorBanner message={queryError} />
       ) : (
-        <DataTable
-          columns={columns}
-          data={data?.items ?? []}
-          rowKey={(i) => i.row.batchId}
-          loading={isLoading}
-          rowClassName={(i) =>
-            cn(
-              (i.isExpired || i.isLockedForSale) && i.row.status !== 'Disposed' && 'bg-rose-50/45',
-              !i.isExpired && !i.isLockedForSale && i.isNearExpiry && 'bg-amber-50/45'
-            )
-          }
-        />
+        <div className="animate-intro-reveal" style={{ '--stagger-delay': '320ms' } as CSSProperties}>
+          <DataTable
+            columns={columns}
+            data={data?.items ?? []}
+            rowKey={(i) => i.row.batchId}
+            loading={isLoading}
+            rowClassName={(i) =>
+              cn(
+                (i.isExpired || i.isLockedForSale) && i.row.status !== 'Disposed' && 'bg-rose-50/45',
+                !i.isExpired && !i.isLockedForSale && i.isNearExpiry && 'bg-amber-50/45'
+              )
+            }
+          />
+        </div>
       )}
     </div>
   );

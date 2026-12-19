@@ -29,7 +29,7 @@
 | **Kiến trúc & Mẫu thiết kế** | **3-Layer + Modular Monolith**, **4 GoF Design Patterns** (*Factory Method*, *Facade*, *Strategy*, *Observer*) + *Repository & Unit of Work* + *Cross-Module LSP* (`DocumentAuditEngine`) + *ISP* (`IInventoryQueryService`, `IPostCommitHookRegistrar`) |
 | **Backend & Web API** | **.NET 8 ASP.NET Core**, **22 Controllers** chia theo 3 nhóm (`Inventory/`, `Sales/`, `System/`), **21 SQL Repositories** (ADO.NET thuần), **33 lớp Domain** (`0 public set`), Cookie Auth PBKDF2-SHA256, RBAC 3 vai trò động chống leo quyền Admin-only, SSE Realtime, VietQR, Khung mẫu Báo cáo Excel tùy biến, Cấu hình hệ thống tập trung `appsettings.json` |
 | **Frontend SPA** | **React 19 + TypeScript + Tailwind CSS v4 + Vite 6**, **21 màn hình** `*Page.tsx` (tổ chức theo feature module `types` + custom hook `use*` + sub-components, **0 tệp > 500 dòng** trên toàn bộ C# & TS/TSX), 100% Offline `@fontsource` + `lucide-react`, Recharts, `pdfjs-dist`, `@zxing`/`jsqr`, chuẩn ngày `dd/MM/yyyy` |
-| **Cơ sở dữ liệu** | **SQL Server 3NF**: **31 bảng nền tảng** trong [`01_CreateSchema_3NF.sql`](Database/01_CreateSchema_3NF.sql) + bảng mở rộng qua migration (`DrugUnitConversion`, `WorkShiftCashFlow` — tổng **33 bảng DDL**), seed đa kỳ **425 bản ghi / 26 bảng** qua [`02_SeedData_120Plus.sql`](Database/02_SeedData_120Plus.sql) & migration `03–16` |
+| **Cơ sở dữ liệu** | **SQL Server 3NF**: **31 bảng nền tảng** trong [`01_CreateSchema_3NF.sql`](Database/01_CreateSchema_3NF.sql) + bảng mở rộng qua migration (`DrugUnitConversion`, `WorkShiftCashFlow` — **33 bảng SQL script**, cộng `RbacPermissionMatrix` tự tạo = **34 bảng**, **62 FK**), seed đa kỳ **425 bản ghi / 26 bảng** qua [`02_SeedData_120Plus.sql`](Database/02_SeedData_120Plus.sql) & migration `03–16` |
 | **Kiểm thử tự động** | **xUnit (167 test cases — 100% PASS)**: `135` Unit Tests ([`Pharmacy.UnitTests`](tests/Pharmacy.UnitTests)) + `15` Integration Tests ([`Pharmacy.IntegrationTests`](tests/Pharmacy.IntegrationTests)) + `17` WebApi Integration Tests ([`Pharmacy.WebApi.Tests`](tests/Pharmacy.WebApi.Tests)) |
 | **Tài liệu ôn tập, báo cáo & thiết kế** | [`Báo cáo đồ án (PDF)`](docs/baocao/main.pdf), [`DEFENSE_CHECKLIST_10_OF_10.md`](docs/DEFENSE_CHECKLIST_10_OF_10.md), [`OOP_STUDY_GUIDE.md`](docs/OOP_STUDY_GUIDE.md), [`REFACTOR_PLAN.md`](docs/REFACTOR_PLAN.md), [`docs/Diagrams/`](docs/Diagrams), [`docs/require/`](docs/require), [`docs/slide/main.pdf`](docs/slide/main.pdf) |
 
@@ -60,8 +60,8 @@ flowchart TB
     CORE["Core Contracts & Domain Base<br/>Pharmacy.Shared (Entities, Interfaces, DomainEvents, Exceptions, RoleGuard)"]
     INV["Business Logic — TV1<br/>Pharmacy.Inventory (FEFO, Kho, Nhập/Trả NCC/Kiểm kê/Hủy, Công nợ NCC)"]
     SAL["Business Logic — TV2<br/>Pharmacy.Sales (POS Facade, Strategy, Ca, Đổi trả)"]
-    INFRA["Infrastructure / DAL<br/>Pharmacy.Infrastructure (21 ADO.NET Repositories, SqlUnitOfWork, FileServices, AI, Backup)"]
-    DB[("SQL Server 3NF<br/>35 Bảng DDL")]
+    INFRA["Infrastructure / DAL<br/>Pharmacy.Infrastructure (21 ADO.NET Repositories, SqlUnitOfWork, FileServices, Exporters)"]
+    DB[("SQL Server 3NF<br/>34 Bảng (62 FK)")]
 
     UI --> INV
     UI --> SAL
@@ -136,7 +136,7 @@ flowchart TB
 - **`dashboard/` (1)**: `DashboardPage.tsx`
 - **`inventory/` (8)**: `DrugCatalogPage.tsx`, `SupplierCatalogPage.tsx`, `ImportReceiptPage.tsx` *(gồm 2 tab: Phiếu nhập kho & Trả hàng NCC)*, `DrugBatchManagementPage.tsx`, `StockDisposalPage.tsx`, `SupplierDebtPaymentPage.tsx`, `StockExpiryReportPage.tsx` (`BC01`), `ProcurementDebtReportPage.tsx` (`BC02`)
 - **`sales/` (10)**: `PosCheckoutPage.tsx`, `InvoiceManagementPage.tsx`, `ReturnExchangePage.tsx`, `ShiftManagementPage.tsx`, `CustomerCatalogPage.tsx`, `PromotionCatalogPage.tsx`, `UserManagementPage.tsx`, `RevenueReportPage.tsx` (`BC03`), `CustomerReportPage.tsx` (`BC04`), `ProfitSummaryReportPage.tsx` (`BC05`)
-- **`system/` (2)**: `PermissionManagementPage.tsx`, `ExcelReportTemplatePage.tsx` *(cùng `VietQrSettingsPage.tsx` trong `sales/`)*
+- **`system/` (2)**: `PermissionManagementPage.tsx`, `ConfigurationManagementPage.tsx` *(gồm 2 tab: Mẫu báo cáo Excel & Cấu hình VietQR)*
 
 ---
 
@@ -218,7 +218,7 @@ PharmacyManagement/
 ├── Database/                           # SQL Server 3NF & công cụ cài đặt
 │   ├── 01_CreateSchema_3NF.sql         # 31 bảng 3NF nền tảng
 │   ├── 02_SeedData_120Plus.sql         # Dữ liệu mẫu khớp BC01–BC05
-│   ├── 03..16_*.sql                    # Migration mở rộng (VietQR, Barcode, SystemSetting, UnitConversion, AuditLog, WorkShift, PriceBook...)
+│   ├── 03..16_*.sql                    # Migration mở rộng (VietQR, Barcode, UnitConversion, WorkShift, PriceBook...)
 │   └── ResetDatabase.ps1               # Script reset DB & chạy migration 03–16
 ├── docs/                               # Tài liệu thiết kế, ôn thi & báo cáo
 │   ├── DEFENSE_CHECKLIST_10_OF_10.md   # Checklist bảo vệ đồ án 10/10

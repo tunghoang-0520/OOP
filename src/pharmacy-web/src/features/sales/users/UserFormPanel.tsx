@@ -74,9 +74,9 @@ export function UserFormPanel(props: UserFormPanelProps) {
   } = props;
 
   return (
-    <div className="lg:col-span-4 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3 animate-fade-slide-in">
-      <div className="flex items-center justify-between border-b border-surface-container pb-3">
-        <h3 className="font-headline text-sm font-bold">
+    <div className="lg:col-span-4 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden animate-fade-slide-in">
+      <div className="px-4 py-3 border-b border-border-hairline bg-surface-low/60 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-headline text-sm font-bold text-on-surface">
           {selectedId ? `Sửa tài khoản #${selectedId}` : 'Tạo tài khoản mới'}
         </h3>
         <button
@@ -89,7 +89,8 @@ export function UserFormPanel(props: UserFormPanelProps) {
         </button>
       </div>
 
-      <FormErrorBanner message={error} />
+      <div className="p-4 space-y-3">
+        <FormErrorBanner message={error} />
 
       <div className="rounded-lg border border-border-hairline bg-surface-low/40 p-3 space-y-2.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
@@ -104,7 +105,7 @@ export function UserFormPanel(props: UserFormPanelProps) {
             disabled={Boolean(selectedId)}
             value={username}
             onChange={(e) => onUsernameChange(e.target.value)}
-            className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs font-mono-data disabled:bg-surface-low"
+            className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs font-mono-data transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none disabled:bg-surface-low"
           />
         </div>
 
@@ -118,7 +119,7 @@ export function UserFormPanel(props: UserFormPanelProps) {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => onPasswordChange(e.target.value)}
-                className="w-full h-9 pl-2.5 pr-9 rounded border border-input-border bg-surface-lowest text-xs"
+                className="w-full h-9 pl-2.5 pr-9 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
               />
               <button
                 type="button"
@@ -138,7 +139,7 @@ export function UserFormPanel(props: UserFormPanelProps) {
             type="text"
             value={fullName}
             onChange={(e) => onFullNameChange(e.target.value)}
-            className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+            className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
 
@@ -148,7 +149,7 @@ export function UserFormPanel(props: UserFormPanelProps) {
             value={role}
             disabled={role === 'Admin'}
             onChange={(e) => onRoleChange(e.target.value as UserRole)}
-            className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs disabled:bg-surface-low"
+            className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none disabled:bg-surface-low"
           >
             {role === 'Admin' && <option value="Admin">Admin</option>}
             <option value="Pharmacist">Dược sĩ bán hàng</option>
@@ -163,7 +164,7 @@ export function UserFormPanel(props: UserFormPanelProps) {
               type="text"
               value={phoneNumber}
               onChange={(e) => onPhoneNumberChange(e.target.value)}
-              className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+              className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
             />
           </div>
           <div>
@@ -172,7 +173,7 @@ export function UserFormPanel(props: UserFormPanelProps) {
               type="email"
               value={email}
               onChange={(e) => onEmailChange(e.target.value)}
-              className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+              className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
             />
           </div>
         </div>
@@ -192,7 +193,7 @@ export function UserFormPanel(props: UserFormPanelProps) {
             value={degree}
             onChange={(e) => onDegreeChange(e.target.value)}
             placeholder="VD: Dược sĩ Đại học, Chứng chỉ hành nghề Dược..."
-            className="w-full h-9 px-2.5 rounded border border-input-border bg-surface-lowest text-xs"
+            className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
           <datalist id="degree-suggestions">
             <option value="Dược sĩ Đại học" />
@@ -274,14 +275,15 @@ export function UserFormPanel(props: UserFormPanelProps) {
         </div>
       </div>
 
-      <button
-        type="button"
-        disabled={isSaving}
-        onClick={onSave}
-        className="w-full h-9 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer"
-      >
-        {isSaving ? 'Đang lưu...' : selectedId ? 'Cập nhật tài khoản' : 'Tạo tài khoản'}
-      </button>
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={onSave}
+          className="btn-primary-gradient btn-shine w-full h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
+        >
+          {isSaving ? 'Đang lưu...' : selectedId ? 'Cập nhật tài khoản' : 'Tạo tài khoản'}
+        </button>
+      </div>
     </div>
   );
 }

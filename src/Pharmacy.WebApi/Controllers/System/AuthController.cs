@@ -16,8 +16,6 @@ public sealed class AuthController : ControllerBase
 {
     public sealed record LoginRequest(string Username, string Password);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
-    public sealed record RequestPasswordResetOtpRequest(string Username, OtpChannel Channel);
-    public sealed record ResetPasswordWithOtpRequest(string Username, string OtpCode, string NewPassword);
     public sealed record UserSessionDto(
         int UserId,
         string Username,
@@ -80,24 +78,6 @@ public sealed class AuthController : ControllerBase
     {
         _authUserService.ChangeOwnPassword(request.CurrentPassword, request.NewPassword);
         return Ok(new { message = "Đổi mật khẩu cá nhân thành công." });
-    }
-
-    [AllowAnonymous]
-    [EnableRateLimiting("auth-login")]
-    [HttpPost("forgot-password/request-otp")]
-    public ActionResult<OtpRequestResult> RequestPasswordResetOtp([FromBody] RequestPasswordResetOtpRequest request)
-    {
-        OtpRequestResult result = _authUserService.RequestPasswordResetOtp(request.Username, request.Channel);
-        return Ok(result);
-    }
-
-    [AllowAnonymous]
-    [EnableRateLimiting("auth-login")]
-    [HttpPost("forgot-password/reset")]
-    public IActionResult ResetPasswordWithOtp([FromBody] ResetPasswordWithOtpRequest request)
-    {
-        _authUserService.ResetPasswordWithOtp(request.Username, request.OtpCode, request.NewPassword);
-        return Ok(new { message = "Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại." });
     }
 
     private async Task SignInCookieAsync(User user)

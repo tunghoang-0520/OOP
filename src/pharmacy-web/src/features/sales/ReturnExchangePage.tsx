@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Ban, RotateCcw } from 'lucide-react';
@@ -228,26 +228,30 @@ export function ReturnExchangePage() {
 
   return (
     <div className="space-y-4">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">Đổi trả</h2>
-              </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-6 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5">
-          <div className="flex items-center justify-between border-b border-surface-container pb-3">
+        <div
+          className="lg:col-span-6 bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical overflow-hidden animate-intro-reveal"
+          style={{ '--stagger-delay': '60ms' } as CSSProperties}
+        >
+          <div className="px-4 py-3 border-b border-border-hairline bg-surface-low/60 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-primary" />
-              <h3 className="font-headline text-base font-bold">Lập phiếu</h3>
+              <h3 className="font-headline text-sm font-bold text-on-surface">Lập phiếu</h3>
             </div>
             <span className="font-mono-data text-sm font-bold text-error">Hoàn: {formatVnd(totalRefund)}</span>
           </div>
 
+          <div className="p-4 space-y-3.5">
           <FormErrorBanner message={error} />
 
           <div className="space-y-3">
             <div>
               <label className="block text-xs font-semibold mb-1.5 text-on-surface">Mã phiếu *</label>
-              <input type="text" value={returnCode} onChange={(e) => setReturnCode(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data" />
+              <input type="text" value={returnCode} onChange={(e) => setReturnCode(e.target.value)} className="w-full h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs font-mono-data transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1.5 text-on-surface">Hình thức</label>
@@ -255,10 +259,10 @@ export function ReturnExchangePage() {
                 <button
                   type="button"
                   onClick={() => setTransactionType('Return')}
-                  className={`h-10 px-3 rounded-lg border text-sm font-semibold transition-all cursor-pointer ${
+                  className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                     transactionType === 'Return'
-                      ? 'border-primary bg-primary/10 text-primary shadow-sm'
-                      : 'border-input-border bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
+                      ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+                      : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70'
                   }`}
                 >
                   Trả hàng
@@ -266,10 +270,10 @@ export function ReturnExchangePage() {
                 <button
                   type="button"
                   onClick={() => setTransactionType('Exchange')}
-                  className={`h-10 px-3 rounded-lg border text-sm font-semibold transition-all cursor-pointer ${
+                  className={`h-9 px-3 rounded-lg text-xs font-semibold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                     transactionType === 'Exchange'
-                      ? 'border-primary bg-primary/10 text-primary shadow-sm'
-                      : 'border-input-border bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
+                      ? 'btn-primary-gradient btn-shine text-white shadow-sm'
+                      : 'bg-surface-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container/70'
                   }`}
                 >
                   Đổi thuốc
@@ -285,7 +289,7 @@ export function ReturnExchangePage() {
               value={invoiceKeyword}
               onChange={(e) => setInvoiceKeyword(e.target.value)}
               placeholder="Tìm mã hóa đơn hoặc SĐT..."
-              className="w-full h-9 px-3 mb-2 rounded-lg border border-input-border text-sm"
+              className="w-full h-9 px-3 mb-2 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
             />
             <select
               value={selectedInvoiceId}
@@ -293,7 +297,7 @@ export function ReturnExchangePage() {
                 setSelectedInvoiceId(Number(e.target.value));
                 setDraftLines([]);
               }}
-              className="w-full h-10 px-3 rounded-lg border border-input-border text-sm bg-surface-lowest"
+              className="w-full h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
             >
               <option value={0}>-- Chọn hóa đơn gốc ({eligibleInvoices.length} hóa đơn) --</option>
               {eligibleInvoices.map((inv) => (
@@ -308,7 +312,7 @@ export function ReturnExchangePage() {
             <div className="border border-border-hairline rounded-lg overflow-hidden">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="bg-surface-low text-outline text-[10px] uppercase">
+                  <tr className="bg-surface-low text-on-surface-variant text-[11px] font-bold uppercase">
                     <th className="py-2 px-2.5">Thuốc / Lô</th>
                     <th className="py-2 px-2.5 text-right">Còn được trả</th>
                     <th className="py-2 px-2.5 text-right">SL Trả</th>
@@ -428,7 +432,7 @@ export function ReturnExchangePage() {
 
           <div>
             <label className="block text-xs font-semibold mb-1.5 text-on-surface">Lý do *</label>
-            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
+            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -436,7 +440,7 @@ export function ReturnExchangePage() {
               type="button"
               disabled={submitMutation.isPending}
               onClick={() => submitMutation.mutate(false)}
-              className="flex-1 h-10 rounded-lg bg-primary hover:bg-primary-container text-white text-sm font-semibold cursor-pointer"
+              className="flex-1 h-9 rounded-lg btn-primary-gradient btn-shine text-white text-xs font-semibold cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
             >
               Hoàn tất
             </button>
@@ -445,16 +449,17 @@ export function ReturnExchangePage() {
                 type="button"
                 disabled={submitMutation.isPending}
                 onClick={() => submitMutation.mutate(true)}
-                className="inline-flex items-center gap-1 h-10 px-4 rounded-lg bg-secondary-container text-on-secondary-fixed text-sm font-bold cursor-pointer"
+                className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45"
               >
                 <span>Hoàn tất &amp; Mở POS</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
               </button>
             )}
           </div>
+          </div>
         </div>
 
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
           <DataTable columns={columns} data={history} rowKey={(r) => r.id} loading={isLoading} />
         </div>
       </div>

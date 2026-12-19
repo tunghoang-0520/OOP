@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Boxes, Calendar, PackageCheck, Wallet } from 'lucide-react';
 import { apiGet, ApiError } from '../../lib/apiClient';
 import { formatDate, formatNumber, formatVnd, toIsoDateInput } from '../../lib/formatters';
-import { KpiCard } from '../../components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
@@ -86,7 +85,7 @@ export function StockExpiryReportPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">
           Báo cáo Tồn kho theo Lô &amp; Cận date (BC01)
         </h2>
@@ -96,25 +95,28 @@ export function StockExpiryReportPage() {
         />
       </div>
 
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
         <label className="inline-flex items-center gap-1.5">
-          <span>Mốc kiểm tra:</span>
-          <DateInputVi value={refDate} onChange={setRefDate} className="h-8 px-2 rounded" />
+          <span className="font-semibold text-on-surface-variant">Mốc kiểm tra:</span>
+          <DateInputVi value={refDate} onChange={setRefDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
         </label>
         <label className="inline-flex items-center gap-1.5">
-          <span>Ngưỡng cận date:</span>
+          <span className="font-semibold text-on-surface-variant">Ngưỡng cận date:</span>
           <select
             value={warningDays}
             onChange={(e) => setWarningDays(Number(e.target.value))}
-            className="h-8 px-2 rounded border border-input-border bg-surface-lowest"
+            className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           >
             <option value={30}>30 ngày</option>
             <option value={60}>60 ngày</option>
             <option value={90}>90 ngày</option>
           </select>
         </label>
-        <label className="inline-flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={onlyNearOrExpired} onChange={(e) => setOnlyNearOrExpired(e.target.checked)} />
+        <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface-variant">
+          <input type="checkbox" checked={onlyNearOrExpired} onChange={(e) => setOnlyNearOrExpired(e.target.checked)} className="accent-primary" />
           <span>Chỉ hiện lô cận date / hết hạn</span>
         </label>
       </div>
@@ -125,14 +127,48 @@ export function StockExpiryReportPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard title="Tổng số lô" valueText={formatNumber(bc01?.totalBatches)} unitText="lô" tone="primary" icon={<Boxes className="w-4 h-4" />} />
-            <KpiCard title="Tổng ĐVT tồn" valueText={formatNumber(bc01?.totalUnitsInStock)} unitText="ĐVT" tone="success" icon={<PackageCheck className="w-4 h-4" />} />
-            <KpiCard title="Lô cận date / hết hạn" valueText={`${bc01?.nearExpiryBatchCount ?? 0} / ${bc01?.expiredBatchCount ?? 0}`} tone="danger" icon={<Calendar className="w-4 h-4" />} />
-            <KpiCard title="Tổng giá trị tồn" valueText={formatNumber(bc01?.totalStockCostValue)} unitText="đ" tone="primaryDark" icon={<Wallet className="w-4 h-4" />} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '60ms' } as CSSProperties}>
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] font-semibold text-outline uppercase">Tổng số lô</div>
+                <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                  <Boxes className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="font-mono-data text-2xl font-bold text-on-surface mt-1">{formatNumber(bc01?.totalBatches)} <span className="font-sans text-xs font-medium text-outline">lô</span></div>
+            </div>
+            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-tertiary/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] font-semibold text-outline uppercase">Tổng ĐVT tồn</div>
+                <div className="w-7 h-7 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                  <PackageCheck className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="font-mono-data text-2xl font-bold text-tertiary mt-1">{formatNumber(bc01?.totalUnitsInStock)} <span className="font-sans text-xs font-medium text-outline">ĐVT</span></div>
+            </div>
+            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-error/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '180ms' } as CSSProperties}>
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] font-semibold text-outline uppercase">Lô cận date / hết hạn</div>
+                <div className="w-7 h-7 rounded-lg bg-error/10 text-error flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                  <Calendar className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="font-mono-data text-2xl font-bold text-error mt-1">{bc01?.nearExpiryBatchCount ?? 0} / {bc01?.expiredBatchCount ?? 0}</div>
+            </div>
+            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '240ms' } as CSSProperties}>
+              <div className="flex items-center justify-between">
+                <div className="text-[11px] font-semibold text-outline uppercase">Tổng giá trị tồn</div>
+                <div className="w-7 h-7 rounded-lg bg-surface-low text-on-surface-variant flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                  <Wallet className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="font-mono-data text-2xl font-bold text-primary mt-1">{formatNumber(bc01?.totalStockCostValue)} <span className="font-sans text-xs font-medium text-outline">đ</span></div>
+            </div>
           </div>
 
-          <DataTable columns={cols} data={bc01?.items ?? []} rowKey={(i) => i.row.batchId} loading={isLoading} />
+          <div className="animate-intro-reveal" style={{ '--stagger-delay': '280ms' } as CSSProperties}>
+            <DataTable columns={cols} data={bc01?.items ?? []} rowKey={(i) => i.row.batchId} loading={isLoading} />
+          </div>
         </>
       )}
     </div>

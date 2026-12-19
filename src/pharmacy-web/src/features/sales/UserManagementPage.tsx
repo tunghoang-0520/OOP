@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Lock, Plus, Search, ShieldCheck, Trash2, Unlock } from 'lucide-react';
 import { translateRole } from '../../lib/formatters';
@@ -131,7 +132,7 @@ export function UserManagementPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Tài khoản</h2>
         </div>
@@ -139,14 +140,14 @@ export function UserManagementPage() {
           <button
             type="button"
             onClick={um.startNew}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-primary text-white hover:bg-primary/90 text-xs font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+            className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
           >
             <Plus className="w-4 h-4" />
             <span>Thêm mới</span>
           </button>
           <Link
             to="/permissions"
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary text-xs font-semibold text-primary transition-colors"
+            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Đi tới Phân quyền</span>
@@ -154,7 +155,10 @@ export function UserManagementPage() {
         </div>
       </div>
 
-      <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap gap-3">
+      <div
+        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -162,12 +166,12 @@ export function UserManagementPage() {
             value={um.keyword}
             onChange={(e) => um.setKeyword(e.target.value)}
             placeholder="Tìm mã NV, username, họ tên..."
-            className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs"
+            className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start animate-intro-reveal" style={{ '--stagger-delay': '80ms' } as CSSProperties}>
         <div className={um.isCreating || um.selectedId !== null ? 'lg:col-span-8' : 'lg:col-span-12'}>
           <DataTable
             columns={columns}
