@@ -2,10 +2,9 @@
 -- Migration: 11_UpgradeBranch2Catalog.sql
 -- Description: Idempotent migration for Branch 2 (Catalog Management)
 --   1. Extend dbo.Drug (GPP/National codes, Rx flag, ShortName, StorageLocation)
---   2. Create dbo.SupplierGroup & extend dbo.Supplier
+--   2. Extend dbo.Supplier
 --   3. Create dbo.CustomerGroup & extend dbo.Customer
 --   4. Extend dbo.Promotion (Scope, TargetCategory/Drug, MinMemberTier, UsageLimit)
---   5. Create dbo.PrescriptionTemplate, dbo.PrescriptionTemplateItem
 --   (Note: dbo.DrugUnitConversion is already created by 07_AddInventoryRulesAndUnitConversions.sql)
 -- Safe to run multiple times (idempotent via IF COL_LENGTH / IF OBJECT_ID).
 -- ==============================================================================
@@ -107,41 +106,8 @@ END
 GO
 
 -- ==============================================================================
--- 3. Create dbo.SupplierGroup & Extend dbo.Supplier
+-- 3. Extend dbo.Supplier
 -- ==============================================================================
-IF OBJECT_ID(N'dbo.SupplierGroup', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.SupplierGroup
-    (
-        SupplierGroupId INT IDENTITY(1,1) NOT NULL,
-        GroupCode       NVARCHAR(20)      NOT NULL,
-        GroupName       NVARCHAR(120)     NOT NULL,
-        Description     NVARCHAR(300)     NULL,
-        IsActive        BIT               NOT NULL CONSTRAINT DF_SupplierGroup_IsActive DEFAULT (1),
-        CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierGroup_CreatedAt DEFAULT (SYSDATETIME()),
-        UpdatedAt       DATETIME2(0)      NULL,
-
-        CONSTRAINT PK_SupplierGroup PRIMARY KEY CLUSTERED (SupplierGroupId),
-        CONSTRAINT UQ_SupplierGroup_GroupCode UNIQUE (GroupCode),
-        CONSTRAINT UQ_SupplierGroup_GroupName UNIQUE (GroupName)
-    );
-END
-GO
-
-IF COL_LENGTH(N'dbo.Supplier', N'SupplierGroupId') IS NULL
-BEGIN
-    ALTER TABLE dbo.Supplier ADD SupplierGroupId INT NULL;
-END
-GO
-
-IF OBJECT_ID(N'dbo.FK_Supplier_SupplierGroup', N'F') IS NULL
-BEGIN
-    ALTER TABLE dbo.Supplier
-        ADD CONSTRAINT FK_Supplier_SupplierGroup FOREIGN KEY (SupplierGroupId)
-            REFERENCES dbo.SupplierGroup(SupplierGroupId) ON DELETE NO ACTION;
-END
-GO
-
 IF COL_LENGTH(N'dbo.Supplier', N'ContactPerson') IS NULL
 BEGIN
     ALTER TABLE dbo.Supplier ADD ContactPerson NVARCHAR(120) NULL;
@@ -381,80 +347,5 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_Promotion_TargetDrugId
         ON dbo.Promotion (TargetDrugId)
         WHERE TargetDrugId IS NOT NULL;
-END
-GO
-
--- ==============================================================================
--- 6. Create dbo.PrescriptionTemplate & dbo.PrescriptionTemplateItem
--- ==============================================================================
-IF OBJECT_ID(N'dbo.PrescriptionTemplate', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.PrescriptionTemplate
-    (
-        PrescriptionTemplateId  INT IDENTITY(1,1) NOT NULL,
-        TemplateCode            NVARCHAR(30)      NOT NULL,
-        TemplateName            NVARCHAR(150)     NOT NULL,
-        Diagnosis               NVARCHAR(300)     NULL,
-        Notes                   NVARCHAR(400)     NULL,
-        IsActive                BIT               NOT NULL CONSTRAINT DF_PrescriptionTemplate_IsActive DEFAULT (1),
-        CreatedAt               DATETIME2(0)      NOT NULL CONSTRAINT DF_PrescriptionTemplate_CreatedAt DEFAULT (SYSDATETIME()),
-        UpdatedAt               DATETIME2(0)      NULL,
-
-        CONSTRAINT PK_PrescriptionTemplate PRIMARY KEY CLUSTERED (PrescriptionTemplateId),
-        CONSTRAINT UQ_PrescriptionTemplate_TemplateCode UNIQUE (TemplateCode)
-    );
-END
-GO
-
-IF OBJECT_ID(N'dbo.PrescriptionTemplateItem', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.PrescriptionTemplateItem
-    (
-        PrescriptionTemplateItemId  INT IDENTITY(1,1) NOT NULL,
-        PrescriptionTemplateId      INT               NOT NULL,
-        DrugId                      INT               NOT NULL,
-        Quantity                    INT               NOT NULL,
-        DosageInstruction           NVARCHAR(200)     NOT NULL,
-
-        CONSTRAINT PK_PrescriptionTemplateItem PRIMARY KEY CLUSTERED (PrescriptionTemplateItemId),
-        CONSTRAINT FK_PrescriptionTemplateItem_PrescriptionTemplate FOREIGN KEY (PrescriptionTemplateId)
-            REFERENCES dbo.PrescriptionTemplate(PrescriptionTemplateId) ON DELETE NO ACTION,
-        CONSTRAINT FK_PrescriptionTemplateItem_Drug FOREIGN KEY (DrugId)
-            REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-        CONSTRAINT CK_PrescriptionTemplateItem_Quantity CHECK (Quantity > 0),
-        CONSTRAINT UQ_PrescriptionTemplateItem_Template_Drug UNIQUE (PrescriptionTemplateId, DrugId)
-    );
-END
-GO
-
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE name = N'IX_PrescriptionTemplate_IsActive_TemplateName' AND object_id = OBJECT_ID(N'dbo.PrescriptionTemplate')
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_PrescriptionTemplate_IsActive_TemplateName
-        ON dbo.PrescriptionTemplate (IsActive, TemplateName)
-        INCLUDE (TemplateCode, Diagnosis);
-END
-GO
-
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE name = N'IX_PrescriptionTemplateItem_PrescriptionTemplateId' AND object_id = OBJECT_ID(N'dbo.PrescriptionTemplateItem')
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_PrescriptionTemplateItem_PrescriptionTemplateId
-        ON dbo.PrescriptionTemplateItem (PrescriptionTemplateId)
-        INCLUDE (DrugId, Quantity, DosageInstruction);
-END
-GO
-
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE name = N'IX_PrescriptionTemplateItem_DrugId' AND object_id = OBJECT_ID(N'dbo.PrescriptionTemplateItem')
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_PrescriptionTemplateItem_DrugId
-        ON dbo.PrescriptionTemplateItem (DrugId);
 END
 GO

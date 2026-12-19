@@ -87,7 +87,7 @@ export function StockExpiryReportPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">
-          Báo cáo Tồn kho theo Lô &amp; Cận date (BC01)
+          Báo cáo Tồn kho
         </h2>
         <ExportFormatToolbar
           reportType="bc01"
@@ -123,7 +123,7 @@ export function StockExpiryReportPage() {
 
       {isError ? (
         <FormErrorBanner
-          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo tồn kho theo lô (BC01). Vui lòng thử lại sau.'}
+          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo tồn kho. Vui lòng thử lại sau.'}
         />
       ) : (
         <>

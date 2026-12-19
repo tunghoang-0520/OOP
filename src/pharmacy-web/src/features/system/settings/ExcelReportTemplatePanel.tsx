@@ -13,6 +13,7 @@ import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { formatDateTime } from '../../../lib/formatters';
 import { ExcelTemplateBuilderForm } from './excelTemplate/ExcelTemplateBuilderForm';
+import { ExcelTemplatePreviewCard } from './excelTemplate/ExcelTemplatePreviewCard';
 import { useExcelReportTemplate } from './excelTemplate/useExcelReportTemplate';
 
 /** Shared Excel (.xlsx) report template configuration panel with KPI strip, quick builder, and live preview. */
@@ -178,7 +179,7 @@ export function ExcelReportTemplatePanel() {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5">
+        <div className="p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <ExcelTemplateBuilderForm
             form={form}
             setForm={setForm}
@@ -189,6 +190,13 @@ export function ExcelReportTemplatePanel() {
             isLoading={isLoading}
             isSaving={isSaving}
             onSubmit={saveBuilderConfig}
+          />
+
+          <ExcelTemplatePreviewCard
+            form={form}
+            previewPrimary={previewPrimary}
+            previewAccent={previewAccent}
+            dirtyFieldCount={dirtyFieldCount}
           />
         </div>
       </section>

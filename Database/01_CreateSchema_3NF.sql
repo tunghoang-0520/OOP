@@ -62,30 +62,12 @@ CREATE TABLE dbo.DrugCategory
 );
 GO
 
--- 2a. SupplierGroup (3NF lookup table for Supplier classification)
-CREATE TABLE dbo.SupplierGroup
-(
-    SupplierGroupId INT IDENTITY(1,1) NOT NULL,
-    GroupCode       NVARCHAR(20)      NOT NULL,
-    GroupName       NVARCHAR(120)     NOT NULL,
-    Description     NVARCHAR(300)     NULL,
-    IsActive        BIT               NOT NULL CONSTRAINT DF_SupplierGroup_IsActive DEFAULT (1),
-    CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierGroup_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt       DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_SupplierGroup PRIMARY KEY CLUSTERED (SupplierGroupId),
-    CONSTRAINT UQ_SupplierGroup_GroupCode UNIQUE (GroupCode),
-    CONSTRAINT UQ_SupplierGroup_GroupName UNIQUE (GroupName)
-);
-GO
-
--- 2b. Supplier (mapped 1-to-1 with Supplier)
+-- 2. Supplier (mapped 1-to-1 with Supplier)
 CREATE TABLE dbo.Supplier
 (
     SupplierId       INT IDENTITY(1,1) NOT NULL,
     SupplierCode     NVARCHAR(20)      NOT NULL,
     SupplierName     NVARCHAR(150)     NOT NULL,
-    SupplierGroupId  INT               NULL,
     TaxCode          NVARCHAR(30)      NULL,
     ContactPerson    NVARCHAR(120)     NULL,
     PhoneNumber      NVARCHAR(20)      NULL,
@@ -99,8 +81,6 @@ CREATE TABLE dbo.Supplier
 
     CONSTRAINT PK_Supplier PRIMARY KEY CLUSTERED (SupplierId),
     CONSTRAINT UQ_Supplier_SupplierCode UNIQUE (SupplierCode),
-    CONSTRAINT FK_Supplier_SupplierGroup FOREIGN KEY (SupplierGroupId)
-        REFERENCES dbo.SupplierGroup(SupplierGroupId) ON DELETE NO ACTION,
     CONSTRAINT CK_Supplier_PaymentTermDays CHECK (PaymentTermDays >= 0),
     CONSTRAINT CK_Supplier_CurrentDebt CHECK (CurrentDebt >= 0)
 );
@@ -169,7 +149,6 @@ CREATE TABLE dbo.ImportReceipt
     ImportReceiptCode  NVARCHAR(30)      NOT NULL,
     DocumentDate       DATETIME2(0)      NOT NULL CONSTRAINT DF_ImportReceipt_DocumentDate DEFAULT (SYSDATETIME()),
     SupplierId         INT               NOT NULL,
-    PurchaseOrderId    INT               NULL,
     CreatedByUserId    INT               NOT NULL,
     Status             TINYINT           NOT NULL CONSTRAINT DF_ImportReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
     DiscountAmount     DECIMAL(18,2)     NOT NULL CONSTRAINT DF_ImportReceipt_DiscountAmount DEFAULT (0),
@@ -805,153 +784,6 @@ CREATE TABLE dbo.VietQrSetting
 GO
 
 -- ==============================================================================
--- 20 & 21. PrescriptionTemplate & PrescriptionTemplateItem
--- ==============================================================================
-CREATE TABLE dbo.PrescriptionTemplate
-(
-    PrescriptionTemplateId  INT IDENTITY(1,1) NOT NULL,
-    TemplateCode            NVARCHAR(30)      NOT NULL,
-    TemplateName            NVARCHAR(150)     NOT NULL,
-    Diagnosis               NVARCHAR(300)     NULL,
-    Notes                   NVARCHAR(400)     NULL,
-    IsActive                BIT               NOT NULL CONSTRAINT DF_PrescriptionTemplate_IsActive DEFAULT (1),
-    CreatedAt               DATETIME2(0)      NOT NULL CONSTRAINT DF_PrescriptionTemplate_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt               DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_PrescriptionTemplate PRIMARY KEY CLUSTERED (PrescriptionTemplateId),
-    CONSTRAINT UQ_PrescriptionTemplate_TemplateCode UNIQUE (TemplateCode)
-);
-GO
-
-CREATE TABLE dbo.PrescriptionTemplateItem
-(
-    PrescriptionTemplateItemId  INT IDENTITY(1,1) NOT NULL,
-    PrescriptionTemplateId      INT               NOT NULL,
-    DrugId                      INT               NOT NULL,
-    Quantity                    INT               NOT NULL,
-    DosageInstruction           NVARCHAR(200)     NOT NULL,
-
-    CONSTRAINT PK_PrescriptionTemplateItem PRIMARY KEY CLUSTERED (PrescriptionTemplateItemId),
-    CONSTRAINT FK_PrescriptionTemplateItem_PrescriptionTemplate FOREIGN KEY (PrescriptionTemplateId)
-        REFERENCES dbo.PrescriptionTemplate(PrescriptionTemplateId) ON DELETE NO ACTION,
-    CONSTRAINT FK_PrescriptionTemplateItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT CK_PrescriptionTemplateItem_Quantity CHECK (Quantity > 0),
-    CONSTRAINT UQ_PrescriptionTemplateItem_Template_Drug UNIQUE (PrescriptionTemplateId, DrugId)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PrescriptionTemplate_IsActive_TemplateName
-    ON dbo.PrescriptionTemplate (IsActive, TemplateName)
-    INCLUDE (TemplateCode, Diagnosis);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PrescriptionTemplateItem_PrescriptionTemplateId
-    ON dbo.PrescriptionTemplateItem (PrescriptionTemplateId)
-    INCLUDE (DrugId, Quantity, DosageInstruction);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PrescriptionTemplateItem_DrugId
-    ON dbo.PrescriptionTemplateItem (DrugId);
-GO
-
--- ==============================================================================
--- 22 & 23. PriceBook & PriceBookItem (Multi-tier / Channel Pricing)
--- ==============================================================================
-CREATE TABLE dbo.PriceBook
-(
-    PriceBookId      INT IDENTITY(1,1) NOT NULL,
-    PriceBookCode    NVARCHAR(30)      NOT NULL,
-    PriceBookName    NVARCHAR(150)     NOT NULL,
-    CustomerGroupId  INT               NULL,
-    MinMemberTier    TINYINT           NULL, -- NULL = All, 1..4 = Standard..VIP
-    StartDate        DATE              NULL,
-    EndDate          DATE              NULL,
-    IsDefault        BIT               NOT NULL CONSTRAINT DF_PriceBook_IsDefault DEFAULT (0),
-    IsActive         BIT               NOT NULL CONSTRAINT DF_PriceBook_IsActive DEFAULT (1),
-    Description      NVARCHAR(300)     NULL,
-    CreatedAt        DATETIME2(0)      NOT NULL CONSTRAINT DF_PriceBook_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt        DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_PriceBook PRIMARY KEY CLUSTERED (PriceBookId),
-    CONSTRAINT UQ_PriceBook_PriceBookCode UNIQUE (PriceBookCode),
-    CONSTRAINT FK_PriceBook_CustomerGroup FOREIGN KEY (CustomerGroupId)
-        REFERENCES dbo.CustomerGroup(CustomerGroupId) ON DELETE NO ACTION,
-    CONSTRAINT CK_PriceBook_MinMemberTier CHECK (MinMemberTier IS NULL OR MinMemberTier IN (1, 2, 3, 4)),
-    CONSTRAINT CK_PriceBook_EffectiveDates CHECK (StartDate IS NULL OR EndDate IS NULL OR EndDate >= StartDate)
-);
-GO
-
-CREATE TABLE dbo.PriceBookItem
-(
-    PriceBookItemId  INT IDENTITY(1,1) NOT NULL,
-    PriceBookId      INT               NOT NULL,
-    DrugId           INT               NOT NULL,
-    CustomPrice      DECIMAL(18,2)     NOT NULL,
-    UpdatedAt        DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_PriceBookItem PRIMARY KEY CLUSTERED (PriceBookItemId),
-    CONSTRAINT FK_PriceBookItem_PriceBook FOREIGN KEY (PriceBookId)
-        REFERENCES dbo.PriceBook(PriceBookId) ON DELETE NO ACTION,
-    CONSTRAINT FK_PriceBookItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT CK_PriceBookItem_CustomPrice CHECK (CustomPrice > 0),
-    CONSTRAINT UQ_PriceBookItem_Book_Drug UNIQUE (PriceBookId, DrugId)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PriceBook_IsActive
-    ON dbo.PriceBook (IsActive, IsDefault)
-    INCLUDE (PriceBookCode, PriceBookName, CustomerGroupId, MinMemberTier, StartDate, EndDate);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PriceBookItem_PriceBookId
-    ON dbo.PriceBookItem (PriceBookId)
-    INCLUDE (DrugId, CustomPrice);
-GO
-
--- ==============================================================================
--- 24. CustomerDebtPayment (Customer Receivable / Debt Settlement)
--- ==============================================================================
-CREATE TABLE dbo.CustomerDebtPayment
-(
-    CustomerDebtPaymentId  INT IDENTITY(1,1) NOT NULL,
-    PaymentCode            NVARCHAR(30)      NOT NULL,
-    CustomerId             INT               NOT NULL,
-    CreatedByUserId        INT               NOT NULL,
-    PaymentDate            DATETIME2(0)      NOT NULL CONSTRAINT DF_CustomerDebtPayment_PaymentDate DEFAULT (SYSDATETIME()),
-    PaymentAmount          DECIMAL(18,2)     NOT NULL,
-    PaymentMethod          TINYINT           NOT NULL CONSTRAINT DF_CustomerDebtPayment_PaymentMethod DEFAULT (1), -- 1=Cash, 2=BankTransfer
-    ReferenceNumber        NVARCHAR(80)      NULL,
-    Status                 TINYINT           NOT NULL CONSTRAINT DF_CustomerDebtPayment_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
-    CancelReason           NVARCHAR(300)     NULL,
-    CancelledByUserId      INT               NULL,
-    CancelledAt            DATETIME2(0)      NULL,
-    Notes                  NVARCHAR(400)     NULL,
-    CreatedAt              DATETIME2(0)      NOT NULL CONSTRAINT DF_CustomerDebtPayment_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt              DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_CustomerDebtPayment PRIMARY KEY CLUSTERED (CustomerDebtPaymentId),
-    CONSTRAINT UQ_CustomerDebtPayment_PaymentCode UNIQUE (PaymentCode),
-    CONSTRAINT FK_CustomerDebtPayment_Customer FOREIGN KEY (CustomerId)
-        REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
-    CONSTRAINT FK_CustomerDebtPayment_CreatedByUser FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT FK_CustomerDebtPayment_CancelledByUser FOREIGN KEY (CancelledByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_CustomerDebtPayment_PaymentAmount CHECK (PaymentAmount > 0),
-    CONSTRAINT CK_CustomerDebtPayment_PaymentMethod CHECK (PaymentMethod IN (1, 2)),
-    CONSTRAINT CK_CustomerDebtPayment_Status CHECK (Status IN (1, 2, 3)),
-    CONSTRAINT CK_CustomerDebtPayment_CancelledAt CHECK (CancelledAt IS NULL OR CancelledAt >= PaymentDate)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_CustomerDebtPayment_Customer_PaymentDate
-    ON dbo.CustomerDebtPayment (CustomerId, PaymentDate)
-    INCLUDE (Status, PaymentAmount);
-GO
-
--- ==============================================================================
 -- 25 & 26. SupplierReturnReceipt & SupplierReturnReceiptItem (Branch 3 Inventory)
 -- ==============================================================================
 CREATE TABLE dbo.SupplierReturnReceipt
@@ -1068,74 +900,6 @@ GO
 CREATE NONCLUSTERED INDEX IX_StockAdjustmentItem_ReceiptId
     ON dbo.StockAdjustmentItem (StockAdjustmentReceiptId)
     INCLUDE (DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice);
-GO
-
--- ==============================================================================
--- 29 & 30. PurchaseOrder & PurchaseOrderItem (Branch 3 Supplier Procurement)
--- ==============================================================================
-CREATE TABLE dbo.PurchaseOrder
-(
-    PurchaseOrderId       INT IDENTITY(1,1) NOT NULL,
-    OrderCode             NVARCHAR(30)      NOT NULL,
-    DocumentDate          DATETIME2(0)      NOT NULL CONSTRAINT DF_PurchaseOrder_DocumentDate DEFAULT (SYSDATETIME()),
-    ExpectedDeliveryDate  DATE              NULL,
-    SupplierId            INT               NOT NULL,
-    CreatedByUserId       INT               NOT NULL,
-    ApprovedByUserId      INT               NULL,
-    ApprovedAt            DATETIME2(0)      NULL,
-    Status                TINYINT           NOT NULL CONSTRAINT DF_PurchaseOrder_Status DEFAULT (1), -- 1=Draft, 2=Approved, 3=PartiallyReceived, 4=Completed, 5=Cancelled
-    TotalEstimatedAmount  DECIMAL(18,2)     NOT NULL CONSTRAINT DF_PurchaseOrder_TotalEstimatedAmount DEFAULT (0),
-    Notes                 NVARCHAR(400)     NULL,
-    CreatedAt             DATETIME2(0)      NOT NULL CONSTRAINT DF_PurchaseOrder_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt             DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_PurchaseOrder PRIMARY KEY CLUSTERED (PurchaseOrderId),
-    CONSTRAINT UQ_PurchaseOrder_OrderCode UNIQUE (OrderCode),
-    CONSTRAINT FK_PurchaseOrder_Supplier FOREIGN KEY (SupplierId)
-        REFERENCES dbo.Supplier(SupplierId) ON DELETE NO ACTION,
-    CONSTRAINT FK_PurchaseOrder_CreatedByUser FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT FK_PurchaseOrder_ApprovedByUser FOREIGN KEY (ApprovedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_PurchaseOrder_Status CHECK (Status IN (1, 2, 3, 4, 5)),
-    CONSTRAINT CK_PurchaseOrder_TotalEstimatedAmount CHECK (TotalEstimatedAmount >= 0)
-);
-GO
-
-CREATE TABLE dbo.PurchaseOrderItem
-(
-    PurchaseOrderItemId  INT IDENTITY(1,1) NOT NULL,
-    PurchaseOrderId      INT               NOT NULL,
-    DrugId               INT               NOT NULL,
-    OrderedQuantity      INT               NOT NULL,
-    ReceivedQuantity     INT               NOT NULL CONSTRAINT DF_PurchaseOrderItem_ReceivedQuantity DEFAULT (0),
-    EstimatedUnitPrice   DECIMAL(18,2)     NOT NULL,
-
-    CONSTRAINT PK_PurchaseOrderItem PRIMARY KEY CLUSTERED (PurchaseOrderItemId),
-    CONSTRAINT FK_PurchaseOrderItem_PurchaseOrder FOREIGN KEY (PurchaseOrderId)
-        REFERENCES dbo.PurchaseOrder(PurchaseOrderId) ON DELETE NO ACTION,
-    CONSTRAINT FK_PurchaseOrderItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT CK_PurchaseOrderItem_OrderedQuantity CHECK (OrderedQuantity > 0),
-    CONSTRAINT CK_PurchaseOrderItem_ReceivedQuantity CHECK (ReceivedQuantity >= 0 AND ReceivedQuantity <= OrderedQuantity),
-    CONSTRAINT CK_PurchaseOrderItem_EstimatedUnitPrice CHECK (EstimatedUnitPrice >= 0),
-    CONSTRAINT UQ_PurchaseOrderItem_PO_Drug UNIQUE (PurchaseOrderId, DrugId)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PurchaseOrder_Supplier_Date
-    ON dbo.PurchaseOrder (SupplierId, DocumentDate)
-    INCLUDE (Status, TotalEstimatedAmount);
-GO
-
-CREATE NONCLUSTERED INDEX IX_PurchaseOrderItem_DrugId
-    ON dbo.PurchaseOrderItem (DrugId)
-    INCLUDE (PurchaseOrderId, OrderedQuantity, ReceivedQuantity);
-GO
-
-ALTER TABLE dbo.ImportReceipt
-    ADD CONSTRAINT FK_ImportReceipt_PurchaseOrder FOREIGN KEY (PurchaseOrderId)
-        REFERENCES dbo.PurchaseOrder(PurchaseOrderId) ON DELETE NO ACTION;
 GO
 
 /* ============================================================================

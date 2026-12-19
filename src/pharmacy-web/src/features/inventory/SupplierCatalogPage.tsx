@@ -1,13 +1,12 @@
 import type { CSSProperties } from 'react';
-import { FileSpreadsheet, FolderTree, Plus, Search, Upload } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { formatVnd } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { cn } from '../../lib/cn';
 import { SupplierFormModal } from './suppliers/SupplierFormModal';
-import { SupplierGroupManagerModal } from './suppliers/SupplierGroupModal';
 import { useSupplierCatalog } from './suppliers/useSupplierCatalog';
-import { HIGH_DEBT_THRESHOLD, type SupplierDto } from './suppliers/supplierTypes';
+import type { SupplierDto } from './suppliers/supplierTypes';
 
 export function SupplierCatalogPage() {
   const sc = useSupplierCatalog();
@@ -21,22 +20,12 @@ export function SupplierCatalogPage() {
     {
       key: 'name',
       header: 'Tên nhà cung cấp',
-      render: (r) => {
-        const groupName = r.supplierGroupId ? sc.groupNameMap.get(r.supplierGroupId) : null;
-        return (
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-base font-semibold text-on-surface">{r.supplierName}</span>
-              {groupName && (
-                <span className="px-2 py-0.5 rounded-md bg-surface-container text-xs font-medium text-on-surface-variant">
-                  {groupName}
-                </span>
-              )}
-            </div>
-            <div className="text-xs text-outline mt-0.5">{r.address || 'Chưa cập nhật địa chỉ'}</div>
-          </div>
-        );
-      },
+      render: (r) => (
+        <div>
+          <span className="text-base font-semibold text-on-surface">{r.supplierName}</span>
+          <div className="text-xs text-outline mt-0.5">{r.address || 'Chưa cập nhật địa chỉ'}</div>
+        </div>
+      ),
     },
     {
       key: 'contact',
@@ -51,25 +40,15 @@ export function SupplierCatalogPage() {
     },
     {
       key: 'debt',
-      header: 'Công nợ & Hạn thanh toán',
+      header: 'Công nợ',
       align: 'right',
       render: (r) => {
-        const termDays = r.paymentTermDays ?? 30;
         const hasDebt = r.currentDebt > 0;
-        const isHighDebt = r.currentDebt >= HIGH_DEBT_THRESHOLD;
-        const isUrgentTerm = hasDebt && termDays <= 15;
         return (
-          <div className="flex flex-col items-end gap-0.5">
+          <div className="flex flex-col items-end">
             <span className={cn('font-mono-data text-base font-bold', hasDebt ? 'text-error' : 'text-tertiary')}>
               {formatVnd(r.currentDebt)}
             </span>
-            <span className="text-xs text-outline">Hạn thanh toán: {termDays} ngày</span>
-            {(isHighDebt || isUrgentTerm) && (
-              <StatusBadge
-                label={isUrgentTerm ? 'Cảnh báo hạn ngắn' : 'Công nợ cao'}
-                tone={isHighDebt ? 'danger' : 'warning'}
-              />
-            )}
           </div>
         );
       },
@@ -90,56 +69,15 @@ export function SupplierCatalogPage() {
           <h2 className="font-headline text-xl font-bold text-on-surface">Nhà cung cấp</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={sc.isExporting}
-            onClick={sc.handleExport}
-            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-on-surface transition-all duration-200 cursor-pointer disabled:opacity-45"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            <span>{sc.isExporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
-          </button>
           {sc.canEdit && (
-            <>
-              <input
-                ref={sc.importInputRef}
-                type="file"
-                accept=".xlsx,.csv"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    sc.importMutation.mutate(file);
-                    e.target.value = '';
-                  }
-                }}
-              />
-              <button
-                type="button"
-                disabled={sc.importMutation.isPending}
-                onClick={() => sc.importInputRef.current?.click()}
-                className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45"
-              >
-                <Upload className="w-4 h-4 text-primary" />
-                <span>{sc.importMutation.isPending ? 'Đang nhập...' : 'Nhập tệp'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => sc.setGroupModalOpen(true)}
-                className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer"
-              >
-                <FolderTree className="w-4 h-4 text-primary" />
-                <span>Nhóm nhà cung cấp</span>
-              </button>
-              <button
-                type="button"
-                onClick={sc.startNew}
-                className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Thêm nhà cung cấp</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={sc.startNew}
+              className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm nhà cung cấp</span>
+            </button>
           )}
         </div>
       </div>
@@ -158,19 +96,6 @@ export function SupplierCatalogPage() {
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
-        <select
-          value={sc.supplierGroupFilter}
-          onChange={(e) => sc.setSupplierGroupFilter(e.target.value)}
-          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
-        >
-          <option value="">Tất cả nhóm NCC</option>
-          {sc.supplierGroups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.groupName}
-              {!g.isActive ? ' — Đã khóa' : ''}
-            </option>
-          ))}
-        </select>
         <label className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant cursor-pointer">
           <input
             type="checkbox"
@@ -208,10 +133,6 @@ export function SupplierCatalogPage() {
         onTaxCodeChange={sc.setTaxCode}
         supplierName={sc.supplierName}
         onSupplierNameChange={sc.setSupplierName}
-        supplierGroupId={sc.supplierGroupId}
-        onSupplierGroupIdChange={sc.setSupplierGroupId}
-        paymentTermDays={sc.paymentTermDays}
-        onPaymentTermDaysChange={sc.setPaymentTermDays}
         contactPerson={sc.contactPerson}
         onContactPersonChange={sc.setContactPerson}
         phoneNumber={sc.phoneNumber}
@@ -220,7 +141,6 @@ export function SupplierCatalogPage() {
         onEmailChange={sc.setEmail}
         address={sc.address}
         onAddressChange={sc.setAddress}
-        activeGroups={sc.activeGroups}
         isSaving={sc.saveMutation.isPending}
         onSave={() => {
           sc.setFormError(null);
@@ -230,12 +150,6 @@ export function SupplierCatalogPage() {
           sc.selectedId &&
           sc.toggleMutation.mutate({ id: sc.selectedId, next: !sc.selectedIsActive })
         }
-      />
-
-      <SupplierGroupManagerModal
-        open={sc.groupModalOpen}
-        onClose={() => sc.setGroupModalOpen(false)}
-        groups={sc.supplierGroups}
       />
     </div>
   );

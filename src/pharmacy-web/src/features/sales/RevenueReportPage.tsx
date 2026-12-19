@@ -54,7 +54,7 @@ export function RevenueReportPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
-        <h2 className="font-headline text-xl font-bold text-on-surface">Báo cáo Doanh thu theo ca (BC03)</h2>
+        <h2 className="font-headline text-xl font-bold text-on-surface">Báo cáo Doanh thu</h2>
         <ExportFormatToolbar reportType="bc03" queryParams={{ fromDate, toDate }} />
       </div>
 
@@ -63,7 +63,10 @@ export function RevenueReportPage() {
           className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal flex flex-wrap items-center justify-between gap-3 text-xs"
           style={{ '--stagger-delay': '40ms' } as CSSProperties}
         >
-          <span className="font-semibold text-primary">Phiên Observer thời gian thực (DashboardMetricsObserver):</span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Cập nhật trực tiếp trong phiên:
+          </span>
           <div className="flex flex-wrap gap-4 font-mono-data">
             <span>HĐ hoàn tất: <strong>{metrics.completedInvoiceCount}</strong></span>
             <span>HĐ hủy: <strong className="text-error">{metrics.cancelledInvoiceCount}</strong></span>
@@ -83,7 +86,7 @@ export function RevenueReportPage() {
 
       {isError ? (
         <FormErrorBanner
-          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo doanh thu theo ca (BC03). Vui lòng thử lại sau.'}
+          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo doanh thu. Vui lòng thử lại sau.'}
         />
       ) : (
         <div className="space-y-4 animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>

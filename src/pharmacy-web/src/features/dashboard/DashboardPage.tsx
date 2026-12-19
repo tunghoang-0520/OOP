@@ -55,14 +55,14 @@ const QUICK_LINKS: QuickLinkItem[] = [
     roles: ['Admin', 'WarehouseManager', 'Pharmacist'],
   },
   {
-    title: 'Báo cáo Doanh thu và Lợi nhuận',
+    title: 'Báo cáo Doanh thu',
     description: 'Thống kê doanh thu, lợi nhuận gộp, hiệu quả kinh doanh',
     to: '/reports/revenue',
     icon: <BarChart3 className="w-4 h-4" />,
     roles: ['Admin', 'Pharmacist'],
   },
   {
-    title: 'Báo cáo Tồn kho và Cận date',
+    title: 'Báo cáo Tồn kho',
     description: 'Kiểm soát giá trị tồn kho, định mức an toàn, hàng sắp hết hạn',
     to: '/reports/inventory',
     icon: <CheckCircle2 className="w-4 h-4" />,

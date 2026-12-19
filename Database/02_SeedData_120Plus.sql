@@ -431,20 +431,12 @@ SET IDENTITY_INSERT dbo.Promotion OFF;
 
 -- 10. VIETQR SETTING (dbo.VietQrSetting — để trống mặc định, Admin tự cấu hình trên giao diện)
 
--- 11. SUPPLIER GROUPS & SUPPLIER EXTENSIONS (Branch 2 Catalog Upgrade)
-SET IDENTITY_INSERT dbo.SupplierGroup ON;
-INSERT INTO dbo.SupplierGroup (SupplierGroupId, GroupCode, GroupName, Description, IsActive, CreatedAt)
-VALUES
-    (1, N'NNCC01', N'Nhà sản xuất & phân phối trong nước', N'Công ty dược phẩm nội địa đạt chuẩn GMP-WHO', 1, '2026-09-01 08:00:00'),
-    (2, N'NNCC02', N'Nhà phân phối nhập khẩu',               N'Đối tác phân phối thuốc ngoại nhập chính hãng', 1, '2026-09-01 08:00:00'),
-    (3, N'NNCC03', N'Nhà cung cấp ngừng hợp tác',            N'Nhóm lưu trữ lịch sử NCC đã tạm ngưng',         0, '2026-09-01 08:00:00');
-SET IDENTITY_INSERT dbo.SupplierGroup OFF;
-
-UPDATE dbo.Supplier SET SupplierGroupId = 1, ContactPerson = N'Nguyễn Văn Hùng',  PaymentTermDays = 30 WHERE SupplierId = 1;
-UPDATE dbo.Supplier SET SupplierGroupId = 1, ContactPerson = N'Trần Thị Thu Hà',  PaymentTermDays = 45 WHERE SupplierId = 2;
-UPDATE dbo.Supplier SET SupplierGroupId = 2, ContactPerson = N'Lê Minh Tuấn',     PaymentTermDays = 30 WHERE SupplierId = 3;
-UPDATE dbo.Supplier SET SupplierGroupId = 1, ContactPerson = N'Phạm Quốc Bảo',    PaymentTermDays = 30 WHERE SupplierId = 4;
-UPDATE dbo.Supplier SET SupplierGroupId = 3, ContactPerson = N'Vũ Hoàng Long',    PaymentTermDays = 15 WHERE SupplierId = 5;
+-- 11. SUPPLIER EXTENSIONS (Branch 2 Catalog Upgrade)
+UPDATE dbo.Supplier SET ContactPerson = N'Nguyễn Văn Hùng',  PaymentTermDays = 30 WHERE SupplierId = 1;
+UPDATE dbo.Supplier SET ContactPerson = N'Trần Thị Thu Hà',  PaymentTermDays = 45 WHERE SupplierId = 2;
+UPDATE dbo.Supplier SET ContactPerson = N'Lê Minh Tuấn',     PaymentTermDays = 30 WHERE SupplierId = 3;
+UPDATE dbo.Supplier SET ContactPerson = N'Phạm Quốc Bảo',    PaymentTermDays = 30 WHERE SupplierId = 4;
+UPDATE dbo.Supplier SET ContactPerson = N'Vũ Hoàng Long',    PaymentTermDays = 15 WHERE SupplierId = 5;
 
 -- 12. DRUG GPP METADATA (Keep DrugId 1,2,3,7,8,12 OTC for sales tests)
 UPDATE dbo.Drug
@@ -479,7 +471,7 @@ UPDATE dbo.Drug
 SET IsPrescriptionDrug = 1,
     RegistrationNumber = N'VN-22019-19',
     StorageLocation = N'Tủ Rx - Ngăn 01'
-WHERE DrugId IN (86, 87, 98);
+WHERE DrugId IN (86, 87, 98, 101);
 
 -- 13. CUSTOMER GROUPS & CUSTOMER GPP PROFILE EXTENSIONS
 SET IDENTITY_INSERT dbo.CustomerGroup ON;
@@ -500,46 +492,6 @@ UPDATE dbo.Customer SET DateOfBirth = '1975-11-20', CitizenId = N'001075098765',
 UPDATE dbo.Promotion
 SET ApplicableScope = 2, TargetCategoryId = 1, MinMemberTier = 2, UsageLimit = 100
 WHERE PromotionId = 4;
-
--- 15. PRESCRIPTION TEMPLATES & ITEMS (dbo.PrescriptionTemplate + dbo.PrescriptionTemplateItem)
-SET IDENTITY_INSERT dbo.PrescriptionTemplate ON;
-INSERT INTO dbo.PrescriptionTemplate (PrescriptionTemplateId, TemplateCode, TemplateName, Diagnosis, Notes, IsActive, CreatedAt)
-VALUES
-    (1, N'DT-MAU-01', N'Đơn mẫu cảm sốt thông thường', N'Cảm cúm / Sốt nhẹ (J00)',       N'Uống nhiều nước, nghỉ ngơi', 1, '2026-09-01 08:00:00'),
-    (2, N'DT-MAU-02', N'Đơn mẫu viêm mũi dị ứng',      N'Viêm mũi dị ứng theo mùa (J30)', N'Tránh bụi phấn, uống sau ăn', 1, '2026-09-01 08:00:00'),
-    (3, N'DT-MAU-03', N'Đơn mẫu bổ sung vitamin',      N'Suy nhược nhẹ / Tăng đề kháng', N'Dùng vào buổi sáng',          1, '2026-09-01 08:00:00');
-SET IDENTITY_INSERT dbo.PrescriptionTemplate OFF;
-
-SET IDENTITY_INSERT dbo.PrescriptionTemplateItem ON;
-INSERT INTO dbo.PrescriptionTemplateItem (PrescriptionTemplateItemId, PrescriptionTemplateId, DrugId, Quantity, DosageInstruction)
-VALUES
-    (1, 1,  1, 1, N'Uống 1 viên/lần khi sốt >= 38.5 độ C, cách nhau 4–6 giờ'),
-    (2, 1, 62, 1, N'Hòa tan 1 viên sủi vào 200ml nước, uống 1 lần/ngày vào buổi sáng'),
-    (3, 2, 38, 1, N'Uống 1 viên/lần/ngày vào buổi tối'),
-    (4, 2,  1, 1, N'Uống 1 viên khi đau đầu hoặc sốt nhẹ'),
-    (5, 3, 62, 1, N'Uống 1 viên sủi mỗi sáng sau ăn'),
-    (6, 3,  2, 1, N'Dùng theo hướng dẫn trên bao bì sản phẩm');
-SET IDENTITY_INSERT dbo.PrescriptionTemplateItem OFF;
-
--- 16. PRICE BOOKS & SAMPLE CUSTOMER DEBT (Commercial Gaps Upgrade)
-SET IDENTITY_INSERT dbo.PriceBook ON;
-INSERT INTO dbo.PriceBook (PriceBookId, PriceBookCode, PriceBookName, CustomerGroupId, MinMemberTier, StartDate, EndDate, IsDefault, IsActive, Description, CreatedAt)
-VALUES
-    (1, N'BG-LE',   N'Bảng giá bán lẻ chuẩn',         1, NULL, NULL, NULL, 1, 1, N'Bảng giá niêm yết chuẩn tại quầy bán lẻ',       '2026-09-01 08:00:00'),
-    (2, N'BG-VIP',  N'Bảng giá ưu đãi Khách VIP',      3,    4, '2026-09-01', '2026-12-31', 0, 1, N'Giá ưu đãi riêng cho khách hàng VIP', '2026-09-01 08:00:00'),
-    (3, N'BG-BUON', N'Bảng giá bán buôn / Phòng khám', NULL, NULL, NULL, NULL, 0, 1, N'Áp dụng cho đối tác phòng khám / mua số lượng', '2026-09-01 08:00:00');
-SET IDENTITY_INSERT dbo.PriceBook OFF;
-
-SET IDENTITY_INSERT dbo.PriceBookItem ON;
-INSERT INTO dbo.PriceBookItem (PriceBookItemId, PriceBookId, DrugId, CustomPrice, UpdatedAt)
-VALUES
-    (1, 2,  1, 142000.00, '2026-09-01 08:00:00'),
-    (2, 2, 62,  63000.00, '2026-09-01 08:00:00'),
-    (3, 3,  1, 135000.00, '2026-09-01 08:00:00'),
-    (4, 3,  5, 108000.00, '2026-09-01 08:00:00');
-SET IDENTITY_INSERT dbo.PriceBookItem OFF;
-
-UPDATE dbo.Customer SET CurrentDebt = 250000.00 WHERE CustomerId = 10;
 
 -- 17. STOCK ADJUSTMENT, DISPOSAL RECEIPTS, SUPPLIER DEBT PAYMENTS, INVOICES & RETURNS (Multi-month 3NF Seed)
 SET IDENTITY_INSERT dbo.StockAdjustmentReceipt ON;

@@ -321,4 +321,22 @@ public sealed class DebtPaymentAndBatchServiceTests
         userContext.SetCurrentUser(3, "banhang01", "Dược sĩ", UserRole.Pharmacist);
         Assert.Throws<UnauthorizedAccessDomainException>(() => catalogService.SetGroupActiveState(1, false));
     }
+
+    [Fact]
+    public void DisposalReceipt_Approve_ShouldBlockSelfApprovalByCreator()
+    {
+        // Arrange
+        var doc = new DisposalReceipt("PXH-BR04", FixedDate, createdByUserId: 2, disposalReason: "Expired batch");
+        doc.AddLineItem(batchId: 1, disposedQuantity: 5, historicalCostPrice: 20_000m, now: FixedDate);
+
+        // Act & Assert: creator cannot self-approve (BR04)
+        Assert.Throws<BusinessRuleException>(() =>
+            doc.Approve(approvedByUserId: 2, now: FixedDate.AddMinutes(5)));
+        Assert.Equal(DocumentStatus.Draft, doc.Status);
+
+        // Act & Assert: a different approver can approve the receipt
+        doc.Approve(approvedByUserId: 1, now: FixedDate.AddMinutes(10));
+        Assert.Equal(DocumentStatus.Completed, doc.Status);
+        Assert.Equal(1, doc.ApprovedByUserId);
+    }
 }

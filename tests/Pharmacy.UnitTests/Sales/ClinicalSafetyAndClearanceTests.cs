@@ -1,12 +1,10 @@
 using Moq;
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Patterns;
-using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
-using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
 namespace Pharmacy.UnitTests.Sales;
@@ -16,16 +14,16 @@ namespace Pharmacy.UnitTests.Sales;
 /// - UT22: BR11 Trợ lý An toàn Lâm sàng (trùng hoạt chất Paracetamol, tương tác Diosmectite ↔ Amoxicillin).
 /// - UT23: BR12 GoF Strategy #4 NearExpiryClearanceStrategy (BVA biên 99,999 vs 100,000, trần 150,000 &amp; OCP Resolver 4 chiến lược).
 /// </summary>
-public sealed class ClinicalSafetyAndForecastTests
+public sealed class ClinicalSafetyAndClearanceTests
 {
     [Fact]
     public void UT22_ClinicalSafetyAdvisor_DetectsDuplicateIngredientAndInteraction()
     {
         // Arrange
-        var panadol = CreateDrug(1, "TH001", "Panadol Extra", "Paracetamol 500mg, Caffeine 65mg", false);
-        var efferalgan = CreateDrug(2, "TH002", "Efferalgan 500mg", "Paracetamol 500mg", false);
-        var amoxicillin = CreateDrug(4, "TH004", "Amoxicillin 500mg", "Amoxicillin", true);
-        var smecta = CreateDrug(10, "TH010", "Smecta", "Diosmectite", false);
+        var panadol = CreateDrug(1, "TH001", "Panadol Extra", "Paracetamol 500mg, Caffeine 65mg");
+        var efferalgan = CreateDrug(2, "TH002", "Efferalgan 500mg", "Paracetamol 500mg");
+        var amoxicillin = CreateDrug(4, "TH004", "Amoxicillin 500mg", "Amoxicillin");
+        var smecta = CreateDrug(10, "TH010", "Smecta", "Diosmectite");
 
         var inventoryQueryMock = new Mock<IInventoryQueryService>(MockBehavior.Strict);
         inventoryQueryMock.Setup(s => s.GetDrugInfo(1)).Returns(panadol);
@@ -94,7 +92,6 @@ public sealed class ClinicalSafetyAndForecastTests
         string code,
         string name,
         string activeIngredient,
-        bool isRx,
         int minStock = 10,
         int availableStock = 50)
     {

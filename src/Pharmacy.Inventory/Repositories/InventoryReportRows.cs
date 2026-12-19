@@ -3,7 +3,7 @@ using Pharmacy.Shared.Domain;
 namespace Pharmacy.Inventory.Repositories;
 
 /// <summary>
-/// Dữ liệu đọc phẳng cho báo cáo BC01 (Tồn kho theo Lô &amp; Cảnh báo Cận date).
+/// Dữ liệu đọc phẳng cho báo cáo BC01 (Báo cáo Tồn kho).
 /// </summary>
 public sealed record StockBatchReportRow(
     int BatchId,

@@ -3,8 +3,6 @@ import { formatVnd } from '../../../lib/formatters';
 import { Modal } from '../../../components/ui/Modal';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
-import { cn } from '../../../lib/cn';
-import { HIGH_DEBT_THRESHOLD, type SupplierGroupDto } from './supplierTypes';
 
 interface SupplierFormModalProps {
   open: boolean;
@@ -20,10 +18,6 @@ interface SupplierFormModalProps {
   onTaxCodeChange: (v: string) => void;
   supplierName: string;
   onSupplierNameChange: (v: string) => void;
-  supplierGroupId: string;
-  onSupplierGroupIdChange: (v: string) => void;
-  paymentTermDays: string;
-  onPaymentTermDaysChange: (v: string) => void;
   contactPerson: string;
   onContactPersonChange: (v: string) => void;
   phoneNumber: string;
@@ -32,7 +26,6 @@ interface SupplierFormModalProps {
   onEmailChange: (v: string) => void;
   address: string;
   onAddressChange: (v: string) => void;
-  activeGroups: SupplierGroupDto[];
   isSaving: boolean;
   onSave: () => void;
   onToggleActive: () => void;
@@ -53,10 +46,6 @@ export function SupplierFormModal(props: SupplierFormModalProps) {
     onTaxCodeChange,
     supplierName,
     onSupplierNameChange,
-    supplierGroupId,
-    onSupplierGroupIdChange,
-    paymentTermDays,
-    onPaymentTermDaysChange,
     contactPerson,
     onContactPersonChange,
     phoneNumber,
@@ -65,7 +54,6 @@ export function SupplierFormModal(props: SupplierFormModalProps) {
     onEmailChange,
     address,
     onAddressChange,
-    activeGroups,
     isSaving,
     onSave,
     onToggleActive,
@@ -82,25 +70,10 @@ export function SupplierFormModal(props: SupplierFormModalProps) {
         <FormErrorBanner message={formError} />
 
         {selectedId && selectedDebt > 0 && (
-          <div
-            className={cn(
-              'p-3 rounded-xl border text-sm flex items-start gap-2.5',
-              selectedDebt >= HIGH_DEBT_THRESHOLD || Number(paymentTermDays || 30) <= 15
-                ? 'bg-rose-50 border-rose-200 text-error'
-                : 'bg-amber-50 border-amber-200 text-amber-800'
-            )}
-          >
+          <div className="p-3 rounded-xl border text-sm flex items-start gap-2.5 bg-amber-50 border-amber-200 text-amber-800">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-semibold">
-                Công nợ hiện tại: {formatVnd(selectedDebt)} · Hạn thanh toán:{' '}
-                {Number(paymentTermDays || 30)} ngày
-              </div>
-              {(selectedDebt >= HIGH_DEBT_THRESHOLD || Number(paymentTermDays || 30) <= 15) && (
-                <div className="text-xs opacity-90 mt-0.5">
-                  Lưu ý đối chiếu công nợ trước khi lập phiếu nhập mới.
-                </div>
-              )}
+            <div className="font-semibold">
+              Công nợ hiện tại: {formatVnd(selectedDebt)}
             </div>
           </div>
         )}
@@ -140,36 +113,6 @@ export function SupplierFormModal(props: SupplierFormModalProps) {
             placeholder="Nhập tên nhà cung cấp..."
             className="w-full h-11 px-3 rounded-lg border border-input-border text-base focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
           />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-semibold mb-1.5 text-on-surface">Nhóm NCC</label>
-            <select
-              disabled={!canEdit}
-              value={supplierGroupId}
-              onChange={(e) => onSupplierGroupIdChange(e.target.value)}
-              className="w-full h-11 px-3 rounded-lg border border-input-border text-base bg-surface-lowest disabled:bg-surface-low focus:border-primary outline-none transition-all"
-            >
-              <option value="">-- Chưa phân nhóm --</option>
-              {activeGroups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.groupName}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-semibold mb-1.5 text-on-surface">Hạn thanh toán</label>
-            <input
-              type="number"
-              min={0}
-              disabled={!canEdit}
-              value={paymentTermDays}
-              onChange={(e) => onPaymentTermDaysChange(e.target.value)}
-              className="w-full h-11 px-3 rounded-lg border border-input-border text-base font-mono-data focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
-            />
-          </div>
         </div>
 
         <div>

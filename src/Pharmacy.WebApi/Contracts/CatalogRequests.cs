@@ -47,9 +47,6 @@ public sealed record UpdateDrugRequest(
     string? ShortName = null,
     string? StorageLocation = null);
 
-public sealed record CreateSupplierGroupRequest(string GroupCode, string GroupName, string? Description);
-public sealed record UpdateSupplierGroupRequest(string GroupName, string? Description);
-
 public sealed record CreateSupplierRequest(
     string SupplierCode,
     string SupplierName,
@@ -57,7 +54,6 @@ public sealed record CreateSupplierRequest(
     string? PhoneNumber,
     string? Email,
     string? Address,
-    int? SupplierGroupId = null,
     string? ContactPerson = null,
     int PaymentTermDays = 30);
 
@@ -67,7 +63,6 @@ public sealed record UpdateSupplierRequest(
     string? PhoneNumber,
     string? Email,
     string? Address,
-    int? SupplierGroupId = null,
     string? ContactPerson = null,
     int PaymentTermDays = 30);
 

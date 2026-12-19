@@ -41,22 +41,28 @@ public sealed class ConsolidatedReportService
     }
 
     /// <summary>
-    /// BC04: Thống kê Khách hàng &amp; chi tiêu.
+    /// BC04: Báo cáo Đơn thuốc (thống kê hóa đơn &amp; thuốc kê đơn Rx / OTC đã bán).
     /// </summary>
-    public IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
-        DateTime? fromDate = null,
-        DateTime? toDate = null,
-        CustomerTier? memberTier = null,
+    public PrescriptionSalesReportResult GetPrescriptionSalesReport(
+        DateTime fromDate,
+        DateTime toDate,
+        string? rxFilter = "RX",
         string? keyword = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
+        ValidateDateRange(fromDate, toDate);
 
-        if (fromDate.HasValue && toDate.HasValue)
+        string normalizedFilter = string.IsNullOrWhiteSpace(rxFilter)
+            ? "RX"
+            : rxFilter.Trim().ToUpperInvariant();
+
+        if (normalizedFilter is not ("RX" or "OTC" or "ALL"))
         {
-            ValidateDateRange(fromDate.Value, toDate.Value);
+            throw new ValidationDomainException(
+                $"Bộ lọc loại đơn thuốc '{rxFilter}' không hợp lệ. Chỉ chấp nhận: RX, OTC hoặc ALL.");
         }
 
-        return _reportRepo.GetCustomerPrescriptionReport(fromDate, toDate, memberTier, keyword);
+        return _reportRepo.GetPrescriptionSalesReport(fromDate, toDate, normalizedFilter, keyword);
     }
 
     /// <summary>
@@ -109,7 +115,7 @@ public sealed class ConsolidatedReportService
         };
 
         return new ReportExportRequest(
-            ReportTitle: "BÁO CÁO DOANH THU THEO KỲ / NHÂN VIÊN (BC03)",
+            ReportTitle: "BÁO CÁO DOANH THU",
             Subtitle: $"Giai đoạn: {fromDate:dd/MM/yyyy} – {toDate:dd/MM/yyyy} (Loại trừ 100% đơn Cancelled)",
             GeneratedAt: DateTime.Now,
             GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
@@ -118,44 +124,54 @@ public sealed class ConsolidatedReportService
             SummaryTotals: totals);
     }
 
-    public ReportExportRequest BuildBc04ExportRequest(
-        DateTime? fromDate,
-        DateTime? toDate,
-        IReadOnlyList<CustomerPrescriptionReportRow> rows)
+    public ReportExportRequest BuildBc04ExportRequest(PrescriptionSalesReportResult report)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(report);
 
         var headers = new[]
         {
-            "Mã KH", "Họ tên", "SĐT", "Hạng", "Điểm",
-            "Số HĐ", "Tổng chi tiêu (VNĐ)"
+            "Ngày bán", "Mã HĐ", "Khách hàng", "Dược sĩ", "Mã thuốc",
+            "Tên thuốc", "Hoạt chất", "Số lô", "Phân loại", "SL", "ĐVT",
+            "Đơn giá (VNĐ)", "Thành tiền (VNĐ)"
         };
 
-        var tableRows = rows.Select(r => (IReadOnlyList<string>)new[]
+        var tableRows = report.Items.Select(r => (IReadOnlyList<string>)new[]
         {
-            r.CustomerCode,
-            r.FullName,
-            r.PhoneNumber ?? string.Empty,
-            r.MemberTier.ToString(),
-            r.LoyaltyPoints.ToString("#,##0"),
-            r.CompletedInvoices.ToString("#,##0"),
-            r.TotalSpent.ToString("#,##0")
+            r.DocumentDate.ToString("dd/MM/yyyy HH:mm"),
+            r.InvoiceCode,
+            r.CustomerName,
+            r.StaffName,
+            r.DrugCode,
+            r.DrugName,
+            r.ActiveIngredient,
+            r.BatchNumber,
+            r.IsPrescriptionDrug ? "Kê đơn (Rx)" : "Không kê đơn (OTC)",
+            r.Quantity.ToString("#,##0"),
+            r.Unit,
+            r.HistoricalUnitPrice.ToString("#,##0"),
+            r.LineTotal.ToString("#,##0")
         }).ToList();
-
-        string periodText = fromDate.HasValue && toDate.HasValue
-            ? $"Giai đoạn: {fromDate.Value:dd/MM/yyyy} – {toDate.Value:dd/MM/yyyy}"
-            : "Toàn bộ thời gian";
 
         var totals = new Dictionary<string, string>
         {
-            ["Tổng số khách hàng"] = rows.Count.ToString("#,##0"),
-            ["Tổng chi tiêu hoàn tất"] = $"{rows.Sum(r => r.TotalSpent):#,##0} VNĐ"
+            ["Số HĐ có thuốc kê đơn (Rx) / Tổng HĐ"] = $"{report.PrescriptionInvoiceCount:#,##0} / {report.TotalInvoiceCount:#,##0}",
+            ["Tổng SL thuốc kê đơn (Rx) đã bán"] = $"{report.TotalPrescriptionUnits:#,##0}",
+            ["Doanh thu thuốc kê đơn (Rx)"] = $"{report.PrescriptionRevenue:#,##0} VNĐ",
+            ["Doanh thu thuốc không kê đơn (OTC)"] = $"{report.OtcRevenue:#,##0} VNĐ",
+            ["Tỷ trọng doanh thu Rx"] = $"{report.PrescriptionRevenueSharePercent:0.##}%"
+        };
+
+        string filterLabel = report.FilterMode switch
+        {
+            "RX" => "Chỉ thuốc kê đơn (Rx)",
+            "OTC" => "Không kê đơn (OTC)",
+            _ => "Tất cả Rx & OTC"
         };
 
         return new ReportExportRequest(
-            ReportTitle: "BÁO CÁO THỐNG KÊ KHÁCH HÀNG (BC04)",
-            Subtitle: periodText,
+            ReportTitle: "BÁO CÁO ĐƠN THUỐC",
+            Subtitle: $"Giai đoạn: {report.FromDate:dd/MM/yyyy} – {report.ToDate:dd/MM/yyyy} | Bộ lọc: {filterLabel}",
             GeneratedAt: DateTime.Now,
             GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",
             Headers: headers,
@@ -202,7 +218,7 @@ public sealed class ConsolidatedReportService
         };
 
         return new ReportExportRequest(
-            ReportTitle: "BÁO CÁO TỔNG HỢP NHẬP–XUẤT–TỒN & LỢI NHUẬN GỘP TV1↔TV2 (BC05)",
+            ReportTitle: "BÁO CÁO LỢI NHUẬN",
             Subtitle: $"Giai đoạn: {summary.FromDate:dd/MM/yyyy} – {summary.ToDate:dd/MM/yyyy}",
             GeneratedAt: DateTime.Now,
             GeneratedBy: _userContext.FullName ?? _userContext.Username ?? "System",

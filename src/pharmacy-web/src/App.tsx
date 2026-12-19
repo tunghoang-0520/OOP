@@ -24,7 +24,7 @@ import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
 import { ShiftManagementPage } from './features/sales/ShiftManagementPage';
 import { InvoiceManagementPage } from './features/sales/InvoiceManagementPage';
 import { RevenueReportPage } from './features/sales/RevenueReportPage';
-import { CustomerReportPage } from './features/sales/CustomerReportPage';
+import { PrescriptionReportPage } from './features/sales/PrescriptionReportPage';
 import { ProfitSummaryReportPage } from './features/sales/ProfitSummaryReportPage';
 import { ConfigurationManagementPage } from './features/system/ConfigurationManagementPage';
 import { PermissionManagementPage } from './features/system/PermissionManagementPage';
@@ -227,13 +227,14 @@ export function App() {
                   }
                 />
                 <Route
-                  path="reports/customers"
+                  path="reports/prescriptions"
                   element={
-                    <RoleRouteGuard featureKey="reports-customers" allowedRoles={['Admin', 'Pharmacist']}>
-                      <CustomerReportPage />
+                    <RoleRouteGuard featureKey="reports-prescriptions" allowedRoles={['Admin', 'Pharmacist']}>
+                      <PrescriptionReportPage />
                     </RoleRouteGuard>
                   }
                 />
+                <Route path="reports/customers" element={<Navigate to="/reports/prescriptions" replace />} />
                 <Route
                   path="reports/profit"
                   element={

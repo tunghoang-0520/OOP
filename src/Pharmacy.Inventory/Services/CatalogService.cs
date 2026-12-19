@@ -140,59 +140,10 @@ public sealed class CatalogService
 
     public IReadOnlyList<Supplier> GetSuppliers(
         string? keyword = null,
-        bool includeInactive = false,
-        int? supplierGroupId = null)
+        bool includeInactive = false)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _supplierRepo.GetAll(keyword, includeInactive, supplierGroupId: supplierGroupId);
-    }
-
-    public IReadOnlyList<SupplierGroup> GetSupplierGroups(bool includeInactive = false)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-        return _supplierRepo.GetAllGroups(includeInactive);
-    }
-
-    public int CreateSupplierGroup(SupplierGroup supplierGroup)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(supplierGroup);
-
-        if (_supplierRepo.GetAllGroups(includeInactive: true)
-            .Any(g => string.Equals(g.GroupCode, supplierGroup.GroupCode, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new BusinessRuleException($"Mã nhóm nhà cung cấp '{supplierGroup.GroupCode}' đã tồn tại trong hệ thống.");
-        }
-
-        return _supplierRepo.AddGroup(supplierGroup);
-    }
-
-    public void UpdateSupplierGroup(int supplierGroupId, string groupName, string? description)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        SupplierGroup group = _supplierRepo.GetGroupById(supplierGroupId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhóm nhà cung cấp #{supplierGroupId}.");
-
-        group.UpdateInfo(groupName, description);
-        _supplierRepo.UpdateGroup(group);
-    }
-
-    public void SetSupplierGroupActiveState(int supplierGroupId, bool isActive)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        SupplierGroup group = _supplierRepo.GetGroupById(supplierGroupId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhóm nhà cung cấp #{supplierGroupId}.");
-
-        if (isActive)
-        {
-            group.Activate();
-        }
-        else
-        {
-            group.Deactivate();
-        }
-
-        _supplierRepo.UpdateGroup(group);
+        return _supplierRepo.GetAll(keyword, includeInactive);
     }
 
     public int CreateGroup(DrugCategory drugGroup)
@@ -313,46 +264,14 @@ public sealed class CatalogService
             shortName: shortName,
             storageLocation: storageLocation);
         drug.ChangeListedPrice(listPrice);
+        int? preservedMaxStock = maximumStockLevel
+            ?? (drug.MaximumStockLevel.HasValue && drug.MaximumStockLevel.Value > minimumStockLevel
+                ? drug.MaximumStockLevel
+                : null);
         drug.UpdateMaximumStockThreshold(null);
         drug.UpdateMinimumStockThreshold(minimumStockLevel);
-        drug.UpdateMaximumStockThreshold(maximumStockLevel);
+        drug.UpdateMaximumStockThreshold(preservedMaxStock);
         _drugRepo.Update(drug);
-    }
-
-    public int ImportDrugUpsert(Drug drug)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(drug);
-
-        Drug? existing = _drugRepo.GetByCode(drug.DrugCode);
-        if (existing is null)
-        {
-            return CreateDrug(drug);
-        }
-
-        UpdateDrug(
-            existing.Id,
-            drug.DrugName,
-            drug.DrugGroupId,
-            drug.ActiveIngredient,
-            drug.Unit,
-            drug.ListPrice,
-            drug.MinimumStockLevel,
-            storageCondition: drug.StorageCondition,
-            isReturnable: drug.IsReturnable,
-            barcode: drug.Barcode ?? string.Empty,
-            maximumStockLevel: drug.MaximumStockLevel,
-            nationalDrugCode: drug.NationalDrugCode ?? string.Empty,
-            registrationNumber: drug.RegistrationNumber ?? string.Empty,
-            dosageForm: drug.DosageForm ?? string.Empty,
-            concentration: drug.Concentration ?? string.Empty,
-            manufacturer: drug.Manufacturer ?? string.Empty,
-            countryOfOrigin: drug.CountryOfOrigin ?? string.Empty,
-            isPrescriptionDrug: drug.IsPrescriptionDrug,
-            shortName: drug.ShortName ?? string.Empty,
-            storageLocation: drug.StorageLocation ?? string.Empty);
-
-        return existing.Id;
     }
 
     private DrugCategory RequireActiveGroup(int drugGroupId)
@@ -392,11 +311,6 @@ public sealed class CatalogService
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(supplier);
 
-        if (supplier.SupplierGroupId.HasValue)
-        {
-            RequireActiveSupplierGroup(supplier.SupplierGroupId.Value);
-        }
-
         if (_supplierRepo.GetByCode(supplier.SupplierCode) is not null)
         {
             throw new BusinessRuleException($"Mã nhà cung cấp '{supplier.SupplierCode}' đã tồn tại.");
@@ -412,7 +326,6 @@ public sealed class CatalogService
         string? phoneNumber,
         string? email,
         string? address,
-        int? supplierGroupId = null,
         string? contactPerson = null,
         int paymentTermDays = 30)
     {
@@ -421,34 +334,15 @@ public sealed class CatalogService
         Supplier supplier = _supplierRepo.GetById(supplierId)
             ?? throw new ValidationDomainException($"Không tìm thấy nhà cung cấp #{supplierId}.");
 
-        if (supplierGroupId.HasValue)
-        {
-            RequireActiveSupplierGroup(supplierGroupId.Value);
-        }
-
         supplier.UpdateProfile(
             supplierName,
             taxCode,
             phoneNumber,
             email,
             address,
-            supplierGroupId,
             contactPerson,
             paymentTermDays);
         _supplierRepo.Update(supplier);
-    }
-
-    private SupplierGroup RequireActiveSupplierGroup(int supplierGroupId)
-    {
-        SupplierGroup group = _supplierRepo.GetGroupById(supplierGroupId)
-            ?? throw new ValidationDomainException($"Nhóm nhà cung cấp #{supplierGroupId} không tồn tại.");
-
-        if (!group.IsActive)
-        {
-            throw new BusinessRuleException($"Nhóm nhà cung cấp '{group.GroupName}' đã bị khóa, không thể gắn nhà cung cấp vào nhóm này.");
-        }
-
-        return group;
     }
 
     public void SetSupplierActiveState(int supplierId, bool isActive)

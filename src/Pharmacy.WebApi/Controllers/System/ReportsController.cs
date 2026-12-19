@@ -107,17 +107,17 @@ public sealed class ReportsController : ControllerBase
         return Ok(_consolidatedReportService.GetRevenueReport(from, to, staffUserId));
     }
 
-    [RbacFeature("reports-customers")]
+    [RbacFeature("reports-prescriptions")]
     [HttpGet("bc04")]
-    public ActionResult<IReadOnlyList<CustomerPrescriptionReportRow>> GetBc04(
+    public ActionResult<PrescriptionSalesReportResult> GetBc04(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
-        [FromQuery] CustomerTier? tier = null,
+        [FromQuery] string? rxFilter = "RX",
         [FromQuery] string? keyword = null)
     {
         DateTime to = (toDate ?? DateTime.Today).Date;
         DateTime from = (fromDate ?? new DateTime(to.Year, to.Month, 1).AddMonths(-2)).Date;
-        return Ok(_consolidatedReportService.GetCustomerPrescriptionReport(from, to, tier, keyword));
+        return Ok(_consolidatedReportService.GetPrescriptionSalesReport(from, to, rxFilter, keyword));
     }
 
     [RbacFeature("reports-profit")]
@@ -161,7 +161,7 @@ public sealed class ReportsController : ControllerBase
         [FromQuery] int? warningDays = null,
         [FromQuery] int? supplierId = null,
         [FromQuery] int? staffUserId = null,
-        [FromQuery] CustomerTier? tier = null,
+        [FromQuery] string? rxFilter = "RX",
         [FromQuery] string? keyword = null,
         [FromQuery] int? drugId = null,
         [FromQuery] int? categoryId = null,
@@ -184,7 +184,7 @@ public sealed class ReportsController : ControllerBase
                 StockExpiryReportResult stock = _inventoryReportService.GetStockAndNearExpiryReport(
                     refDate, warnDays, drugId, categoryId, status, onlyNearOrExpired);
                 exportRequest = new ReportExportRequest(
-                    ReportTitle: "BÁO CÁO TỒN KHO THEO LÔ & CẢNH BÁO CẬN DATE (BC01)",
+                    ReportTitle: "BÁO CÁO TỒN KHO",
                     Subtitle: $"Mốc kiểm tra: {refDate:dd/MM/yyyy} | Ngưỡng cận date: {warnDays} ngày",
                     GeneratedAt: DateTime.Now,
                     GeneratedBy: generatedBy,
@@ -215,14 +215,14 @@ public sealed class ReportsController : ControllerBase
                         ["Tổng ĐVT tồn kho"] = $"{stock.TotalUnitsInStock:#,##0}",
                         ["Tổng giá trị tồn kho"] = $"{stock.TotalStockCostValue:#,##0} đ"
                     });
-                prefix = "BC01_TonKho_CanDate";
+                prefix = "BC01_TonKho";
                 break;
             }
             case "bc02":
             {
                 ProcurementDebtReportResult debt = _inventoryReportService.GetProcurementAndDebtReport(from, to, supplierId);
                 exportRequest = new ReportExportRequest(
-                    ReportTitle: "BÁO CÁO NHẬP HÀNG THEO KỲ & CÔNG NỢ NHÀ CUNG CẤP (BC02)",
+                    ReportTitle: "BÁO CÁO NHẬP HÀNG",
                     Subtitle: $"Từ ngày {from:dd/MM/yyyy} đến ngày {to:dd/MM/yyyy}",
                     GeneratedAt: DateTime.Now,
                     GeneratedBy: generatedBy,
@@ -246,7 +246,7 @@ public sealed class ReportsController : ControllerBase
                         ["Tổng đã thanh toán kỳ"] = $"{debt.TotalDebtPaidInPeriod:#,##0} đ",
                         ["Tổng công nợ phải trả"] = $"{debt.TotalOutstandingDebt:#,##0} đ"
                     });
-                prefix = "BC02_NhapHang_CongNoNCC";
+                prefix = "BC02_NhapHang";
                 break;
             }
             case "bc03":
@@ -258,16 +258,16 @@ public sealed class ReportsController : ControllerBase
             }
             case "bc04":
             {
-                IReadOnlyList<CustomerPrescriptionReportRow> rows = _consolidatedReportService.GetCustomerPrescriptionReport(from, to, tier, keyword);
-                exportRequest = _consolidatedReportService.BuildBc04ExportRequest(from, to, rows);
-                prefix = "BC04_KhachHang";
+                PrescriptionSalesReportResult report = _consolidatedReportService.GetPrescriptionSalesReport(from, to, rxFilter, keyword);
+                exportRequest = _consolidatedReportService.BuildBc04ExportRequest(report);
+                prefix = "BC04_DonThuoc";
                 break;
             }
             case "bc05":
             {
                 ConsolidatedProfitSummaryDto summary = _consolidatedReportService.GetGrossProfitReport(from, to);
                 exportRequest = _consolidatedReportService.BuildBc05ExportRequest(summary);
-                prefix = "BC05_TongHop_LoiNhuan";
+                prefix = "BC05_LoiNhuan";
                 break;
             }
             default:

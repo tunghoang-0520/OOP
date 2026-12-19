@@ -119,7 +119,7 @@ export function UnitConversionModal({
             : `VD: 1 Vỉ = 10 ${baseUnit || 'Viên'}, 1 Hộp = 100 ${baseUnit || 'Viên'}`;
           return (
             <p className="text-xs text-outline">
-              Thiết lập các đơn vị đóng gói lớn hơn đơn vị cơ bản <strong>{baseUnit || 'ĐVT'}</strong> ({exampleText}) kèm giá bán và mã vạch riêng.
+              Thiết lập các đơn vị đóng gói lớn hơn đơn vị cơ bản <strong>{baseUnit || 'ĐVT'}</strong> ({exampleText}) kèm giá bán.
               {isPackageBase && (
                 <span className="block mt-0.5 text-[11px] text-amber-700">
                   Lưu ý: Đơn vị cơ bản hiện tại là &ldquo;{baseUnit}&rdquo; (hệ số 1). Nếu muốn quy đổi từ Viên/Vỉ lên Hộp, hãy đổi Đơn vị cơ bản của thuốc về &ldquo;Viên&rdquo;.
@@ -138,7 +138,7 @@ export function UnitConversionModal({
                 key={idx}
                 className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-lg border border-border-hairline bg-surface-base text-xs"
               >
-                <div className="col-span-3">
+                <div className="col-span-4">
                   <label className="block text-[10px] text-outline mb-0.5">Đơn vị</label>
                   <input
                     type="text"
@@ -153,7 +153,7 @@ export function UnitConversionModal({
                     className="w-full h-8 px-2 rounded border border-input-border bg-white text-xs"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="col-span-3">
                   <label className="block text-xs text-outline mb-0.5">Quy đổi</label>
                   <input
                     type="number"
@@ -168,7 +168,7 @@ export function UnitConversionModal({
                     className="w-full h-8 px-2 rounded border border-input-border bg-white text-xs font-mono-data disabled:bg-surface-low"
                   />
                 </div>
-                <div className="col-span-3">
+                <div className="col-span-4">
                   <label className="block text-[10px] text-outline mb-0.5">Giá bán (đ)</label>
                   <input
                     type="number"
@@ -180,21 +180,6 @@ export function UnitConversionModal({
                       next[idx] = { ...row, sellingPrice: e.target.value };
                       setRows(next);
                     }}
-                    className="w-full h-8 px-2 rounded border border-input-border bg-white text-xs font-mono-data"
-                  />
-                </div>
-                <div className="col-span-3">
-                  <label className="block text-[10px] text-outline mb-0.5">Mã vạch riêng</label>
-                  <input
-                    type="text"
-                    disabled={!canEdit}
-                    value={row.barcode}
-                    onChange={(e) => {
-                      const next = [...rows];
-                      next[idx] = { ...row, barcode: e.target.value };
-                      setRows(next);
-                    }}
-                    placeholder="Tùy chọn"
                     className="w-full h-8 px-2 rounded border border-input-border bg-white text-xs font-mono-data"
                   />
                 </div>

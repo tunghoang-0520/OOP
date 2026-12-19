@@ -42,7 +42,7 @@ public sealed record ProcurementDebtReportResult(
     decimal TotalDebtPaidInPeriod = 0m);
 
 /// <summary>
-/// Dịch vụ tổng hợp Báo cáo Kho BC01 (Tồn theo Lô &amp; Cận date) và BC02 (Nhập hàng &amp; Công nợ NCC).
+/// Dịch vụ tổng hợp Báo cáo Kho BC01 (Báo cáo Tồn kho) và BC02 (Nhập hàng &amp; Công nợ NCC).
 /// </summary>
 public sealed class InventoryReportService
 {

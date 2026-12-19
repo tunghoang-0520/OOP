@@ -176,6 +176,75 @@ public sealed class CustomerAndDiscountStrategyTests
         Assert.Throws<BusinessRuleException>(() => service.QuickCreateByPhone("0911222333", "Khách trùng"));
     }
 
+    [Fact]
+    public void CustomerService_UpdateCustomer_PreservesUnspecifiedFieldsAndUpdatesOrClearsAllergyNotes()
+    {
+        // Arrange
+        var userContext = new Mock<ICurrentUserContext>();
+        userContext.SetupGet(u => u.IsAuthenticated).Returns(true);
+        userContext.SetupGet(u => u.UserId).Returns(1);
+        userContext.SetupGet(u => u.Role).Returns(UserRole.Pharmacist);
+
+        var dob = new DateTime(1990, 5, 15);
+        var customer = new Customer(
+            customerCode: "KH-PRESERVE",
+            fullName: "Nguyễn Văn Cũ",
+            phoneNumber: "0901112223",
+            loyaltyPoints: 250,
+            isActive: true,
+            createdAt: new DateTime(2026, 1, 1),
+            customerGroupId: 5,
+            dateOfBirth: dob,
+            gender: 1,
+            address: "123 Lê Lợi, Q.1",
+            citizenId: "079090001234",
+            healthInsuranceNumber: "DN4790123456789",
+            allergyNotes: "Dị ứng Penicillin",
+            currentDebt: 150_000m,
+            id: 42);
+
+        var customerRepo = new Mock<ICustomerRepository>();
+        customerRepo.Setup(r => r.GetById(42, null)).Returns(customer);
+
+        var service = new CustomerService(customerRepo.Object, userContext.Object);
+
+        // Act 1 — Cập nhật chỉ Họ tên, SĐT và Tiền sử dị ứng (các trường còn lại null)
+        Customer updated = service.UpdateCustomer(
+            customerId: 42,
+            fullName: "Nguyễn Văn Mới",
+            phoneNumber: "0909998887",
+            allergyNotes: "  Dị ứng Aspirin  ");
+
+        // Assert 1 — Giữ nguyên nhóm KH, CCCD, BHYT, địa chỉ, công nợ và không cần kiểm tra nhóm cũ
+        Assert.Equal("Nguyễn Văn Mới", updated.FullName);
+        Assert.Equal("0909998887", updated.PhoneNumber);
+        Assert.Equal("Dị ứng Aspirin", updated.AllergyNotes);
+        Assert.Equal(5, updated.CustomerGroupId);
+        Assert.Equal(dob, updated.DateOfBirth);
+        Assert.Equal((byte)1, updated.Gender);
+        Assert.Equal("123 Lê Lợi, Q.1", updated.Address);
+        Assert.Equal("079090001234", updated.CitizenId);
+        Assert.Equal("DN4790123456789", updated.HealthInsuranceNumber);
+        Assert.Equal(150_000m, updated.CurrentDebt);
+        customerRepo.Verify(r => r.GetGroupById(It.IsAny<int>(), null), Times.Never);
+
+        // Act 2 — Xóa trắng tiền sử dị ứng bằng chuỗi rỗng
+        Customer cleared = service.UpdateCustomer(
+            customerId: 42,
+            fullName: "Nguyễn Văn Mới",
+            phoneNumber: "0909998887",
+            allergyNotes: "");
+
+        // Assert 2 — AllergyNotes về null, các trường hành chính/công nợ vẫn được bảo toàn
+        Assert.Null(cleared.AllergyNotes);
+        Assert.Equal(5, cleared.CustomerGroupId);
+        Assert.Equal("123 Lê Lợi, Q.1", cleared.Address);
+        Assert.Equal("079090001234", cleared.CitizenId);
+        Assert.Equal("DN4790123456789", cleared.HealthInsuranceNumber);
+        Assert.Equal(150_000m, cleared.CurrentDebt);
+        customerRepo.Verify(r => r.Update(customer, null), Times.Exactly(2));
+    }
+
     private static Invoice CreateDraftInvoiceWithSubtotal(string code, decimal subtotal)
     {
         var saleDate = new DateTime(2026, 11, 20, 11, 0, 0);

@@ -51,7 +51,7 @@ export function ProcurementDebtReportPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">
-          Báo cáo Nhập hàng theo kỳ &amp; Công nợ NCC (BC02)
+          Báo cáo Nhập hàng
         </h2>
         <ExportFormatToolbar reportType="bc02" queryParams={{ fromDate, toDate }} />
       </div>
@@ -68,7 +68,7 @@ export function ProcurementDebtReportPage() {
 
       {isError ? (
         <FormErrorBanner
-          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo nhập hàng & công nợ NCC (BC02). Vui lòng thử lại sau.'}
+          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo nhập hàng. Vui lòng thử lại sau.'}
         />
       ) : (
         <>

@@ -9,7 +9,7 @@ namespace Pharmacy.Infrastructure.Repositories.Sales;
 
 /// <summary>
 /// Repository báo cáo tối ưu dùng CTE &amp; JOIN (0 N+1 query, 0 nhân bản dòng, 100% SqlParameter)
-/// cho BC03 (Doanh thu), BC04 (Khách hàng &amp; Đơn Rx) và BC05 (Tổng hợp Nhập–Xuất–Tồn &amp; Lợi nhuận gộp TV1 ↔ TV2).
+/// cho BC03 (Doanh thu), BC04 (Đơn thuốc) và BC05 (Tổng hợp Nhập–Xuất–Tồn &amp; Lợi nhuận gộp TV1 ↔ TV2).
 /// </summary>
 public sealed class SqlConsolidatedReportRepository : IConsolidatedReportRepository
 {
@@ -125,74 +125,174 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
-        DateTime? fromDate = null,
-        DateTime? toDate = null,
-        CustomerTier? memberTier = null,
+    public PrescriptionSalesReportResult GetPrescriptionSalesReport(
+        DateTime fromDate,
+        DateTime toDate,
+        string rxFilter = "RX",
         string? keyword = null,
         IUnitOfWork? uow = null)
     {
-        DateTime? toDateExclusive = toDate.HasValue ? NormalizeExclusiveEnd(toDate.Value) : null;
+        DateTime toDateExclusive = NormalizeExclusiveEnd(toDate);
+        string normalizedFilter = string.IsNullOrWhiteSpace(rxFilter) ? "RX" : rxFilter.Trim().ToUpperInvariant();
         string? normalizedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
         string? pattern = normalizedKeyword is null ? null : $"%{normalizedKeyword}%";
 
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
-            const string sql = """
-                WITH SalesStats AS (
+            const string summarySql = """
+                WITH InvoiceRxFlag AS (
                     SELECT
-                        inv.CustomerId,
-                        COUNT(*) AS CompletedInvoices,
-                        SUM(inv.TotalAmount) AS TotalSpent
+                        inv.InvoiceId,
+                        MAX(CASE WHEN d.IsPrescriptionDrug = 1 THEN 1 ELSE 0 END) AS HasRx
                     FROM dbo.Invoice inv
-                    WHERE inv.CustomerId IS NOT NULL
-                      AND inv.Status = 2
-                      AND (@FromDate IS NULL OR inv.DocumentDate >= @FromDate)
-                      AND (@ToDateExclusive IS NULL OR inv.DocumentDate < @ToDateExclusive)
-                    GROUP BY inv.CustomerId
+                    INNER JOIN dbo.InvoiceItem ii ON ii.InvoiceId = inv.InvoiceId
+                    INNER JOIN dbo.Drug d ON d.DrugId = ii.DrugId
+                    WHERE inv.Status = 2
+                      AND inv.DocumentDate >= @FromDate
+                      AND inv.DocumentDate < @ToDateExclusive
+                    GROUP BY inv.InvoiceId
+                ),
+                ItemAgg AS (
+                    SELECT
+                        ISNULL(SUM(CASE WHEN d.IsPrescriptionDrug = 1 THEN ii.Quantity ELSE 0 END), 0) AS TotalPrescriptionUnits,
+                        ISNULL(SUM(CASE WHEN d.IsPrescriptionDrug = 1 THEN CAST(ii.Quantity AS DECIMAL(18,2)) * ii.HistoricalUnitPrice ELSE 0 END), 0) AS PrescriptionRevenue,
+                        ISNULL(SUM(CASE WHEN d.IsPrescriptionDrug = 0 THEN CAST(ii.Quantity AS DECIMAL(18,2)) * ii.HistoricalUnitPrice ELSE 0 END), 0) AS OtcRevenue
+                    FROM dbo.Invoice inv
+                    INNER JOIN dbo.InvoiceItem ii ON ii.InvoiceId = inv.InvoiceId
+                    INNER JOIN dbo.Drug d ON d.DrugId = ii.DrugId
+                    WHERE inv.Status = 2
+                      AND inv.DocumentDate >= @FromDate
+                      AND inv.DocumentDate < @ToDateExclusive
                 )
                 SELECT
-                    c.CustomerId,
-                    c.CustomerCode,
-                    c.FullName,
-                    c.PhoneNumber,
-                    c.MemberTier,
-                    c.LoyaltyPoints,
-                    ISNULL(ss.CompletedInvoices, 0) AS CompletedInvoices,
-                    ISNULL(ss.TotalSpent, 0) AS TotalSpent
-                FROM dbo.Customer c
-                LEFT JOIN SalesStats ss ON ss.CustomerId = c.CustomerId
-                WHERE (@MemberTier IS NULL OR c.MemberTier = @MemberTier)
-                  AND (@Keyword IS NULL
-                       OR c.CustomerCode LIKE @KeywordPattern
-                       OR c.FullName LIKE @KeywordPattern
-                       OR ISNULL(c.PhoneNumber, N'') LIKE @KeywordPattern)
-                ORDER BY TotalSpent DESC, c.LoyaltyPoints DESC, c.CustomerCode ASC;
+                    (SELECT COUNT(*) FROM InvoiceRxFlag) AS TotalInvoiceCount,
+                    (SELECT ISNULL(SUM(HasRx), 0) FROM InvoiceRxFlag) AS PrescriptionInvoiceCount,
+                    ia.TotalPrescriptionUnits,
+                    ia.PrescriptionRevenue,
+                    ia.OtcRevenue
+                FROM ItemAgg ia;
                 """;
 
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
-            SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toDateExclusive);
-            SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, memberTier.HasValue ? (byte)memberTier.Value : null);
-            SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
-            SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
+            int totalInvoiceCount = 0;
+            int prescriptionInvoiceCount = 0;
+            int totalPrescriptionUnits = 0;
+            decimal prescriptionRevenue = 0m;
+            decimal otcRevenue = 0m;
 
-            var rows = new List<CustomerPrescriptionReportRow>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
+            using (var summaryCmd = SqlRepositoryHelper.CreateCommand(conn, tx, summarySql, _connectionFactory.CommandTimeoutSeconds))
             {
-                rows.Add(new CustomerPrescriptionReportRow(
-                    CustomerId: reader.GetInt32(0),
-                    CustomerCode: reader.GetString(1),
-                    FullName: reader.GetString(2),
-                    PhoneNumber: reader.IsDBNull(3) ? null : reader.GetString(3),
-                    MemberTier: (CustomerTier)reader.GetByte(4),
-                    LoyaltyPoints: reader.GetInt32(5),
-                    CompletedInvoices: reader.GetInt32(6),
-                    TotalSpent: reader.GetDecimal(7)));
+                SqlRepositoryHelper.AddParam(summaryCmd, "@FromDate", SqlDbType.DateTime2, fromDate);
+                SqlRepositoryHelper.AddParam(summaryCmd, "@ToDateExclusive", SqlDbType.DateTime2, toDateExclusive);
+
+                using var reader = summaryCmd.ExecuteReader();
+                if (reader.Read())
+                {
+                    totalInvoiceCount = reader.GetInt32(0);
+                    prescriptionInvoiceCount = reader.GetInt32(1);
+                    totalPrescriptionUnits = reader.GetInt32(2);
+                    prescriptionRevenue = reader.GetDecimal(3);
+                    otcRevenue = reader.GetDecimal(4);
+                }
             }
 
-            return (IReadOnlyList<CustomerPrescriptionReportRow>)rows.AsReadOnly();
+            const string detailSql = """
+                SELECT
+                    inv.InvoiceId,
+                    inv.InvoiceCode,
+                    inv.DocumentDate,
+                    c.CustomerCode,
+                    ISNULL(c.FullName, N'Khách vãng lai') AS CustomerName,
+                    u.UserCode AS StaffCode,
+                    u.FullName AS StaffName,
+                    d.DrugId,
+                    d.DrugCode,
+                    d.DrugName,
+                    d.ActiveIngredient,
+                    d.Unit,
+                    db.BatchNumber,
+                    d.IsPrescriptionDrug,
+                    ii.Quantity,
+                    ii.HistoricalUnitPrice,
+                    CAST(ii.Quantity AS DECIMAL(18,2)) * ii.HistoricalUnitPrice AS LineTotal
+                FROM dbo.Invoice inv
+                INNER JOIN dbo.InvoiceItem ii ON ii.InvoiceId = inv.InvoiceId
+                INNER JOIN dbo.Drug d ON d.DrugId = ii.DrugId
+                INNER JOIN dbo.DrugBatch db ON db.DrugBatchId = ii.DrugBatchId
+                INNER JOIN dbo.[User] u ON u.UserId = inv.CreatedByUserId
+                LEFT JOIN dbo.Customer c ON c.CustomerId = inv.CustomerId
+                WHERE inv.Status = 2
+                  AND inv.DocumentDate >= @FromDate
+                  AND inv.DocumentDate < @ToDateExclusive
+                  AND (
+                        @RxFilter = 'ALL'
+                        OR (@RxFilter = 'RX' AND d.IsPrescriptionDrug = 1)
+                        OR (@RxFilter = 'OTC' AND d.IsPrescriptionDrug = 0)
+                  )
+                  AND (
+                        @Keyword IS NULL
+                        OR inv.InvoiceCode LIKE @KeywordPattern
+                        OR d.DrugCode LIKE @KeywordPattern
+                        OR d.DrugName LIKE @KeywordPattern
+                        OR d.ActiveIngredient LIKE @KeywordPattern
+                        OR db.BatchNumber LIKE @KeywordPattern
+                        OR ISNULL(c.CustomerCode, N'') LIKE @KeywordPattern
+                        OR ISNULL(c.FullName, N'Khách vãng lai') LIKE @KeywordPattern
+                        OR u.FullName LIKE @KeywordPattern
+                  )
+                ORDER BY inv.DocumentDate DESC, inv.InvoiceCode DESC, d.DrugCode ASC;
+                """;
+
+            var items = new List<PrescriptionSalesReportRow>();
+            using (var detailCmd = SqlRepositoryHelper.CreateCommand(conn, tx, detailSql, _connectionFactory.CommandTimeoutSeconds))
+            {
+                SqlRepositoryHelper.AddParam(detailCmd, "@FromDate", SqlDbType.DateTime2, fromDate);
+                SqlRepositoryHelper.AddParam(detailCmd, "@ToDateExclusive", SqlDbType.DateTime2, toDateExclusive);
+                SqlRepositoryHelper.AddParam(detailCmd, "@RxFilter", SqlDbType.VarChar, normalizedFilter);
+                SqlRepositoryHelper.AddParam(detailCmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
+                SqlRepositoryHelper.AddParam(detailCmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
+
+                using var reader = detailCmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    items.Add(new PrescriptionSalesReportRow(
+                        InvoiceId: reader.GetInt32(0),
+                        InvoiceCode: reader.GetString(1),
+                        DocumentDate: reader.GetDateTime(2),
+                        CustomerCode: reader.IsDBNull(3) ? null : reader.GetString(3),
+                        CustomerName: reader.GetString(4),
+                        StaffCode: reader.GetString(5),
+                        StaffName: reader.GetString(6),
+                        DrugId: reader.GetInt32(7),
+                        DrugCode: reader.GetString(8),
+                        DrugName: reader.GetString(9),
+                        ActiveIngredient: reader.GetString(10),
+                        Unit: reader.GetString(11),
+                        BatchNumber: reader.GetString(12),
+                        IsPrescriptionDrug: reader.GetBoolean(13),
+                        Quantity: reader.GetInt32(14),
+                        HistoricalUnitPrice: reader.GetDecimal(15),
+                        LineTotal: reader.GetDecimal(16)));
+                }
+            }
+
+            int otcOnlyInvoiceCount = totalInvoiceCount - prescriptionInvoiceCount;
+            decimal totalGross = prescriptionRevenue + otcRevenue;
+            decimal prescriptionRevenueSharePercent = totalGross > 0m
+                ? Math.Round((prescriptionRevenue / totalGross) * 100m, 2, MidpointRounding.AwayFromZero)
+                : 0m;
+
+            return new PrescriptionSalesReportResult(
+                FromDate: fromDate,
+                ToDate: toDate,
+                FilterMode: normalizedFilter,
+                TotalInvoiceCount: totalInvoiceCount,
+                PrescriptionInvoiceCount: prescriptionInvoiceCount,
+                OtcOnlyInvoiceCount: otcOnlyInvoiceCount,
+                TotalPrescriptionUnits: totalPrescriptionUnits,
+                PrescriptionRevenue: prescriptionRevenue,
+                OtcRevenue: otcRevenue,
+                PrescriptionRevenueSharePercent: prescriptionRevenueSharePercent,
+                Items: items.AsReadOnly());
         });
     }
 

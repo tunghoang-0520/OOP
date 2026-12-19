@@ -14,7 +14,7 @@
       \textbf{Use Case} & \textbf{14} UC (\texttt{UC01--14}, liên PH TV1$\leftrightarrow$TV2) & \textbf{Bảng 3NF} & \textbf{34} bảng (\textbf{30} hoạt động, \textbf{62} FK) \\
       \textbf{UI \& API} & \textbf{23} React (\textbf{$\ge$ 5} M-D) / \textbf{20} Ctrl, \textbf{20} Repo & \textbf{Quy tắc} & \textbf{15} quy tắc (\texttt{BR01--BR15}) + 3 RBAC \\
       \textbf{Báo cáo} & \textbf{5} (\texttt{BC01--05}) + Dự báo/Xả kho & \textbf{GoF} & \textbf{5} mẫu GoF + \texttt{DocumentAuditEngine} (LSP) \\
-      \textbf{Seed Data} & \textbf{102} thuốc (\texttt{TH001--102}), \textbf{104} lô, \textbf{8} HĐ & \textbf{Tests} & \textbf{192/192 PASS} (\textbf{161} Unit + \textbf{15} Int + \textbf{16} WebApi) \\
+      \textbf{Seed Data} & \textbf{102} thuốc (\texttt{TH001--102}), \textbf{104} lô, \textbf{8} HĐ & \textbf{Tests} & \textbf{74/74 PASS} (\textbf{59} Unit + \textbf{15} Int) \\
       \textbf{Sơ đồ} & \texttt{BFD.pdf}, \texttt{diagram.drawio}, \texttt{Class\_Diagrams} & \textbf{Git nhóm} & \textbf{84+} commits (\textbf{49.4\%} TV1 / \textbf{50.6\%} TV2) \\
       \bottomrule
     \end{tabular}}
@@ -63,7 +63,7 @@
       \textbf{3.3} & 15 Quy tắc \& RBAC tại BLL & \texttt{BR01--BR15} cài trong Domain/Service + \texttt{RoleGuard.cs} chặn 3 vai trò tại BLL (\texttt{IT09--14}). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.1} & UML Tổng \& CSDL 3NF & \texttt{diagram.drawio} + \texttt{Class\_Diagrams.md} (\textbf{70+} lớp), \textbf{62} FK trên \textbf{34} bảng CSDL. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.2} & Sequence/State \& Call Stack & \texttt{Sequence} \texttt{ReturnExchange\_BR15}, State Guard trên \texttt{ImportReceipt}/\texttt{Invoice}/\texttt{ReturnReceipt}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{4.3} & Kiến trúc 3 tầng \& Headless & 8 \texttt{.csproj} tách \texttt{Shared}/\texttt{Inventory}/\texttt{Sales}/\texttt{Infra}/\texttt{WebApi}; \textbf{0} Circular Dep; \textbf{161/161} Unit PASS. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{4.3} & Kiến trúc 3 tầng \& Headless & 7 \texttt{.csproj} tách \texttt{Shared}/\texttt{Inventory}/\texttt{Sales}/\texttt{Infra}/\texttt{WebApi}; \textbf{0} Circular Dep; \textbf{59/59} Unit PASS. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \bottomrule
     \end{tabular}}
   \end{center}
@@ -84,9 +84,9 @@
       \textbf{4.4} & Bất biến \& Cross-Module LSP & \textbf{0} \texttt{public set} mutable, \texttt{IReadOnlyList<T>}, \texttt{DocumentAuditEngine} đa hình 6 chứng từ (\textbf{0} cast). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.5} & SOLID \& Hợp đồng Interface & \texttt{IInventoryService}/\texttt{IInventoryQueryService} (ISP), 100\% Constructor Injection tại \texttt{PharmacyComposition}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.6} & 5 GoF Patterns \& Live OCP & \texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory}, \texttt{Builder}; \textcolor{hustred}{\textit{cần diễn tập thêm Live OCP 2--3p tắt AI cho cả 2 TV}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
-      \textbf{5.1} & Ma trận Test \& Unit (Mock) & \texttt{Test\_Matrix.md}; \textbf{161/161 PASS} Headless, Mock chéo \texttt{IPharmacyEventBus}/\texttt{IInventoryService}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{15/15} Integration + \textbf{16/16} WebApi PASS trên SQL Server thật; Fault-Injection Rollback \& RBAC 403. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{5.3} & Mutation, Debug \& Hỏi chéo & Diệt \textbf{3/3} đột biến (\texttt{Mutation\_Check\_Log.md}); \textcolor{hustred}{\textit{cần diễn tập thêm Fault-Injection \& hỏi chéo TV1$\leftrightarrow$TV2}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
+      \textbf{5.1} & Ma trận Test \& Unit (Mock) & \textbf{59/59 PASS} Headless, Mock chéo \texttt{IPharmacyEventBus}/\texttt{IInventoryService} (Chương 5 báo cáo). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{15/15} Integration PASS trên SQL Server thật; Fault-Injection Rollback \& RBAC BLL. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{5.3} & Mutation, Debug \& Hỏi chéo & Diệt \textbf{3/3} đột biến (Chương 5 báo cáo); \textcolor{hustred}{\textit{cần diễn tập thêm Fault-Injection \& hỏi chéo TV1$\leftrightarrow$TV2}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
       \bottomrule
     \end{tabular}}
   \end{center}
@@ -160,5 +160,5 @@
     \end{tabular}}
   \end{center}
   \vspace{0.15em}
-  \notecallout{\textbf{Đánh giá đóng góp \& Chuẩn bị vấn đáp cá nhân:} Tỷ lệ commit đạt chuẩn \textbf{40--60\%} (\textbf{49.4\% / 50.6\%} trên \textbf{84+} non-merge commits, 21/11--11/12/2026), hoàn thành 100\% phần việc dọc và \textbf{192/192} test PASS. Mục tiêu bảo vệ: TV1 mở rộng Live OCP \texttt{CsvReportExporter}; TV2 mở rộng Live OCP \texttt{HolidayDiscountStrategy} để giữ hệ số \textbf{1.00} và nâng tổng điểm lên \textbf{10.0}.}
+  \notecallout{\textbf{Đánh giá đóng góp \& Chuẩn bị vấn đáp cá nhân:} Tỷ lệ commit đạt chuẩn \textbf{40--60\%} (\textbf{49.4\% / 50.6\%} trên \textbf{84+} non-merge commits, 21/11--11/12/2026), hoàn thành 100\% phần việc dọc và \textbf{74/74} test PASS. Mục tiêu bảo vệ: TV1 mở rộng Live OCP \texttt{CsvReportExporter}; TV2 mở rộng Live OCP \texttt{HolidayDiscountStrategy} để giữ hệ số \textbf{1.00} và nâng tổng điểm lên \textbf{10.0}.}
 \end{frame}

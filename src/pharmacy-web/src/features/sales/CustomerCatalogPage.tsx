@@ -1,12 +1,12 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileSpreadsheet, Lock, Plus, Search, Unlock, Upload } from 'lucide-react';
+import { Lock, Plus, Search, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiDownload, apiGet, apiPatch, apiPost, apiPostForm, apiPut, ApiError } from '../../lib/apiClient';
-import { formatNumber } from '../../lib/formatters';
+import { apiGet, apiPatch, apiPost, apiPut, ApiError } from '../../lib/apiClient';
+import { formatNumber, type CustomerTier } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
-import { StatusBadge } from '../../components/ui/StatusBadge';
+import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 
@@ -16,40 +16,51 @@ interface CustomerDto {
   fullName: string;
   phoneNumber: string | null;
   loyaltyPoints: number;
+  memberTier: CustomerTier;
+  allergyNotes: string | null;
   isActive: boolean;
 }
 
-interface ImportCustomersResponse {
-  importedCount?: number;
-  updatedCount?: number;
-  skippedCount?: number;
-  errors?: Array<{ row?: number; customerCode?: string; message?: string } | string>;
+function getTierMeta(tier: CustomerTier): { label: string; tone: BadgeTone } {
+  switch (tier) {
+    case 'Silver':
+      return { label: 'Bạc', tone: 'mint' };
+    case 'Gold':
+      return { label: 'Vàng', tone: 'warning' };
+    case 'VIP':
+      return { label: 'VIP', tone: 'safe' };
+    case 'Standard':
+    default:
+      return { label: 'Thường', tone: 'neutral' };
+  }
 }
 
 export function CustomerCatalogPage() {
   const { hasRole } = useAuth();
   const canEdit = hasRole('Admin', 'Pharmacist');
   const qc = useQueryClient();
-  const importInputRef = useRef<HTMLInputElement | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
   const [formModalOpen, setFormModalOpen] = useState(false);
 
   const [keyword, setKeyword] = useState('');
+  const [tierFilter, setTierFilter] = useState<'' | CustomerTier>('');
   const [includeInactive, setIncludeInactive] = useState(false);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [customerCode, setCustomerCode] = useState('');
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [allergyNotes, setAllergyNotes] = useState('');
   const [selectedPoints, setSelectedPoints] = useState(0);
+  const [selectedTier, setSelectedTier] = useState<CustomerTier>('Standard');
   const [selectedIsActive, setSelectedIsActive] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const { data: customers = [], isLoading } = useQuery({
-    queryKey: ['customers', keyword, includeInactive],
+    queryKey: ['customers', keyword, tierFilter, includeInactive],
     queryFn: () => {
       const p = new URLSearchParams();
       if (keyword.trim()) p.set('keyword', keyword.trim());
+      if (tierFilter) p.set('tier', tierFilter);
       if (includeInactive) p.set('includeInactive', 'true');
       return apiGet<CustomerDto[]>(`/api/customers?${p.toString()}`);
     },
@@ -60,7 +71,9 @@ export function CustomerCatalogPage() {
     setCustomerCode('');
     setFullName('');
     setPhoneNumber('');
+    setAllergyNotes('');
     setSelectedPoints(0);
+    setSelectedTier('Standard');
     setSelectedIsActive(true);
     setError(null);
     setFormModalOpen(true);
@@ -71,7 +84,9 @@ export function CustomerCatalogPage() {
     setCustomerCode(c.customerCode);
     setFullName(c.fullName);
     setPhoneNumber(c.phoneNumber || '');
+    setAllergyNotes(c.allergyNotes ?? '');
     setSelectedPoints(c.loyaltyPoints ?? 0);
+    setSelectedTier(c.memberTier);
     setSelectedIsActive(c.isActive);
     setError(null);
     setFormModalOpen(true);
@@ -88,6 +103,7 @@ export function CustomerCatalogPage() {
           customerCode: autoCode,
           fullName: fullName.trim(),
           phoneNumber: phoneNumber.trim(),
+          allergyNotes: allergyNotes.trim() || null,
         });
         return;
       }
@@ -95,6 +111,7 @@ export function CustomerCatalogPage() {
       await apiPut(`/api/customers/${selectedId}`, {
         fullName: fullName.trim(),
         phoneNumber: phoneNumber.trim(),
+        allergyNotes: allergyNotes.trim(),
       });
     },
     onSuccess: () => {
@@ -115,45 +132,6 @@ export function CustomerCatalogPage() {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Không thể đổi trạng thái.'),
   });
 
-  const handleExport = async () => {
-    try {
-      setIsExporting(true);
-      const p = new URLSearchParams();
-      p.set('format', 'xlsx');
-      if (keyword.trim()) p.set('keyword', keyword.trim());
-      if (includeInactive) p.set('includeInactive', 'true');
-      await apiDownload(`/api/customers/export?${p.toString()}`, 'danh-muc-khach-hang.xlsx');
-      toast.success('Đã xuất tệp Excel danh mục khách hàng.');
-    } catch (err) {
-      toast.error(err instanceof ApiError || err instanceof Error ? err.message : 'Không thể xuất Excel.');
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const importMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      return apiPostForm<ImportCustomersResponse>('/api/customers/import', formData);
-    },
-    onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: ['customers'] });
-      const created = res?.importedCount ?? 0;
-      const updated = res?.updatedCount ?? 0;
-      const skipped = res?.skippedCount ?? 0;
-      toast.success(`Nhập danh mục KH hoàn tất: thêm ${created}, cập nhật ${updated}, bỏ qua ${skipped}.`);
-      if (res?.errors && res.errors.length > 0) {
-        const firstErr = res.errors[0];
-        const msg = typeof firstErr === 'string' ? firstErr : firstErr?.message || 'Lỗi dữ liệu';
-        toast.warning(`Có ${res.errors.length} dòng lỗi: ${msg}`);
-      }
-    },
-    onError: (err) => {
-      toast.error(err instanceof ApiError || err instanceof Error ? err.message : 'Không thể nhập tệp KH.');
-    },
-  });
-
   const columns: DataTableColumn<CustomerDto>[] = [
     {
       key: 'code',
@@ -163,12 +141,27 @@ export function CustomerCatalogPage() {
     {
       key: 'name',
       header: 'Họ tên',
-      render: (c) => <span className="text-base font-semibold text-on-surface">{c.fullName}</span>,
+      render: (c) => (
+        <div>
+          <div className="text-base font-semibold text-on-surface">{c.fullName}</div>
+          {c.allergyNotes && (
+            <div className="text-xs font-medium text-error mt-0.5">Dị ứng: {c.allergyNotes}</div>
+          )}
+        </div>
+      ),
     },
     {
       key: 'phone',
       header: 'Số điện thoại',
       render: (c) => <span className="font-mono-data text-sm text-on-surface-variant">{c.phoneNumber || '—'}</span>,
+    },
+    {
+      key: 'tier',
+      header: 'Hạng thẻ',
+      render: (c) => {
+        const tier = getTierMeta(c.memberTier);
+        return <StatusBadge label={tier.label} tone={tier.tone} />;
+      },
     },
     {
       key: 'points',
@@ -189,48 +182,15 @@ export function CustomerCatalogPage() {
           <h2 className="font-headline text-xl font-bold text-on-surface">Khách hàng</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={isExporting}
-            onClick={handleExport}
-            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            <span>{isExporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
-          </button>
           {canEdit && (
-            <>
-              <input
-                ref={importInputRef}
-                type="file"
-                accept=".xlsx,.csv"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    importMutation.mutate(file);
-                    e.target.value = '';
-                  }
-                }}
-              />
-              <button
-                type="button"
-                disabled={importMutation.isPending}
-                onClick={() => importInputRef.current?.click()}
-                className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45"
-              >
-                <Upload className="w-4 h-4 text-primary" />
-                <span>{importMutation.isPending ? 'Đang nhập...' : 'Nhập tệp'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={startNew}
-                className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Thêm khách hàng</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={startNew}
+              className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm khách hàng</span>
+            </button>
           )}
         </div>
       </div>
@@ -249,6 +209,17 @@ export function CustomerCatalogPage() {
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
+        <select
+          value={tierFilter}
+          onChange={(e) => setTierFilter(e.target.value as '' | CustomerTier)}
+          className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs text-on-surface transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+        >
+          <option value="">Tất cả hạng</option>
+          <option value="Standard">Thường</option>
+          <option value="Silver">Bạc</option>
+          <option value="Gold">Vàng</option>
+          <option value="VIP">VIP</option>
+        </select>
         <label className="inline-flex items-center gap-2 text-xs font-medium text-on-surface-variant cursor-pointer">
           <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
           <span>Đã khóa</span>
@@ -311,8 +282,29 @@ export function CustomerCatalogPage() {
             />
           </div>
 
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-on-surface">Tiền sử dị ứng</label>
+            <textarea
+              rows={2}
+              disabled={!canEdit}
+              value={allergyNotes}
+              onChange={(e) => setAllergyNotes(e.target.value)}
+              placeholder="VD: Dị ứng Penicillin, Aspirin..."
+              className="w-full px-3 py-2 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none disabled:bg-surface-low resize-none"
+            />
+          </div>
+
           {selectedId && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold mb-1 text-on-surface">Hạng thẻ</label>
+                <div className="h-9 flex items-center">
+                  {(() => {
+                    const tier = getTierMeta(selectedTier);
+                    return <StatusBadge label={tier.label} tone={tier.tone} />;
+                  })()}
+                </div>
+              </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1 text-on-surface">Điểm tích lũy</label>
                 <input

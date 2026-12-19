@@ -5,6 +5,7 @@ import {
   BarChart3,
   Boxes,
   ChevronDown,
+  ClipboardList,
   CreditCard,
   FileText,
   KeyRound,
@@ -69,11 +70,11 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'promotions', to: '/promotions', label: 'Quản lý Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
   // 5. Báo cáo thống kê (BC01–BC05)
-  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho cận date', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Nhập hàng và Công nợ NCC', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu theo ca', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-customers', to: '/reports/customers', label: 'Báo cáo Khách hàng và Đơn Rx', group: 'RPT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-profit', to: '/reports/profit', label: 'Báo cáo Tổng hợp Lợi nhuận', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin'] },
+  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Nhập hàng', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-prescriptions', to: '/reports/prescriptions', label: 'Báo cáo Đơn thuốc', group: 'RPT', icon: <ClipboardList className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-profit', to: '/reports/profit', label: 'Báo cáo Lợi nhuận', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin'] },
 
   // 1. Quản trị hệ thống (BFD)
   { featureKey: 'users', to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
@@ -85,7 +86,7 @@ const SECTIONS: SectionSpec[] = [
   { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
-  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo thống kê', subtitle: 'Tồn kho, công nợ, doanh thu, khách hàng, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
+  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo thống kê', subtitle: 'Tồn kho, nhập hàng, doanh thu, đơn thuốc, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
   { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, vai trò và phân quyền RBAC', icon: <Settings className="w-4 h-4" /> },
 ];
 

@@ -209,7 +209,7 @@ public sealed class InventoryIntegrationTests
         try
         {
             var exportRequest = new ReportExportRequest(
-                ReportTitle: "Báo cáo Tồn kho theo Lô & Cận date (BC01)",
+                ReportTitle: "Báo cáo Tồn kho",
                 Subtitle: "Ngày mốc: 01/12/2026",
                 GeneratedAt: FixedRefDate,
                 GeneratedBy: "Trần Thủ Kho (kho01)",
@@ -234,6 +234,10 @@ public sealed class InventoryIntegrationTests
 
             Assert.True(File.Exists(xlsxPath) && new FileInfo(xlsxPath).Length > 0);
             Assert.True(File.Exists(pdfPath) && new FileInfo(pdfPath).Length > 0);
+            byte[] xlsxBytes = File.ReadAllBytes(xlsxPath);
+            byte[] pdfBytes = File.ReadAllBytes(pdfPath);
+            Assert.True(xlsxBytes.Length > 100 && xlsxBytes[0] == (byte)'P' && xlsxBytes[1] == (byte)'K');
+            Assert.True(pdfBytes.Length > 100 && pdfBytes[0] == (byte)'%' && pdfBytes[1] == (byte)'P' && pdfBytes[2] == (byte)'D' && pdfBytes[3] == (byte)'F' && pdfBytes[4] == (byte)'-');
         }
         finally
         {

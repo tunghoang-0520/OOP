@@ -58,7 +58,6 @@ export function usePosCheckout() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
   const [overrideNearExpiryLock, setOverrideNearExpiryLock] = useState(false);
-  const selectedPriceBookId = 0;
 
   const [cart, setCart] = useState<CartLine[]>(() => {
     try {
@@ -169,44 +168,6 @@ export function usePosCheckout() {
 
   const cartQuantities = useMemo(() => new Map(cart.map((c) => [c.drugId, c.quantity])), [cart]);
   const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
-  const uniqueCartDrugIds = useMemo(() => Array.from(new Set(cart.map((c) => c.drugId))), [cart]);
-
-  const { data: resolvedPriceMap } = useQuery({
-    queryKey: ['pos-price-book-resolve', selectedPriceBookId, uniqueCartDrugIds],
-    queryFn: async () => {
-      try {
-        const res = await apiGet<Record<string, number> | { drugId: number; unitPrice?: number; sellingPrice?: number; price?: number }[]>(`/api/price-books/${selectedPriceBookId}/resolve-prices`);
-        const map: Record<number, number> = {};
-        if (Array.isArray(res)) {
-          for (const item of res) {
-            const p = item.unitPrice ?? item.sellingPrice ?? item.price;
-            if (typeof p === 'number') map[item.drugId] = p;
-          }
-        } else if (res && typeof res === 'object') {
-          for (const [k, v] of Object.entries(res)) {
-            if (typeof v === 'number') map[Number(k)] = v;
-          }
-        }
-        return map;
-      } catch {
-        return {};
-      }
-    },
-    enabled: selectedPriceBookId > 0 && uniqueCartDrugIds.length > 0,
-    retry: false,
-  });
-
-  useEffect(() => {
-    setCart((prev) =>
-      prev.map((line) => {
-        const fallbackBase = line.basePrice ?? drugMap.get(line.drugId)?.listPrice ?? line.unitPrice;
-        const customBasePrice = selectedPriceBookId > 0 && resolvedPriceMap?.[line.drugId] !== undefined ? resolvedPriceMap[line.drugId] : fallbackBase;
-        return line.unitPrice === customBasePrice && line.basePrice === fallbackBase
-          ? line
-          : { ...line, basePrice: fallbackBase, unitPrice: customBasePrice };
-      })
-    );
-  }, [selectedPriceBookId, resolvedPriceMap, drugMap]);
 
   const { data: effectivePromotions = [] } = useQuery({
     queryKey: ['pos-effective-promotions'],
@@ -414,7 +375,6 @@ export function usePosCheckout() {
           };
         }),
         customerId: resolvedCustomer ? resolvedCustomer.id : null,
-        priceBookId: selectedPriceBookId > 0 ? selectedPriceBookId : null,
         discountStrategyCode: effectiveStrategyCode, paymentMethod, notes: notes.trim() || null,
         overrideNearExpiryLock: isAdmin && overrideNearExpiryLock,
         redeemedPoints: discountMode === 'points' ? parsedRedeemPoints : 0, manualDiscountAmount: 0,

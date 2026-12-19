@@ -249,27 +249,41 @@ public sealed class CustomerService
         string? citizenId = null,
         string? healthInsuranceNumber = null,
         string? allergyNotes = null,
-        decimal currentDebt = 0m)
+        decimal? currentDebt = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
         Customer customer = _customerRepo.GetById(customerId)
             ?? throw new BusinessRuleException($"Không tìm thấy khách hàng #{customerId}.");
 
-        EnsureCustomerGroupExists(customerGroupId);
+        if (customerGroupId.HasValue)
+        {
+            EnsureCustomerGroupExists(customerGroupId);
+        }
+
+        int? effectiveCustomerGroupId = customerGroupId ?? customer.CustomerGroupId;
+        DateTime? effectiveDateOfBirth = dateOfBirth ?? customer.DateOfBirth;
+        byte? effectiveGender = gender ?? customer.Gender;
+        string? effectiveAddress = address ?? customer.Address;
+        string? effectiveCitizenId = citizenId ?? customer.CitizenId;
+        string? effectiveHealthInsuranceNumber = healthInsuranceNumber ?? customer.HealthInsuranceNumber;
+        decimal effectiveCurrentDebt = currentDebt ?? customer.CurrentDebt;
+        string? effectiveAllergyNotes = allergyNotes is null
+            ? customer.AllergyNotes
+            : (string.IsNullOrWhiteSpace(allergyNotes) ? null : allergyNotes.Trim());
 
         DateTime now = DateTime.Now;
         customer.UpdateProfile(
             fullName: fullName,
             phoneNumber: phoneNumber,
-            address: address,
-            customerGroupId: customerGroupId,
-            dateOfBirth: dateOfBirth,
-            gender: gender,
-            citizenId: citizenId,
-            healthInsuranceNumber: healthInsuranceNumber,
-            allergyNotes: allergyNotes,
-            currentDebt: currentDebt,
+            address: effectiveAddress,
+            customerGroupId: effectiveCustomerGroupId,
+            dateOfBirth: effectiveDateOfBirth,
+            gender: effectiveGender,
+            citizenId: effectiveCitizenId,
+            healthInsuranceNumber: effectiveHealthInsuranceNumber,
+            allergyNotes: effectiveAllergyNotes,
+            currentDebt: effectiveCurrentDebt,
             now: now);
 
         _customerRepo.Update(customer);

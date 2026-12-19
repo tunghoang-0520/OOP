@@ -90,7 +90,7 @@ export function ProfitSummaryReportPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
         <h2 className="font-headline text-xl font-bold text-on-surface">
-          Báo cáo Tổng hợp Nhập–Xuất–Tồn &amp; Lợi nhuận (BC05)
+          Báo cáo Lợi nhuận
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -117,7 +117,7 @@ export function ProfitSummaryReportPage() {
 
       {isError ? (
         <FormErrorBanner
-          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo tổng hợp lợi nhuận (BC05). Vui lòng thử lại sau.'}
+          message={error instanceof ApiError ? error.message : 'Không thể tải báo cáo lợi nhuận. Vui lòng thử lại sau.'}
         />
       ) : (
         <div className="space-y-4">

@@ -23,7 +23,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Pharmacy.Shared\Pharmacy.Shared.csproj" />
-    <ProjectReference Include="..\..\src\Pharmacy.Infrastructure\Pharmacy.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Pharmacy.Inventory\Pharmacy.Inventory.csproj" />
     <ProjectReference Include="..\..\src\Pharmacy.Sales\Pharmacy.Sales.csproj" />
   </ItemGroup>

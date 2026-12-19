@@ -168,11 +168,11 @@ GO
 IF NOT EXISTS (SELECT 1 FROM dbo.Supplier WHERE SupplierCode = N'NCC-BOUND-01')
 BEGIN
     INSERT INTO dbo.Supplier (
-        SupplierCode, SupplierName, SupplierGroupId, TaxCode, PhoneNumber, Email, Address,
+        SupplierCode, SupplierName, TaxCode, PhoneNumber, Email, Address,
         CurrentDebt, IsActive, CreatedAt
     )
     VALUES (
-        N'NCC-BOUND-01', N'Công ty Dược Biên 0đ', 1, N'0109990001', N'0243999001', N'bien0d@ncc.vn',
+        N'NCC-BOUND-01', N'Công ty Dược Biên 0đ', N'0109990001', N'0243999001', N'bien0d@ncc.vn',
         N'KCN Thăng Long, Hà Nội', 0.00, 1, SYSDATETIME()
     );
 END
@@ -181,11 +181,11 @@ GO
 IF NOT EXISTS (SELECT 1 FROM dbo.Supplier WHERE SupplierCode = N'NCC-BOUND-02')
 BEGIN
     INSERT INTO dbo.Supplier (
-        SupplierCode, SupplierName, SupplierGroupId, TaxCode, PhoneNumber, Email, Address,
+        SupplierCode, SupplierName, TaxCode, PhoneNumber, Email, Address,
         CurrentDebt, IsActive, CreatedAt
     )
     VALUES (
-        N'NCC-BOUND-02', N'Công ty Dược Ngừng Hợp Tác', 1, N'0109990002', N'0243999002', N'ngung@ncc.vn',
+        N'NCC-BOUND-02', N'Công ty Dược Ngừng Hợp Tác', N'0109990002', N'0243999002', N'ngung@ncc.vn',
         N'Thanh Xuân, Hà Nội', 0.00, 0, SYSDATETIME()
     );
 END

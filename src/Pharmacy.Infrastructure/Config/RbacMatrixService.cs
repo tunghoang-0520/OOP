@@ -37,10 +37,10 @@ public sealed class RbacMatrixService
         new("shifts", "Quản lý Bán thuốc", "Quản lý Ca (/shifts)", "/shifts", "Toàn quyền", null, "Toàn quyền"),
 
         // 5. Báo cáo (BC01–BC05)
-        new("reports-inventory", "Báo cáo", "Báo cáo Tồn kho & Cận date (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
-        new("reports-procurement", "Báo cáo", "Báo cáo Nhập hàng & Công nợ (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
+        new("reports-inventory", "Báo cáo", "Báo cáo Tồn kho (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
+        new("reports-procurement", "Báo cáo", "Báo cáo Nhập hàng (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
         new("reports-revenue", "Báo cáo", "Báo cáo Doanh thu (/reports/revenue)", "/reports/revenue", "Toàn quyền", null, "Xem"),
-        new("reports-customers", "Báo cáo", "Báo cáo Khách hàng (/reports/customers)", "/reports/customers", "Toàn quyền", null, "Xem"),
+        new("reports-prescriptions", "Báo cáo", "Báo cáo Đơn thuốc (/reports/prescriptions)", "/reports/prescriptions", "Toàn quyền", null, "Xem"),
         new("reports-profit", "Báo cáo", "Báo cáo Lợi nhuận (/reports/profit)", "/reports/profit", "Toàn quyền", null, null),
     ];
 

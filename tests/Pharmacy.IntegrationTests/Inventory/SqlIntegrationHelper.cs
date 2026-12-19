@@ -140,20 +140,8 @@ internal sealed class FaultInjectingSupplierRepo : ISupplierRepository
 
     public Supplier? GetByCode(string supplierCode, IUnitOfWork? uow = null) => _inner.GetByCode(supplierCode, uow);
 
-    public IReadOnlyList<Supplier> GetAll(string? keyword = null, bool includeInactive = false, IUnitOfWork? uow = null, int? supplierGroupId = null)
-        => _inner.GetAll(keyword, includeInactive, uow, supplierGroupId);
-
-    public IReadOnlyList<SupplierGroup> GetAllGroups(bool includeInactive = false, IUnitOfWork? uow = null)
-        => _inner.GetAllGroups(includeInactive, uow);
-
-    public SupplierGroup? GetGroupById(int supplierGroupId, IUnitOfWork? uow = null)
-        => _inner.GetGroupById(supplierGroupId, uow);
-
-    public int AddGroup(SupplierGroup group, IUnitOfWork? uow = null)
-        => _inner.AddGroup(group, uow);
-
-    public void UpdateGroup(SupplierGroup group, IUnitOfWork? uow = null)
-        => _inner.UpdateGroup(group, uow);
+    public IReadOnlyList<Supplier> GetAll(string? keyword = null, bool includeInactive = false, IUnitOfWork? uow = null)
+        => _inner.GetAll(keyword, includeInactive, uow);
 
     public int Add(Supplier supplier, IUnitOfWork? uow = null) => _inner.Add(supplier, uow);
 

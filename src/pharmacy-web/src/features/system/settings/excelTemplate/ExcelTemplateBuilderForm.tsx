@@ -51,7 +51,7 @@ export function ExcelTemplateBuilderForm({
 
   return (
     <form
-      className="max-w-3xl space-y-4"
+      className="xl:col-span-6 space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (canSave) {

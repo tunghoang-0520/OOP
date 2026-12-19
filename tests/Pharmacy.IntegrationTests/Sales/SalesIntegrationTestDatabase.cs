@@ -173,7 +173,6 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
             "07_AddUserDegreeDetails.sql",
             "10_AddWorkShiftManagement.sql",
             "11_UpgradeBranch2Catalog.sql",
-            "12_UpgradeCommercialGaps.sql",
             "13_UpgradeWorkShiftCashFlow.sql",
             "16_UpgradeBranch3Inventory.sql"
         ];

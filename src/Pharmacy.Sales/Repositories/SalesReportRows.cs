@@ -20,17 +20,42 @@ public sealed record RevenueReportRow(
     decimal TotalReturnRefund = 0m);
 
 /// <summary>
-/// Dữ liệu báo cáo BC04: Thống kê Khách hàng &amp; chi tiêu.
+/// Dữ liệu chi tiết báo cáo BC04: Báo cáo Đơn thuốc (lọc theo thuốc kê đơn Rx / OTC trên hóa đơn Completed).
 /// </summary>
-public sealed record CustomerPrescriptionReportRow(
-    int CustomerId,
-    string CustomerCode,
-    string FullName,
-    string? PhoneNumber,
-    CustomerTier MemberTier,
-    int LoyaltyPoints,
-    int CompletedInvoices,
-    decimal TotalSpent);
+public sealed record PrescriptionSalesReportRow(
+    int InvoiceId,
+    string InvoiceCode,
+    DateTime DocumentDate,
+    string? CustomerCode,
+    string CustomerName,
+    string StaffCode,
+    string StaffName,
+    int DrugId,
+    string DrugCode,
+    string DrugName,
+    string ActiveIngredient,
+    string Unit,
+    string BatchNumber,
+    bool IsPrescriptionDrug,
+    int Quantity,
+    decimal HistoricalUnitPrice,
+    decimal LineTotal);
+
+/// <summary>
+/// Kết quả tổng hợp &amp; chi tiết báo cáo BC04: Báo cáo Đơn thuốc.
+/// </summary>
+public sealed record PrescriptionSalesReportResult(
+    DateTime FromDate,
+    DateTime ToDate,
+    string FilterMode,
+    int TotalInvoiceCount,
+    int PrescriptionInvoiceCount,
+    int OtcOnlyInvoiceCount,
+    int TotalPrescriptionUnits,
+    decimal PrescriptionRevenue,
+    decimal OtcRevenue,
+    decimal PrescriptionRevenueSharePercent,
+    IReadOnlyList<PrescriptionSalesReportRow> Items);
 
 /// <summary>
 /// Chi tiết Nhập – Xuất – Tồn &amp; Xuất hủy theo từng thuốc trong báo cáo tổng hợp BC05 (liên phân hệ TV1 ↔ TV2).

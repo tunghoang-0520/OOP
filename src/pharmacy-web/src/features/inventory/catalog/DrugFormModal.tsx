@@ -1,27 +1,26 @@
-import { Barcode, Layers, Lock, Search, Sparkles, Unlock } from 'lucide-react';
+import { Layers, Lock, Sparkles, Unlock } from 'lucide-react';
 import { cn } from '../../../lib/cn';
 import { Modal } from '../../../components/ui/Modal';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
-import { generateEan13Barcode } from '../BarcodeLabelModal';
+import { generateEan13Barcode } from './catalogTypes';
 import type { useDrugCatalog } from './useDrugCatalog';
 
 type DrugCatalogState = ReturnType<typeof useDrugCatalog>;
 
 export function DrugFormModal({ state }: { state: DrugCatalogState }) {
   const {
-    canEdit, rules, activeTab, setActiveTab, selectedId,
-    drugCode, setDrugCode, drugName, setDrugName, shortName, setShortName,
+    canEdit, activeTab, setActiveTab, selectedId,
+    drugCode, setDrugCode, drugName, setDrugName,
     barcode, setBarcode, drugGroupId, setDrugGroupId, activeIngredient, setActiveIngredient,
     unit, setUnit, listPrice, setListPrice, minimumStockLevel, setMinimumStockLevel,
-    maximumStockLevel, setMaximumStockLevel,
     isReturnable, setIsReturnable, selectedIsActive,
-    isPrescriptionDrug, setIsPrescriptionDrug, nationalDrugCode, setNationalDrugCode,
+    isPrescriptionDrug, setIsPrescriptionDrug,
     registrationNumber, setRegistrationNumber, dosageForm, setDosageForm,
-    concentration, setConcentration, manufacturer, setManufacturer, countryOfOrigin, setCountryOfOrigin,
-    storageCondition, setStorageCondition, storageLocation, setStorageLocation,
+    concentration, setConcentration, manufacturer, setManufacturer,
+    storageCondition, setStorageCondition,
     formError, setFormError, formModalOpen, setFormModalOpen,
-    setUnitModalOpen, setBarcodeModalOpen, setNationalRefModalOpen, setNationalRefKeyword,
+    setUnitModalOpen,
     activeCategories, saveMutation, toggleMutation,
   } = state;
 
@@ -33,42 +32,27 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
       maxWidthClass="max-w-2xl"
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface-low border border-border-hairline flex-1">
-            {(
-              [
-                { id: 'general', label: 'Thông tin chung' },
-                { id: 'gpp', label: 'Dược quốc gia' },
-                { id: 'warehouse', label: 'Kho & Quy đổi' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  'h-9 px-3 rounded-lg text-sm font-semibold transition-all cursor-pointer truncate',
-                  activeTab === tab.id
-                    ? 'bg-surface-lowest text-primary shadow-sm border border-border-hairline'
-                    : 'text-outline hover:text-on-surface'
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          {canEdit && (
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-low border border-border-hairline">
+          {(
+            [
+              { id: 'general', label: 'Thông tin chung' },
+              { id: 'gpp', label: 'GPP & Quy đổi' },
+            ] as const
+          ).map((tab) => (
             <button
+              key={tab.id}
               type="button"
-              onClick={() => {
-                setNationalRefKeyword(drugName.trim() || activeIngredient.trim() || '');
-                setNationalRefModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-secondary-fixed text-primary text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer shrink-0"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'h-9 px-3 rounded-lg text-sm font-semibold transition-all cursor-pointer truncate',
+                activeTab === tab.id
+                  ? 'bg-surface-lowest text-primary shadow-sm border border-border-hairline'
+                  : 'text-outline hover:text-on-surface'
+              )}
             >
-              <Search className="w-4 h-4" /> Kho quốc gia
+              {tab.label}
             </button>
-          )}
+          ))}
         </div>
 
         <FormErrorBanner message={formError} />
@@ -100,29 +84,16 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Tên thuốc *</label>
-                <input
-                  type="text"
-                  disabled={!canEdit}
-                  value={drugName}
-                  onChange={(e) => setDrugName(e.target.value)}
-                  placeholder="Nhập tên thuốc..."
-                  className="w-full h-10 px-3 rounded-lg border border-input-border text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Viết tắt</label>
-                <input
-                  type="text"
-                  disabled={!canEdit}
-                  value={shortName}
-                  onChange={(e) => setShortName(e.target.value)}
-                  placeholder="PARA500"
-                  className="w-full h-10 px-3 rounded-lg border border-input-border text-sm"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5 text-on-surface">Tên thuốc *</label>
+              <input
+                type="text"
+                disabled={!canEdit}
+                value={drugName}
+                onChange={(e) => setDrugName(e.target.value)}
+                placeholder="Nhập tên thuốc..."
+                className="w-full h-10 px-3 rounded-lg border border-input-border text-sm"
+              />
             </div>
 
             <div>
@@ -139,7 +110,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
                 {canEdit && (
                   <button
                     type="button"
-                    onClick={() => setBarcode(generateEan13Barcode(drugCode))}
+                    onClick={() => setBarcode(generateEan13Barcode())}
                     title="Tự sinh mã vạch EAN-13"
                     className="h-10 px-3 rounded-lg bg-secondary-fixed text-primary text-xs font-semibold inline-flex items-center gap-1 hover:opacity-90 cursor-pointer shrink-0"
                   >
@@ -177,7 +148,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1.5 text-on-surface">Giá niêm yết *</label>
                 <input
@@ -197,18 +168,6 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
                   disabled={!canEdit}
                   value={minimumStockLevel}
                   onChange={(e) => setMinimumStockLevel(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Tồn tối đa</label>
-                <input
-                  type="number"
-                  min={0}
-                  disabled={!canEdit}
-                  placeholder={String(rules.defaultMaxStockThreshold)}
-                  value={maximumStockLevel}
-                  onChange={(e) => setMaximumStockLevel(e.target.value)}
                   className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data"
                 />
               </div>
@@ -254,50 +213,29 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Mã thuốc QG</label>
-                <input type="text" disabled={!canEdit} value={nationalDrugCode} onChange={(e) => setNationalDrugCode(e.target.value)} placeholder="VD: DQGVN-00123" className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data" />
-              </div>
-              <div>
                 <label className="block text-xs font-semibold mb-1.5 text-on-surface">Số đăng ký</label>
                 <input type="text" disabled={!canEdit} value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} placeholder="VD: VD-12345-21" className="w-full h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data" />
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1.5 text-on-surface">Dạng bào chế</label>
                 <input type="text" disabled={!canEdit} value={dosageForm} onChange={(e) => setDosageForm(e.target.value)} placeholder="Viên nén, Hỗn dịch..." className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
               </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Hàm lượng</label>
-                <input type="text" disabled={!canEdit} value={concentration} onChange={(e) => setConcentration(e.target.value)} placeholder="500mg, 250mg/5ml..." className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
-              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
+                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Hàm lượng</label>
+                <input type="text" disabled={!canEdit} value={concentration} onChange={(e) => setConcentration(e.target.value)} placeholder="500mg, 250mg/5ml..." className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
+              </div>
+              <div>
                 <label className="block text-xs font-semibold mb-1.5 text-on-surface">Hãng sản xuất</label>
                 <input type="text" disabled={!canEdit} value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} placeholder="DHG Pharma, Sanofi..." className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
               </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Nước sản xuất</label>
-                <input type="text" disabled={!canEdit} value={countryOfOrigin} onChange={(e) => setCountryOfOrigin(e.target.value)} placeholder="Việt Nam, Pháp..." className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
-              </div>
             </div>
-          </div>
-        )}
 
-        {activeTab === 'warehouse' && (
-          <div className="space-y-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Điều kiện bảo quản</label>
-                <input type="text" disabled={!canEdit} value={storageCondition} onChange={(e) => setStorageCondition(e.target.value)} placeholder="Nơi khô mát, dưới 30°C" className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-on-surface">Vị trí lưu kho</label>
-                <input type="text" disabled={!canEdit} value={storageLocation} onChange={(e) => setStorageLocation(e.target.value)} placeholder="Kệ A1 - Tầng 2" className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5 text-on-surface">Điều kiện bảo quản</label>
+              <input type="text" disabled={!canEdit} value={storageCondition} onChange={(e) => setStorageCondition(e.target.value)} placeholder="Nơi khô mát, dưới 30°C" className="w-full h-10 px-3 rounded-lg border border-input-border text-sm" />
             </div>
 
             <div className="border-t border-surface-container pt-3 space-y-2.5">
@@ -338,24 +276,14 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
               {saveMutation.isPending ? 'Đang lưu...' : selectedId ? 'Lưu cập nhật' : 'Thêm thuốc'}
             </button>
             {selectedId && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setBarcodeModalOpen(true)}
-                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
-                >
-                  <Barcode className="w-4 h-4 text-primary" />
-                  <span>In tem</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleMutation.mutate({ id: selectedId, next: !selectedIsActive })}
-                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
-                >
-                  {selectedIsActive ? <Lock className="w-4 h-4 text-error" /> : <Unlock className="w-4 h-4 text-tertiary" />}
-                  <span>{selectedIsActive ? 'Khóa' : 'Mở'}</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => toggleMutation.mutate({ id: selectedId, next: !selectedIsActive })}
+                className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+              >
+                {selectedIsActive ? <Lock className="w-4 h-4 text-error" /> : <Unlock className="w-4 h-4 text-tertiary" />}
+                <span>{selectedIsActive ? 'Khóa' : 'Mở'}</span>
+              </button>
             )}
           </div>
         )}

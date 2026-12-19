@@ -10,16 +10,15 @@
       \toprule
       \textbf{Bộ kiểm thử} & \textbf{Kết quả} & \textbf{Phạm vi kiểm chứng chính} & \textbf{Môi trường} \\
       \midrule
-      \texttt{Pharmacy.UnitTests} & \textbf{161 / 161 PASS} & FEFO, \texttt{BR01--15}, Facade, 5 GoF & Headless 0 DB \\
-      \texttt{Pharmacy.IntegrationTests} & \textbf{15 / 15 PASS} & \texttt{IT01--15}: ACID Rollback, RBAC, \texttt{BC01--05} & SQL Server thật \\
-      \texttt{Pharmacy.WebApi.Tests} & \textbf{16 / 16 PASS} & Auth 422, HTTP 403, Live OCP, Export & \texttt{WebAppFactory} \\
+      \texttt{Pharmacy.UnitTests} & \textbf{59 / 59 PASS} & FEFO, \texttt{BR01--15}, Facade, GoF & Headless 0 DB / 0 Infra \\
+      \texttt{Pharmacy.IntegrationTests} & \textbf{15 / 15 PASS} & \texttt{IT01--15}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
       \midrule
-      \textbf{Toàn bộ Solution} & \textbf{192 / 192 PASS} & \textbf{Build Debug/Release: 0 Warning/Error} & \textbf{100\% PASS} \\
+      \textbf{Toàn bộ Solution} & \textbf{74 / 74 PASS} & \textbf{2 dự án xUnit / 7 \texttt{.csproj}: 0 Warning/Error} & \textbf{100\% PASS} \\
       \bottomrule
     \end{tabular}}
   \end{center}
   \vspace{0.05em}
-  \begin{block}{\footnotesize Chuẩn áp dụng \texttt{Test\_Matrix.md}}
+  \begin{block}{\footnotesize Chuẩn áp dụng (Chương 5 báo cáo)}
     \footnotesize \texttt{AAA} (Arrange--Act--Assert), \texttt{F.I.R.S.T.}, phân hoạch tương đương \texttt{EP}, giá trị biên \texttt{BVA}, \texttt{State Transition Guard} và \texttt{Mock/Stub} tách DB.
   \end{block}
 \end{frame}
@@ -36,8 +35,8 @@
     at ([xshift=0.45cm]m1.west) {\#1};
     \node[anchor=west, text width=12.1cm, align=left, font=\footnotesize, text=black]
     at ([xshift=0.90cm]m1.west) {
-      \textbf{\textcolor{hustblue}{Sai biên bằng tại \texttt{FefoAllocator.cs\#L38}:}}
-      Đổi \texttt{>=} thành \texttt{>} khi tách nhiều lô vừa khít tổng tồn $\rightarrow$ \texttt{UT05} bắt \textbf{\textcolor{hustred}{FAIL}} ngay với \texttt{InsufficientStockException}.
+      \textbf{\textcolor{hustblue}{Sai biên tại \texttt{FefoAllocator.cs:56}:}}
+      Đổi \texttt{<} thành \texttt{<=} khi kiểm tra số lượng tồn theo lô $\rightarrow$ \texttt{UT05} bắt \textbf{\textcolor{hustred}{FAIL}} ngay với \texttt{InsufficientStockException}.
     };
 
     % Card 02
@@ -47,8 +46,8 @@
     at ([xshift=0.45cm]m2.west) {\#2};
     \node[anchor=west, text width=12.1cm, align=left, font=\footnotesize, text=black]
     at ([xshift=0.90cm]m2.west) {
-      \textbf{\textcolor{pharmteal}{Bỏ \texttt{\_uow.Rollback()} tại \texttt{ProcurementService.cs\#L149}:}}
-      Tiêm lỗi cập nhật công nợ NCC sau khi sinh lô $\rightarrow$ \texttt{IT05} bắt \textbf{\textcolor{hustred}{FAIL}} vì giao dịch còn treo.
+      \textbf{\textcolor{pharmteal}{Tiêm lỗi \texttt{\_supplierRepo.Update} tại \texttt{ProcurementService.cs}:}}
+      Mô phỏng lỗi cập nhật công nợ NCC sau khi sinh lô $\rightarrow$ \texttt{IT05} bắt \textbf{\textcolor{hustred}{FAIL}} nếu thiếu rollback ACID.
     };
 
     % Card 03
@@ -58,13 +57,13 @@
     at ([xshift=0.45cm]m3.west) {\#3};
     \node[anchor=west, text width=12.1cm, align=left, font=\footnotesize, text=black]
     at ([xshift=0.90cm]m3.west) {
-      \textbf{\textcolor{hustred}{Bỏ \texttt{RoleGuard} tại \texttt{StockDisposalService.cs\#L106}:}}
+      \textbf{\textcolor{hustred}{Bỏ \texttt{RoleGuard} tại \texttt{StockDisposalService.cs}:}}
       Tài khoản \texttt{Pharmacist} / \texttt{WarehouseManager} gọi duyệt xuất hủy $\rightarrow$ \texttt{IT09} bắt \textbf{\textcolor{hustred}{FAIL}} (thiếu \texttt{UnauthorizedAccessDomainException}).
     };
   \end{tikzpicture}
   \end{center}
   \vspace{-0.15em}
-  \begin{block}{\footnotesize Kết luận \texttt{Mutation\_Check\_Log.md}}
+  \begin{block}{\footnotesize Kết luận (Chương 5 báo cáo)}
     \footnotesize Diệt \textbf{3 / 3} đột biến thật; sau khi hoàn nguyên (\texttt{git diff -- src/} rỗng), toàn bộ Solution chạy lại đạt \textbf{100\% PASS}.
   \end{block}
 \end{frame}
@@ -79,15 +78,15 @@
       \toprule
       \textbf{Mã} & \textbf{Tiêu chí Rubric} & \textbf{Minh chứng kiểm chứng thực tế} & \textbf{Trạng thái} \\
       \midrule
-      \textbf{5.1} & Ma trận ca test \& Mock & \textbf{161/161 PASS} Headless; TV1 \& TV2 dùng \texttt{Moq}/\texttt{Stub} độc lập, không phụ thuộc DB. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{15/15} Integration + \textbf{16/16} WebApi PASS; Fault-Injection Rollback; RBAC chặn \texttt{403}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{5.1} & Ma trận ca test \& Mock & \textbf{59/59 PASS} Headless; TV1 \& TV2 dùng \texttt{Moq}/\texttt{Stub} độc lập, không phụ thuộc DB. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{15/15} Integration PASS trên SQL Server thật (Fault-Injection Rollback, RBAC BLL, \texttt{BC01--05}). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{5.3} & Mutation, Debug \& Hỏi chéo & Diệt \textbf{3/3} đột biến; Call Stack xuyên \texttt{TV2 $\rightarrow$ TV1}; đối chiếu \texttt{BC01--05} khớp 100\%. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
     \end{tabular}}
   \end{center}
   \vspace{0.05em}
   \begin{block}{\footnotesize Điểm nhấn}
-    \footnotesize Đối chiếu trực tiếp theo \textbf{Nhóm 5 --- Trục II} trong \texttt{Checklist\_BTL\_HTTTQL\_v2026.pdf} và \texttt{Self\_Declaration\_And\_Tracking.md}.
+    \footnotesize Đối chiếu trực tiếp theo \textbf{Nhóm 5 --- Trục II} trong \texttt{Checklist\_BTL\_HTTTQL\_v2026.pdf} và Chương 5 báo cáo.
   \end{block}
 \end{frame}
 
@@ -104,7 +103,7 @@
       \textbf{Khóa 1} & \textbf{Anemic \& Class Bloat:} \textbf{31/31} lớp Domain có hành vi thực chất, \textbf{0} lớp Anemic, \textbf{0} \texttt{public set} mutable. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 2} & \textbf{Quy mô \& Master-Detail:} \textbf{30/34} bảng hoạt động (\textbf{62} FK) và \textbf{23} màn hình React; đủ \textbf{$\ge$ 5} màn Master-Detail ACID (danh mục $\le$ 40\%). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 3} & \textbf{Git Audit:} Phân chia dọc 50/50 giữa TV1 \& TV2 (\textbf{84+} non-merge commits, 21/11--11/12/2026: \textbf{49.4\%} TV1 / \textbf{50.6\%} TV2), review chéo PR. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật tại \texttt{Mutation\_Check\_Log.md}; toàn bộ \textbf{192/192} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật (Chương 5 báo cáo); toàn bộ \textbf{74/74} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 5} & \textbf{Không Dead Code / Fake Pattern:} Đủ \textbf{5} mẫu GoF (\texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory Method}, \texttt{Builder}) + \texttt{DocumentAuditEngine} (LSP) nối thật qua \texttt{PharmacyComposition.cs}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
     \end{tabular}}

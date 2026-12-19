@@ -1,17 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Pharmacy.Infrastructure.FileServices;
 using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
-using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 
 using Pharmacy.WebApi.Contracts;
 using Pharmacy.WebApi.Middleware;
-using Pharmacy.WebApi.Services;
 
 namespace Pharmacy.WebApi.Controllers;
 
@@ -126,7 +123,6 @@ public sealed class CatalogController : ControllerBase
             isPrescriptionDrug: request.IsPrescriptionDrug,
             shortName: request.ShortName,
             storageLocation: request.StorageLocation);
-        CatalogImportCoordinator.ApplyAutoGppEnrichment(drug);
         int id = _catalogService.CreateDrug(drug);
         return Ok(new { id });
     }
@@ -198,159 +194,13 @@ public sealed class CatalogController : ControllerBase
         return Ok(_catalogService.SaveDrugUnitConversions(id, items));
     }
 
-    [HttpGet("drugs/national-reference")]
-    public ActionResult<IReadOnlyList<NationalDrugReferenceItem>> SearchNationalDrugReference([FromQuery] string? keyword = null)
-    {
-        return Ok(NationalDrugReferenceProvider.Search(keyword));
-    }
-
-    [HttpPost("drugs/auto-enrich-gpp")]
-    public IActionResult AutoEnrichGppMetadata()
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        GppAutoEnrichSummary summary = CatalogImportCoordinator.AutoEnrichGppMetadata(_catalogService);
-        return Ok(new
-        {
-            totalScanned = summary.TotalScanned,
-            enrichedCount = summary.EnrichedCount,
-            skippedCount = summary.SkippedCount
-        });
-    }
-
-    [HttpGet("drugs/export")]
-    public IActionResult ExportDrugs(
-        [FromQuery] string format = "xlsx",
-        [FromQuery] string? keyword = null,
-        [FromQuery] int? categoryId = null,
-        [FromQuery] bool onlyBelowMinStock = false,
-        [FromQuery] bool includeInactive = false,
-        [FromQuery] bool? isPrescriptionDrug = null)
-    {
-        IReadOnlyList<DrugSummaryDto> drugs = _catalogService.SearchDrugs(
-            keyword: keyword,
-            drugGroupId: categoryId,
-            onlyBelowMinimum: onlyBelowMinStock,
-            includeInactive: includeInactive,
-            isPrescriptionDrug: isPrescriptionDrug);
-
-        byte[] content = DrugCatalogFileService.ExportDrugs(drugs, format);
-        string normalizedFormat = (format ?? "xlsx").Trim().ToLowerInvariant();
-        string timestamp = DateTime.Now.ToString("yyyyMMddHHmmss");
-
-        if (normalizedFormat == "csv")
-        {
-            return File(content, "text/csv; charset=utf-8", $"danh-muc-thuoc-{timestamp}.csv");
-        }
-
-        return File(
-            content,
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            $"danh-muc-thuoc-{timestamp}.xlsx");
-    }
-
-    [HttpPost("drugs/import")]
-    public IActionResult ImportDrugs(IFormFile? file)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-
-        if (file is null || file.Length == 0)
-        {
-            throw new ValidationDomainException("Vui lòng chọn tệp .xlsx hoặc .csv để nhập danh mục thuốc.");
-        }
-
-        using Stream stream = file.OpenReadStream();
-        CatalogImportSummary summary = CatalogImportCoordinator.ImportDrugs(_catalogService, stream, file.FileName);
-        return Ok(new
-        {
-            importedCount = summary.ImportedCount,
-            updatedCount = summary.UpdatedCount,
-            skippedCount = summary.SkippedCount,
-            errors = summary.Errors
-        });
-    }
-
-    [HttpGet("supplier-groups")]
-    public ActionResult<IReadOnlyList<SupplierGroup>> GetSupplierGroups([FromQuery] bool includeInactive = false)
-    {
-        return Ok(_catalogService.GetSupplierGroups(includeInactive));
-    }
-
-    [HttpPost("supplier-groups")]
-    public IActionResult CreateSupplierGroup([FromBody] CreateSupplierGroupRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        var group = new SupplierGroup(request.GroupCode, request.GroupName, request.Description);
-        int id = _catalogService.CreateSupplierGroup(group);
-        return Ok(new { id });
-    }
-
-    [HttpPut("supplier-groups/{id:int}")]
-    public IActionResult UpdateSupplierGroup(int id, [FromBody] UpdateSupplierGroupRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        _catalogService.UpdateSupplierGroup(id, request.GroupName, request.Description);
-        return Ok(new { message = "Cập nhật nhóm nhà cung cấp thành công." });
-    }
-
-    [HttpPatch("supplier-groups/{id:int}/active")]
-    public IActionResult SetSupplierGroupActive(int id, [FromBody] SetActiveRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        _catalogService.SetSupplierGroupActiveState(id, request.IsActive);
-        return Ok(new { message = "Cập nhật trạng thái nhóm nhà cung cấp thành công." });
-    }
-
     [RbacFeature("suppliers")]
     [HttpGet("suppliers")]
     public ActionResult<IReadOnlyList<Supplier>> GetSuppliers(
         [FromQuery] string? keyword = null,
-        [FromQuery] bool includeInactive = false,
-        [FromQuery] int? supplierGroupId = null)
+        [FromQuery] bool includeInactive = false)
     {
-        return Ok(_catalogService.GetSuppliers(keyword, includeInactive, supplierGroupId));
-    }
-
-    [RbacFeature("suppliers")]
-    [HttpGet("suppliers/export")]
-    public IActionResult ExportSuppliers(
-        [FromQuery] string? keyword = null,
-        [FromQuery] bool includeInactive = false,
-        [FromQuery] int? supplierGroupId = null)
-    {
-        IReadOnlyList<Supplier> suppliers = _catalogService.GetSuppliers(keyword, includeInactive, supplierGroupId);
-        IReadOnlyDictionary<int, string> groupNames = _catalogService
-            .GetSupplierGroups(includeInactive: true)
-            .ToDictionary(g => g.Id, g => g.GroupName);
-
-        byte[] content = SupplierCatalogFileService.ExportSuppliers(suppliers, groupNames);
-        string timestamp = DateTime.Now.ToString("yyyyMMddHHmmss");
-
-        return File(
-            content,
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            $"danh-muc-nha-cung-cap-{timestamp}.xlsx");
-    }
-
-    [RbacFeature("suppliers")]
-    [HttpPost("suppliers/import")]
-    public IActionResult ImportSuppliers(IFormFile? file)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-
-        if (file is null || file.Length == 0)
-        {
-            throw new ValidationDomainException("Vui lòng chọn tệp .xlsx hoặc .csv để nhập danh mục nhà cung cấp.");
-        }
-
-        using Stream stream = file.OpenReadStream();
-        CatalogImportSummary summary = CatalogImportCoordinator.ImportSuppliers(_catalogService, stream, file.FileName);
-        return Ok(new
-        {
-            importedCount = summary.ImportedCount,
-            updatedCount = summary.UpdatedCount,
-            skippedCount = summary.SkippedCount,
-            errors = summary.Errors
-        });
+        return Ok(_catalogService.GetSuppliers(keyword, includeInactive));
     }
 
     [RbacFeature("suppliers")]
@@ -365,7 +215,6 @@ public sealed class CatalogController : ControllerBase
             phoneNumber: request.PhoneNumber,
             email: request.Email,
             address: request.Address,
-            supplierGroupId: request.SupplierGroupId,
             contactPerson: request.ContactPerson,
             paymentTermDays: request.PaymentTermDays);
         int id = _catalogService.CreateSupplier(supplier);
@@ -384,7 +233,6 @@ public sealed class CatalogController : ControllerBase
             request.PhoneNumber,
             request.Email,
             request.Address,
-            request.SupplierGroupId,
             request.ContactPerson,
             request.PaymentTermDays);
         return Ok(new { message = "Cập nhật nhà cung cấp thành công." });

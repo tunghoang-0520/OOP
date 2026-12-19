@@ -18,12 +18,12 @@ public interface IConsolidatedReportRepository
         IUnitOfWork? uow = null);
 
     /// <summary>
-    /// BC04: Thống kê Khách hàng &amp; lịch sử mua hàng.
+    /// BC04: Báo cáo Đơn thuốc (thống kê hóa đơn &amp; dòng thuốc kê đơn Rx / OTC đã bán).
     /// </summary>
-    IReadOnlyList<CustomerPrescriptionReportRow> GetCustomerPrescriptionReport(
-        DateTime? fromDate = null,
-        DateTime? toDate = null,
-        CustomerTier? memberTier = null,
+    PrescriptionSalesReportResult GetPrescriptionSalesReport(
+        DateTime fromDate,
+        DateTime toDate,
+        string rxFilter = "RX",
         string? keyword = null,
         IUnitOfWork? uow = null);
 
