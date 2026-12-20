@@ -87,6 +87,7 @@ CREATE TABLE dbo.Drug
     Unit                NVARCHAR(30)      NOT NULL,
     ListPrice           DECIMAL(18,2)     NOT NULL,
     MinimumStockLevel   INT               NOT NULL CONSTRAINT DF_Drug_MinimumStockLevel DEFAULT (10),
+    MaximumStockLevel   INT               NULL,
     StorageCondition    NVARCHAR(100)     NOT NULL CONSTRAINT DF_Drug_StorageCondition DEFAULT (N'Thường'),
     StorageLocation     NVARCHAR(100)     NULL,
     IsPrescriptionDrug  BIT               NOT NULL CONSTRAINT DF_Drug_IsPrescriptionDrug DEFAULT (0),
@@ -409,48 +410,6 @@ CREATE TABLE dbo.Customer
 );
 GO
 
--- 10b. WorkShift (POS Cashier Shift Management - single open shift per store)
-CREATE TABLE dbo.WorkShift
-(
-    WorkShiftId        INT IDENTITY(1,1) NOT NULL,
-    ShiftCode          NVARCHAR(30)      NOT NULL,
-    OpenedByUserId     INT               NOT NULL,
-    OpenedAt           DATETIME2(0)      NOT NULL CONSTRAINT DF_WorkShift_OpenedAt DEFAULT (SYSDATETIME()),
-    OpeningCash        DECIMAL(18,2)     NOT NULL CONSTRAINT DF_WorkShift_OpeningCash DEFAULT (0),
-    ClosedByUserId     INT               NULL,
-    ClosedAt           DATETIME2(0)      NULL,
-    ExpectedCash       DECIMAL(18,2)     NULL,
-    ActualClosingCash  DECIMAL(18,2)     NULL,
-    CashVariance       DECIMAL(18,2)     NULL,
-    Status             TINYINT           NOT NULL CONSTRAINT DF_WorkShift_Status DEFAULT (1), -- 1=Open, 2=Closed
-    OpenNotes          NVARCHAR(400)     NULL,
-    CloseNotes         NVARCHAR(400)     NULL,
-    CreatedAt          DATETIME2(0)      NOT NULL CONSTRAINT DF_WorkShift_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt          DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_WorkShift PRIMARY KEY CLUSTERED (WorkShiftId),
-    CONSTRAINT UQ_WorkShift_ShiftCode UNIQUE (ShiftCode),
-    CONSTRAINT FK_WorkShift_OpenedByUser FOREIGN KEY (OpenedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT FK_WorkShift_ClosedByUser FOREIGN KEY (ClosedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_WorkShift_OpeningCash CHECK (OpeningCash >= 0),
-    CONSTRAINT CK_WorkShift_ActualClosingCash CHECK (ActualClosingCash IS NULL OR ActualClosingCash >= 0),
-    CONSTRAINT CK_WorkShift_Status CHECK (Status IN (1, 2)),
-    CONSTRAINT CK_WorkShift_ClosedAt CHECK (ClosedAt IS NULL OR ClosedAt >= OpenedAt)
-);
-GO
-
-CREATE UNIQUE NONCLUSTERED INDEX UX_WorkShift_SingleOpenShift
-    ON dbo.WorkShift (Status)
-    WHERE Status = 1;
-GO
-
-CREATE NONCLUSTERED INDEX IX_WorkShift_OpenedAt_Status
-    ON dbo.WorkShift (OpenedAt DESC, Status)
-    INCLUDE (ShiftCode, OpenedByUserId, ClosedByUserId, OpeningCash, ExpectedCash, ActualClosingCash, CashVariance);
-GO
-
 -- 11. Invoice (Supports BR08 financial invariants & BR09 24h cancellation State Guard)
 CREATE TABLE dbo.Invoice
 (
@@ -458,7 +417,6 @@ CREATE TABLE dbo.Invoice
     InvoiceCode           NVARCHAR(30)      NOT NULL,
     DocumentDate          DATETIME2(0)      NOT NULL CONSTRAINT DF_Invoice_DocumentDate DEFAULT (SYSDATETIME()),
     CustomerId            INT               NULL, -- NULL for walk-in customers without loyalty points
-    ShiftId               INT               NULL,
     CreatedByUserId       INT               NOT NULL,
     PaymentMethod         TINYINT           NOT NULL CONSTRAINT DF_Invoice_PaymentMethod DEFAULT (1), -- 1=Cash, 2=BankTransfer
     DiscountStrategyCode  NVARCHAR(40)      NOT NULL CONSTRAINT DF_Invoice_DiscountStrategyCode DEFAULT (N'NONE'),
@@ -478,8 +436,6 @@ CREATE TABLE dbo.Invoice
     CONSTRAINT UQ_Invoice_InvoiceCode UNIQUE (InvoiceCode),
     CONSTRAINT FK_Invoice_Customer FOREIGN KEY (CustomerId)
         REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
-    CONSTRAINT FK_Invoice_WorkShift FOREIGN KEY (ShiftId)
-        REFERENCES dbo.WorkShift(WorkShiftId) ON DELETE NO ACTION,
     CONSTRAINT FK_Invoice_CreatedByUser FOREIGN KEY (CreatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT FK_Invoice_CancelledByUser FOREIGN KEY (CancelledByUserId)
@@ -564,71 +520,9 @@ CREATE NONCLUSTERED INDEX IX_InvoiceItem_DrugBatchId
     ON dbo.InvoiceItem (DrugBatchId);
 GO
 
-CREATE NONCLUSTERED INDEX IX_Invoice_ShiftId_Status
-    ON dbo.Invoice (ShiftId, Status)
-    INCLUDE (PaymentMethod, TotalAmount)
-    WHERE ShiftId IS NOT NULL;
-GO
-
 -- ==============================================================================
--- [TV2 EXTENSION — TABLE #16] PROMOTION CATALOG (BFD 2.4, BR14)
--- ==============================================================================
-CREATE TABLE dbo.Promotion
-(
-    PromotionId        INT IDENTITY(1,1) NOT NULL,
-    PromotionCode      NVARCHAR(30)      NOT NULL,
-    ProgramName        NVARCHAR(150)     NOT NULL,
-    DiscountType       TINYINT           NOT NULL, -- 1 = Percentage (%), 2 = FixedAmount (VND)
-    DiscountValue      DECIMAL(18,2)     NOT NULL,
-    MaxDiscountAmount  DECIMAL(18,2)     NULL,
-    MinOrderAmount     DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Promotion_MinOrderAmount DEFAULT (0),
-    ApplicableScope    TINYINT           NOT NULL CONSTRAINT DF_Promotion_ApplicableScope DEFAULT (1), -- 1 = All, 2 = Drug
-    TargetDrugId       INT               NULL,
-    MinMemberTier      TINYINT           NULL, -- NULL = All tiers, 1 = Standard, 2 = Silver, 3 = Gold, 4 = VIP
-    UsageLimit         INT               NULL,
-    UsedCount          INT               NOT NULL CONSTRAINT DF_Promotion_UsedCount DEFAULT (0),
-    StartDate          DATE              NOT NULL,
-    EndDate            DATE              NOT NULL,
-    IsActive           BIT               NOT NULL CONSTRAINT DF_Promotion_IsActive DEFAULT (1),
-    Description        NVARCHAR(400)     NULL,
-    CreatedAt          DATETIME2(0)      NOT NULL CONSTRAINT DF_Promotion_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt          DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_Promotion PRIMARY KEY CLUSTERED (PromotionId),
-    CONSTRAINT UQ_Promotion_PromotionCode UNIQUE (PromotionCode),
-    CONSTRAINT FK_Promotion_TargetDrug FOREIGN KEY (TargetDrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT CK_Promotion_DiscountType CHECK (DiscountType IN (1, 2)),
-    CONSTRAINT CK_Promotion_DiscountValue CHECK (DiscountValue > 0),
-    CONSTRAINT CK_Promotion_PercentageRange CHECK (DiscountType <> 1 OR (DiscountValue > 0 AND DiscountValue <= 100)),
-    CONSTRAINT CK_Promotion_MaxDiscountAmount CHECK (MaxDiscountAmount IS NULL OR MaxDiscountAmount > 0),
-    CONSTRAINT CK_Promotion_MinOrderAmount CHECK (MinOrderAmount >= 0),
-    CONSTRAINT CK_Promotion_ApplicableScope CHECK (ApplicableScope IN (1, 2)),
-    CONSTRAINT CK_Promotion_ScopeConsistency CHECK (
-        (ApplicableScope = 1 AND TargetDrugId IS NULL) OR
-        (ApplicableScope = 2 AND TargetDrugId IS NOT NULL)
-    ),
-    CONSTRAINT CK_Promotion_MinMemberTier CHECK (MinMemberTier IS NULL OR MinMemberTier IN (1, 2, 3, 4)),
-    CONSTRAINT CK_Promotion_UsageLimit CHECK (UsageLimit IS NULL OR UsageLimit > 0),
-    CONSTRAINT CK_Promotion_UsedCount CHECK (UsedCount >= 0),
-    CONSTRAINT CK_Promotion_UsedCountWithinLimit CHECK (UsageLimit IS NULL OR UsedCount <= UsageLimit),
-    CONSTRAINT CK_Promotion_EffectiveDates CHECK (EndDate >= StartDate)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_Promotion_Active_Dates
-    ON dbo.Promotion (IsActive, StartDate, EndDate)
-    INCLUDE (PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount, MinOrderAmount, ApplicableScope, TargetDrugId, MinMemberTier, UsageLimit, UsedCount);
-GO
-
-CREATE NONCLUSTERED INDEX IX_Promotion_TargetDrugId
-    ON dbo.Promotion (TargetDrugId)
-    WHERE TargetDrugId IS NOT NULL;
-GO
-
--- ==============================================================================
--- [TV2 EXTENSION — TABLES #17 & #18] RETURN & EXCHANGE MANAGEMENT (BFD 4.3, BR15)
--- ReturnReceiptItem is Junction n-n #5, creating Cross-Module FK #4 (-> Drug) & #5 (-> DrugBatch)
+-- [TV2 — TABLES #13 & #14] RETURN & EXCHANGE MANAGEMENT (BFD 4.3, BR15)
+-- ReturnReceiptItem is Junction n-n #4, creating Cross-Module FK (-> Drug, -> DrugBatch)
 -- ==============================================================================
 CREATE TABLE dbo.ReturnReceipt
 (
@@ -636,7 +530,6 @@ CREATE TABLE dbo.ReturnReceipt
     ReturnDocumentCode  NVARCHAR(30)      NOT NULL,
     OriginalInvoiceId   INT               NOT NULL,
     CustomerId          INT               NULL,
-    ShiftId             INT               NULL,
     CreatedByUserId     INT               NOT NULL,
     DocumentDate        DATETIME2(0)      NOT NULL CONSTRAINT DF_ReturnReceipt_DocumentDate DEFAULT (SYSDATETIME()),
     Reason              NVARCHAR(300)     NOT NULL,
@@ -652,8 +545,6 @@ CREATE TABLE dbo.ReturnReceipt
         REFERENCES dbo.Invoice(InvoiceId) ON DELETE NO ACTION,
     CONSTRAINT FK_ReturnReceipt_Customer FOREIGN KEY (CustomerId)
         REFERENCES dbo.Customer(CustomerId) ON DELETE NO ACTION,
-    CONSTRAINT FK_ReturnReceipt_WorkShift FOREIGN KEY (ShiftId)
-        REFERENCES dbo.WorkShift(WorkShiftId) ON DELETE NO ACTION,
     CONSTRAINT FK_ReturnReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
     CONSTRAINT CK_ReturnReceipt_TotalRefundAmount CHECK (TotalRefundAmount >= 0),
@@ -707,160 +598,9 @@ CREATE NONCLUSTERED INDEX IX_ReturnReceiptItem_DrugBatchId
     ON dbo.ReturnReceiptItem (DrugBatchId);
 GO
 
-CREATE NONCLUSTERED INDEX IX_ReturnReceipt_ShiftId_Status
-    ON dbo.ReturnReceipt (ShiftId, Status)
-    INCLUDE (TotalRefundAmount)
-    WHERE ShiftId IS NOT NULL;
-GO
-
 -- ==============================================================================
--- 19. VietQrSetting (Singleton configuration for POS Dynamic VietQR Payment)
+-- [SYSTEM — TABLE #15] DYNAMIC RBAC PERMISSION MATRIX
 -- ==============================================================================
-CREATE TABLE dbo.VietQrSetting
-(
-    VietQrSettingId   INT IDENTITY(1,1) NOT NULL,
-    SingletonKey      TINYINT           NOT NULL CONSTRAINT DF_VietQrSetting_SingletonKey DEFAULT (1),
-    BankBin           VARCHAR(6)        NOT NULL,
-    BankShortName     NVARCHAR(50)      NOT NULL,
-    AccountNumber     VARCHAR(30)       NOT NULL,
-    AccountName       NVARCHAR(120)     NOT NULL,
-    TransferPrefix    NVARCHAR(20)      NULL,
-    UpdatedByUserId   INT               NULL,
-    CreatedAt         DATETIME2(0)      NOT NULL CONSTRAINT DF_VietQrSetting_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt         DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_VietQrSetting PRIMARY KEY CLUSTERED (VietQrSettingId),
-    CONSTRAINT UQ_VietQrSetting_SingletonKey UNIQUE (SingletonKey),
-    CONSTRAINT CK_VietQrSetting_SingletonKey CHECK (SingletonKey = 1),
-    CONSTRAINT CK_VietQrSetting_BankBin CHECK (LEN(BankBin) = 6 AND BankBin NOT LIKE '%[^0-9]%'),
-    CONSTRAINT CK_VietQrSetting_AccountNumber CHECK (LEN(LTRIM(RTRIM(AccountNumber))) >= 4),
-    CONSTRAINT FK_VietQrSetting_UpdatedByUser FOREIGN KEY (UpdatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION
-);
-GO
-
--- ==============================================================================
--- 25 & 26. SupplierReturnReceipt & SupplierReturnReceiptItem (Branch 3 Inventory)
--- ==============================================================================
-CREATE TABLE dbo.SupplierReturnReceipt
-(
-    SupplierReturnReceiptId  INT IDENTITY(1,1) NOT NULL,
-    ReturnCode               NVARCHAR(30)      NOT NULL,
-    DocumentDate             DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierReturnReceipt_DocumentDate DEFAULT (SYSDATETIME()),
-    SupplierId               INT               NOT NULL,
-    CreatedByUserId          INT               NOT NULL,
-    Status                   TINYINT           NOT NULL CONSTRAINT DF_SupplierReturnReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
-    TotalReturnAmount        DECIMAL(18,2)     NOT NULL CONSTRAINT DF_SupplierReturnReceipt_TotalReturnAmount DEFAULT (0),
-    Reason                   NVARCHAR(300)     NOT NULL,
-    CancelledByUserId        INT               NULL,
-    CancelledAt              DATETIME2(0)      NULL,
-    Notes                    NVARCHAR(400)     NULL,
-    CreatedAt                DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierReturnReceipt_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt                DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_SupplierReturnReceipt PRIMARY KEY CLUSTERED (SupplierReturnReceiptId),
-    CONSTRAINT UQ_SupplierReturnReceipt_ReturnCode UNIQUE (ReturnCode),
-    CONSTRAINT FK_SupplierReturnReceipt_Supplier FOREIGN KEY (SupplierId)
-        REFERENCES dbo.Supplier(SupplierId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceipt_CancelledByUser FOREIGN KEY (CancelledByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_SupplierReturnReceipt_Status CHECK (Status IN (1, 2, 3)),
-    CONSTRAINT CK_SupplierReturnReceipt_TotalReturnAmount CHECK (TotalReturnAmount >= 0),
-    CONSTRAINT CK_SupplierReturnReceipt_CancelledAt CHECK (CancelledAt IS NULL OR CancelledAt >= DocumentDate)
-);
-GO
-
-CREATE TABLE dbo.SupplierReturnReceiptItem
-(
-    SupplierReturnReceiptItemId  INT IDENTITY(1,1) NOT NULL,
-    SupplierReturnReceiptId      INT               NOT NULL,
-    DrugId                       INT               NOT NULL,
-    DrugBatchId                  INT               NOT NULL,
-    Quantity                     INT               NOT NULL,
-    UnitReturnPrice              DECIMAL(18,2)     NOT NULL,
-
-    CONSTRAINT PK_SupplierReturnReceiptItem PRIMARY KEY CLUSTERED (SupplierReturnReceiptItemId),
-    CONSTRAINT FK_SupplierReturnReceiptItem_Receipt FOREIGN KEY (SupplierReturnReceiptId)
-        REFERENCES dbo.SupplierReturnReceipt(SupplierReturnReceiptId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceiptItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceiptItem_DrugBatch FOREIGN KEY (DrugBatchId)
-        REFERENCES dbo.DrugBatch(DrugBatchId) ON DELETE NO ACTION,
-    CONSTRAINT CK_SupplierReturnReceiptItem_Quantity CHECK (Quantity > 0),
-    CONSTRAINT CK_SupplierReturnReceiptItem_UnitReturnPrice CHECK (UnitReturnPrice > 0),
-    CONSTRAINT UQ_SupplierReturnReceiptItem_Receipt_DrugBatch UNIQUE (SupplierReturnReceiptId, DrugBatchId)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_SupplierReturnReceipt_Supplier_Date
-    ON dbo.SupplierReturnReceipt (SupplierId, DocumentDate)
-    INCLUDE (Status, TotalReturnAmount);
-GO
-
-CREATE NONCLUSTERED INDEX IX_SupplierReturnReceiptItem_ReceiptId
-    ON dbo.SupplierReturnReceiptItem (SupplierReturnReceiptId)
-    INCLUDE (DrugId, DrugBatchId, Quantity, UnitReturnPrice);
-GO
-
--- ==============================================================================
--- 27 & 28. StockAdjustmentReceipt & StockAdjustmentItem (Branch 3 Stock Count Balance)
--- ==============================================================================
-CREATE TABLE dbo.StockAdjustmentReceipt
-(
-    StockAdjustmentReceiptId  INT IDENTITY(1,1) NOT NULL,
-    AdjustmentCode            NVARCHAR(30)      NOT NULL,
-    DocumentDate              DATETIME2(0)      NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_DocumentDate DEFAULT (SYSDATETIME()),
-    CreatedByUserId           INT               NOT NULL,
-    Reason                    NVARCHAR(300)     NOT NULL,
-    Status                    TINYINT           NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
-    Notes                     NVARCHAR(400)     NULL,
-    CreatedAt                 DATETIME2(0)      NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt                 DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_StockAdjustmentReceipt PRIMARY KEY CLUSTERED (StockAdjustmentReceiptId),
-    CONSTRAINT UQ_StockAdjustmentReceipt_AdjustmentCode UNIQUE (AdjustmentCode),
-    CONSTRAINT FK_StockAdjustmentReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_StockAdjustmentReceipt_Status CHECK (Status IN (1, 2, 3))
-);
-GO
-
-CREATE TABLE dbo.StockAdjustmentItem
-(
-    StockAdjustmentItemId     INT IDENTITY(1,1) NOT NULL,
-    StockAdjustmentReceiptId  INT               NOT NULL,
-    DrugId                    INT               NOT NULL,
-    DrugBatchId               INT               NOT NULL,
-    SystemQuantity            INT               NOT NULL,
-    ActualQuantity            INT               NOT NULL,
-    QuantityDelta             INT               NOT NULL,
-    UnitCostPrice             DECIMAL(18,2)     NOT NULL,
-
-    CONSTRAINT PK_StockAdjustmentItem PRIMARY KEY CLUSTERED (StockAdjustmentItemId),
-    CONSTRAINT FK_StockAdjustmentItem_Receipt FOREIGN KEY (StockAdjustmentReceiptId)
-        REFERENCES dbo.StockAdjustmentReceipt(StockAdjustmentReceiptId) ON DELETE NO ACTION,
-    CONSTRAINT FK_StockAdjustmentItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT FK_StockAdjustmentItem_DrugBatch FOREIGN KEY (DrugBatchId)
-        REFERENCES dbo.DrugBatch(DrugBatchId) ON DELETE NO ACTION,
-    CONSTRAINT CK_StockAdjustmentItem_SystemQuantity CHECK (SystemQuantity >= 0),
-    CONSTRAINT CK_StockAdjustmentItem_ActualQuantity CHECK (ActualQuantity >= 0),
-    CONSTRAINT CK_StockAdjustmentItem_QuantityDelta CHECK (QuantityDelta <> 0),
-    CONSTRAINT CK_StockAdjustmentItem_UnitCostPrice CHECK (UnitCostPrice >= 0),
-    CONSTRAINT UQ_StockAdjustmentItem_Receipt_DrugBatch UNIQUE (StockAdjustmentReceiptId, DrugBatchId)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_StockAdjustmentItem_ReceiptId
-    ON dbo.StockAdjustmentItem (StockAdjustmentReceiptId)
-    INCLUDE (DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice);
-GO
-
-/* ============================================================================
-   MA TRẬN PHÂN QUYỀN RBAC ĐỘNG (QUẢN TRỊ HỆ THỐNG)
-   ============================================================================ */
 CREATE TABLE dbo.RbacPermissionMatrix
 (
     FeatureKey              VARCHAR(100)  NOT NULL,

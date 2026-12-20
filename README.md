@@ -18,22 +18,21 @@ Giải pháp `PharmacyManagement.sln` được tổ chức theo kiến trúc **3
 - **Infrastructure**
   - `src/Pharmacy.Infrastructure` — Kết nối SQL Server, repository/truy vấn dữ liệu, băm mật khẩu PBKDF2-SHA256 và tích hợp hạ tầng.
 - **Presentation**
-  - `src/Pharmacy.WebApi` — ASP.NET Core Web API (.NET 8), xác thực Cookie (`PharmCare.Session`), phân quyền RBAC (`RbacMatrixActionFilter`), mặc định lắng nghe tại `http://localhost:5000`.
-  - `src/pharmacy-web` — Giao diện web React 19 + TypeScript + Vite 6 + Tailwind CSS 4, chạy dev server tại `http://localhost:5173` (proxy `/api` và `/uploads` về `http://localhost:5000`).
+  - `src/Pharmacy.WebApi` — ASP.NET Core Web API (.NET 8), xác thực Cookie (`PharmCare.Session`), phân quyền RBAC 3 vai trò (`RoleGuard` + `RbacMatrixActionFilter`), mặc định lắng nghe tại `http://localhost:5000`.
+  - `src/pharmacy-web` — Giao diện web React 19 + TypeScript + Vite 6 + Tailwind CSS 4 (20 trang chức năng chung 1 Main Shell), chạy dev server tại `http://localhost:5173`.
 
 ---
 
 ## 2. Thiết kế OOP & Design Patterns đã triển khai
 
-### 5 mẫu thiết kế GoF
-1. **Factory Method** — Khởi tạo các bộ xuất báo cáo (`ExcelReportExporter`, `PdfReportExporter`) qua hợp đồng `IReportExporter` mà không phụ thuộc lớp cụ thể.
-2. **Facade** — Đơn giản hóa các luồng thao tác phức tạp liên quan nhiều service (nhập kho, lập hóa đơn, thanh toán/báo cáo) thông qua một điểm vào thống nhất (`PharmacyCheckoutFacade`).
-3. **Strategy (hỗ trợ Live OCP #2)** — Tách rời và mở rộng linh hoạt các chính sách chiết khấu (`IDiscountStrategy`) mà không sửa mã lõi:
+### 4 mẫu thiết kế GoF (đủ 3 nhóm Creational, Structural, Behavioral)
+1. **Factory Method (Creational — Live OCP #1)** — Khởi tạo các bộ xuất báo cáo (`ExcelReportExporter`, `PdfReportExporter`) qua hợp đồng `IReportExporter` mà không phụ thuộc lớp cụ thể.
+2. **Facade (Structural — Cầu nối TV2→TV1)** — Đơn giản hóa luồng thanh toán POS và hủy hóa đơn 24h hoàn tồn lô trong 1 giao dịch ACID (`PharmacyCheckoutFacade`).
+3. **Strategy (Behavioral — Live OCP #2)** — Tách rời và mở rộng linh hoạt các chính sách chiết khấu (`IDiscountStrategy`) mà không sửa mã lõi:
    - `NoDiscount` (không giảm giá)
    - `MemberTier` (chiết khấu theo hạng thành viên)
    - `BulkOrder` (chiết khấu theo đơn hàng số lượng lớn)
-4. **Observer** — Phát thông báo sự kiện nghiệp vụ giữa các thành phần một cách lỏng lẻo (`PharmacyEventBus`, `LowStockAlertObserver`, `NearExpiryAlertObserver`, `DashboardMetricsObserver`).
-5. **Builder** — Xây dựng chuỗi thanh toán VietQR chuẩn EMVCo/NAPAS 247 (TLV + CRC16-CCITT) qua `VietQrPayloadBuilder`.
+4. **Observer (Behavioral — Cầu nối sự kiện)** — Phát thông báo sự kiện nghiệp vụ giữa các thành phần một cách lỏng lẻo (`PharmacyEventBus`, `LowStockAlertObserver`, `NearExpiryAlertObserver`, `DashboardMetricsObserver`).
 
 ### 2 hệ phân cấp kế thừa đảm bảo LSP (Cross-Module)
 - `BaseDocument` — Lớp cơ sở dùng chung cho các loại chứng từ xuyên suốt module Kho và Bán hàng.

@@ -16,15 +16,11 @@ public sealed class CatalogService
     private readonly IDrugRepository _drugRepo;
     private readonly ISupplierRepository _supplierRepo;
     private readonly ICurrentUserContext _userContext;
-    private readonly IDrugUnitConversionRepository? _unitConversionRepo;
-    private readonly IUnitOfWork? _uow;
 
     public CatalogService(
         IDrugRepository drugRepo,
         ISupplierRepository supplierRepo,
-        ICurrentUserContext userContext,
-        IDrugUnitConversionRepository? unitConversionRepo = null,
-        IUnitOfWork? uow = null)
+        ICurrentUserContext userContext)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(supplierRepo);
@@ -33,8 +29,6 @@ public sealed class CatalogService
         _drugRepo = drugRepo;
         _supplierRepo = supplierRepo;
         _userContext = userContext;
-        _unitConversionRepo = unitConversionRepo;
-        _uow = uow;
     }
 
     public IReadOnlyList<DrugSummaryDto> SearchDrugs(
@@ -56,108 +50,6 @@ public sealed class CatalogService
         }
 
         return _drugRepo.GetByCode(drugCode.Trim());
-    }
-
-    public IReadOnlyList<DrugUnitConversion> GetDrugUnitConversions(int drugId)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-        if (_unitConversionRepo is null)
-        {
-            return [];
-        }
-
-        return _unitConversionRepo.GetByDrugId(drugId);
-    }
-
-    public IReadOnlyDictionary<int, IReadOnlyList<DrugUnitConversion>> GetAllDrugUnitConversions()
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-        if (_unitConversionRepo is null)
-        {
-            return new Dictionary<int, IReadOnlyList<DrugUnitConversion>>();
-        }
-
-        return _unitConversionRepo.GetAllGroupedByDrugId();
-    }
-
-    public IReadOnlyList<DrugUnitConversion> SaveDrugUnitConversions(
-        int drugId,
-        IReadOnlyList<DrugUnitConversion> items)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        if (_unitConversionRepo is null)
-        {
-            throw new BusinessRuleException("Kho lưu trữ quy đổi đơn vị chưa được cấu hình.");
-        }
-
-        Drug drug = _drugRepo.GetById(drugId)
-            ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
-
-        ArgumentNullException.ThrowIfNull(items);
-
-        var distinctUnits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var distinctBarcodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var normalized = new List<DrugUnitConversion>(items.Count);
-        int sortOrder = 0;
-
-        foreach (DrugUnitConversion item in items)
-        {
-            if (!distinctUnits.Add(item.UnitName))
-            {
-                throw new ValidationDomainException($"Đơn vị tính '{item.UnitName}' bị trùng lặp trong bảng quy đổi.");
-            }
-
-            if (!string.IsNullOrWhiteSpace(item.Barcode))
-            {
-                string trimmedBarcode = item.Barcode.Trim();
-                if (!distinctBarcodes.Add(trimmedBarcode))
-                {
-                    throw new ValidationDomainException($"Mã vạch '{trimmedBarcode}' bị trùng lặp trong danh sách quy đổi gửi lên.");
-                }
-
-                DrugUnitConversion? existingConv = _unitConversionRepo.GetByBarcode(trimmedBarcode);
-                if (existingConv is not null && existingConv.DrugId != drugId)
-                {
-                    throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho đơn vị của một thuốc khác.");
-                }
-
-                Drug? existingDrug = _drugRepo.GetByBarcode(trimmedBarcode);
-                if (existingDrug is not null && existingDrug.Id != drugId)
-                {
-                    throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho thuốc '{existingDrug.DrugName}'.");
-                }
-            }
-
-            normalized.Add(new DrugUnitConversion(
-                drugId: drug.Id,
-                unitName: item.UnitName,
-                conversionFactor: item.ConversionFactor,
-                sellingPrice: item.SellingPrice,
-                barcode: item.Barcode,
-                isBaseUnit: item.IsBaseUnit,
-                sortOrder: sortOrder++));
-        }
-
-        if (_uow is not null)
-        {
-            _uow.BeginTransaction();
-            try
-            {
-                _unitConversionRepo.ReplaceForDrug(drug.Id, normalized, _uow);
-                _uow.Commit();
-            }
-            catch
-            {
-                _uow.Rollback();
-                throw;
-            }
-        }
-        else
-        {
-            _unitConversionRepo.ReplaceForDrug(drug.Id, normalized);
-        }
-
-        return _unitConversionRepo.GetByDrugId(drug.Id);
     }
 
     public IReadOnlyList<Supplier> GetSuppliers(
@@ -183,12 +75,6 @@ public sealed class CatalogService
             if (_drugRepo.GetByBarcode(drug.Barcode) is not null)
             {
                 throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho một thuốc khác.");
-            }
-
-            DrugUnitConversion? existingConv = _unitConversionRepo?.GetByBarcode(drug.Barcode);
-            if (existingConv is not null && existingConv.DrugId != drug.Id)
-            {
-                throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho đơn vị quy đổi của một thuốc khác.");
             }
         }
 
@@ -228,12 +114,6 @@ public sealed class CatalogService
             if (existingByBarcode is not null && existingByBarcode.Id != drugId)
             {
                 throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho thuốc '{existingByBarcode.DrugName}'.");
-            }
-
-            DrugUnitConversion? existingConv = _unitConversionRepo?.GetByBarcode(trimmedBarcode);
-            if (existingConv is not null && existingConv.DrugId != drugId)
-            {
-                throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho đơn vị quy đổi của một thuốc khác.");
             }
         }
 

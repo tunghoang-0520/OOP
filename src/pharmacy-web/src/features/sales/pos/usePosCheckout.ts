@@ -8,7 +8,6 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAlertStream } from '../../../context/AlertStreamContext';
 import { usePharmacyProfile } from '../../system/usePharmacyProfile';
 import { useInventoryRules, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
-import type { CurrentWorkShiftResponse } from '../ShiftManagementPage';
 import type {
   CartLine,
   CompletedReceiptState,
@@ -41,7 +40,7 @@ export function usePosCheckout() {
   const [newCustomerName, setNewCustomerName] = useState('');
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
-  const [discountMode, setDiscountMode] = useState<'policy' | 'promo' | 'points'>('promo');
+  const [discountMode, setDiscountMode] = useState<'policy' | 'promo' | 'points'>('policy');
   const [selectedPolicyCode, setSelectedPolicyCode] = useState('NONE');
   const [redeemPointsInput, setRedeemPointsInput] = useState('');
   const [promoCodeInput, setPromoCodeInput] = useState('');
@@ -101,23 +100,16 @@ export function usePosCheckout() {
     return 'NONE';
   }, [discountMode, selectedPolicyCode, appliedPromo]);
 
-  const { data: currentShiftData, isLoading: loadingShift } = useQuery({
-    queryKey: ['current-shift'],
-    queryFn: () => apiGet<CurrentWorkShiftResponse>('/api/shifts/current'),
-  });
-
-  const hasOpenShift = Boolean(currentShiftData?.hasOpenShift && currentShiftData.shift);
-  const activeShift = currentShiftData?.shift ?? null;
+  const loadingShift = false;
+  const hasOpenShift = true;
+  const activeShift = null;
 
   const { data: drugs = [] } = useQuery({
     queryKey: ['pos-drugs'],
     queryFn: () => apiGet<DrugDto[]>('/api/catalog/drugs'),
   });
 
-  const { data: unitConversionsByDrug = {} } = useQuery({
-    queryKey: ['all-drug-unit-conversions'],
-    queryFn: () => apiGet<Record<number, DrugUnitConversionDto[]>>('/api/catalog/drugs/units'),
-  });
+  const unitConversionsByDrug: Record<number, DrugUnitConversionDto[]> = {};
 
   const { data: salesRules } = useQuery({
     queryKey: ['pos-sales-rules'],
@@ -140,13 +132,7 @@ export function usePosCheckout() {
 
   const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
 
-  const { data: effectivePromotions = [] } = useQuery({
-    queryKey: ['pos-effective-promotions'],
-    queryFn: async () => {
-      try { return await apiGet<PromotionDto[]>('/api/promotions/effective'); }
-      catch { return []; }
-    },
-  });
+  const effectivePromotions: PromotionDto[] = [];
 
   useEffect(() => {
     if (discountMode !== 'promo' || manualPromoOverride) return;
@@ -219,12 +205,9 @@ export function usePosCheckout() {
     }, 0);
   }, [cart, subtotal, finalTotal, salesRules]);
 
-  const { data: inlineVietQr, isLoading: loadingInlineQr, error: inlineQrError } = useQuery({
-    queryKey: ['pos-inline-vietqr', invoiceCode.trim(), Math.round(finalTotal)],
-    queryFn: () => apiPost<VietQrPayloadDto>('/api/vietqr/generate', { invoiceCode: invoiceCode.trim(), amount: Math.round(finalTotal) }),
-    enabled: paymentMethod === 'BankTransfer' && Boolean(invoiceCode.trim()) && finalTotal > 0,
-    retry: false,
-  });
+  const inlineVietQr: VietQrPayloadDto | undefined = undefined;
+  const loadingInlineQr = false;
+  const inlineQrError: unknown = null;
 
   const copyText = async (value: string, label: string) => {
     try { await navigator.clipboard.writeText(value); toast.success(`Đã sao chép ${label}.`); }
@@ -367,7 +350,7 @@ export function usePosCheckout() {
       setCompletedReceipt(payload);
       setCart([]);
       setNotes('');
-      setDiscountMode('promo');
+      setDiscountMode('policy');
       setSelectedPolicyCode('NONE');
       setRedeemPointsInput('');
       setManualPromoOverride(false);

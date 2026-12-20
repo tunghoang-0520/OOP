@@ -81,12 +81,10 @@ else {
     Write-Host "[3/5] Đã bật -SkipSeed — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
 }
 
-Write-Host "[4/5] Áp dụng các script migration bổ sung (07–15)..." -ForegroundColor Cyan
-$migrationFiles = @(
-    "07_AddInventoryRulesAndUnitConversions.sql"
-)
+Write-Host "[4/5] Áp dụng dữ liệu kiểm thử biên (14_SeedBoundaryTestData.sql)..." -ForegroundColor Cyan
+$migrationFiles = @()
 if (-not $SkipSeed -and -not $SkipExtendedSeed) {
-    $migrationFiles += @("14_SeedBoundaryTestData.sql", "15_ConvertTabletDrugsToBasePill.sql")
+    $migrationFiles += @("14_SeedBoundaryTestData.sql")
 }
 foreach ($migration in $migrationFiles) {
     $migrationPath = Join-Path $PSScriptRoot $migration

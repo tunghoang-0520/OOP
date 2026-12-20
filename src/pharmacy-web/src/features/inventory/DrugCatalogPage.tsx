@@ -1,12 +1,10 @@
 import type { CSSProperties } from 'react';
-import { Layers, Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus, RefreshCw, Search } from 'lucide-react';
 import { formatNumber, formatVnd } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
-import { formatMultiLevelStock } from './useInventoryRules';
-import { UnitConversionModal } from './catalog/UnitConversionModal';
 import { DrugFormModal } from './catalog/DrugFormModal';
 import { useDrugCatalog } from './catalog/useDrugCatalog';
 import type { DrugSummaryDto, RxFilter } from './catalog/catalogTypes';
@@ -14,14 +12,13 @@ import type { DrugSummaryDto, RxFilter } from './catalog/catalogTypes';
 export function DrugCatalogPage() {
   const state = useDrugCatalog();
   const {
-    canEdit, rules,
+    canEdit,
     keyword, setKeyword, rxFilter, setRxFilter,
     onlyBelowMin, setOnlyBelowMin, includeInactive, setIncludeInactive,
-    selectedId, drugName, unit, listPrice,
+    selectedId,
     formModalOpen,
-    unitModalOpen, setUnitModalOpen,
-    drugs, isLoading, isError, queryError, unitConversionsByDrug,
-    startNew, selectRow, openUnitModalForDrug,
+    drugs, isLoading, isError, queryError,
+    startNew, selectRow,
   } = state;
 
   const columns: DataTableColumn<DrugSummaryDto>[] = [
@@ -64,23 +61,11 @@ export function DrugCatalogPage() {
       align: 'right',
       render: (r) => {
         const isBelowMin = r.totalAvailableStock <= r.minimumStockLevel;
-        const multiLevel = formatMultiLevelStock(r.totalAvailableStock, r.unit, unitConversionsByDrug[r.drugId]);
         return (
           <div className="text-right">
-            {multiLevel ? (
-              <>
-                <div className={cn('font-mono-data font-bold text-sm', isBelowMin ? 'text-error' : 'text-on-surface')}>
-                  {multiLevel}
-                </div>
-                <div className="text-xs text-outline font-mono-data">
-                  {formatNumber(r.totalAvailableStock)} / ĐM {formatNumber(r.minimumStockLevel)} {r.unit}
-                </div>
-              </>
-            ) : (
-              <span className={cn('font-mono-data text-sm font-bold', isBelowMin ? 'text-error' : 'text-on-surface')}>
-                {formatNumber(r.totalAvailableStock)} / {formatNumber(r.minimumStockLevel)} {r.unit}
-              </span>
-            )}
+            <span className={cn('font-mono-data text-sm font-bold', isBelowMin ? 'text-error' : 'text-on-surface')}>
+              {formatNumber(r.totalAvailableStock)} / {formatNumber(r.minimumStockLevel)} {r.unit}
+            </span>
           </div>
         );
       },
@@ -95,24 +80,6 @@ export function DrugCatalogPage() {
       key: 'status',
       header: 'Trạng thái',
       render: (r) => <StatusBadge label={r.isActive ? 'Đang dùng' : 'Đã khóa'} tone={r.isActive ? 'safe' : 'neutral'} />,
-    },
-    {
-      key: 'actions',
-      header: 'Quy đổi ĐVT',
-      align: 'center',
-      render: (r) => (
-        <button
-          type="button"
-          title="Bảng quy đổi đơn vị (Hộp/Vỉ/Viên)"
-          onClick={(e) => {
-            e.stopPropagation();
-            openUnitModalForDrug(r);
-          }}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border-hairline bg-surface-lowest text-primary hover:bg-secondary-fixed/50 hover:border-primary/40 transition-colors cursor-pointer"
-        >
-          <Layers className="w-4 h-4" />
-        </button>
-      ),
     },
   ];
 
@@ -191,18 +158,6 @@ export function DrugCatalogPage() {
       </div>
 
       <DrugFormModal state={state} />
-      {selectedId && (
-        <UnitConversionModal
-          open={unitModalOpen}
-          onClose={() => setUnitModalOpen(false)}
-          drugId={selectedId}
-          drugName={drugName}
-          baseUnit={unit}
-          basePrice={Number(listPrice) || 0}
-          standardUnits={rules.standardUnits}
-          canEdit={canEdit}
-        />
-      )}
     </div>
   );
 }

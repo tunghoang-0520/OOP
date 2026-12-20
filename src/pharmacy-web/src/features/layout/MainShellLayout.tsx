@@ -19,8 +19,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
-  SlidersHorizontal,
-  Tag,
   Trash2,
   TrendingUp,
   Truck,
@@ -58,8 +56,7 @@ const NAV_ITEMS: NavSpec[] = [
   // 4. Quản lý bán thuốc (BFD)
   { featureKey: 'pos', to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'invoices', to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'returns', to: '/returns', label: 'Trả hàng', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'shifts', to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'returns', to: '/returns', label: 'Đổi / Trả hàng', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
   { featureKey: 'imports', to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
@@ -71,7 +68,6 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'drugs', to: '/drugs', label: 'Quản lý Danh mục Thuốc', group: 'CAT', icon: <Pill className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager', 'Pharmacist'] },
   { featureKey: 'suppliers', to: '/suppliers', label: 'Quản lý Nhà cung cấp', group: 'CAT', icon: <Truck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
   { featureKey: 'customers', to: '/customers', label: 'Quản lý Khách hàng', group: 'CAT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
-  { featureKey: 'promotions', to: '/promotions', label: 'Quản lý Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
   // 5. Báo cáo thống kê (BC01–BC05)
   { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
@@ -87,11 +83,11 @@ const NAV_ITEMS: NavSpec[] = [
 ];
 
 const SECTIONS: SectionSpec[] = [
-  { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
+  { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, hóa đơn và đổi/trả hàng', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
-  { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
+  { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng', icon: <Pill className="w-4 h-4" /> },
   { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo thống kê', subtitle: 'Tồn kho, nhập hàng, doanh thu, đơn thuốc, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
-  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, vai trò và phân quyền RBAC', icon: <Settings className="w-4 h-4" /> },
+  { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, phân quyền RBAC và mật khẩu', icon: <Settings className="w-4 h-4" /> },
 ];
 
 export function MainShellLayout() {
@@ -228,25 +224,6 @@ export function MainShellLayout() {
                   <span className="truncate">{item.label}</span>
                 </NavLink>
               ))}
-              {sec.code === 'SYS' && user?.role === 'Admin' && (
-                <NavLink
-                  to="/settings"
-                  onClick={() => setOpenGroup(null)}
-                  className={({ isActive }) => {
-                    const isConfigActive =
-                      isActive || location.pathname.startsWith('/vietqr-settings');
-                    return cn(
-                      'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all',
-                      isConfigActive
-                        ? 'bg-primary-container text-white font-semibold shadow-xs'
-                        : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface font-medium'
-                    );
-                  }}
-                >
-                  <SlidersHorizontal className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Quản lý Cấu hình</span>
-                </NavLink>
-              )}
               {sec.code === 'SYS' && (
                 <button
                   type="button"
@@ -442,6 +419,15 @@ export function MainShellLayout() {
               <User className="w-4 h-4" />
               <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-lowest" />
             </div>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              title="Đăng xuất khỏi hệ thống"
+              className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-border-hairline bg-surface-lowest text-xs font-semibold text-on-surface-variant hover:text-error hover:border-error/40 hover:bg-rose-50/60 transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Đăng xuất</span>
+            </button>
           </div>
         </div>
       </header>

@@ -124,7 +124,7 @@ public sealed class SalesService
     public IReadOnlyList<IDiscountStrategy> GetAvailableDiscountStrategies(DateTime? asOfDate = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        return _discountStrategyResolver.GetAllStrategiesWithCatalogPromotions(asOfDate);
+        return _discountStrategyResolver.GetAllStrategies();
     }
 
     /// <summary>
@@ -157,59 +157,9 @@ public sealed class SalesService
             subtotal: subtotal,
             discountAmount: 0m);
 
-        decimal discount;
-        if (items is { Count: > 0 }
-            && _inventoryQueryService is not null
-            && strategy is CatalogPromotionDiscountStrategy)
-        {
-            var drugMap = new Dictionary<int, DrugSummaryDto>();
-            int syntheticBatchId = 1;
-            foreach (PreviewCartLine line in items)
-            {
-                if (line.DrugId <= 0 || line.Quantity <= 0)
-                {
-                    continue;
-                }
+        decimal discount = strategy.CalculateDiscount(previewInvoice, customer);
 
-                if (!drugMap.TryGetValue(line.DrugId, out DrugSummaryDto? drug))
-                {
-                    drug = _inventoryQueryService.GetDrugInfo(line.DrugId);
-                    if (drug is null)
-                    {
-                        continue;
-                    }
-
-                    drugMap[line.DrugId] = drug;
-                }
-
-                decimal unitPrice = line.UnitPrice is > 0m ? line.UnitPrice.Value : drug.ListPrice;
-                if (unitPrice <= 0m)
-                {
-                    continue;
-                }
-
-                previewInvoice.AddLineItem(
-                    drugId: line.DrugId,
-                    batchId: syntheticBatchId++,
-                    quantity: line.Quantity,
-                    historicalUnitPrice: unitPrice,
-                    historicalCostPrice: 0m,
-                    now: effectiveTime);
-            }
-
-            discount = strategy switch
-            {
-                CatalogPromotionDiscountStrategy catalogPromo when previewInvoice.Items.Count > 0
-                    => catalogPromo.CalculateDiscountForDrugs(previewInvoice, customer, drugMap),
-                _ => strategy.CalculateDiscount(previewInvoice, customer)
-            };
-        }
-        else
-        {
-            discount = strategy.CalculateDiscount(previewInvoice, customer);
-        }
-
-        decimal effectiveSubtotal = previewInvoice.Items.Count > 0 ? previewInvoice.Subtotal : subtotal;
+        decimal effectiveSubtotal = subtotal;
         if (discount < 0m)
         {
             discount = 0m;

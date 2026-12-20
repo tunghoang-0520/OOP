@@ -8,12 +8,10 @@ using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Security;
 
 using Pharmacy.WebApi.Contracts;
-using Pharmacy.WebApi.Middleware;
 
 namespace Pharmacy.WebApi.Controllers;
 
 [Authorize]
-[RbacFeature("drugs")]
 [ApiController]
 [Route("api/catalog")]
 public sealed class CatalogController : ControllerBase
@@ -127,40 +125,6 @@ public sealed class CatalogController : ControllerBase
         _catalogService.SetDrugActiveState(id, request.IsActive);
         return Ok(new { message = "Cập nhật trạng thái thuốc thành công." });
     }
-
-    [HttpGet("drugs/units")]
-    public ActionResult<IReadOnlyDictionary<int, IReadOnlyList<DrugUnitConversion>>> GetAllDrugUnitConversions()
-    {
-        return Ok(_catalogService.GetAllDrugUnitConversions());
-    }
-
-    [HttpGet("drugs/{id:int}/units")]
-    public ActionResult<IReadOnlyList<DrugUnitConversion>> GetDrugUnitConversions(int id)
-    {
-        return Ok(_catalogService.GetDrugUnitConversions(id));
-    }
-
-    [HttpPut("drugs/{id:int}/units")]
-    public ActionResult<IReadOnlyList<DrugUnitConversion>> SaveDrugUnitConversions(
-        int id,
-        [FromBody] SaveUnitConversionsRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        var items = (request?.Items ?? [])
-            .Select((x, idx) => new DrugUnitConversion(
-                drugId: id,
-                unitName: x.UnitName,
-                conversionFactor: x.ConversionFactor,
-                sellingPrice: x.SellingPrice,
-                barcode: x.Barcode,
-                isBaseUnit: x.IsBaseUnit,
-                sortOrder: idx))
-            .ToList();
-
-        return Ok(_catalogService.SaveDrugUnitConversions(id, items));
-    }
-
-    [RbacFeature("suppliers")]
     [HttpGet("suppliers")]
     public ActionResult<IReadOnlyList<Supplier>> GetSuppliers(
         [FromQuery] string? keyword = null,
@@ -168,8 +132,6 @@ public sealed class CatalogController : ControllerBase
     {
         return Ok(_catalogService.GetSuppliers(keyword, includeInactive));
     }
-
-    [RbacFeature("suppliers")]
     [HttpPost("suppliers")]
     public IActionResult CreateSupplier([FromBody] CreateSupplierRequest request)
     {
@@ -186,8 +148,6 @@ public sealed class CatalogController : ControllerBase
         int id = _catalogService.CreateSupplier(supplier);
         return Ok(new { id });
     }
-
-    [RbacFeature("suppliers")]
     [HttpPut("suppliers/{id:int}")]
     public IActionResult UpdateSupplier(int id, [FromBody] UpdateSupplierRequest request)
     {
@@ -203,8 +163,6 @@ public sealed class CatalogController : ControllerBase
             request.PaymentTermDays);
         return Ok(new { message = "Cập nhật nhà cung cấp thành công." });
     }
-
-    [RbacFeature("suppliers")]
     [HttpPatch("suppliers/{id:int}/active")]
     public IActionResult SetSupplierActive(int id, [FromBody] SetActiveRequest request)
     {

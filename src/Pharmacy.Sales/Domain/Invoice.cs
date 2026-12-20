@@ -17,7 +17,6 @@ public sealed class Invoice : BaseDocument
 
     public string InvoiceCode => DocumentCode;
     public int? CustomerId { get; private set; }
-    public int? ShiftId { get; private set; }
     public PaymentMethod PaymentMethod { get; private set; }
     public string DiscountStrategyCode { get; private set; }
     public decimal Subtotal { get; private set; }
@@ -48,18 +47,12 @@ public sealed class Invoice : BaseDocument
         string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null,
-        int? shiftId = null)
+        DateTime? updatedAt = null)
         : base(invoiceCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
         if (customerId.HasValue && customerId.Value <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng trên hóa đơn phải lớn hơn 0.");
-        }
-
-        if (shiftId.HasValue && shiftId.Value <= 0)
-        {
-            throw new ValidationDomainException("Mã ca làm việc trên hóa đơn phải lớn hơn 0.");
         }
 
         if (!Enum.IsDefined(typeof(PaymentMethod), paymentMethod))
@@ -101,7 +94,6 @@ public sealed class Invoice : BaseDocument
         }
 
         CustomerId = customerId;
-        ShiftId = shiftId;
         PaymentMethod = paymentMethod;
         DiscountStrategyCode = NormalizeStrategyCode(discountStrategyCode);
         Subtotal = subtotal;

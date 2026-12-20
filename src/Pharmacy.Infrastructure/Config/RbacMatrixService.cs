@@ -22,7 +22,6 @@ public sealed class RbacMatrixService
         new("drugs", "Quản lý Danh mục", "Quản lý Danh mục Thuốc (/drugs)", "/drugs", "Toàn quyền", "Toàn quyền", "Xem"),
         new("suppliers", "Quản lý Danh mục", "Quản lý Nhà cung cấp (/suppliers)", "/suppliers", "Toàn quyền", "Toàn quyền", null),
         new("customers", "Quản lý Danh mục", "Quản lý Khách hàng (/customers)", "/customers", "Toàn quyền", "Xem", "Toàn quyền"),
-        new("promotions", "Quản lý Danh mục", "Quản lý Khuyến mãi (/promotions)", "/promotions", "Toàn quyền", "Xem", "Xem"),
 
         // 3. Quản lý Kho thuốc
         new("imports", "Quản lý Kho thuốc", "Quản lý Nhập kho (/imports)", "/imports", "Toàn quyền", "Toàn quyền", null),
@@ -34,7 +33,6 @@ public sealed class RbacMatrixService
         new("pos", "Quản lý Bán thuốc", "Bán thuốc (/pos)", "/pos", "Toàn quyền", null, "Toàn quyền"),
         new("invoices", "Quản lý Bán thuốc", "Quản lý Hóa đơn (/invoices)", "/invoices", "Toàn quyền", null, "Toàn quyền"),
         new("returns", "Quản lý Bán thuốc", "Trả hàng (/returns)", "/returns", "Toàn quyền", null, "Toàn quyền"),
-        new("shifts", "Quản lý Bán thuốc", "Quản lý Ca (/shifts)", "/shifts", "Toàn quyền", null, "Toàn quyền"),
 
         // 5. Báo cáo (BC01–BC05)
         new("reports-inventory", "Báo cáo", "Báo cáo Tồn kho (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
