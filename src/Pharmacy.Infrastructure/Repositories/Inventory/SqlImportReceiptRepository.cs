@@ -238,7 +238,7 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
             const string sql = """
                 SELECT ir.ImportReceiptId, ir.ImportReceiptCode, ir.DocumentDate,
                        s.SupplierId, s.SupplierCode, s.SupplierName, s.CurrentDebt,
-                       ir.Status, ir.TotalImportAmount,
+                       ir.Status, ir.TotalImportAmount, ir.PaidAmount,
                        COUNT(item.ImportReceiptItemId) AS LineCount
                 FROM dbo.ImportReceipt ir
                 INNER JOIN dbo.Supplier s ON s.SupplierId = ir.SupplierId
@@ -248,13 +248,14 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
                   AND (@SupplierId IS NULL OR ir.SupplierId = @SupplierId)
                 GROUP BY ir.ImportReceiptId, ir.ImportReceiptCode, ir.DocumentDate,
                          s.SupplierId, s.SupplierCode, s.SupplierName, s.CurrentDebt,
-                         ir.Status, ir.TotalImportAmount
+                         ir.Status, ir.TotalImportAmount, ir.PaidAmount
                 ORDER BY ir.DocumentDate DESC, ir.ImportReceiptId DESC;
                 """;
 
+            DateTime effectiveTo = toDate.TimeOfDay == TimeSpan.Zero ? toDate.Date.AddDays(1).AddSeconds(-1) : toDate;
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
-            SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
+            SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, effectiveTo);
             SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, supplierId);
 
             var results = new List<SupplierProcurementReportRow>();
@@ -271,7 +272,8 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
                     CurrentDebt: reader.GetDecimal(reader.GetOrdinal("CurrentDebt")),
                     Status: (DocumentStatus)reader.GetByte(reader.GetOrdinal("Status")),
                     TotalImportAmount: reader.GetDecimal(reader.GetOrdinal("TotalImportAmount")),
-                    LineCount: reader.GetInt32(reader.GetOrdinal("LineCount"))));
+                    LineCount: reader.GetInt32(reader.GetOrdinal("LineCount")),
+                    PaidAmount: reader.GetDecimal(reader.GetOrdinal("PaidAmount"))));
             }
 
             return (IReadOnlyList<SupplierProcurementReportRow>)results;
@@ -316,8 +318,11 @@ public sealed class SqlImportReceiptRepository : IImportReceiptRepository
         int? supplierId,
         DocumentStatus? status)
     {
+        DateTime? effectiveTo = toDate.HasValue && toDate.Value.TimeOfDay == TimeSpan.Zero
+            ? toDate.Value.Date.AddDays(1).AddSeconds(-1)
+            : toDate;
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
-        SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
+        SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, effectiveTo);
         SqlRepositoryHelper.AddParam(cmd, "@SupplierId", SqlDbType.Int, supplierId);
         SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
     }

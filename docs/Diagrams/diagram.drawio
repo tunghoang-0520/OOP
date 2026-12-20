@@ -206,7 +206,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <UserObject label="" mermaidData="{&#xa;  &quot;data&quot;: &quot;classDiagram\n    direction TB\n\n    class BaseEntity {\n        &lt;&lt;abstract&gt;&gt;\n    }\n\n    class BaseDocument {\n        &lt;&lt;abstract&gt;&gt;\n    }\n\n    class PersonBase {\n        &lt;&lt;abstract&gt;&gt;\n    }\n\n    class User\n    class DrugCategory\n    class Drug\n    class DrugUnitConversion\n    class DrugBatch\n    class SupplierGroup\n    class Supplier\n    class PurchaseOrder\n    class PurchaseOrderItem\n    class ImportReceipt\n    class ImportReceiptItem\n    class DisposalReceipt\n    class DisposalReceiptItem\n    class StockAdjustmentReceipt\n    class StockAdjustmentItem\n    class SupplierDebtPayment\n    class SupplierReturnReceipt\n    class SupplierReturnReceiptItem\n\n    BaseEntity &lt;|-- BaseDocument\n    BaseEntity &lt;|-- PersonBase\n    BaseEntity &lt;|-- DrugCategory\n    BaseEntity &lt;|-- Drug\n    BaseEntity &lt;|-- DrugUnitConversion\n    BaseEntity &lt;|-- DrugBatch\n    BaseEntity &lt;|-- SupplierGroup\n\n    PersonBase &lt;|-- User\n    PersonBase &lt;|-- Supplier\n\n    BaseDocument &lt;|-- PurchaseOrder\n    BaseDocument &lt;|-- ImportReceipt\n    BaseDocument &lt;|-- DisposalReceipt\n    BaseDocument &lt;|-- StockAdjustmentReceipt\n    BaseDocument &lt;|-- SupplierDebtPayment\n    BaseDocument &lt;|-- SupplierReturnReceipt\n\n    PurchaseOrder *-- PurchaseOrderItem\n    ImportReceipt *-- ImportReceiptItem\n    DisposalReceipt *-- DisposalReceiptItem\n    StockAdjustmentReceipt *-- StockAdjustmentItem\n    SupplierReturnReceipt *-- SupplierReturnReceiptItem\n\n    DrugCategory \&quot;1\&quot; --&gt; \&quot;*\&quot; Drug\n    Drug \&quot;1\&quot; --&gt; \&quot;*\&quot; DrugUnitConversion\n    Drug \&quot;1\&quot; --&gt; \&quot;*\&quot; DrugBatch\n    SupplierGroup \&quot;0..1\&quot; --&gt; \&quot;*\&quot; Supplier\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; PurchaseOrder\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; ImportReceipt\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; SupplierDebtPayment\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; SupplierReturnReceipt\n    PurchaseOrder \&quot;0..1\&quot; --&gt; \&quot;*\&quot; ImportReceipt&quot;,&#xa;  &quot;config&quot;: null,&#xa;  &quot;version&quot;: &quot;12&quot;&#xa;}" id="ZA5JMtgH3uo8-Tu_D6pz-1">
+        <UserObject label="" mermaidData="{&#xa;  &quot;data&quot;: &quot;classDiagram\n    direction TB\n\n    class BaseEntity {\n        &lt;&lt;abstract&gt;&gt;\n    }\n\n    class BaseDocument {\n        &lt;&lt;abstract&gt;&gt;\n    }\n\n    class PersonBase {\n        &lt;&lt;abstract&gt;&gt;\n    }\n\n    class User\n    class Drug\n    class DrugUnitConversion\n    class DrugBatch\n    class SupplierGroup\n    class Supplier\n    class PurchaseOrder\n    class PurchaseOrderItem\n    class ImportReceipt\n    class ImportReceiptItem\n    class DisposalReceipt\n    class DisposalReceiptItem\n    class StockAdjustmentReceipt\n    class StockAdjustmentItem\n    class SupplierDebtPayment\n    class SupplierReturnReceipt\n    class SupplierReturnReceiptItem\n\n    BaseEntity &lt;|-- BaseDocument\n    BaseEntity &lt;|-- PersonBase\n    BaseEntity &lt;|-- Drug\n    BaseEntity &lt;|-- DrugUnitConversion\n    BaseEntity &lt;|-- DrugBatch\n    BaseEntity &lt;|-- SupplierGroup\n\n    PersonBase &lt;|-- User\n    PersonBase &lt;|-- Supplier\n\n    BaseDocument &lt;|-- PurchaseOrder\n    BaseDocument &lt;|-- ImportReceipt\n    BaseDocument &lt;|-- DisposalReceipt\n    BaseDocument &lt;|-- StockAdjustmentReceipt\n    BaseDocument &lt;|-- SupplierDebtPayment\n    BaseDocument &lt;|-- SupplierReturnReceipt\n\n    PurchaseOrder *-- PurchaseOrderItem\n    ImportReceipt *-- ImportReceiptItem\n    DisposalReceipt *-- DisposalReceiptItem\n    StockAdjustmentReceipt *-- StockAdjustmentItem\n    SupplierReturnReceipt *-- SupplierReturnReceiptItem\n\n    Drug \&quot;1\&quot; --&gt; \&quot;*\&quot; DrugUnitConversion\n    Drug \&quot;1\&quot; --&gt; \&quot;*\&quot; DrugBatch\n    SupplierGroup \&quot;0..1\&quot; --&gt; \&quot;*\&quot; Supplier\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; PurchaseOrder\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; ImportReceipt\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; SupplierDebtPayment\n    Supplier \&quot;1\&quot; --&gt; \&quot;*\&quot; SupplierReturnReceipt\n    PurchaseOrder \&quot;0..1\&quot; --&gt; \&quot;*\&quot; ImportReceipt&quot;,&#xa;  &quot;config&quot;: null,&#xa;  &quot;version&quot;: &quot;12&quot;&#xa;}" id="ZA5JMtgH3uo8-Tu_D6pz-1">
           <mxCell connectable="0" parent="1" style="group;transparentBounds=1;editIcon=1;lockedGroup=0;groupPadding=10;" vertex="1">
             <mxGeometry as="geometry" />
           </mxCell>
@@ -251,14 +251,6 @@
         </UserObject>
         <mxCell id="ZA5JMtgH3uo8-Tu_D6pz-12" parent="ZA5JMtgH3uo8-Tu_D6pz-11" style="line;strokeWidth=2;fillColor=none;spacingLeft=3;spacingRight=3;rotatable=0;points=[];strokeColor=inherit;" vertex="1">
           <mxGeometry height="24" width="50" y="51" as="geometry" />
-        </mxCell>
-        <UserObject label="&lt;b&gt;DrugCategory&lt;/b&gt;" mermaidId="n:DrugCategory" mermaidBaseStyle="swimlane;html=1;fontStyle=1;fontSize=16;align=center;verticalAlign=middle;horizontal=1;childLayout=stackLayout;startSize=45;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginTop=6;marginBottom=6;stackSpacing=0;swimlaneFillColor=#F0FDF4;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#4ADE80;fontColor=#28253D;fontFamily=Recursive;strokeWidth=2;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;" mermaidBaseValue="&lt;b&gt;DrugCategory&lt;/b&gt;" id="ZA5JMtgH3uo8-Tu_D6pz-13">
-          <mxCell parent="ZA5JMtgH3uo8-Tu_D6pz-1" style="swimlane;html=1;fontStyle=1;fontSize=14;align=center;verticalAlign=middle;horizontal=1;childLayout=stackLayout;startSize=45;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginTop=6;marginBottom=6;stackSpacing=0;swimlaneFillColor=#F0FDF4;whiteSpace=wrap;fillColor=#F0FDF4;strokeColor=#4ADE80;fontColor=#28253D;fontFamily=Recursive;strokeWidth=2;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" vertex="1">
-            <mxGeometry height="81" width="104" x="1086" y="243" as="geometry" />
-          </mxCell>
-        </UserObject>
-        <mxCell id="ZA5JMtgH3uo8-Tu_D6pz-14" parent="ZA5JMtgH3uo8-Tu_D6pz-13" style="line;strokeWidth=2;fillColor=none;spacingLeft=3;spacingRight=3;rotatable=0;points=[];strokeColor=inherit;" vertex="1">
-          <mxGeometry height="24" width="104" y="51" as="geometry" />
         </mxCell>
         <UserObject label="&lt;b&gt;Drug&lt;/b&gt;" mermaidId="n:Drug" mermaidBaseStyle="swimlane;html=1;fontStyle=1;fontSize=16;align=center;verticalAlign=middle;horizontal=1;childLayout=stackLayout;startSize=45;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginTop=6;marginBottom=6;stackSpacing=0;swimlaneFillColor=#F5F3FF;whiteSpace=wrap;fillColor=#F5F3FF;strokeColor=#A78BFA;fontColor=#28253D;fontFamily=Recursive;strokeWidth=2;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;" mermaidBaseValue="&lt;b&gt;Drug&lt;/b&gt;" id="ZA5JMtgH3uo8-Tu_D6pz-15">
           <mxCell parent="ZA5JMtgH3uo8-Tu_D6pz-1" style="swimlane;html=1;fontStyle=1;fontSize=14;align=center;verticalAlign=middle;horizontal=1;childLayout=stackLayout;startSize=45;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginTop=6;marginBottom=6;stackSpacing=0;swimlaneFillColor=#F5F3FF;whiteSpace=wrap;fillColor=#F5F3FF;strokeColor=#A78BFA;fontColor=#28253D;fontFamily=Recursive;strokeWidth=2;shadow=1;shadowColor=#000000;shadowOffsetX=4;shadowOffsetY=4;shadowBlur=0;shadowOpacity=6;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" vertex="1">
@@ -405,16 +397,6 @@
               <Array as="points">
                 <mxPoint x="1113" y="192" />
                 <mxPoint x="929" y="192" />
-              </Array>
-            </mxGeometry>
-          </mxCell>
-        </UserObject>
-        <UserObject label="" mermaidId="e:BaseEntity-&gt;DrugCategory#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=block;startSize=8;startFill=0;endArrow=none;jumpStyle=arc;jumpSize=12;strokeColor=#000000;exitX=0.6;exitY=1;entryX=0.5;entryY=0;strokeWidth=2;sourcePerimeterSpacing=9.25;" mermaidBaseValue="" id="ZA5JMtgH3uo8-Tu_D6pz-49">
-          <mxCell edge="1" parent="ZA5JMtgH3uo8-Tu_D6pz-1" source="ZA5JMtgH3uo8-Tu_D6pz-2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=block;startSize=8;startFill=0;endArrow=none;jumpStyle=arc;jumpSize=12;strokeColor=#000000;exitX=0.6;exitY=1;entryX=0.5;entryY=0;strokeWidth=2;sourcePerimeterSpacing=9.25;" target="ZA5JMtgH3uo8-Tu_D6pz-13">
-            <mxGeometry relative="1" as="geometry">
-              <Array as="points">
-                <mxPoint x="1129" y="192" />
-                <mxPoint x="1138" y="192" />
               </Array>
             </mxGeometry>
           </mxCell>
@@ -588,22 +570,6 @@
             </mxGeometry>
           </mxCell>
         </UserObject>
-        <UserObject label="" mermaidId="e:DrugCategory-&gt;Drug#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=classic;endSize=9;jumpStyle=arc;jumpSize=12;strokeColor=#000000;exitX=0.5;exitY=0.99;entryX=0.39;entryY=0;strokeWidth=2;" mermaidBaseValue="" id="ZA5JMtgH3uo8-Tu_D6pz-67">
-          <mxCell edge="1" parent="ZA5JMtgH3uo8-Tu_D6pz-1" source="ZA5JMtgH3uo8-Tu_D6pz-13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=classic;endSize=9;jumpStyle=arc;jumpSize=12;strokeColor=#000000;exitX=0.5;exitY=0.99;entryX=0.39;entryY=0;strokeWidth=2;" target="ZA5JMtgH3uo8-Tu_D6pz-15">
-            <mxGeometry relative="1" as="geometry">
-              <Array as="points">
-                <mxPoint x="1138" y="354" />
-                <mxPoint x="1169" y="354" />
-              </Array>
-            </mxGeometry>
-          </mxCell>
-        </UserObject>
-        <mxCell id="ZA5JMtgH3uo8-Tu_D6pz-68" parent="ZA5JMtgH3uo8-Tu_D6pz-67" style="edgeLabel;resizable=0;labelBackgroundColor=none;fontSize=11;spacing=8;align=right;verticalAlign=top;fontFamily=Recursive;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" value="1" vertex="1">
-          <mxGeometry relative="1" x="-1" as="geometry" />
-        </mxCell>
-        <mxCell id="ZA5JMtgH3uo8-Tu_D6pz-69" parent="ZA5JMtgH3uo8-Tu_D6pz-67" style="edgeLabel;resizable=0;labelBackgroundColor=none;fontSize=11;spacing=8;align=left;verticalAlign=bottom;fontFamily=Recursive;fontSource=https%3A%2F%2Ffonts.googleapis.com%2Fcss%3Ffamily%3DRecursive;" value="*" vertex="1">
-          <mxGeometry relative="1" x="1" as="geometry" />
-        </mxCell>
         <UserObject label="" mermaidId="e:Drug-&gt;DrugUnitConversion#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=classic;endSize=9;jumpStyle=arc;jumpSize=12;strokeColor=#000000;exitX=0.39;exitY=0.99;entryX=0.64;entryY=0;strokeWidth=2;" mermaidBaseValue="" id="ZA5JMtgH3uo8-Tu_D6pz-70">
           <mxCell edge="1" parent="ZA5JMtgH3uo8-Tu_D6pz-1" source="ZA5JMtgH3uo8-Tu_D6pz-15" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=classic;endSize=9;jumpStyle=arc;jumpSize=12;strokeColor=#000000;exitX=0.39;exitY=0.99;entryX=0.64;entryY=0;strokeWidth=2;" target="ZA5JMtgH3uo8-Tu_D6pz-17">
             <mxGeometry relative="1" as="geometry">

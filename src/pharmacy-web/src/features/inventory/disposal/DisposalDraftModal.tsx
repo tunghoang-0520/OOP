@@ -13,7 +13,7 @@ type DisposalState = ReturnType<typeof useStockDisposal>;
 
 export function DisposalDraftModal({ state }: { state: DisposalState }) {
   const {
-    isAdmin, selectedId, currentStatus, disposalCode, setDisposalCode,
+    user, isAdmin, selectedId, selectedDisposalRecord, currentStatus, disposalCode, setDisposalCode,
     documentDate, setDocumentDate, disposalType, setDisposalType, reason, setReason,
     notes, setNotes, lines, setLines, addBatchId, setAddBatchId, addQty, setAddQty, error,
     batchSearch, setBatchSearch, batchDropdownOpen, setBatchDropdownOpen,
@@ -23,6 +23,12 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
   } = state;
 
   const isEditable = currentStatus === 'Draft';
+  const isSelfCreatedDraft =
+    isEditable &&
+    selectedId !== null &&
+    selectedDisposalRecord?.createdByUserId != null &&
+    user?.userId != null &&
+    selectedDisposalRecord.createdByUserId === user.userId;
 
   return (
     <Modal
@@ -45,6 +51,13 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
           <div className="flex items-center gap-2 p-2.5 rounded-lg bg-warning-soft border border-warning-border text-warning-text text-xs font-medium">
             <ShieldAlert className="w-4 h-4 shrink-0" />
             <span>Quy tắc BR04: Thủ kho chỉ lập &amp; lưu nháp biên bản; quyền <strong>Duyệt xuất hủy</strong> chỉ dành cho Admin.</span>
+          </div>
+        )}
+
+        {isAdmin && isSelfCreatedDraft && (
+          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-warning-soft border border-warning-border text-warning-text text-xs font-medium">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <span>Quy tắc kiểm soát kép BR04: Tài khoản lập phiếu không được tự duyệt — cần Thủ kho lập để Admin duyệt.</span>
           </div>
         )}
 
@@ -219,7 +232,7 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
               </button>
               {selectedId && (
                 <>
-                  <button type="button" disabled={!isAdmin || approveMutation.isPending} onClick={() => approveMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                  <button type="button" disabled={!isAdmin || isSelfCreatedDraft || approveMutation.isPending} onClick={() => approveMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
                     <CheckCircle className="w-3.5 h-3.5" /><span>Duyệt xuất hủy (Admin)</span>
                   </button>
                   <button type="button" onClick={() => cancelMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold cursor-pointer">

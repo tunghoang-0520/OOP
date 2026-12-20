@@ -1,13 +1,10 @@
 namespace Pharmacy.WebApi.Contracts;
 
-public sealed record CreateCategoryRequest(string GroupCode, string GroupName, string? Description);
-public sealed record UpdateCategoryRequest(string GroupName, string? Description);
 public sealed record SetActiveRequest(bool IsActive);
 
 public sealed record CreateDrugRequest(
     string DrugCode,
     string DrugName,
-    int DrugGroupId,
     string ActiveIngredient,
     string Unit,
     decimal ListPrice,
@@ -28,7 +25,6 @@ public sealed record CreateDrugRequest(
 
 public sealed record UpdateDrugRequest(
     string DrugName,
-    int DrugGroupId,
     string ActiveIngredient,
     string Unit,
     decimal ListPrice,

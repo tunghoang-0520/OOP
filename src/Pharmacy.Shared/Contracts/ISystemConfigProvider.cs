@@ -5,7 +5,6 @@ namespace Pharmacy.Shared.Contracts;
 /// </summary>
 public sealed record SystemBusinessConfig(
     int NearExpiryWarningDays,
-    int PrescriptionValidityDays,
     int InvoiceCancelWindowHours,
     int ReturnWindowDays,
     int BulkOrderMinimumSubtotal = SystemBusinessConfig.DefaultBulkOrderMinimumSubtotal,
@@ -39,7 +38,6 @@ public sealed record SystemBusinessConfig(
     int MaxLoyaltyRedeemPercent = SystemBusinessConfig.DefaultMaxLoyaltyRedeemPercent)
 {
     public const int DefaultNearExpiryWarningDays = 30;
-    public const int DefaultPrescriptionValidityDays = 5;
     public const int DefaultInvoiceCancelWindowHours = 24;
     public const int DefaultReturnWindowDays = 7;
     public const int DefaultBulkOrderMinimumSubtotal = 1_000_000;
@@ -70,7 +68,6 @@ public sealed record SystemBusinessConfig(
 
     public static SystemBusinessConfig Default { get; } = new(
         DefaultNearExpiryWarningDays,
-        DefaultPrescriptionValidityDays,
         DefaultInvoiceCancelWindowHours,
         DefaultReturnWindowDays);
 }

@@ -4,8 +4,6 @@ export interface DrugSummaryDto {
   barcode: string | null;
   drugName: string;
   shortName: string | null;
-  drugGroupId: number;
-  groupName?: string;
   activeIngredient: string;
   unit: string;
   listPrice: number;

@@ -1,4 +1,4 @@
-import { Copy, Maximize2, QrCode, Settings } from 'lucide-react';
+import { Copy, QrCode, Settings } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '../../../lib/apiClient';
 import { formatNumber, formatVnd } from '../../../lib/formatters';
@@ -9,12 +9,22 @@ type PosState = ReturnType<typeof usePosCheckout>;
 export function PosPaymentPanel({ state }: { state: PosState }) {
   const {
     isAdmin, inventoryRules, navigate,
-    invoiceCode, discountMode, parsedRedeemPoints, appliedPromo,
+    invoiceCode, discountMode, staticStrategies, selectedPolicyCode, parsedRedeemPoints, appliedPromo,
     paymentMethod, overrideNearExpiryLock, setOverrideNearExpiryLock,
-    cart, setError, setQrModalOpen, hasOpenShift,
+    cart, setError, hasOpenShift,
     subtotal, discountAmount, finalTotal, estimatedPoints, includedVatAmount,
     inlineVietQr, loadingInlineQr, inlineQrError, copyText, checkoutMutation,
   } = state;
+
+  const selectedPolicy = staticStrategies.find((s) => s.code === selectedPolicyCode);
+  const discountLabel =
+    discountMode === 'points' && parsedRedeemPoints > 0
+      ? ` (Đổi ${formatNumber(parsedRedeemPoints)} điểm)`
+      : discountMode === 'promo' && appliedPromo && discountAmount > 0
+        ? ` (${appliedPromo.promotionCode})`
+        : discountMode === 'policy' && selectedPolicy && selectedPolicy.code !== 'NONE'
+          ? ` (${selectedPolicy.displayName})`
+          : '';
 
   return (
     <>
@@ -25,13 +35,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
         </div>
         <div className="flex justify-between text-xs text-emerald-700">
           <span>
-            Đã giảm giá
-            {discountMode === 'points' && parsedRedeemPoints > 0
-              ? ` (Đổi ${formatNumber(parsedRedeemPoints)} điểm)`
-              : appliedPromo && discountAmount > 0
-                ? ` (${appliedPromo.promotionCode})`
-                : ''}
-            :
+            Đã giảm giá{discountLabel}:
           </span>
           <span className="font-mono-data font-semibold">-{formatVnd(discountAmount)}</span>
         </div>
@@ -61,11 +65,6 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
               <span>Mã VietQR</span>
             </div>
             <div className="inline-flex items-center gap-2">
-              {inlineVietQr && (
-                <button type="button" onClick={() => setQrModalOpen(true)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer">
-                  <Maximize2 className="w-3 h-3" /> Phóng to QR
-                </button>
-              )}
               {isAdmin && (
                 <button type="button" onClick={() => navigate('/vietqr-settings')} className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant hover:text-primary cursor-pointer">
                   <Settings className="w-3 h-3" /> Cài đặt TK

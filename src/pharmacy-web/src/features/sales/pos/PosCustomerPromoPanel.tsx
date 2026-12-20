@@ -10,15 +10,13 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
     paymentMethod, setPaymentMethod,
     phoneInput, setPhoneInput, matchedCustomer, setMatchedCustomer, phoneLookupStatus, setPhoneLookupStatus,
     phoneLookupError, newCustomerName, setNewCustomerName, creatingCustomer,
-    discountMode, setDiscountMode, redeemPointsInput, setRedeemPointsInput,
+    discountMode, setDiscountMode, staticStrategies, selectedPolicyCode, setSelectedPolicyCode,
+    redeemPointsInput, setRedeemPointsInput,
     promoCodeInput, setPromoCodeInput, appliedPromo, manualPromoOverride, setManualPromoOverride, promoError, checkingPromo,
     effectivePromotionsCount,
     subtotal, effectivePointValue, effectiveMaxRedeemPercent, maxRedeemablePoints,
     clearCustomerSelection, lookupCustomerByPhone, quickCreateCustomer, clearPromoCode, applyPromoCode,
-  } = {
-    ...state,
-    effectivePromotionsCount: 1, // hiển thị nút chọn lại khi đã manual override
-  };
+  } = state;
 
   return (
     <>
@@ -151,13 +149,20 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
 
       <div className="space-y-2">
         <label className="block text-xs font-semibold text-on-surface">Giảm giá</label>
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface-container text-xs font-semibold">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-surface-container text-xs font-semibold">
           <button
             type="button"
-            onClick={() => { setDiscountMode('strategy'); setRedeemPointsInput(''); }}
-            className={cn('py-1.5 px-2 rounded-md transition-colors cursor-pointer', discountMode === 'strategy' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
+            onClick={() => { setDiscountMode('policy'); setRedeemPointsInput(''); }}
+            className={cn('py-1.5 px-2 rounded-md transition-colors cursor-pointer', discountMode === 'policy' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
           >
-            Mã giảm giá
+            Chính sách
+          </button>
+          <button
+            type="button"
+            onClick={() => { setDiscountMode('promo'); setRedeemPointsInput(''); }}
+            className={cn('py-1.5 px-2 rounded-md transition-colors cursor-pointer', discountMode === 'promo' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
+          >
+            Mã KM
           </button>
           <button
             type="button"
@@ -169,7 +174,27 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
           </button>
         </div>
 
-        {discountMode === 'strategy' && (
+        {discountMode === 'policy' && (
+          <div className="space-y-1.5">
+            <select
+              value={selectedPolicyCode}
+              onChange={(e) => setSelectedPolicyCode(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg border border-input-border text-sm bg-surface-lowest cursor-pointer focus:border-primary outline-none"
+            >
+              {staticStrategies.length === 0 ? (
+                <option value="NONE">Không giảm giá</option>
+              ) : (
+                staticStrategies.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.displayName}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+        )}
+
+        {discountMode === 'promo' && (
           <div className="space-y-1.5">
             <div className="flex gap-1.5">
               <div className="relative flex-1">

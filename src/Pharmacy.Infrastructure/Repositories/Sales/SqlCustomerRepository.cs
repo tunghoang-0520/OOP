@@ -15,7 +15,7 @@ namespace Pharmacy.Infrastructure.Repositories.Sales;
 public sealed class SqlCustomerRepository : ICustomerRepository
 {
     private const string CustomerSelectColumns = """
-        CustomerId, CustomerCode, FullName, CustomerGroupId, PhoneNumber,
+        CustomerId, CustomerCode, FullName, PhoneNumber,
         DateOfBirth, Gender, Address, CitizenId, HealthInsuranceNumber,
         AllergyNotes, CurrentDebt, LoyaltyPoints, MemberTier, IsActive,
         CreatedAt, UpdatedAt
@@ -88,8 +88,7 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         string? keyword = null,
         CustomerTier? memberTier = null,
         bool? isActive = null,
-        IUnitOfWork? uow = null,
-        int? customerGroupId = null)
+        IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
@@ -98,7 +97,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
                 FROM dbo.Customer
                 WHERE (@MemberTier IS NULL OR MemberTier = @MemberTier)
                   AND (@IsActive IS NULL OR IsActive = @IsActive)
-                  AND (@CustomerGroupId IS NULL OR CustomerGroupId = @CustomerGroupId)
                   AND (@Keyword IS NULL
                        OR CustomerCode LIKE @KeywordPattern
                        OR FullName LIKE @KeywordPattern
@@ -114,7 +112,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@MemberTier", SqlDbType.TinyInt, memberTier.HasValue ? (byte)memberTier.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, isActive);
-            SqlRepositoryHelper.AddParam(cmd, "@CustomerGroupId", SqlDbType.Int, customerGroupId);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
 
@@ -137,12 +134,12 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         {
             const string sql = """
                 INSERT INTO dbo.Customer
-                    (CustomerCode, FullName, CustomerGroupId, PhoneNumber,
+                    (CustomerCode, FullName, PhoneNumber,
                      DateOfBirth, Gender, Address, CitizenId, HealthInsuranceNumber,
                      AllergyNotes, CurrentDebt, LoyaltyPoints, MemberTier, IsActive,
                      CreatedAt, UpdatedAt)
                 VALUES
-                    (@CustomerCode, @FullName, @CustomerGroupId, @PhoneNumber,
+                    (@CustomerCode, @FullName, @PhoneNumber,
                      @DateOfBirth, @Gender, @Address, @CitizenId, @HealthInsuranceNumber,
                      @AllergyNotes, @CurrentDebt, @LoyaltyPoints, @MemberTier, @IsActive,
                      @CreatedAt, @UpdatedAt);
@@ -173,7 +170,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
             const string sql = """
                 UPDATE dbo.Customer
                 SET FullName = @FullName,
-                    CustomerGroupId = @CustomerGroupId,
                     PhoneNumber = @PhoneNumber,
                     DateOfBirth = @DateOfBirth,
                     Gender = @Gender,
@@ -228,107 +224,9 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         });
     }
 
-    public IReadOnlyList<CustomerGroup> GetAllGroups(bool? isActive = null, IUnitOfWork? uow = null)
-    {
-        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                SELECT CustomerGroupId, GroupCode, GroupName, Description, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.CustomerGroup
-                WHERE (@IsActive IS NULL OR IsActive = @IsActive)
-                ORDER BY GroupCode ASC;
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, isActive);
-
-            var list = new List<CustomerGroup>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                list.Add(MapGroup(reader));
-            }
-
-            return (IReadOnlyList<CustomerGroup>)list.AsReadOnly();
-        });
-    }
-
-    public CustomerGroup? GetGroupById(int customerGroupId, IUnitOfWork? uow = null)
-    {
-        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                SELECT CustomerGroupId, GroupCode, GroupName, Description, IsActive, CreatedAt, UpdatedAt
-                FROM dbo.CustomerGroup
-                WHERE CustomerGroupId = @CustomerGroupId;
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@CustomerGroupId", SqlDbType.Int, customerGroupId);
-
-            using var reader = cmd.ExecuteReader();
-            return reader.Read() ? MapGroup(reader) : null;
-        });
-    }
-
-    public int AddGroup(CustomerGroup group, IUnitOfWork? uow = null)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-
-        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                INSERT INTO dbo.CustomerGroup
-                    (GroupCode, GroupName, Description, IsActive, CreatedAt, UpdatedAt)
-                VALUES
-                    (@GroupCode, @GroupName, @Description, @IsActive, @CreatedAt, @UpdatedAt);
-                SELECT CAST(SCOPE_IDENTITY() AS INT);
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@GroupCode", SqlDbType.NVarChar, group.GroupCode);
-            SqlRepositoryHelper.AddParam(cmd, "@GroupName", SqlDbType.NVarChar, group.GroupName);
-            SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, group.Description);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, group.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, group.CreatedAt);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, group.UpdatedAt);
-
-            int newId = Convert.ToInt32(cmd.ExecuteScalar());
-            group.SetId(newId);
-            return newId;
-        });
-    }
-
-    public void UpdateGroup(CustomerGroup group, IUnitOfWork? uow = null)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-
-        SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                UPDATE dbo.CustomerGroup
-                SET GroupName = @GroupName,
-                    Description = @Description,
-                    IsActive = @IsActive,
-                    UpdatedAt = @UpdatedAt
-                WHERE CustomerGroupId = @CustomerGroupId;
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@CustomerGroupId", SqlDbType.Int, group.Id);
-            SqlRepositoryHelper.AddParam(cmd, "@GroupName", SqlDbType.NVarChar, group.GroupName);
-            SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, group.Description);
-            SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, group.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, group.UpdatedAt ?? DateTime.Now);
-
-            cmd.ExecuteNonQuery();
-        });
-    }
-
     private static void AddCustomerProfileParams(SqlCommand cmd, Customer customer)
     {
         SqlRepositoryHelper.AddParam(cmd, "@FullName", SqlDbType.NVarChar, customer.FullName);
-        SqlRepositoryHelper.AddParam(cmd, "@CustomerGroupId", SqlDbType.Int, customer.CustomerGroupId);
         SqlRepositoryHelper.AddParam(cmd, "@PhoneNumber", SqlDbType.NVarChar, customer.PhoneNumber);
         SqlRepositoryHelper.AddParam(cmd, "@DateOfBirth", SqlDbType.Date, customer.DateOfBirth?.Date);
         SqlRepositoryHelper.AddParam(cmd, "@Gender", SqlDbType.TinyInt, customer.Gender);
@@ -344,32 +242,19 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         return new Customer(
             customerCode: reader.GetString(1),
             fullName: reader.GetString(2),
-            phoneNumber: reader.IsDBNull(4) ? null : reader.GetString(4),
-            loyaltyPoints: reader.GetInt32(12),
-            memberTier: (CustomerTier)reader.GetByte(13),
-            isActive: reader.GetBoolean(14),
+            phoneNumber: reader.IsDBNull(3) ? null : reader.GetString(3),
+            loyaltyPoints: reader.GetInt32(11),
+            memberTier: (CustomerTier)reader.GetByte(12),
+            isActive: reader.GetBoolean(13),
             id: reader.GetInt32(0),
-            createdAt: reader.GetDateTime(15),
-            updatedAt: reader.IsDBNull(16) ? null : reader.GetDateTime(16),
-            customerGroupId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
-            dateOfBirth: reader.IsDBNull(5) ? null : reader.GetDateTime(5),
-            gender: reader.IsDBNull(6) ? null : reader.GetByte(6),
-            address: reader.IsDBNull(7) ? null : reader.GetString(7),
-            citizenId: reader.IsDBNull(8) ? null : reader.GetString(8),
-            healthInsuranceNumber: reader.IsDBNull(9) ? null : reader.GetString(9),
-            allergyNotes: reader.IsDBNull(10) ? null : reader.GetString(10),
-            currentDebt: reader.GetDecimal(11));
-    }
-
-    private static CustomerGroup MapGroup(SqlDataReader reader)
-    {
-        return new CustomerGroup(
-            groupCode: reader.GetString(1),
-            groupName: reader.GetString(2),
-            description: reader.IsDBNull(3) ? null : reader.GetString(3),
-            isActive: reader.GetBoolean(4),
-            id: reader.GetInt32(0),
-            createdAt: reader.GetDateTime(5),
-            updatedAt: reader.IsDBNull(6) ? null : reader.GetDateTime(6));
+            createdAt: reader.GetDateTime(14),
+            updatedAt: reader.IsDBNull(15) ? null : reader.GetDateTime(15),
+            dateOfBirth: reader.IsDBNull(4) ? null : reader.GetDateTime(4),
+            gender: reader.IsDBNull(5) ? null : reader.GetByte(5),
+            address: reader.IsDBNull(6) ? null : reader.GetString(6),
+            citizenId: reader.IsDBNull(7) ? null : reader.GetString(7),
+            healthInsuranceNumber: reader.IsDBNull(8) ? null : reader.GetString(8),
+            allergyNotes: reader.IsDBNull(9) ? null : reader.GetString(9),
+            currentDebt: reader.GetDecimal(10));
     }
 }

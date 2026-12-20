@@ -18,7 +18,6 @@ public sealed class CustomersController : ControllerBase
         string CustomerCode,
         string FullName,
         string? PhoneNumber,
-        int? CustomerGroupId = null,
         DateTime? DateOfBirth = null,
         byte? Gender = null,
         string? Address = null,
@@ -30,7 +29,6 @@ public sealed class CustomersController : ControllerBase
     public sealed record UpdateCustomerRequest(
         string FullName,
         string? PhoneNumber,
-        int? CustomerGroupId = null,
         DateTime? DateOfBirth = null,
         byte? Gender = null,
         string? Address = null,
@@ -56,10 +54,9 @@ public sealed class CustomersController : ControllerBase
     public ActionResult<IReadOnlyList<Customer>> Search(
         [FromQuery] string? keyword = null,
         [FromQuery] CustomerTier? tier = null,
-        [FromQuery] bool includeInactive = false,
-        [FromQuery] int? customerGroupId = null)
+        [FromQuery] bool includeInactive = false)
     {
-        return Ok(_customerService.Search(keyword, tier, includeInactive ? null : true, customerGroupId));
+        return Ok(_customerService.Search(keyword, tier, includeInactive ? null : true));
     }
 
     [HttpGet("{id:int}")]
@@ -90,7 +87,6 @@ public sealed class CustomersController : ControllerBase
             request.CustomerCode,
             request.FullName,
             request.PhoneNumber,
-            request.CustomerGroupId,
             request.DateOfBirth,
             request.Gender,
             request.Address,
@@ -108,7 +104,6 @@ public sealed class CustomersController : ControllerBase
             id,
             request.FullName,
             request.PhoneNumber,
-            request.CustomerGroupId,
             request.DateOfBirth,
             request.Gender,
             request.Address,

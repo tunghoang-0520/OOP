@@ -8,6 +8,7 @@ using Pharmacy.Sales.Services;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
+using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
 using Pharmacy.WebApi.Middleware;
 using Pharmacy.WebApi.Services;
@@ -21,6 +22,7 @@ namespace Pharmacy.WebApi.Controllers;
 public sealed class ReportsController : ControllerBase
 {
     private readonly ISystemConfigProvider _systemConfigProvider;
+    private readonly IRbacMatrixProvider _rbacMatrixProvider;
     private readonly ICurrentUserContext _userContext;
     private readonly InventoryReportService _inventoryReportService;
     private readonly ConsolidatedReportService _consolidatedReportService;
@@ -34,6 +36,7 @@ public sealed class ReportsController : ControllerBase
 
     public ReportsController(
         ISystemConfigProvider systemConfigProvider,
+        IRbacMatrixProvider rbacMatrixProvider,
         ICurrentUserContext userContext,
         InventoryReportService inventoryReportService,
         ConsolidatedReportService consolidatedReportService,
@@ -46,6 +49,7 @@ public sealed class ReportsController : ControllerBase
         ReturnExchangeService returnService)
     {
         _systemConfigProvider = systemConfigProvider;
+        _rbacMatrixProvider = rbacMatrixProvider;
         _userContext = userContext;
         _inventoryReportService = inventoryReportService;
         _consolidatedReportService = consolidatedReportService;
@@ -70,7 +74,6 @@ public sealed class ReportsController : ControllerBase
         [FromQuery] DateTime? referenceDate = null,
         [FromQuery] int? warningDays = null,
         [FromQuery] int? drugId = null,
-        [FromQuery] int? categoryId = null,
         [FromQuery] BatchStatus? status = null,
         [FromQuery] bool onlyNearOrExpired = false)
     {
@@ -78,7 +81,6 @@ public sealed class ReportsController : ControllerBase
             referenceDate: referenceDate ?? DateTime.Today,
             warningDays: warningDays ?? _systemConfigProvider.Current.NearExpiryWarningDays,
             drugId: drugId,
-            drugGroupId: categoryId,
             status: status,
             onlyNearExpiryOrExpired: onlyNearOrExpired));
     }
@@ -90,8 +92,8 @@ public sealed class ReportsController : ControllerBase
         [FromQuery] DateTime? toDate = null,
         [FromQuery] int? supplierId = null)
     {
-        DateTime to = (toDate ?? DateTime.Today).Date;
-        DateTime from = (fromDate ?? to.AddMonths(-3)).Date;
+        DateTime to = (toDate ?? DateTime.Today).Date.AddDays(1).AddSeconds(-1);
+        DateTime from = (fromDate ?? to.Date.AddMonths(-3)).Date;
         return Ok(_inventoryReportService.GetProcurementAndDebtReport(from, to, supplierId));
     }
 
@@ -164,10 +166,36 @@ public sealed class ReportsController : ControllerBase
         [FromQuery] string? rxFilter = "RX",
         [FromQuery] string? keyword = null,
         [FromQuery] int? drugId = null,
-        [FromQuery] int? categoryId = null,
         [FromQuery] BatchStatus? status = null,
         [FromQuery] bool onlyNearOrExpired = false)
     {
+        string normalizedType = reportType.ToLowerInvariant();
+        string? featureKey = normalizedType switch
+        {
+            "bc01" => "reports-inventory",
+            "bc02" => "reports-procurement",
+            "bc03" => "reports-revenue",
+            "bc04" => "reports-prescriptions",
+            "bc05" => "reports-profit",
+            _ => null
+        };
+
+        if (featureKey is null)
+        {
+            return BadRequest(new { errorCode = "INVALID_REPORT_TYPE", message = $"Loại báo cáo '{reportType}' không được hỗ trợ." });
+        }
+
+        IReadOnlyList<UserRole> allowedRoles = _rbacMatrixProvider.GetAllowedRoles(featureKey);
+        if (_userContext.Role is null || !allowedRoles.Contains(_userContext.Role.Value))
+        {
+            throw new UnauthorizedAccessDomainException(
+                allowedRoles,
+                _userContext.Role,
+                $"Vai trò '{_userContext.Role?.ToString() ?? "Anonymous"}' không có quyền xuất báo cáo '{reportType}' theo ma trận phân quyền hiện tại.");
+        }
+
+        using var _ = RoleGuard.BeginDynamicFeatureScope(allowedRoles);
+
         DateTime to = (toDate ?? DateTime.Today).Date;
         DateTime from = (fromDate ?? to.AddMonths(-3)).Date;
         DateTime refDate = (referenceDate ?? DateTime.Today).Date;
@@ -177,12 +205,12 @@ public sealed class ReportsController : ControllerBase
         ReportExportRequest exportRequest;
         string prefix;
 
-        switch (reportType.ToLowerInvariant())
+        switch (normalizedType)
         {
             case "bc01":
             {
                 StockExpiryReportResult stock = _inventoryReportService.GetStockAndNearExpiryReport(
-                    refDate, warnDays, drugId, categoryId, status, onlyNearOrExpired);
+                    refDate, warnDays, drugId, status, onlyNearOrExpired);
                 exportRequest = new ReportExportRequest(
                     ReportTitle: "BÁO CÁO TỒN KHO",
                     Subtitle: $"Mốc kiểm tra: {refDate:dd/MM/yyyy} | Ngưỡng cận date: {warnDays} ngày",
@@ -190,14 +218,13 @@ public sealed class ReportsController : ControllerBase
                     GeneratedBy: generatedBy,
                     Headers:
                     [
-                        "Mã thuốc", "Tên thuốc", "Nhóm", "ĐVT", "Số lô",
+                        "Mã thuốc", "Tên thuốc", "ĐVT", "Số lô",
                         "NSX", "HSD", "Còn lại (ngày)", "SL Tồn", "Giá vốn", "Giá trị tồn", "Trạng thái"
                     ],
                     Rows: stock.Items.Select(i => (IReadOnlyList<string>)
                     [
                         i.Row.DrugCode,
                         i.Row.DrugName,
-                        i.Row.GroupName,
                         i.Row.Unit,
                         i.Row.BatchNumber,
                         i.Row.ManufactureDate.ToString("dd/MM/yyyy"),
@@ -220,7 +247,7 @@ public sealed class ReportsController : ControllerBase
             }
             case "bc02":
             {
-                ProcurementDebtReportResult debt = _inventoryReportService.GetProcurementAndDebtReport(from, to, supplierId);
+                ProcurementDebtReportResult debt = _inventoryReportService.GetProcurementAndDebtReport(from, to.Date.AddDays(1).AddSeconds(-1), supplierId);
                 exportRequest = new ReportExportRequest(
                     ReportTitle: "BÁO CÁO NHẬP HÀNG",
                     Subtitle: $"Từ ngày {from:dd/MM/yyyy} đến ngày {to:dd/MM/yyyy}",

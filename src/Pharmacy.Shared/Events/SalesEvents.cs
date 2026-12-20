@@ -8,18 +8,6 @@ namespace Pharmacy.Shared.Events;
 /// </summary>
 
 /// <summary>
-/// Sự kiện khách hàng thay đổi hạng thành viên sau khi tích điểm hoặc hoàn điểm do hủy hóa đơn (BR10).
-/// </summary>
-public sealed record CustomerTierChangedEvent(
-    int CustomerId,
-    string CustomerCode,
-    string FullName,
-    CustomerTier PreviousTier,
-    CustomerTier NewTier,
-    int CurrentPoints,
-    DateTime ChangedAt);
-
-/// <summary>
 /// Sự kiện hoàn tất phiếu đổi trả thuốc (BFD 4.3, BR15).
 /// </summary>
 public sealed record ReturnExchangeCompletedEvent(

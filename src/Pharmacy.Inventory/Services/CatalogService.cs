@@ -1,5 +1,6 @@
 using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Repositories;
+using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
@@ -8,7 +9,7 @@ using Pharmacy.Shared.Security;
 namespace Pharmacy.Inventory.Services;
 
 /// <summary>
-/// Dịch vụ quản lý Danh mục Nhóm thuốc, Thuốc &amp; Nhà cung cấp (UC01) kèm kiểm tra RBAC.
+/// Dịch vụ quản lý Danh mục Thuốc &amp; Nhà cung cấp (UC01) kèm kiểm tra RBAC.
 /// </summary>
 public sealed class CatalogService
 {
@@ -16,12 +17,14 @@ public sealed class CatalogService
     private readonly ISupplierRepository _supplierRepo;
     private readonly ICurrentUserContext _userContext;
     private readonly IDrugUnitConversionRepository? _unitConversionRepo;
+    private readonly IUnitOfWork? _uow;
 
     public CatalogService(
         IDrugRepository drugRepo,
         ISupplierRepository supplierRepo,
         ICurrentUserContext userContext,
-        IDrugUnitConversionRepository? unitConversionRepo = null)
+        IDrugUnitConversionRepository? unitConversionRepo = null,
+        IUnitOfWork? uow = null)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(supplierRepo);
@@ -31,23 +34,17 @@ public sealed class CatalogService
         _supplierRepo = supplierRepo;
         _userContext = userContext;
         _unitConversionRepo = unitConversionRepo;
-    }
-
-    public IReadOnlyList<DrugCategory> GetAllGroups(bool includeInactive = false)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-        return _drugRepo.GetAllGroups(includeInactive);
+        _uow = uow;
     }
 
     public IReadOnlyList<DrugSummaryDto> SearchDrugs(
         string? keyword = null,
-        int? drugGroupId = null,
         bool onlyBelowMinimum = false,
         bool includeInactive = false,
         bool? isPrescriptionDrug = null)
     {
         RoleGuard.RequireAuthenticated(_userContext);
-        return _drugRepo.Search(keyword, drugGroupId, onlyBelowMinimum, includeInactive, isPrescriptionDrug: isPrescriptionDrug);
+        return _drugRepo.Search(keyword, onlyBelowMinimum, includeInactive, isPrescriptionDrug: isPrescriptionDrug);
     }
 
     public Drug? GetDrugByCode(string drugCode)
@@ -99,6 +96,7 @@ public sealed class CatalogService
         ArgumentNullException.ThrowIfNull(items);
 
         var distinctUnits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var distinctBarcodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var normalized = new List<DrugUnitConversion>(items.Count);
         int sortOrder = 0;
 
@@ -111,16 +109,22 @@ public sealed class CatalogService
 
             if (!string.IsNullOrWhiteSpace(item.Barcode))
             {
-                DrugUnitConversion? existingConv = _unitConversionRepo.GetByBarcode(item.Barcode);
-                if (existingConv is not null && existingConv.DrugId != drugId)
+                string trimmedBarcode = item.Barcode.Trim();
+                if (!distinctBarcodes.Add(trimmedBarcode))
                 {
-                    throw new BusinessRuleException($"Mã vạch '{item.Barcode}' đã được gán cho đơn vị của một thuốc khác.");
+                    throw new ValidationDomainException($"Mã vạch '{trimmedBarcode}' bị trùng lặp trong danh sách quy đổi gửi lên.");
                 }
 
-                Drug? existingDrug = _drugRepo.GetByBarcode(item.Barcode);
+                DrugUnitConversion? existingConv = _unitConversionRepo.GetByBarcode(trimmedBarcode);
+                if (existingConv is not null && existingConv.DrugId != drugId)
+                {
+                    throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho đơn vị của một thuốc khác.");
+                }
+
+                Drug? existingDrug = _drugRepo.GetByBarcode(trimmedBarcode);
                 if (existingDrug is not null && existingDrug.Id != drugId)
                 {
-                    throw new BusinessRuleException($"Mã vạch '{item.Barcode}' đã được gán cho thuốc '{existingDrug.DrugName}'.");
+                    throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho thuốc '{existingDrug.DrugName}'.");
                 }
             }
 
@@ -134,7 +138,25 @@ public sealed class CatalogService
                 sortOrder: sortOrder++));
         }
 
-        _unitConversionRepo.ReplaceForDrug(drug.Id, normalized);
+        if (_uow is not null)
+        {
+            _uow.BeginTransaction();
+            try
+            {
+                _unitConversionRepo.ReplaceForDrug(drug.Id, normalized, _uow);
+                _uow.Commit();
+            }
+            catch
+            {
+                _uow.Rollback();
+                throw;
+            }
+        }
+        else
+        {
+            _unitConversionRepo.ReplaceForDrug(drug.Id, normalized);
+        }
+
         return _unitConversionRepo.GetByDrugId(drug.Id);
     }
 
@@ -146,63 +168,28 @@ public sealed class CatalogService
         return _supplierRepo.GetAll(keyword, includeInactive);
     }
 
-    public int CreateGroup(DrugCategory drugGroup)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        ArgumentNullException.ThrowIfNull(drugGroup);
-
-        if (_drugRepo.GetAllGroups(includeInactive: true)
-            .Any(g => string.Equals(g.GroupCode, drugGroup.GroupCode, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new BusinessRuleException($"Mã nhóm thuốc '{drugGroup.GroupCode}' đã tồn tại trong hệ thống.");
-        }
-
-        return _drugRepo.AddGroup(drugGroup);
-    }
-
-    public void UpdateGroup(int drugGroupId, string groupName, string? description)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        DrugCategory group = _drugRepo.GetGroupById(drugGroupId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhóm thuốc #{drugGroupId}.");
-
-        group.UpdateInfo(groupName, description);
-        _drugRepo.UpdateGroup(group);
-    }
-
-    public void SetGroupActiveState(int drugGroupId, bool isActive)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        DrugCategory group = _drugRepo.GetGroupById(drugGroupId)
-            ?? throw new ValidationDomainException($"Không tìm thấy nhóm thuốc #{drugGroupId}.");
-
-        if (isActive)
-        {
-            group.Activate();
-        }
-        else
-        {
-            group.Deactivate();
-        }
-
-        _drugRepo.UpdateGroup(group);
-    }
-
     public int CreateDrug(Drug drug)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         ArgumentNullException.ThrowIfNull(drug);
-
-        RequireActiveGroup(drug.DrugGroupId);
 
         if (_drugRepo.GetByCode(drug.DrugCode) is not null)
         {
             throw new BusinessRuleException($"Mã thuốc '{drug.DrugCode}' đã tồn tại trong hệ thống.");
         }
 
-        if (!string.IsNullOrWhiteSpace(drug.Barcode) && _drugRepo.GetByBarcode(drug.Barcode) is not null)
+        if (!string.IsNullOrWhiteSpace(drug.Barcode))
         {
-            throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho một thuốc khác.");
+            if (_drugRepo.GetByBarcode(drug.Barcode) is not null)
+            {
+                throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho một thuốc khác.");
+            }
+
+            DrugUnitConversion? existingConv = _unitConversionRepo?.GetByBarcode(drug.Barcode);
+            if (existingConv is not null && existingConv.DrugId != drug.Id)
+            {
+                throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho đơn vị quy đổi của một thuốc khác.");
+            }
         }
 
         return _drugRepo.Add(drug);
@@ -211,7 +198,6 @@ public sealed class CatalogService
     public void UpdateDrug(
         int drugId,
         string drugName,
-        int drugGroupId,
         string activeIngredient,
         string unit,
         decimal listPrice,
@@ -235,20 +221,24 @@ public sealed class CatalogService
         Drug drug = _drugRepo.GetById(drugId)
             ?? throw new ValidationDomainException($"Không tìm thấy thuốc #{drugId}.");
 
-        RequireActiveGroup(drugGroupId);
-
         if (!string.IsNullOrWhiteSpace(barcode))
         {
-            Drug? existingByBarcode = _drugRepo.GetByBarcode(barcode.Trim());
+            string trimmedBarcode = barcode.Trim();
+            Drug? existingByBarcode = _drugRepo.GetByBarcode(trimmedBarcode);
             if (existingByBarcode is not null && existingByBarcode.Id != drugId)
             {
-                throw new BusinessRuleException($"Mã vạch '{barcode.Trim()}' đã được gán cho thuốc '{existingByBarcode.DrugName}'.");
+                throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho thuốc '{existingByBarcode.DrugName}'.");
+            }
+
+            DrugUnitConversion? existingConv = _unitConversionRepo?.GetByBarcode(trimmedBarcode);
+            if (existingConv is not null && existingConv.DrugId != drugId)
+            {
+                throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho đơn vị quy đổi của một thuốc khác.");
             }
         }
 
         drug.UpdateDetails(
             drugName,
-            drugGroupId,
             activeIngredient,
             unit,
             storageCondition: storageCondition,
@@ -272,19 +262,6 @@ public sealed class CatalogService
         drug.UpdateMinimumStockThreshold(minimumStockLevel);
         drug.UpdateMaximumStockThreshold(preservedMaxStock);
         _drugRepo.Update(drug);
-    }
-
-    private DrugCategory RequireActiveGroup(int drugGroupId)
-    {
-        DrugCategory group = _drugRepo.GetGroupById(drugGroupId)
-            ?? throw new ValidationDomainException($"Nhóm thuốc #{drugGroupId} không tồn tại.");
-
-        if (!group.IsActive)
-        {
-            throw new BusinessRuleException($"Nhóm thuốc '{group.GroupName}' đã bị khóa, không thể gắn thuốc vào nhóm này.");
-        }
-
-        return group;
     }
 
     public void SetDrugActiveState(int drugId, bool isActive)

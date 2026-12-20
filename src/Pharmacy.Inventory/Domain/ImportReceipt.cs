@@ -15,6 +15,7 @@ public sealed class ImportReceipt : BaseDocument
     public decimal VatPercent { get; private set; }
     public decimal VatAmount { get; private set; }
     public decimal PaidAmount { get; private set; }
+    public decimal TotalImportAmount => CalculateTotalAmount();
     public decimal DebtIncreaseAmount => Math.Max(0m, CalculateTotalAmount() - PaidAmount);
     public string ImportReceiptCode => DocumentCode;
     public IReadOnlyList<ImportReceiptItem> Items => _items.AsReadOnly();
@@ -130,6 +131,7 @@ public sealed class ImportReceipt : BaseDocument
         }
 
         _items.Add(item);
+        RecalculateVatAmount();
         MarkUpdated(now);
         return item;
     }
@@ -174,6 +176,7 @@ public sealed class ImportReceipt : BaseDocument
 
         target.UpdateLine(newBatchNumber, manufactureDate, expiryDate, quantity, unitImportPrice, now);
         target.ValidateShelfLifeForImport(DocumentDate);
+        RecalculateVatAmount();
         MarkUpdated(now);
     }
 
@@ -186,6 +189,7 @@ public sealed class ImportReceipt : BaseDocument
             ?? throw new ValidationDomainException($"Không tìm thấy dòng thuốc #{drugId} lô '{batchNumber}' để xóa.");
 
         _items.Remove(target);
+        RecalculateVatAmount();
         MarkUpdated(now);
     }
 
@@ -246,6 +250,15 @@ public sealed class ImportReceipt : BaseDocument
 
         Status = DocumentStatus.Cancelled;
         MarkUpdated(now);
+    }
+
+    private void RecalculateVatAmount()
+    {
+        if (VatPercent > 0m)
+        {
+            decimal netAfterDiscount = Math.Max(0m, CalculateSubtotal() - DiscountAmount);
+            VatAmount = Math.Round(netAfterDiscount * VatPercent / 100m, 2, MidpointRounding.AwayFromZero);
+        }
     }
 
     public decimal CalculateSubtotal()

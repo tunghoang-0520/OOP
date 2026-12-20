@@ -3,7 +3,6 @@ import type { CustomerTier, DocumentStatus, PaymentMethod } from '../../../lib/f
 export interface DrugDto {
   drugId: number;
   drugCode: string;
-  drugGroupId?: number;
   barcode: string | null;
   drugName: string;
   activeIngredient: string;
@@ -25,13 +24,6 @@ export interface SalesPricingTaxRulesDto {
   loyaltyEarnAmountPerPoint: number;
   loyaltyPointRedemptionValue: number;
   maxLoyaltyRedeemPercent: number;
-}
-
-export interface DrugCategoryDto {
-  id: number;
-  groupCode: string;
-  groupName: string;
-  isActive: boolean;
 }
 
 export interface CustomerDto {
@@ -112,10 +104,24 @@ export interface CartLine {
   maxStock: number;
 }
 
-export interface ExchangeLocationState {
-  exchangeCustomerId?: number | null;
-  exchangeNote?: string;
-  replacementDrugId?: number | null;
-  replacementQuantity?: number;
-  prefillCustomerId?: number | null;
+export interface VietQrPayloadDto {
+  qrPayload: string;
+  bankBin: string;
+  bankShortName: string;
+  accountNumber: string;
+  accountName: string;
+  amount: number;
+  invoiceCode: string;
+  transferContent: string;
+}
+
+export interface DiscountStrategyOptionDto {
+  code: string;
+  displayName: string;
+}
+
+export interface CompletedReceiptState {
+  result: CompleteSaleResultDto;
+  customerName: string;
+  customerPhone?: string;
 }

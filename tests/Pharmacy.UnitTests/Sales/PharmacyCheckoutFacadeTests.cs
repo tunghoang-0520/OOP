@@ -47,7 +47,6 @@ public sealed class PharmacyCheckoutFacadeTests
                 DrugId: 1,
                 DrugCode: "TH001",
                 DrugName: "Hapacol 500mg",
-                DrugGroupId: 2,
                 ActiveIngredient: "Paracetamol 500mg",
                 Unit: "Hộp",
                 ListPrice: 25_000m,
@@ -156,7 +155,6 @@ public sealed class PharmacyCheckoutFacadeTests
                 DrugId: 1,
                 DrugCode: "TH001",
                 DrugName: "Hapacol 500mg",
-                DrugGroupId: 2,
                 ActiveIngredient: "Paracetamol 500mg",
                 Unit: "Hộp",
                 ListPrice: 25_000m,
@@ -228,7 +226,6 @@ public sealed class PharmacyCheckoutFacadeTests
                 DrugId: 1,
                 DrugCode: "TH001",
                 DrugName: "Hapacol 500mg",
-                DrugGroupId: 2,
                 ActiveIngredient: "Paracetamol 500mg",
                 Unit: "Hộp",
                 ListPrice: 50_000m,
@@ -278,7 +275,7 @@ public sealed class PharmacyCheckoutFacadeTests
         var uowMock = new Mock<IUnitOfWork>();
         inventoryQueryMock
             .Setup(q => q.GetDrugInfo(1))
-            .Returns(new DrugSummaryDto(1, "TH001", "Hapacol", 2, "Paracetamol", "Hộp", 50_000m, 10, 100, true));
+            .Returns(new DrugSummaryDto(1, "TH001", "Hapacol", "Paracetamol", "Hộp", 50_000m, 10, 100, true));
         inventoryServiceMock
             .Setup(s => s.AllocateAndDeductFefo(1, 1, SaleTime, uowMock.Object))
             .Returns([new BatchAllocationResult(1, 10, "LOT01", SaleTime.AddMonths(12), 1, 30_000m)]);
@@ -314,7 +311,7 @@ public sealed class PharmacyCheckoutFacadeTests
 
         inventoryQueryMock
             .Setup(q => q.GetDrugInfo(1))
-            .Returns(new DrugSummaryDto(1, "TH001", "Hapacol", 2, "Paracetamol", "Hộp", 50_000m, 10, 100, true));
+            .Returns(new DrugSummaryDto(1, "TH001", "Hapacol", "Paracetamol", "Hộp", 50_000m, 10, 100, true));
         inventoryServiceMock
             .Setup(s => s.AllocateAndDeductFefo(1, 1, SaleTime, uowMock.Object))
             .Returns([new BatchAllocationResult(1, 10, "LOT01", SaleTime.AddMonths(12), 1, 30_000m)]);
@@ -337,5 +334,85 @@ public sealed class PharmacyCheckoutFacadeTests
                 ManualDiscountAmount: 5_000m)));
 
         uowMock.Verify(u => u.Rollback(), Times.Once);
+    }
+
+    [Fact]
+    public void CancelInvoice_Within24hAfterRedeemedPointsSale_RestoresRedeemedPointsAndDeductsEarnedPointsInTransaction()
+    {
+        // Arrange — Khách hàng ban đầu có 50 điểm
+        var userContext = new CurrentUserContext();
+        userContext.SetCurrentUser(3, "banhang01", "Nhân Viên Bán Hàng", UserRole.Pharmacist);
+
+        var customer = new Customer(
+            customerCode: "KH-BUG1",
+            fullName: "Nguyễn Văn A",
+            phoneNumber: "0901234567",
+            loyaltyPoints: 50,
+            id: 1);
+
+        var inventoryServiceMock = new Mock<IInventoryService>();
+        var inventoryQueryMock = new Mock<IInventoryQueryService>();
+        var invoiceRepoMock = new Mock<IInvoiceRepository>();
+        var customerRepoMock = new Mock<ICustomerRepository>();
+        var uowMock = new Mock<IUnitOfWork>();
+        var eventBusMock = new Mock<IPharmacyEventBus>();
+
+        customerRepoMock.Setup(r => r.GetById(1, uowMock.Object)).Returns(customer);
+        customerRepoMock.Setup(r => r.GetById(1, null)).Returns(customer);
+        inventoryQueryMock
+            .Setup(q => q.GetDrugInfo(1))
+            .Returns(new DrugSummaryDto(1, "TH001", "Hapacol 500mg", "Paracetamol", "Hộp", 50_000m, 10, 100, true));
+        inventoryServiceMock
+            .Setup(s => s.AllocateAndDeductFefo(1, 2, SaleTime, uowMock.Object))
+            .Returns([new BatchAllocationResult(10, 1, "LOT01", SaleTime.AddMonths(12), 2, 30_000m)]);
+
+        Invoice? savedInvoice = null;
+        invoiceRepoMock
+            .Setup(r => r.Insert(It.IsAny<Invoice>(), uowMock.Object))
+            .Callback<Invoice, IUnitOfWork?>((inv, _) =>
+            {
+                inv.SetId(201);
+                savedInvoice = inv;
+            })
+            .Returns(201);
+
+        var facade = new PharmacyCheckoutFacade(
+            inventoryServiceMock.Object,
+            inventoryQueryMock.Object,
+            invoiceRepoMock.Object,
+            customerRepoMock.Object,
+            new DiscountStrategyResolver([new NoDiscountStrategy()]),
+            uowMock.Object,
+            eventBusMock.Object,
+            userContext);
+
+        // Act 1 — Bán hàng dùng 20 điểm: Subtotal = 100,000; Discount = 20,000; Total = 80,000; Earned = 8; Điểm còn 38
+        CompleteSaleResult saleResult = facade.CompleteSale(new CompleteSaleRequest(
+            InvoiceCode: "HD-BUG1-POINTS",
+            Items: [new SaleItemRequest(DrugId: 1, Quantity: 2)],
+            CustomerId: 1,
+            SaleDate: SaleTime,
+            RedeemedPoints: 20));
+
+        Assert.Equal("POINTS:20", saleResult.Invoice.DiscountStrategyCode);
+        Assert.Equal(8, saleResult.PointsEarned);
+        Assert.Equal(38, customer.LoyaltyPoints);
+
+        // Arrange 2 — Admin hủy hóa đơn trong vòng 24h
+        userContext.SetCurrentUser(1, "admin", "Chủ Nhà Thuốc", UserRole.Admin);
+        invoiceRepoMock.Setup(r => r.GetById(201, null)).Returns(savedInvoice);
+        invoiceRepoMock.Setup(r => r.GetById(201, uowMock.Object)).Returns(savedInvoice);
+        DateTime cancelTime = SaleTime.AddHours(2);
+
+        // Act 2
+        Invoice cancelled = facade.CancelInvoice(201, "Khách đổi ý trả lại hóa đơn", cancelTime);
+
+        // Assert — Hoàn lại 20 điểm đã tiêu, trừ lại 8 điểm đã cộng: 38 - 8 + 20 = 50
+        Assert.Equal(DocumentStatus.Cancelled, cancelled.Status);
+        Assert.Equal(50, customer.LoyaltyPoints);
+        customerRepoMock.Verify(
+            r => r.UpdateLoyalty(1, 50, It.IsAny<CustomerTier>(), cancelTime, uowMock.Object),
+            Times.Once);
+        uowMock.Verify(u => u.Commit(), Times.Exactly(2));
     }
 }

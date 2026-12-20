@@ -7,7 +7,7 @@ import { apiGet, apiPost, apiPut, ApiError } from '../../lib/apiClient';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { formatDateTime, formatVnd } from '../../lib/formatters';
-import type { VietQrPayloadDto } from './VietQrPaymentModal';
+import type { VietQrPayloadDto } from './pos/posTypes';
 
 interface VietQrSettingDto {
   id: number;

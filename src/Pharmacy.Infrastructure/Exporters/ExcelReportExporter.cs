@@ -6,23 +6,18 @@ using Pharmacy.Shared.Exceptions;
 namespace Pharmacy.Infrastructure.Exporters;
 
 /// <summary>
-/// Bộ xuất báo cáo Excel (.xlsx) sử dụng ClosedXML điền dữ liệu trực tiếp vào khung mẫu dùng chung.
+/// Bộ xuất báo cáo Excel (.xlsx) sử dụng ClosedXML tạo workbook trực tiếp.
 /// </summary>
 public sealed class ExcelReportExporter : IReportExporter
 {
-    private const string TableHeaderToken = "{{TABLE_HEADER}}";
-    private const string TableDataToken = "{{TABLE_DATA}}";
-    private const string TableStartToken = "{{TABLE_START}}";
-    private const string SummaryStartToken = "{{SUMMARY_START}}";
+    private static readonly XLColor HeaderFillColor = XLColor.FromHtml("#0F766E");
+    private static readonly XLColor ZebraFillColor = XLColor.FromHtml("#F0FDFA");
+    private static readonly XLColor BorderColor = XLColor.FromHtml("#CBD5E1");
 
-    private readonly IExcelReportTemplateProvider? _templateProvider;
     private readonly ISystemConfigProvider? _systemConfigProvider;
 
-    public ExcelReportExporter(
-        IExcelReportTemplateProvider? templateProvider = null,
-        ISystemConfigProvider? systemConfigProvider = null)
+    public ExcelReportExporter(ISystemConfigProvider? systemConfigProvider = null)
     {
-        _templateProvider = templateProvider;
         _systemConfigProvider = systemConfigProvider;
     }
 
@@ -52,40 +47,21 @@ public sealed class ExcelReportExporter : IReportExporter
                 Directory.CreateDirectory(directory);
             }
 
-            ExcelTemplateInfoDto? templateInfo = _templateProvider?.GetTemplateInfo();
-            bool includeRowNumbers = templateInfo is not null &&
-                                     templateInfo.Mode != "UPLOADED_XLSX" &&
-                                     templateInfo.BuilderConfig.IncludeRowNumbers;
-            bool enableZebra = templateInfo is null ||
-                               (templateInfo.Mode != "UPLOADED_XLSX" && templateInfo.BuilderConfig.EnableZebraStriping);
-            string accentHex = templateInfo?.BuilderConfig.AccentBackgroundHex ?? "#F0FDFA";
+            using var workbook = new XLWorkbook();
+            IXLWorksheet sheet = workbook.Worksheets.Add("Báo cáo");
 
-            using Stream templateStream = _templateProvider?.OpenTemplateStream()
-                ?? new MemoryStream(DefaultExcelTemplateBuilder.BuildTemplateBytes(), writable: false);
-            using var workbook = new XLWorkbook(templateStream);
+            int colCount = request.Headers.Count;
+            int bannerSpan = Math.Max(colCount, 2);
+            int row = RenderHeaderBlock(sheet, request, _systemConfigProvider?.Current, bannerSpan);
 
-            Dictionary<string, string> scalarTokens = BuildScalarTokens(request, _systemConfigProvider?.Current);
-            ReplaceScalarTokens(workbook, scalarTokens);
+            row = RenderTable(sheet, row, request.Headers, request.Rows);
 
-            IXLWorksheet sheet = ResolveTargetWorksheet(workbook);
-            (IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows) = PrepareTableData(
-                request.Headers,
-                request.Rows,
-                includeRowNumbers);
-
-            int colCount = headers.Count;
-            int headerRowIndex = PopulateTable(sheet, headers, rows, enableZebra, accentHex);
-
-            if (headerRowIndex > 1)
+            if (request.SummaryTotals is not null && request.SummaryTotals.Count > 0)
             {
-                ExpandTopBannerMergedRanges(sheet, headerRowIndex, Math.Max(colCount, 6));
+                RenderSummaryTotals(sheet, row + 1, request.SummaryTotals);
             }
 
-            PopulateSummaryTotals(sheet, request.SummaryTotals);
-
-            int totalWidthCols = Math.Max(colCount, 8);
-            sheet.Columns(1, totalWidthCols).AdjustToContents(10.0, 48.0);
-
+            sheet.Columns(1, bannerSpan).AdjustToContents(10.0, 48.0);
             workbook.SaveAs(outputFilePath);
         }
         catch (IOException ex)
@@ -98,9 +74,11 @@ public sealed class ExcelReportExporter : IReportExporter
         }
     }
 
-    private static Dictionary<string, string> BuildScalarTokens(
+    private static int RenderHeaderBlock(
+        IXLWorksheet sheet,
         ReportExportRequest request,
-        SystemBusinessConfig? sysConfig)
+        SystemBusinessConfig? sysConfig,
+        int span)
     {
         string pharmacyName = !string.IsNullOrWhiteSpace(sysConfig?.PharmacyName)
             ? sysConfig.PharmacyName
@@ -112,324 +90,121 @@ public sealed class ExcelReportExporter : IReportExporter
             ? sysConfig.PharmacyHotline
             : SystemBusinessConfig.DefaultPharmacyHotline;
 
-        return new Dictionary<string, string>(StringComparer.Ordinal)
+        int row = 1;
+
+        IXLRange nameRange = sheet.Range(row, 1, row, span).Merge();
+        nameRange.Value = pharmacyName;
+        nameRange.Style.Font.Bold = true;
+        nameRange.Style.Font.FontSize = 13;
+        nameRange.Style.Font.FontColor = HeaderFillColor;
+        row++;
+
+        IXLRange contactRange = sheet.Range(row, 1, row, span).Merge();
+        contactRange.Value = $"{pharmacyAddress} | Hotline: {pharmacyPhone}";
+        contactRange.Style.Font.FontSize = 9.5;
+        contactRange.Style.Font.FontColor = XLColor.FromHtml("#475569");
+        row += 2;
+
+        IXLRange titleRange = sheet.Range(row, 1, row, span).Merge();
+        titleRange.Value = request.ReportTitle ?? string.Empty;
+        titleRange.Style.Font.Bold = true;
+        titleRange.Style.Font.FontSize = 15;
+        titleRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        row++;
+
+        if (!string.IsNullOrWhiteSpace(request.Subtitle))
         {
-            ["{{PHARMACY_NAME}}"] = pharmacyName,
-            ["{{PHARMACY_ADDRESS}}"] = pharmacyAddress,
-            ["{{PHARMACY_PHONE}}"] = pharmacyPhone,
-            ["{{PHARMACY_TAX_CODE}}"] = sysConfig?.PharmacyTaxCode ?? string.Empty,
-            ["{{GPP_NUMBER}}"] = sysConfig?.GppCertificateNumber ?? string.Empty,
-            ["{{CHIEF_PHARMACIST}}"] = sysConfig?.ChiefPharmacistName ?? string.Empty,
-            ["{{REPORT_TITLE}}"] = request.ReportTitle ?? string.Empty,
-            ["{{SUBTITLE}}"] = request.Subtitle ?? string.Empty,
-            ["{{GENERATED_AT}}"] = request.GeneratedAt.ToString("dd/MM/yyyy HH:mm"),
-            ["{{GENERATED_BY}}"] = request.GeneratedBy ?? string.Empty
-        };
-    }
-
-    private static void ReplaceScalarTokens(XLWorkbook workbook, IReadOnlyDictionary<string, string> tokens)
-    {
-        foreach (IXLWorksheet ws in workbook.Worksheets)
-        {
-            foreach (IXLCell cell in ws.CellsUsed())
-            {
-                if (cell.HasFormula || cell.DataType != XLDataType.Text)
-                {
-                    continue;
-                }
-
-                string text = cell.GetString();
-                if (!text.Contains("{{", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                string updated = text;
-                foreach (KeyValuePair<string, string> kv in tokens)
-                {
-                    if (updated.Contains(kv.Key, StringComparison.Ordinal))
-                    {
-                        updated = updated.Replace(kv.Key, kv.Value, StringComparison.Ordinal);
-                    }
-                }
-
-                if (!string.Equals(text, updated, StringComparison.Ordinal))
-                {
-                    cell.Value = updated;
-                }
-            }
-        }
-    }
-
-    private static IXLWorksheet ResolveTargetWorksheet(XLWorkbook workbook)
-    {
-        foreach (IXLWorksheet ws in workbook.Worksheets)
-        {
-            if (FindTokenCell(ws, TableHeaderToken) is not null ||
-                FindTokenCell(ws, TableStartToken) is not null)
-            {
-                return ws;
-            }
+            IXLRange subtitleRange = sheet.Range(row, 1, row, span).Merge();
+            subtitleRange.Value = request.Subtitle;
+            subtitleRange.Style.Font.Italic = true;
+            subtitleRange.Style.Font.FontSize = 10;
+            subtitleRange.Style.Font.FontColor = XLColor.FromHtml("#475569");
+            subtitleRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            row++;
         }
 
-        return workbook.Worksheets.First();
+        string generatedBy = string.IsNullOrWhiteSpace(request.GeneratedBy) ? string.Empty : $" | Người xuất: {request.GeneratedBy}";
+        IXLRange metaRange = sheet.Range(row, 1, row, span).Merge();
+        metaRange.Value = $"Ngày xuất: {request.GeneratedAt:dd/MM/yyyy HH:mm}{generatedBy}";
+        metaRange.Style.Font.FontSize = 9.5;
+        metaRange.Style.Font.FontColor = XLColor.FromHtml("#64748B");
+        metaRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        row += 2;
+
+        return row;
     }
 
-    private static (IReadOnlyList<string> Headers, IReadOnlyList<IReadOnlyList<string>> Rows) PrepareTableData(
-        IReadOnlyList<string> headers,
-        IReadOnlyList<IReadOnlyList<string>> rows,
-        bool includeRowNumbers)
-    {
-        if (!includeRowNumbers)
-        {
-            return (headers, rows);
-        }
-
-        var numberedHeaders = new List<string>(headers.Count + 1) { "STT" };
-        numberedHeaders.AddRange(headers);
-
-        var numberedRows = new List<IReadOnlyList<string>>(rows.Count);
-        for (int i = 0; i < rows.Count; i++)
-        {
-            var row = new List<string>(rows[i].Count + 1) { (i + 1).ToString() };
-            row.AddRange(rows[i]);
-            numberedRows.Add(row);
-        }
-
-        return (numberedHeaders, numberedRows);
-    }
-
-    private static int PopulateTable(
+    private static int RenderTable(
         IXLWorksheet sheet,
+        int headerRow,
         IReadOnlyList<string> headers,
-        IReadOnlyList<IReadOnlyList<string>> rows,
-        bool enableZebra,
-        string accentHex)
+        IReadOnlyList<IReadOnlyList<string>> rows)
     {
         int colCount = headers.Count;
-        IXLCell? headerMarker = FindTokenCell(sheet, TableHeaderToken);
-        if (headerMarker is not null)
-        {
-            int headerRow = headerMarker.Address.RowNumber;
-            int startCol = headerMarker.Address.ColumnNumber;
 
-            UnmergeRowTouching(sheet, headerRow);
-            IXLStyle headerStyle = headerMarker.Style;
-
-            for (int c = 0; c < colCount; c++)
-            {
-                IXLCell cell = sheet.Cell(headerRow, startCol + c);
-                cell.Value = headers[c];
-                cell.Style = headerStyle;
-            }
-
-            IXLCell? dataMarker = FindTokenCell(sheet, TableDataToken);
-            int dataRow;
-            IXLStyle dataStyle;
-
-            if (dataMarker is not null)
-            {
-                dataRow = dataMarker.Address.RowNumber;
-                UnmergeRowTouching(sheet, dataRow);
-                dataStyle = dataMarker.Style;
-                dataMarker.Value = string.Empty;
-            }
-            else
-            {
-                sheet.Row(headerRow).InsertRowsBelow(1);
-                dataRow = headerRow + 1;
-                dataStyle = sheet.Cell(dataRow, startCol).Style;
-                dataStyle.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                dataStyle.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
-            }
-
-            if (rows.Count > 1)
-            {
-                sheet.Row(dataRow).InsertRowsBelow(rows.Count - 1);
-            }
-
-            WriteDataRows(sheet, dataRow, startCol, colCount, rows, dataStyle, enableZebra, accentHex);
-            return headerRow;
-        }
-
-        IXLCell? tableStartMarker = FindTokenCell(sheet, TableStartToken);
-        if (tableStartMarker is not null)
-        {
-            int startRow = tableStartMarker.Address.RowNumber;
-            int startCol = tableStartMarker.Address.ColumnNumber;
-            UnmergeRowTouching(sheet, startRow);
-
-            IXLStyle baseStyle = tableStartMarker.Style;
-            if (rows.Count > 0)
-            {
-                sheet.Row(startRow).InsertRowsBelow(rows.Count);
-            }
-
-            for (int c = 0; c < colCount; c++)
-            {
-                IXLCell cell = sheet.Cell(startRow, startCol + c);
-                cell.Value = headers[c];
-                cell.Style = baseStyle;
-                cell.Style.Font.Bold = true;
-                if (cell.Style.Fill.BackgroundColor == XLColor.NoColor)
-                {
-                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#0F766E");
-                    cell.Style.Font.FontColor = XLColor.White;
-                }
-                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-            }
-
-            IXLStyle fallbackDataStyle = sheet.Cell(startRow + 1, startCol).Style;
-            fallbackDataStyle.Border.OutsideBorder = XLBorderStyleValues.Thin;
-            fallbackDataStyle.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
-
-            WriteDataRows(sheet, startRow + 1, startCol, colCount, rows, fallbackDataStyle, enableZebra, accentHex);
-            return startRow;
-        }
-
-        // Fallback cuối cùng nếu file upload không có marker (dù validate đã chặn trước)
-        int appendStartRow = (sheet.LastRowUsed()?.RowNumber() ?? 0) + 2;
         for (int c = 0; c < colCount; c++)
         {
-            IXLCell cell = sheet.Cell(appendStartRow, c + 1);
+            IXLCell cell = sheet.Cell(headerRow, c + 1);
             cell.Value = headers[c];
             cell.Style.Font.Bold = true;
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Fill.BackgroundColor = HeaderFillColor;
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            cell.Style.Border.OutsideBorderColor = BorderColor;
         }
 
-        IXLStyle defaultStyle = sheet.Cell(appendStartRow + 1, 1).Style;
-        WriteDataRows(sheet, appendStartRow + 1, 1, colCount, rows, defaultStyle, enableZebra, accentHex);
-        return appendStartRow;
-    }
+        sheet.Row(headerRow).Height = 22;
 
-    private static void WriteDataRows(
-        IXLWorksheet sheet,
-        int startRow,
-        int startCol,
-        int colCount,
-        IReadOnlyList<IReadOnlyList<string>> rows,
-        IXLStyle templateStyle,
-        bool enableZebra,
-        string accentHex)
-    {
-        XLColor zebraColor = XLColor.FromHtml(accentHex);
-
+        int currentRow = headerRow + 1;
         for (int r = 0; r < rows.Count; r++)
         {
             IReadOnlyList<string> rowData = rows[r];
-            int targetRow = startRow + r;
-            bool isOddRow = enableZebra && r % 2 == 1;
+            bool isOddRow = r % 2 == 1;
 
             for (int c = 0; c < colCount; c++)
             {
-                string value = c < rowData.Count ? rowData[c] : string.Empty;
-                IXLCell cell = sheet.Cell(targetRow, startCol + c);
-                cell.Style = templateStyle;
-                cell.Value = value;
+                IXLCell cell = sheet.Cell(currentRow, c + 1);
+                cell.Value = c < rowData.Count ? rowData[c] : string.Empty;
+                cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                cell.Style.Border.OutsideBorderColor = BorderColor;
 
                 if (isOddRow)
                 {
-                    cell.Style.Fill.BackgroundColor = zebraColor;
+                    cell.Style.Fill.BackgroundColor = ZebraFillColor;
                 }
             }
+
+            currentRow++;
         }
+
+        return currentRow;
     }
 
-    private static void PopulateSummaryTotals(
+    private static void RenderSummaryTotals(
         IXLWorksheet sheet,
-        IReadOnlyDictionary<string, string>? summaryTotals)
+        int startRow,
+        IReadOnlyDictionary<string, string> summaryTotals)
     {
-        IXLCell? summaryMarker = FindTokenCell(sheet, SummaryStartToken);
-        if (summaryMarker is null)
-        {
-            return;
-        }
-
-        int summaryRow = summaryMarker.Address.RowNumber;
-        int summaryCol = summaryMarker.Address.ColumnNumber;
-        UnmergeRowTouching(sheet, summaryRow);
-        IXLStyle summaryStyle = summaryMarker.Style;
-
-        if (summaryTotals is null || summaryTotals.Count == 0)
-        {
-            summaryMarker.Value = string.Empty;
-            return;
-        }
-
-        if (summaryTotals.Count > 1)
-        {
-            sheet.Row(summaryRow).InsertRowsBelow(summaryTotals.Count - 1);
-        }
-
-        int idx = 0;
+        int currentRow = startRow;
         foreach (KeyValuePair<string, string> total in summaryTotals)
         {
-            int targetRow = summaryRow + idx;
-
-            IXLCell keyCell = sheet.Cell(targetRow, summaryCol);
-            keyCell.Style = summaryStyle;
-            keyCell.Style.Font.Bold = true;
+            IXLCell keyCell = sheet.Cell(currentRow, 1);
             keyCell.Value = total.Key;
+            keyCell.Style.Font.Bold = true;
+            keyCell.Style.Fill.BackgroundColor = ZebraFillColor;
+            keyCell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            keyCell.Style.Border.OutsideBorderColor = BorderColor;
 
-            IXLCell valCell = sheet.Cell(targetRow, summaryCol + 1);
-            valCell.Style = summaryStyle;
-            valCell.Style.Font.Bold = true;
+            IXLCell valCell = sheet.Cell(currentRow, 2);
             valCell.Value = total.Value;
+            valCell.Style.Font.Bold = true;
+            valCell.Style.Fill.BackgroundColor = ZebraFillColor;
+            valCell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            valCell.Style.Border.OutsideBorderColor = BorderColor;
 
-            idx++;
+            currentRow++;
         }
-    }
-
-    private static void ExpandTopBannerMergedRanges(IXLWorksheet sheet, int headerRowIndex, int targetColSpan)
-    {
-        var rangesToExpand = sheet.MergedRanges
-            .Where(r =>
-                r.RangeAddress.FirstAddress.RowNumber < headerRowIndex &&
-                r.RangeAddress.FirstAddress.RowNumber == r.RangeAddress.LastAddress.RowNumber &&
-                r.RangeAddress.FirstAddress.ColumnNumber == 1 &&
-                r.RangeAddress.LastAddress.ColumnNumber >= 4 &&
-                r.RangeAddress.LastAddress.ColumnNumber < targetColSpan)
-            .Select(r => r.RangeAddress.FirstAddress.RowNumber)
-            .Distinct()
-            .ToList();
-
-        foreach (int rowNum in rangesToExpand)
-        {
-            IXLRange? existing = sheet.MergedRanges
-                .FirstOrDefault(r => r.RangeAddress.FirstAddress.RowNumber == rowNum &&
-                                     r.RangeAddress.FirstAddress.ColumnNumber == 1);
-            if (existing is null)
-            {
-                continue;
-            }
-
-            IXLStyle style = sheet.Cell(rowNum, 1).Style;
-            existing.Unmerge();
-            IXLRange expanded = sheet.Range(rowNum, 1, rowNum, targetColSpan);
-            expanded.Merge();
-            expanded.Style = style;
-        }
-    }
-
-    private static void UnmergeRowTouching(IXLWorksheet sheet, int rowNumber)
-    {
-        var touching = sheet.MergedRanges
-            .Where(r => r.RangeAddress.FirstAddress.RowNumber <= rowNumber &&
-                        r.RangeAddress.LastAddress.RowNumber >= rowNumber)
-            .ToList();
-
-        foreach (IXLRange range in touching)
-        {
-            range.Unmerge();
-        }
-    }
-
-    private static IXLCell? FindTokenCell(IXLWorksheet sheet, string token)
-    {
-        return sheet.CellsUsed(c =>
-            !c.HasFormula &&
-            c.DataType == XLDataType.Text &&
-            c.GetString().Contains(token, StringComparison.Ordinal))
-            .FirstOrDefault();
     }
 }

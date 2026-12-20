@@ -71,7 +71,6 @@ public sealed record DbReturnDocSnapshot(
     string ReturnDocumentCode,
     int OriginalInvoiceId,
     int? CustomerId,
-    ReturnExchangeType TransactionType,
     decimal TotalRefundAmount,
     DocumentStatus Status);
 
@@ -166,15 +165,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
         string[] schemaMigrations =
         [
-            "03_AddVietQrSetting.sql",
-            "04_AddDrugBarcode.sql",
-            "04_AddUserDegree.sql",
-            "07_AddInventoryRulesAndUnitConversions.sql",
-            "07_AddUserDegreeDetails.sql",
-            "10_AddWorkShiftManagement.sql",
-            "11_UpgradeBranch2Catalog.sql",
-            "13_UpgradeWorkShiftCashFlow.sql",
-            "16_UpgradeBranch3Inventory.sql"
+            "07_AddInventoryRulesAndUnitConversions.sql"
         ];
         foreach (string migration in schemaMigrations)
         {
@@ -294,7 +285,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
         conn.Open();
 
         const string sql = """
-            SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, TransactionType, TotalRefundAmount, Status
+            SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, TotalRefundAmount, Status
             FROM dbo.ReturnReceipt
             WHERE ReturnReceiptId = @ReturnReceiptId;
             """;
@@ -314,9 +305,8 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
             ReturnDocumentCode: reader.GetString(1),
             OriginalInvoiceId: reader.GetInt32(2),
             CustomerId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
-            TransactionType: (ReturnExchangeType)reader.GetByte(4),
-            TotalRefundAmount: reader.GetDecimal(5),
-            Status: (DocumentStatus)reader.GetByte(6));
+            TotalRefundAmount: reader.GetDecimal(4),
+            Status: (DocumentStatus)reader.GetByte(5));
     }
 
     public DbCustomerSnapshot GetCustomerSnapshot(int customerId)
@@ -522,8 +512,7 @@ public sealed class SalesIntegrationScope : IDisposable
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
-            new BulkOrderDiscountStrategy(),
-            new NearExpiryClearanceStrategy()
+            new BulkOrderDiscountStrategy()
         ], PromotionRepository);
 
         CheckoutFacade = new PharmacyCheckoutFacade(

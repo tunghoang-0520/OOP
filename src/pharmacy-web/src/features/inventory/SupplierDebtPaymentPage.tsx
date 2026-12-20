@@ -1,4 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CreditCard, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -36,6 +37,7 @@ export function SupplierDebtPaymentPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('Admin');
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [filterKeyword, setFilterKeyword] = useState('');
   const [filterSupplierId, setFilterSupplierId] = useState<string>('');
@@ -56,6 +58,26 @@ export function SupplierDebtPaymentPage() {
     queryKey: ['catalog-suppliers', '', false],
     queryFn: () => apiGet<SupplierDto[]>('/api/catalog/suppliers'),
   });
+
+  useEffect(() => {
+    const param = searchParams.get('supplierId');
+    if (!param || suppliers.length === 0) return;
+    const targetId = Number(param);
+    const target = suppliers.find((s) => s.id === targetId);
+    if (target && target.currentDebt > 0) {
+      setSelectedPayment(null);
+      setSupplierId(target.id);
+      setPaymentCode(`PCN-${Date.now().toString().slice(-6)}`);
+      setPaymentAmount(target.currentDebt);
+      setPaymentMethod('BankTransfer');
+      setReferenceNumber('');
+      setNotes('');
+      setPaymentDate(toIsoDateInput(new Date()));
+      setError(null);
+      setDetailModalOpen(true);
+    }
+    setSearchParams({}, { replace: true });
+  }, [searchParams, suppliers, setSearchParams]);
 
   const { data: payments = [], isLoading } = useQuery({
     queryKey: ['debt-payments'],
@@ -125,6 +147,8 @@ export function SupplierDebtPaymentPage() {
       setDetailModalOpen(false);
       qc.invalidateQueries({ queryKey: ['debt-payments'] });
       qc.invalidateQueries({ queryKey: ['catalog-suppliers'] });
+      qc.invalidateQueries({ queryKey: ['catalog-suppliers-all'] });
+      qc.invalidateQueries({ queryKey: ['report-bc02'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => setError(err instanceof ApiError || err instanceof Error ? err.message : 'Lỗi thanh toán công nợ.'),
@@ -138,8 +162,11 @@ export function SupplierDebtPaymentPage() {
     },
     onSuccess: () => {
       toast.success('Đã hủy phiếu thanh toán và hoàn lại công nợ NCC.');
+      setDetailModalOpen(false);
       qc.invalidateQueries({ queryKey: ['debt-payments'] });
       qc.invalidateQueries({ queryKey: ['catalog-suppliers'] });
+      qc.invalidateQueries({ queryKey: ['catalog-suppliers-all'] });
+      qc.invalidateQueries({ queryKey: ['report-bc02'] });
     },
     onError: (err) => {
       if (err instanceof Error && err.message === 'CANCELLED_PROMPT') return;
@@ -365,7 +392,6 @@ export function SupplierDebtPaymentPage() {
                   disabled={cancelMutation.isPending}
                   onClick={() => {
                     cancelMutation.mutate(selectedPayment.id);
-                    setDetailModalOpen(false);
                   }}
                   className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer disabled:opacity-50"
                 >

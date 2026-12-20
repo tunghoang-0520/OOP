@@ -1,15 +1,16 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPostForm, apiPut, ApiError } from '../../../lib/apiClient';
+import { apiGet, apiPost, apiPut, ApiError } from '../../../lib/apiClient';
 import { addDays, toIsoDateInput, type DocumentStatus } from '../../../lib/formatters';
+import { useAlertStream } from '../../../context/AlertStreamContext';
 import type { DrugUnitConversionDto } from '../useInventoryRules';
-import type { DrugDto, ImportExcelResponse, ImportReceiptDto, SupplierDto, WorkingImportLine } from './importTypes';
+import type { DrugDto, ImportReceiptDto, SupplierDto, WorkingImportLine } from './importTypes';
 import { printImportReceipt } from './importPrint';
 
 export function useImportReceipt() {
   const qc = useQueryClient();
-  const excelInputRef = useRef<HTMLInputElement>(null);
+  const { refreshNow } = useAlertStream();
 
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [filterFrom, setFilterFrom] = useState(toIsoDateInput(addDays(new Date(), -90)));
@@ -134,7 +135,7 @@ export function useImportReceipt() {
     setNotes(source ? source.notes || '' : notes);
     setDiscountAmount(source ? (source.discountAmount ?? 0) : effectiveDiscount);
     setVatPercent(source ? (source.vatPercent ?? 0) : effectiveVatPercent);
-    setPaidAmount(source ? (source.paidAmount ?? 0) : effectivePaid);
+    setPaidAmount(0);
     setLines(copiedLines); setError(null);
     toast.success('Đã sao chép phiếu nhập sang bản nháp mới.');
   };
@@ -170,7 +171,7 @@ export function useImportReceipt() {
       const payload = {
         importReceiptCode: receiptCode.trim(), documentDate, supplierId,
         notes: notes.trim() || null,
-        discountAmount: effectiveDiscount, vatPercent: effectiveVatPercent, paidAmount: effectivePaid, items: lines,
+        discountAmount: effectiveDiscount, vatPercent: effectiveVatPercent, paidAmount: 0, items: lines,
       };
       if (selectedId) { await apiPut(`/api/imports/${selectedId}`, payload); return selectedId; }
       const res = await apiPost<{ id: number }>('/api/imports', payload);
@@ -185,7 +186,18 @@ export function useImportReceipt() {
     onSuccess: () => {
       toast.success('Duyệt nhập kho thành công! Đã sinh lô FEFO và cập nhật công nợ NCC.');
       setCurrentStatus('Completed');
-      ['imports', 'batches', 'dashboard', 'catalog-drugs', 'catalog-drugs-all'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      [
+        'imports',
+        'batches',
+        'dashboard',
+        'catalog-drugs',
+        'catalog-drugs-all',
+        'catalog-suppliers',
+        'disposable-batches',
+        'report-bc01',
+        'report-bc02',
+      ].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      refreshNow();
     },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi duyệt nhập kho.'),
   });
@@ -196,41 +208,28 @@ export function useImportReceipt() {
       const reason = window.prompt('Nhập lý do hủy phiếu nhập:') || 'Hủy phiếu nhập';
       await apiPost(`/api/imports/${selectedId}/cancel`, { reason });
     },
-    onSuccess: () => { toast.success('Đã hủy phiếu nhập.'); setCurrentStatus('Cancelled'); qc.invalidateQueries({ queryKey: ['imports'] }); },
+    onSuccess: () => {
+      toast.success('Đã hủy phiếu nhập.');
+      setCurrentStatus('Cancelled');
+      [
+        'imports',
+        'batches',
+        'dashboard',
+        'catalog-drugs',
+        'catalog-drugs-all',
+        'catalog-suppliers',
+        'catalog-suppliers-all',
+        'disposable-batches',
+        'report-bc01',
+        'report-bc02',
+      ].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      refreshNow();
+    },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể hủy phiếu nhập.'),
   });
 
-  const excelImportMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      return apiPostForm<ImportExcelResponse>('/api/imports/import-excel', formData);
-    },
-    onSuccess: (res) => {
-      const rawItems = Array.isArray(res) ? res : res?.items ?? [];
-      if (rawItems.length === 0) { toast.warning('File không có dòng dữ liệu hợp lệ nào.'); return; }
-      const importedLines: WorkingImportLine[] = rawItems.map((i) => ({
-        drugId: Number(i.drugId), batchNumber: String(i.batchNumber || '').trim(),
-        manufactureDate: i.manufactureDate ? toIsoDateInput(new Date(i.manufactureDate)) : toIsoDateInput(addDays(new Date(), -30)),
-        expiryDate: i.expiryDate ? toIsoDateInput(new Date(i.expiryDate)) : toIsoDateInput(addDays(new Date(), 365)),
-        quantity: Number(i.quantity) || 1, unitImportPrice: Number(i.unitImportPrice) || 0,
-      }));
-      let addedCount = 0;
-      setLines((prev) => {
-        if (prev.length === 0) { addedCount = importedLines.length; return importedLines; }
-        const existingKeys = new Set(prev.map((l) => `${l.drugId}::${l.batchNumber.toLowerCase()}`));
-        const uniqueNew = importedLines.filter((l) => !existingKeys.has(`${l.drugId}::${l.batchNumber.toLowerCase()}`));
-        addedCount = uniqueNew.length;
-        return [...prev, ...uniqueNew];
-      });
-      setError(null);
-      toast.success(addedCount > 0 ? `Đã nhập ${addedCount} dòng thuốc từ Excel/CSV.` : 'Các dòng trong file đều đã tồn tại trong phiếu.');
-    },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi đọc file Excel/CSV.'),
-  });
-
   return {
-    excelInputRef, detailModalOpen, setDetailModalOpen,
+    detailModalOpen, setDetailModalOpen,
     filterFrom, setFilterFrom, filterTo, setFilterTo, filterStatus, setFilterStatus,
     filterSupplierId, setFilterSupplierId, filterKeyword, setFilterKeyword,
     selectedId, currentStatus, receiptCode, setReceiptCode, documentDate, setDocumentDate,
@@ -241,8 +240,8 @@ export function useImportReceipt() {
     lineBatchNo, setLineBatchNo, lineMfgDate, setLineMfgDate, lineExpDate, setLineExpDate,
     lineQty, setLineQty, linePrice, setLinePrice,
     drugs, lineUnitConversions, suppliers, isLoading, drugMap, supplierMap, filteredReceipts,
-    isEditable, subtotal, effectiveVatPercent, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
+    isEditable, subtotal, effectiveDiscount, effectiveVatPercent, effectivePaid, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
     startNew, selectReceipt, handleCopyReceipt, handlePrintReceipt, addLine,
-    saveDraftMutation, approveMutation, cancelMutation, excelImportMutation,
+    saveDraftMutation, approveMutation, cancelMutation,
   };
 }

@@ -94,3 +94,51 @@ public sealed record ConsolidatedProfitSummaryDto(
     decimal GrossProfitMarginPercent,
     IReadOnlyList<ConsolidatedInventoryProfitRow> DrugDetails,
     decimal TotalReturnRefund = 0m);
+
+/// <summary>
+/// Tóm tắt hóa đơn phục vụ màn hình Quản lý hóa đơn (1 query SQL JOIN, không N+1).
+/// </summary>
+public sealed record InvoiceManagementSummaryDto(
+    int Id,
+    string InvoiceCode,
+    DateTime DocumentDate,
+    int? CustomerId,
+    string CustomerName,
+    string? CustomerPhone,
+    int? ShiftId,
+    string? ShiftCode,
+    int CreatedByUserId,
+    string CreatedByUserName,
+    PaymentMethod PaymentMethod,
+    string DiscountStrategyCode,
+    decimal Subtotal,
+    decimal DiscountAmount,
+    decimal TotalAmount,
+    int EarnedPoints,
+    DocumentStatus Status,
+    string? CancelReason,
+    string? CancelledByUserName,
+    DateTime? CancelledAt,
+    string? Notes,
+    int ItemCount);
+
+/// <summary>
+/// Dòng chi tiết hóa đơn phục vụ màn hình Quản lý hóa đơn.
+/// </summary>
+public sealed record InvoiceManagementLineDto(
+    int DrugId,
+    string DrugCode,
+    string DrugName,
+    string Unit,
+    int BatchId,
+    int Quantity,
+    decimal HistoricalUnitPrice,
+    decimal HistoricalCostPrice,
+    decimal LineTotal);
+
+/// <summary>
+/// Chi tiết đầy đủ hóa đơn phục vụ màn hình Quản lý hóa đơn.
+/// </summary>
+public sealed record InvoiceManagementDetailDto(
+    InvoiceManagementSummaryDto Header,
+    IReadOnlyList<InvoiceManagementLineDto> Items);

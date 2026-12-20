@@ -4,7 +4,6 @@ export type BatchStatus = 'Active' | 'Depleted' | 'Expired' | 'Disposed';
 export type CustomerTier = 'Standard' | 'Silver' | 'Gold' | 'VIP';
 export type PaymentMethod = 'Cash' | 'BankTransfer';
 export type PromotionDiscountType = 'Percentage' | 'FixedAmount';
-export type ReturnExchangeType = 'Return' | 'Exchange';
 
 export function formatVnd(value: number | null | undefined): string {
   const num = Number(value ?? 0);

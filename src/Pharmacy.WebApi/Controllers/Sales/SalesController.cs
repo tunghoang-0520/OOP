@@ -27,51 +27,7 @@ public sealed class SalesController : ControllerBase
         DateTime? SaleDate,
         IReadOnlyList<PreviewCartLine>? Items = null);
 
-    public sealed record ClinicalSafetyRequest(
-        IReadOnlyList<int> DrugIds,
-        int? CustomerId = null,
-        string? AllergyNotes = null);
-
     public sealed record CancelInvoiceRequest(string Reason);
-
-    public sealed record InvoiceManagementSummaryDto(
-        int Id,
-        string InvoiceCode,
-        DateTime DocumentDate,
-        int? CustomerId,
-        string CustomerName,
-        string? CustomerPhone,
-        int? ShiftId,
-        string? ShiftCode,
-        int CreatedByUserId,
-        string CreatedByUserName,
-        PaymentMethod PaymentMethod,
-        string DiscountStrategyCode,
-        decimal Subtotal,
-        decimal DiscountAmount,
-        decimal TotalAmount,
-        int EarnedPoints,
-        DocumentStatus Status,
-        string? CancelReason,
-        string? CancelledByUserName,
-        DateTime? CancelledAt,
-        string? Notes,
-        int ItemCount);
-
-    public sealed record InvoiceManagementLineDto(
-        int DrugId,
-        string DrugCode,
-        string DrugName,
-        string Unit,
-        int BatchId,
-        int Quantity,
-        decimal HistoricalUnitPrice,
-        decimal HistoricalCostPrice,
-        decimal LineTotal);
-
-    public sealed record InvoiceManagementDetailDto(
-        InvoiceManagementSummaryDto Header,
-        IReadOnlyList<InvoiceManagementLineDto> Items);
 
     public sealed record SalesPricingTaxRulesDto(
         int RxProfitMarginPercent,
@@ -89,34 +45,19 @@ public sealed class SalesController : ControllerBase
 
     private readonly SalesService _salesService;
     private readonly PharmacyCheckoutFacade _checkoutFacade;
-    private readonly ClinicalSafetyAdvisor _clinicalSafetyAdvisor;
     private readonly ISystemConfigProvider _systemConfigProvider;
     private readonly ICurrentUserContext _userContext;
-    private readonly ICustomerRepository _customerRepo;
-    private readonly IUserRepository _userRepo;
-    private readonly IWorkShiftRepository _shiftRepo;
-    private readonly IInventoryQueryService _inventoryQueryService;
 
     public SalesController(
         SalesService salesService,
         PharmacyCheckoutFacade checkoutFacade,
-        ClinicalSafetyAdvisor clinicalSafetyAdvisor,
         ISystemConfigProvider systemConfigProvider,
-        ICurrentUserContext userContext,
-        ICustomerRepository customerRepo,
-        IUserRepository userRepo,
-        IWorkShiftRepository shiftRepo,
-        IInventoryQueryService inventoryQueryService)
+        ICurrentUserContext userContext)
     {
         _salesService = salesService;
         _checkoutFacade = checkoutFacade;
-        _clinicalSafetyAdvisor = clinicalSafetyAdvisor;
         _systemConfigProvider = systemConfigProvider;
         _userContext = userContext;
-        _customerRepo = customerRepo;
-        _userRepo = userRepo;
-        _shiftRepo = shiftRepo;
-        _inventoryQueryService = inventoryQueryService;
     }
 
     [HttpGet("sales-rules")]
@@ -161,16 +102,6 @@ public sealed class SalesController : ControllerBase
             request.Items));
     }
 
-    [RbacFeature("pos")]
-    [HttpPost("clinical-safety")]
-    public ActionResult<ClinicalSafetyReport> EvaluateClinicalSafety([FromBody] ClinicalSafetyRequest request)
-    {
-        return Ok(_clinicalSafetyAdvisor.EvaluateCart(
-            request.DrugIds ?? [],
-            request.CustomerId,
-            request.AllergyNotes));
-    }
-
     [RbacFeature("invoices")]
     [HttpGet("invoices")]
     public ActionResult<IReadOnlyList<Invoice>> SearchInvoices(
@@ -207,125 +138,15 @@ public sealed class SalesController : ControllerBase
         [FromQuery] PaymentMethod? paymentMethod = null,
         [FromQuery] string? keyword = null)
     {
-        IReadOnlyList<Invoice> invoices = _salesService.SearchInvoices(
-            fromDate,
-            toDate,
-            customerId: null,
-            createdByUserId: null,
-            status: status,
-            keyword: keyword);
-
-        if (paymentMethod.HasValue)
-        {
-            invoices = invoices.Where(i => i.PaymentMethod == paymentMethod.Value).ToList();
-        }
-
-        var customerCache = new Dictionary<int, Customer?>();
-        var userCache = new Dictionary<int, User?>();
-        var shiftCache = new Dictionary<int, WorkShift?>();
-
-        var result = invoices
-            .Select(inv => MapInvoiceSummary(inv, customerCache, userCache, shiftCache))
-            .ToList();
-
-        return Ok(result);
+        return Ok(_salesService.SearchManagementSummaries(fromDate, toDate, status, paymentMethod, keyword));
     }
 
     [RbacFeature("invoices")]
     [HttpGet("invoices/{id:int}/detail")]
     public ActionResult<InvoiceManagementDetailDto> GetInvoiceManagementDetail(int id)
     {
-        Invoice? invoice = _salesService.GetById(id);
-        if (invoice is null)
-        {
-            return NotFound();
-        }
-
-        var customerCache = new Dictionary<int, Customer?>();
-        var userCache = new Dictionary<int, User?>();
-        var shiftCache = new Dictionary<int, WorkShift?>();
-        var drugCache = new Dictionary<int, DrugSummaryDto?>();
-
-        InvoiceManagementSummaryDto header = MapInvoiceSummary(invoice, customerCache, userCache, shiftCache);
-        var lines = invoice.Items.Select(item =>
-        {
-            if (!drugCache.TryGetValue(item.DrugId, out DrugSummaryDto? drug))
-            {
-                drug = _inventoryQueryService.GetDrugInfo(item.DrugId);
-                drugCache[item.DrugId] = drug;
-            }
-
-            return new InvoiceManagementLineDto(
-                DrugId: item.DrugId,
-                DrugCode: drug?.DrugCode ?? $"TH#{item.DrugId}",
-                DrugName: drug?.DrugName ?? $"Thuốc #{item.DrugId}",
-                Unit: drug?.Unit ?? "ĐV",
-                BatchId: item.BatchId,
-                Quantity: item.Quantity,
-                HistoricalUnitPrice: item.HistoricalUnitPrice,
-                HistoricalCostPrice: item.HistoricalCostPrice,
-                LineTotal: item.Quantity * item.HistoricalUnitPrice);
-        }).ToList();
-
-        return Ok(new InvoiceManagementDetailDto(header, lines));
-    }
-
-    private InvoiceManagementSummaryDto MapInvoiceSummary(
-        Invoice inv,
-        Dictionary<int, Customer?> customerCache,
-        Dictionary<int, User?> userCache,
-        Dictionary<int, WorkShift?> shiftCache)
-    {
-        Customer? customer = null;
-        if (inv.CustomerId.HasValue && !customerCache.TryGetValue(inv.CustomerId.Value, out customer))
-        {
-            customer = _customerRepo.GetById(inv.CustomerId.Value);
-            customerCache[inv.CustomerId.Value] = customer;
-        }
-
-        if (!userCache.TryGetValue(inv.CreatedByUserId, out User? creator))
-        {
-            creator = _userRepo.GetById(inv.CreatedByUserId);
-            userCache[inv.CreatedByUserId] = creator;
-        }
-
-        User? canceller = null;
-        if (inv.CancelledByUserId.HasValue && !userCache.TryGetValue(inv.CancelledByUserId.Value, out canceller))
-        {
-            canceller = _userRepo.GetById(inv.CancelledByUserId.Value);
-            userCache[inv.CancelledByUserId.Value] = canceller;
-        }
-
-        WorkShift? shift = null;
-        if (inv.ShiftId.HasValue && !shiftCache.TryGetValue(inv.ShiftId.Value, out shift))
-        {
-            shift = _shiftRepo.GetById(inv.ShiftId.Value);
-            shiftCache[inv.ShiftId.Value] = shift;
-        }
-
-        return new InvoiceManagementSummaryDto(
-            Id: inv.Id,
-            InvoiceCode: inv.InvoiceCode,
-            DocumentDate: inv.DocumentDate,
-            CustomerId: inv.CustomerId,
-            CustomerName: customer?.FullName ?? "Khách lẻ",
-            CustomerPhone: customer?.PhoneNumber,
-            ShiftId: inv.ShiftId,
-            ShiftCode: shift?.ShiftCode,
-            CreatedByUserId: inv.CreatedByUserId,
-            CreatedByUserName: creator is null ? $"User #{inv.CreatedByUserId}" : $"{creator.FullName} ({creator.Username})",
-            PaymentMethod: inv.PaymentMethod,
-            DiscountStrategyCode: inv.DiscountStrategyCode,
-            Subtotal: inv.Subtotal,
-            DiscountAmount: inv.DiscountAmount,
-            TotalAmount: inv.TotalAmount,
-            EarnedPoints: inv.EarnedPoints,
-            Status: inv.Status,
-            CancelReason: inv.CancelReason,
-            CancelledByUserName: canceller is null ? null : $"{canceller.FullName} ({canceller.Username})",
-            CancelledAt: inv.CancelledAt,
-            Notes: inv.Notes,
-            ItemCount: inv.Items.Count);
+        InvoiceManagementDetailDto? detail = _salesService.GetManagementDetail(id);
+        return detail is null ? NotFound() : Ok(detail);
     }
 
     [RbacFeature("pos")]
@@ -336,6 +157,7 @@ public sealed class SalesController : ControllerBase
         return Ok(result);
     }
 
+    [RbacFeature("invoices")]
     [HttpPost("invoices/{id:int}/cancel")]
     public ActionResult<Invoice> CancelInvoice(int id, [FromBody] CancelInvoiceRequest request)
     {

@@ -58,7 +58,7 @@ export function CloseShiftModal({
             </div>
             <div className="flex justify-between">
               <span className="text-on-surface-variant">
-                - Hoàn tiền đổi trả ({activeShift.returnReceiptCount} phiếu):
+                - Hoàn tiền trả hàng ({activeShift.returnReceiptCount} phiếu):
               </span>
               <span className="font-mono-data font-semibold text-rose-700">
                 -{formatVnd(activeShift.cashRefundTotal)}
@@ -199,7 +199,7 @@ export function ShiftDetailModal({ shift, onClose }: ShiftDetailModalProps) {
               <span className="font-mono-data">{formatVnd(shift.bankTransferSalesTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Hoàn tiền đổi trả ({shift.returnReceiptCount} phiếu):</span>
+              <span>Hoàn tiền trả hàng ({shift.returnReceiptCount} phiếu):</span>
               <span className="font-mono-data text-rose-700">
                 {formatVnd(shift.cashRefundTotal)}
               </span>

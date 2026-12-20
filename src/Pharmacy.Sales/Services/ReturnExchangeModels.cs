@@ -11,7 +11,6 @@ public sealed record ReturnExchangeItemRequest(
 public sealed record CreateReturnExchangeRequest(
     string ReturnDocumentCode,
     int OriginalInvoiceId,
-    ReturnExchangeType TransactionType,
     string Reason,
     IReadOnlyList<ReturnExchangeItemRequest> Items,
     string? Notes = null,

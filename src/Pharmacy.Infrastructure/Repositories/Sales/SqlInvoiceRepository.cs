@@ -168,6 +168,197 @@ public sealed class SqlInvoiceRepository : IInvoiceRepository
         });
     }
 
+    public IReadOnlyList<InvoiceManagementSummaryDto> SearchManagementSummaries(
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        DocumentStatus? status = null,
+        PaymentMethod? paymentMethod = null,
+        string? keyword = null,
+        IUnitOfWork? uow = null)
+    {
+        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
+        {
+            const string sql = """
+                SELECT
+                    inv.InvoiceId,
+                    inv.InvoiceCode,
+                    inv.DocumentDate,
+                    inv.CustomerId,
+                    ISNULL(c.FullName, N'Khách lẻ') AS CustomerName,
+                    c.PhoneNumber AS CustomerPhone,
+                    inv.ShiftId,
+                    ws.ShiftCode,
+                    inv.CreatedByUserId,
+                    CASE WHEN cu.UserId IS NULL THEN CONCAT(N'User #', inv.CreatedByUserId)
+                         ELSE CONCAT(cu.FullName, N' (', cu.Username, N')') END AS CreatedByUserName,
+                    inv.PaymentMethod,
+                    inv.DiscountStrategyCode,
+                    inv.Subtotal,
+                    inv.DiscountAmount,
+                    inv.TotalAmount,
+                    inv.EarnedPoints,
+                    inv.Status,
+                    inv.CancelReason,
+                    CASE WHEN xu.UserId IS NULL THEN NULL
+                         ELSE CONCAT(xu.FullName, N' (', xu.Username, N')') END AS CancelledByUserName,
+                    inv.CancelledAt,
+                    inv.Notes,
+                    ISNULL(cnt.ItemCount, 0) AS ItemCount
+                FROM dbo.Invoice inv
+                LEFT JOIN dbo.Customer c ON c.CustomerId = inv.CustomerId
+                LEFT JOIN dbo.WorkShift ws ON ws.WorkShiftId = inv.ShiftId
+                LEFT JOIN dbo.[User] cu ON cu.UserId = inv.CreatedByUserId
+                LEFT JOIN dbo.[User] xu ON xu.UserId = inv.CancelledByUserId
+                LEFT JOIN (
+                    SELECT InvoiceId, COUNT(*) AS ItemCount
+                    FROM dbo.InvoiceItem
+                    GROUP BY InvoiceId
+                ) cnt ON cnt.InvoiceId = inv.InvoiceId
+                WHERE (@FromDate IS NULL OR inv.DocumentDate >= @FromDate)
+                  AND (@ToDateExclusive IS NULL OR inv.DocumentDate < @ToDateExclusive)
+                  AND (@Status IS NULL OR inv.Status = @Status)
+                  AND (@PaymentMethod IS NULL OR inv.PaymentMethod = @PaymentMethod)
+                  AND (@Keyword IS NULL
+                       OR inv.InvoiceCode LIKE @KeywordPattern
+                       OR ISNULL(c.FullName, N'') LIKE @KeywordPattern
+                       OR ISNULL(c.PhoneNumber, N'') LIKE @KeywordPattern)
+                ORDER BY inv.DocumentDate DESC, inv.InvoiceId DESC;
+                """;
+
+            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
+            AddSearchParams(cmd, fromDate, toDate, customerId: null, createdByUserId: null, status, keyword);
+            SqlRepositoryHelper.AddParam(cmd, "@PaymentMethod", SqlDbType.TinyInt, paymentMethod.HasValue ? (byte)paymentMethod.Value : null);
+
+            var list = new List<InvoiceManagementSummaryDto>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(MapManagementSummary(reader));
+            }
+
+            return (IReadOnlyList<InvoiceManagementSummaryDto>)list.AsReadOnly();
+        });
+    }
+
+    public InvoiceManagementDetailDto? GetManagementDetail(int invoiceId, IUnitOfWork? uow = null)
+    {
+        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
+        {
+            const string headerSql = """
+                SELECT
+                    inv.InvoiceId,
+                    inv.InvoiceCode,
+                    inv.DocumentDate,
+                    inv.CustomerId,
+                    ISNULL(c.FullName, N'Khách lẻ') AS CustomerName,
+                    c.PhoneNumber AS CustomerPhone,
+                    inv.ShiftId,
+                    ws.ShiftCode,
+                    inv.CreatedByUserId,
+                    CASE WHEN cu.UserId IS NULL THEN CONCAT(N'User #', inv.CreatedByUserId)
+                         ELSE CONCAT(cu.FullName, N' (', cu.Username, N')') END AS CreatedByUserName,
+                    inv.PaymentMethod,
+                    inv.DiscountStrategyCode,
+                    inv.Subtotal,
+                    inv.DiscountAmount,
+                    inv.TotalAmount,
+                    inv.EarnedPoints,
+                    inv.Status,
+                    inv.CancelReason,
+                    CASE WHEN xu.UserId IS NULL THEN NULL
+                         ELSE CONCAT(xu.FullName, N' (', xu.Username, N')') END AS CancelledByUserName,
+                    inv.CancelledAt,
+                    inv.Notes,
+                    ISNULL((SELECT COUNT(*) FROM dbo.InvoiceItem WHERE InvoiceId = inv.InvoiceId), 0) AS ItemCount
+                FROM dbo.Invoice inv
+                LEFT JOIN dbo.Customer c ON c.CustomerId = inv.CustomerId
+                LEFT JOIN dbo.WorkShift ws ON ws.WorkShiftId = inv.ShiftId
+                LEFT JOIN dbo.[User] cu ON cu.UserId = inv.CreatedByUserId
+                LEFT JOIN dbo.[User] xu ON xu.UserId = inv.CancelledByUserId
+                WHERE inv.InvoiceId = @InvoiceId;
+                """;
+
+            InvoiceManagementSummaryDto? header;
+            using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
+            {
+                SqlRepositoryHelper.AddParam(cmd, "@InvoiceId", SqlDbType.Int, invoiceId);
+                using var reader = cmd.ExecuteReader();
+                if (!reader.Read())
+                {
+                    return null;
+                }
+
+                header = MapManagementSummary(reader);
+            }
+
+            const string linesSql = """
+                SELECT
+                    item.DrugId,
+                    ISNULL(d.DrugCode, CONCAT(N'TH#', item.DrugId)) AS DrugCode,
+                    ISNULL(d.DrugName, CONCAT(N'Thuốc #', item.DrugId)) AS DrugName,
+                    ISNULL(d.Unit, N'ĐV') AS Unit,
+                    item.DrugBatchId,
+                    item.Quantity,
+                    item.HistoricalUnitPrice,
+                    item.HistoricalCostPrice,
+                    CAST(item.Quantity AS DECIMAL(18,2)) * item.HistoricalUnitPrice AS LineTotal
+                FROM dbo.InvoiceItem item
+                LEFT JOIN dbo.Drug d ON d.DrugId = item.DrugId
+                WHERE item.InvoiceId = @InvoiceId
+                ORDER BY item.InvoiceItemId ASC;
+                """;
+
+            var lines = new List<InvoiceManagementLineDto>();
+            using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
+            {
+                SqlRepositoryHelper.AddParam(lineCmd, "@InvoiceId", SqlDbType.Int, invoiceId);
+                using var lineReader = lineCmd.ExecuteReader();
+                while (lineReader.Read())
+                {
+                    lines.Add(new InvoiceManagementLineDto(
+                        DrugId: lineReader.GetInt32(0),
+                        DrugCode: lineReader.GetString(1),
+                        DrugName: lineReader.GetString(2),
+                        Unit: lineReader.GetString(3),
+                        BatchId: lineReader.GetInt32(4),
+                        Quantity: lineReader.GetInt32(5),
+                        HistoricalUnitPrice: lineReader.GetDecimal(6),
+                        HistoricalCostPrice: lineReader.GetDecimal(7),
+                        LineTotal: lineReader.GetDecimal(8)));
+                }
+            }
+
+            return new InvoiceManagementDetailDto(header, lines.AsReadOnly());
+        });
+    }
+
+    private static InvoiceManagementSummaryDto MapManagementSummary(SqlDataReader reader)
+    {
+        return new InvoiceManagementSummaryDto(
+            Id: reader.GetInt32(0),
+            InvoiceCode: reader.GetString(1),
+            DocumentDate: reader.GetDateTime(2),
+            CustomerId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
+            CustomerName: reader.GetString(4),
+            CustomerPhone: reader.IsDBNull(5) ? null : reader.GetString(5),
+            ShiftId: reader.IsDBNull(6) ? null : reader.GetInt32(6),
+            ShiftCode: reader.IsDBNull(7) ? null : reader.GetString(7),
+            CreatedByUserId: reader.GetInt32(8),
+            CreatedByUserName: reader.GetString(9),
+            PaymentMethod: (PaymentMethod)reader.GetByte(10),
+            DiscountStrategyCode: reader.GetString(11),
+            Subtotal: reader.GetDecimal(12),
+            DiscountAmount: reader.GetDecimal(13),
+            TotalAmount: reader.GetDecimal(14),
+            EarnedPoints: reader.GetInt32(15),
+            Status: (DocumentStatus)reader.GetByte(16),
+            CancelReason: reader.IsDBNull(17) ? null : reader.GetString(17),
+            CancelledByUserName: reader.IsDBNull(18) ? null : reader.GetString(18),
+            CancelledAt: reader.IsDBNull(19) ? null : reader.GetDateTime(19),
+            Notes: reader.IsDBNull(20) ? null : reader.GetString(20),
+            ItemCount: reader.GetInt32(21));
+    }
+
     public int Insert(Invoice invoice, IUnitOfWork? uow = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);

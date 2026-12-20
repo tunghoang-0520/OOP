@@ -14,13 +14,12 @@ public enum PromotionDiscountType : byte
 }
 
 /// <summary>
-/// Phạm vi áp dụng của chương trình khuyến mãi (toàn hóa đơn, nhóm thuốc hoặc thuốc cụ thể).
+/// Phạm vi áp dụng của chương trình khuyến mãi (toàn hóa đơn hoặc thuốc cụ thể).
 /// </summary>
 public enum PromotionApplicableScope : byte
 {
     All = 1,
-    Category = 2,
-    Drug = 3
+    Drug = 2
 }
 
 /// <summary>
@@ -40,7 +39,6 @@ public sealed class Promotion : BaseEntity
     public bool IsActive { get; private set; }
     public string? Description { get; private set; }
     public PromotionApplicableScope ApplicableScope { get; private set; }
-    public int? TargetCategoryId { get; private set; }
     public int? TargetDrugId { get; private set; }
     public CustomerTier? MinMemberTier { get; private set; }
     public int? UsageLimit { get; private set; }
@@ -61,7 +59,6 @@ public sealed class Promotion : BaseEntity
         DateTime? createdAt = null,
         DateTime? updatedAt = null,
         PromotionApplicableScope applicableScope = PromotionApplicableScope.All,
-        int? targetCategoryId = null,
         int? targetDrugId = null,
         CustomerTier? minMemberTier = null,
         int? usageLimit = null,
@@ -88,7 +85,6 @@ public sealed class Promotion : BaseEntity
             startDate,
             endDate,
             applicableScope,
-            targetCategoryId,
             targetDrugId,
             minMemberTier,
             usageLimit,
@@ -105,7 +101,6 @@ public sealed class Promotion : BaseEntity
         IsActive = isActive;
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         ApplicableScope = applicableScope;
-        TargetCategoryId = targetCategoryId;
         TargetDrugId = targetDrugId;
         MinMemberTier = minMemberTier;
         UsageLimit = usageLimit;
@@ -123,7 +118,6 @@ public sealed class Promotion : BaseEntity
         string? description = null,
         DateTime? now = null,
         PromotionApplicableScope applicableScope = PromotionApplicableScope.All,
-        int? targetCategoryId = null,
         int? targetDrugId = null,
         CustomerTier? minMemberTier = null,
         int? usageLimit = null,
@@ -140,7 +134,6 @@ public sealed class Promotion : BaseEntity
             startDate,
             endDate,
             applicableScope,
-            targetCategoryId,
             targetDrugId,
             minMemberTier,
             usageLimit,
@@ -155,7 +148,6 @@ public sealed class Promotion : BaseEntity
         EndDate = endDate.Date;
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         ApplicableScope = applicableScope;
-        TargetCategoryId = targetCategoryId;
         TargetDrugId = targetDrugId;
         MinMemberTier = minMemberTier;
         UsageLimit = usageLimit;
@@ -256,7 +248,7 @@ public sealed class Promotion : BaseEntity
 
     /// <summary>
     /// Tính tiền giảm giá theo danh sách dòng hàng và hạng khách hàng.
-    /// Khi phạm vi áp dụng là Category hoặc Drug, chỉ tính trên thuốc không kê đơn (!IsPrescriptionDrug) khớp mục tiêu.
+    /// Khi phạm vi áp dụng là Drug, chỉ tính trên thuốc không kê đơn (!IsPrescriptionDrug) khớp mục tiêu.
     /// </summary>
     public decimal CalculateDiscountForItems(
         DateTime saleDate,
@@ -291,7 +283,6 @@ public sealed class Promotion : BaseEntity
 
             bool matches = ApplicableScope switch
             {
-                PromotionApplicableScope.Category => drug.DrugGroupId == TargetCategoryId,
                 PromotionApplicableScope.Drug => drug.DrugId == TargetDrugId,
                 _ => false
             };
@@ -362,7 +353,6 @@ public sealed class Promotion : BaseEntity
         DateTime startDate,
         DateTime endDate,
         PromotionApplicableScope applicableScope,
-        int? targetCategoryId,
         int? targetDrugId,
         CustomerTier? minMemberTier,
         int? usageLimit,
@@ -421,23 +411,16 @@ public sealed class Promotion : BaseEntity
         switch (applicableScope)
         {
             case PromotionApplicableScope.All:
-                if (targetCategoryId.HasValue || targetDrugId.HasValue)
+                if (targetDrugId.HasValue)
                 {
-                    throw new ValidationDomainException("Khuyến mãi áp dụng toàn hóa đơn không được chỉ định nhóm thuốc hoặc thuốc cụ thể.");
-                }
-                break;
-
-            case PromotionApplicableScope.Category:
-                if (!targetCategoryId.HasValue || targetCategoryId.Value <= 0 || targetDrugId.HasValue)
-                {
-                    throw new ValidationDomainException("Khuyến mãi theo nhóm thuốc phải chỉ định TargetCategoryId hợp lệ và không có TargetDrugId.");
+                    throw new ValidationDomainException("Khuyến mãi áp dụng toàn hóa đơn không được chỉ định thuốc cụ thể.");
                 }
                 break;
 
             case PromotionApplicableScope.Drug:
-                if (!targetDrugId.HasValue || targetDrugId.Value <= 0 || targetCategoryId.HasValue)
+                if (!targetDrugId.HasValue || targetDrugId.Value <= 0)
                 {
-                    throw new ValidationDomainException("Khuyến mãi theo thuốc phải chỉ định TargetDrugId hợp lệ và không có TargetCategoryId.");
+                    throw new ValidationDomainException("Khuyến mãi theo thuốc phải chỉ định TargetDrugId hợp lệ.");
                 }
                 break;
         }

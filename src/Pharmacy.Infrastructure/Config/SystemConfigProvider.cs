@@ -21,7 +21,6 @@ public sealed class SystemConfigProvider : ISystemConfigProvider
 
         return new SystemBusinessConfig(
             NearExpiryWarningDays: appConfig.NearExpiryWarningDays,
-            PrescriptionValidityDays: appConfig.PrescriptionValidityDays,
             InvoiceCancelWindowHours: appConfig.InvoiceCancelWindowHours,
             ReturnWindowDays: SystemBusinessConfig.DefaultReturnWindowDays,
             CommandTimeoutSeconds: appConfig.CommandTimeoutSeconds,

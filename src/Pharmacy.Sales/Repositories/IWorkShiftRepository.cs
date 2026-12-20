@@ -13,10 +13,7 @@ public sealed record WorkShiftSummaryMetrics(
     decimal CashSalesTotal,
     decimal BankTransferSalesTotal,
     int ReturnReceiptCount,
-    decimal CashRefundTotal,
-    decimal CashInTotal = 0m,
-    decimal CashOutTotal = 0m,
-    int PendingInvoiceCount = 0);
+    decimal CashRefundTotal);
 
 /// <summary>
 /// Hợp đồng truy xuất dữ liệu Ca làm việc POS (TV2 sở hữu).
@@ -38,7 +35,4 @@ public interface IWorkShiftRepository
 
     int Insert(WorkShift shift, IUnitOfWork? uow = null);
     void Update(WorkShift shift, IUnitOfWork? uow = null);
-
-    int InsertCashFlow(WorkShiftCashFlow cashFlow, IUnitOfWork? uow = null);
-    IReadOnlyList<WorkShiftCashFlow> GetCashFlows(int shiftId, IUnitOfWork? uow = null);
 }

@@ -11,20 +11,31 @@ interface ModalProps {
   maxWidthClass?: string;
 }
 
+const openModalStack: symbol[] = [];
+
 export function Modal({
   open,
   onClose,
   title,
+  subtitle,
   children,
   maxWidthClass = 'max-w-2xl',
 }: ModalProps) {
   useEffect(() => {
     if (!open) return;
+    const token = Symbol('modal');
+    openModalStack.push(token);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && openModalStack[openModalStack.length - 1] === token) {
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      const idx = openModalStack.lastIndexOf(token);
+      if (idx !== -1) openModalStack.splice(idx, 1);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -40,6 +51,9 @@ export function Modal({
         <div className="px-5 py-4 border-b border-surface-container flex items-start justify-between gap-4 bg-gradient-to-r from-surface-low/60 to-surface-lowest">
           <div>
             <h3 className="font-headline text-lg font-bold text-on-surface">{title}</h3>
+            {subtitle && (
+              <p className="text-xs text-on-surface-variant mt-0.5">{subtitle}</p>
+            )}
           </div>
           <button
             type="button"

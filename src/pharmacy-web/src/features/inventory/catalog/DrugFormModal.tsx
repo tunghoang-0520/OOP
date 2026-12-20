@@ -12,7 +12,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
   const {
     canEdit, activeTab, setActiveTab, selectedId,
     drugCode, setDrugCode, drugName, setDrugName,
-    barcode, setBarcode, drugGroupId, setDrugGroupId, activeIngredient, setActiveIngredient,
+    barcode, setBarcode, activeIngredient, setActiveIngredient,
     unit, setUnit, listPrice, setListPrice, minimumStockLevel, setMinimumStockLevel,
     isReturnable, setIsReturnable, selectedIsActive,
     isPrescriptionDrug, setIsPrescriptionDrug,
@@ -21,7 +21,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
     storageCondition, setStorageCondition,
     formError, setFormError, formModalOpen, setFormModalOpen,
     setUnitModalOpen,
-    activeCategories, saveMutation, toggleMutation,
+    saveMutation, toggleMutation,
   } = state;
 
   return (
@@ -36,7 +36,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
           {(
             [
               { id: 'general', label: 'Thông tin chung' },
-              { id: 'gpp', label: 'GPP & Quy đổi' },
+              { id: 'gpp', label: 'Thông tin GPP' },
             ] as const
           ).map((tab) => (
             <button
@@ -105,7 +105,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
                   value={barcode}
                   onChange={(e) => setBarcode(e.target.value)}
                   placeholder="8934567890123"
-                  className="flex-1 h-11 px-3 rounded-lg border border-input-border text-base font-mono-data focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
+                  className="flex-1 h-10 px-3 rounded-lg border border-input-border text-sm font-mono-data focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
                 />
                 {canEdit && (
                   <button
@@ -119,21 +119,6 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
                   </button>
                 )}
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1.5 text-on-surface">Nhóm thuốc *</label>
-              <select
-                disabled={!canEdit}
-                value={drugGroupId}
-                onChange={(e) => setDrugGroupId(Number(e.target.value))}
-                className="w-full h-10 px-3 rounded-lg border border-input-border text-sm bg-surface-lowest"
-              >
-                <option value={0}>-- Chọn nhóm thuốc --</option>
-                {activeCategories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.groupName}</option>
-                ))}
-              </select>
             </div>
 
             <div>
@@ -192,7 +177,7 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
                 checked={isReturnable}
                 onChange={(e) => setIsReturnable(e.target.checked)}
               />
-              <span>Cho phép đổi trả</span>
+              <span>Cho phép trả hàng</span>
             </label>
           </div>
         )}
@@ -251,7 +236,10 @@ export function DrugFormModal({ state }: { state: DrugCatalogState }) {
               ) : (
                 <button
                   type="button"
-                  onClick={() => setUnitModalOpen(true)}
+                  onClick={() => {
+                    setFormModalOpen(false);
+                    setUnitModalOpen(true);
+                  }}
                   className="w-full h-11 px-4 rounded-xl border border-primary/40 bg-secondary-fixed/50 text-primary text-base font-semibold inline-flex items-center justify-center gap-2 hover:bg-secondary-fixed active:scale-[0.99] transition-all cursor-pointer"
                 >
                   <Layers className="w-4 h-4" />

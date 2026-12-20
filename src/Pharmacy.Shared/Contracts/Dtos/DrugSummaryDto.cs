@@ -7,7 +7,6 @@ public sealed record DrugSummaryDto(
     int DrugId,
     string DrugCode,
     string DrugName,
-    int DrugGroupId,
     string ActiveIngredient,
     string Unit,
     decimal ListPrice,

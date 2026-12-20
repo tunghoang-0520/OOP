@@ -61,9 +61,9 @@ internal static class CheckoutValidationHelper
             if (item.DrugId <= 0) throw new ValidationDomainException("Mã thuốc cần bán phải lớn hơn 0.");
             if (item.Quantity <= 0) throw new ValidationDomainException("Số lượng bán của từng thuốc phải lớn hơn 0.");
             if (item.ConversionRate < 1) throw new ValidationDomainException("Tỷ lệ quy đổi đơn vị phải lớn hơn hoặc bằng 1.");
-            if (item.OverrideUnitPrice.HasValue && item.OverrideUnitPrice.Value < 0)
+            if (item.OverrideUnitPrice.HasValue && item.OverrideUnitPrice.Value <= 0)
             {
-                throw new ValidationDomainException("Đơn giá bán không được âm.");
+                throw new ValidationDomainException("Đơn giá bán phải lớn hơn 0.");
             }
 
             if (!groupedItems.TryGetValue(item.DrugId, out List<SaleItemRequest>? list))

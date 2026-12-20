@@ -25,7 +25,6 @@ public sealed class PromotionsController : ControllerBase
         DateTime EndDate,
         string? Description,
         PromotionApplicableScope ApplicableScope = PromotionApplicableScope.All,
-        int? TargetCategoryId = null,
         int? TargetDrugId = null,
         CustomerTier? MinMemberTier = null,
         int? UsageLimit = null);
@@ -40,7 +39,6 @@ public sealed class PromotionsController : ControllerBase
         DateTime EndDate,
         string? Description,
         PromotionApplicableScope ApplicableScope = PromotionApplicableScope.All,
-        int? TargetCategoryId = null,
         int? TargetDrugId = null,
         CustomerTier? MinMemberTier = null,
         int? UsageLimit = null);
@@ -96,7 +94,6 @@ public sealed class PromotionsController : ControllerBase
             request.EndDate,
             request.Description,
             request.ApplicableScope,
-            request.TargetCategoryId,
             request.TargetDrugId,
             request.MinMemberTier,
             request.UsageLimit);
@@ -117,7 +114,6 @@ public sealed class PromotionsController : ControllerBase
             request.EndDate,
             request.Description,
             request.ApplicableScope,
-            request.TargetCategoryId,
             request.TargetDrugId,
             request.MinMemberTier,
             request.UsageLimit);

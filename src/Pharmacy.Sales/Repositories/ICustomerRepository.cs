@@ -17,8 +17,7 @@ public interface ICustomerRepository
         string? keyword = null,
         CustomerTier? memberTier = null,
         bool? isActive = null,
-        IUnitOfWork? uow = null,
-        int? customerGroupId = null);
+        IUnitOfWork? uow = null);
 
     int Insert(Customer customer, IUnitOfWork? uow = null);
     void Update(Customer customer, IUnitOfWork? uow = null);
@@ -32,9 +31,4 @@ public interface ICustomerRepository
         CustomerTier memberTier,
         DateTime updatedAt,
         IUnitOfWork? uow = null);
-
-    IReadOnlyList<CustomerGroup> GetAllGroups(bool? isActive = null, IUnitOfWork? uow = null);
-    CustomerGroup? GetGroupById(int customerGroupId, IUnitOfWork? uow = null);
-    int AddGroup(CustomerGroup group, IUnitOfWork? uow = null);
-    void UpdateGroup(CustomerGroup group, IUnitOfWork? uow = null);
 }

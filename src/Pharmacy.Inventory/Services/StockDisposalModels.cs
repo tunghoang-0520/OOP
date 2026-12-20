@@ -5,17 +5,6 @@ public sealed record StockCountLineInput(
     int ActualQuantity,
     string? Note = null);
 
-public sealed record StockAdjustmentLineInput(
-    int BatchId,
-    int ActualQuantity);
-
-public sealed record CreateStockAdjustmentCommand(
-    string? AdjustmentCode,
-    DateTime? DocumentDate,
-    string Reason,
-    string? Notes,
-    IReadOnlyList<StockAdjustmentLineInput> Items);
-
 public sealed record StockCountDiscrepancyItem(
     int BatchId,
     string DrugCode,

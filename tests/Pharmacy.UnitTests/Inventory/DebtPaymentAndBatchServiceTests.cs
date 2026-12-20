@@ -144,7 +144,7 @@ public sealed class DebtPaymentAndBatchServiceTests
     {
         // Arrange
         DateTime refDate = new(2026, 12, 1);
-        var drug = new Drug("TH003", "Aspirin 81mg", 1, "Aspirin", "Hộp", 35_000m, minimumStockLevel: 25, id: 3);
+        var drug = new Drug("TH003", "Aspirin 81mg", "Aspirin", "Hộp", 35_000m, minimumStockLevel: 25, id: 3);
         var overdueBatch = new DrugBatch(
             drugId: 3,
             importReceiptId: 1,
@@ -244,15 +244,15 @@ public sealed class DebtPaymentAndBatchServiceTests
 
         var stockRows = new List<StockBatchReportRow>
         {
-            new(11, 1, "TH001", "Panadol Extra", "Giảm đau", "Paracetamol", "Hộp", "LOT-MATCH", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 50, 20, 45_000m, 65_000m, BatchStatus.Active, 20),
-            new(12, 1, "TH001", "Panadol Extra", "Giảm đau", "Paracetamol", "Hộp", "LOT-SHORT", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 50, 15, 50_000m, 65_000m, BatchStatus.Active, 20),
-            new(13, 2, "TH002", "Efferalgan", "Giảm đau", "Paracetamol", "Hộp", "LOT-EXP", new DateTime(2025, 1, 1), new DateTime(2026, 12, 1), 30, 10, 40_000m, 70_000m, BatchStatus.Active, 15),
-            new(14, 2, "TH002", "Efferalgan", "Giảm đau", "Paracetamol", "Hộp", "LOT-SURP", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 30, 5, 42_000m, 70_000m, BatchStatus.Active, 15)
+            new(11, 1, "TH001", "Panadol Extra", "Paracetamol", "Hộp", "LOT-MATCH", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 50, 20, 45_000m, 65_000m, BatchStatus.Active, 20),
+            new(12, 1, "TH001", "Panadol Extra", "Paracetamol", "Hộp", "LOT-SHORT", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 50, 15, 50_000m, 65_000m, BatchStatus.Active, 20),
+            new(13, 2, "TH002", "Efferalgan", "Paracetamol", "Hộp", "LOT-EXP", new DateTime(2025, 1, 1), new DateTime(2026, 12, 1), 30, 10, 40_000m, 70_000m, BatchStatus.Active, 15),
+            new(14, 2, "TH002", "Efferalgan", "Paracetamol", "Hộp", "LOT-SURP", new DateTime(2026, 1, 1), new DateTime(2027, 6, 1), 30, 5, 42_000m, 70_000m, BatchStatus.Active, 15)
         };
 
         var disposalRepo = new Mock<IDisposalReceiptRepository>(MockBehavior.Strict);
         var batchRepo = new Mock<IDrugBatchRepository>(MockBehavior.Strict);
-        batchRepo.Setup(r => r.GetStockReportRows(null, null, null, null)).Returns(stockRows);
+        batchRepo.Setup(r => r.GetStockReportRows(null, null, null)).Returns(stockRows);
 
         var drugRepo = new Mock<IDrugRepository>(MockBehavior.Strict);
         var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
@@ -300,26 +300,26 @@ public sealed class DebtPaymentAndBatchServiceTests
         Assert.Equal(10, expItem.SuggestedDisposalQuantity);
         Assert.Equal(400_000m, expItem.ShortageLossValue);
 
-        // Arrange & Act 4 — CatalogService.UpdateGroup & SetGroupActiveState (BFD 2.1) + RBAC
-        var category = new DrugCategory("Giảm đau - Hạ sốt", "Nhóm OTC", isActive: true, id: 1);
-        var catalogDrugRepo = new Mock<IDrugRepository>(MockBehavior.Strict);
-        catalogDrugRepo.Setup(r => r.GetGroupById(1, null)).Returns(category);
-        catalogDrugRepo.Setup(r => r.UpdateGroup(category, null));
-        var supplierRepo = new Mock<ISupplierRepository>(MockBehavior.Strict);
+        // Arrange & Act 4 — Drug entity invariants (UpdateDetails, ChangeListedPrice, UpdateMinimumStockThreshold, Activate/Deactivate)
+        var drug = new Drug("TH099", "Paracetamol 500mg", "Paracetamol", "Hộp", 65_000m, minimumStockLevel: 20, isActive: true, id: 99);
+        drug.UpdateDetails("Paracetamol Extra 500mg", "Paracetamol + Caffeine", "Hộp", refDate);
+        drug.ChangeListedPrice(75_000m, refDate);
+        drug.UpdateMinimumStockThreshold(30, refDate);
+        Assert.Equal("Paracetamol Extra 500mg", drug.DrugName);
+        Assert.Equal(75_000m, drug.ListPrice);
+        Assert.Equal(30, drug.MinimumStockLevel);
 
-        var catalogService = new CatalogService(catalogDrugRepo.Object, supplierRepo.Object, userContext);
-        catalogService.UpdateGroup(1, "Hạ sốt & Giảm đau", "Mô tả mới");
-        Assert.Equal("Hạ sốt & Giảm đau", category.GroupName);
+        Assert.Throws<ValidationDomainException>(() =>
+            drug.UpdateDetails("   ", "Paracetamol", "Hộp", refDate));
+        Assert.Throws<ValidationDomainException>(() =>
+            drug.ChangeListedPrice(-1m, refDate));
+        Assert.Throws<ValidationDomainException>(() =>
+            drug.UpdateMinimumStockThreshold(-5, refDate));
 
-        catalogService.SetGroupActiveState(1, isActive: false);
-        Assert.False(category.IsActive);
-
-        catalogService.SetGroupActiveState(1, isActive: true);
-        Assert.True(category.IsActive);
-        catalogDrugRepo.Verify(r => r.UpdateGroup(category, null), Times.Exactly(3));
-
-        userContext.SetCurrentUser(3, "banhang01", "Dược sĩ", UserRole.Pharmacist);
-        Assert.Throws<UnauthorizedAccessDomainException>(() => catalogService.SetGroupActiveState(1, false));
+        drug.Deactivate(refDate);
+        Assert.False(drug.IsActive);
+        drug.Activate(refDate);
+        Assert.True(drug.IsActive);
     }
 
     [Fact]
@@ -338,5 +338,152 @@ public sealed class DebtPaymentAndBatchServiceTests
         doc.Approve(approvedByUserId: 1, now: FixedDate.AddMinutes(10));
         Assert.Equal(DocumentStatus.Completed, doc.Status);
         Assert.Equal(1, doc.ApprovedByUserId);
+    }
+
+    [Fact]
+    public void ApproveDisposal_FromDefectiveReturn_ShouldApproveWithoutDeductingBatchStock()
+    {
+        // Arrange: batch already depleted (QuantityOnHand == 0) because defective return was NOT restocked
+        var depletedBatch = new DrugBatch(
+            drugId: 1,
+            importReceiptId: 10,
+            batchNumber: "LOT-RT-01",
+            manufactureDate: FixedDate.AddMonths(-6),
+            expiryDate: FixedDate.AddMonths(6),
+            initialQuantity: 10,
+            quantityOnHand: 0,
+            historicalCostPrice: 25_000m,
+            status: BatchStatus.Depleted,
+            id: 77);
+
+        var disposal = new DisposalReceipt(
+            disposalReceiptCode: "PXH-RT-DT-20261201-01",
+            documentDate: FixedDate,
+            createdByUserId: 2,
+            disposalReason: "Hàng lỗi từ phiếu đổi trả",
+            status: DocumentStatus.Draft,
+            id: 99);
+        disposal.AddLineItem(batchId: 77, disposedQuantity: 2, historicalCostPrice: 25_000m, now: FixedDate);
+
+        var disposalRepo = new Mock<IDisposalReceiptRepository>(MockBehavior.Strict);
+        var batchRepo = new Mock<IDrugBatchRepository>(MockBehavior.Strict);
+        var drugRepo = new Mock<IDrugRepository>(MockBehavior.Strict);
+        var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        var eventBus = new Mock<IPharmacyEventBus>(MockBehavior.Strict);
+        ICurrentUserContext adminContext = CreateUserContext(1, "admin", UserRole.Admin);
+
+        uow.Setup(x => x.BeginTransaction());
+        uow.Setup(x => x.Commit());
+        disposalRepo.Setup(x => x.GetById(99, uow.Object)).Returns(disposal);
+        batchRepo.Setup(x => x.GetById(77, uow.Object)).Returns(depletedBatch);
+        disposalRepo.Setup(x => x.Update(disposal, uow.Object));
+
+        var service = new StockDisposalService(
+            disposalRepo.Object,
+            batchRepo.Object,
+            drugRepo.Object,
+            uow.Object,
+            adminContext,
+            eventBus.Object);
+
+        // Act
+        service.ApproveDisposal(99, FixedDate.AddMinutes(15));
+
+        // Assert: approved without touching batch stock or throwing InsufficientStockException
+        Assert.True(disposal.IsFromDefectiveReturn);
+        Assert.Equal(DocumentStatus.Completed, disposal.Status);
+        Assert.Equal(1, disposal.ApprovedByUserId);
+        Assert.Equal(0, depletedBatch.QuantityOnHand);
+        Assert.Equal(BatchStatus.Depleted, depletedBatch.Status);
+        batchRepo.Verify(x => x.Update(It.IsAny<DrugBatch>(), It.IsAny<IUnitOfWork?>()), Times.Never);
+        uow.Verify(x => x.Commit(), Times.Once);
+    }
+
+    [Fact]
+    public void ImportReceipt_TotalImportAmount_ShouldRecalculateVatAndReflectDiscountOnLineEdits()
+    {
+        // Arrange
+        var receipt = new ImportReceipt("PN-VAT-01", FixedDate, supplierId: 1, createdByUserId: 2);
+        ImportReceiptItem item1 = receipt.AddLineItem(
+            drugId: 1,
+            batchNumber: "LOT-V1",
+            manufactureDate: FixedDate.AddMonths(-2),
+            expiryDate: FixedDate.AddMonths(12),
+            quantity: 10,
+            unitImportPrice: 10_000m,
+            now: FixedDate);
+
+        // Apply discount = 20,000 and VAT = 10% on net 80,000 => VAT = 8,000, Total = 88,000
+        receipt.SetFinancialTerms(discountAmount: 20_000m, vatPercent: 10m, paidAmount: 30_000m, now: FixedDate);
+        Assert.Equal(8_000m, receipt.VatAmount);
+        Assert.Equal(88_000m, receipt.TotalImportAmount);
+
+        // Act: add a second line (100,000) -> subtotal 200,000, net 180,000, VAT 18,000, Total 198,000
+        receipt.AddLineItem(
+            drugId: 2,
+            batchNumber: "LOT-V2",
+            manufactureDate: FixedDate.AddMonths(-2),
+            expiryDate: FixedDate.AddMonths(12),
+            quantity: 5,
+            unitImportPrice: 20_000m,
+            now: FixedDate);
+
+        Assert.Equal(18_000m, receipt.VatAmount);
+        Assert.Equal(198_000m, receipt.TotalImportAmount);
+
+        // Act: remove first line (100,000) -> subtotal 100,000, net 80,000, VAT 8,000, Total 88,000
+        receipt.RemoveLineItem(item1.DrugId, item1.BatchNumber, FixedDate);
+        Assert.Equal(8_000m, receipt.VatAmount);
+        Assert.Equal(88_000m, receipt.TotalImportAmount);
+    }
+
+    [Fact]
+    public void GetProcurementAndDebtReport_ShouldIncludeUpfrontImportPaidAmount()
+    {
+        // Arrange
+        var supplier = new Supplier("NCC01", "DHG Pharma", currentDebt: 300_000m, id: 1);
+        var importRows = new List<SupplierProcurementReportRow>
+        {
+            new(
+                ImportReceiptId: 1,
+                ImportReceiptCode: "PN-01",
+                DocumentDate: FixedDate,
+                SupplierId: 1,
+                SupplierCode: "NCC01",
+                SupplierName: "DHG Pharma",
+                CurrentDebt: 300_000m,
+                Status: DocumentStatus.Completed,
+                TotalImportAmount: 1_000_000m,
+                LineCount: 2,
+                PaidAmount: 400_000m)
+        };
+
+        var batchRepo = new Mock<IDrugBatchRepository>(MockBehavior.Strict);
+        var importRepo = new Mock<IImportReceiptRepository>(MockBehavior.Strict);
+        var supplierRepo = new Mock<ISupplierRepository>(MockBehavior.Strict);
+        var debtPaymentRepo = new Mock<ISupplierDebtPaymentRepository>(MockBehavior.Strict);
+        ICurrentUserContext userContext = CreateUserContext(2, "kho01", UserRole.WarehouseManager);
+
+        importRepo.Setup(x => x.GetProcurementReportRows(FixedDate, FixedDate, null, null)).Returns(importRows);
+        supplierRepo.Setup(x => x.GetAll(null, true, null)).Returns([supplier]);
+        debtPaymentRepo.Setup(x => x.GetCompletedPaidTotalsBySupplier(FixedDate, FixedDate, null, null))
+            .Returns(new Dictionary<int, decimal> { [1] = 300_000m });
+
+        var reportService = new InventoryReportService(
+            batchRepo.Object,
+            importRepo.Object,
+            supplierRepo.Object,
+            userContext,
+            debtPaymentRepo.Object);
+
+        // Act
+        ProcurementDebtReportResult result = reportService.GetProcurementAndDebtReport(FixedDate, FixedDate);
+
+        // Assert: 300,000 debt payment + 400,000 upfront import paid = 700,000 (reconciles with 1,000,000 - 300,000 debt)
+        Assert.Equal(700_000m, result.TotalDebtPaidInPeriod);
+        SupplierDebtSummary summary = Assert.Single(result.SupplierSummaries);
+        Assert.Equal(700_000m, summary.TotalPaidInPeriod);
+        Assert.Equal(1_000_000m, summary.TotalImportAmountInPeriod);
+        Assert.Equal(300_000m, summary.CurrentDebt);
     }
 }

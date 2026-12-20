@@ -1,27 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../../lib/apiClient';
-import { addDays, formatVnd, toIsoDateInput, type PaymentMethod } from '../../../lib/formatters';
+import { formatVnd, toIsoDateInput, type PaymentMethod } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useAlertStream } from '../../../context/AlertStreamContext';
 import { usePharmacyProfile } from '../../system/usePharmacyProfile';
-import { usePrintSettings } from '../../system/usePrintSettings';
 import { useInventoryRules, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
-import type { VietQrPayloadDto } from '../VietQrPaymentModal';
 import type { CurrentWorkShiftResponse } from '../ShiftManagementPage';
 import type {
   CartLine,
+  CompletedReceiptState,
   CompleteSaleResultDto,
   CustomerDto,
   DiscountPreviewDto,
-  DrugCategoryDto,
+  DiscountStrategyOptionDto,
   DrugDto,
-  ExchangeLocationState,
-  InvoiceDto,
   PromotionDto,
   SalesPricingTaxRulesDto,
+  VietQrPayloadDto,
 } from './posTypes';
 
 export function usePosCheckout() {
@@ -29,14 +27,10 @@ export function usePosCheckout() {
   const isAdmin = hasRole('Admin');
   const { refreshNow } = useAlertStream();
   const { profile: pharmacyProfile } = usePharmacyProfile();
-  const { settings: printSettings } = usePrintSettings();
   const { rules: inventoryRules } = useInventoryRules();
   const qc = useQueryClient();
-  const location = useLocation();
   const navigate = useNavigate();
 
-  const [tab] = useState<'pos' | 'history'>('pos');
-  const [addMode, setAddMode] = useState<'barcode' | 'search'>('search');
   const [drugSearch, setDrugSearch] = useState('');
   const [invoiceCode, setInvoiceCode] = useState(`HD-${Date.now().toString().slice(-6)}`);
 
@@ -47,7 +41,8 @@ export function usePosCheckout() {
   const [newCustomerName, setNewCustomerName] = useState('');
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
-  const [discountMode, setDiscountMode] = useState<'strategy' | 'points'>('strategy');
+  const [discountMode, setDiscountMode] = useState<'policy' | 'promo' | 'points'>('promo');
+  const [selectedPolicyCode, setSelectedPolicyCode] = useState('NONE');
   const [redeemPointsInput, setRedeemPointsInput] = useState('');
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<PromotionDto | null>(null);
@@ -79,12 +74,32 @@ export function usePosCheckout() {
   }, [cart]);
 
   const [error, setError] = useState<string | null>(null);
-  const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [completedReceipt, setCompletedReceipt] = useState<CompleteSaleResultDto | null>(null);
+  const [completedReceipt, setCompletedReceipt] = useState<CompletedReceiptState | null>(null);
   const [quickOpenShiftModal, setQuickOpenShiftModal] = useState(false);
 
   const customerId = matchedCustomer?.id ?? 0;
-  const strategyCode = useMemo(() => (appliedPromo?.promotionCode ? `KM:${appliedPromo.promotionCode}` : 'NONE'), [appliedPromo]);
+
+  const { data: discountStrategies = [] } = useQuery({
+    queryKey: ['pos-discount-strategies'],
+    queryFn: async () => {
+      try {
+        return await apiGet<DiscountStrategyOptionDto[]>('/api/sales/discount-strategies');
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const staticStrategies = useMemo(
+    () => discountStrategies.filter((s) => !s.code.toUpperCase().startsWith('KM:')),
+    [discountStrategies]
+  );
+
+  const strategyCode = useMemo(() => {
+    if (discountMode === 'policy') return selectedPolicyCode || 'NONE';
+    if (discountMode === 'promo') return appliedPromo?.promotionCode ? `KM:${appliedPromo.promotionCode}` : 'NONE';
+    return 'NONE';
+  }, [discountMode, selectedPolicyCode, appliedPromo]);
 
   const { data: currentShiftData, isLoading: loadingShift } = useQuery({
     queryKey: ['current-shift'],
@@ -109,50 +124,7 @@ export function usePosCheckout() {
     queryFn: () => apiGet<SalesPricingTaxRulesDto>('/api/sales/sales-rules'),
   });
 
-  const { data: drugCategories = [] } = useQuery({
-    queryKey: ['pos-drug-categories'],
-    queryFn: () => apiGet<DrugCategoryDto[]>('/api/catalog/categories'),
-  });
-
-  const { data: invoices = [], isLoading: loadingInvoices } = useQuery({
-    queryKey: ['pos-invoices'],
-    queryFn: () => {
-      const from = toIsoDateInput(addDays(new Date(), -90));
-      const to = toIsoDateInput(new Date());
-      return apiGet<InvoiceDto[]>(`/api/sales/invoices?fromDate=${from}&toDate=${to}`);
-    },
-  });
-
   const drugMap = useMemo(() => new Map(drugs.map((d) => [d.drugId, d])), [drugs]);
-
-  useEffect(() => {
-    const state = location.state as ExchangeLocationState | null;
-    if (!state || drugs.length === 0) return;
-
-    const targetCustomerId = state.exchangeCustomerId || state.prefillCustomerId;
-    if (targetCustomerId && targetCustomerId > 0) {
-      apiGet<CustomerDto>(`/api/customers/${targetCustomerId}`)
-        .then((c) => {
-          setMatchedCustomer(c);
-          setPhoneInput(c.phoneNumber || '');
-          setPhoneLookupStatus('found');
-          setPhoneLookupError(null);
-        })
-        .catch(() => {});
-    }
-    if (state.exchangeNote) setNotes(state.exchangeNote);
-    if (state.replacementDrugId) {
-      const d = drugMap.get(state.replacementDrugId);
-      if (d) {
-        setCart([{
-          drugId: d.drugId, drugCode: d.drugCode, drugName: d.drugName,
-          activeIngredient: d.activeIngredient, unit: d.unit, unitPrice: d.listPrice,
-          quantity: Math.max(1, state.replacementQuantity || 1), maxStock: d.totalAvailableStock,
-        }]);
-      }
-    }
-    window.history.replaceState({}, document.title);
-  }, [location.state, drugs.length, drugMap]);
 
   const filteredDrugs = useMemo(() => {
     const q = drugSearch.trim().toLowerCase();
@@ -166,7 +138,6 @@ export function usePosCheckout() {
       .slice(0, 12);
   }, [drugs, drugSearch]);
 
-  const cartQuantities = useMemo(() => new Map(cart.map((c) => [c.drugId, c.quantity])), [cart]);
   const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
 
   const { data: effectivePromotions = [] } = useQuery({
@@ -178,7 +149,7 @@ export function usePosCheckout() {
   });
 
   useEffect(() => {
-    if (discountMode !== 'strategy' || manualPromoOverride) return;
+    if (discountMode !== 'promo' || manualPromoOverride) return;
     if (subtotal <= 0) {
       if (appliedPromo) { setAppliedPromo(null); setPromoCodeInput(''); }
       return;
@@ -235,30 +206,18 @@ export function usePosCheckout() {
 
   const finalTotal = Math.max(0, subtotal - discountAmount);
   const estimatedPoints = subtotal > 0 && customerId > 0
-    ? (discountMode === 'strategy' ? (discountPreview?.estimatedPoints ?? 0) : Math.floor(finalTotal / effectiveEarnPerPoint))
+    ? (discountMode !== 'points' ? (discountPreview?.estimatedPoints ?? 0) : Math.floor(finalTotal / effectiveEarnPerPoint))
     : 0;
-
-  const medicalSupplyCategoryIds = useMemo(() => {
-    const ids = new Set<number>();
-    for (const cat of drugCategories) {
-      const name = cat.groupName.toLowerCase();
-      if (name.includes('vật tư') || name.includes('thiết bị') || name.includes('mỹ phẩm') || name.includes('dụng cụ')) ids.add(cat.id);
-    }
-    return ids;
-  }, [drugCategories]);
 
   const includedVatAmount = useMemo(() => {
     if (subtotal <= 0 || finalTotal <= 0) return 0;
     const drugVat = salesRules?.drugVatRatePercent ?? 5;
-    const supplyVat = salesRules?.medicalSupplyCosmeticVatRatePercent ?? 8;
     const discountRatio = finalTotal / subtotal;
     return cart.reduce((sum, line) => {
-      const drug = drugMap.get(line.drugId);
-      const rate = drug?.drugGroupId && medicalSupplyCategoryIds.has(drug.drugGroupId) ? supplyVat : drugVat;
       const linePayable = line.quantity * line.unitPrice * discountRatio;
-      return sum + (linePayable * rate) / (100 + rate);
+      return sum + (linePayable * drugVat) / (100 + drugVat);
     }, 0);
-  }, [cart, subtotal, finalTotal, salesRules, drugMap, medicalSupplyCategoryIds]);
+  }, [cart, subtotal, finalTotal, salesRules]);
 
   const { data: inlineVietQr, isLoading: loadingInlineQr, error: inlineQrError } = useQuery({
     queryKey: ['pos-inline-vietqr', invoiceCode.trim(), Math.round(finalTotal)],
@@ -275,16 +234,37 @@ export function usePosCheckout() {
   const addDrugToCart = (d: DrugDto) => {
     setError(null);
     const existing = cart.find((l) => l.drugId === d.drugId);
-    if (d.totalAvailableStock <= 0) { toast.warning(`Thuốc "${d.drugName}" đã hết tồn kho khả dụng.`); return; }
-    if (existing && existing.quantity >= d.totalAvailableStock) {
-      toast.warning(`Thuốc "${d.drugName}" đã đạt tối đa tồn kho (${d.totalAvailableStock} ${d.unit}).`);
+    if (d.totalAvailableStock <= 0) {
+      toast.warning(`Thuốc "${d.drugName}" đã hết tồn kho khả dụng.`);
       return;
     }
-    setCart((prev) => {
-      const found = prev.find((l) => l.drugId === d.drugId);
-      if (found) return prev.map((l) => l.drugId === d.drugId ? { ...l, quantity: Math.min(l.quantity + 1, d.totalAvailableStock) } : l);
-      return [...prev, { drugId: d.drugId, drugCode: d.drugCode, drugName: d.drugName, activeIngredient: d.activeIngredient, unit: d.unit, unitPrice: d.listPrice, quantity: 1, maxStock: d.totalAvailableStock }];
-    });
+    if (existing) {
+      const rate = existing.conversionRate ?? 1;
+      const maxQty = Math.max(1, Math.floor(d.totalAvailableStock / rate));
+      if (existing.quantity >= maxQty) {
+        toast.warning(`Thuốc "${d.drugName}" đã đạt tối đa tồn kho (${maxQty} ${existing.unit}).`);
+        return;
+      }
+      setCart((prev) =>
+        prev.map((l) =>
+          l.drugId === d.drugId ? { ...l, quantity: Math.min(l.quantity + 1, maxQty) } : l
+        )
+      );
+      return;
+    }
+    setCart((prev) => [
+      ...prev,
+      {
+        drugId: d.drugId,
+        drugCode: d.drugCode,
+        drugName: d.drugName,
+        activeIngredient: d.activeIngredient,
+        unit: d.unit,
+        unitPrice: d.listPrice,
+        quantity: 1,
+        maxStock: d.totalAvailableStock,
+      },
+    ]);
   };
 
   const clearCustomerSelection = () => {
@@ -356,7 +336,7 @@ export function usePosCheckout() {
   };
 
   const checkoutMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<CompletedReceiptState> => {
       if (!invoiceCode.trim()) throw new Error('Mã hóa đơn không được để trống.');
       if (cart.length === 0) throw new Error('Giỏ hàng đang trống.');
       let resolvedCustomer = matchedCustomer;
@@ -364,8 +344,9 @@ export function usePosCheckout() {
         if (phoneLookupStatus === 'not_found') resolvedCustomer = await quickCreateCustomer();
         else throw new Error('Vui lòng tra cứu số điện thoại khách hàng trước khi thanh toán.');
       }
-      const effectiveStrategyCode = discountMode !== 'strategy' ? 'NONE' : (appliedPromo?.promotionCode ? `KM:${appliedPromo.promotionCode}` : 'NONE');
-      return apiPost<CompleteSaleResultDto>('/api/sales/invoices', {
+      const customerName = resolvedCustomer?.fullName || 'Khách lẻ';
+      const customerPhone = resolvedCustomer?.phoneNumber || undefined;
+      const result = await apiPost<CompleteSaleResultDto>('/api/sales/invoices', {
         invoiceCode: invoiceCode.trim(),
         items: cart.map((c) => {
           const drugListPrice = drugMap.get(c.drugId)?.listPrice;
@@ -375,19 +356,25 @@ export function usePosCheckout() {
           };
         }),
         customerId: resolvedCustomer ? resolvedCustomer.id : null,
-        discountStrategyCode: effectiveStrategyCode, paymentMethod, notes: notes.trim() || null,
+        discountStrategyCode: strategyCode, paymentMethod, notes: notes.trim() || null,
         overrideNearExpiryLock: isAdmin && overrideNearExpiryLock,
         redeemedPoints: discountMode === 'points' ? parsedRedeemPoints : 0, manualDiscountAmount: 0,
       });
+      return { result, customerName, customerPhone };
     },
-    onSuccess: (res) => {
-      toast.success(`Thanh toán thành công hóa đơn ${res.invoice.invoiceCode}!`);
-      setQrModalOpen(false); setCompletedReceipt(res); setCart([]); setNotes('');
-      setDiscountMode('strategy'); setRedeemPointsInput(''); setManualPromoOverride(false);
-      clearCustomerSelection(); clearPromoCode(false);
+    onSuccess: (payload) => {
+      toast.success(`Thanh toán thành công hóa đơn ${payload.result.invoice.invoiceCode}!`);
+      setCompletedReceipt(payload);
+      setCart([]);
+      setNotes('');
+      setDiscountMode('promo');
+      setSelectedPolicyCode('NONE');
+      setRedeemPointsInput('');
+      setManualPromoOverride(false);
+      clearCustomerSelection();
+      clearPromoCode(false);
       setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
-      qc.invalidateQueries({ queryKey: ['pos-invoices'] });
       qc.invalidateQueries({ queryKey: ['current-shift'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       refreshNow();
@@ -395,39 +382,24 @@ export function usePosCheckout() {
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi thanh toán.'),
   });
 
-  const cancelInvoiceMutation = useMutation({
-    mutationFn: (id: number) => {
-      const reason = window.prompt('Nhập lý do hủy hóa đơn (Admin ≤ 24h):');
-      if (!reason || !reason.trim()) return Promise.reject(new Error('CANCELLED_PROMPT'));
-      return apiPost(`/api/sales/invoices/${id}/cancel`, { reason: reason.trim() });
-    },
-    onSuccess: () => {
-      toast.success('Đã hủy hóa đơn và hoàn tồn kho FEFO.');
-      qc.invalidateQueries({ queryKey: ['pos-invoices'] }); qc.invalidateQueries({ queryKey: ['pos-drugs'] }); qc.invalidateQueries({ queryKey: ['current-shift'] });
-      refreshNow();
-    },
-    onError: (e) => {
-      if (e instanceof Error && e.message === 'CANCELLED_PROMPT') return;
-      toast.error(e instanceof ApiError ? e.message : 'Không thể hủy hóa đơn.');
-    },
-  });
-
   return {
-    isAdmin, pharmacyProfile, printSettings, inventoryRules, navigate,
-    tab, addMode, setAddMode, drugSearch, setDrugSearch, invoiceCode,
+    isAdmin, pharmacyProfile, inventoryRules, navigate,
+    drugSearch, setDrugSearch, invoiceCode,
     phoneInput, setPhoneInput, matchedCustomer, setMatchedCustomer, phoneLookupStatus, setPhoneLookupStatus,
     phoneLookupError, newCustomerName, setNewCustomerName, creatingCustomer,
-    discountMode, setDiscountMode, redeemPointsInput, setRedeemPointsInput,
+    discountMode, setDiscountMode, staticStrategies, selectedPolicyCode, setSelectedPolicyCode,
+    redeemPointsInput, setRedeemPointsInput,
     promoCodeInput, setPromoCodeInput, appliedPromo, manualPromoOverride, setManualPromoOverride, promoError, checkingPromo,
+    effectivePromotionsCount: effectivePromotions.length,
     paymentMethod, setPaymentMethod, overrideNearExpiryLock, setOverrideNearExpiryLock,
-    cart, setCart, error, setError, qrModalOpen, setQrModalOpen,
+    cart, setCart, error, setError,
     completedReceipt, setCompletedReceipt, quickOpenShiftModal, setQuickOpenShiftModal,
     loadingShift, hasOpenShift, activeShift, drugs, unitConversionsByDrug, salesRules,
-    invoices, loadingInvoices, drugMap, filteredDrugs, cartQuantities,
+    drugMap, filteredDrugs,
     subtotal, effectivePointValue, effectiveMaxRedeemPercent, maxRedeemablePoints, parsedRedeemPoints,
-    discountAmount, finalTotal, estimatedPoints, medicalSupplyCategoryIds, includedVatAmount,
+    discountAmount, finalTotal, estimatedPoints, includedVatAmount,
     inlineVietQr, loadingInlineQr, inlineQrError,
     copyText, addDrugToCart, clearCustomerSelection, lookupCustomerByPhone,
-    quickCreateCustomer, clearPromoCode, applyPromoCode, checkoutMutation, cancelInvoiceMutation,
+    quickCreateCustomer, clearPromoCode, applyPromoCode, checkoutMutation,
   };
 }

@@ -70,7 +70,6 @@ public sealed class ReturnsController : ControllerBase
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
         [FromQuery] int? originalInvoiceId = null,
-        [FromQuery] ReturnExchangeType? transactionType = null,
         [FromQuery] DocumentStatus? status = null,
         [FromQuery] string? keyword = null)
     {
@@ -78,7 +77,6 @@ public sealed class ReturnsController : ControllerBase
             fromDate,
             toDate,
             originalInvoiceId,
-            transactionType,
             status,
             keyword));
     }

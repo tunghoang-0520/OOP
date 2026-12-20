@@ -66,7 +66,6 @@ public sealed class ReturnExchangeService
         DateTime? fromDate = null,
         DateTime? toDate = null,
         int? originalInvoiceId = null,
-        ReturnExchangeType? transactionType = null,
         DocumentStatus? status = null,
         string? keyword = null)
     {
@@ -76,7 +75,7 @@ public sealed class ReturnExchangeService
             throw new ValidationDomainException("Từ ngày lọc phiếu đổi trả không được lớn hơn đến ngày.");
         }
 
-        return _returnRepo.Search(fromDate, toDate, originalInvoiceId, transactionType, status, keyword);
+        return _returnRepo.Search(fromDate, toDate, originalInvoiceId, status, keyword);
     }
 
     public IReadOnlyList<ReturnableInvoiceLineDto> GetReturnableLinesForInvoice(int originalInvoiceId)
@@ -128,7 +127,6 @@ public sealed class ReturnExchangeService
             originalInvoiceId: originalInvoice.Id,
             documentDate: returnDate,
             createdByUserId: actorUserId,
-            transactionType: request.TransactionType,
             reason: request.Reason,
             customerId: originalInvoice.CustomerId,
             notes: request.Notes,
@@ -140,13 +138,12 @@ public sealed class ReturnExchangeService
 
         BuildReturnLineItems(request.Items, originalInvoice, returnDoc, returnDate, out List<BatchRestoreRequest> restoreRequests, out List<BatchRestoreRequest> defectiveRequests);
 
-        ExecuteReturnTransaction(returnDoc, originalInvoice, restoreRequests, defectiveRequests, actorUserId, returnDate, out int pointsDeducted, out Customer? updatedCustomer, out CustomerTier? previousTier);
+        ExecuteReturnTransaction(returnDoc, originalInvoice, restoreRequests, defectiveRequests, actorUserId, returnDate, out int pointsDeducted);
 
         // Observer: chỉ phát sự kiện sau khi Commit thành công
         _eventBus.Publish(new ReturnExchangeCompletedEvent(
             returnDoc.Id, returnDoc.ReturnDocumentCode, returnDoc.OriginalInvoiceId,
             returnDoc.CustomerId, returnDoc.TotalRefundAmount, restoreRequests.Count > 0, returnDate));
-        PublishCustomerTierChangedIfNeeded(updatedCustomer, previousTier, returnDate);
 
         return new ReturnExchangeResult(returnDoc, pointsDeducted, restoreRequests.Count);
     }
@@ -167,9 +164,6 @@ public sealed class ReturnExchangeService
             ? returnDoc.Items.Where(i => i.RestockToInventory).Select(i => new BatchDeductRequest(i.BatchId, i.ReturnedQuantity)).ToList()
             : [];
 
-        Customer? updatedCustomer = null;
-        CustomerTier? previousTier = null;
-
         _uow.BeginTransaction();
         try
         {
@@ -184,12 +178,9 @@ public sealed class ReturnExchangeService
                 Customer? customer = _customerRepo.GetById(returnDoc.CustomerId.Value, _uow);
                 if (customer is not null)
                 {
-                    CustomerTier tierBeforeEarn = customer.MemberTier;
                     if (customer.EarnPoints(returnDoc.TotalRefundAmount, effectiveCancelTime) > 0)
                     {
                         _customerRepo.UpdateLoyalty(customer.Id, customer.LoyaltyPoints, customer.MemberTier, effectiveCancelTime, _uow);
-                        previousTier = tierBeforeEarn;
-                        updatedCustomer = customer;
                     }
                 }
             }
@@ -205,7 +196,6 @@ public sealed class ReturnExchangeService
         _eventBus.Publish(new ReturnExchangeCancelledEvent(
             returnDoc.Id, returnDoc.ReturnDocumentCode, returnDoc.OriginalInvoiceId,
             returnDoc.TotalRefundAmount, effectiveCancelTime, wasCompleted));
-        PublishCustomerTierChangedIfNeeded(updatedCustomer, previousTier, effectiveCancelTime);
 
         return returnDoc;
     }
@@ -326,13 +316,9 @@ public sealed class ReturnExchangeService
         List<BatchRestoreRequest> defectiveRequests,
         int actorUserId,
         DateTime returnDate,
-        out int pointsDeducted,
-        out Customer? updatedCustomer,
-        out CustomerTier? previousTier)
+        out int pointsDeducted)
     {
         pointsDeducted = 0;
-        updatedCustomer = null;
-        previousTier = null;
 
         _uow.BeginTransaction();
         try
@@ -354,10 +340,8 @@ public sealed class ReturnExchangeService
                     int pointsToDeduct = Customer.CalculatePointsFromAmount(returnDoc.TotalRefundAmount);
                     if (pointsToDeduct > 0)
                     {
-                        previousTier = customer.MemberTier;
                         pointsDeducted = customer.DeductPoints(pointsToDeduct, returnDate);
                         _customerRepo.UpdateLoyalty(customer.Id, customer.LoyaltyPoints, customer.MemberTier, returnDate, _uow);
-                        updatedCustomer = customer;
                     }
                 }
             }
@@ -369,14 +353,5 @@ public sealed class ReturnExchangeService
             _uow.Rollback();
             throw;
         }
-    }
-
-    private void PublishCustomerTierChangedIfNeeded(Customer? updatedCustomer, CustomerTier? previousTier, DateTime changedAt)
-    {
-        if (updatedCustomer is null || !previousTier.HasValue || previousTier.Value == updatedCustomer.MemberTier) return;
-
-        _eventBus.Publish(new CustomerTierChangedEvent(
-            updatedCustomer.Id, updatedCustomer.CustomerCode, updatedCustomer.FullName,
-            previousTier.Value, updatedCustomer.MemberTier, updatedCustomer.LoyaltyPoints, changedAt));
     }
 }

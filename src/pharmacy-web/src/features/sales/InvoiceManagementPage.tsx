@@ -113,11 +113,11 @@ export function InvoiceManagementPage() {
           {i.status === 'Completed' && (
             <button
               type="button"
-              title="Lập phiếu Đổi / Trả"
+              title="Lập phiếu Trả hàng"
               onClick={() => im.navigate('/returns', { state: { originalInvoiceId: i.id } })}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Đổi trả
+              <RotateCcw className="w-3.5 h-3.5" /> Trả hàng
             </button>
           )}
           {im.isAdmin && i.status === 'Completed' && (
@@ -143,7 +143,7 @@ export function InvoiceManagementPage() {
             Quản lý Hóa đơn Bán thuốc
           </h2>
           <p className="text-xs text-on-surface-variant">
-            Tra cứu chứng từ bán lẻ, kiểm tra chi tiết xuất kho FEFO, in lại hóa đơn, đổi trả và hủy hóa đơn trong 24h
+            Tra cứu chứng từ bán lẻ, kiểm tra chi tiết xuất kho FEFO, in lại hóa đơn, trả hàng và hủy hóa đơn trong 24h
           </p>
         </div>
         <button
@@ -299,7 +299,6 @@ export function InvoiceManagementPage() {
         invoiceDetail={im.invoiceDetail}
         loadingDetail={im.loadingDetail}
         pharmacyProfile={im.pharmacyProfile}
-        printSettings={im.printSettings}
         cancelTarget={im.cancelTarget}
         cancelReason={im.cancelReason}
         cancelError={im.cancelError}

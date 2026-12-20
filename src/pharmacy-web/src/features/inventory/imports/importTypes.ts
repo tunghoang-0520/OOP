@@ -37,10 +37,6 @@ export interface ImportReceiptDto {
   items: ImportReceiptItemDto[];
 }
 
-export type ImportExcelResponse =
-  | ImportReceiptItemDto[]
-  | { items?: ImportReceiptItemDto[]; message?: string };
-
 export interface WorkingImportLine {
   drugId: number;
   batchNumber: string;

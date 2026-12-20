@@ -1,5 +1,0 @@
-IF COL_LENGTH(N'dbo.[User]', N'Degree') IS NULL
-BEGIN
-    ALTER TABLE dbo.[User] ADD Degree NVARCHAR(120) NULL;
-END
-GO

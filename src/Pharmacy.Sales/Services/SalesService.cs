@@ -36,6 +36,7 @@ public sealed class SalesService
     private readonly PharmacyCheckoutFacade _checkoutFacade;
     private readonly ICurrentUserContext _userContext;
     private readonly IInventoryQueryService? _inventoryQueryService;
+    private readonly ISystemConfigProvider? _systemConfigProvider;
 
     public SalesService(
         IInvoiceRepository invoiceRepo,
@@ -43,7 +44,8 @@ public sealed class SalesService
         DiscountStrategyResolver discountStrategyResolver,
         PharmacyCheckoutFacade checkoutFacade,
         ICurrentUserContext userContext,
-        IInventoryQueryService? inventoryQueryService = null)
+        IInventoryQueryService? inventoryQueryService = null,
+        ISystemConfigProvider? systemConfigProvider = null)
     {
         ArgumentNullException.ThrowIfNull(invoiceRepo);
         ArgumentNullException.ThrowIfNull(customerRepo);
@@ -57,6 +59,7 @@ public sealed class SalesService
         _checkoutFacade = checkoutFacade;
         _userContext = userContext;
         _inventoryQueryService = inventoryQueryService;
+        _systemConfigProvider = systemConfigProvider;
     }
 
     public Invoice? GetById(int invoiceId)
@@ -87,6 +90,35 @@ public sealed class SalesService
         }
 
         return _invoiceRepo.Search(fromDate, toDate, customerId, createdByUserId, status, keyword);
+    }
+
+    public IReadOnlyList<InvoiceManagementSummaryDto> SearchManagementSummaries(
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        DocumentStatus? status = null,
+        PaymentMethod? paymentMethod = null,
+        string? keyword = null)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
+
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+        {
+            throw new ValidationDomainException("Từ ngày không được lớn hơn đến ngày.");
+        }
+
+        return _invoiceRepo.SearchManagementSummaries(fromDate, toDate, status, paymentMethod, keyword);
+    }
+
+    public InvoiceManagementDetailDto? GetManagementDetail(int invoiceId)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
+
+        if (invoiceId <= 0)
+        {
+            throw new ValidationDomainException("Mã hóa đơn phải lớn hơn 0.");
+        }
+
+        return _invoiceRepo.GetManagementDetail(invoiceId);
     }
 
     public IReadOnlyList<IDiscountStrategy> GetAvailableDiscountStrategies(DateTime? asOfDate = null)
@@ -128,7 +160,7 @@ public sealed class SalesService
         decimal discount;
         if (items is { Count: > 0 }
             && _inventoryQueryService is not null
-            && strategy is CatalogPromotionDiscountStrategy or MemberTierAndPromotionDiscountStrategy)
+            && strategy is CatalogPromotionDiscountStrategy)
         {
             var drugMap = new Dictionary<int, DrugSummaryDto>();
             int syntheticBatchId = 1;
@@ -169,8 +201,6 @@ public sealed class SalesService
             {
                 CatalogPromotionDiscountStrategy catalogPromo when previewInvoice.Items.Count > 0
                     => catalogPromo.CalculateDiscountForDrugs(previewInvoice, customer, drugMap),
-                MemberTierAndPromotionDiscountStrategy stackedPromo when previewInvoice.Items.Count > 0
-                    => stackedPromo.CalculateDiscountForDrugs(previewInvoice, customer, drugMap),
                 _ => strategy.CalculateDiscount(previewInvoice, customer)
             };
         }
@@ -190,7 +220,9 @@ public sealed class SalesService
         }
 
         decimal payable = effectiveSubtotal - discount;
-        int estimatedPoints = customer is not null ? Customer.CalculatePointsFromAmount(payable) : 0;
+        int estimatedPoints = customer is not null
+            ? Customer.CalculatePointsFromAmount(payable, _systemConfigProvider?.Current.LoyaltyEarnAmountPerPoint)
+            : 0;
 
         return new DiscountPreviewResult(
             StrategyCode: strategy.Code,

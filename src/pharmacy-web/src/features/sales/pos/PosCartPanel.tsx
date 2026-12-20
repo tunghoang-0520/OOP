@@ -58,6 +58,7 @@ export function PosCartPanel({
             ) : (
               cart.map((c) => {
                 const conversions = unitConversionsByDrug[c.drugId] ?? [];
+                const maxQty = Math.max(1, Math.floor(c.maxStock / (c.conversionRate ?? 1)));
                 return (
                   <tr key={c.drugId}>
                     <td className="py-2.5 px-2.5">
@@ -140,16 +141,27 @@ export function PosCartPanel({
                         <input
                           type="number"
                           min={1}
+                          max={maxQty}
                           value={c.quantity}
                           onChange={(e) => {
-                            const q = Math.max(1, Number(e.target.value));
+                            const raw = Math.floor(Number(e.target.value) || 1);
+                            const q = Math.max(1, Math.min(raw, maxQty));
+                            if (raw > maxQty) {
+                              toast.warning(`Thuốc "${c.drugName}" chỉ còn tối đa ${maxQty} ${c.unit} khả dụng.`);
+                            }
                             setCart((p) => p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: q } : x)));
                           }}
                           className="w-10 h-6 text-center rounded border border-input-border font-mono-data font-bold"
                         />
                         <button
                           type="button"
-                          onClick={() => setCart((p) => p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: x.quantity + 1 } : x)))}
+                          onClick={() => {
+                            if (c.quantity >= maxQty) {
+                              toast.warning(`Thuốc "${c.drugName}" chỉ còn tối đa ${maxQty} ${c.unit} khả dụng.`);
+                              return;
+                            }
+                            setCart((p) => p.map((x) => (x.drugId === c.drugId ? { ...x, quantity: Math.min(x.quantity + 1, maxQty) } : x)));
+                          }}
                           className="w-6 h-6 rounded border border-input-border flex items-center justify-center hover:bg-surface-low cursor-pointer shrink-0"
                         >
                           <Plus className="w-3 h-3" />

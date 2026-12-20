@@ -9,7 +9,6 @@ namespace Pharmacy.Infrastructure.Config;
 public sealed record PharmacyAppConfig(
     string ConnectionString,
     int NearExpiryWarningDays,
-    int PrescriptionValidityDays,
     int InvoiceCancelWindowHours,
     int CommandTimeoutSeconds,
     string LogDirectory,
@@ -79,7 +78,6 @@ public static class AppConfigLoader
         RawAppSettingsSection appSection = root?.AppSettings ?? new RawAppSettingsSection();
 
         int nearExpiryWarningDays = ValidatePositive(appSection.NearExpiryWarningDays ?? 30, "AppSettings:NearExpiryWarningDays");
-        int prescriptionValidityDays = ValidatePositive(appSection.PrescriptionValidityDays ?? 5, "AppSettings:PrescriptionValidityDays");
         int invoiceCancelWindowHours = ValidatePositive(appSection.InvoiceCancelWindowHours ?? 24, "AppSettings:InvoiceCancelWindowHours");
         int commandTimeoutSeconds = ValidatePositive(appSection.CommandTimeoutSeconds ?? 30, "AppSettings:CommandTimeoutSeconds");
         string logDirectory = string.IsNullOrWhiteSpace(appSection.LogDirectory)
@@ -89,7 +87,6 @@ public static class AppConfigLoader
         return new PharmacyAppConfig(
             ConnectionString: connectionString,
             NearExpiryWarningDays: nearExpiryWarningDays,
-            PrescriptionValidityDays: prescriptionValidityDays,
             InvoiceCancelWindowHours: invoiceCancelWindowHours,
             CommandTimeoutSeconds: commandTimeoutSeconds,
             LogDirectory: logDirectory,
@@ -161,7 +158,6 @@ public static class AppConfigLoader
     private sealed class RawAppSettingsSection
     {
         public int? NearExpiryWarningDays { get; init; }
-        public int? PrescriptionValidityDays { get; init; }
         public int? InvoiceCancelWindowHours { get; init; }
         public int? CommandTimeoutSeconds { get; init; }
         public string? LogDirectory { get; init; }

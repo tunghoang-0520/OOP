@@ -17,7 +17,6 @@ public sealed partial class StockDisposalService
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserContext _userContext;
     private readonly IPharmacyEventBus _eventBus;
-    private readonly IStockAdjustmentRepository? _stockAdjustmentRepo;
 
     public StockDisposalService(
         IDisposalReceiptRepository disposalReceiptRepo,
@@ -25,8 +24,7 @@ public sealed partial class StockDisposalService
         IDrugRepository drugRepo,
         IUnitOfWork uow,
         ICurrentUserContext userContext,
-        IPharmacyEventBus eventBus,
-        IStockAdjustmentRepository? stockAdjustmentRepo = null)
+        IPharmacyEventBus eventBus)
     {
         ArgumentNullException.ThrowIfNull(disposalReceiptRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -41,7 +39,6 @@ public sealed partial class StockDisposalService
         _uow = uow;
         _userContext = userContext;
         _eventBus = eventBus;
-        _stockAdjustmentRepo = stockAdjustmentRepo;
     }
 
     public IReadOnlyList<DisposalReceipt> GetDisposals(DateTime? fromDate = null, DateTime? toDate = null, DocumentStatus? status = null)
@@ -56,6 +53,15 @@ public sealed partial class StockDisposalService
         return _disposalReceiptRepo.GetById(disposalReceiptId);
     }
 
+    public decimal ResolveBatchHistoricalCost(int batchId)
+    {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
+        if (batchId <= 0) throw new ValidationDomainException("Mã lô thuốc phải lớn hơn 0.");
+        DrugBatch batch = _batchRepo.GetById(batchId)
+            ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{batchId}.");
+        return batch.HistoricalCostPrice;
+    }
+
     public int CreateDraft(DisposalReceipt disposalReceipt)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
@@ -67,8 +73,20 @@ public sealed partial class StockDisposalService
         }
 
         disposalReceipt.ValidateBusinessInvariants();
-        ValidateDraftLines(disposalReceipt);
-        return _disposalReceiptRepo.Add(disposalReceipt);
+
+        _uow.BeginTransaction();
+        try
+        {
+            ValidateDraftLines(disposalReceipt, _uow);
+            int id = _disposalReceiptRepo.Add(disposalReceipt, _uow);
+            _uow.Commit();
+            return id;
+        }
+        catch
+        {
+            _uow.Rollback();
+            throw;
+        }
     }
 
     public void UpdateDraft(DisposalReceipt disposalReceipt)
@@ -82,17 +100,28 @@ public sealed partial class StockDisposalService
             throw new InvalidStateTransitionException(disposalReceipt.Status.ToString(), DocumentStatus.Draft.ToString(), "Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Draft.");
         }
 
-        DisposalReceipt existing = _disposalReceiptRepo.GetById(disposalReceipt.Id)
-            ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{disposalReceipt.Id}.");
-
-        if (existing.Status != DocumentStatus.Draft)
-        {
-            throw new InvalidStateTransitionException(existing.Status.ToString(), DocumentStatus.Draft.ToString(), $"Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Draft (trạng thái hiện tại: {existing.Status}).");
-        }
-
         disposalReceipt.ValidateBusinessInvariants();
-        ValidateDraftLines(disposalReceipt);
-        _disposalReceiptRepo.Update(disposalReceipt);
+
+        _uow.BeginTransaction();
+        try
+        {
+            DisposalReceipt existing = _disposalReceiptRepo.GetById(disposalReceipt.Id, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy phiếu xuất hủy #{disposalReceipt.Id}.");
+
+            if (existing.Status != DocumentStatus.Draft)
+            {
+                throw new InvalidStateTransitionException(existing.Status.ToString(), DocumentStatus.Draft.ToString(), $"Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Draft (trạng thái hiện tại: {existing.Status}).");
+            }
+
+            ValidateDraftLines(disposalReceipt, _uow);
+            _disposalReceiptRepo.Update(disposalReceipt, _uow);
+            _uow.Commit();
+        }
+        catch
+        {
+            _uow.Rollback();
+            throw;
+        }
     }
 
     public IReadOnlyList<StockBatchReportRow> GetDisposableBatches()
@@ -141,9 +170,12 @@ public sealed partial class StockDisposalService
                 DrugBatch batch = _batchRepo.GetById(line.BatchId, _uow)
                     ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.BatchId}.");
 
-                batch.DisposeStock(line.DisposedQuantity, effectiveNow);
-                _batchRepo.Update(batch, _uow);
-                touchedDrugIds.Add(batch.DrugId);
+                if (!doc.IsFromDefectiveReturn)
+                {
+                    batch.DisposeStock(line.DisposedQuantity, effectiveNow);
+                    _batchRepo.Update(batch, _uow);
+                    touchedDrugIds.Add(batch.DrugId);
+                }
             }
 
             _disposalReceiptRepo.Update(doc, _uow);
@@ -155,17 +187,21 @@ public sealed partial class StockDisposalService
             throw;
         }
 
-        PublishStockChangedEvents(touchedDrugIds, $"Duyệt xuất hủy {receiptCode}", effectiveNow);
+        if (touchedDrugIds.Count > 0)
+        {
+            PublishStockChangedEvents(touchedDrugIds, $"Duyệt xuất hủy {receiptCode}", effectiveNow);
+        }
     }
 
-    private void ValidateDraftLines(DisposalReceipt disposalReceipt)
+    private void ValidateDraftLines(DisposalReceipt disposalReceipt, IUnitOfWork? uow = null)
     {
         foreach (var line in disposalReceipt.Items)
         {
-            DrugBatch batch = _batchRepo.GetById(line.BatchId)
+            DrugBatch batch = _batchRepo.GetById(line.BatchId, uow)
                 ?? throw new ValidationDomainException($"Không tìm thấy lô thuốc #{line.BatchId}.");
 
-            if (batch.Status == BatchStatus.Disposed || batch.QuantityOnHand < line.DisposedQuantity)
+            if (!disposalReceipt.IsFromDefectiveReturn &&
+                (batch.Status == BatchStatus.Disposed || batch.QuantityOnHand < line.DisposedQuantity))
             {
                 throw new BusinessRuleException($"Lô thuốc '{batch.BatchNumber}' không đủ tồn kho ({batch.QuantityOnHand}) hoặc đã xuất hủy.");
             }

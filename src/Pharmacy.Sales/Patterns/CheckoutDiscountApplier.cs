@@ -19,7 +19,6 @@ internal static class CheckoutDiscountApplier
         Promotion? appliedPromotion = discountStrategy switch
         {
             CatalogPromotionDiscountStrategy catalogPromotion => catalogPromotion.Promotion,
-            MemberTierAndPromotionDiscountStrategy stackedPromotion => stackedPromotion.Promotion,
             _ => null
         };
 
@@ -107,11 +106,6 @@ internal static class CheckoutDiscountApplier
             decimal promoDiscount = catalogPromoStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
             invoice.ApplyDiscountAmount(promoDiscount, catalogPromoStrategy.Code, saleDate);
         }
-        else if (discountStrategy is MemberTierAndPromotionDiscountStrategy stackedPromoStrategy)
-        {
-            decimal stackedDiscount = stackedPromoStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
-            invoice.ApplyDiscountAmount(stackedDiscount, stackedPromoStrategy.Code, saleDate);
-        }
         else
         {
             invoice.ApplyDiscount(discountStrategy, customer, saleDate);
@@ -124,12 +118,6 @@ internal static class CheckoutDiscountApplier
         if (string.IsNullOrWhiteSpace(strategyCode)) return false;
 
         string trimmed = strategyCode.Trim();
-        if (MemberTierAndPromotionDiscountStrategy.HasPrefix(trimmed))
-        {
-            promoCode = MemberTierAndPromotionDiscountStrategy.ExtractPromotionCode(trimmed);
-            return !string.IsNullOrWhiteSpace(promoCode);
-        }
-
         if (trimmed.StartsWith(CatalogPromotionDiscountStrategy.CodePrefix, StringComparison.OrdinalIgnoreCase))
         {
             promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(trimmed);
@@ -139,11 +127,23 @@ internal static class CheckoutDiscountApplier
         return false;
     }
 
+    public static bool TryExtractRedeemedPoints(string? strategyCode, out int redeemedPoints)
+    {
+        redeemedPoints = 0;
+        if (string.IsNullOrWhiteSpace(strategyCode)) return false;
+
+        const string prefix = "POINTS:";
+        string trimmed = strategyCode.Trim();
+        if (!trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+
+        string rawPoints = trimmed[prefix.Length..].Trim();
+        return int.TryParse(rawPoints, out redeemedPoints) && redeemedPoints > 0;
+    }
+
     private static bool MatchesScope(Promotion promotion, DrugSummaryDto drug)
     {
         return promotion.ApplicableScope switch
         {
-            PromotionApplicableScope.Category => drug.DrugGroupId == promotion.TargetCategoryId,
             PromotionApplicableScope.Drug => drug.DrugId == promotion.TargetDrugId,
             _ => false
         };

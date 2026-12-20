@@ -252,8 +252,11 @@ public sealed class SqlDisposalReceiptRepository : IDisposalReceiptRepository
         DateTime? toDate,
         DocumentStatus? status)
     {
+        DateTime? effectiveTo = toDate.HasValue && toDate.Value.TimeOfDay == TimeSpan.Zero
+            ? toDate.Value.Date.AddDays(1).AddSeconds(-1)
+            : toDate;
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate);
-        SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, toDate);
+        SqlRepositoryHelper.AddParam(cmd, "@ToDate", SqlDbType.DateTime2, effectiveTo);
         SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
     }
 

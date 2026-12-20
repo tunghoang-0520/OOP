@@ -94,7 +94,7 @@ export function App() {
                   path="vietqr-settings"
                   element={
                     <RoleRouteGuard allowedRoles={['Admin']}>
-                      <ConfigurationManagementPage defaultTab="vietqr" />
+                      <ConfigurationManagementPage />
                     </RoleRouteGuard>
                   }
                 />
@@ -240,14 +240,6 @@ export function App() {
                   element={
                     <RoleRouteGuard featureKey="reports-profit" allowedRoles={['Admin']}>
                       <ProfitSummaryReportPage />
-                    </RoleRouteGuard>
-                  }
-                />
-                <Route
-                  path="reports/excel-template"
-                  element={
-                    <RoleRouteGuard allowedRoles={['Admin']}>
-                      <ConfigurationManagementPage defaultTab="excel" />
                     </RoleRouteGuard>
                   }
                 />

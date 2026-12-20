@@ -19,7 +19,7 @@ public sealed class SqlPromotionRepository : IPromotionRepository
     private const string SelectColumns = """
         PromotionId, PromotionCode, ProgramName, DiscountType, DiscountValue,
         MaxDiscountAmount, MinOrderAmount, StartDate, EndDate, IsActive, Description,
-        ApplicableScope, TargetCategoryId, TargetDrugId, MinMemberTier, UsageLimit, UsedCount,
+        ApplicableScope, TargetDrugId, MinMemberTier, UsageLimit, UsedCount,
         CreatedAt, UpdatedAt
         """;
 
@@ -118,12 +118,12 @@ public sealed class SqlPromotionRepository : IPromotionRepository
                 INSERT INTO dbo.Promotion
                     (PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount,
                      MinOrderAmount, StartDate, EndDate, IsActive, Description,
-                     ApplicableScope, TargetCategoryId, TargetDrugId, MinMemberTier, UsageLimit, UsedCount,
+                     ApplicableScope, TargetDrugId, MinMemberTier, UsageLimit, UsedCount,
                      CreatedAt, UpdatedAt)
                 VALUES
                     (@PromotionCode, @ProgramName, @DiscountType, @DiscountValue, @MaxDiscountAmount,
                      @MinOrderAmount, @StartDate, @EndDate, @IsActive, @Description,
-                     @ApplicableScope, @TargetCategoryId, @TargetDrugId, @MinMemberTier, @UsageLimit, @UsedCount,
+                     @ApplicableScope, @TargetDrugId, @MinMemberTier, @UsageLimit, @UsedCount,
                      @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
@@ -140,7 +140,6 @@ public sealed class SqlPromotionRepository : IPromotionRepository
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, promotion.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, promotion.Description);
             SqlRepositoryHelper.AddParam(cmd, "@ApplicableScope", SqlDbType.TinyInt, (byte)promotion.ApplicableScope);
-            SqlRepositoryHelper.AddParam(cmd, "@TargetCategoryId", SqlDbType.Int, promotion.TargetCategoryId);
             SqlRepositoryHelper.AddParam(cmd, "@TargetDrugId", SqlDbType.Int, promotion.TargetDrugId);
             SqlRepositoryHelper.AddParam(cmd, "@MinMemberTier", SqlDbType.TinyInt, promotion.MinMemberTier.HasValue ? (byte)promotion.MinMemberTier.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@UsageLimit", SqlDbType.Int, promotion.UsageLimit);
@@ -172,7 +171,6 @@ public sealed class SqlPromotionRepository : IPromotionRepository
                     IsActive          = @IsActive,
                     Description       = @Description,
                     ApplicableScope   = @ApplicableScope,
-                    TargetCategoryId  = @TargetCategoryId,
                     TargetDrugId      = @TargetDrugId,
                     MinMemberTier     = @MinMemberTier,
                     UsageLimit        = @UsageLimit,
@@ -193,7 +191,6 @@ public sealed class SqlPromotionRepository : IPromotionRepository
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, promotion.IsActive);
             SqlRepositoryHelper.AddParam(cmd, "@Description", SqlDbType.NVarChar, promotion.Description);
             SqlRepositoryHelper.AddParam(cmd, "@ApplicableScope", SqlDbType.TinyInt, (byte)promotion.ApplicableScope);
-            SqlRepositoryHelper.AddParam(cmd, "@TargetCategoryId", SqlDbType.Int, promotion.TargetCategoryId);
             SqlRepositoryHelper.AddParam(cmd, "@TargetDrugId", SqlDbType.Int, promotion.TargetDrugId);
             SqlRepositoryHelper.AddParam(cmd, "@MinMemberTier", SqlDbType.TinyInt, promotion.MinMemberTier.HasValue ? (byte)promotion.MinMemberTier.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@UsageLimit", SqlDbType.Int, promotion.UsageLimit);
@@ -284,13 +281,12 @@ public sealed class SqlPromotionRepository : IPromotionRepository
             isActive: reader.GetBoolean(9),
             description: reader.IsDBNull(10) ? null : reader.GetString(10),
             id: reader.GetInt32(0),
-            createdAt: reader.GetDateTime(17),
-            updatedAt: reader.IsDBNull(18) ? null : reader.GetDateTime(18),
+            createdAt: reader.GetDateTime(16),
+            updatedAt: reader.IsDBNull(17) ? null : reader.GetDateTime(17),
             applicableScope: (PromotionApplicableScope)reader.GetByte(11),
-            targetCategoryId: reader.IsDBNull(12) ? null : reader.GetInt32(12),
-            targetDrugId: reader.IsDBNull(13) ? null : reader.GetInt32(13),
-            minMemberTier: reader.IsDBNull(14) ? null : (CustomerTier)reader.GetByte(14),
-            usageLimit: reader.IsDBNull(15) ? null : reader.GetInt32(15),
-            usedCount: reader.GetInt32(16));
+            targetDrugId: reader.IsDBNull(12) ? null : reader.GetInt32(12),
+            minMemberTier: reader.IsDBNull(13) ? null : (CustomerTier)reader.GetByte(13),
+            usageLimit: reader.IsDBNull(14) ? null : reader.GetInt32(14),
+            usedCount: reader.GetInt32(15));
     }
 }

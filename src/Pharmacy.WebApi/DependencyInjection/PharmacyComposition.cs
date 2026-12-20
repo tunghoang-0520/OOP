@@ -49,16 +49,10 @@ public static class PharmacyComposition
         services.AddSingleton<DocumentAuditEngine>();
         services.AddSingleton<FefoAllocator>();
 
-        string templateStorageDir = Path.Combine(contentRootPath, "App_Data", "ReportTemplates");
-        services.AddSingleton<IExcelReportTemplateProvider>(_ =>
-            new FileSystemExcelReportTemplateProvider(templateStorageDir));
-
         // GoF Factory Method — Live OCP #1 (TV1): thêm CsvReportExporter chỉ cần 1 dòng tại đây
         services.AddSingleton(sp => new ReportExporterFactory(
         [
-            new ExcelReportExporter(
-                sp.GetRequiredService<IExcelReportTemplateProvider>(),
-                sp.GetRequiredService<ISystemConfigProvider>()),
+            new ExcelReportExporter(sp.GetRequiredService<ISystemConfigProvider>()),
             new PdfReportExporter()
         ]));
 
@@ -84,8 +78,6 @@ public static class PharmacyComposition
         services.AddSingleton<IImportReceiptRepository, SqlImportReceiptRepository>();
         services.AddSingleton<IDisposalReceiptRepository, SqlDisposalReceiptRepository>();
         services.AddSingleton<ISupplierDebtPaymentRepository, SqlSupplierDebtPaymentRepository>();
-        services.AddSingleton<ISupplierReturnRepository, SqlSupplierReturnRepository>();
-        services.AddSingleton<IStockAdjustmentRepository, SqlStockAdjustmentRepository>();
 
         services.AddSingleton<IUserRepository, SqlUserRepository>();
         services.AddSingleton<ICustomerRepository, SqlCustomerRepository>();
@@ -105,8 +97,7 @@ public static class PharmacyComposition
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
-            new BulkOrderDiscountStrategy(sp.GetRequiredService<ISystemConfigProvider>()),
-            new NearExpiryClearanceStrategy()
+            new BulkOrderDiscountStrategy(sp.GetRequiredService<ISystemConfigProvider>())
         ], sp.GetRequiredService<IPromotionRepository>()));
 
         // Services TV1 (Inventory)
@@ -117,7 +108,6 @@ public static class PharmacyComposition
         services.AddScoped<ProcurementService>();
         services.AddScoped<StockDisposalService>();
         services.AddScoped<SupplierDebtPaymentService>();
-        services.AddScoped<SupplierReturnService>();
         services.AddScoped<InventoryBatchService>();
         services.AddScoped<InventoryReportService>();
 
@@ -132,7 +122,6 @@ public static class PharmacyComposition
         services.AddScoped<WorkShiftService>();
         services.AddScoped<ReturnExchangeService>();
         services.AddScoped<ConsolidatedReportService>();
-        services.AddScoped<ClinicalSafetyAdvisor>();
         services.AddScoped<VietQrService>();
         services.AddScoped<RbacMatrixService>();
 

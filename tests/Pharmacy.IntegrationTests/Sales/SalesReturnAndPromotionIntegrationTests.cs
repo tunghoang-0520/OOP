@@ -50,7 +50,6 @@ public sealed class SalesReturnAndPromotionIntegrationTests
                 rbacScope.ReturnExchangeService.CreateAndCompleteReturn(new CreateReturnExchangeRequest(
                     ReturnDocumentCode: "PDT-IT13-BLOCKED-WH",
                     OriginalInvoiceId: 8,
-                    TransactionType: ReturnExchangeType.Return,
                     Reason: "Thủ kho thử lập đổi trả vượt UI",
                     Items: [new ReturnExchangeItemRequest(DrugId: 62, BatchId: 62, ReturnedQuantity: 2, RestockToInventory: true)],
                     ReturnDate: returnTime)));
@@ -80,7 +79,6 @@ public sealed class SalesReturnAndPromotionIntegrationTests
                     faultScope.ReturnExchangeService.CreateAndCompleteReturn(new CreateReturnExchangeRequest(
                         ReturnDocumentCode: "PDT-IT13-ROLLBACK",
                         OriginalInvoiceId: 8,
-                        TransactionType: ReturnExchangeType.Return,
                         Reason: "Kiểm chứng Fault-Injection ACID Rollback IT13",
                         Items: [new ReturnExchangeItemRequest(DrugId: 62, BatchId: 62, ReturnedQuantity: 2, RestockToInventory: true)],
                         ReturnDate: returnTime)));
@@ -117,7 +115,6 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             result = scope.ReturnExchangeService.CreateAndCompleteReturn(new CreateReturnExchangeRequest(
                 ReturnDocumentCode: "PDT-IT13-OK",
                 OriginalInvoiceId: 8,
-                TransactionType: ReturnExchangeType.Return,
                 Reason: "Khách trả lại 2 hộp nguyên tem trong vòng 24 giờ (IT13)",
                 Items: [new ReturnExchangeItemRequest(DrugId: 62, BatchId: 62, ReturnedQuantity: 2, RestockToInventory: true)],
                 Notes: "Hoàn tiền mặt + hoàn tồn kho Lô #62",
@@ -276,7 +273,6 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             new CreateReturnExchangeRequest(
                 ReturnDocumentCode: "PDT-IT14-COGS",
                 OriginalInvoiceId: saleResult.Invoice.Id,
-                TransactionType: ReturnExchangeType.Return,
                 Reason: "Trả 2 hộp nguyên tem để kiểm chứng BC03 & BC05 trừ doanh thu + trừ COGS",
                 Items: [new ReturnExchangeItemRequest(DrugId: 1, BatchId: 1, ReturnedQuantity: 2, RestockToInventory: true)],
                 ReturnDate: saleTime.AddMinutes(30)));
@@ -350,7 +346,6 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             ReturnExchangeResult res = setupScope.ReturnExchangeService.CreateAndCompleteReturn(new CreateReturnExchangeRequest(
                 ReturnDocumentCode: "PDT-IT15-REV",
                 OriginalInvoiceId: 8,
-                TransactionType: ReturnExchangeType.Return,
                 Reason: "Hoàn kho 2 hộp Lô #62 kiểm chứng hủy hoàn ngược (IT15)",
                 Items: [new ReturnExchangeItemRequest(DrugId: 62, BatchId: 62, ReturnedQuantity: 2, RestockToInventory: true)],
                 ReturnDate: opTime));
@@ -438,7 +433,7 @@ public sealed class SalesReturnAndPromotionIntegrationTests
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PXH" && b.Count > 0);
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "PCN" && b.Count > 0);
             Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "HD" && b.Count > 0);
-            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "RETURN_EXCHANGE" && b.Count > 0);
+            Assert.Contains(report.BreakdownByType, b => b.DocumentTypeCode == "RETURN" && b.Count > 0);
         }
     }
 

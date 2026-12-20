@@ -15,7 +15,6 @@ public sealed class Customer : PersonBase
     public const int VipMinPoints = 1000;
 
     public string CustomerCode => Code;
-    public int? CustomerGroupId { get; private set; }
     public DateTime? DateOfBirth { get; private set; }
     public byte? Gender { get; private set; }
     public string? CitizenId { get; private set; }
@@ -35,7 +34,6 @@ public sealed class Customer : PersonBase
         int id = 0,
         DateTime? createdAt = null,
         DateTime? updatedAt = null,
-        int? customerGroupId = null,
         DateTime? dateOfBirth = null,
         byte? gender = null,
         string? address = null,
@@ -50,7 +48,6 @@ public sealed class Customer : PersonBase
             throw new ValidationDomainException("Điểm tích lũy của khách hàng không được âm.");
         }
 
-        CustomerGroupId = ValidateCustomerGroupId(customerGroupId);
         DateOfBirth = dateOfBirth?.Date;
         Gender = ValidateGender(gender);
         CitizenId = NormalizeOptionalText(citizenId);
@@ -84,7 +81,6 @@ public sealed class Customer : PersonBase
         string fullName,
         string? phoneNumber,
         string? address,
-        int? customerGroupId,
         DateTime? dateOfBirth,
         byte? gender,
         string? citizenId,
@@ -94,7 +90,6 @@ public sealed class Customer : PersonBase
         DateTime? now = null)
     {
         UpdateContactInfo(fullName, phoneNumber, Email, address, now);
-        CustomerGroupId = ValidateCustomerGroupId(customerGroupId);
         DateOfBirth = dateOfBirth?.Date;
         Gender = ValidateGender(gender);
         CitizenId = NormalizeOptionalText(citizenId);
@@ -102,16 +97,6 @@ public sealed class Customer : PersonBase
         AllergyNotes = NormalizeOptionalText(allergyNotes);
         CurrentDebt = ValidateCurrentDebt(currentDebt);
         MarkUpdated(now);
-    }
-
-    private static int? ValidateCustomerGroupId(int? customerGroupId)
-    {
-        if (customerGroupId is <= 0)
-        {
-            throw new ValidationDomainException("Mã nhóm khách hàng phải lớn hơn 0.");
-        }
-
-        return customerGroupId;
     }
 
     private static byte? ValidateGender(byte? gender)
@@ -219,6 +204,28 @@ public sealed class Customer : PersonBase
         MemberTier = CalculateTier(LoyaltyPoints);
         MarkUpdated(now);
         return actualDeducted;
+    }
+
+    /// <summary>
+    /// Hoàn lại điểm đã quy đổi khi hủy hóa đơn và tự động tính lại hạng thành viên (BR09/BR10).
+    /// Trả về số điểm thực tế đã được hoàn.
+    /// </summary>
+    public int RestorePoints(int points, DateTime? now = null)
+    {
+        if (points < 0)
+        {
+            throw new ValidationDomainException("Số điểm hoàn lại không được âm.");
+        }
+
+        if (points == 0)
+        {
+            return 0;
+        }
+
+        LoyaltyPoints = checked(LoyaltyPoints + points);
+        MemberTier = CalculateTier(LoyaltyPoints);
+        MarkUpdated(now);
+        return points;
     }
 
     public override string GetDisplayProfile()

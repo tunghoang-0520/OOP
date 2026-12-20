@@ -18,7 +18,6 @@ export function useSupplierCatalog() {
   const [supplierCode, setSupplierCode] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [contactPerson, setContactPerson] = useState('');
-  const [paymentTermDays, setPaymentTermDays] = useState('30');
   const [taxCode, setTaxCode] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
@@ -47,7 +46,6 @@ export function useSupplierCatalog() {
     setSupplierCode('');
     setSupplierName('');
     setContactPerson('');
-    setPaymentTermDays('30');
     setTaxCode('');
     setPhoneNumber('');
     setEmail('');
@@ -63,7 +61,6 @@ export function useSupplierCatalog() {
     setSupplierCode(s.supplierCode);
     setSupplierName(s.supplierName);
     setContactPerson(s.contactPerson || '');
-    setPaymentTermDays(String(s.paymentTermDays ?? 30));
     setTaxCode(s.taxCode || '');
     setPhoneNumber(s.phoneNumber || '');
     setEmail(s.email || '');
@@ -81,15 +78,11 @@ export function useSupplierCatalog() {
       }
       if (!supplierName.trim()) throw new Error('Tên nhà cung cấp không được để trống.');
 
-      const parsedTermDays = Number(paymentTermDays);
-      if (Number.isNaN(parsedTermDays) || parsedTermDays < 0 || !Number.isInteger(parsedTermDays)) {
-        throw new Error('Kỳ hạn thanh toán phải là số nguyên không âm.');
-      }
-
+      const existingSupplier = selectedId ? suppliers.find((s) => s.id === selectedId) : undefined;
       const commonPayload = {
         supplierName: supplierName.trim(),
         contactPerson: contactPerson.trim() || null,
-        paymentTermDays: parsedTermDays,
+        paymentTermDays: existingSupplier?.paymentTermDays ?? 30,
         taxCode: taxCode.trim() || null,
         phoneNumber: phoneNumber.trim() || null,
         email: email.trim() || null,

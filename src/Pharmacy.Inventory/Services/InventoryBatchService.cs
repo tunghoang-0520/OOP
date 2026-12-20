@@ -67,7 +67,6 @@ public sealed class InventoryBatchService
         int warningDays = 30,
         string? keyword = null,
         int? drugId = null,
-        int? drugGroupId = null,
         BatchStatus? status = null,
         bool onlyInStock = false,
         bool onlyNearExpiryOrExpired = false,
@@ -88,7 +87,6 @@ public sealed class InventoryBatchService
         IReadOnlyList<BatchManagementRow> rawRows = _batchRepo.GetBatchManagementRows(
             keyword: keyword,
             drugId: drugId,
-            drugGroupId: drugGroupId,
             status: status,
             onlyInStock: onlyInStock);
 

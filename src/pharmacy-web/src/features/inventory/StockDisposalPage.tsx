@@ -3,18 +3,19 @@ import { ClipboardCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { formatDate, formatNumber, translateDocumentStatus } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { ApiError } from '../../lib/apiClient';
 import { getDisposalTypeMeta, type DisposalReceiptDto } from './disposal/disposalTypes';
 import { useStockDisposal } from './disposal/useStockDisposal';
 import { StockCountPanel } from './disposal/StockCountPanel';
 import { DisposalDraftModal } from './disposal/DisposalDraftModal';
-import { StockAdjustmentModal } from './disposal/StockAdjustmentModal';
 
 export function StockDisposalPage() {
   const state = useStockDisposal();
   const {
     activeTab, setActiveTab, selectedId, disposalModalOpen,
-    disposalSearch, setDisposalSearch, loadingDisposals, filteredDisposals,
+    disposalSearch, setDisposalSearch, loadingDisposals, disposalsError, isDisposalsError, filteredDisposals,
     startNewDisposal, selectDisposal,
   } = state;
 
@@ -48,7 +49,7 @@ export function StockDisposalPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
-        <h2 className="font-headline text-xl font-bold text-on-surface">Kiểm kê &amp; Xuất hủy Lô thuốc [Master-Detail #2]</h2>
+        <h2 className="font-headline text-xl font-bold text-on-surface">Kiểm kê &amp; Xuất hủy Lô thuốc</h2>
       </div>
 
       <div
@@ -100,6 +101,16 @@ export function StockDisposalPage() {
             </button>
           </div>
 
+          {isDisposalsError && (
+            <FormErrorBanner
+              message={
+                disposalsError instanceof ApiError || disposalsError instanceof Error
+                  ? disposalsError.message
+                  : 'Không thể tải danh sách biên bản xuất hủy.'
+              }
+            />
+          )}
+
           <div className="animate-intro-reveal" style={{ '--stagger-delay': '80ms' } as CSSProperties}>
             <DataTable
               columns={disposalColumns}
@@ -126,8 +137,6 @@ export function StockDisposalPage() {
           <DisposalDraftModal state={state} />
         </div>
       )}
-
-      <StockAdjustmentModal state={state} />
     </div>
   );
 }

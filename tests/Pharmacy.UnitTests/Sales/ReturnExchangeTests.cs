@@ -71,7 +71,6 @@ public sealed class ReturnExchangeTests
         var day8Request = new CreateReturnExchangeRequest(
             ReturnDocumentCode: "PDT-DAY8",
             OriginalInvoiceId: 100,
-            TransactionType: ReturnExchangeType.Return,
             Reason: "Trả quá hạn 7 ngày",
             Items: [new ReturnExchangeItemRequest(1, 10, 1, RestockToInventory: false)],
             ReturnDate: new DateTime(2026, 11, 28, 9, 0, 0));
@@ -83,7 +82,6 @@ public sealed class ReturnExchangeTests
         var overQtyRequest = new CreateReturnExchangeRequest(
             ReturnDocumentCode: "PDT-OVER",
             OriginalInvoiceId: 100,
-            TransactionType: ReturnExchangeType.Return,
             Reason: "Trả vượt SL còn lại",
             Items: [new ReturnExchangeItemRequest(1, 10, 3, RestockToInventory: false)],
             ReturnDate: new DateTime(2026, 11, 27, 15, 0, 0));
@@ -96,7 +94,6 @@ public sealed class ReturnExchangeTests
         var boundaryOkRequest = new CreateReturnExchangeRequest(
             ReturnDocumentCode: "PDT-DAY7-OK",
             OriginalInvoiceId: 100,
-            TransactionType: ReturnExchangeType.Return,
             Reason: "Trả 2 hộp cuối cùng không nhập kho lại",
             Items: [new ReturnExchangeItemRequest(1, 10, 2, RestockToInventory: false)],
             ReturnDate: new DateTime(2026, 11, 27, 16, 0, 0));
@@ -128,7 +125,7 @@ public sealed class ReturnExchangeTests
         Assert.Equal(2, audit.TotalDocumentCount);
         Assert.Equal(2, audit.CompletedCount);
         Assert.Equal(530_000m, audit.CompletedTotalAmount); // 400,000 + 130,000
-        Assert.Contains(audit.BreakdownByType, b => b.DocumentTypeCode == "RETURN_EXCHANGE" && b.TotalAmount == 130_000m);
+        Assert.Contains(audit.BreakdownByType, b => b.DocumentTypeCode == "RETURN" && b.TotalAmount == 130_000m);
     }
 
     [Fact]
@@ -188,7 +185,6 @@ public sealed class ReturnExchangeTests
         var request = new CreateReturnExchangeRequest(
             ReturnDocumentCode: "PDT-UT32-OK",
             OriginalInvoiceId: 101,
-            TransactionType: ReturnExchangeType.Exchange,
             Reason: "Khách đổi 2 hộp lô #10 và 1 hộp lô #11 nguyên tem",
             Items:
             [
@@ -265,7 +261,6 @@ public sealed class ReturnExchangeTests
                 returnDocumentCode: code,
                 originalInvoiceId: 101,
                 createdByUserId: 3,
-                transactionType: ReturnExchangeType.Return,
                 reason: "Khách trả hàng nguyên tem",
                 documentDate: returnDate,
                 customerId: 2,
@@ -405,7 +400,6 @@ public sealed class ReturnExchangeTests
             DrugId: 15,
             DrugCode: "TH015",
             DrugName: "Insulin Mixtard 30/70",
-            DrugGroupId: 3,
             ActiveIngredient: "Insulin Human",
             Unit: "Hộp 5 bút",
             ListPrice: 420_000m,
@@ -431,7 +425,6 @@ public sealed class ReturnExchangeTests
         var req = new CreateReturnExchangeRequest(
             "PDT-COLD-01",
             801,
-            ReturnExchangeType.Return,
             "Khách đổi ý",
             [new ReturnExchangeItemRequest(15, 30, 1, RestockToInventory: true)],
             ReturnDate: returnDate);

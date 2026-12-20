@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react';
-import { FolderTree, Plus, RefreshCw, Search } from 'lucide-react';
+import { Layers, Plus, RefreshCw, Search } from 'lucide-react';
 import { formatNumber, formatVnd } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { formatMultiLevelStock } from './useInventoryRules';
-import { CategoryManagerModal } from './catalog/CategoryManagerModal';
 import { UnitConversionModal } from './catalog/UnitConversionModal';
 import { DrugFormModal } from './catalog/DrugFormModal';
 import { useDrugCatalog } from './catalog/useDrugCatalog';
@@ -15,13 +15,13 @@ export function DrugCatalogPage() {
   const state = useDrugCatalog();
   const {
     canEdit, rules,
-    keyword, setKeyword, categoryId, setCategoryId, rxFilter, setRxFilter,
+    keyword, setKeyword, rxFilter, setRxFilter,
     onlyBelowMin, setOnlyBelowMin, includeInactive, setIncludeInactive,
     selectedId, drugName, unit, listPrice,
-    formModalOpen, catModalOpen, setCatModalOpen,
+    formModalOpen,
     unitModalOpen, setUnitModalOpen,
-    categories, categoryNameMap, drugs, isLoading, unitConversionsByDrug,
-    startNew, selectRow,
+    drugs, isLoading, isError, queryError, unitConversionsByDrug,
+    startNew, selectRow, openUnitModalForDrug,
   } = state;
 
   const columns: DataTableColumn<DrugSummaryDto>[] = [
@@ -48,19 +48,15 @@ export function DrugCatalogPage() {
     {
       key: 'name',
       header: 'Tên thuốc & Hoạt chất',
-      render: (r) => {
-        const groupName = categoryNameMap.get(r.drugGroupId) || r.groupName;
-        return (
-          <div>
-            <div className="text-base font-semibold text-on-surface">{r.drugName}</div>
-            <div className="text-xs text-outline mt-0.5">
-              {r.activeIngredient}
-              {groupName ? ` • ${groupName}` : ''}
-              {r.registrationNumber ? ` • SĐK: ${r.registrationNumber}` : ''}
-            </div>
+      render: (r) => (
+        <div>
+          <div className="text-base font-semibold text-on-surface">{r.drugName}</div>
+          <div className="text-xs text-outline mt-0.5">
+            {r.activeIngredient}
+            {r.registrationNumber ? ` • SĐK: ${r.registrationNumber}` : ''}
           </div>
-        );
-      },
+        </div>
+      ),
     },
     {
       key: 'stock',
@@ -100,6 +96,24 @@ export function DrugCatalogPage() {
       header: 'Trạng thái',
       render: (r) => <StatusBadge label={r.isActive ? 'Đang dùng' : 'Đã khóa'} tone={r.isActive ? 'safe' : 'neutral'} />,
     },
+    {
+      key: 'actions',
+      header: 'Quy đổi ĐVT',
+      align: 'center',
+      render: (r) => (
+        <button
+          type="button"
+          title="Bảng quy đổi đơn vị (Hộp/Vỉ/Viên)"
+          onClick={(e) => {
+            e.stopPropagation();
+            openUnitModalForDrug(r);
+          }}
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border-hairline bg-surface-lowest text-primary hover:bg-secondary-fixed/50 hover:border-primary/40 transition-colors cursor-pointer"
+        >
+          <Layers className="w-4 h-4" />
+        </button>
+      ),
+    },
   ];
 
   return (
@@ -108,10 +122,6 @@ export function DrugCatalogPage() {
         <h2 className="font-headline text-xl font-bold text-on-surface">Thuốc</h2>
         {canEdit && (
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setCatModalOpen(true)} className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer">
-              <FolderTree className="w-4 h-4 text-primary" />
-              <span>Nhóm thuốc</span>
-            </button>
             <button type="button" onClick={startNew} className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45">
               <Plus className="w-4 h-4" />
               <span>Thêm thuốc</span>
@@ -134,10 +144,6 @@ export function DrugCatalogPage() {
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
-          <option value="">Tất cả nhóm thuốc</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.groupName}</option>)}
-        </select>
         <select value={rxFilter} onChange={(e) => setRxFilter(e.target.value as RxFilter)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
           <option value="all">Tất cả loại</option>
           <option value="rx">Thuốc kê đơn</option>
@@ -151,16 +157,22 @@ export function DrugCatalogPage() {
           <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
           <span>Đã khóa</span>
         </label>
-        {(keyword || categoryId || rxFilter !== 'all' || onlyBelowMin || includeInactive) && (
+        {(keyword || rxFilter !== 'all' || onlyBelowMin || includeInactive) && (
           <button
             type="button"
-            onClick={() => { setKeyword(''); setCategoryId(''); setRxFilter('all'); setOnlyBelowMin(false); setIncludeInactive(false); }}
+            onClick={() => { setKeyword(''); setRxFilter('all'); setOnlyBelowMin(false); setIncludeInactive(false); }}
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Đặt lại
           </button>
         )}
       </div>
+
+      {isError && (
+        <FormErrorBanner
+          message={queryError instanceof Error ? queryError.message : 'Không thể tải danh mục thuốc.'}
+        />
+      )}
 
       <div className="animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
         <DataTable
@@ -179,7 +191,6 @@ export function DrugCatalogPage() {
       </div>
 
       <DrugFormModal state={state} />
-      <CategoryManagerModal open={catModalOpen} onClose={() => setCatModalOpen(false)} categories={categories} />
       {selectedId && (
         <UnitConversionModal
           open={unitModalOpen}

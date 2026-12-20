@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle, Copy, FileSpreadsheet, Printer, Save, Trash2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Copy, Printer, Save, Trash2, XCircle } from 'lucide-react';
 import { formatDate, formatNumber, formatVnd, translateDocumentStatus } from '../../../lib/formatters';
 import { Modal } from '../../../components/ui/Modal';
 import { NumberInput } from '../../../components/ui/NumberInput';
@@ -11,18 +11,18 @@ type ImportState = ReturnType<typeof useImportReceipt>;
 
 export function ImportDetailModal({ state }: { state: ImportState }) {
   const {
-    excelInputRef, detailModalOpen, setDetailModalOpen,
+    detailModalOpen, setDetailModalOpen,
     selectedId, currentStatus, receiptCode, setReceiptCode, documentDate, setDocumentDate,
     supplierId, setSupplierId,
-    notes, setNotes, discountAmount, setDiscountAmount, vatPercent, setVatPercent, paidAmount, setPaidAmount,
+    notes, setNotes, discountAmount, setDiscountAmount, vatPercent, setVatPercent,
     lines, setLines, error,
     lineDrugId, setLineDrugId, lineConversionFactor, setLineConversionFactor,
     lineBatchNo, setLineBatchNo, lineMfgDate, setLineMfgDate, lineExpDate, setLineExpDate,
     lineQty, setLineQty, linePrice, setLinePrice,
     drugs, lineUnitConversions, suppliers, drugMap,
-    isEditable, subtotal, effectiveVatPercent, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
+    isEditable, subtotal, effectiveDiscount, effectiveVatPercent, effectivePaid, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
     handleCopyReceipt, handlePrintReceipt, addLine,
-    saveDraftMutation, approveMutation, cancelMutation, excelImportMutation,
+    saveDraftMutation, approveMutation, cancelMutation,
   } = state;
 
   return (
@@ -37,13 +37,6 @@ export function ImportDetailModal({ state }: { state: ImportState }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input ref={excelInputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) excelImportMutation.mutate(f); e.target.value = ''; }} />
-          {isEditable && (
-            <button type="button" disabled={excelImportMutation.isPending} onClick={() => excelInputRef.current?.click()} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-input-border bg-surface-low text-xs font-semibold hover:bg-surface-container cursor-pointer disabled:opacity-50">
-              <FileSpreadsheet className="w-3.5 h-3.5 text-primary" />
-              <span>{excelImportMutation.isPending ? 'Đang nhập file...' : 'Nhập từ Excel/CSV'}</span>
-            </button>
-          )}
           <button type="button" disabled={!selectedId} onClick={handleCopyReceipt} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
             <Copy className="w-3.5 h-3.5 text-primary" /><span>Sao chép phiếu</span>
           </button>
@@ -166,7 +159,7 @@ export function ImportDetailModal({ state }: { state: ImportState }) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-          <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold mb-1">Chiết khấu (VNĐ)</label>
               <NumberInput min={0} disabled={!isEditable} value={discountAmount} onValueChange={(val) => setDiscountAmount(Math.max(0, val))} className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low" />
@@ -175,20 +168,25 @@ export function ImportDetailModal({ state }: { state: ImportState }) {
               <label className="block text-[11px] font-semibold mb-1">VAT (%)</label>
               <NumberInput min={0} max={100} step="0.5" disabled={!isEditable} value={vatPercent} onValueChange={(val) => setVatPercent(Math.max(0, val))} className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low" />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">Tiền trả ngay NCC (VNĐ)</label>
-              <NumberInput min={0} disabled={!isEditable} value={paidAmount} onValueChange={(val) => setPaidAmount(Math.max(0, val))} className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs font-mono-data disabled:bg-surface-low" />
-            </div>
           </div>
 
           <div className="md:col-span-5 rounded-xl bg-surface-low border border-border-hairline p-3 space-y-1.5 text-xs">
             <div className="flex items-center justify-between"><span className="text-outline">Tạm tính:</span><span className="font-mono-data font-medium">{formatVnd(subtotal)}</span></div>
+            {effectiveDiscount > 0 && (
+              <div className="flex items-center justify-between"><span className="text-outline">Chiết khấu:</span><span className="font-mono-data font-medium text-tertiary">-{formatVnd(effectiveDiscount)}</span></div>
+            )}
             <div className="flex items-center justify-between"><span className="text-outline">Tiền VAT ({effectiveVatPercent}%):</span><span className="font-mono-data font-medium">{formatVnd(vatAmount)}</span></div>
             <div className="flex items-center justify-between border-t border-surface-container pt-1.5">
               <span className="font-semibold text-on-surface">Tổng thanh toán:</span>
               <span className="font-mono-data font-bold text-primary text-sm">{formatVnd(totalImportAmount)}</span>
             </div>
+            {effectivePaid > 0 && (
+              <div className="flex items-center justify-between"><span className="text-outline">Đã trả ngay:</span><span className="font-mono-data font-medium text-tertiary">{formatVnd(effectivePaid)}</span></div>
+            )}
             <div className="flex items-center justify-between"><span className="text-outline">Cộng vào công nợ NCC:</span><span className="font-mono-data font-bold text-warning-text">{formatVnd(debtAdded)}</span></div>
+            <p className="text-[11px] text-outline pt-1 border-t border-surface-container">
+              Thanh toán công nợ cho NCC được lập tại mục Thanh toán công nợ (PCN).
+            </p>
           </div>
         </div>
 
@@ -201,14 +199,19 @@ export function ImportDetailModal({ state }: { state: ImportState }) {
               {selectedId && (
                 <>
                   <button type="button" disabled={approveMutation.isPending} onClick={() => approveMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer">
-                    <CheckCircle className="w-3.5 h-3.5" /><span>Duyệt nhập kho (ACID)</span>
+                    <CheckCircle className="w-3.5 h-3.5" /><span>Duyệt nhập kho</span>
                   </button>
-                  <button type="button" onClick={() => cancelMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer">
+                  <button type="button" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer disabled:opacity-50">
                     <XCircle className="w-3.5 h-3.5" /><span>Hủy nháp</span>
                   </button>
                 </>
               )}
             </>
+          )}
+          {currentStatus === 'Completed' && selectedId && (
+            <button type="button" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer disabled:opacity-50">
+              <XCircle className="w-3.5 h-3.5" /><span>Hủy phiếu (chưa xuất lô)</span>
+            </button>
           )}
           <button type="button" onClick={() => setDetailModalOpen(false)} className="ml-auto h-9 px-4 rounded-md border border-input-border text-xs font-semibold hover:bg-surface-low cursor-pointer">Đóng</button>
         </div>

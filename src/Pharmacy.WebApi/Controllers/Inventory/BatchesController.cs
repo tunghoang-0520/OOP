@@ -31,7 +31,6 @@ public sealed class BatchesController : ControllerBase
         [FromQuery] int? warningDays = null,
         [FromQuery] string? keyword = null,
         [FromQuery] int? drugId = null,
-        [FromQuery] int? categoryId = null,
         [FromQuery] BatchStatus? status = null,
         [FromQuery] bool onlyInStock = false,
         [FromQuery] bool onlyNearExpiryOrExpired = false)
@@ -41,7 +40,6 @@ public sealed class BatchesController : ControllerBase
             warningDays: warningDays ?? _systemConfigProvider.Current.NearExpiryWarningDays,
             keyword: keyword,
             drugId: drugId,
-            drugGroupId: categoryId,
             status: status,
             onlyInStock: onlyInStock,
             onlyNearExpiryOrExpired: onlyNearExpiryOrExpired,

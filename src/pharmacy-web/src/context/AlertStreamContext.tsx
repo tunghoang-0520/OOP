@@ -36,16 +36,30 @@ export function AlertStreamProvider({ children }: { children: React.ReactNode })
 
   const refreshNow = useCallback(async () => {
     if (!user) return;
-    try {
-      const [alertList, metricSnap] = await Promise.all([
-        apiGet<InventoryAlertItem[]>('/api/events/alerts'),
-        apiGet<DashboardMetricsSnapshot>('/api/events/metrics'),
-      ]);
-      setAlerts(alertList);
-      setMetrics(metricSnap);
-    } catch {
-      // Bỏ qua lỗi mạng tạm thời
-    }
+
+    const loadAlerts = async () => {
+      try {
+        const alertList = await apiGet<InventoryAlertItem[]>('/api/events/alerts');
+        setAlerts(alertList);
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
+      }
+    };
+
+    const loadMetrics = async () => {
+      if (user.role !== 'Admin' && user.role !== 'Pharmacist') {
+        setMetrics(null);
+        return;
+      }
+      try {
+        const metricSnap = await apiGet<DashboardMetricsSnapshot>('/api/events/metrics');
+        setMetrics(metricSnap);
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
+      }
+    };
+
+    await Promise.all([loadAlerts(), loadMetrics()]);
   }, [user]);
 
   useEffect(() => {

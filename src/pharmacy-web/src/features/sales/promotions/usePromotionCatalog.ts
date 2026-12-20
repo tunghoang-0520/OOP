@@ -147,7 +147,6 @@ export function usePromotionCatalog() {
         endDate,
         description: description.trim() || null,
         applicableScope: 'All',
-        targetCategoryId: null,
         targetDrugId: null,
         minMemberTier: null,
         usageLimit: parsedUsageLimit,

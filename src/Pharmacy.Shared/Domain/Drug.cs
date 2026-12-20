@@ -10,7 +10,6 @@ public sealed class Drug : BaseEntity
     public string DrugCode { get; private set; }
     public string? Barcode { get; private set; }
     public string DrugName { get; private set; }
-    public int DrugGroupId { get; private set; }
     public string ActiveIngredient { get; private set; }
     public string Unit { get; private set; }
     public decimal ListPrice { get; private set; }
@@ -32,7 +31,6 @@ public sealed class Drug : BaseEntity
     public Drug(
         string drugCode,
         string drugName,
-        int drugGroupId,
         string activeIngredient,
         string unit,
         decimal listPrice,
@@ -59,7 +57,6 @@ public sealed class Drug : BaseEntity
         DrugCode = RequireText(drugCode, "Mã thuốc");
         Barcode = NormalizeBarcode(barcode);
         DrugName = RequireText(drugName, "Tên thuốc");
-        DrugGroupId = ValidateGroupId(drugGroupId);
         ActiveIngredient = RequireText(activeIngredient, "Hoạt chất");
         Unit = RequireText(unit, "Đơn vị tính");
         ListPrice = ValidatePrice(listPrice);
@@ -81,7 +78,6 @@ public sealed class Drug : BaseEntity
 
     public void UpdateDetails(
         string drugName,
-        int drugGroupId,
         string activeIngredient,
         string unit,
         DateTime? now = null,
@@ -99,7 +95,6 @@ public sealed class Drug : BaseEntity
         string? storageLocation = null)
     {
         DrugName = RequireText(drugName, "Tên thuốc");
-        DrugGroupId = ValidateGroupId(drugGroupId);
         ActiveIngredient = RequireText(activeIngredient, "Hoạt chất");
         Unit = RequireText(unit, "Đơn vị tính");
         if (barcode is not null)
@@ -239,16 +234,6 @@ public sealed class Drug : BaseEntity
         }
 
         return value.Trim();
-    }
-
-    private static int ValidateGroupId(int drugGroupId)
-    {
-        if (drugGroupId <= 0)
-        {
-            throw new ValidationDomainException("Nhóm thuốc phải có mã lớn hơn 0.");
-        }
-
-        return drugGroupId;
     }
 
     private static decimal ValidatePrice(decimal price)

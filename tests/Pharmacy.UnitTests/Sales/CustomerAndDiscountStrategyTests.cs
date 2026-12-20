@@ -105,44 +105,6 @@ public sealed class CustomerAndDiscountStrategyTests
     }
 
     [Fact]
-    public void StackedMemberTierAndPromotion_CalculatesSequentiallyAndResolvesViaPrefix()
-    {
-        // Arrange: Gold (5%), Promo 10% for orders >= 500,000đ, Subtotal = 500,000đ
-        // Sequential: Member = 500,000 * 5% = 25,000 -> Remaining = 475,000
-        // Eligibility MinOrderAmount (500,000) is checked against original Subtotal (500,000 >= 500,000 -> eligible!)
-        // Promo = 475,000 * 10% = 47,500 -> Total discount = 72,500
-        var goldCustomer = new Customer("KH-GLD", "KH Gold", phoneNumber: "0901234567", loyaltyPoints: 500);
-        var saleDate = new DateTime(2026, 11, 20);
-        var promo = new Promotion(
-            promotionCode: "TET2026",
-            programName: "Giảm 10% Tết",
-            discountType: PromotionDiscountType.Percentage,
-            discountValue: 10m,
-            maxDiscountAmount: null,
-            minOrderAmount: 500_000m,
-            startDate: new DateTime(2026, 11, 1),
-            endDate: new DateTime(2026, 11, 30),
-            isActive: true);
-
-        var promoRepo = new Mock<IPromotionRepository>();
-        promoRepo.Setup(r => r.GetByCode("TET2026", null)).Returns(promo);
-
-        var memberTier = new MemberTierDiscountStrategy();
-        var resolver = new DiscountStrategyResolver([new NoDiscountStrategy(), memberTier], promoRepo.Object);
-
-        IDiscountStrategy resolved = resolver.Resolve("MT+KM:TET2026");
-        var invoice = CreateDraftInvoiceWithSubtotal("HD-STACK-01", 500_000m);
-
-        // Act
-        decimal discount = resolved.CalculateDiscount(invoice, goldCustomer);
-
-        // Assert
-        Assert.IsType<MemberTierAndPromotionDiscountStrategy>(resolved);
-        Assert.Equal("MT+KM:TET2026", resolved.Code);
-        Assert.Equal(72_500m, discount);
-    }
-
-    [Fact]
     public void CustomerService_GetByPhoneAndQuickCreate_WorksAndBlocksDuplicatePhone()
     {
         // Arrange
@@ -193,7 +155,6 @@ public sealed class CustomerAndDiscountStrategyTests
             loyaltyPoints: 250,
             isActive: true,
             createdAt: new DateTime(2026, 1, 1),
-            customerGroupId: 5,
             dateOfBirth: dob,
             gender: 1,
             address: "123 Lê Lợi, Q.1",
@@ -215,18 +176,16 @@ public sealed class CustomerAndDiscountStrategyTests
             phoneNumber: "0909998887",
             allergyNotes: "  Dị ứng Aspirin  ");
 
-        // Assert 1 — Giữ nguyên nhóm KH, CCCD, BHYT, địa chỉ, công nợ và không cần kiểm tra nhóm cũ
+        // Assert 1 — Giữ nguyên CCCD, BHYT, địa chỉ, công nợ
         Assert.Equal("Nguyễn Văn Mới", updated.FullName);
         Assert.Equal("0909998887", updated.PhoneNumber);
         Assert.Equal("Dị ứng Aspirin", updated.AllergyNotes);
-        Assert.Equal(5, updated.CustomerGroupId);
         Assert.Equal(dob, updated.DateOfBirth);
         Assert.Equal((byte)1, updated.Gender);
         Assert.Equal("123 Lê Lợi, Q.1", updated.Address);
         Assert.Equal("079090001234", updated.CitizenId);
         Assert.Equal("DN4790123456789", updated.HealthInsuranceNumber);
         Assert.Equal(150_000m, updated.CurrentDebt);
-        customerRepo.Verify(r => r.GetGroupById(It.IsAny<int>(), null), Times.Never);
 
         // Act 2 — Xóa trắng tiền sử dị ứng bằng chuỗi rỗng
         Customer cleared = service.UpdateCustomer(
@@ -237,7 +196,6 @@ public sealed class CustomerAndDiscountStrategyTests
 
         // Assert 2 — AllergyNotes về null, các trường hành chính/công nợ vẫn được bảo toàn
         Assert.Null(cleared.AllergyNotes);
-        Assert.Equal(5, cleared.CustomerGroupId);
         Assert.Equal("123 Lê Lợi, Q.1", cleared.Address);
         Assert.Equal("079090001234", cleared.CitizenId);
         Assert.Equal("DN4790123456789", cleared.HealthInsuranceNumber);

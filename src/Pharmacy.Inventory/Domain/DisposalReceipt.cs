@@ -21,6 +21,8 @@ public sealed class DisposalReceipt : BaseDocument
     private readonly List<DisposalReceiptItem> _items = new();
 
     public string DisposalReceiptCode => DocumentCode;
+    public bool IsFromDefectiveReturn =>
+        DisposalReceiptCode.StartsWith("PXH-RT-", StringComparison.OrdinalIgnoreCase);
     public string DisposalReason { get; private set; }
     public DisposalType DisposalType { get; private set; }
     public int? ApprovedByUserId { get; private set; }

@@ -22,7 +22,6 @@ public interface IReturnReceiptRepository
         DateTime? fromDate = null,
         DateTime? toDate = null,
         int? originalInvoiceId = null,
-        ReturnExchangeType? transactionType = null,
         DocumentStatus? status = null,
         string? keyword = null,
         IUnitOfWork? uow = null);

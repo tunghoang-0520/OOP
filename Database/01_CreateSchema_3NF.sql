@@ -42,27 +42,10 @@ CREATE TABLE dbo.[User]
 GO
 
 -- ==============================================================================
--- [TV1 — 9 TABLES 3NF] INVENTORY, FEFO BATCHES, PROCUREMENT, DISPOSAL & DEBT
+-- [TV1 — 8 TABLES 3NF] INVENTORY, FEFO BATCHES, PROCUREMENT, DISPOSAL & DEBT
 -- ==============================================================================
 
--- 1. DrugCategory (mapped 1-to-1 with DrugCategory)
-CREATE TABLE dbo.DrugCategory
-(
-    DrugCategoryId INT IDENTITY(1,1) NOT NULL,
-    GroupCode      NVARCHAR(20)      NOT NULL,
-    GroupName      NVARCHAR(120)     NOT NULL,
-    Description    NVARCHAR(300)     NULL,
-    IsActive       BIT               NOT NULL CONSTRAINT DF_DrugCategory_IsActive DEFAULT (1),
-    CreatedAt      DATETIME2(0)      NOT NULL CONSTRAINT DF_DrugCategory_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt      DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_DrugCategory PRIMARY KEY CLUSTERED (DrugCategoryId),
-    CONSTRAINT UQ_DrugCategory_GroupCode UNIQUE (GroupCode),
-    CONSTRAINT UQ_DrugCategory_GroupName UNIQUE (GroupName)
-);
-GO
-
--- 2. Supplier (mapped 1-to-1 with Supplier)
+-- 1. Supplier (mapped 1-to-1 with Supplier)
 CREATE TABLE dbo.Supplier
 (
     SupplierId       INT IDENTITY(1,1) NOT NULL,
@@ -96,7 +79,6 @@ CREATE TABLE dbo.Drug
     RegistrationNumber  NVARCHAR(50)      NULL,
     DrugName            NVARCHAR(150)     NOT NULL,
     ShortName           NVARCHAR(50)      NULL,
-    DrugCategoryId      INT               NOT NULL,
     ActiveIngredient    NVARCHAR(200)     NOT NULL,
     DosageForm          NVARCHAR(100)     NULL,
     Concentration       NVARCHAR(100)     NULL,
@@ -115,8 +97,6 @@ CREATE TABLE dbo.Drug
 
     CONSTRAINT PK_Drug PRIMARY KEY CLUSTERED (DrugId),
     CONSTRAINT UQ_Drug_DrugCode UNIQUE (DrugCode),
-    CONSTRAINT FK_Drug_DrugCategory FOREIGN KEY (DrugCategoryId)
-        REFERENCES dbo.DrugCategory(DrugCategoryId) ON DELETE NO ACTION,
     CONSTRAINT CK_Drug_ListPrice CHECK (ListPrice > 0),
     CONSTRAINT CK_Drug_MinimumStockLevel CHECK (MinimumStockLevel >= 0)
 );
@@ -316,11 +296,6 @@ GO
 -- ==============================================================================
 -- [TV1 INDEXES] OPTIMIZE JOINS, FEFO ALLOCATION & INVENTORY REPORTS
 -- ==============================================================================
-CREATE NONCLUSTERED INDEX IX_Drug_DrugCategory_IsActive
-    ON dbo.Drug (DrugCategoryId, IsActive)
-    INCLUDE (DrugCode, DrugName, ActiveIngredient, ListPrice, MinimumStockLevel);
-GO
-
 CREATE NONCLUSTERED INDEX IX_Drug_DrugName
     ON dbo.Drug (DrugName);
 GO
@@ -399,30 +374,12 @@ ALTER TABLE dbo.[User]
     ADD CONSTRAINT CK_User_PasswordHash CHECK (LEN(LTRIM(RTRIM(PasswordHash))) > 0);
 GO
 
--- 10a. CustomerGroup (3NF lookup table for Customer classification)
-CREATE TABLE dbo.CustomerGroup
-(
-    CustomerGroupId INT IDENTITY(1,1) NOT NULL,
-    GroupCode       NVARCHAR(20)      NOT NULL,
-    GroupName       NVARCHAR(120)     NOT NULL,
-    Description     NVARCHAR(300)     NULL,
-    IsActive        BIT               NOT NULL CONSTRAINT DF_CustomerGroup_IsActive DEFAULT (1),
-    CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_CustomerGroup_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt       DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_CustomerGroup PRIMARY KEY CLUSTERED (CustomerGroupId),
-    CONSTRAINT UQ_CustomerGroup_GroupCode UNIQUE (GroupCode),
-    CONSTRAINT UQ_CustomerGroup_GroupName UNIQUE (GroupName)
-);
-GO
-
--- 10b. Customer (Supports BR10 automatic tier upgrades)
+-- 10. Customer (Supports BR10 automatic tier upgrades)
 CREATE TABLE dbo.Customer
 (
     CustomerId            INT IDENTITY(1,1) NOT NULL,
     CustomerCode          NVARCHAR(20)      NOT NULL,
     FullName              NVARCHAR(120)     NOT NULL,
-    CustomerGroupId       INT               NULL,
     PhoneNumber           NVARCHAR(20)      NULL,
     DateOfBirth           DATE              NULL,
     Gender                TINYINT           NULL, -- 1 = Male, 2 = Female, 3 = Other
@@ -439,8 +396,6 @@ CREATE TABLE dbo.Customer
 
     CONSTRAINT PK_Customer PRIMARY KEY CLUSTERED (CustomerId),
     CONSTRAINT UQ_Customer_CustomerCode UNIQUE (CustomerCode),
-    CONSTRAINT FK_Customer_CustomerGroup FOREIGN KEY (CustomerGroupId)
-        REFERENCES dbo.CustomerGroup(CustomerGroupId) ON DELETE NO ACTION,
     CONSTRAINT CK_Customer_Gender CHECK (Gender IS NULL OR Gender IN (1, 2, 3)),
     CONSTRAINT CK_Customer_CurrentDebt CHECK (CurrentDebt >= 0),
     CONSTRAINT CK_Customer_LoyaltyPoints CHECK (LoyaltyPoints >= 0),
@@ -609,6 +564,12 @@ CREATE NONCLUSTERED INDEX IX_InvoiceItem_DrugBatchId
     ON dbo.InvoiceItem (DrugBatchId);
 GO
 
+CREATE NONCLUSTERED INDEX IX_Invoice_ShiftId_Status
+    ON dbo.Invoice (ShiftId, Status)
+    INCLUDE (PaymentMethod, TotalAmount)
+    WHERE ShiftId IS NOT NULL;
+GO
+
 -- ==============================================================================
 -- [TV2 EXTENSION — TABLE #16] PROMOTION CATALOG (BFD 2.4, BR14)
 -- ==============================================================================
@@ -621,8 +582,7 @@ CREATE TABLE dbo.Promotion
     DiscountValue      DECIMAL(18,2)     NOT NULL,
     MaxDiscountAmount  DECIMAL(18,2)     NULL,
     MinOrderAmount     DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Promotion_MinOrderAmount DEFAULT (0),
-    ApplicableScope    TINYINT           NOT NULL CONSTRAINT DF_Promotion_ApplicableScope DEFAULT (1), -- 1 = All, 2 = Category, 3 = Drug
-    TargetCategoryId   INT               NULL,
+    ApplicableScope    TINYINT           NOT NULL CONSTRAINT DF_Promotion_ApplicableScope DEFAULT (1), -- 1 = All, 2 = Drug
     TargetDrugId       INT               NULL,
     MinMemberTier      TINYINT           NULL, -- NULL = All tiers, 1 = Standard, 2 = Silver, 3 = Gold, 4 = VIP
     UsageLimit         INT               NULL,
@@ -636,8 +596,6 @@ CREATE TABLE dbo.Promotion
 
     CONSTRAINT PK_Promotion PRIMARY KEY CLUSTERED (PromotionId),
     CONSTRAINT UQ_Promotion_PromotionCode UNIQUE (PromotionCode),
-    CONSTRAINT FK_Promotion_TargetCategory FOREIGN KEY (TargetCategoryId)
-        REFERENCES dbo.DrugCategory(DrugCategoryId) ON DELETE NO ACTION,
     CONSTRAINT FK_Promotion_TargetDrug FOREIGN KEY (TargetDrugId)
         REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
     CONSTRAINT CK_Promotion_DiscountType CHECK (DiscountType IN (1, 2)),
@@ -645,11 +603,10 @@ CREATE TABLE dbo.Promotion
     CONSTRAINT CK_Promotion_PercentageRange CHECK (DiscountType <> 1 OR (DiscountValue > 0 AND DiscountValue <= 100)),
     CONSTRAINT CK_Promotion_MaxDiscountAmount CHECK (MaxDiscountAmount IS NULL OR MaxDiscountAmount > 0),
     CONSTRAINT CK_Promotion_MinOrderAmount CHECK (MinOrderAmount >= 0),
-    CONSTRAINT CK_Promotion_ApplicableScope CHECK (ApplicableScope IN (1, 2, 3)),
+    CONSTRAINT CK_Promotion_ApplicableScope CHECK (ApplicableScope IN (1, 2)),
     CONSTRAINT CK_Promotion_ScopeConsistency CHECK (
-        (ApplicableScope = 1 AND TargetCategoryId IS NULL AND TargetDrugId IS NULL) OR
-        (ApplicableScope = 2 AND TargetCategoryId IS NOT NULL AND TargetDrugId IS NULL) OR
-        (ApplicableScope = 3 AND TargetDrugId IS NOT NULL AND TargetCategoryId IS NULL)
+        (ApplicableScope = 1 AND TargetDrugId IS NULL) OR
+        (ApplicableScope = 2 AND TargetDrugId IS NOT NULL)
     ),
     CONSTRAINT CK_Promotion_MinMemberTier CHECK (MinMemberTier IS NULL OR MinMemberTier IN (1, 2, 3, 4)),
     CONSTRAINT CK_Promotion_UsageLimit CHECK (UsageLimit IS NULL OR UsageLimit > 0),
@@ -661,12 +618,7 @@ GO
 
 CREATE NONCLUSTERED INDEX IX_Promotion_Active_Dates
     ON dbo.Promotion (IsActive, StartDate, EndDate)
-    INCLUDE (PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount, MinOrderAmount, ApplicableScope, TargetCategoryId, TargetDrugId, MinMemberTier, UsageLimit, UsedCount);
-GO
-
-CREATE NONCLUSTERED INDEX IX_Promotion_TargetCategoryId
-    ON dbo.Promotion (TargetCategoryId)
-    WHERE TargetCategoryId IS NOT NULL;
+    INCLUDE (PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount, MinOrderAmount, ApplicableScope, TargetDrugId, MinMemberTier, UsageLimit, UsedCount);
 GO
 
 CREATE NONCLUSTERED INDEX IX_Promotion_TargetDrugId
@@ -687,7 +639,6 @@ CREATE TABLE dbo.ReturnReceipt
     ShiftId             INT               NULL,
     CreatedByUserId     INT               NOT NULL,
     DocumentDate        DATETIME2(0)      NOT NULL CONSTRAINT DF_ReturnReceipt_DocumentDate DEFAULT (SYSDATETIME()),
-    TransactionType     TINYINT           NOT NULL, -- 1 = Return, 2 = Exchange
     Reason              NVARCHAR(300)     NOT NULL,
     TotalRefundAmount   DECIMAL(18,2)     NOT NULL CONSTRAINT DF_ReturnReceipt_TotalRefundAmount DEFAULT (0),
     Status              TINYINT           NOT NULL CONSTRAINT DF_ReturnReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
@@ -705,7 +656,6 @@ CREATE TABLE dbo.ReturnReceipt
         REFERENCES dbo.WorkShift(WorkShiftId) ON DELETE NO ACTION,
     CONSTRAINT FK_ReturnReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_ReturnReceipt_TransactionType CHECK (TransactionType IN (1, 2)),
     CONSTRAINT CK_ReturnReceipt_TotalRefundAmount CHECK (TotalRefundAmount >= 0),
     CONSTRAINT CK_ReturnReceipt_Status CHECK (Status IN (1, 2, 3))
 );
@@ -736,12 +686,12 @@ GO
 
 CREATE NONCLUSTERED INDEX IX_ReturnReceipt_OriginalInvoiceId_Status
     ON dbo.ReturnReceipt (OriginalInvoiceId, Status)
-    INCLUDE (ReturnDocumentCode, DocumentDate, TransactionType, TotalRefundAmount);
+    INCLUDE (ReturnDocumentCode, DocumentDate, TotalRefundAmount);
 GO
 
 CREATE NONCLUSTERED INDEX IX_ReturnReceipt_DocumentDate_Status
     ON dbo.ReturnReceipt (DocumentDate, Status)
-    INCLUDE (OriginalInvoiceId, CustomerId, TransactionType, TotalRefundAmount);
+    INCLUDE (OriginalInvoiceId, CustomerId, TotalRefundAmount);
 GO
 
 CREATE NONCLUSTERED INDEX IX_ReturnReceiptItem_ReturnReceiptId
@@ -755,6 +705,12 @@ GO
 
 CREATE NONCLUSTERED INDEX IX_ReturnReceiptItem_DrugBatchId
     ON dbo.ReturnReceiptItem (DrugBatchId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_ReturnReceipt_ShiftId_Status
+    ON dbo.ReturnReceipt (ShiftId, Status)
+    INCLUDE (TotalRefundAmount)
+    WHERE ShiftId IS NOT NULL;
 GO
 
 -- ==============================================================================

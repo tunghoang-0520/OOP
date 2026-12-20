@@ -7,7 +7,7 @@ namespace Pharmacy.Sales.Patterns;
 /// <summary>
 /// Bộ định tuyến/tra cứu động các chiến lược giảm giá qua Constructor Injection (tuân thủ tuyệt đối OCP &amp; DIP).
 /// Hỗ trợ song song:
-/// - Các Concrete Strategy OCP (NoDiscount, MemberTier, BulkOrder, NearExpiryClearance và điểm Live OCP HolidayDiscountStrategy).
+/// - Các Concrete Strategy OCP (NoDiscount, MemberTier, BulkOrder và điểm Live OCP HolidayDiscountStrategy).
 /// - Các chương trình khuyến mãi động từ danh mục dbo.Promotion (BR14) qua CatalogPromotionDiscountStrategy.
 /// </summary>
 public sealed class DiscountStrategyResolver
@@ -154,30 +154,6 @@ public sealed class DiscountStrategyResolver
         if (_promotionRepo is null)
         {
             return false;
-        }
-
-        if (MemberTierAndPromotionDiscountStrategy.HasPrefix(normalizedCode))
-        {
-            string promoCode = MemberTierAndPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);
-            if (string.IsNullOrWhiteSpace(promoCode))
-            {
-                return false;
-            }
-
-            Promotion? promotion = _promotionRepo.GetByCode(promoCode);
-            if (promotion is null)
-            {
-                return false;
-            }
-
-            IDiscountStrategy memberTierStrategy = _strategiesByCode.TryGetValue(
-                MemberTierDiscountStrategy.StrategyCode,
-                out IDiscountStrategy? registered)
-                ? registered
-                : new MemberTierDiscountStrategy();
-
-            strategy = new MemberTierAndPromotionDiscountStrategy(memberTierStrategy, promotion);
-            return true;
         }
 
         string singlePromoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(normalizedCode);

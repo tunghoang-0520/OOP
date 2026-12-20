@@ -76,7 +76,6 @@ public sealed class PromotionService
         DateTime endDate,
         string? description = null,
         PromotionApplicableScope applicableScope = PromotionApplicableScope.All,
-        int? targetCategoryId = null,
         int? targetDrugId = null,
         CustomerTier? minMemberTier = null,
         int? usageLimit = null)
@@ -102,7 +101,6 @@ public sealed class PromotionService
             description: description,
             createdAt: DateTime.Now,
             applicableScope: applicableScope,
-            targetCategoryId: targetCategoryId,
             targetDrugId: targetDrugId,
             minMemberTier: minMemberTier,
             usageLimit: usageLimit);
@@ -122,7 +120,6 @@ public sealed class PromotionService
         DateTime endDate,
         string? description = null,
         PromotionApplicableScope applicableScope = PromotionApplicableScope.All,
-        int? targetCategoryId = null,
         int? targetDrugId = null,
         CustomerTier? minMemberTier = null,
         int? usageLimit = null)
@@ -143,7 +140,6 @@ public sealed class PromotionService
             description: description,
             now: DateTime.Now,
             applicableScope: applicableScope,
-            targetCategoryId: targetCategoryId,
             targetDrugId: targetDrugId,
             minMemberTier: minMemberTier,
             usageLimit: usageLimit);

@@ -78,15 +78,26 @@ public sealed class ProcurementService
 
         importReceipt.ValidateBusinessInvariants();
 
-        bool codeExists = _importReceiptRepo.GetAll().Any(r =>
-            string.Equals(r.ImportReceiptCode, importReceipt.ImportReceiptCode, StringComparison.OrdinalIgnoreCase));
-        if (codeExists)
+        _uow.BeginTransaction();
+        try
         {
-            throw new BusinessRuleException($"Mã phiếu nhập '{importReceipt.ImportReceiptCode}' đã tồn tại trong hệ thống.");
-        }
+            bool codeExists = _importReceiptRepo.GetAll(uow: _uow).Any(r =>
+                string.Equals(r.ImportReceiptCode, importReceipt.ImportReceiptCode, StringComparison.OrdinalIgnoreCase));
+            if (codeExists)
+            {
+                throw new BusinessRuleException($"Mã phiếu nhập '{importReceipt.ImportReceiptCode}' đã tồn tại trong hệ thống.");
+            }
 
-        ValidateActiveSupplierAndDrugs(importReceipt);
-        return _importReceiptRepo.Add(importReceipt);
+            ValidateActiveSupplierAndDrugs(importReceipt, _uow);
+            int id = _importReceiptRepo.Add(importReceipt, _uow);
+            _uow.Commit();
+            return id;
+        }
+        catch
+        {
+            _uow.Rollback();
+            throw;
+        }
     }
 
     public void UpdateDraft(ImportReceipt importReceipt)
@@ -107,20 +118,31 @@ public sealed class ProcurementService
                 "Chỉ được chỉnh sửa phiếu nhập ở trạng thái Draft.");
         }
 
-        ImportReceipt existing = _importReceiptRepo.GetById(importReceipt.Id)
-            ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceipt.Id}.");
-
-        if (existing.Status != DocumentStatus.Draft)
-        {
-            throw new InvalidStateTransitionException(
-                existing.Status.ToString(),
-                DocumentStatus.Draft.ToString(),
-                $"Chỉ được chỉnh sửa phiếu nhập ở trạng thái Draft (trạng thái hiện tại: {existing.Status}).");
-        }
-
         importReceipt.ValidateBusinessInvariants();
-        ValidateActiveSupplierAndDrugs(importReceipt);
-        _importReceiptRepo.Update(importReceipt);
+
+        _uow.BeginTransaction();
+        try
+        {
+            ImportReceipt existing = _importReceiptRepo.GetById(importReceipt.Id, _uow)
+                ?? throw new ValidationDomainException($"Không tìm thấy phiếu nhập #{importReceipt.Id}.");
+
+            if (existing.Status != DocumentStatus.Draft)
+            {
+                throw new InvalidStateTransitionException(
+                    existing.Status.ToString(),
+                    DocumentStatus.Draft.ToString(),
+                    $"Chỉ được chỉnh sửa phiếu nhập ở trạng thái Draft (trạng thái hiện tại: {existing.Status}).");
+            }
+
+            ValidateActiveSupplierAndDrugs(importReceipt, _uow);
+            _importReceiptRepo.Update(importReceipt, _uow);
+            _uow.Commit();
+        }
+        catch
+        {
+            _uow.Rollback();
+            throw;
+        }
     }
 
     public IReadOnlyList<DrugBatch> ApproveImport(int importReceiptId, DateTime? now = null)

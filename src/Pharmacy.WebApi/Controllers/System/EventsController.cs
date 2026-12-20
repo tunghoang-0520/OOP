@@ -56,12 +56,12 @@ public sealed class EventsController : ControllerBase
 
         // Bổ sung quét thực tế từ DB để chuông cảnh báo luôn hiển thị ngay khi vừa đăng nhập
         IReadOnlyList<DrugSummaryDto> drugs = _inventoryQueryService.SearchAvailableDrugs();
-        foreach (DrugSummaryDto d in drugs.Where(x => x.IsActive && x.TotalAvailableStock < x.MinimumStockLevel))
+        foreach (DrugSummaryDto d in drugs.Where(x => x.IsActive && x.TotalAvailableStock <= x.MinimumStockLevel))
         {
-            if (!alerts.Any(a => a.Category == "LOW_STOCK" && a.DrugId == d.DrugId))
+            if (!alerts.Any(a => a.Category == "Tồn kho tối thiểu" && a.DrugId == d.DrugId))
             {
                 alerts.Add(new InventoryAlertItem(
-                    Category: "LOW_STOCK",
+                    Category: "Tồn kho tối thiểu",
                     Severity: d.TotalAvailableStock == 0 ? InventoryAlertSeverity.Critical : InventoryAlertSeverity.Warning,
                     DrugId: d.DrugId,
                     Title: $"Tồn dưới định mức: {d.DrugName}",
@@ -78,10 +78,10 @@ public sealed class EventsController : ControllerBase
 
         foreach (BatchManagementItem b in batches.Items.Take(10))
         {
-            if (!alerts.Any(a => a.Category == "NEAR_EXPIRY" && a.DrugId == b.Row.DrugId && a.Title.Contains(b.Row.BatchNumber, StringComparison.OrdinalIgnoreCase)))
+            if (!alerts.Any(a => a.Category == "Hạn sử dụng (FEFO)" && a.DrugId == b.Row.DrugId))
             {
                 alerts.Add(new InventoryAlertItem(
-                    Category: "NEAR_EXPIRY",
+                    Category: "Hạn sử dụng (FEFO)",
                     Severity: b.IsExpired ? InventoryAlertSeverity.Critical : InventoryAlertSeverity.Warning,
                     DrugId: b.Row.DrugId,
                     Title: b.IsExpired ? $"Lô hết hạn: {b.Row.BatchNumber}" : $"Lô cận date: {b.Row.BatchNumber}",

@@ -81,17 +81,9 @@ else {
     Write-Host "[3/5] Đã bật -SkipSeed — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
 }
 
-Write-Host "[4/5] Áp dụng các script migration bổ sung (03–16)..." -ForegroundColor Cyan
+Write-Host "[4/5] Áp dụng các script migration bổ sung (07–15)..." -ForegroundColor Cyan
 $migrationFiles = @(
-    "03_AddVietQrSetting.sql",
-    "04_AddDrugBarcode.sql",
-    "04_AddUserDegree.sql",
-    "07_AddInventoryRulesAndUnitConversions.sql",
-    "07_AddUserDegreeDetails.sql",
-    "10_AddWorkShiftManagement.sql",
-    "11_UpgradeBranch2Catalog.sql",
-    "13_UpgradeWorkShiftCashFlow.sql",
-    "16_UpgradeBranch3Inventory.sql"
+    "07_AddInventoryRulesAndUnitConversions.sql"
 )
 if (-not $SkipSeed -and -not $SkipExtendedSeed) {
     $migrationFiles += @("14_SeedBoundaryTestData.sql", "15_ConvertTabletDrugsToBasePill.sql")

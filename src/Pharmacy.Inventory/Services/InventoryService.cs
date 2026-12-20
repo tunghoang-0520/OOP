@@ -19,6 +19,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
     private readonly IPharmacyEventBus _eventBus;
     private readonly IDisposalReceiptRepository? _disposalRepo;
     private readonly ISystemConfigProvider? _systemConfigProvider;
+    private readonly IDrugUnitConversionRepository? _unitConversionRepo;
 
     public InventoryService(
         IDrugRepository drugRepo,
@@ -26,7 +27,8 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         FefoAllocator fefoAllocator,
         IPharmacyEventBus eventBus,
         IDisposalReceiptRepository? disposalRepo = null,
-        ISystemConfigProvider? systemConfigProvider = null)
+        ISystemConfigProvider? systemConfigProvider = null,
+        IDrugUnitConversionRepository? unitConversionRepo = null)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -39,6 +41,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         _eventBus = eventBus;
         _disposalRepo = disposalRepo;
         _systemConfigProvider = systemConfigProvider;
+        _unitConversionRepo = unitConversionRepo;
     }
 
     public IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(
@@ -276,8 +279,9 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             "Mã lô hàng lỗi phải lớn hơn 0.",
             "Số lượng hàng lỗi phải lớn hơn 0.");
 
-        string rawCode = $"PXH-RT-{returnDocumentCode.Trim()}";
-        string disposalCode = rawCode.Length <= 30 ? rawCode : rawCode[..30];
+        string trimmedCode = returnDocumentCode.Trim();
+        string rawCode = $"PXH-RT-{trimmedCode}";
+        string disposalCode = rawCode.Length <= 30 ? rawCode : $"PXH-RT-{trimmedCode[^23..]}";
         var disposal = new DisposalReceipt(
             disposalReceiptCode: disposalCode,
             documentDate: returnDate,
@@ -297,15 +301,31 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         _disposalRepo.Add(disposal, uow);
     }
 
-    public IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(
-        string? keyword = null,
-        int? drugGroupId = null)
+    public IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(string? keyword = null)
     {
         return _drugRepo.Search(
             keyword: keyword,
-            drugGroupId: drugGroupId,
             onlyBelowMinimum: false,
             includeInactive: false);
+    }
+
+    public IReadOnlyList<DrugUnitConversionInfoDto> GetDrugUnitConversions(int drugId)
+    {
+        if (drugId <= 0 || _unitConversionRepo is null)
+        {
+            return Array.Empty<DrugUnitConversionInfoDto>();
+        }
+
+        return _unitConversionRepo.GetByDrugId(drugId)
+            .Select(c => new DrugUnitConversionInfoDto(
+                c.Id,
+                c.DrugId,
+                c.UnitName,
+                c.ConversionFactor,
+                c.SellingPrice,
+                c.IsBaseUnit))
+            .ToList()
+            .AsReadOnly();
     }
 
     private void PublishStockSnapshot(

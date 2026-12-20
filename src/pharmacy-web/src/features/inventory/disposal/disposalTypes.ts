@@ -95,6 +95,7 @@ export interface DisposalReceiptDto {
   disposalReason: string;
   status: DocumentStatus;
   notes: string | null;
+  createdByUserId?: number | null;
   createdByUserName?: string | null;
   approvedByUserName?: string | null;
   items: {

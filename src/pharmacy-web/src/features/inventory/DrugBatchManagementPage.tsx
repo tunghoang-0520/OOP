@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Boxes, Calendar, CheckCircle2, Search, Wallet } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, Boxes, Calendar, CheckCircle2, FileBarChart2, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../lib/apiClient';
 import { formatDate, formatNumber, formatVnd, toIsoDateInput, translateBatchStatus, type BatchStatus } from '../../lib/formatters';
@@ -10,6 +10,7 @@ import { StatusBadge, type BadgeTone } from '../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useAuth } from '../../context/AuthContext';
+import { useAlertStream } from '../../context/AlertStreamContext';
 import { cn } from '../../lib/cn';
 import { formatMultiLevelStock, type DrugUnitConversionDto } from './useInventoryRules';
 
@@ -19,8 +20,6 @@ interface BatchManagementItemDto {
     drugId: number;
     drugCode: string;
     drugName: string;
-    drugGroupId: number;
-    groupName: string;
     activeIngredient: string;
     unit: string;
     importReceiptId: number;
@@ -61,6 +60,7 @@ interface BatchManagementResultDto {
 
 export function DrugBatchManagementPage() {
   const { hasRole } = useAuth();
+  const { refreshNow } = useAlertStream();
   const canMarkExpired = hasRole('Admin', 'WarehouseManager');
   const qc = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -106,6 +106,7 @@ export function DrugBatchManagementPage() {
       toast.success(`Đã quét và đánh dấu ${res.markedCount} lô hết hạn.`);
       qc.invalidateQueries({ queryKey: ['batches'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      void refreshNow();
     },
     onError: (err) => toast.error(err instanceof ApiError ? err.message : 'Không thể đánh dấu lô hết hạn.'),
   });
@@ -127,13 +128,13 @@ export function DrugBatchManagementPage() {
       key: 'drug',
       header: 'Tên Biệt Dược & Hoạt Chất',
       filterValue: (item) =>
-        `${item.row.drugName} (${item.row.activeIngredient}${item.row.groupName ? ` • ${item.row.groupName}` : ''})`,
+        `${item.row.drugName} (${item.row.activeIngredient})`,
       filterPlaceholder: 'Tìm tên thuốc, hoạt chất...',
       render: (item) => (
         <div>
           <div className="font-semibold text-on-surface">{item.row.drugName}</div>
           <div className="text-[11px] text-outline">
-            {item.row.activeIngredient} • {item.row.groupName}
+            {item.row.activeIngredient}
           </div>
         </div>
       ),
@@ -221,17 +222,26 @@ export function DrugBatchManagementPage() {
         <div>
           <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Lô thuốc &amp; Hạn sử dụng (FEFO)</h2>
         </div>
-        {canMarkExpired && (
-          <button
-            type="button"
-            disabled={markExpiredMutation.isPending}
-            onClick={() => markExpiredMutation.mutate()}
-            className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:border-error hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-error transition-all duration-200 cursor-pointer disabled:opacity-45"
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/reports/inventory"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary/50 hover:text-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-on-surface-variant transition-all duration-200"
           >
-            <AlertTriangle className="w-4 h-4" />
-            <span>{markExpiredMutation.isPending ? 'Đang quét...' : 'Quét & Đánh dấu lô hết hạn'}</span>
-          </button>
-        )}
+            <FileBarChart2 className="w-3.5 h-3.5" />
+            <span>Báo cáo BC01</span>
+          </Link>
+          {canMarkExpired && (
+            <button
+              type="button"
+              disabled={markExpiredMutation.isPending}
+              onClick={() => markExpiredMutation.mutate()}
+              className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-rose-200 bg-rose-50 hover:border-error hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-error transition-all duration-200 cursor-pointer disabled:opacity-45"
+            >
+              <AlertTriangle className="w-4 h-4" />
+              <span>{markExpiredMutation.isPending ? 'Đang quét...' : 'Quét & Đánh dấu lô hết hạn'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 4 KPI Cards */}
@@ -251,7 +261,7 @@ export function DrugBatchManagementPage() {
               <span className="font-mono-data text-2xl font-bold text-on-surface">{formatNumber(data?.totalBatches)}</span>
               <span className="text-xs text-outline">lô</span>
             </div>
-            <div className="text-[11px] text-outline mt-1">{formatNumber(data?.activeBatches)} Active</div>
+            <div className="text-[11px] text-outline mt-1">{formatNumber(data?.activeBatches)} Đang bán</div>
           </div>
 
           <div
@@ -316,7 +326,7 @@ export function DrugBatchManagementPage() {
               <span className="font-mono-data text-2xl font-bold text-primary">{formatNumber(data?.totalStockCostValue)}</span>
               <span className="text-xs text-outline">đ</span>
             </div>
-            <div className="text-[11px] text-outline mt-1">Historical Cost</div>
+            <div className="text-[11px] text-outline mt-1">Giá vốn nhập</div>
           </div>
         </div>
       )}

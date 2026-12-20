@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { AlertTriangle, ArrowRight, ClipboardCheck, PackageMinus, Printer, Scale, Search, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ClipboardCheck, PackageMinus, Printer, Search, Wallet } from 'lucide-react';
 import { cn } from '../../../lib/cn';
 import { formatDate, formatNumber, formatVnd } from '../../../lib/formatters';
 import { DateInputVi } from '../../../components/ui/DateInputVi';
@@ -13,7 +13,7 @@ export function StockCountPanel({ state }: { state: DisposalState }) {
     countRefDate, setCountRefDate, countRows, setCountRows, evalResult,
     countSearch, setCountSearch, countFilter, setCountFilter,
     varianceRows, filteredCountRows,
-    evaluateMutation, adjustStockMutation, openAdjustModal, transferToDisposal, handlePrintStockCount,
+    evaluateMutation, transferToDisposal, handlePrintStockCount,
   } = state;
 
   return (
@@ -46,10 +46,6 @@ export function StockCountPanel({ state }: { state: DisposalState }) {
           <button type="button" disabled={evaluateMutation.isPending} onClick={() => evaluateMutation.mutate()} className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45">
             <ClipboardCheck className="w-4 h-4" />
             <span>Đối chiếu chênh lệch</span>
-          </button>
-          <button type="button" disabled={varianceRows.length === 0 || adjustStockMutation.isPending} onClick={openAdjustModal} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed">
-            <Scale className="w-4 h-4" />
-            <span>Cân bằng kho theo thực tế{varianceRows.length > 0 ? ` (${varianceRows.length})` : ''}</span>
           </button>
           <button type="button" onClick={transferToDisposal} className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary cursor-pointer transition-all duration-200">
             <span>Chuyển sang Biên bản Xuất hủy</span>

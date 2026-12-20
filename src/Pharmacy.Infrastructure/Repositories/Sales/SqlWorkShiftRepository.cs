@@ -138,42 +138,26 @@ public sealed class SqlWorkShiftRepository : IWorkShiftRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                DECLARE @CashInTotal DECIMAL(18,2) = 0;
-                DECLARE @CashOutTotal DECIMAL(18,2) = 0;
-
-                IF OBJECT_ID(N'dbo.WorkShiftCashFlow', N'U') IS NOT NULL
-                BEGIN
-                    SELECT
-                        @CashInTotal = ISNULL(SUM(CASE WHEN FlowType = 1 THEN Amount ELSE 0 END), 0),
-                        @CashOutTotal = ISNULL(SUM(CASE WHEN FlowType = 2 THEN Amount ELSE 0 END), 0)
-                    FROM dbo.WorkShiftCashFlow
-                    WHERE WorkShiftId = @ShiftId;
-                END
-
                 SELECT
                     ISNULL((SELECT COUNT(*) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @CompletedStatus), 0) AS CompletedInvoiceCount,
                     ISNULL((SELECT COUNT(*) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @CancelledStatus), 0) AS CancelledInvoiceCount,
                     ISNULL((SELECT SUM(TotalAmount) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @CompletedStatus AND PaymentMethod = @CashMethod), 0) AS CashSalesTotal,
                     ISNULL((SELECT SUM(TotalAmount) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @CompletedStatus AND PaymentMethod = @BankMethod), 0) AS BankTransferSalesTotal,
                     ISNULL((SELECT COUNT(*) FROM dbo.ReturnReceipt WHERE ShiftId = @ShiftId AND Status = @CompletedStatus), 0) AS ReturnReceiptCount,
-                    ISNULL((SELECT SUM(TotalRefundAmount) FROM dbo.ReturnReceipt WHERE ShiftId = @ShiftId AND Status = @CompletedStatus), 0) AS CashRefundTotal,
-                    @CashInTotal AS CashInTotal,
-                    @CashOutTotal AS CashOutTotal,
-                    ISNULL((SELECT COUNT(*) FROM dbo.Invoice WHERE ShiftId = @ShiftId AND Status = @DraftStatus), 0) AS PendingInvoiceCount;
+                    ISNULL((SELECT SUM(TotalRefundAmount) FROM dbo.ReturnReceipt WHERE ShiftId = @ShiftId AND Status = @CompletedStatus), 0) AS CashRefundTotal;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@ShiftId", SqlDbType.Int, shiftId);
             SqlRepositoryHelper.AddParam(cmd, "@CompletedStatus", SqlDbType.TinyInt, (byte)DocumentStatus.Completed);
             SqlRepositoryHelper.AddParam(cmd, "@CancelledStatus", SqlDbType.TinyInt, (byte)DocumentStatus.Cancelled);
-            SqlRepositoryHelper.AddParam(cmd, "@DraftStatus", SqlDbType.TinyInt, (byte)DocumentStatus.Draft);
             SqlRepositoryHelper.AddParam(cmd, "@CashMethod", SqlDbType.TinyInt, (byte)PaymentMethod.Cash);
             SqlRepositoryHelper.AddParam(cmd, "@BankMethod", SqlDbType.TinyInt, (byte)PaymentMethod.BankTransfer);
 
             using var reader = cmd.ExecuteReader();
             if (!reader.Read())
             {
-                return new WorkShiftSummaryMetrics(0, 0, 0m, 0m, 0, 0m, 0m, 0m, 0);
+                return new WorkShiftSummaryMetrics(0, 0, 0m, 0m, 0, 0m);
             }
 
             return new WorkShiftSummaryMetrics(
@@ -182,10 +166,7 @@ public sealed class SqlWorkShiftRepository : IWorkShiftRepository
                 CashSalesTotal: reader.GetDecimal(2),
                 BankTransferSalesTotal: reader.GetDecimal(3),
                 ReturnReceiptCount: reader.GetInt32(4),
-                CashRefundTotal: reader.GetDecimal(5),
-                CashInTotal: reader.GetDecimal(6),
-                CashOutTotal: reader.GetDecimal(7),
-                PendingInvoiceCount: reader.GetInt32(8));
+                CashRefundTotal: reader.GetDecimal(5));
         });
     }
 
@@ -258,68 +239,6 @@ public sealed class SqlWorkShiftRepository : IWorkShiftRepository
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, shift.UpdatedAt ?? DateTime.Now);
 
             cmd.ExecuteNonQuery();
-        });
-    }
-
-    public int InsertCashFlow(WorkShiftCashFlow cashFlow, IUnitOfWork? uow = null)
-    {
-        ArgumentNullException.ThrowIfNull(cashFlow);
-
-        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                INSERT INTO dbo.WorkShiftCashFlow
-                    (WorkShiftId, FlowType, Amount, Reason, CreatedByUserId, CreatedAt)
-                VALUES
-                    (@WorkShiftId, @FlowType, @Amount, @Reason, @CreatedByUserId, @CreatedAt);
-                SELECT CAST(SCOPE_IDENTITY() AS INT);
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@WorkShiftId", SqlDbType.Int, cashFlow.WorkShiftId);
-            SqlRepositoryHelper.AddParam(cmd, "@FlowType", SqlDbType.TinyInt, (byte)cashFlow.FlowType);
-            SqlRepositoryHelper.AddDecimalParam(cmd, "@Amount", cashFlow.Amount);
-            SqlRepositoryHelper.AddParam(cmd, "@Reason", SqlDbType.NVarChar, cashFlow.Reason);
-            SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, cashFlow.CreatedByUserId);
-            SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, cashFlow.CreatedAt);
-
-            int newId = Convert.ToInt32(cmd.ExecuteScalar());
-            cashFlow.SetId(newId);
-            return newId;
-        });
-    }
-
-    public IReadOnlyList<WorkShiftCashFlow> GetCashFlows(int shiftId, IUnitOfWork? uow = null)
-    {
-        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                IF OBJECT_ID(N'dbo.WorkShiftCashFlow', N'U') IS NULL
-                    RETURN;
-
-                SELECT CashFlowId, WorkShiftId, FlowType, Amount, Reason, CreatedByUserId, CreatedAt
-                FROM dbo.WorkShiftCashFlow
-                WHERE WorkShiftId = @WorkShiftId
-                ORDER BY CreatedAt DESC, CashFlowId DESC;
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@WorkShiftId", SqlDbType.Int, shiftId);
-
-            using var reader = cmd.ExecuteReader();
-            var list = new List<WorkShiftCashFlow>();
-            while (reader.Read())
-            {
-                list.Add(new WorkShiftCashFlow(
-                    workShiftId: reader.GetInt32(1),
-                    flowType: (CashFlowType)reader.GetByte(2),
-                    amount: reader.GetDecimal(3),
-                    reason: reader.GetString(4),
-                    createdByUserId: reader.GetInt32(5),
-                    id: reader.GetInt32(0),
-                    createdAt: reader.GetDateTime(6)));
-            }
-            return list;
         });
     }
 

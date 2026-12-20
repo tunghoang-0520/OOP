@@ -122,7 +122,7 @@ export function ActiveShiftCard({
                 style={{ '--stagger-delay': '240ms' } as CSSProperties}
               >
                 <div className="flex items-center justify-between">
-                  <div className="text-[11px] font-semibold text-outline uppercase">Hoàn tiền đổi trả</div>
+                  <div className="text-[11px] font-semibold text-outline uppercase">Hoàn tiền trả hàng</div>
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center transition-transform duration-200 group-hover:scale-110 ${
                       activeShift.cashRefundTotal > 0
@@ -137,7 +137,7 @@ export function ActiveShiftCard({
                   {formatVnd(activeShift.cashRefundTotal)}
                 </div>
                 <div className="text-[11px] text-outline mt-0.5">
-                  {formatNumber(activeShift.returnReceiptCount)} phiếu đổi trả
+                  {formatNumber(activeShift.returnReceiptCount)} phiếu trả hàng
                 </div>
               </div>
 

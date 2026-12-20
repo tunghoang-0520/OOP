@@ -33,7 +33,7 @@ public sealed class RbacMatrixService
         // 4. Quản lý Bán thuốc
         new("pos", "Quản lý Bán thuốc", "Bán thuốc (/pos)", "/pos", "Toàn quyền", null, "Toàn quyền"),
         new("invoices", "Quản lý Bán thuốc", "Quản lý Hóa đơn (/invoices)", "/invoices", "Toàn quyền", null, "Toàn quyền"),
-        new("returns", "Quản lý Bán thuốc", "Đổi trả (/returns)", "/returns", "Toàn quyền", null, "Toàn quyền"),
+        new("returns", "Quản lý Bán thuốc", "Trả hàng (/returns)", "/returns", "Toàn quyền", null, "Toàn quyền"),
         new("shifts", "Quản lý Bán thuốc", "Quản lý Ca (/shifts)", "/shifts", "Toàn quyền", null, "Toàn quyền"),
 
         // 5. Báo cáo (BC01–BC05)

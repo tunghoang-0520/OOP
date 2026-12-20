@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   Archive,
   BarChart3,
+  Bell,
   Boxes,
   ChevronDown,
   ClipboardList,
@@ -12,6 +14,7 @@ import {
   LogOut,
   PackageCheck,
   Pill,
+  RefreshCw,
   RotateCcw,
   Settings,
   ShieldCheck,
@@ -26,7 +29,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { translateRole, type UserRole } from '../../lib/formatters';
+import { useAlertStream } from '../../context/AlertStreamContext';
+import { formatDateTime, translateRole, type UserRole } from '../../lib/formatters';
 import { cn } from '../../lib/cn';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
 import { getAllowedRolesFromMatrix, useRbacMatrix } from '../system/useRbacMatrix';
@@ -54,7 +58,7 @@ const NAV_ITEMS: NavSpec[] = [
   // 4. Quản lý bán thuốc (BFD)
   { featureKey: 'pos', to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'invoices', to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'returns', to: '/returns', label: 'Đổi trả', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'returns', to: '/returns', label: 'Trả hàng', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'shifts', to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
@@ -92,16 +96,35 @@ const SECTIONS: SectionSpec[] = [
 
 export function MainShellLayout() {
   const { user, logout } = useAuth();
+  const { alerts, refreshNow } = useAlertStream();
   const { profile: pharmacyProfile } = usePharmacyProfile();
   const { data: rbacMatrix } = useRbacMatrix();
   const navigate = useNavigate();
   const location = useLocation();
   const navRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLDivElement>(null);
 
   const [openGroup, setOpenGroup] = useState<GroupCode | null>(null);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [refreshingAlerts, setRefreshingAlerts] = useState(false);
+
+  const handleRefreshAlerts = async () => {
+    if (refreshingAlerts) return;
+    setRefreshingAlerts(true);
+    try {
+      await refreshNow();
+    } finally {
+      setRefreshingAlerts(false);
+    }
+  };
+
+  const criticalCount = alerts.filter((a) => a.severity === 'Critical').length;
+  const warningCount = alerts.filter((a) => a.severity === 'Warning').length;
+  const alertBadgeCount = alerts.length;
 
   useEffect(() => {
     setOpenGroup(null);
+    setBellOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -109,10 +132,14 @@ export function MainShellLayout() {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setOpenGroup(null);
       }
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
+        setBellOpen(false);
+      }
     };
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpenGroup(null);
+        setBellOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -207,9 +234,7 @@ export function MainShellLayout() {
                   onClick={() => setOpenGroup(null)}
                   className={({ isActive }) => {
                     const isConfigActive =
-                      isActive ||
-                      location.pathname.startsWith('/reports/excel-template') ||
-                      location.pathname.startsWith('/vietqr-settings');
+                      isActive || location.pathname.startsWith('/vietqr-settings');
                     return cn(
                       'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all',
                       isConfigActive
@@ -288,7 +313,126 @@ export function MainShellLayout() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <div ref={bellRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setBellOpen((prev) => !prev)}
+              aria-label="Cảnh báo kho thuốc"
+              title="Cảnh báo tồn kho thấp & cận hạn"
+              className={cn(
+                'relative w-9 h-9 rounded-xl border border-border-hairline bg-surface-lowest flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors cursor-pointer',
+                bellOpen && 'border-primary/50 text-primary bg-primary/5'
+              )}
+            >
+              <Bell className="w-4 h-4" />
+              {alertBadgeCount > 0 && (
+                <span
+                  className={cn(
+                    'absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-xs',
+                    criticalCount > 0 ? 'bg-rose-600' : warningCount > 0 ? 'bg-amber-500' : 'bg-primary'
+                  )}
+                >
+                  {alertBadgeCount > 99 ? '99+' : alertBadgeCount}
+                </span>
+              )}
+            </button>
+
+            {bellOpen && (
+              <div className="absolute right-0 top-full pt-2 z-50">
+                <div className="w-80 sm:w-96 bg-surface-lowest border border-border-hairline rounded-xl shadow-clinical-lg overflow-hidden">
+                  <div className="px-3.5 py-2.5 border-b border-surface-container bg-surface-low/60 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                      <span className="text-xs font-bold text-on-surface">
+                        Cảnh báo kho ({alertBadgeCount})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+                      {criticalCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">
+                          {criticalCount} khẩn cấp
+                        </span>
+                      )}
+                      {warningCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
+                          {warningCount} cảnh báo
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleRefreshAlerts()}
+                        disabled={refreshingAlerts}
+                        aria-label="Làm mới cảnh báo kho"
+                        title="Làm mới cảnh báo"
+                        className="p-1 rounded-md text-on-surface-variant hover:text-primary hover:bg-surface-container/70 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={cn('w-3.5 h-3.5', refreshingAlerts && 'animate-spin')} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-72 overflow-y-auto divide-y divide-surface-container">
+                    {alerts.length === 0 ? (
+                      <div className="px-4 py-6 text-center text-xs text-outline">
+                        Không có cảnh báo tồn kho thấp hoặc cận hạn.
+                      </div>
+                    ) : (
+                      alerts.slice(0, 15).map((alert, idx) => (
+                        <div key={`${alert.category}-${alert.drugId}-${idx}`} className="px-3.5 py-2.5 hover:bg-surface-low/50 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-semibold text-on-surface leading-snug">
+                              {alert.title}
+                            </span>
+                            <span
+                              className={cn(
+                                'shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap',
+                                alert.severity === 'Critical'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : alert.severity === 'Warning'
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : 'bg-sky-100 text-sky-700'
+                              )}
+                            >
+                              {alert.severity === 'Critical'
+                                ? 'Khẩn cấp'
+                                : alert.severity === 'Warning'
+                                  ? 'Cảnh báo'
+                                  : 'Thông tin'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-on-surface-variant leading-snug">
+                            {alert.message}
+                          </p>
+                          <div className="text-[10px] text-outline font-mono-data">
+                            {formatDateTime(alert.occurredAt)}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="px-3.5 py-2 border-t border-surface-container bg-surface-low/40 flex items-center justify-between gap-2 text-xs font-semibold">
+                    <Link
+                      to="/batches"
+                      onClick={() => setBellOpen(false)}
+                      className="text-primary hover:underline"
+                    >
+                      Xem Lô thuốc →
+                    </Link>
+                    <Link
+                      to="/drugs"
+                      onClick={() => setBellOpen(false)}
+                      className="text-primary hover:underline"
+                    >
+                      Danh mục Thuốc →
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl">
             <div className="text-right hidden sm:block">
               <div className="text-xs font-bold text-on-surface leading-tight">{user?.fullName}</div>

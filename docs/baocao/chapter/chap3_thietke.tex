@@ -15,9 +15,9 @@ Chương này trình bày chi tiết thiết kế kiến trúc, mô hình hướ
 Hệ thống PharmCare Pro áp dụng kiến trúc \textbf{3-Layer} kết hợp \textbf{Modular Monolith} trên nền tảng .NET 8 \cite{dotnet8_docs} và React 19 \cite{react19_docs}. Giải pháp phần mềm được tách thành 5 project .NET độc lập về biên dịch cùng 1 ứng dụng SPA phía khách hàng là \texttt{pharmacy-web}:
 
 \begin{enumerate}
-    \item \textbf{Tầng Domain \& Application:} đóng vai trò xử lý nghiệp vụ cốt lõi, gồm 3 project. Project \texttt{Pharmacy.Shared} chứa lõi dùng chung gồm các lớp trừu tượng \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase}, các thực thể \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{User}, các \texttt{Contract} giao tiếp xuyên phân hệ và ngoại lệ \texttt{PharmacyDomainException}. Project \texttt{Pharmacy.Inventory} đảm nhận phân hệ TV1 về quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy, kiểm kê và công nợ nhà cung cấp. Project \texttt{Pharmacy.Sales} đảm nhận phân hệ TV2 về quản lý bán hàng POS, ca làm việc, khách hàng, khuyến mãi, đổi trả, bảng giá và báo cáo hợp nhất.
-    \item \textbf{Tầng Hạ tầng \texttt{Pharmacy.Infrastructure}:} hiện thực hóa 20 ADO.NET / SQL Repository làm việc trực tiếp với SQL Server \cite{sqlserver_docs} thông qua \texttt{SqlConnectionFactory}, quản lý giao dịch ACID bằng \texttt{SqlUnitOfWork}, cùng các bộ xuất tệp \texttt{ExcelReportExporter} dùng thư viện ClosedXML điền dữ liệu vào khung mẫu tùy biến qua \texttt{IExcelReportTemplateProvider} và \texttt{PdfReportExporter} dùng thư viện QuestPDF \cite{closedxml_questpdf}.
-    \item \textbf{Tầng Trình diễn \& API gồm \texttt{Pharmacy.WebApi} và \texttt{pharmacy-web}:} bao gồm 21 Web API Controllers với 5 Controllers thuộc phân hệ Inventory, 8 Controllers thuộc phân hệ Sales và 8 Controllers thuộc nhóm System/Auth/Reports. Tầng này tích hợp lớp trung gian \texttt{DomainExceptionMiddleware}, bộ lọc phân quyền động \texttt{RbacMatrixActionFilter} gắn thuộc tính \texttt{[RbacFeature]} kết hợp \texttt{RoleGuard.BeginDynamicFeatureScope}, điểm lắp ghép phụ thuộc \texttt{PharmacyComposition.cs}, cùng 23 trang React dưới khung giao diện thống nhất \texttt{MainShellLayout.tsx}, trong đó có trang \texttt{PermissionManagementPage.tsx}.
+    \item \textbf{Tầng Domain \& Application:} đóng vai trò xử lý nghiệp vụ cốt lõi, gồm 3 project. Project \texttt{Pharmacy.Shared} chứa lõi dùng chung gồm các lớp trừu tượng \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase}, các thực thể \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{User}, các \texttt{Contract} giao tiếp xuyên phân hệ và ngoại lệ \texttt{PharmacyDomainException}. Project \texttt{Pharmacy.Inventory} đảm nhận phân hệ TV1 về quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy và công nợ nhà cung cấp. Project \texttt{Pharmacy.Sales} đảm nhận phân hệ TV2 về quản lý bán hàng POS, ca làm việc, khách hàng, khuyến mãi, đổi trả và báo cáo hợp nhất.
+    \item \textbf{Tầng Hạ tầng \texttt{Pharmacy.Infrastructure}:} hiện thực hóa 16 ADO.NET / SQL Repository làm việc trực tiếp với SQL Server \cite{sqlserver_docs} thông qua \texttt{SqlConnectionFactory}, quản lý giao dịch ACID bằng \texttt{SqlUnitOfWork}, cùng các bộ xuất tệp \texttt{ExcelReportExporter} dùng thư viện ClosedXML và \texttt{PdfReportExporter} dùng thư viện QuestPDF \cite{closedxml_questpdf}.
+    \item \textbf{Tầng Trình diễn \& API gồm \texttt{Pharmacy.WebApi} và \texttt{pharmacy-web}:} bao gồm 16 Web API Controllers với 5 Controllers thuộc phân hệ Inventory, 6 Controllers thuộc phân hệ Sales và 5 Controllers thuộc nhóm System/Auth/Reports. Tầng này tích hợp lớp trung gian \texttt{DomainExceptionMiddleware}, bộ lọc phân quyền động \texttt{RbacMatrixActionFilter} gắn thuộc tính \texttt{[RbacFeature]} kết hợp \texttt{RoleGuard.BeginDynamicFeatureScope}, điểm lắp ghép phụ thuộc \texttt{PharmacyComposition.cs}, cùng 23 trang React dưới khung giao diện thống nhất \texttt{MainShellLayout.tsx}, trong đó có trang \texttt{PermissionManagementPage.tsx}.
 \end{enumerate}
 
 Hình~\ref{fig:kientruc_infrastructure} và Hình~\ref{fig:package_architecture} minh họa kiến trúc triển khai tổng thể cùng sơ đồ gói phụ thuộc giữa các project trong Solution.
@@ -78,10 +78,10 @@ Trong quá trình thiết kế, nhóm thực hiện đã cân nhắc hai phươn
 
 \subsection{Hệ thống thực thể Domain và sự đồng bộ UML -- Mã nguồn}
 
-Tầng Domain của PharmCare Pro gồm \textbf{31 lớp thực thể nghiệp vụ thực thụ} nằm trong 32 tệp mã nguồn Domain, bao gồm tệp liệt kê \texttt{Enums.cs}. Cụ thể gồm 3 lớp trừu tượng nền là \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase}; 3 lớp dùng chung trong \texttt{Pharmacy.Shared} là \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{User}; 11 lớp thuộc phân hệ TV1 \texttt{Pharmacy.Inventory} và 14 lớp thuộc phân hệ TV2 \texttt{Pharmacy.Sales}. Toàn bộ 31 lớp đều đóng gói trạng thái và hành vi nghiệp vụ, hoàn toàn không có mô hình miền nghèo nàn hay thuộc tính \texttt{public set}.
+Tầng Domain của PharmCare Pro gồm \textbf{23 lớp thực thể nghiệp vụ thực thụ} nằm trong 24 tệp mã nguồn Domain, bao gồm tệp liệt kê \texttt{Enums.cs}. Cụ thể gồm 3 lớp trừu tượng nền là \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase}; 3 lớp dùng chung trong \texttt{Pharmacy.Shared} là \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{User}; 7 lớp thuộc phân hệ TV1 \texttt{Pharmacy.Inventory} và 10 lớp thuộc phân hệ TV2 \texttt{Pharmacy.Sales}. Toàn bộ 23 lớp đều đóng gói trạng thái và hành vi nghiệp vụ, hoàn toàn không có mô hình miền nghèo nàn hay thuộc tính \texttt{public set}.
 
 \begin{quote}
-    \textbf{Lưu ý minh bạch về đồng bộ UML -- Mã nguồn:} Trong quá trình tái cấu trúc mã nguồn để tập trung vào các luồng nghiệp vụ trọng tâm và loại bỏ mã thừa, hai thực thể dự kiến ban đầu là \texttt{PurchaseOrder} cho đơn đặt hàng nhà cung cấp và \texttt{SupplierReturnReceipt} cho phiếu trả hàng nhà cung cấp đã được rút khỏi tầng Domain; các bảng DDL tương ứng vẫn được giữ lại ở trạng thái dự phòng trong CSDL. Nhờ đó, biểu đồ lớp UML và 31 lớp Domain trong mã nguồn C\# hiện tại đồng bộ 100\%.
+    \textbf{Lưu ý minh bạch về đồng bộ UML -- Mã nguồn:} Trong quá trình tái cấu trúc mã nguồn để tập trung vào các luồng nghiệp vụ trọng tâm và loại bỏ mã thừa, ba thực thể dự kiến ban đầu là \texttt{PurchaseOrder} (đơn đặt hàng nhà cung cấp), \texttt{SupplierReturnReceipt} (phiếu trả hàng nhà cung cấp) và \texttt{StockAdjustmentReceipt} (phiếu kiểm kê điều chỉnh) đã được rút khỏi tầng Domain/API; các bảng DDL tương ứng vẫn được giữ lại ở trạng thái dự phòng trong các script SQL. Nhờ đó, biểu đồ lớp UML và 23 lớp Domain trong mã nguồn C\# hiện tại đồng bộ 100\%.
 \end{quote}
 
 Hình~\ref{fig:domain_core} và Hình~\ref{fig:domain_sale} trình bày chi tiết biểu đồ lớp UML của phân hệ lõi -- kho TV1 và phân hệ bán hàng -- báo cáo TV2.
@@ -120,7 +120,7 @@ Sơ đồ lớp của PharmCare Pro thể hiện đầy đủ 6 loại quan hệ
         \addlinespace
         3. Hợp thành & \texttt{Invoice} $\blacklozenge$--- \texttt{InvoiceItem}; \texttt{ImportReceipt} $\blacklozenge$--- \texttt{ImportReceiptItem} & \texttt{private readonly}\newline\texttt{List<InvoiceItem> \_items} & Vòng đời của các dòng chi tiết gắn chặt với chứng từ cha; không thể tồn tại độc lập. \\
         \addlinespace
-        4. Tụ hợp & \texttt{DrugCategory} $\lozenge$--- \texttt{Drug}; \texttt{CustomerGroup} $\lozenge$--- \texttt{Customer} & Thuộc tính khóa ngoại \texttt{Drug.DrugGroupId}, \texttt{Customer.\-CustomerGroupId} & Nhóm phân loại chứa nhiều thực thể con; xóa nhóm không làm mất thực thể thuốc/khách hàng. \\
+        4. Tụ hợp & \texttt{CustomerGroup} $\lozenge$--- \texttt{Customer} & Thuộc tính khóa ngoại \texttt{Customer.\-CustomerGroupId} & Nhóm phân loại chứa nhiều thực thể con; xóa nhóm không làm mất thực thể khách hàng. \\
         \addlinespace
         5. Liên kết & \texttt{Invoice} $\longleftrightarrow$ \texttt{WorkShift}; \texttt{DrugBatch} $\longrightarrow$ \texttt{Drug} & Tham chiếu định danh \texttt{Invoice.ShiftId}, \texttt{DrugBatch.DrugId} & Liên kết nghiệp vụ bền vững giữa chứng từ bán hàng và ca làm việc hoặc giữa lô và thuốc. \\
         \addlinespace
@@ -210,7 +210,7 @@ Bốn trụ cột của lập trình hướng đối tượng được vận d�
 Điểm nhấn chứng minh nguyên lý thay thế Liskov LSP ở cấp độ liên phân hệ là lớp \texttt{DocumentAuditEngine} đặt tại \texttt{Pharmacy.Inventory.Services}. Lớp này nhận vào một tập hợp tổng quát \texttt{IEnumerable<BaseDocument>} và thực hiện kiểm toán thống nhất bằng cách gọi ba phương thức đa hình: \texttt{doc.ValidateBusinessInvariants()}, \texttt{doc.GetLedgerSummary()} và \texttt{doc.CalculateTotalAmount()}.
 
 \begin{itemize}
-    \item \texttt{DocumentAuditEngine} hoạt động hoàn toàn đúng đắn khi nhận đồng thời các chứng từ từ \textbf{TV1} gồm \texttt{ImportReceipt}, \texttt{DisposalReceipt}, \texttt{StockAdjustment\allowbreak Receipt}, \texttt{SupplierDebt\allowbreak Payment} lẫn các chứng từ từ \textbf{TV2} gồm \texttt{Invoice}, \texttt{ReturnReceipt} mà \textbf{không sử dụng bất kỳ phép kiểm tra kiểu \texttt{is}, \texttt{as} hay ép kiểu nào}.
+    \item \texttt{DocumentAuditEngine} hoạt động hoàn toàn đúng đắn khi nhận đồng thời các chứng từ từ \textbf{TV1} gồm \texttt{ImportReceipt}, \texttt{DisposalReceipt}, \texttt{SupplierDebt\allowbreak Payment} lẫn các chứng từ từ \textbf{TV2} gồm \texttt{Invoice}, \texttt{ReturnReceipt} mà \textbf{không sử dụng bất kỳ phép kiểm tra kiểu \texttt{is}, \texttt{as} hay ép kiểu nào}.
     \item Mọi lớp con khi thay thế cho \texttt{BaseDocument} đều tôn trọng hậu điều kiện của lớp cha: không ném ngoại lệ bất ngờ khi tính tổng tiền trên chứng từ hợp lệ và luôn trả về \texttt{DocumentLedgerSummary} chuẩn hóa.
 \end{itemize}
 
@@ -303,9 +303,9 @@ Hệ thống PharmCare Pro áp dụng có chọn lọc \textbf{5 mẫu thiết k
     \label{fig:gof_builder}
 \end{figure}
 
-\subsection{Bảng ánh xạ vai trò 5 mẫu GoF, hệ thống khung mẫu Excel và đánh đổi thực tế}
+\subsection{Bảng ánh xạ vai trò 5 mẫu GoF và đánh đổi thực tế}
 
-Bảng~\ref{tab:gof_tradeoffs} tổng hợp vai trò, lớp cài đặt và chi phí đánh đổi của 5 mẫu thiết kế GoF trong hệ thống. Bên cạnh đó, ở bài toán xuất báo cáo dùng mẫu \textit{Factory Method} kết hợp nguyên lý DIP, hệ thống tách riêng phân hệ nạp khung mẫu Excel tùy biến dành cho quản trị viên thông qua giao diện \texttt{IExcelReportTemplateProvider} đặt tại \texttt{Pharmacy.Shared} và lớp cài đặt \texttt{FileSystemExcelReportTemplateProvider} đặt tại \texttt{Pharmacy.Infrastructure}. Nhờ đó, \texttt{ExcelReportExporter} chỉ phụ thuộc vào hợp đồng trừu tượng để lấy tệp \texttt{.xlsx} mẫu hiện hành, còn quản trị viên có thể chỉnh sửa trực quan hoặc tải lên mẫu mới qua \texttt{ExcelReportTemplateController} và giao diện \texttt{ExcelReportTemplatePanel.tsx} mà không làm thay đổi mã nguồn xuất báo cáo.
+Bảng~\ref{tab:gof_tradeoffs} tổng hợp vai trò, lớp cài đặt và chi phí đánh đổi của 5 mẫu thiết kế GoF trong hệ thống. Ở bài toán xuất báo cáo dùng mẫu \textit{Factory Method} kết hợp nguyên lý DIP, \texttt{ReportExporterFactory} khởi tạo \texttt{ExcelReportExporter} (ClosedXML) hoặc \texttt{PdfReportExporter} (QuestPDF) thông qua hợp đồng trừu tượng \texttt{IReportExporter}, giúp mở rộng định dạng mới mà không phải chỉnh sửa luồng gọi báo cáo.
 
 \begin{table}[htbp]
     \centering
@@ -343,11 +343,11 @@ Kiến trúc mở rộng theo nguyên lý OCP được chứng minh trực tiế
 \section{Thiết kế Cơ sở dữ liệu Quan hệ 3NF}\label{sec:csdl_3nf}
 % ==============================================================================
 
-Cơ sở dữ liệu SQL Server của PharmCare Pro được chuẩn hóa đạt chuẩn \textbf{3NF}, không chứa thuộc tính đa trị, không phụ thuộc hàm bộ phận hay phụ thuộc bắc cầu. Kịch bản DDL gốc \texttt{01\_CreateSchema\_3NF.sql} cùng các tập lệnh nâng cấp gia tăng định nghĩa tổng cộng \textbf{33 bảng SQL script} (cùng bảng \texttt{RbacPermissionMatrix} tạo tự động, tổng \textbf{34 bảng}), gồm \textbf{30 bảng đang hoạt động} và \textbf{4 bảng dự phòng}. Hệ thống đi kèm \textbf{62 khóa ngoại \texttt{FOREIGN KEY}}, trong đó có \textbf{59} khóa ngoại khai báo tại \texttt{01\_CreateSchema\_3NF.sql} với quy tắc \texttt{ON DELETE NO ACTION}, \textbf{96 ràng buộc kiểm tra \texttt{CHECK}} cho các điều kiện như giá bán $\ge 0$, số lượng tồn $\ge 0$, ngày hết hạn $>$ ngày sản xuất, cùng \textbf{55 chỉ mục \texttt{CREATE INDEX}} và \textbf{36} ràng buộc \texttt{UNIQUE} nhằm tối ưu truy vấn lô FEFO và báo cáo doanh thu như tổng hợp tại Bảng~\ref{tab:db_tables_grouping}.
+Cơ sở dữ liệu SQL Server của PharmCare Pro được chuẩn hóa đạt chuẩn \textbf{3NF}, không chứa thuộc tính đa trị, không phụ thuộc hàm bộ phận hay phụ thuộc bắc cầu. Kịch bản DDL gốc \texttt{01\_CreateSchema\_3NF.sql} cùng các tập lệnh nâng cấp gia tăng định nghĩa tổng cộng \textbf{32 bảng SQL script} (cùng bảng \texttt{RbacPermissionMatrix} tạo tự động, tổng \textbf{33 bảng}), gồm \textbf{29 bảng đang hoạt động} và \textbf{4 bảng dự phòng}. Hệ thống đi kèm \textbf{60 khóa ngoại \texttt{FOREIGN KEY}}, trong đó có \textbf{57} khóa ngoại khai báo tại \texttt{01\_CreateSchema\_3NF.sql} với quy tắc \texttt{ON DELETE NO ACTION}, \textbf{96 ràng buộc kiểm tra \texttt{CHECK}} cho các điều kiện như giá bán $\ge 0$, số lượng tồn $\ge 0$, ngày hết hạn $>$ ngày sản xuất, cùng \textbf{55 chỉ mục \texttt{CREATE INDEX}} và \textbf{36} ràng buộc \texttt{UNIQUE} nhằm tối ưu truy vấn lô FEFO và báo cáo doanh thu như tổng hợp tại Bảng~\ref{tab:db_tables_grouping}.
 
 \begin{table}[htbp]
     \centering
-    \caption{Phân nhóm 34 bảng CSDL gồm 30 bảng hoạt động, 4 bảng dự phòng và tỷ lệ bảng tra cứu}
+    \caption{Phân nhóm 33 bảng CSDL gồm 29 bảng hoạt động, 4 bảng dự phòng và tỷ lệ bảng tra cứu}
     \label{tab:db_tables_grouping}
     \footnotesize
     \renewcommand{\arraystretch}{1.2}
@@ -355,13 +355,13 @@ Cơ sở dữ liệu SQL Server của PharmCare Pro được chuẩn hóa đạt
         \toprule
         \textbf{Nhóm bảng} & \textbf{Số lượng} & \textbf{Danh sách bảng} \\
         \midrule
-        1. Danh mục \& Cấu hình & 10 gồm 8 danh mục $\approx 23{,}5\%$ và 2 cấu hình & \texttt{User}, \texttt{DrugCategory}, \texttt{SupplierGroup}, \texttt{CustomerGroup}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{Supplier}, \texttt{Customer}, \texttt{VietQrSetting}, \texttt{RbacPermissionMatrix}. \\
+        1. Danh mục \& Cấu hình & 9 gồm 7 danh mục $\approx 21{,}2\%$ và 2 cấu hình & \texttt{User}, \texttt{SupplierGroup}, \texttt{CustomerGroup}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{Supplier}, \texttt{Customer}, \texttt{VietQrSetting}, \texttt{RbacPermissionMatrix}. \\
         \addlinespace
-        2. Nghiệp vụ Kho -- Nhập -- Hủy thuộc TV1 & 12 gồm 8 hoạt động và 4 dự phòng & \texttt{ImportReceipt}, \texttt{ImportReceiptItem}, \texttt{DrugBatch}, \texttt{DisposalReceipt}, \texttt{DisposalReceiptItem}, \texttt{SupplierDebtPayment}, \texttt{StockAdjustmentReceipt}, \texttt{StockAdjustmentItem}; cùng 4 bảng dự phòng là \texttt{PurchaseOrder}, \texttt{PurchaseOrderItem}, \texttt{SupplierReturnReceipt}, \texttt{SupplierReturnReceiptItem}. \\
+        2. Nghiệp vụ Kho -- Nhập -- Hủy thuộc TV1 & 12 gồm 6 hoạt động và 6 dự phòng & \texttt{ImportReceipt}, \texttt{ImportReceiptItem}, \texttt{DrugBatch}, \texttt{DisposalReceipt}, \texttt{DisposalReceiptItem}, \texttt{SupplierDebtPayment}; cùng 6 bảng DDL dự phòng là \texttt{StockAdjustmentReceipt}, \texttt{StockAdjustmentItem}, \texttt{PurchaseOrder}, \texttt{PurchaseOrderItem}, \texttt{SupplierReturnReceipt}, \texttt{SupplierReturnReceiptItem}. \\
         \addlinespace
         3. Nghiệp vụ Bán hàng -- Ca -- Giá thuộc TV2 & 12 & \texttt{WorkShift}, \texttt{WorkShiftCashFlow}, \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{ReturnReceipt}, \texttt{ReturnReceiptItem}, \texttt{Promotion}, \texttt{PrescriptionTemplate}, \texttt{PrescriptionTemplateItem}, \texttt{PriceBook}, \texttt{PriceBookItem}, \texttt{CustomerDebtPayment}. \\
         \midrule
-        \textbf{Tổng cộng} & \textbf{34} & \textbf{Tỷ lệ bảng danh mục đơn giản $8/34 \approx 23{,}5\% \le 40\%$}, bảo đảm chiều sâu nghiệp vụ. \\
+        \textbf{Tổng cộng} & \textbf{33} & \textbf{Tỷ lệ bảng danh mục đơn giản $7/33 \approx 21{,}2\% \le 40\%$}, bảo đảm chiều sâu nghiệp vụ. \\
         \bottomrule
     \end{tabularx}
 \end{table}

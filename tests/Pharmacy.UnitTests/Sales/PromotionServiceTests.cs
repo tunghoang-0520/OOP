@@ -94,7 +94,7 @@ public sealed class PromotionServiceTests
         Assert.Equal(40_000m, fixedPromo.CalculateDiscountAmount(startDate, 40_000m)); // không vượt 40,000đ
         Assert.Equal(50_000m, fixedPromo.CalculateDiscountAmount(startDate, 500_000m));
 
-        // Act & Assert 4 — CatalogPromotionDiscountStrategy & DiscountStrategyResolver (song song 4 Strategy OCP)
+        // Act & Assert 4 — CatalogPromotionDiscountStrategy & DiscountStrategyResolver (song song 3 Strategy OCP)
         var promoRepoMock = new Mock<IPromotionRepository>(MockBehavior.Strict);
         promoRepoMock.Setup(r => r.Search(null, null, true, new DateTime(2026, 11, 15), null))
             .Returns([percentPromo, fixedPromo]);
@@ -104,12 +104,11 @@ public sealed class PromotionServiceTests
         [
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
-            new BulkOrderDiscountStrategy(),
-            new NearExpiryClearanceStrategy()
+            new BulkOrderDiscountStrategy()
         ], promoRepoMock.Object);
 
-        Assert.Equal(4, resolver.GetAllStrategies().Count);
-        Assert.Equal(6, resolver.GetAllStrategiesWithCatalogPromotions(new DateTime(2026, 11, 15)).Count);
+        Assert.Equal(3, resolver.GetAllStrategies().Count);
+        Assert.Equal(5, resolver.GetAllStrategiesWithCatalogPromotions(new DateTime(2026, 11, 15)).Count);
 
         IDiscountStrategy resolvedByPrefixed = resolver.Resolve("KM:KM-THANG11-15");
         IDiscountStrategy resolvedByRaw = resolver.Resolve("KM-THANG11-15");

@@ -10,13 +10,17 @@ import { Modal } from '../../../components/ui/Modal';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
 import type { PharmacyProfileDto } from '../../system/usePharmacyProfile';
-import type { PrintPeripheralsConfigDto } from '../../system/usePrintSettings';
-import { printPharmacyReceipt, type PrintableReceiptPayload } from '../printPharmacyReceipt';
-import { KiotVietReceiptPreview } from '../KiotVietReceiptPreview';
+import {
+  PharmacyReceipt,
+  printPharmacyReceipt,
+  type PrintableReceiptPayload,
+} from '../PharmacyReceipt';
 import type {
   InvoiceManagementDetailDto,
   InvoiceManagementSummaryDto,
 } from './invoiceTypes';
+
+const INVOICE_REPRINT_ELEMENT_ID = 'invoice-reprint-receipt';
 
 interface InvoiceModalsProps {
   detailInvoiceId: number | null;
@@ -27,7 +31,6 @@ interface InvoiceModalsProps {
   invoiceDetail: InvoiceManagementDetailDto | undefined;
   loadingDetail: boolean;
   pharmacyProfile: PharmacyProfileDto;
-  printSettings: PrintPeripheralsConfigDto;
   cancelTarget: InvoiceManagementSummaryDto | null;
   cancelReason: string;
   cancelError: string | null;
@@ -46,7 +49,6 @@ export function InvoiceModals({
   invoiceDetail,
   loadingDetail,
   pharmacyProfile,
-  printSettings,
   cancelTarget,
   cancelReason,
   cancelError,
@@ -226,8 +228,7 @@ export function InvoiceModals({
         open={printInvoiceId !== null}
         onClose={onClosePrint}
         title="In lại Hóa đơn Bán thuốc"
-        subtitle={`Khổ in: ${printSettings.receiptPaperSize} (${printSettings.receiptPrinterPort})`}
-        maxWidthClass={printSettings.receiptPaperSize === 'A5' ? 'max-w-2xl' : 'max-w-lg'}
+        maxWidthClass="max-w-lg"
       >
         {loadingDetail || !invoiceDetail ? (
           <div className="py-6 text-xs text-outline">Đang chuẩn bị bản in...</div>
@@ -244,14 +245,12 @@ export function InvoiceModals({
               gppCertificateNumber: pharmacyProfile.gppCertificateNumber,
               chiefPharmacistName: pharmacyProfile.chiefPharmacistName,
               customerName: invoiceDetail.header.customerName || 'Khách lẻ',
+              customerPhone: invoiceDetail.header.customerPhone || undefined,
               cashierName: invoiceDetail.header.createdByUserName,
               paymentMethod: invoiceDetail.header.paymentMethod,
               subtotal: invoiceDetail.header.subtotal,
               discountAmount: invoiceDetail.header.discountAmount,
               totalAmount: invoiceDetail.header.totalAmount,
-              usageNote: printSettings.receiptUsageNote,
-              greetingMessage: printSettings.receiptGreetingMessage,
-              paperSize: printSettings.receiptPaperSize,
               items: invoiceDetail.items.map((line) => ({
                 drugName: line.drugName,
                 batchInfo: `Lô #${line.batchId}`,
@@ -263,12 +262,17 @@ export function InvoiceModals({
             };
             return (
               <div className="space-y-4">
-                <KiotVietReceiptPreview data={reprintPayload} />
+                <PharmacyReceipt data={reprintPayload} elementId={INVOICE_REPRINT_ELEMENT_ID} />
 
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => printPharmacyReceipt(reprintPayload)}
+                    onClick={() =>
+                      printPharmacyReceipt(
+                        INVOICE_REPRINT_ELEMENT_ID,
+                        `Hóa đơn ${reprintPayload.invoiceCode}`
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-xs font-semibold cursor-pointer"
                   >
                     <Printer className="w-4 h-4" /> In hóa đơn

@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import { apiGet, apiPost, apiPut, ApiError } from '../../../lib/apiClient';
 import { formatDate, toIsoDateInput, type DocumentStatus } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
+import { useAlertStream } from '../../../context/AlertStreamContext';
 import {
-  generateAdjustmentCode,
   getDisposalTypeMeta,
   normalizeDisposalType,
   type DisposableBatchDto,
@@ -19,6 +19,7 @@ import { printDisposalReceipt, printStockCountReport } from './disposalPrint';
 
 export function useStockDisposal() {
   const { user, hasRole } = useAuth();
+  const { refreshNow } = useAlertStream();
   const isAdmin = hasRole('Admin');
   const qc = useQueryClient();
 
@@ -26,11 +27,6 @@ export function useStockDisposal() {
   const [countRefDate, setCountRefDate] = useState(toIsoDateInput(new Date()));
   const [countRows, setCountRows] = useState<StockCountRow[]>([]);
   const [evalResult, setEvalResult] = useState<StockCountEvaluationDto | null>(null);
-  const [showAdjustModal, setShowAdjustModal] = useState(false);
-  const [adjCode, setAdjCode] = useState(generateAdjustmentCode());
-  const [adjDate, setAdjDate] = useState(toIsoDateInput(new Date()));
-  const [adjReason, setAdjReason] = useState('Điều chỉnh tồn kho theo kết quả kiểm kê thực tế');
-  const [adjNotes, setAdjNotes] = useState('');
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [currentStatus, setCurrentStatus] = useState<DocumentStatus>('Draft');
@@ -56,22 +52,48 @@ export function useStockDisposal() {
     queryFn: () => apiGet<DisposableBatchDto[]>('/api/disposals/disposable-batches'),
   });
 
-  const { data: disposals = [], isLoading: loadingDisposals } = useQuery({
+  const {
+    data: disposals = [],
+    isLoading: loadingDisposals,
+    error: disposalsError,
+    isError: isDisposalsError,
+  } = useQuery({
     queryKey: ['disposals'],
     queryFn: () => apiGet<DisposalReceiptDto[]>('/api/disposals'),
   });
 
   useEffect(() => {
-    if (batches.length > 0 && countRows.length === 0) {
-      setCountRows(
-        batches.map((b) => ({
+    if (batches.length === 0) return;
+    setCountRows((prev) => {
+      if (prev.length === 0) {
+        return batches.map((b) => ({
           batchId: b.batchId, drugCode: b.drugCode, drugName: b.drugName, batchNumber: b.batchNumber,
           expiryDate: b.expiryDate, bookQuantity: b.quantityOnHand, actualQuantity: b.quantityOnHand,
           historicalCostPrice: b.historicalCostPrice, note: '',
-        }))
-      );
-    }
-  }, [batches, countRows.length]);
+        }));
+      }
+      const prevMap = new Map(prev.map((r) => [r.batchId, r]));
+      return batches.map((b) => {
+        const existing = prevMap.get(b.batchId);
+        if (!existing) {
+          return {
+            batchId: b.batchId, drugCode: b.drugCode, drugName: b.drugName, batchNumber: b.batchNumber,
+            expiryDate: b.expiryDate, bookQuantity: b.quantityOnHand, actualQuantity: b.quantityOnHand,
+            historicalCostPrice: b.historicalCostPrice, note: '',
+          };
+        }
+        return {
+          ...existing,
+          drugCode: b.drugCode,
+          drugName: b.drugName,
+          batchNumber: b.batchNumber,
+          expiryDate: b.expiryDate,
+          bookQuantity: b.quantityOnHand,
+          historicalCostPrice: b.historicalCostPrice,
+        };
+      });
+    });
+  }, [batches]);
 
   const batchMap = useMemo(() => new Map(batches.map((b) => [b.batchId, b])), [batches]);
   const varianceRows = useMemo(() => countRows.filter((r) => r.actualQuantity !== r.bookQuantity), [countRows]);
@@ -124,34 +146,6 @@ export function useStockDisposal() {
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Lỗi đối chiếu kiểm kê.'),
   });
-
-  const adjustStockMutation = useMutation({
-    mutationFn: async () => {
-      if (!adjCode.trim()) throw new Error('Mã phiếu điều chỉnh không được để trống.');
-      if (!adjReason.trim()) throw new Error('Lý do cân bằng kho không được để trống.');
-      if (varianceRows.length === 0) throw new Error('Không có lô nào có chênh lệch để cân bằng.');
-      return apiPost('/api/disposals/stock-adjustments', {
-        adjustmentCode: adjCode.trim(), documentDate: adjDate, reason: adjReason.trim(),
-        notes: adjNotes.trim() || null,
-        items: varianceRows.map((r) => ({ batchId: r.batchId, actualQuantity: r.actualQuantity })),
-      });
-    },
-    onSuccess: () => {
-      toast.success(`Đã cân bằng kho theo thực tế cho ${varianceRows.length} lô có chênh lệch.`);
-      setCountRows((prev) => prev.map((r) => ({ ...r, bookQuantity: r.actualQuantity })));
-      setEvalResult(null); setShowAdjustModal(false);
-      qc.invalidateQueries({ queryKey: ['disposable-batches'] });
-      qc.invalidateQueries({ queryKey: ['batches'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
-    },
-    onError: (e) => toast.error(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi cân bằng kho theo thực tế.'),
-  });
-
-  const openAdjustModal = () => {
-    if (varianceRows.length === 0) { toast.info('Tất cả lô đang khớp với tồn sổ sách, không cần cân bằng.'); return; }
-    setAdjCode(generateAdjustmentCode()); setAdjDate(countRefDate);
-    setAdjReason('Điều chỉnh tồn kho theo kết quả kiểm kê thực tế'); setAdjNotes(''); setShowAdjustModal(true);
-  };
 
   const transferToDisposal = () => {
     if (!evalResult) { toast.warning('Vui lòng bấm "Đối chiếu chênh lệch" trước khi chuyển sang biên bản xuất hủy.'); return; }
@@ -212,7 +206,15 @@ export function useStockDisposal() {
     onSuccess: () => {
       toast.success('Admin đã duyệt xuất hủy! Đã trừ tồn kho lô tương ứng.');
       setCurrentStatus('Completed');
-      qc.invalidateQueries({ queryKey: ['disposals'] }); qc.invalidateQueries({ queryKey: ['disposable-batches'] }); qc.invalidateQueries({ queryKey: ['batches'] });
+      [
+        'disposals',
+        'disposable-batches',
+        'batches',
+        'catalog-drugs',
+        'catalog-drugs-all',
+        'report-bc01',
+      ].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      void refreshNow();
     },
     onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi duyệt xuất hủy.'),
   });
@@ -224,18 +226,17 @@ export function useStockDisposal() {
   });
 
   return {
-    isAdmin, activeTab, setActiveTab,
+    user, isAdmin, activeTab, setActiveTab,
     countRefDate, setCountRefDate, countRows, setCountRows, evalResult,
-    showAdjustModal, setShowAdjustModal, adjCode, setAdjCode, adjDate, setAdjDate, adjReason, setAdjReason, adjNotes, setAdjNotes,
-    selectedId, currentStatus, disposalCode, setDisposalCode, documentDate, setDocumentDate,
+    selectedId, selectedDisposalRecord, currentStatus, disposalCode, setDisposalCode, documentDate, setDocumentDate,
     disposalType, setDisposalType, reason, setReason, notes, setNotes, lines, setLines,
     addBatchId, setAddBatchId, addQty, setAddQty, error,
     countSearch, setCountSearch, countFilter, setCountFilter,
     batchSearch, setBatchSearch, batchDropdownOpen, setBatchDropdownOpen,
     disposalModalOpen, setDisposalModalOpen, disposalSearch, setDisposalSearch,
-    batches, loadingDisposals, batchMap, varianceRows, filteredCountRows,
+    batches, loadingDisposals, disposalsError, isDisposalsError, batchMap, varianceRows, filteredCountRows,
     expiredSuggestedBatches, filteredDisposalBatches, totalLoss, filteredDisposals,
-    evaluateMutation, adjustStockMutation, openAdjustModal, transferToDisposal,
+    evaluateMutation, transferToDisposal,
     startNewDisposal, selectDisposal, handlePrintStockCount, handlePrintDisposal,
     saveDraftMutation, approveMutation, cancelMutation,
   };

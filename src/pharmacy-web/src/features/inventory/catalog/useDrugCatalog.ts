@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiGet, apiPatch, apiPost, apiPut, ApiError } from '../../../lib/apiClient';
 import { useAuth } from '../../../context/AuthContext';
 import { useInventoryRules, type DrugUnitConversionDto } from '../useInventoryRules';
-import type { DrugCategoryDto } from './CategoryManagerModal';
 import type {
   DrugSummaryDto,
   FormTab,
@@ -18,7 +17,6 @@ export function useDrugCatalog() {
   const { rules } = useInventoryRules();
 
   const [keyword, setKeyword] = useState('');
-  const [categoryId, setCategoryId] = useState('');
   const [rxFilter, setRxFilter] = useState<RxFilter>('all');
   const [onlyBelowMin, setOnlyBelowMin] = useState(false);
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -29,7 +27,6 @@ export function useDrugCatalog() {
   const [drugCode, setDrugCode] = useState('');
   const [drugName, setDrugName] = useState('');
   const [barcode, setBarcode] = useState('');
-  const [drugGroupId, setDrugGroupId] = useState(0);
   const [activeIngredient, setActiveIngredient] = useState('');
   const [unit, setUnit] = useState('Hộp');
   const [listPrice, setListPrice] = useState('0');
@@ -47,21 +44,11 @@ export function useDrugCatalog() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [formModalOpen, setFormModalOpen] = useState(false);
-  const [catModalOpen, setCatModalOpen] = useState(false);
   const [unitModalOpen, setUnitModalOpen] = useState(false);
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ['catalog-categories', true],
-    queryFn: () => apiGet<DrugCategoryDto[]>('/api/catalog/categories?includeInactive=true'),
-  });
-
-  const activeCategories = useMemo(() => categories.filter((c) => c.isActive), [categories]);
-  const categoryNameMap = useMemo(() => new Map(categories.map((c) => [c.id, c.groupName])), [categories]);
 
   const buildFilterParams = () => {
     const params = new URLSearchParams();
     if (keyword.trim()) params.set('keyword', keyword.trim());
-    if (categoryId) params.set('categoryId', categoryId);
     if (rxFilter === 'rx') params.set('isPrescriptionDrug', 'true');
     if (rxFilter === 'otc') params.set('isPrescriptionDrug', 'false');
     if (onlyBelowMin) params.set('onlyBelowMinStock', 'true');
@@ -69,8 +56,8 @@ export function useDrugCatalog() {
     return params;
   };
 
-  const { data: drugs = [], isLoading } = useQuery({
-    queryKey: ['catalog-drugs', keyword, categoryId, rxFilter, onlyBelowMin, includeInactive],
+  const { data: drugs = [], isLoading, isError, error: queryError } = useQuery({
+    queryKey: ['catalog-drugs', keyword, rxFilter, onlyBelowMin, includeInactive],
     queryFn: () => apiGet<DrugSummaryDto[]>(`/api/catalog/drugs?${buildFilterParams().toString()}`),
   });
 
@@ -85,7 +72,6 @@ export function useDrugCatalog() {
     setDrugCode('');
     setDrugName('');
     setBarcode('');
-    setDrugGroupId(activeCategories[0]?.id || 0);
     setActiveIngredient('');
     setUnit(rules.standardUnits[0] || 'Hộp');
     setListPrice('0');
@@ -108,7 +94,6 @@ export function useDrugCatalog() {
     setDrugCode(d.drugCode);
     setDrugName(d.drugName);
     setBarcode(d.barcode ?? '');
-    setDrugGroupId(d.drugGroupId);
     setActiveIngredient(d.activeIngredient);
     setUnit(d.unit);
     setListPrice(String(d.listPrice));
@@ -125,32 +110,40 @@ export function useDrugCatalog() {
     setFormModalOpen(true);
   };
 
+  const openUnitModalForDrug = (row: DrugSummaryDto) => {
+    setSelectedId(row.drugId);
+    setDrugName(row.drugName);
+    setUnit(row.unit);
+    setListPrice(String(row.listPrice));
+    setFormModalOpen(false);
+    setUnitModalOpen(true);
+  };
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       const priceNum = Number(listPrice);
       const minStockNum = Number(minimumStockLevel);
       if (!selectedId && !drugCode.trim()) throw new Error('Mã thuốc không được để trống.');
       if (!drugName.trim()) throw new Error('Tên thuốc không được để trống.');
-      if (!drugGroupId) throw new Error('Vui lòng chọn nhóm thuốc.');
       if (!activeIngredient.trim()) throw new Error('Hoạt chất không được để trống.');
       if (!unit.trim()) throw new Error('Đơn vị tính cơ bản không được để trống.');
       if (Number.isNaN(priceNum) || priceNum <= 0) throw new Error('Giá niêm yết phải lớn hơn 0.');
       if (Number.isNaN(minStockNum) || minStockNum < 0) throw new Error('Định mức tối thiểu không hợp lệ.');
 
+      const existingDrug = selectedId ? drugs.find((d) => d.drugId === selectedId) : undefined;
       const basePayload = {
         drugName: drugName.trim(),
-        shortName: null,
-        drugGroupId,
+        shortName: existingDrug?.shortName ?? null,
         activeIngredient: activeIngredient.trim(),
         unit: unit.trim(),
         listPrice: priceNum,
         minimumStockLevel: minStockNum,
-        maximumStockLevel: null,
-        storageLocation: null,
+        maximumStockLevel: existingDrug?.maximumStockLevel ?? null,
+        storageLocation: existingDrug?.storageLocation ?? null,
         isReturnable,
         isPrescriptionDrug,
-        nationalDrugCode: null,
-        countryOfOrigin: null,
+        nationalDrugCode: existingDrug?.nationalDrugCode ?? null,
+        countryOfOrigin: existingDrug?.countryOfOrigin ?? null,
       };
 
       if (selectedId) {
@@ -196,11 +189,11 @@ export function useDrugCatalog() {
 
   return {
     canEdit, rules,
-    keyword, setKeyword, categoryId, setCategoryId, rxFilter, setRxFilter,
+    keyword, setKeyword, rxFilter, setRxFilter,
     onlyBelowMin, setOnlyBelowMin, includeInactive, setIncludeInactive,
     activeTab, setActiveTab, selectedId,
     drugCode, setDrugCode, drugName, setDrugName,
-    barcode, setBarcode, drugGroupId, setDrugGroupId, activeIngredient, setActiveIngredient,
+    barcode, setBarcode, activeIngredient, setActiveIngredient,
     unit, setUnit, listPrice, setListPrice, minimumStockLevel, setMinimumStockLevel,
     isReturnable, setIsReturnable, selectedIsActive,
     isPrescriptionDrug, setIsPrescriptionDrug,
@@ -208,9 +201,9 @@ export function useDrugCatalog() {
     concentration, setConcentration, manufacturer, setManufacturer,
     storageCondition, setStorageCondition,
     formError, setFormError, formModalOpen, setFormModalOpen,
-    catModalOpen, setCatModalOpen, unitModalOpen, setUnitModalOpen,
-    categories, activeCategories, categoryNameMap, drugs, isLoading, unitConversionsByDrug,
-    startNew, selectRow,
+    unitModalOpen, setUnitModalOpen,
+    drugs, isLoading, isError, queryError, unitConversionsByDrug,
+    startNew, selectRow, openUnitModalForDrug,
     saveMutation, toggleMutation,
   };
 }

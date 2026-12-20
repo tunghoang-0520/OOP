@@ -76,7 +76,6 @@ public sealed class PharmacyCheckoutFacade
 
         // Observer: chỉ phát sự kiện sau khi Transaction Commit thành công
         _eventBus.Publish(new InvoiceCompletedEvent(invoice.Id, invoice.InvoiceCode, invoice.CustomerId, invoice.TotalAmount, saleDate));
-        PublishCustomerTierChangedIfNeeded(customer, previousTier, saleDate);
 
         return new CompleteSaleResult(invoice, pointsEarned, previousTier, customer?.MemberTier);
     }
@@ -94,12 +93,11 @@ public sealed class PharmacyCheckoutFacade
         invoice.Cancel(_userContext.Role!.Value, actorUserId, effectiveCancelTime, reason, _systemConfigProvider?.Current.InvoiceCancelWindowHours);
         EnsureNoActiveReturnReceipts(invoiceId);
 
-        ExecuteCancelTransaction(invoice, wasCompleted, effectiveCancelTime, out Customer? customer, out CustomerTier? previousTier);
+        ExecuteCancelTransaction(invoice, wasCompleted, effectiveCancelTime);
 
         _eventBus.Publish(new InvoiceCancelledEvent(
             invoice.Id, invoice.InvoiceCode, invoice.CustomerId, invoice.TotalAmount,
             effectiveCancelTime, invoice.CancelReason ?? reason.Trim(), wasCompleted));
-        PublishCustomerTierChangedIfNeeded(customer, previousTier, effectiveCancelTime);
 
         return invoice;
     }
@@ -192,12 +190,34 @@ public sealed class PharmacyCheckoutFacade
             foreach (SaleItemRequest line in groupedItems[drugId])
             {
                 int rate = Math.Max(1, line.ConversionRate);
+                decimal? authoritativeUnitPrice = null;
+
+                if (line.UnitConversionId.HasValue)
+                {
+                    IReadOnlyList<DrugUnitConversionInfoDto> conversions = _inventoryQueryService.GetDrugUnitConversions(drugId);
+                    if (conversions.Count > 0)
+                    {
+                        DrugUnitConversionInfoDto conv = conversions.FirstOrDefault(c => c.Id == line.UnitConversionId.Value)
+                            ?? throw new BusinessRuleException($"Không tìm thấy đơn vị quy đổi #{line.UnitConversionId.Value} cho thuốc '{drug.DrugName}'.");
+                        rate = Math.Max(1, conv.ConversionFactor);
+                        authoritativeUnitPrice = conv.SellingPrice;
+                    }
+                    else if (line.OverrideUnitPrice.HasValue && line.OverrideUnitPrice.Value > 0m && _systemConfigProvider?.Current.AllowStaffManualDiscount == true)
+                    {
+                        authoritativeUnitPrice = line.OverrideUnitPrice.Value;
+                    }
+                }
+                else if (line.OverrideUnitPrice.HasValue && line.OverrideUnitPrice.Value > 0m && _systemConfigProvider?.Current.AllowStaffManualDiscount == true)
+                {
+                    authoritativeUnitPrice = line.OverrideUnitPrice.Value;
+                }
+
                 int lineBaseQty = checked(line.Quantity * rate);
                 quantity = checked(quantity + lineBaseQty);
-                if (line.OverrideUnitPrice.HasValue)
+                if (authoritativeUnitPrice.HasValue)
                 {
                     hasCustomPrice = true;
-                    totalRevenue += line.Quantity * line.OverrideUnitPrice.Value;
+                    totalRevenue += line.Quantity * authoritativeUnitPrice.Value;
                 }
                 else
                 {
@@ -229,16 +249,11 @@ public sealed class PharmacyCheckoutFacade
     private void ExecuteCancelTransaction(
         Invoice invoice,
         bool wasCompleted,
-        DateTime effectiveCancelTime,
-        out Customer? customer,
-        out CustomerTier? previousTier)
+        DateTime effectiveCancelTime)
     {
         IReadOnlyList<BatchRestoreRequest> restoreRequests = wasCompleted
             ? invoice.Items.Select(line => new BatchRestoreRequest(line.BatchId, line.Quantity)).ToList().AsReadOnly()
             : Array.Empty<BatchRestoreRequest>();
-
-        customer = null;
-        previousTier = null;
 
         _uow.BeginTransaction();
         try
@@ -250,15 +265,33 @@ public sealed class PharmacyCheckoutFacade
                 _inventoryService.RestoreBatchStock(restoreRequests, _uow);
             }
 
-            if (wasCompleted && invoice.CustomerId.HasValue && invoice.EarnedPoints > 0)
+            if (wasCompleted && invoice.CustomerId.HasValue)
             {
-                customer = LoadCustomerWithinTransaction(invoice.CustomerId.Value);
-                if (customer is not null)
+                int earnedToDeduct = invoice.EarnedPoints;
+                int redeemedToRestore = CheckoutDiscountApplier.TryExtractRedeemedPoints(invoice.DiscountStrategyCode, out int parsedRedeemed)
+                    ? parsedRedeemed
+                    : 0;
+
+                if (earnedToDeduct > 0 || redeemedToRestore > 0)
                 {
-                    previousTier = customer.MemberTier;
-                    if (customer.DeductPoints(invoice.EarnedPoints, effectiveCancelTime) > 0)
+                    Customer? customer = LoadCustomerWithinTransaction(invoice.CustomerId.Value);
+                    if (customer is not null)
                     {
-                        _customerRepo.UpdateLoyalty(customer.Id, customer.LoyaltyPoints, customer.MemberTier, effectiveCancelTime, _uow);
+                        int pointsBefore = customer.LoyaltyPoints;
+                        if (earnedToDeduct > 0)
+                        {
+                            customer.DeductPoints(earnedToDeduct, effectiveCancelTime);
+                        }
+
+                        if (redeemedToRestore > 0)
+                        {
+                            customer.RestorePoints(redeemedToRestore, effectiveCancelTime);
+                        }
+
+                        if (customer.LoyaltyPoints != pointsBefore)
+                        {
+                            _customerRepo.UpdateLoyalty(customer.Id, customer.LoyaltyPoints, customer.MemberTier, effectiveCancelTime, _uow);
+                        }
                     }
                 }
             }
@@ -310,14 +343,5 @@ public sealed class PharmacyCheckoutFacade
         {
             throw new BusinessRuleException("Không thể hủy hóa đơn đã phát sinh phiếu đổi trả hàng (BR09/BR15).");
         }
-    }
-
-    private void PublishCustomerTierChangedIfNeeded(Customer? customer, CustomerTier? previousTier, DateTime changedAt)
-    {
-        if (customer is null || !previousTier.HasValue || customer.MemberTier == previousTier.Value) return;
-
-        _eventBus.Publish(new CustomerTierChangedEvent(
-            customer.Id, customer.CustomerCode, customer.FullName,
-            previousTier.Value, customer.MemberTier, customer.LoyaltyPoints, changedAt));
     }
 }

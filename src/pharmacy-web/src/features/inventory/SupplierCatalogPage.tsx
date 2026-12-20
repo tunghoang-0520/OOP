@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { CreditCard, Plus, Search } from 'lucide-react';
 import { formatVnd } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -9,6 +10,7 @@ import { useSupplierCatalog } from './suppliers/useSupplierCatalog';
 import type { SupplierDto } from './suppliers/supplierTypes';
 
 export function SupplierCatalogPage() {
+  const navigate = useNavigate();
   const sc = useSupplierCatalog();
 
   const columns: DataTableColumn<SupplierDto>[] = [
@@ -45,10 +47,23 @@ export function SupplierCatalogPage() {
       render: (r) => {
         const hasDebt = r.currentDebt > 0;
         return (
-          <div className="flex flex-col items-end">
+          <div className="flex flex-col items-end gap-1">
             <span className={cn('font-mono-data text-base font-bold', hasDebt ? 'text-error' : 'text-tertiary')}>
               {formatVnd(r.currentDebt)}
             </span>
+            {hasDebt && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(`/debt-payments?supplierId=${r.id}`);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-semibold text-error hover:bg-rose-100 transition-colors cursor-pointer"
+              >
+                <CreditCard className="w-3 h-3" />
+                <span>Trả nợ</span>
+              </button>
+            )}
           </div>
         );
       },

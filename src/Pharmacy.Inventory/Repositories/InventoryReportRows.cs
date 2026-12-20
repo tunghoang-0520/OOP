@@ -10,7 +10,6 @@ public sealed record StockBatchReportRow(
     int DrugId,
     string DrugCode,
     string DrugName,
-    string GroupName,
     string ActiveIngredient,
     string Unit,
     string BatchNumber,
@@ -36,7 +35,8 @@ public sealed record SupplierProcurementReportRow(
     decimal CurrentDebt,
     DocumentStatus Status,
     decimal TotalImportAmount,
-    int LineCount);
+    int LineCount,
+    decimal PaidAmount = 0m);
 
 /// <summary>
 /// Dữ liệu đọc phẳng phục vụ màn hình Quản lý Lô thuốc chuyên biệt (Mục 3.2 BFD.pdf).
@@ -46,8 +46,6 @@ public sealed record BatchManagementRow(
     int DrugId,
     string DrugCode,
     string DrugName,
-    int DrugGroupId,
-    string GroupName,
     string ActiveIngredient,
     string Unit,
     int ImportReceiptId,

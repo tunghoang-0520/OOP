@@ -43,17 +43,8 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                       AND inv.DocumentDate < @ToDateExclusive
                     GROUP BY item.InvoiceId
                 ),
-                ReturnByInvoice AS (
-                    SELECT rr.OriginalInvoiceId AS InvoiceId,
-                           SUM(rr.TotalRefundAmount) AS ReturnRefundAmount
-                    FROM dbo.ReturnReceipt rr
-                    WHERE rr.Status = 2
-                      AND rr.DocumentDate >= @FromDate
-                      AND rr.DocumentDate < @ToDateExclusive
-                    GROUP BY rr.OriginalInvoiceId
-                ),
-                RestoredCogsByInvoice AS (
-                    SELECT rr.OriginalInvoiceId AS InvoiceId,
+                RestoredCogsByReturn AS (
+                    SELECT rri.ReturnReceiptId,
                            SUM(CAST(rri.ReturnedQuantity AS DECIMAL(18,2)) * ii.HistoricalCostPrice) AS RestoredCogs
                     FROM dbo.ReturnReceiptItem rri
                     INNER JOIN dbo.ReturnReceipt rr ON rr.ReturnReceiptId = rri.ReturnReceiptId
@@ -63,34 +54,62 @@ public sealed class SqlConsolidatedReportRepository : IConsolidatedReportReposit
                       AND rri.RestockToInventory = 1
                       AND rr.DocumentDate >= @FromDate
                       AND rr.DocumentDate < @ToDateExclusive
-                    GROUP BY rr.OriginalInvoiceId
+                    GROUP BY rri.ReturnReceiptId
+                ),
+                RevenueEntries AS (
+                    SELECT
+                        CAST(inv.DocumentDate AS DATE) AS ReportDate,
+                        inv.CreatedByUserId,
+                        1 AS InvoiceCount,
+                        inv.Subtotal AS TotalSubtotal,
+                        inv.DiscountAmount AS TotalDiscount,
+                        CAST(0 AS DECIMAL(18,2)) AS ReturnRefundAmount,
+                        inv.TotalAmount AS NetRevenue,
+                        ISNULL(lc.TotalCogs, 0) AS TotalCogs
+                    FROM dbo.Invoice inv
+                    LEFT JOIN LineCogs lc ON lc.InvoiceId = inv.InvoiceId
+                    WHERE inv.Status = 2
+                      AND inv.DocumentDate >= @FromDate
+                      AND inv.DocumentDate < @ToDateExclusive
+
+                    UNION ALL
+
+                    SELECT
+                        CAST(rr.DocumentDate AS DATE) AS ReportDate,
+                        origInv.CreatedByUserId,
+                        0 AS InvoiceCount,
+                        CAST(0 AS DECIMAL(18,2)) AS TotalSubtotal,
+                        CAST(0 AS DECIMAL(18,2)) AS TotalDiscount,
+                        rr.TotalRefundAmount AS ReturnRefundAmount,
+                        -rr.TotalRefundAmount AS NetRevenue,
+                        -ISNULL(rc.RestoredCogs, 0) AS TotalCogs
+                    FROM dbo.ReturnReceipt rr
+                    INNER JOIN dbo.Invoice origInv ON origInv.InvoiceId = rr.OriginalInvoiceId
+                    LEFT JOIN RestoredCogsByReturn rc ON rc.ReturnReceiptId = rr.ReturnReceiptId
+                    WHERE rr.Status = 2
+                      AND rr.DocumentDate >= @FromDate
+                      AND rr.DocumentDate < @ToDateExclusive
                 )
                 SELECT
-                    CAST(inv.DocumentDate AS DATE) AS ReportDate,
-                    inv.CreatedByUserId,
+                    x.ReportDate,
+                    x.CreatedByUserId,
                     u.UserCode,
                     u.FullName AS StaffName,
-                    COUNT(inv.InvoiceId) AS InvoiceCount,
-                    SUM(inv.Subtotal) AS TotalSubtotal,
-                    SUM(inv.DiscountAmount) AS TotalDiscount,
-                    SUM(ISNULL(ret.ReturnRefundAmount, 0)) AS TotalReturnRefund,
-                    SUM(inv.TotalAmount - ISNULL(ret.ReturnRefundAmount, 0)) AS NetRevenue,
-                    SUM(ISNULL(lc.TotalCogs, 0) - ISNULL(rc.RestoredCogs, 0)) AS TotalCogs
-                FROM dbo.Invoice inv
-                INNER JOIN dbo.[User] u ON u.UserId = inv.CreatedByUserId
-                LEFT JOIN LineCogs lc ON lc.InvoiceId = inv.InvoiceId
-                LEFT JOIN ReturnByInvoice ret ON ret.InvoiceId = inv.InvoiceId
-                LEFT JOIN RestoredCogsByInvoice rc ON rc.InvoiceId = inv.InvoiceId
-                WHERE inv.Status = 2
-                  AND inv.DocumentDate >= @FromDate
-                  AND inv.DocumentDate < @ToDateExclusive
-                  AND (@CreatedByUserId IS NULL OR inv.CreatedByUserId = @CreatedByUserId)
+                    SUM(x.InvoiceCount) AS InvoiceCount,
+                    SUM(x.TotalSubtotal) AS TotalSubtotal,
+                    SUM(x.TotalDiscount) AS TotalDiscount,
+                    SUM(x.ReturnRefundAmount) AS TotalReturnRefund,
+                    SUM(x.NetRevenue) AS NetRevenue,
+                    SUM(x.TotalCogs) AS TotalCogs
+                FROM RevenueEntries x
+                INNER JOIN dbo.[User] u ON u.UserId = x.CreatedByUserId
+                WHERE (@CreatedByUserId IS NULL OR x.CreatedByUserId = @CreatedByUserId)
                 GROUP BY
-                    CAST(inv.DocumentDate AS DATE),
-                    inv.CreatedByUserId,
+                    x.ReportDate,
+                    x.CreatedByUserId,
                     u.UserCode,
                     u.FullName
-                ORDER BY ReportDate DESC, StaffName ASC;
+                ORDER BY x.ReportDate DESC, StaffName ASC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);

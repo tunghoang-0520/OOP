@@ -75,7 +75,6 @@ public sealed class InventoryReportService
         DateTime referenceDate,
         int warningDays = 30,
         int? drugId = null,
-        int? drugGroupId = null,
         BatchStatus? status = null,
         bool onlyNearExpiryOrExpired = false)
     {
@@ -86,7 +85,7 @@ public sealed class InventoryReportService
             throw new ValidationDomainException("Ngưỡng ngày cảnh báo cận date phải lớn hơn 0.");
         }
 
-        IReadOnlyList<StockBatchReportRow> rawRows = _batchRepo.GetStockReportRows(drugId, drugGroupId, status);
+        IReadOnlyList<StockBatchReportRow> rawRows = _batchRepo.GetStockReportRows(drugId, status);
         DateTime refDay = referenceDate.Date;
 
         var items = new List<StockBatchReportItem>(rawRows.Count);
@@ -162,7 +161,7 @@ public sealed class InventoryReportService
             .GroupBy(r => r.SupplierId)
             .ToDictionary(
                 g => g.Key,
-                g => (Count: g.Count(), Total: g.Sum(x => x.TotalImportAmount)));
+                g => (Count: g.Count(), Total: g.Sum(x => x.TotalImportAmount), UpfrontPaid: g.Sum(x => x.PaidAmount)));
 
         IReadOnlyDictionary<int, decimal>? paidBySupplier = _debtPaymentRepo?
             .GetCompletedPaidTotalsBySupplier(fromDate, toDate, supplierId);
@@ -171,9 +170,10 @@ public sealed class InventoryReportService
         foreach (var supplier in suppliers)
         {
             completedGrouped.TryGetValue(supplier.Id, out var stat);
-            decimal paidInPeriod = paidBySupplier is not null && paidBySupplier.TryGetValue(supplier.Id, out decimal paid)
+            decimal debtPaymentPaid = paidBySupplier is not null && paidBySupplier.TryGetValue(supplier.Id, out decimal paid)
                 ? paid
                 : 0m;
+            decimal paidInPeriod = debtPaymentPaid + stat.UpfrontPaid;
 
             summaries.Add(new SupplierDebtSummary(
                 SupplierId: supplier.Id,

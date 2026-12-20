@@ -16,20 +16,6 @@ public sealed record CloseWorkShiftRequest(
     decimal ActualClosingCash,
     string? CloseNotes = null);
 
-public sealed record RecordCashFlowRequest(
-    CashFlowType FlowType,
-    decimal Amount,
-    string Reason);
-
-public sealed record WorkShiftCashFlowDto(
-    int Id,
-    CashFlowType FlowType,
-    decimal Amount,
-    string Reason,
-    int CreatedByUserId,
-    string CreatedByUserName,
-    DateTime CreatedAt);
-
 public sealed record WorkShiftDetailDto(
     int Id,
     string ShiftCode,
@@ -51,11 +37,7 @@ public sealed record WorkShiftDetailDto(
     decimal CashRefundTotal,
     decimal ExpectedCash,
     decimal? ActualClosingCash,
-    decimal? CashVariance,
-    decimal CashInTotal = 0m,
-    decimal CashOutTotal = 0m,
-    int PendingInvoiceCount = 0,
-    IReadOnlyList<WorkShiftCashFlowDto>? CashFlows = null);
+    decimal? CashVariance);
 
 /// <summary>
 /// Dịch vụ Quản lý Ca thu ngân / Giao ca POS (Mở ca, Đóng ca, Đối soát két tiền, Lịch sử ca).
@@ -119,7 +101,8 @@ public sealed class WorkShiftService
         }
 
         IReadOnlyList<WorkShift> shifts = _shiftRepo.Search(fromDate, toDate, status, keyword);
-        return shifts.Select(s => BuildDetailDto(s)).ToList();
+        var userNameCache = new Dictionary<int, string>();
+        return shifts.Select(s => BuildDetailDto(s, userNameCache: userNameCache)).ToList();
     }
 
     public WorkShiftDetailDto OpenShift(OpenWorkShiftRequest request)
@@ -204,17 +187,9 @@ public sealed class WorkShiftService
 
             metrics = _shiftRepo.GetShiftMetrics(shift.Id, _uow);
 
-            if (metrics.PendingInvoiceCount > 0)
-            {
-                throw new BusinessRuleException(
-                    $"Hiện còn {metrics.PendingInvoiceCount} đơn treo chưa thanh toán hoặc hủy. Vui lòng xử lý hết đơn treo trước khi chốt ca.");
-            }
-
             decimal expectedCash = shift.OpeningCash
                 + metrics.CashSalesTotal
-                + metrics.CashInTotal
-                - metrics.CashRefundTotal
-                - metrics.CashOutTotal;
+                - metrics.CashRefundTotal;
 
             shift.Close(
                 closedByUserId: actorUserId,
@@ -235,78 +210,18 @@ public sealed class WorkShiftService
         return BuildDetailDto(shift, metrics);
     }
 
-    public WorkShiftCashFlowDto RecordCashFlow(int shiftId, RecordCashFlowRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        int actorUserId = RoleGuard.RequireAuthenticatedUserId(_userContext);
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (shiftId <= 0)
-        {
-            throw new ValidationDomainException("Mã ca làm việc phải lớn hơn 0.");
-        }
-
-        WorkShiftCashFlow createdFlow;
-
-        _uow.BeginTransaction();
-        try
-        {
-            WorkShift shift = _shiftRepo.GetById(shiftId, _uow)
-                ?? throw new BusinessRuleException($"Không tìm thấy ca làm việc có Id={shiftId}.");
-
-            if (shift.Status != WorkShiftStatus.Open)
-            {
-                throw new BusinessRuleException("Chỉ có thể ghi nhận thu/chi nội bộ khi ca làm việc đang mở.");
-            }
-
-            createdFlow = new WorkShiftCashFlow(
-                workShiftId: shift.Id,
-                flowType: request.FlowType,
-                amount: request.Amount,
-                reason: request.Reason,
-                createdByUserId: actorUserId,
-                createdAt: DateTime.Now);
-
-            int flowId = _shiftRepo.InsertCashFlow(createdFlow, _uow);
-            createdFlow.SetId(flowId);
-            _uow.Commit();
-        }
-        catch
-        {
-            _uow.Rollback();
-            throw;
-        }
-
-        return new WorkShiftCashFlowDto(
-            Id: createdFlow.Id,
-            FlowType: createdFlow.FlowType,
-            Amount: createdFlow.Amount,
-            Reason: createdFlow.Reason,
-            CreatedByUserId: createdFlow.CreatedByUserId,
-            CreatedByUserName: ResolveUserDisplayName(createdFlow.CreatedByUserId),
-            CreatedAt: createdFlow.CreatedAt);
-    }
-
-    private WorkShiftDetailDto BuildDetailDto(WorkShift shift, WorkShiftSummaryMetrics? preloadedMetrics = null)
+    private WorkShiftDetailDto BuildDetailDto(
+        WorkShift shift,
+        WorkShiftSummaryMetrics? preloadedMetrics = null,
+        Dictionary<int, string>? userNameCache = null)
     {
         WorkShiftSummaryMetrics metrics = preloadedMetrics ?? _shiftRepo.GetShiftMetrics(shift.Id);
         decimal expectedCash = shift.ExpectedCash
-            ?? (shift.OpeningCash + metrics.CashSalesTotal + metrics.CashInTotal - metrics.CashRefundTotal - metrics.CashOutTotal);
+            ?? (shift.OpeningCash + metrics.CashSalesTotal - metrics.CashRefundTotal);
 
-        IReadOnlyList<WorkShiftCashFlowDto> cashFlows = _shiftRepo.GetCashFlows(shift.Id)
-            .Select(cf => new WorkShiftCashFlowDto(
-                Id: cf.Id,
-                FlowType: cf.FlowType,
-                Amount: cf.Amount,
-                Reason: cf.Reason,
-                CreatedByUserId: cf.CreatedByUserId,
-                CreatedByUserName: ResolveUserDisplayName(cf.CreatedByUserId),
-                CreatedAt: cf.CreatedAt))
-            .ToList();
-
-        string openedByName = ResolveUserDisplayName(shift.OpenedByUserId);
+        string openedByName = ResolveUserDisplayName(shift.OpenedByUserId, userNameCache);
         string? closedByName = shift.ClosedByUserId.HasValue
-            ? ResolveUserDisplayName(shift.ClosedByUserId.Value)
+            ? ResolveUserDisplayName(shift.ClosedByUserId.Value, userNameCache)
             : null;
 
         return new WorkShiftDetailDto(
@@ -330,16 +245,23 @@ public sealed class WorkShiftService
             CashRefundTotal: metrics.CashRefundTotal,
             ExpectedCash: expectedCash,
             ActualClosingCash: shift.ActualClosingCash,
-            CashVariance: shift.CashVariance,
-            CashInTotal: metrics.CashInTotal,
-            CashOutTotal: metrics.CashOutTotal,
-            PendingInvoiceCount: metrics.PendingInvoiceCount,
-            CashFlows: cashFlows);
+            CashVariance: shift.CashVariance);
     }
 
-    private string ResolveUserDisplayName(int userId)
+    private string ResolveUserDisplayName(int userId, Dictionary<int, string>? userNameCache = null)
     {
+        if (userNameCache is not null && userNameCache.TryGetValue(userId, out string? cached))
+        {
+            return cached;
+        }
+
         User? user = _userRepo.GetById(userId);
-        return user is null ? $"User #{userId}" : $"{user.FullName} ({user.Username})";
+        string displayName = user is null ? $"User #{userId}" : $"{user.FullName} ({user.Username})";
+        if (userNameCache is not null)
+        {
+            userNameCache[userId] = displayName;
+        }
+
+        return displayName;
     }
 }

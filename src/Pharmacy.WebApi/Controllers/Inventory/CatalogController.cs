@@ -51,48 +51,15 @@ public sealed class CatalogController : ControllerBase
             AllowAdminOverrideNearExpiryLock: cfg.AllowAdminOverrideNearExpiryLock));
     }
 
-    [HttpGet("categories")]
-    public ActionResult<IReadOnlyList<DrugCategory>> GetCategories([FromQuery] bool includeInactive = false)
-    {
-        return Ok(_catalogService.GetAllGroups(includeInactive));
-    }
-
-    [HttpPost("categories")]
-    public IActionResult CreateCategory([FromBody] CreateCategoryRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        var category = new DrugCategory(request.GroupCode, request.GroupName, request.Description);
-        int id = _catalogService.CreateGroup(category);
-        return Ok(new { id });
-    }
-
-    [HttpPut("categories/{id:int}")]
-    public IActionResult UpdateCategory(int id, [FromBody] UpdateCategoryRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        _catalogService.UpdateGroup(id, request.GroupName, request.Description);
-        return Ok(new { message = "Cập nhật nhóm thuốc thành công." });
-    }
-
-    [HttpPatch("categories/{id:int}/active")]
-    public IActionResult SetCategoryActive(int id, [FromBody] SetActiveRequest request)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
-        _catalogService.SetGroupActiveState(id, request.IsActive);
-        return Ok(new { message = "Cập nhật trạng thái nhóm thuốc thành công." });
-    }
-
     [HttpGet("drugs")]
     public ActionResult<IReadOnlyList<DrugSummaryDto>> SearchDrugs(
         [FromQuery] string? keyword = null,
-        [FromQuery] int? categoryId = null,
         [FromQuery] bool onlyBelowMinStock = false,
         [FromQuery] bool includeInactive = false,
         [FromQuery] bool? isPrescriptionDrug = null)
     {
         return Ok(_catalogService.SearchDrugs(
             keyword: keyword,
-            drugGroupId: categoryId,
             onlyBelowMinimum: onlyBelowMinStock,
             includeInactive: includeInactive,
             isPrescriptionDrug: isPrescriptionDrug));
@@ -105,7 +72,6 @@ public sealed class CatalogController : ControllerBase
         var drug = new Drug(
             drugCode: request.DrugCode,
             drugName: request.DrugName,
-            drugGroupId: request.DrugGroupId,
             activeIngredient: request.ActiveIngredient,
             unit: request.Unit,
             listPrice: request.ListPrice,
@@ -134,7 +100,6 @@ public sealed class CatalogController : ControllerBase
         _catalogService.UpdateDrug(
             drugId: id,
             drugName: request.DrugName,
-            drugGroupId: request.DrugGroupId,
             activeIngredient: request.ActiveIngredient,
             unit: request.Unit,
             listPrice: request.ListPrice,
@@ -180,6 +145,7 @@ public sealed class CatalogController : ControllerBase
         int id,
         [FromBody] SaveUnitConversionsRequest request)
     {
+        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         var items = (request?.Items ?? [])
             .Select((x, idx) => new DrugUnitConversion(
                 drugId: id,

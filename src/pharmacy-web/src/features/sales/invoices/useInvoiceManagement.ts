@@ -7,7 +7,6 @@ import { addDays, toIsoDateInput } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useAlertStream } from '../../../context/AlertStreamContext';
 import { usePharmacyProfile } from '../../system/usePharmacyProfile';
-import { usePrintSettings } from '../../system/usePrintSettings';
 import type {
   InvoiceManagementDetailDto,
   InvoiceManagementSummaryDto,
@@ -17,7 +16,6 @@ export function useInvoiceManagement() {
   const { hasRole } = useAuth();
   const { refreshNow } = useAlertStream();
   const { profile: pharmacyProfile } = usePharmacyProfile();
-  const { settings: printSettings } = usePrintSettings();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -71,7 +69,6 @@ export function useInvoiceManagement() {
       setCancelReason('');
       setCancelError(null);
       qc.invalidateQueries({ queryKey: ['invoices-management'] });
-      qc.invalidateQueries({ queryKey: ['pos-invoices'] });
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
       qc.invalidateQueries({ queryKey: ['current-shift'] });
       refreshNow();
@@ -114,7 +111,6 @@ export function useInvoiceManagement() {
     navigate,
     isAdmin,
     pharmacyProfile,
-    printSettings,
     fromDate,
     setFromDate,
     toDate,

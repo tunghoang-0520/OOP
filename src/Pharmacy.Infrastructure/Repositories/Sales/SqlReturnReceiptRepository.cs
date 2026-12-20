@@ -27,7 +27,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         {
             const string headerSql = """
                 SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
-                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId
+                       Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId
                 FROM dbo.ReturnReceipt
                 WHERE ReturnReceiptId = @ReturnReceiptId;
                 """;
@@ -56,7 +56,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         {
             const string headerSql = """
                 SELECT ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
-                       TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId
+                       Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId
                 FROM dbo.ReturnReceipt
                 WHERE ReturnDocumentCode = @ReturnDocumentCode;
                 """;
@@ -115,7 +115,6 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         DateTime? fromDate = null,
         DateTime? toDate = null,
         int? originalInvoiceId = null,
-        ReturnExchangeType? transactionType = null,
         DocumentStatus? status = null,
         string? keyword = null,
         IUnitOfWork? uow = null)
@@ -124,7 +123,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         {
             const string headerSql = """
                 SELECT rr.ReturnReceiptId, rr.ReturnDocumentCode, rr.OriginalInvoiceId, rr.CustomerId, rr.CreatedByUserId,
-                       rr.DocumentDate, rr.TransactionType, rr.Reason, rr.TotalRefundAmount, rr.Status,
+                       rr.DocumentDate, rr.Reason, rr.TotalRefundAmount, rr.Status,
                        rr.Notes, rr.CreatedAt, rr.UpdatedAt, rr.ShiftId
                 FROM dbo.ReturnReceipt rr
                 INNER JOIN dbo.Invoice inv ON inv.InvoiceId = rr.OriginalInvoiceId
@@ -132,7 +131,6 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
                 WHERE (@FromDate IS NULL OR rr.DocumentDate >= @FromDate)
                   AND (@ToDateExclusive IS NULL OR rr.DocumentDate < @ToDateExclusive)
                   AND (@OriginalInvoiceId IS NULL OR rr.OriginalInvoiceId = @OriginalInvoiceId)
-                  AND (@TransactionType IS NULL OR rr.TransactionType = @TransactionType)
                   AND (@Status IS NULL OR rr.Status = @Status)
                   AND (@Keyword IS NULL
                        OR rr.ReturnDocumentCode LIKE @KeywordPattern
@@ -147,7 +145,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
 
             using (var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, headerSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddSearchParams(cmd, fromDate, toDate, originalInvoiceId, transactionType, status, keyword);
+                AddSearchParams(cmd, fromDate, toDate, originalInvoiceId, status, keyword);
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
@@ -172,7 +170,6 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
                 WHERE (@FromDate IS NULL OR rr.DocumentDate >= @FromDate)
                   AND (@ToDateExclusive IS NULL OR rr.DocumentDate < @ToDateExclusive)
                   AND (@OriginalInvoiceId IS NULL OR rr.OriginalInvoiceId = @OriginalInvoiceId)
-                  AND (@TransactionType IS NULL OR rr.TransactionType = @TransactionType)
                   AND (@Status IS NULL OR rr.Status = @Status)
                   AND (@Keyword IS NULL
                        OR rr.ReturnDocumentCode LIKE @KeywordPattern
@@ -184,7 +181,7 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
 
             using (var lineCmd = SqlRepositoryHelper.CreateCommand(conn, tx, linesSql, _connectionFactory.CommandTimeoutSeconds))
             {
-                AddSearchParams(lineCmd, fromDate, toDate, originalInvoiceId, transactionType, status, keyword);
+                AddSearchParams(lineCmd, fromDate, toDate, originalInvoiceId, status, keyword);
                 using var lineReader = lineCmd.ExecuteReader();
                 while (lineReader.Read())
                 {
@@ -209,10 +206,10 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             const string headerSql = """
                 INSERT INTO dbo.ReturnReceipt
                     (ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId, DocumentDate,
-                     TransactionType, Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId)
+                     Reason, TotalRefundAmount, Status, Notes, CreatedAt, UpdatedAt, ShiftId)
                 VALUES
                     (@ReturnDocumentCode, @OriginalInvoiceId, @CustomerId, @CreatedByUserId, @DocumentDate,
-                     @TransactionType, @Reason, @TotalRefundAmount, @Status, @Notes, @CreatedAt, @UpdatedAt, @ShiftId);
+                     @Reason, @TotalRefundAmount, @Status, @Notes, @CreatedAt, @UpdatedAt, @ShiftId);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
 
@@ -224,7 +221,6 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
                 SqlRepositoryHelper.AddParam(cmd, "@CustomerId", SqlDbType.Int, returnDoc.CustomerId);
                 SqlRepositoryHelper.AddParam(cmd, "@CreatedByUserId", SqlDbType.Int, returnDoc.CreatedByUserId);
                 SqlRepositoryHelper.AddParam(cmd, "@DocumentDate", SqlDbType.DateTime2, returnDoc.DocumentDate);
-                SqlRepositoryHelper.AddParam(cmd, "@TransactionType", SqlDbType.TinyInt, (byte)returnDoc.TransactionType);
                 SqlRepositoryHelper.AddParam(cmd, "@Reason", SqlDbType.NVarChar, returnDoc.Reason);
                 SqlRepositoryHelper.AddDecimalParam(cmd, "@TotalRefundAmount", returnDoc.TotalRefundAmount);
                 SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)returnDoc.Status);
@@ -313,7 +309,6 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         DateTime? fromDate,
         DateTime? toDate,
         int? originalInvoiceId,
-        ReturnExchangeType? transactionType,
         DocumentStatus? status,
         string? keyword)
     {
@@ -324,7 +319,6 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
         SqlRepositoryHelper.AddParam(cmd, "@FromDate", SqlDbType.DateTime2, fromDate?.Date);
         SqlRepositoryHelper.AddParam(cmd, "@ToDateExclusive", SqlDbType.DateTime2, toExclusive);
         SqlRepositoryHelper.AddParam(cmd, "@OriginalInvoiceId", SqlDbType.Int, originalInvoiceId);
-        SqlRepositoryHelper.AddParam(cmd, "@TransactionType", SqlDbType.TinyInt, transactionType.HasValue ? (byte)transactionType.Value : null);
         SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
         SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, normalizedKeyword);
         SqlRepositoryHelper.AddParam(cmd, "@KeywordPattern", SqlDbType.NVarChar, pattern);
@@ -337,16 +331,15 @@ public sealed class SqlReturnReceiptRepository : IReturnReceiptRepository
             originalInvoiceId: reader.GetInt32(2),
             documentDate: reader.GetDateTime(5),
             createdByUserId: reader.GetInt32(4),
-            transactionType: (ReturnExchangeType)reader.GetByte(6),
-            reason: reader.GetString(7),
+            reason: reader.GetString(6),
             customerId: reader.IsDBNull(3) ? null : reader.GetInt32(3),
-            totalRefundAmount: reader.GetDecimal(8),
-            status: (DocumentStatus)reader.GetByte(9),
-            notes: reader.IsDBNull(10) ? null : reader.GetString(10),
+            totalRefundAmount: reader.GetDecimal(7),
+            status: (DocumentStatus)reader.GetByte(8),
+            notes: reader.IsDBNull(9) ? null : reader.GetString(9),
             id: reader.GetInt32(0),
-            createdAt: reader.GetDateTime(11),
-            updatedAt: reader.IsDBNull(12) ? null : reader.GetDateTime(12),
-            shiftId: reader.IsDBNull(13) ? null : reader.GetInt32(13));
+            createdAt: reader.GetDateTime(10),
+            updatedAt: reader.IsDBNull(11) ? null : reader.GetDateTime(11),
+            shiftId: reader.IsDBNull(12) ? null : reader.GetInt32(12));
     }
 
     private static ReturnReceiptItem MapLine(SqlDataReader reader)

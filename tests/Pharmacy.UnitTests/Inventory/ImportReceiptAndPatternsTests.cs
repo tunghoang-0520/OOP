@@ -187,7 +187,7 @@ public sealed class ImportReceiptAndPatternsTests
     public void UT09_AllocateAndDeductFefo_WithMockedReposAndEventBus_ShouldDeductAndPublishStockChangedEvent()
     {
         // Arrange ([Mock chéo TV2 #1]: IThuocRepo, ILoThuocRepo, IUnitOfWork, IPharmacyEventBus)
-        var drug = new Drug("TH001", "Paracetamol 500mg", 1, "Paracetamol", "Hộp", 65_000m, minimumStockLevel: 20, id: 1);
+        var drug = new Drug("TH001", "Paracetamol 500mg", "Paracetamol", "Hộp", 65_000m, minimumStockLevel: 20, id: 1);
         var batch = new DrugBatch(
             drugId: 1,
             importReceiptId: 1,
@@ -281,7 +281,6 @@ public sealed class ImportReceiptAndPatternsTests
         var drug = new Drug(
             drugCode: "DRG-010",
             drugName: "Paracetamol 500mg",
-            drugGroupId: 1,
             activeIngredient: "Paracetamol",
             unit: "Tablet",
             listPrice: 1500m,

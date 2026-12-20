@@ -96,55 +96,26 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
         });
     }
 
-    public IReadOnlyList<DrugBatch> GetBatchesWithStock(IUnitOfWork? uow = null)
-    {
-        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                SELECT DrugBatchId, DrugId, ImportReceiptId, BatchNumber, ManufactureDate, ExpiryDate,
-                       InitialQuantity, QuantityOnHand, HistoricalCostPrice, Status, CreatedAt, UpdatedAt
-                FROM dbo.DrugBatch
-                WHERE QuantityOnHand > 0 AND Status <> 4
-                ORDER BY ExpiryDate ASC, DrugBatchId ASC;
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-
-            var results = new List<DrugBatch>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-            {
-                results.Add(MapBatch(reader));
-            }
-
-            return (IReadOnlyList<DrugBatch>)results;
-        });
-    }
-
     public IReadOnlyList<StockBatchReportRow> GetStockReportRows(
         int? drugId = null,
-        int? drugGroupId = null,
         BatchStatus? status = null,
         IUnitOfWork? uow = null)
     {
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT db.DrugBatchId, db.DrugId, d.DrugCode, d.DrugName, dc.GroupName, d.ActiveIngredient, d.Unit,
+                SELECT db.DrugBatchId, db.DrugId, d.DrugCode, d.DrugName, d.ActiveIngredient, d.Unit,
                        db.BatchNumber, db.ManufactureDate, db.ExpiryDate, db.InitialQuantity, db.QuantityOnHand,
                        db.HistoricalCostPrice, d.ListPrice, db.Status, d.MinimumStockLevel
                 FROM dbo.DrugBatch db
                 INNER JOIN dbo.Drug d ON d.DrugId = db.DrugId
-                INNER JOIN dbo.DrugCategory dc ON dc.DrugCategoryId = d.DrugCategoryId
                 WHERE (@DrugId IS NULL OR db.DrugId = @DrugId)
-                  AND (@DrugCategoryId IS NULL OR d.DrugCategoryId = @DrugCategoryId)
                   AND (@Status IS NULL OR db.Status = @Status)
                 ORDER BY db.ExpiryDate ASC, d.DrugName ASC;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@DrugId", SqlDbType.Int, drugId);
-            SqlRepositoryHelper.AddParam(cmd, "@DrugCategoryId", SqlDbType.Int, drugGroupId);
             SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
 
             var results = new List<StockBatchReportRow>();
@@ -156,7 +127,6 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
                     DrugId: reader.GetInt32(reader.GetOrdinal("DrugId")),
                     DrugCode: reader.GetString(reader.GetOrdinal("DrugCode")),
                     DrugName: reader.GetString(reader.GetOrdinal("DrugName")),
-                    GroupName: reader.GetString(reader.GetOrdinal("GroupName")),
                     ActiveIngredient: reader.GetString(reader.GetOrdinal("ActiveIngredient")),
                     Unit: reader.GetString(reader.GetOrdinal("Unit")),
                     BatchNumber: reader.GetString(reader.GetOrdinal("BatchNumber")),
@@ -177,7 +147,6 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
     public IReadOnlyList<BatchManagementRow> GetBatchManagementRows(
         string? keyword = null,
         int? drugId = null,
-        int? drugGroupId = null,
         BatchStatus? status = null,
         bool onlyInStock = false,
         IUnitOfWork? uow = null)
@@ -185,14 +154,13 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
         return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
         {
             const string sql = """
-                SELECT db.DrugBatchId, db.DrugId, d.DrugCode, d.DrugName, d.DrugCategoryId, dc.GroupName,
+                SELECT db.DrugBatchId, db.DrugId, d.DrugCode, d.DrugName,
                        d.ActiveIngredient, d.Unit, db.ImportReceiptId, ir.ImportReceiptCode, ir.DocumentDate AS ImportDate,
                        s.SupplierCode, s.SupplierName, db.BatchNumber, db.ManufactureDate, db.ExpiryDate,
                        db.InitialQuantity, db.QuantityOnHand, db.HistoricalCostPrice, d.ListPrice,
                        db.Status, d.MinimumStockLevel
                 FROM dbo.DrugBatch db
                 INNER JOIN dbo.Drug d ON d.DrugId = db.DrugId
-                INNER JOIN dbo.DrugCategory dc ON dc.DrugCategoryId = d.DrugCategoryId
                 INNER JOIN dbo.ImportReceipt ir ON ir.ImportReceiptId = db.ImportReceiptId
                 INNER JOIN dbo.Supplier s ON s.SupplierId = ir.SupplierId
                 WHERE (@Keyword IS NULL
@@ -204,7 +172,6 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
                        OR s.SupplierCode LIKE N'%' + @Keyword + N'%'
                        OR s.SupplierName LIKE N'%' + @Keyword + N'%')
                   AND (@DrugId IS NULL OR db.DrugId = @DrugId)
-                  AND (@DrugCategoryId IS NULL OR d.DrugCategoryId = @DrugCategoryId)
                   AND (@Status IS NULL OR db.Status = @Status)
                   AND (@OnlyInStock = 0 OR db.QuantityOnHand > 0)
                 ORDER BY db.ExpiryDate ASC, d.DrugName ASC, db.DrugBatchId ASC;
@@ -214,7 +181,6 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
             SqlRepositoryHelper.AddParam(cmd, "@Keyword", SqlDbType.NVarChar, trimmedKeyword);
             SqlRepositoryHelper.AddParam(cmd, "@DrugId", SqlDbType.Int, drugId);
-            SqlRepositoryHelper.AddParam(cmd, "@DrugCategoryId", SqlDbType.Int, drugGroupId);
             SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, status.HasValue ? (byte)status.Value : null);
             SqlRepositoryHelper.AddParam(cmd, "@OnlyInStock", SqlDbType.Bit, onlyInStock ? 1 : 0);
 
@@ -227,8 +193,6 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
                     DrugId: reader.GetInt32(reader.GetOrdinal("DrugId")),
                     DrugCode: reader.GetString(reader.GetOrdinal("DrugCode")),
                     DrugName: reader.GetString(reader.GetOrdinal("DrugName")),
-                    DrugGroupId: reader.GetInt32(reader.GetOrdinal("DrugCategoryId")),
-                    GroupName: reader.GetString(reader.GetOrdinal("GroupName")),
                     ActiveIngredient: reader.GetString(reader.GetOrdinal("ActiveIngredient")),
                     Unit: reader.GetString(reader.GetOrdinal("Unit")),
                     ImportReceiptId: reader.GetInt32(reader.GetOrdinal("ImportReceiptId")),
@@ -352,17 +316,6 @@ public sealed class SqlDrugBatchRepository : IDrugBatchRepository
             SqlRepositoryHelper.AddParam(cmd, "@QuantityOnHand", SqlDbType.Int, batch.QuantityOnHand);
             SqlRepositoryHelper.AddParam(cmd, "@Status", SqlDbType.TinyInt, (byte)batch.Status);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, batch.UpdatedAt ?? DateTime.Now);
-            cmd.ExecuteNonQuery();
-        });
-    }
-
-    public void DeleteByImportReceiptId(int importReceiptId, IUnitOfWork? uow = null)
-    {
-        SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = "DELETE FROM dbo.DrugBatch WHERE ImportReceiptId = @ImportReceiptId;";
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@ImportReceiptId", SqlDbType.Int, importReceiptId);
             cmd.ExecuteNonQuery();
         });
     }

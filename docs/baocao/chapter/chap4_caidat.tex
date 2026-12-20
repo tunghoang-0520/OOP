@@ -297,8 +297,6 @@ public DocumentAuditReport GenerateAuditSummary(
 
 Áp dụng mẫu thiết kế \textit{Factory Method} \cite{gamma_gof}, lớp \texttt{ReportExporterFactory} trong Đoạn mã~\ref{lst:report_exporter_factory} quản lý từ điển đăng ký các bộ xuất \texttt{IReportExporter}, bao gồm \texttt{ExcelReportExporter} dùng \texttt{ClosedXML} và \texttt{PdfReportExporter} dùng \texttt{QuestPDF}, đồng thời nhận danh sách bộ xuất ban đầu qua Dependency Injection tại \texttt{PharmacyComposition.cs}. Khi cần bổ sung định dạng mới như \texttt{CSV}, hệ thống chỉ cần đăng ký thêm mà không phải sửa đổi mã nguồn lõi của Factory, qua đó tuân thủ nguyên lý Live OCP.
 
-Đặc biệt, \texttt{ExcelReportExporter} vận hành theo cơ chế \textbf{khung mẫu \texttt{.xlsx} dùng chung} thông qua giao diện \texttt{IExcelReportTemplateProvider} và \texttt{FileSystemExcel\allowbreak ReportTemplateProvider}. Mỗi khi xuất bất kỳ báo cáo nào trong nhóm \texttt{BC01--BC05}, bộ xuất chỉ việc nạp tệp khung mẫu hiện hành, thay thế các thẻ thông tin như \texttt{\{\{PHARMACY\_NAME\}\}}, \texttt{\{\{REPORT\_TITLE\}\}}, \texttt{\{\{GENERATED\_AT\}\}} và chèn dòng dữ liệu động tại \texttt{\{\{TABLE\_HEADER\}\}}/\allowbreak \texttt{\{\{TABLE\_DATA\}\}} mà không làm đè khối tổng kết đánh dấu bởi \texttt{\{\{SUMMARY\_START\}\}} cùng chữ ký cuối trang. Quản trị viên có vai trò \texttt{Admin} có thể chỉnh sửa khung mẫu này trực tiếp trên giao diện \textit{Quản lý Cấu hình} tại thành phần \texttt{ExcelReportTemplatePanel.tsx} bằng cả hai hình thức: chỉnh nhanh màu sắc, font chữ, đầu trang hoặc chữ ký trên Web UI, hoặc tải về chỉnh sửa bằng Excel rồi tải lên tệp \texttt{.xlsx} tùy biến qua \texttt{ExcelReportTemplate\allowbreak Controller} mà không làm ảnh hưởng đến giao diện hay luồng xuất của các báo cáo hiện hữu.
-
 \begin{lstlisting}[style=csharpstyle, label={lst:report_exporter_factory}, caption={ReportExporterFactory hỗ trợ mở rộng định dạng xuất báo cáo theo Live OCP}]
 public class ReportExporterFactory
 {
@@ -523,7 +521,7 @@ Hệ thống khởi tạo sẵn \textbf{5 tài khoản mẫu} đại diện cho 
 \textbf{\normalfont Tên đăng nhập} & \textbf{\normalfont Mật khẩu} & \textbf{\normalfont Vai trò} & \textbf{Trạng thái} & \textbf{Phạm vi quyền hạn} \\
 \midrule
 admin & Admin@123 & Admin & Hoạt động & Toàn quyền hệ thống, cấu hình, quản trị nhân sự, kho và bán hàng. \\
-kho01 & Kho@123 & WarehouseManager & Hoạt động & Quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy, kiểm kê, công nợ NCC. \\
+kho01 & Kho@123 & WarehouseManager & Hoạt động & Quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy, công nợ NCC. \\
 banhang01 & BanHang@123 & Pharmacist & Hoạt động & Bán hàng POS, áp dụng khuyến mãi, VietQR, đổi trả, quản lý ca và khách hàng. \\
 banhang02 & BanHang@123 & Pharmacist & Hoạt động & Dược sĩ ca phụ, phục vụ kiểm thử đối soát doanh thu nhiều nhân viên. \\
 nv\_nghi & Locked@123 & Pharmacist & Ngưng hoạt động & Tài khoản đã nghỉ việc với \texttt{IsActive = 0}, bị chặn đăng nhập theo ca sử dụng UC01. \\
