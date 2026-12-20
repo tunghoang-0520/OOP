@@ -25,14 +25,15 @@ Giải pháp `PharmacyManagement.sln` được tổ chức theo kiến trúc **3
 
 ## 2. Thiết kế OOP & Design Patterns đã triển khai
 
-### 4 mẫu thiết kế GoF
-1. **Factory Method** — Khởi tạo các loại chứng từ/đối tượng nghiệp vụ theo ngữ cảnh mà không phụ thuộc lớp cụ thể.
-2. **Facade** — Đơn giản hóa các luồng thao tác phức tạp liên quan nhiều service (nhập kho, lập hóa đơn, thanh toán/báo cáo) thông qua một điểm vào thống nhất.
-3. **Strategy (hỗ trợ Live OCP #2)** — Tách rời và mở rộng linh hoạt các chính sách chiết khấu mà không sửa mã lõi:
+### 5 mẫu thiết kế GoF
+1. **Factory Method** — Khởi tạo các bộ xuất báo cáo (`ExcelReportExporter`, `PdfReportExporter`) qua hợp đồng `IReportExporter` mà không phụ thuộc lớp cụ thể.
+2. **Facade** — Đơn giản hóa các luồng thao tác phức tạp liên quan nhiều service (nhập kho, lập hóa đơn, thanh toán/báo cáo) thông qua một điểm vào thống nhất (`PharmacyCheckoutFacade`).
+3. **Strategy (hỗ trợ Live OCP #2)** — Tách rời và mở rộng linh hoạt các chính sách chiết khấu (`IDiscountStrategy`) mà không sửa mã lõi:
    - `NoDiscount` (không giảm giá)
    - `MemberTier` (chiết khấu theo hạng thành viên)
    - `BulkOrder` (chiết khấu theo đơn hàng số lượng lớn)
-4. **Observer** — Phát thông báo sự kiện nghiệp vụ giữa các thành phần một cách lỏng lẻo (decoupled).
+4. **Observer** — Phát thông báo sự kiện nghiệp vụ giữa các thành phần một cách lỏng lẻo (`PharmacyEventBus`, `LowStockAlertObserver`, `NearExpiryAlertObserver`, `DashboardMetricsObserver`).
+5. **Builder** — Xây dựng chuỗi thanh toán VietQR chuẩn EMVCo/NAPAS 247 (TLV + CRC16-CCITT) qua `VietQrPayloadBuilder`.
 
 ### 2 hệ phân cấp kế thừa đảm bảo LSP (Cross-Module)
 - `BaseDocument` — Lớp cơ sở dùng chung cho các loại chứng từ xuyên suốt module Kho và Bán hàng.
@@ -50,7 +51,7 @@ Giải pháp `PharmacyManagement.sln` được tổ chức theo kiến trúc **3
 
 ## 4. Hướng dẫn chạy nhanh (Quickstart ≤ 3 phút)
 
-Chạy các lệnh sau từ thư mục gốc `B:\OOP` trên PowerShell:
+Chạy các lệnh sau từ thư mục gốc của dự án trên PowerShell:
 
 ### Bước 1: Tạo / Reset cơ sở dữ liệu
 ```powershell

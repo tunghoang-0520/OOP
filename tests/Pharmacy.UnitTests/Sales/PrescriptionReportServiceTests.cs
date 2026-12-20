@@ -223,6 +223,7 @@ public sealed class PrescriptionReportServiceTests
         Assert.Contains("Kê đơn (Rx)", exportRequest.Rows[0]);
         Assert.Contains("Không kê đơn (OTC)", exportRequest.Rows[1]);
 
+        Assert.NotNull(exportRequest.SummaryTotals);
         Assert.Equal(5, exportRequest.SummaryTotals.Count);
         Assert.True(exportRequest.SummaryTotals.ContainsKey("Số HĐ có thuốc kê đơn (Rx) / Tổng HĐ"));
         Assert.True(exportRequest.SummaryTotals.ContainsKey("Tổng SL thuốc kê đơn (Rx) đã bán"));

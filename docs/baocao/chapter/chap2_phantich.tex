@@ -450,13 +450,13 @@ Hình~\ref{fig:dfd0} trình bày Sơ đồ Luồng Dữ liệu mức 0 mô tả 
 
 \subsection{Phân loại thực thể và Mô hình ERD chuẩn 3NF}
 
-Cơ sở dữ liệu của hệ thống gồm \textbf{33 bảng} (32 bảng khai báo trong SQL scripts và 1 bảng \texttt{RbacPermissionMatrix} do repository tự tạo), trong đó có 29 bảng hoạt động và 4 bảng dự phòng, được chuẩn hóa ở dạng chuẩn 3NF~\cite{sqlserver_docs} với tổng cộng \textbf{60 khóa ngoại}. Về mặt mô hình hóa miền dữ liệu, các thực thể được phân thành hai nhóm rõ rệt:
+Cơ sở dữ liệu của hệ thống gồm \textbf{23 bảng} (22 bảng trong \texttt{01\_CreateSchema\_3NF.sql} và 1 bảng \texttt{DrugUnitConversion} trong \texttt{07\_AddInventoryRulesAndUnitConversions.sql}), được chuẩn hóa ở dạng chuẩn 3NF~\cite{sqlserver_docs} với tổng cộng \textbf{42 khóa ngoại}, \textbf{80 ràng buộc CHECK} và \textbf{43 chỉ mục}. Về mặt mô hình hóa miền dữ liệu, các thực thể được phân thành hai nhóm rõ rệt:
 \begin{itemize}
-  \item \textbf{Nhóm thực thể cụ thể:} Bao gồm các danh mục và đối tượng nền như \texttt{User}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{DrugBatch}, \texttt{SupplierGroup}, \texttt{Supplier}, \texttt{CustomerGroup} và \texttt{Customer}, dùng để lưu giữ trạng thái danh mục và đối tượng tác nghiệp lâu dài.
-  \item \textbf{Nhóm thực thể trừu tượng và giao dịch:} Bao gồm các chứng từ và sự kiện như \texttt{Import\-Receipt}, \texttt{Disposal\-Receipt}, \texttt{Stock\-Adjustment\-Receipt}, \texttt{Supplier\-Debt\-Payment}, \texttt{Invoice}, \texttt{Return\-Receipt}, \texttt{WorkShift}, \texttt{WorkShift\-CashFlow}, \texttt{Promotion}, \texttt{PriceBook}, \texttt{Prescription\-Template}, \texttt{Customer\-Debt\-Payment}, bảng cấu hình thanh toán \texttt{VietQr\-Setting}, bảng phân quyền động \texttt{RbacPermission\-Matrix} (tạo tự động bởi repository khi lưu), cùng 4 bảng chứng từ dự phòng là \texttt{Purchase\-Order}, \texttt{Purchase\-Order\-Item}, \texttt{Supplier\-Return\-Receipt} và \texttt{Supplier\-Return\-ReceiptItem}.
+  \item \textbf{Nhóm thực thể cụ thể:} Bao gồm các danh mục và đối tượng nền như \texttt{User}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{DrugBatch}, \texttt{Supplier}, \texttt{Customer} và \texttt{Promotion}, dùng để lưu giữ trạng thái danh mục và đối tượng tác nghiệp lâu dài.
+  \item \textbf{Nhóm thực thể trừu tượng và giao dịch:} Bao gồm các chứng từ và sự kiện như \texttt{Import\-Receipt}, \texttt{Disposal\-Receipt}, \texttt{Supplier\-Debt\-Payment}, \texttt{Invoice}, \texttt{Return\-Receipt}, \texttt{WorkShift}, bảng cấu hình thanh toán \texttt{VietQr\-Setting}, bảng phân quyền động \texttt{RbacPermission\-Matrix}, cùng 4 bảng chứng từ mở rộng dự phòng là \texttt{Stock\-Adjustment\-Receipt}, \texttt{Stock\-Adjustment\-Item}, \texttt{Supplier\-Return\-Receipt} và \texttt{Supplier\-Return\-ReceiptItem}.
 \end{itemize}
 
-Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF tổng thể gồm 33 bảng và 60 khóa ngoại của hệ thống.
+Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF tổng thể gồm 23 bảng và 42 khóa ngoại của hệ thống.
 
 \begin{figure}[htbp]
   \centering
@@ -470,68 +470,55 @@ Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết
     fk/.style={-{Stealth[length=2.2mm]}, draw=hustred, thick},
     fklab/.style={font=\tiny, fill=white, inner sep=1pt}
   ]
-    % Box 1: Master & Config (9 tables)
-    \draw[grp] (-7.5, -5.0) rectangle (-3.3, 4.6);
-    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (-5.4, 4.45) {Master \& Config (9 bảng)};
+    % Box 1: Master & Config (8 tables)
+    \draw[grp] (-7.5, -4.3) rectangle (-3.3, 4.6);
+    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (-5.4, 4.45) {Master \& Config (8 bảng)};
     \node[ent] (m1) at (-5.4, 3.6) {User};
-    \node[ent] (m2) at (-5.4, 2.9) {VietQrSetting};
-    \node[ent] (m3) at (-5.4, 2.2) {RbacPermissionMatrix};
-    \node[ent] (m6) at (-5.4, 0.1) {Drug};
-    \node[ent] (m7) at (-5.4, -0.6) {DrugUnitConversion};
-    \node[ent] (m8) at (-5.4, -1.3) {SupplierGroup};
-    \node[ent] (m9) at (-5.4, -2.0) {Supplier};
-    \node[ent] (m10) at (-5.4, -2.7) {CustomerGroup};
-    \node[ent] (m11) at (-5.4, -3.4) {Customer};
+    \node[ent] (m2) at (-5.4, 2.8) {VietQrSetting};
+    \node[ent] (m3) at (-5.4, 2.0) {RbacPermissionMatrix};
+    \node[ent] (m6) at (-5.4, 0.8) {Drug};
+    \node[ent] (m7) at (-5.4, 0.0) {DrugUnitConversion};
+    \node[ent] (m9) at (-5.4, -0.8) {Supplier};
+    \node[ent] (m11) at (-5.4, -1.6) {Customer};
+    \node[ent] (m12) at (-5.4, -2.4) {Promotion};
 
-    % Box 2: TV1 Inventory (12 tables incl 6 reserved)
-    \draw[grp, draw=pharmteal, fill=pharmteal!4] (-2.2, -5.0) rectangle (2.2, 4.6);
-    \node[anchor=north, font=\scriptsize\bfseries\color{pharmteal}, align=center] at (0, 4.48) {TV1: Inventory (12 bảng)\\{\tiny (6 hoạt động + 6 dự phòng)}};
+    % Box 2: TV1 Inventory (10 tables incl 4 reserved)
+    \draw[grp, draw=pharmteal, fill=pharmteal!4] (-2.2, -4.3) rectangle (2.2, 4.6);
+    \node[anchor=north, font=\scriptsize\bfseries\color{pharmteal}, align=center] at (0, 4.48) {TV1: Inventory (10 bảng)\\{\tiny (6 hoạt động + 4 dự phòng)}};
     \node[ent] (i1) at (0, 3.4) {DrugBatch};
     \node[ent] (i2) at (0, 2.7) {ImportReceipt};
     \node[assoc] (i3) at (0, 2.0) {ImportReceiptItem*};
     \node[ent] (i4) at (0, 1.3) {DisposalReceipt};
     \node[assoc] (i5) at (0, 0.6) {DisposalReceiptItem*};
-    \node[res] (i6) at (0, -0.1) {StockAdjustmentReceipt [Res]};
-    \node[res] (i7) at (0, -0.8) {StockAdjustmentItem [Res]};
-    \node[ent] (i8) at (0, -1.5) {SupplierDebtPayment};
-    \node[res] (i9) at (0, -2.3) {PurchaseOrder [Res]};
-    \node[res] (i10) at (0, -3.0) {PurchaseOrderItem [Res]};
-    \node[res] (i11) at (0, -3.7) {SupplierReturnReceipt [Res]};
-    \node[res] (i12) at (0, -4.4) {SupplierReturnItem [Res]};
+    \node[ent] (i8) at (0, -0.1) {SupplierDebtPayment};
+    \node[res] (i6) at (0, -0.9) {StockAdjustmentReceipt [Res]};
+    \node[res] (i7) at (0, -1.6) {StockAdjustmentItem [Res]};
+    \node[res] (i11) at (0, -2.3) {SupplierReturnReceipt [Res]};
+    \node[res] (i12) at (0, -3.0) {SupplierReturnReceiptItem [Res]};
 
-    % Box 3: TV2 Sales (12 tables)
-    \draw[grp] (3.3, -5.0) rectangle (7.6, 4.6);
-    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (5.45, 4.45) {TV2: Sales (12 bảng)};
-    \node[ent] (s1) at (5.45, 3.6) {WorkShift};
-    \node[ent] (s2) at (5.45, 2.9) {WorkShiftCashFlow};
-    \node[ent] (s3) at (5.45, 2.2) {Invoice};
-    \node[assoc] (s4) at (5.45, 1.5) {InvoiceItem*};
-    \node[ent] (s5) at (5.45, 0.8) {ReturnReceipt};
-    \node[assoc] (s6) at (5.45, 0.1) {ReturnReceiptItem*};
-    \node[ent] (s7) at (5.45, -0.6) {PriceBook};
-    \node[assoc] (s8) at (5.45, -1.3) {PriceBookItem*};
-    \node[ent] (s9) at (5.45, -2.0) {Promotion};
-    \node[ent] (s10) at (5.45, -2.7) {PrescriptionTemplate};
-    \node[assoc] (s11) at (5.45, -3.4) {PrescriptionTemplateItem*};
-    \node[ent] (s12) at (5.45, -4.1) {VietQrSetting / DebtPay};
+    % Box 3: TV2 Sales (5 tables)
+    \draw[grp] (3.3, -4.3) rectangle (7.6, 4.6);
+    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (5.45, 4.45) {TV2: Sales (5 bảng)};
+    \node[ent] (s1) at (5.45, 3.4) {WorkShift};
+    \node[ent] (s3) at (5.45, 2.4) {Invoice};
+    \node[assoc] (s4) at (5.45, 1.4) {InvoiceItem*};
+    \node[ent] (s5) at (5.45, 0.4) {ReturnReceipt};
+    \node[assoc] (s6) at (5.45, -0.6) {ReturnReceiptItem*};
 
-    % Cross-module FK bridges (7 bridges TV2 -> TV1/Master)
+    % Cross-module FK bridges (TV2 -> TV1/Master)
     \draw[fk] (s4.west) to[out=165, in=15] node[fklab, above, pos=0.52, fill=white, inner sep=1pt] {DrugBatchId} (i1.east);
     \draw[fk] (s6.west) to[out=175, in=-10] node[fklab, below, pos=0.52, fill=white, inner sep=1pt] {DrugBatchId} (i1.south east);
-    \draw[fk] (s8.west) -- ++(-0.6,0) |- (m6.east);
-    \draw[fk] (s9.west) -- ++(-0.4,0) |- (m6.east);
-    \draw[fk] (s11.west) -- ++(-0.8,0) |- (m6.south east);
     \draw[fk] (i1.west) -- (m6.north east);
 
     % Legend
-    \node[anchor=north, font=\scriptsize, align=center] at (0, -5.25) {
-      \textbf{Tổng cộng: 33 bảng (29 hoạt động + 4 dự phòng) | 60 Khóa ngoại (FK)} \quad
-      \textcolor{pharmteal}{\textbf{*}} 7 bảng kết nối $n$--$n$ lưu giá lịch sử \quad
-      \textcolor{hustred}{$\longrightarrow$} 7 cầu nối FK liên phân hệ \texttt{TV2 $\rightarrow$ TV1}
+    \node[anchor=north, font=\scriptsize, align=center] at (0, -4.55) {
+      \textbf{Tổng cộng: 23 bảng 3NF | 42 Khóa ngoại (FK) | 80 CHECK | 43 Index} \quad
+      \textcolor{pharmteal}{\textbf{*}} Bảng kết nối $n$--$n$ lưu giá lịch sử \quad
+      \textcolor{hustred}{$\longrightarrow$} Cầu nối FK liên phân hệ \texttt{TV2 $\rightarrow$ TV1}
     };
   \end{tikzpicture}%
   }
-  \caption{Kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF gồm 33 bảng và 60 khóa ngoại}
+  \caption{Kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF gồm 23 bảng và 42 khóa ngoại}
   \label{fig:erd}
 \end{figure}
 
