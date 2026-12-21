@@ -9,7 +9,5 @@ public interface IDrugUnitConversionRepository
 
     IReadOnlyDictionary<int, IReadOnlyList<DrugUnitConversion>> GetAllGroupedByDrugId(IUnitOfWork? uow = null);
 
-    DrugUnitConversion? GetByBarcode(string barcode, IUnitOfWork? uow = null);
-
     void ReplaceForDrug(int drugId, IReadOnlyList<DrugUnitConversion> conversions, IUnitOfWork? uow = null);
 }

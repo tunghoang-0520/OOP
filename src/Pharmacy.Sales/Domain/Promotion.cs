@@ -223,7 +223,6 @@ public sealed class Promotion : BaseEntity
     /// <summary>
     /// BR14: Tính tiền giảm giá chính xác bằng kiểu decimal (MidpointRounding.AwayFromZero),
     /// chặn trần MaxDiscountAmount (nếu có) và không bao giờ vượt quá số tiền tính giảm.
-    /// Khi cộng dồn nối tiếp, có thể truyền minOrderCheckSubtotal là Subtotal gốc của hóa đơn.
     /// </summary>
     public decimal CalculateDiscountAmount(DateTime saleDate, decimal subtotal, decimal? minOrderCheckSubtotal = null)
     {

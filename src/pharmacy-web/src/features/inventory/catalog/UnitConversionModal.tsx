@@ -11,7 +11,6 @@ interface EditableUnitRow {
   unitName: string;
   conversionFactor: string;
   sellingPrice: string;
-  barcode: string;
   isBaseUnit: boolean;
 }
 
@@ -53,7 +52,6 @@ export function UnitConversionModal({
           unitName: x.unitName,
           conversionFactor: String(x.conversionFactor),
           sellingPrice: String(x.sellingPrice),
-          barcode: x.barcode ?? '',
           isBaseUnit: x.isBaseUnit,
         }))
       );
@@ -63,7 +61,6 @@ export function UnitConversionModal({
           unitName: baseUnit || 'Viên',
           conversionFactor: '1',
           sellingPrice: String(basePrice > 0 ? basePrice : 1000),
-          barcode: '',
           isBaseUnit: true,
         },
       ]);
@@ -82,7 +79,6 @@ export function UnitConversionModal({
           unitName: r.unitName.trim(),
           conversionFactor: r.isBaseUnit ? 1 : factor,
           sellingPrice: price,
-          barcode: r.barcode.trim() || null,
           isBaseUnit: r.isBaseUnit,
         };
       });
@@ -227,7 +223,6 @@ export function UnitConversionModal({
                     unitName: nextUnit,
                     conversionFactor: '10',
                     sellingPrice: String((basePrice || 1000) * 10),
-                    barcode: '',
                     isBaseUnit: false,
                   },
                 ]);

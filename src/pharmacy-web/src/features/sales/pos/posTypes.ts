@@ -37,7 +37,6 @@ export interface CustomerDto {
   allergyNotes?: string | null;
   citizenId?: string | null;
   healthInsuranceNumber?: string | null;
-  currentDebt?: number;
 }
 
 export interface PromotionDto {

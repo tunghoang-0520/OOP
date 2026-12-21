@@ -75,15 +75,12 @@ CREATE TABLE dbo.Drug
     DrugId              INT IDENTITY(1,1) NOT NULL,
     DrugCode            NVARCHAR(20)      NOT NULL,
     Barcode             NVARCHAR(50)      NULL,
-    NationalDrugCode    NVARCHAR(50)      NULL,
     RegistrationNumber  NVARCHAR(50)      NULL,
     DrugName            NVARCHAR(150)     NOT NULL,
-    ShortName           NVARCHAR(50)      NULL,
     ActiveIngredient    NVARCHAR(200)     NOT NULL,
     DosageForm          NVARCHAR(100)     NULL,
     Concentration       NVARCHAR(100)     NULL,
     Manufacturer        NVARCHAR(150)     NULL,
-    CountryOfOrigin     NVARCHAR(80)      NULL,
     Unit                NVARCHAR(30)      NOT NULL,
     ListPrice           DECIMAL(18,2)     NOT NULL,
     MinimumStockLevel   INT               NOT NULL CONSTRAINT DF_Drug_MinimumStockLevel DEFAULT (10),
@@ -107,11 +104,6 @@ CREATE UNIQUE NONCLUSTERED INDEX IX_Drug_Barcode_Unique
     WHERE Barcode IS NOT NULL;
 GO
 
-CREATE NONCLUSTERED INDEX IX_Drug_NationalDrugCode
-    ON dbo.Drug (NationalDrugCode)
-    WHERE NationalDrugCode IS NOT NULL;
-GO
-
 CREATE NONCLUSTERED INDEX IX_Drug_RegistrationNumber
     ON dbo.Drug (RegistrationNumber)
     WHERE RegistrationNumber IS NOT NULL;
@@ -119,7 +111,7 @@ GO
 
 CREATE NONCLUSTERED INDEX IX_Drug_IsActive_IsPrescriptionDrug
     ON dbo.Drug (IsActive, IsPrescriptionDrug)
-    INCLUDE (DrugCode, DrugName, ShortName, Unit, ListPrice);
+    INCLUDE (DrugCode, DrugName, Unit, ListPrice);
 GO
 
 -- 4. ImportReceipt (mapped 1-to-1 with ImportReceipt)
@@ -387,7 +379,6 @@ CREATE TABLE dbo.Customer
     CitizenId             NVARCHAR(20)      NULL,
     HealthInsuranceNumber NVARCHAR(30)      NULL,
     AllergyNotes          NVARCHAR(300)     NULL,
-    CurrentDebt           DECIMAL(18,2)     NOT NULL CONSTRAINT DF_Customer_CurrentDebt DEFAULT (0),
     LoyaltyPoints         INT               NOT NULL CONSTRAINT DF_Customer_LoyaltyPoints DEFAULT (0),
     MemberTier            TINYINT           NOT NULL CONSTRAINT DF_Customer_MemberTier DEFAULT (1), -- 1=Standard, 2=Silver, 3=Gold, 4=VIP
     IsActive              BIT               NOT NULL CONSTRAINT DF_Customer_IsActive DEFAULT (1),
@@ -397,7 +388,6 @@ CREATE TABLE dbo.Customer
     CONSTRAINT PK_Customer PRIMARY KEY CLUSTERED (CustomerId),
     CONSTRAINT UQ_Customer_CustomerCode UNIQUE (CustomerCode),
     CONSTRAINT CK_Customer_Gender CHECK (Gender IS NULL OR Gender IN (1, 2, 3)),
-    CONSTRAINT CK_Customer_CurrentDebt CHECK (CurrentDebt >= 0),
     CONSTRAINT CK_Customer_LoyaltyPoints CHECK (LoyaltyPoints >= 0),
     CONSTRAINT CK_Customer_MemberTier CHECK (MemberTier IN (1, 2, 3, 4)),
     CONSTRAINT CK_Customer_TierMatchesPoints CHECK (
@@ -737,125 +727,6 @@ CREATE TABLE dbo.VietQrSetting
     CONSTRAINT FK_VietQrSetting_UpdatedByUser FOREIGN KEY (UpdatedByUserId)
         REFERENCES dbo.[User](UserId) ON DELETE NO ACTION
 );
-GO
-
--- ==============================================================================
--- 25 & 26. SupplierReturnReceipt & SupplierReturnReceiptItem (Branch 3 Inventory)
--- ==============================================================================
-CREATE TABLE dbo.SupplierReturnReceipt
-(
-    SupplierReturnReceiptId  INT IDENTITY(1,1) NOT NULL,
-    ReturnCode               NVARCHAR(30)      NOT NULL,
-    DocumentDate             DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierReturnReceipt_DocumentDate DEFAULT (SYSDATETIME()),
-    SupplierId               INT               NOT NULL,
-    CreatedByUserId          INT               NOT NULL,
-    Status                   TINYINT           NOT NULL CONSTRAINT DF_SupplierReturnReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
-    TotalReturnAmount        DECIMAL(18,2)     NOT NULL CONSTRAINT DF_SupplierReturnReceipt_TotalReturnAmount DEFAULT (0),
-    Reason                   NVARCHAR(300)     NOT NULL,
-    CancelledByUserId        INT               NULL,
-    CancelledAt              DATETIME2(0)      NULL,
-    Notes                    NVARCHAR(400)     NULL,
-    CreatedAt                DATETIME2(0)      NOT NULL CONSTRAINT DF_SupplierReturnReceipt_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt                DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_SupplierReturnReceipt PRIMARY KEY CLUSTERED (SupplierReturnReceiptId),
-    CONSTRAINT UQ_SupplierReturnReceipt_ReturnCode UNIQUE (ReturnCode),
-    CONSTRAINT FK_SupplierReturnReceipt_Supplier FOREIGN KEY (SupplierId)
-        REFERENCES dbo.Supplier(SupplierId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceipt_CancelledByUser FOREIGN KEY (CancelledByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_SupplierReturnReceipt_Status CHECK (Status IN (1, 2, 3)),
-    CONSTRAINT CK_SupplierReturnReceipt_TotalReturnAmount CHECK (TotalReturnAmount >= 0),
-    CONSTRAINT CK_SupplierReturnReceipt_CancelledAt CHECK (CancelledAt IS NULL OR CancelledAt >= DocumentDate)
-);
-GO
-
-CREATE TABLE dbo.SupplierReturnReceiptItem
-(
-    SupplierReturnReceiptItemId  INT IDENTITY(1,1) NOT NULL,
-    SupplierReturnReceiptId      INT               NOT NULL,
-    DrugId                       INT               NOT NULL,
-    DrugBatchId                  INT               NOT NULL,
-    Quantity                     INT               NOT NULL,
-    UnitReturnPrice              DECIMAL(18,2)     NOT NULL,
-
-    CONSTRAINT PK_SupplierReturnReceiptItem PRIMARY KEY CLUSTERED (SupplierReturnReceiptItemId),
-    CONSTRAINT FK_SupplierReturnReceiptItem_Receipt FOREIGN KEY (SupplierReturnReceiptId)
-        REFERENCES dbo.SupplierReturnReceipt(SupplierReturnReceiptId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceiptItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT FK_SupplierReturnReceiptItem_DrugBatch FOREIGN KEY (DrugBatchId)
-        REFERENCES dbo.DrugBatch(DrugBatchId) ON DELETE NO ACTION,
-    CONSTRAINT CK_SupplierReturnReceiptItem_Quantity CHECK (Quantity > 0),
-    CONSTRAINT CK_SupplierReturnReceiptItem_UnitReturnPrice CHECK (UnitReturnPrice > 0),
-    CONSTRAINT UQ_SupplierReturnReceiptItem_Receipt_DrugBatch UNIQUE (SupplierReturnReceiptId, DrugBatchId)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_SupplierReturnReceipt_Supplier_Date
-    ON dbo.SupplierReturnReceipt (SupplierId, DocumentDate)
-    INCLUDE (Status, TotalReturnAmount);
-GO
-
-CREATE NONCLUSTERED INDEX IX_SupplierReturnReceiptItem_ReceiptId
-    ON dbo.SupplierReturnReceiptItem (SupplierReturnReceiptId)
-    INCLUDE (DrugId, DrugBatchId, Quantity, UnitReturnPrice);
-GO
-
--- ==============================================================================
--- 27 & 28. StockAdjustmentReceipt & StockAdjustmentItem (Branch 3 Stock Count Balance)
--- ==============================================================================
-CREATE TABLE dbo.StockAdjustmentReceipt
-(
-    StockAdjustmentReceiptId  INT IDENTITY(1,1) NOT NULL,
-    AdjustmentCode            NVARCHAR(30)      NOT NULL,
-    DocumentDate              DATETIME2(0)      NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_DocumentDate DEFAULT (SYSDATETIME()),
-    CreatedByUserId           INT               NOT NULL,
-    Reason                    NVARCHAR(300)     NOT NULL,
-    Status                    TINYINT           NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_Status DEFAULT (1), -- 1=Draft, 2=Completed, 3=Cancelled
-    Notes                     NVARCHAR(400)     NULL,
-    CreatedAt                 DATETIME2(0)      NOT NULL CONSTRAINT DF_StockAdjustmentReceipt_CreatedAt DEFAULT (SYSDATETIME()),
-    UpdatedAt                 DATETIME2(0)      NULL,
-
-    CONSTRAINT PK_StockAdjustmentReceipt PRIMARY KEY CLUSTERED (StockAdjustmentReceiptId),
-    CONSTRAINT UQ_StockAdjustmentReceipt_AdjustmentCode UNIQUE (AdjustmentCode),
-    CONSTRAINT FK_StockAdjustmentReceipt_CreatedByUser FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.[User](UserId) ON DELETE NO ACTION,
-    CONSTRAINT CK_StockAdjustmentReceipt_Status CHECK (Status IN (1, 2, 3))
-);
-GO
-
-CREATE TABLE dbo.StockAdjustmentItem
-(
-    StockAdjustmentItemId     INT IDENTITY(1,1) NOT NULL,
-    StockAdjustmentReceiptId  INT               NOT NULL,
-    DrugId                    INT               NOT NULL,
-    DrugBatchId               INT               NOT NULL,
-    SystemQuantity            INT               NOT NULL,
-    ActualQuantity            INT               NOT NULL,
-    QuantityDelta             INT               NOT NULL,
-    UnitCostPrice             DECIMAL(18,2)     NOT NULL,
-
-    CONSTRAINT PK_StockAdjustmentItem PRIMARY KEY CLUSTERED (StockAdjustmentItemId),
-    CONSTRAINT FK_StockAdjustmentItem_Receipt FOREIGN KEY (StockAdjustmentReceiptId)
-        REFERENCES dbo.StockAdjustmentReceipt(StockAdjustmentReceiptId) ON DELETE NO ACTION,
-    CONSTRAINT FK_StockAdjustmentItem_Drug FOREIGN KEY (DrugId)
-        REFERENCES dbo.Drug(DrugId) ON DELETE NO ACTION,
-    CONSTRAINT FK_StockAdjustmentItem_DrugBatch FOREIGN KEY (DrugBatchId)
-        REFERENCES dbo.DrugBatch(DrugBatchId) ON DELETE NO ACTION,
-    CONSTRAINT CK_StockAdjustmentItem_SystemQuantity CHECK (SystemQuantity >= 0),
-    CONSTRAINT CK_StockAdjustmentItem_ActualQuantity CHECK (ActualQuantity >= 0),
-    CONSTRAINT CK_StockAdjustmentItem_QuantityDelta CHECK (QuantityDelta <> 0),
-    CONSTRAINT CK_StockAdjustmentItem_UnitCostPrice CHECK (UnitCostPrice >= 0),
-    CONSTRAINT UQ_StockAdjustmentItem_Receipt_DrugBatch UNIQUE (StockAdjustmentReceiptId, DrugBatchId)
-);
-GO
-
-CREATE NONCLUSTERED INDEX IX_StockAdjustmentItem_ReceiptId
-    ON dbo.StockAdjustmentItem (StockAdjustmentReceiptId)
-    INCLUDE (DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice);
 GO
 
 /* ============================================================================

@@ -42,9 +42,7 @@ public sealed class CatalogController : ControllerBase
 
         return Ok(new InventoryRulesRuntimeDto(
             StandardUnits: units,
-            DoseRoundingMode: cfg.DoseRoundingMode,
             DefaultMinStockThreshold: cfg.DefaultMinStockThreshold,
-            DefaultMaxStockThreshold: cfg.DefaultMaxStockThreshold,
             DefaultStockOutStrategy: cfg.DefaultStockOutStrategy,
             NearExpiryWarningDays: cfg.NearExpiryWarningDays,
             NearExpiryLockDays: cfg.NearExpiryLockDays,
@@ -68,7 +66,6 @@ public sealed class CatalogController : ControllerBase
     [HttpPost("drugs")]
     public IActionResult CreateDrug([FromBody] CreateDrugRequest request)
     {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         var drug = new Drug(
             drugCode: request.DrugCode,
             drugName: request.DrugName,
@@ -80,14 +77,11 @@ public sealed class CatalogController : ControllerBase
             isReturnable: request.IsReturnable,
             barcode: request.Barcode,
             maximumStockLevel: request.MaximumStockLevel,
-            nationalDrugCode: request.NationalDrugCode,
             registrationNumber: request.RegistrationNumber,
             dosageForm: request.DosageForm,
             concentration: request.Concentration,
             manufacturer: request.Manufacturer,
-            countryOfOrigin: request.CountryOfOrigin,
             isPrescriptionDrug: request.IsPrescriptionDrug,
-            shortName: request.ShortName,
             storageLocation: request.StorageLocation);
         int id = _catalogService.CreateDrug(drug);
         return Ok(new { id });
@@ -96,7 +90,6 @@ public sealed class CatalogController : ControllerBase
     [HttpPut("drugs/{id:int}")]
     public IActionResult UpdateDrug(int id, [FromBody] UpdateDrugRequest request)
     {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         _catalogService.UpdateDrug(
             drugId: id,
             drugName: request.DrugName,
@@ -108,14 +101,11 @@ public sealed class CatalogController : ControllerBase
             isReturnable: request.IsReturnable,
             barcode: request.Barcode,
             maximumStockLevel: request.MaximumStockLevel,
-            nationalDrugCode: request.NationalDrugCode,
             registrationNumber: request.RegistrationNumber,
             dosageForm: request.DosageForm,
             concentration: request.Concentration,
             manufacturer: request.Manufacturer,
-            countryOfOrigin: request.CountryOfOrigin,
             isPrescriptionDrug: request.IsPrescriptionDrug,
-            shortName: request.ShortName,
             storageLocation: request.StorageLocation);
         return Ok(new { message = "Cập nhật thuốc thành công." });
     }
@@ -123,7 +113,6 @@ public sealed class CatalogController : ControllerBase
     [HttpPatch("drugs/{id:int}/active")]
     public IActionResult SetDrugActive(int id, [FromBody] SetActiveRequest request)
     {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         _catalogService.SetDrugActiveState(id, request.IsActive);
         return Ok(new { message = "Cập nhật trạng thái thuốc thành công." });
     }
@@ -145,14 +134,12 @@ public sealed class CatalogController : ControllerBase
         int id,
         [FromBody] SaveUnitConversionsRequest request)
     {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         var items = (request?.Items ?? [])
             .Select((x, idx) => new DrugUnitConversion(
                 drugId: id,
                 unitName: x.UnitName,
                 conversionFactor: x.ConversionFactor,
                 sellingPrice: x.SellingPrice,
-                barcode: x.Barcode,
                 isBaseUnit: x.IsBaseUnit,
                 sortOrder: idx))
             .ToList();
@@ -173,7 +160,6 @@ public sealed class CatalogController : ControllerBase
     [HttpPost("suppliers")]
     public IActionResult CreateSupplier([FromBody] CreateSupplierRequest request)
     {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         var supplier = new Supplier(
             supplierCode: request.SupplierCode,
             supplierName: request.SupplierName,
@@ -191,7 +177,6 @@ public sealed class CatalogController : ControllerBase
     [HttpPut("suppliers/{id:int}")]
     public IActionResult UpdateSupplier(int id, [FromBody] UpdateSupplierRequest request)
     {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         _catalogService.UpdateSupplier(
             id,
             request.SupplierName,
@@ -208,7 +193,6 @@ public sealed class CatalogController : ControllerBase
     [HttpPatch("suppliers/{id:int}/active")]
     public IActionResult SetSupplierActive(int id, [FromBody] SetActiveRequest request)
     {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
         _catalogService.SetSupplierActiveState(id, request.IsActive);
         return Ok(new { message = "Cập nhật trạng thái nhà cung cấp thành công." });
     }

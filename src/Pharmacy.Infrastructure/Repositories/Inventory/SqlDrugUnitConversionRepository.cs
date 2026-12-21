@@ -23,7 +23,7 @@ public sealed class SqlDrugUnitConversionRepository : IDrugUnitConversionReposit
         {
             const string sql = """
                 SELECT DrugUnitConversionId, DrugId, UnitName, ConversionFactor, SellingPrice,
-                       Barcode, IsBaseUnit, SortOrder, CreatedAt, UpdatedAt
+                       IsBaseUnit, SortOrder, CreatedAt, UpdatedAt
                 FROM dbo.DrugUnitConversion
                 WHERE DrugId = @DrugId
                 ORDER BY SortOrder ASC, ConversionFactor ASC, DrugUnitConversionId ASC;
@@ -48,7 +48,7 @@ public sealed class SqlDrugUnitConversionRepository : IDrugUnitConversionReposit
         {
             const string sql = """
                 SELECT DrugUnitConversionId, DrugId, UnitName, ConversionFactor, SellingPrice,
-                       Barcode, IsBaseUnit, SortOrder, CreatedAt, UpdatedAt
+                       IsBaseUnit, SortOrder, CreatedAt, UpdatedAt
                 FROM dbo.DrugUnitConversion
                 ORDER BY DrugId ASC, SortOrder ASC, ConversionFactor ASC, DrugUnitConversionId ASC;
                 """;
@@ -72,30 +72,6 @@ public sealed class SqlDrugUnitConversionRepository : IDrugUnitConversionReposit
         });
     }
 
-    public DrugUnitConversion? GetByBarcode(string barcode, IUnitOfWork? uow = null)
-    {
-        if (string.IsNullOrWhiteSpace(barcode))
-        {
-            return null;
-        }
-
-        return SqlRepositoryHelper.ExecuteWithConnection(_connectionFactory, uow, (conn, tx) =>
-        {
-            const string sql = """
-                SELECT TOP 1 DrugUnitConversionId, DrugId, UnitName, ConversionFactor, SellingPrice,
-                       Barcode, IsBaseUnit, SortOrder, CreatedAt, UpdatedAt
-                FROM dbo.DrugUnitConversion
-                WHERE Barcode = @Barcode;
-                """;
-
-            using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
-            SqlRepositoryHelper.AddParam(cmd, "@Barcode", SqlDbType.VarChar, barcode.Trim());
-
-            using var reader = cmd.ExecuteReader();
-            return reader.Read() ? Map(reader) : null;
-        });
-    }
-
     public void ReplaceForDrug(int drugId, IReadOnlyList<DrugUnitConversion> conversions, IUnitOfWork? uow = null)
     {
         ArgumentNullException.ThrowIfNull(conversions);
@@ -111,9 +87,9 @@ public sealed class SqlDrugUnitConversionRepository : IDrugUnitConversionReposit
 
             const string insertSql = """
                 INSERT INTO dbo.DrugUnitConversion
-                    (DrugId, UnitName, ConversionFactor, SellingPrice, Barcode, IsBaseUnit, SortOrder, CreatedAt, UpdatedAt)
+                    (DrugId, UnitName, ConversionFactor, SellingPrice, IsBaseUnit, SortOrder, CreatedAt, UpdatedAt)
                 VALUES
-                    (@DrugId, @UnitName, @ConversionFactor, @SellingPrice, @Barcode, @IsBaseUnit, @SortOrder, @CreatedAt, @UpdatedAt);
+                    (@DrugId, @UnitName, @ConversionFactor, @SellingPrice, @IsBaseUnit, @SortOrder, @CreatedAt, @UpdatedAt);
                 """;
 
             foreach (DrugUnitConversion item in conversions)
@@ -123,7 +99,6 @@ public sealed class SqlDrugUnitConversionRepository : IDrugUnitConversionReposit
                 SqlRepositoryHelper.AddParam(insCmd, "@UnitName", SqlDbType.NVarChar, item.UnitName);
                 SqlRepositoryHelper.AddParam(insCmd, "@ConversionFactor", SqlDbType.Int, item.ConversionFactor);
                 SqlRepositoryHelper.AddDecimalParam(insCmd, "@SellingPrice", item.SellingPrice);
-                SqlRepositoryHelper.AddParam(insCmd, "@Barcode", SqlDbType.VarChar, item.Barcode);
                 SqlRepositoryHelper.AddParam(insCmd, "@IsBaseUnit", SqlDbType.Bit, item.IsBaseUnit);
                 SqlRepositoryHelper.AddParam(insCmd, "@SortOrder", SqlDbType.Int, item.SortOrder);
                 SqlRepositoryHelper.AddParam(insCmd, "@CreatedAt", SqlDbType.DateTime2, item.CreatedAt);
@@ -140,7 +115,6 @@ public sealed class SqlDrugUnitConversionRepository : IDrugUnitConversionReposit
             unitName: reader.GetString(reader.GetOrdinal("UnitName")),
             conversionFactor: reader.GetInt32(reader.GetOrdinal("ConversionFactor")),
             sellingPrice: reader.GetDecimal(reader.GetOrdinal("SellingPrice")),
-            barcode: reader.IsDBNull(reader.GetOrdinal("Barcode")) ? null : reader.GetString(reader.GetOrdinal("Barcode")),
             isBaseUnit: reader.GetBoolean(reader.GetOrdinal("IsBaseUnit")),
             sortOrder: reader.GetInt32(reader.GetOrdinal("SortOrder")),
             id: reader.GetInt32(reader.GetOrdinal("DrugUnitConversionId")),

@@ -165,7 +165,7 @@ public sealed class SalesIntegrationTestDatabase : IDisposable
 
         string[] schemaMigrations =
         [
-            "07_AddInventoryRulesAndUnitConversions.sql"
+            "03_AddInventoryRulesAndUnitConversions.sql"
         ];
         foreach (string migration in schemaMigrations)
         {

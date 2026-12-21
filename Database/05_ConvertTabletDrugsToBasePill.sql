@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Script: 15_ConvertTabletDrugsToBasePill.sql
+-- Script: 05_ConvertTabletDrugsToBasePill.sql
 -- Description: Idempotent migration to convert tablet/capsule drugs from base
 --              unit 'Hộp' -> 'Viên' and populate multi-level DrugUnitConversion
 --              (Viên -> Vỉ -> Hộp) so POS can sell individual pills, blisters,

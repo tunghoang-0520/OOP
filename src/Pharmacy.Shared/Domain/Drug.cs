@@ -18,14 +18,11 @@ public sealed class Drug : BaseEntity
     public string StorageCondition { get; private set; }
     public bool IsReturnable { get; private set; }
     public bool IsActive { get; private set; }
-    public string? NationalDrugCode { get; private set; }
     public string? RegistrationNumber { get; private set; }
     public string? DosageForm { get; private set; }
     public string? Concentration { get; private set; }
     public string? Manufacturer { get; private set; }
-    public string? CountryOfOrigin { get; private set; }
     public bool IsPrescriptionDrug { get; private set; }
-    public string? ShortName { get; private set; }
     public string? StorageLocation { get; private set; }
 
     public Drug(
@@ -43,14 +40,11 @@ public sealed class Drug : BaseEntity
         bool isReturnable = true,
         string? barcode = null,
         int? maximumStockLevel = null,
-        string? nationalDrugCode = null,
         string? registrationNumber = null,
         string? dosageForm = null,
         string? concentration = null,
         string? manufacturer = null,
-        string? countryOfOrigin = null,
         bool isPrescriptionDrug = false,
-        string? shortName = null,
         string? storageLocation = null)
         : base(id, createdAt, updatedAt)
     {
@@ -65,14 +59,11 @@ public sealed class Drug : BaseEntity
         StorageCondition = string.IsNullOrWhiteSpace(storageCondition) ? "Thường" : storageCondition.Trim();
         IsReturnable = isReturnable;
         IsActive = isActive;
-        NationalDrugCode = NormalizeOptionalText(nationalDrugCode, 50, "Mã thuốc quốc gia");
         RegistrationNumber = NormalizeOptionalText(registrationNumber, 50, "Số đăng ký");
         DosageForm = NormalizeOptionalText(dosageForm, 100, "Dạng bào chế");
         Concentration = NormalizeOptionalText(concentration, 100, "Hàm lượng");
         Manufacturer = NormalizeOptionalText(manufacturer, 150, "Nhà sản xuất");
-        CountryOfOrigin = NormalizeOptionalText(countryOfOrigin, 80, "Nước sản xuất");
         IsPrescriptionDrug = isPrescriptionDrug;
-        ShortName = NormalizeOptionalText(shortName, 50, "Tên viết tắt");
         StorageLocation = NormalizeOptionalText(storageLocation, 100, "Vị trí lưu kho");
     }
 
@@ -84,14 +75,11 @@ public sealed class Drug : BaseEntity
         string? storageCondition = null,
         bool? isReturnable = null,
         string? barcode = null,
-        string? nationalDrugCode = null,
         string? registrationNumber = null,
         string? dosageForm = null,
         string? concentration = null,
         string? manufacturer = null,
-        string? countryOfOrigin = null,
         bool? isPrescriptionDrug = null,
-        string? shortName = null,
         string? storageLocation = null)
     {
         DrugName = RequireText(drugName, "Tên thuốc");
@@ -109,10 +97,6 @@ public sealed class Drug : BaseEntity
         {
             IsReturnable = isReturnable.Value;
         }
-        if (nationalDrugCode is not null)
-        {
-            NationalDrugCode = NormalizeOptionalText(nationalDrugCode, 50, "Mã thuốc quốc gia");
-        }
         if (registrationNumber is not null)
         {
             RegistrationNumber = NormalizeOptionalText(registrationNumber, 50, "Số đăng ký");
@@ -129,17 +113,9 @@ public sealed class Drug : BaseEntity
         {
             Manufacturer = NormalizeOptionalText(manufacturer, 150, "Nhà sản xuất");
         }
-        if (countryOfOrigin is not null)
-        {
-            CountryOfOrigin = NormalizeOptionalText(countryOfOrigin, 80, "Nước sản xuất");
-        }
         if (isPrescriptionDrug.HasValue)
         {
             IsPrescriptionDrug = isPrescriptionDrug.Value;
-        }
-        if (shortName is not null)
-        {
-            ShortName = NormalizeOptionalText(shortName, 50, "Tên viết tắt");
         }
         if (storageLocation is not null)
         {
@@ -183,16 +159,6 @@ public sealed class Drug : BaseEntity
         }
 
         return maxThreshold.Value;
-    }
-
-    public bool IsBelowMinimumStock(int currentAvailableStock)
-    {
-        if (currentAvailableStock < 0)
-        {
-            throw new ValidationDomainException("Số lượng tồn khả dụng không được âm.");
-        }
-
-        return currentAvailableStock <= MinimumStockLevel;
     }
 
     public void Deactivate(DateTime? now = null)

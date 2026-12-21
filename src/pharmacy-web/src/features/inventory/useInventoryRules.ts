@@ -4,9 +4,7 @@ import { formatNumber } from '../../lib/formatters';
 
 export interface InventoryRulesRuntimeDto {
   standardUnits: string[];
-  doseRoundingMode: 'ROUND_UP' | 'ROUND_NEAREST' | 'NONE' | string;
   defaultMinStockThreshold: number;
-  defaultMaxStockThreshold: number;
   defaultStockOutStrategy: 'FEFO' | 'FIFO' | string;
   nearExpiryWarningDays: number;
   nearExpiryLockDays: number;
@@ -19,16 +17,13 @@ export interface DrugUnitConversionDto {
   unitName: string;
   conversionFactor: number;
   sellingPrice: number;
-  barcode: string | null;
   isBaseUnit: boolean;
   sortOrder: number;
 }
 
 export const DEFAULT_INVENTORY_RULES: InventoryRulesRuntimeDto = {
   standardUnits: ['Hộp', 'Vỉ', 'Viên', 'Chai', 'Tuýp', 'Gói', 'Ống', 'Lọ'],
-  doseRoundingMode: 'ROUND_UP',
   defaultMinStockThreshold: 20,
-  defaultMaxStockThreshold: 500,
   defaultStockOutStrategy: 'FEFO',
   nearExpiryWarningDays: 30,
   nearExpiryLockDays: 0,

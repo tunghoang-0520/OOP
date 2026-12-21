@@ -29,8 +29,8 @@ public sealed class SqlDrugRepository : IDrugRepository
             const string sql = """
                 SELECT DrugId, DrugCode, Barcode, DrugName, ActiveIngredient, Unit,
                        ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive,
-                       NationalDrugCode, RegistrationNumber, DosageForm, Concentration,
-                       Manufacturer, CountryOfOrigin, IsPrescriptionDrug, ShortName, StorageLocation,
+                       RegistrationNumber, DosageForm, Concentration,
+                       Manufacturer, IsPrescriptionDrug, StorageLocation,
                        CreatedAt, UpdatedAt
                 FROM dbo.Drug
                 WHERE DrugId = @DrugId;
@@ -51,8 +51,8 @@ public sealed class SqlDrugRepository : IDrugRepository
             const string sql = """
                 SELECT DrugId, DrugCode, Barcode, DrugName, ActiveIngredient, Unit,
                        ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive,
-                       NationalDrugCode, RegistrationNumber, DosageForm, Concentration,
-                       Manufacturer, CountryOfOrigin, IsPrescriptionDrug, ShortName, StorageLocation,
+                       RegistrationNumber, DosageForm, Concentration,
+                       Manufacturer, IsPrescriptionDrug, StorageLocation,
                        CreatedAt, UpdatedAt
                 FROM dbo.Drug
                 WHERE DrugCode = @DrugCode;
@@ -78,8 +78,8 @@ public sealed class SqlDrugRepository : IDrugRepository
             const string sql = """
                 SELECT DrugId, DrugCode, Barcode, DrugName, ActiveIngredient, Unit,
                        ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive,
-                       NationalDrugCode, RegistrationNumber, DosageForm, Concentration,
-                       Manufacturer, CountryOfOrigin, IsPrescriptionDrug, ShortName, StorageLocation,
+                       RegistrationNumber, DosageForm, Concentration,
+                       Manufacturer, IsPrescriptionDrug, StorageLocation,
                        CreatedAt, UpdatedAt
                 FROM dbo.Drug
                 WHERE Barcode = @Barcode;
@@ -102,8 +102,8 @@ public sealed class SqlDrugRepository : IDrugRepository
             const string sql = """
                 SELECT d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.ActiveIngredient, d.Unit,
                        d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
-                       d.NationalDrugCode, d.RegistrationNumber, d.DosageForm, d.Concentration,
-                       d.Manufacturer, d.CountryOfOrigin, d.IsPrescriptionDrug, d.ShortName, d.StorageLocation,
+                       d.RegistrationNumber, d.DosageForm, d.Concentration,
+                       d.Manufacturer, d.IsPrescriptionDrug, d.StorageLocation,
                        COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
                            THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
@@ -112,8 +112,8 @@ public sealed class SqlDrugRepository : IDrugRepository
                 WHERE d.DrugId = @DrugId
                 GROUP BY d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.ActiveIngredient, d.Unit,
                          d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
-                         d.NationalDrugCode, d.RegistrationNumber, d.DosageForm, d.Concentration,
-                         d.Manufacturer, d.CountryOfOrigin, d.IsPrescriptionDrug, d.ShortName, d.StorageLocation;
+                         d.RegistrationNumber, d.DosageForm, d.Concentration,
+                         d.Manufacturer, d.IsPrescriptionDrug, d.StorageLocation;
                 """;
 
             using var cmd = SqlRepositoryHelper.CreateCommand(conn, tx, sql, _connectionFactory.CommandTimeoutSeconds);
@@ -144,8 +144,8 @@ public sealed class SqlDrugRepository : IDrugRepository
             const string sql = """
                 SELECT d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.ActiveIngredient, d.Unit,
                        d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
-                       d.NationalDrugCode, d.RegistrationNumber, d.DosageForm, d.Concentration,
-                       d.Manufacturer, d.CountryOfOrigin, d.IsPrescriptionDrug, d.ShortName, d.StorageLocation,
+                       d.RegistrationNumber, d.DosageForm, d.Concentration,
+                       d.Manufacturer, d.IsPrescriptionDrug, d.StorageLocation,
                        COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
                            THEN db.QuantityOnHand ELSE 0 END), 0) AS TotalAvailableStock
@@ -153,18 +153,18 @@ public sealed class SqlDrugRepository : IDrugRepository
                 LEFT JOIN dbo.DrugBatch db ON db.DrugId = d.DrugId
                 WHERE (@IncludeInactive = 1 OR d.IsActive = 1)
                   AND (@IsPrescriptionDrug IS NULL OR d.IsPrescriptionDrug = @IsPrescriptionDrug)
-                  AND (@Keyword IS NULL OR d.DrugCode LIKE @Keyword OR d.Barcode LIKE @Keyword OR d.DrugName LIKE @Keyword OR d.ActiveIngredient LIKE @Keyword OR d.ShortName LIKE @Keyword OR d.RegistrationNumber LIKE @Keyword)
+                  AND (@Keyword IS NULL OR d.DrugCode LIKE @Keyword OR d.Barcode LIKE @Keyword OR d.DrugName LIKE @Keyword OR d.ActiveIngredient LIKE @Keyword OR d.RegistrationNumber LIKE @Keyword)
                 GROUP BY d.DrugId, d.DrugCode, d.Barcode, d.DrugName, d.ActiveIngredient, d.Unit,
                          d.ListPrice, d.MinimumStockLevel, d.MaximumStockLevel, d.StorageCondition, d.IsReturnable, d.IsActive,
-                         d.NationalDrugCode, d.RegistrationNumber, d.DosageForm, d.Concentration,
-                         d.Manufacturer, d.CountryOfOrigin, d.IsPrescriptionDrug, d.ShortName, d.StorageLocation
+                         d.RegistrationNumber, d.DosageForm, d.Concentration,
+                         d.Manufacturer, d.IsPrescriptionDrug, d.StorageLocation
                 HAVING (@OnlyBelowMinimum = 0 OR COALESCE(SUM(CASE
                            WHEN db.Status = 1 AND db.ExpiryDate > @AsOfDate AND db.QuantityOnHand > 0
                            THEN db.QuantityOnHand ELSE 0 END), 0) <= d.MinimumStockLevel)
                 ORDER BY
                     CASE
                         WHEN @PrefixKeyword IS NULL THEN 0
-                        WHEN d.DrugName LIKE @PrefixKeyword OR d.DrugCode LIKE @PrefixKeyword OR d.Barcode LIKE @PrefixKeyword OR d.ShortName LIKE @PrefixKeyword THEN 0
+                        WHEN d.DrugName LIKE @PrefixKeyword OR d.DrugCode LIKE @PrefixKeyword OR d.Barcode LIKE @PrefixKeyword THEN 0
                         WHEN d.DrugName LIKE @WordPrefixKeyword OR d.ActiveIngredient LIKE @PrefixKeyword OR d.ActiveIngredient LIKE @WordPrefixKeyword THEN 1
                         ELSE 2
                     END ASC,
@@ -201,15 +201,15 @@ public sealed class SqlDrugRepository : IDrugRepository
                 INSERT INTO dbo.Drug
                     (DrugCode, Barcode, DrugName, ActiveIngredient, Unit, ListPrice,
                      MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable, IsActive,
-                     NationalDrugCode, RegistrationNumber, DosageForm, Concentration,
-                     Manufacturer, CountryOfOrigin, IsPrescriptionDrug, ShortName, StorageLocation,
+                     RegistrationNumber, DosageForm, Concentration,
+                     Manufacturer, IsPrescriptionDrug, StorageLocation,
                      CreatedAt, UpdatedAt)
                 OUTPUT INSERTED.DrugId
                 VALUES
                     (@DrugCode, @Barcode, @DrugName, @ActiveIngredient, @Unit, @ListPrice,
                      @MinimumStockLevel, @MaximumStockLevel, @StorageCondition, @IsReturnable, @IsActive,
-                     @NationalDrugCode, @RegistrationNumber, @DosageForm, @Concentration,
-                     @Manufacturer, @CountryOfOrigin, @IsPrescriptionDrug, @ShortName, @StorageLocation,
+                     @RegistrationNumber, @DosageForm, @Concentration,
+                     @Manufacturer, @IsPrescriptionDrug, @StorageLocation,
                      @CreatedAt, @UpdatedAt);
                 """;
 
@@ -225,14 +225,11 @@ public sealed class SqlDrugRepository : IDrugRepository
             SqlRepositoryHelper.AddParam(cmd, "@StorageCondition", SqlDbType.NVarChar, drug.StorageCondition);
             SqlRepositoryHelper.AddParam(cmd, "@IsReturnable", SqlDbType.Bit, drug.IsReturnable);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@NationalDrugCode", SqlDbType.NVarChar, drug.NationalDrugCode);
             SqlRepositoryHelper.AddParam(cmd, "@RegistrationNumber", SqlDbType.NVarChar, drug.RegistrationNumber);
             SqlRepositoryHelper.AddParam(cmd, "@DosageForm", SqlDbType.NVarChar, drug.DosageForm);
             SqlRepositoryHelper.AddParam(cmd, "@Concentration", SqlDbType.NVarChar, drug.Concentration);
             SqlRepositoryHelper.AddParam(cmd, "@Manufacturer", SqlDbType.NVarChar, drug.Manufacturer);
-            SqlRepositoryHelper.AddParam(cmd, "@CountryOfOrigin", SqlDbType.NVarChar, drug.CountryOfOrigin);
             SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionDrug", SqlDbType.Bit, drug.IsPrescriptionDrug);
-            SqlRepositoryHelper.AddParam(cmd, "@ShortName", SqlDbType.NVarChar, drug.ShortName);
             SqlRepositoryHelper.AddParam(cmd, "@StorageLocation", SqlDbType.NVarChar, drug.StorageLocation);
             SqlRepositoryHelper.AddParam(cmd, "@CreatedAt", SqlDbType.DateTime2, drug.CreatedAt);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drug.UpdatedAt);
@@ -261,14 +258,11 @@ public sealed class SqlDrugRepository : IDrugRepository
                     StorageCondition = @StorageCondition,
                     IsReturnable = @IsReturnable,
                     IsActive = @IsActive,
-                    NationalDrugCode = @NationalDrugCode,
                     RegistrationNumber = @RegistrationNumber,
                     DosageForm = @DosageForm,
                     Concentration = @Concentration,
                     Manufacturer = @Manufacturer,
-                    CountryOfOrigin = @CountryOfOrigin,
                     IsPrescriptionDrug = @IsPrescriptionDrug,
-                    ShortName = @ShortName,
                     StorageLocation = @StorageLocation,
                     UpdatedAt = @UpdatedAt
                 WHERE DrugId = @DrugId;
@@ -286,14 +280,11 @@ public sealed class SqlDrugRepository : IDrugRepository
             SqlRepositoryHelper.AddParam(cmd, "@StorageCondition", SqlDbType.NVarChar, drug.StorageCondition);
             SqlRepositoryHelper.AddParam(cmd, "@IsReturnable", SqlDbType.Bit, drug.IsReturnable);
             SqlRepositoryHelper.AddParam(cmd, "@IsActive", SqlDbType.Bit, drug.IsActive);
-            SqlRepositoryHelper.AddParam(cmd, "@NationalDrugCode", SqlDbType.NVarChar, drug.NationalDrugCode);
             SqlRepositoryHelper.AddParam(cmd, "@RegistrationNumber", SqlDbType.NVarChar, drug.RegistrationNumber);
             SqlRepositoryHelper.AddParam(cmd, "@DosageForm", SqlDbType.NVarChar, drug.DosageForm);
             SqlRepositoryHelper.AddParam(cmd, "@Concentration", SqlDbType.NVarChar, drug.Concentration);
             SqlRepositoryHelper.AddParam(cmd, "@Manufacturer", SqlDbType.NVarChar, drug.Manufacturer);
-            SqlRepositoryHelper.AddParam(cmd, "@CountryOfOrigin", SqlDbType.NVarChar, drug.CountryOfOrigin);
             SqlRepositoryHelper.AddParam(cmd, "@IsPrescriptionDrug", SqlDbType.Bit, drug.IsPrescriptionDrug);
-            SqlRepositoryHelper.AddParam(cmd, "@ShortName", SqlDbType.NVarChar, drug.ShortName);
             SqlRepositoryHelper.AddParam(cmd, "@StorageLocation", SqlDbType.NVarChar, drug.StorageLocation);
             SqlRepositoryHelper.AddParam(cmd, "@UpdatedAt", SqlDbType.DateTime2, drug.UpdatedAt ?? DateTime.Now);
             cmd.ExecuteNonQuery();
@@ -317,14 +308,11 @@ public sealed class SqlDrugRepository : IDrugRepository
             isReturnable: reader.GetBoolean(reader.GetOrdinal("IsReturnable")),
             barcode: reader.IsDBNull(reader.GetOrdinal("Barcode")) ? null : reader.GetString(reader.GetOrdinal("Barcode")),
             maximumStockLevel: reader.IsDBNull(reader.GetOrdinal("MaximumStockLevel")) ? null : reader.GetInt32(reader.GetOrdinal("MaximumStockLevel")),
-            nationalDrugCode: reader.IsDBNull(reader.GetOrdinal("NationalDrugCode")) ? null : reader.GetString(reader.GetOrdinal("NationalDrugCode")),
             registrationNumber: reader.IsDBNull(reader.GetOrdinal("RegistrationNumber")) ? null : reader.GetString(reader.GetOrdinal("RegistrationNumber")),
             dosageForm: reader.IsDBNull(reader.GetOrdinal("DosageForm")) ? null : reader.GetString(reader.GetOrdinal("DosageForm")),
             concentration: reader.IsDBNull(reader.GetOrdinal("Concentration")) ? null : reader.GetString(reader.GetOrdinal("Concentration")),
             manufacturer: reader.IsDBNull(reader.GetOrdinal("Manufacturer")) ? null : reader.GetString(reader.GetOrdinal("Manufacturer")),
-            countryOfOrigin: reader.IsDBNull(reader.GetOrdinal("CountryOfOrigin")) ? null : reader.GetString(reader.GetOrdinal("CountryOfOrigin")),
             isPrescriptionDrug: reader.GetBoolean(reader.GetOrdinal("IsPrescriptionDrug")),
-            shortName: reader.IsDBNull(reader.GetOrdinal("ShortName")) ? null : reader.GetString(reader.GetOrdinal("ShortName")),
             storageLocation: reader.IsDBNull(reader.GetOrdinal("StorageLocation")) ? null : reader.GetString(reader.GetOrdinal("StorageLocation")));
     }
 
@@ -344,14 +332,11 @@ public sealed class SqlDrugRepository : IDrugRepository
             IsReturnable: reader.GetBoolean(reader.GetOrdinal("IsReturnable")),
             Barcode: reader.IsDBNull(reader.GetOrdinal("Barcode")) ? null : reader.GetString(reader.GetOrdinal("Barcode")),
             MaximumStockLevel: reader.IsDBNull(reader.GetOrdinal("MaximumStockLevel")) ? null : reader.GetInt32(reader.GetOrdinal("MaximumStockLevel")),
-            NationalDrugCode: reader.IsDBNull(reader.GetOrdinal("NationalDrugCode")) ? null : reader.GetString(reader.GetOrdinal("NationalDrugCode")),
             RegistrationNumber: reader.IsDBNull(reader.GetOrdinal("RegistrationNumber")) ? null : reader.GetString(reader.GetOrdinal("RegistrationNumber")),
             DosageForm: reader.IsDBNull(reader.GetOrdinal("DosageForm")) ? null : reader.GetString(reader.GetOrdinal("DosageForm")),
             Concentration: reader.IsDBNull(reader.GetOrdinal("Concentration")) ? null : reader.GetString(reader.GetOrdinal("Concentration")),
             Manufacturer: reader.IsDBNull(reader.GetOrdinal("Manufacturer")) ? null : reader.GetString(reader.GetOrdinal("Manufacturer")),
-            CountryOfOrigin: reader.IsDBNull(reader.GetOrdinal("CountryOfOrigin")) ? null : reader.GetString(reader.GetOrdinal("CountryOfOrigin")),
             IsPrescriptionDrug: reader.GetBoolean(reader.GetOrdinal("IsPrescriptionDrug")),
-            ShortName: reader.IsDBNull(reader.GetOrdinal("ShortName")) ? null : reader.GetString(reader.GetOrdinal("ShortName")),
             StorageLocation: reader.IsDBNull(reader.GetOrdinal("StorageLocation")) ? null : reader.GetString(reader.GetOrdinal("StorageLocation")));
     }
 }

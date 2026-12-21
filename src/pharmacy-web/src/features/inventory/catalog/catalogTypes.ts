@@ -3,7 +3,6 @@ export interface DrugSummaryDto {
   drugCode: string;
   barcode: string | null;
   drugName: string;
-  shortName: string | null;
   activeIngredient: string;
   unit: string;
   listPrice: number;
@@ -14,12 +13,10 @@ export interface DrugSummaryDto {
   isReturnable?: boolean;
   storageCondition?: string | null;
   storageLocation: string | null;
-  nationalDrugCode: string | null;
   registrationNumber: string | null;
   dosageForm: string | null;
   concentration: string | null;
   manufacturer: string | null;
-  countryOfOrigin: string | null;
   isPrescriptionDrug: boolean;
 }
 

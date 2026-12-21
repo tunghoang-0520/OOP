@@ -17,12 +17,9 @@ public sealed record DrugSummaryDto(
     bool IsReturnable = true,
     string? Barcode = null,
     int? MaximumStockLevel = null,
-    string? NationalDrugCode = null,
     string? RegistrationNumber = null,
     string? DosageForm = null,
     string? Concentration = null,
     string? Manufacturer = null,
-    string? CountryOfOrigin = null,
     bool IsPrescriptionDrug = false,
-    string? ShortName = null,
     string? StorageLocation = null);

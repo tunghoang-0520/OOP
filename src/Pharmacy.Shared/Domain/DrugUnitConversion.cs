@@ -11,7 +11,6 @@ public sealed class DrugUnitConversion : BaseEntity
     public string UnitName { get; private set; }
     public int ConversionFactor { get; private set; }
     public decimal SellingPrice { get; private set; }
-    public string? Barcode { get; private set; }
     public bool IsBaseUnit { get; private set; }
     public int SortOrder { get; private set; }
 
@@ -20,7 +19,6 @@ public sealed class DrugUnitConversion : BaseEntity
         string unitName,
         int conversionFactor,
         decimal sellingPrice,
-        string? barcode = null,
         bool isBaseUnit = false,
         int sortOrder = 0,
         int id = 0,
@@ -63,7 +61,6 @@ public sealed class DrugUnitConversion : BaseEntity
         UnitName = trimmedUnit;
         ConversionFactor = conversionFactor;
         SellingPrice = sellingPrice;
-        Barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
         IsBaseUnit = isBaseUnit;
         SortOrder = sortOrder;
     }

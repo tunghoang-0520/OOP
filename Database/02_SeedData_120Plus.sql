@@ -424,31 +424,31 @@ UPDATE dbo.Supplier SET ContactPerson = N'Vũ Hoàng Long',    PaymentTermDays =
 
 -- 12. DRUG GPP METADATA (Keep DrugId 1,2,3,7,8,12 OTC for sales tests)
 UPDATE dbo.Drug
-SET NationalDrugCode = N'VD-21912-14', RegistrationNumber = N'VD-21912-14',
+SET RegistrationNumber = N'VD-21912-14',
     DosageForm = N'Viên nén bao phim', Concentration = N'500mg',
-    Manufacturer = N'Dược Hậu Giang', CountryOfOrigin = N'Việt Nam',
-    ShortName = N'PARA500', StorageLocation = N'Kệ A1 - Tầng 1'
+    Manufacturer = N'Dược Hậu Giang',
+    StorageLocation = N'Kệ A1 - Tầng 1'
 WHERE DrugId = 1;
 
 UPDATE dbo.Drug
-SET NationalDrugCode = N'VN-18432-14', RegistrationNumber = N'VN-18432-14',
+SET RegistrationNumber = N'VN-18432-14',
     DosageForm = N'Viên nang cứng', Concentration = N'500mg',
-    Manufacturer = N'GSK', CountryOfOrigin = N'Pháp',
-    ShortName = N'AMOX500', StorageLocation = N'Kệ B2 - Tầng 1'
+    Manufacturer = N'GSK',
+    StorageLocation = N'Kệ B2 - Tầng 1'
 WHERE DrugId = 5;
 
 UPDATE dbo.Drug
-SET NationalDrugCode = N'VD-29811-18', RegistrationNumber = N'VD-29811-18',
+SET RegistrationNumber = N'VD-29811-18',
     DosageForm = N'Viên nén', Concentration = N'10mg',
-    Manufacturer = N'Traphaco', CountryOfOrigin = N'Việt Nam',
-    ShortName = N'LORAT10', StorageLocation = N'Kệ A3 - Tầng 2'
+    Manufacturer = N'Traphaco',
+    StorageLocation = N'Kệ A3 - Tầng 2'
 WHERE DrugId = 38;
 
 UPDATE dbo.Drug
-SET NationalDrugCode = N'VD-31045-19', RegistrationNumber = N'VD-31045-19',
+SET RegistrationNumber = N'VD-31045-19',
     DosageForm = N'Viên sủi', Concentration = N'1000mg',
-    Manufacturer = N'Imexpharm', CountryOfOrigin = N'Việt Nam',
-    ShortName = N'VITC1000', StorageLocation = N'Kệ C1 - Tầng 1'
+    Manufacturer = N'Imexpharm',
+    StorageLocation = N'Kệ C1 - Tầng 1'
 WHERE DrugId = 62;
 
 UPDATE dbo.Drug
@@ -469,20 +469,7 @@ UPDATE dbo.Promotion
 SET ApplicableScope = 2, TargetDrugId = 1, MinMemberTier = 2, UsageLimit = 100
 WHERE PromotionId = 4;
 
--- 17. STOCK ADJUSTMENT, DISPOSAL RECEIPTS, SUPPLIER DEBT PAYMENTS, INVOICES & RETURNS (Multi-month 3NF Seed)
-SET IDENTITY_INSERT dbo.StockAdjustmentReceipt ON;
-INSERT INTO dbo.StockAdjustmentReceipt
-    (StockAdjustmentReceiptId, AdjustmentCode, DocumentDate, CreatedByUserId, Reason, Status, Notes, CreatedAt)
-VALUES
-    (1, N'KKDC-202612-001', '2026-12-01 11:00:00', 2, N'Kiểm kê định kỳ đầu tháng 12/2026', 1, N'Phiếu nháp cân bằng kiểm kê mẫu', '2026-12-01 11:00:00');
-SET IDENTITY_INSERT dbo.StockAdjustmentReceipt OFF;
-
-SET IDENTITY_INSERT dbo.StockAdjustmentItem ON;
-INSERT INTO dbo.StockAdjustmentItem
-    (StockAdjustmentItemId, StockAdjustmentReceiptId, DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice)
-VALUES
-    (1, 1, 5, 5, 75, 77, 2, 30000.00);
-SET IDENTITY_INSERT dbo.StockAdjustmentItem OFF;
+-- 17. DISPOSAL RECEIPTS, SUPPLIER DEBT PAYMENTS, INVOICES & RETURNS (Multi-month 3NF Seed)
 
 -- 18. DISPOSAL RECEIPTS (1 Completed + 1 Draft)
 SET IDENTITY_INSERT dbo.DisposalReceipt ON;

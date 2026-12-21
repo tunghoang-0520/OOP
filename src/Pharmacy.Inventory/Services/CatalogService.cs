@@ -9,7 +9,7 @@ using Pharmacy.Shared.Security;
 namespace Pharmacy.Inventory.Services;
 
 /// <summary>
-/// Dịch vụ quản lý Danh mục Thuốc &amp; Nhà cung cấp (UC01) kèm kiểm tra RBAC.
+/// Dịch vụ quản lý Danh mục Thuốc &amp; Nhà cung cấp (UC03/UC04) kèm kiểm tra RBAC.
 /// </summary>
 public sealed class CatalogService
 {
@@ -45,17 +45,6 @@ public sealed class CatalogService
     {
         RoleGuard.RequireAuthenticated(_userContext);
         return _drugRepo.Search(keyword, onlyBelowMinimum, includeInactive, isPrescriptionDrug: isPrescriptionDrug);
-    }
-
-    public Drug? GetDrugByCode(string drugCode)
-    {
-        RoleGuard.RequireAuthenticated(_userContext);
-        if (string.IsNullOrWhiteSpace(drugCode))
-        {
-            throw new ValidationDomainException("Mã thuốc không được để trống.");
-        }
-
-        return _drugRepo.GetByCode(drugCode.Trim());
     }
 
     public IReadOnlyList<DrugUnitConversion> GetDrugUnitConversions(int drugId)
@@ -96,7 +85,6 @@ public sealed class CatalogService
         ArgumentNullException.ThrowIfNull(items);
 
         var distinctUnits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var distinctBarcodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var normalized = new List<DrugUnitConversion>(items.Count);
         int sortOrder = 0;
 
@@ -107,33 +95,11 @@ public sealed class CatalogService
                 throw new ValidationDomainException($"Đơn vị tính '{item.UnitName}' bị trùng lặp trong bảng quy đổi.");
             }
 
-            if (!string.IsNullOrWhiteSpace(item.Barcode))
-            {
-                string trimmedBarcode = item.Barcode.Trim();
-                if (!distinctBarcodes.Add(trimmedBarcode))
-                {
-                    throw new ValidationDomainException($"Mã vạch '{trimmedBarcode}' bị trùng lặp trong danh sách quy đổi gửi lên.");
-                }
-
-                DrugUnitConversion? existingConv = _unitConversionRepo.GetByBarcode(trimmedBarcode);
-                if (existingConv is not null && existingConv.DrugId != drugId)
-                {
-                    throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho đơn vị của một thuốc khác.");
-                }
-
-                Drug? existingDrug = _drugRepo.GetByBarcode(trimmedBarcode);
-                if (existingDrug is not null && existingDrug.Id != drugId)
-                {
-                    throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho thuốc '{existingDrug.DrugName}'.");
-                }
-            }
-
             normalized.Add(new DrugUnitConversion(
                 drugId: drug.Id,
                 unitName: item.UnitName,
                 conversionFactor: item.ConversionFactor,
                 sellingPrice: item.SellingPrice,
-                barcode: item.Barcode,
                 isBaseUnit: item.IsBaseUnit,
                 sortOrder: sortOrder++));
         }
@@ -184,12 +150,6 @@ public sealed class CatalogService
             {
                 throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho một thuốc khác.");
             }
-
-            DrugUnitConversion? existingConv = _unitConversionRepo?.GetByBarcode(drug.Barcode);
-            if (existingConv is not null && existingConv.DrugId != drug.Id)
-            {
-                throw new BusinessRuleException($"Mã vạch '{drug.Barcode}' đã được gán cho đơn vị quy đổi của một thuốc khác.");
-            }
         }
 
         return _drugRepo.Add(drug);
@@ -206,14 +166,11 @@ public sealed class CatalogService
         bool? isReturnable = null,
         string? barcode = null,
         int? maximumStockLevel = null,
-        string? nationalDrugCode = null,
         string? registrationNumber = null,
         string? dosageForm = null,
         string? concentration = null,
         string? manufacturer = null,
-        string? countryOfOrigin = null,
         bool? isPrescriptionDrug = null,
-        string? shortName = null,
         string? storageLocation = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.WarehouseManager);
@@ -229,12 +186,6 @@ public sealed class CatalogService
             {
                 throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho thuốc '{existingByBarcode.DrugName}'.");
             }
-
-            DrugUnitConversion? existingConv = _unitConversionRepo?.GetByBarcode(trimmedBarcode);
-            if (existingConv is not null && existingConv.DrugId != drugId)
-            {
-                throw new BusinessRuleException($"Mã vạch '{trimmedBarcode}' đã được gán cho đơn vị quy đổi của một thuốc khác.");
-            }
         }
 
         drug.UpdateDetails(
@@ -244,14 +195,11 @@ public sealed class CatalogService
             storageCondition: storageCondition,
             isReturnable: isReturnable,
             barcode: barcode,
-            nationalDrugCode: nationalDrugCode,
             registrationNumber: registrationNumber,
             dosageForm: dosageForm,
             concentration: concentration,
             manufacturer: manufacturer,
-            countryOfOrigin: countryOfOrigin,
             isPrescriptionDrug: isPrescriptionDrug,
-            shortName: shortName,
             storageLocation: storageLocation);
         drug.ChangeListedPrice(listPrice);
         int? preservedMaxStock = maximumStockLevel

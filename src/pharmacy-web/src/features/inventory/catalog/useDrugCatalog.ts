@@ -133,7 +133,6 @@ export function useDrugCatalog() {
       const existingDrug = selectedId ? drugs.find((d) => d.drugId === selectedId) : undefined;
       const basePayload = {
         drugName: drugName.trim(),
-        shortName: existingDrug?.shortName ?? null,
         activeIngredient: activeIngredient.trim(),
         unit: unit.trim(),
         listPrice: priceNum,
@@ -142,8 +141,6 @@ export function useDrugCatalog() {
         storageLocation: existingDrug?.storageLocation ?? null,
         isReturnable,
         isPrescriptionDrug,
-        nationalDrugCode: existingDrug?.nationalDrugCode ?? null,
-        countryOfOrigin: existingDrug?.countryOfOrigin ?? null,
       };
 
       if (selectedId) {

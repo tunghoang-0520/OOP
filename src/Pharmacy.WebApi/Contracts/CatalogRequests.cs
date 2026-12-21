@@ -13,14 +13,11 @@ public sealed record CreateDrugRequest(
     bool IsReturnable = true,
     string? Barcode = null,
     int? MaximumStockLevel = null,
-    string? NationalDrugCode = null,
     string? RegistrationNumber = null,
     string? DosageForm = null,
     string? Concentration = null,
     string? Manufacturer = null,
-    string? CountryOfOrigin = null,
     bool IsPrescriptionDrug = false,
-    string? ShortName = null,
     string? StorageLocation = null);
 
 public sealed record UpdateDrugRequest(
@@ -33,14 +30,11 @@ public sealed record UpdateDrugRequest(
     bool? IsReturnable = null,
     string? Barcode = null,
     int? MaximumStockLevel = null,
-    string? NationalDrugCode = null,
     string? RegistrationNumber = null,
     string? DosageForm = null,
     string? Concentration = null,
     string? Manufacturer = null,
-    string? CountryOfOrigin = null,
     bool? IsPrescriptionDrug = null,
-    string? ShortName = null,
     string? StorageLocation = null);
 
 public sealed record CreateSupplierRequest(
@@ -66,16 +60,13 @@ public sealed record UnitConversionItemRequest(
     string UnitName,
     int ConversionFactor,
     decimal SellingPrice,
-    string? Barcode = null,
     bool IsBaseUnit = false);
 
 public sealed record SaveUnitConversionsRequest(IReadOnlyList<UnitConversionItemRequest> Items);
 
 public sealed record InventoryRulesRuntimeDto(
     IReadOnlyList<string> StandardUnits,
-    string DoseRoundingMode,
     int DefaultMinStockThreshold,
-    int DefaultMaxStockThreshold,
     string DefaultStockOutStrategy,
     int NearExpiryWarningDays,
     int NearExpiryLockDays,

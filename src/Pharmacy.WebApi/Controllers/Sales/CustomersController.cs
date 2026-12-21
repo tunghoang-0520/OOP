@@ -23,8 +23,7 @@ public sealed class CustomersController : ControllerBase
         string? Address = null,
         string? CitizenId = null,
         string? HealthInsuranceNumber = null,
-        string? AllergyNotes = null,
-        decimal CurrentDebt = 0m);
+        string? AllergyNotes = null);
 
     public sealed record UpdateCustomerRequest(
         string FullName,
@@ -34,8 +33,7 @@ public sealed class CustomersController : ControllerBase
         string? Address = null,
         string? CitizenId = null,
         string? HealthInsuranceNumber = null,
-        string? AllergyNotes = null,
-        decimal? CurrentDebt = null);
+        string? AllergyNotes = null);
 
     public sealed record SetActiveRequest(bool IsActive);
 
@@ -92,8 +90,7 @@ public sealed class CustomersController : ControllerBase
             request.Address,
             request.CitizenId,
             request.HealthInsuranceNumber,
-            request.AllergyNotes,
-            request.CurrentDebt);
+            request.AllergyNotes);
         return Ok(customer);
     }
 
@@ -109,8 +106,7 @@ public sealed class CustomersController : ControllerBase
             request.Address,
             request.CitizenId,
             request.HealthInsuranceNumber,
-            request.AllergyNotes,
-            request.CurrentDebt);
+            request.AllergyNotes);
         return Ok(customer);
     }
 

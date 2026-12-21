@@ -66,8 +66,7 @@ public sealed class CustomerService
         string? address = null,
         string? citizenId = null,
         string? healthInsuranceNumber = null,
-        string? allergyNotes = null,
-        decimal currentDebt = 0m)
+        string? allergyNotes = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -88,8 +87,7 @@ public sealed class CustomerService
             address: address,
             citizenId: citizenId,
             healthInsuranceNumber: healthInsuranceNumber,
-            allergyNotes: allergyNotes,
-            currentDebt: currentDebt);
+            allergyNotes: allergyNotes);
 
         _customerRepo.Insert(customer);
         return customer;
@@ -154,8 +152,7 @@ public sealed class CustomerService
         string? address = null,
         string? citizenId = null,
         string? healthInsuranceNumber = null,
-        string? allergyNotes = null,
-        decimal? currentDebt = null)
+        string? allergyNotes = null)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
@@ -167,7 +164,6 @@ public sealed class CustomerService
         string? effectiveAddress = address ?? customer.Address;
         string? effectiveCitizenId = citizenId ?? customer.CitizenId;
         string? effectiveHealthInsuranceNumber = healthInsuranceNumber ?? customer.HealthInsuranceNumber;
-        decimal effectiveCurrentDebt = currentDebt ?? customer.CurrentDebt;
         string? effectiveAllergyNotes = allergyNotes is null
             ? customer.AllergyNotes
             : (string.IsNullOrWhiteSpace(allergyNotes) ? null : allergyNotes.Trim());
@@ -182,7 +178,6 @@ public sealed class CustomerService
             citizenId: effectiveCitizenId,
             healthInsuranceNumber: effectiveHealthInsuranceNumber,
             allergyNotes: effectiveAllergyNotes,
-            currentDebt: effectiveCurrentDebt,
             now: now);
 
         _customerRepo.Update(customer);

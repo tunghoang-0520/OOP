@@ -161,7 +161,6 @@ public sealed class CustomerAndDiscountStrategyTests
             citizenId: "079090001234",
             healthInsuranceNumber: "DN4790123456789",
             allergyNotes: "Dị ứng Penicillin",
-            currentDebt: 150_000m,
             id: 42);
 
         var customerRepo = new Mock<ICustomerRepository>();
@@ -176,7 +175,7 @@ public sealed class CustomerAndDiscountStrategyTests
             phoneNumber: "0909998887",
             allergyNotes: "  Dị ứng Aspirin  ");
 
-        // Assert 1 — Giữ nguyên CCCD, BHYT, địa chỉ, công nợ
+        // Assert 1 — Giữ nguyên CCCD, BHYT, địa chỉ
         Assert.Equal("Nguyễn Văn Mới", updated.FullName);
         Assert.Equal("0909998887", updated.PhoneNumber);
         Assert.Equal("Dị ứng Aspirin", updated.AllergyNotes);
@@ -185,7 +184,6 @@ public sealed class CustomerAndDiscountStrategyTests
         Assert.Equal("123 Lê Lợi, Q.1", updated.Address);
         Assert.Equal("079090001234", updated.CitizenId);
         Assert.Equal("DN4790123456789", updated.HealthInsuranceNumber);
-        Assert.Equal(150_000m, updated.CurrentDebt);
 
         // Act 2 — Xóa trắng tiền sử dị ứng bằng chuỗi rỗng
         Customer cleared = service.UpdateCustomer(
@@ -194,12 +192,11 @@ public sealed class CustomerAndDiscountStrategyTests
             phoneNumber: "0909998887",
             allergyNotes: "");
 
-        // Assert 2 — AllergyNotes về null, các trường hành chính/công nợ vẫn được bảo toàn
+        // Assert 2 — AllergyNotes về null, các trường hành chính vẫn được bảo toàn
         Assert.Null(cleared.AllergyNotes);
         Assert.Equal("123 Lê Lợi, Q.1", cleared.Address);
         Assert.Equal("079090001234", cleared.CitizenId);
         Assert.Equal("DN4790123456789", cleared.HealthInsuranceNumber);
-        Assert.Equal(150_000m, cleared.CurrentDebt);
         customerRepo.Verify(r => r.Update(customer, null), Times.Exactly(2));
     }
 

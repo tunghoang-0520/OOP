@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$ServerInstance = ".\SQLEXPRESS",
     [string]$DatabaseName = "PharmacyManagementDB",
     [string]$Username = "",
@@ -81,12 +81,12 @@ else {
     Write-Host "[3/5] Đã bật -SkipSeed — bỏ qua bước nạp dữ liệu mẫu." -ForegroundColor Yellow
 }
 
-Write-Host "[4/5] Áp dụng các script migration bổ sung (07–15)..." -ForegroundColor Cyan
+Write-Host "[4/5] Áp dụng các script migration bổ sung (03–05)..." -ForegroundColor Cyan
 $migrationFiles = @(
-    "07_AddInventoryRulesAndUnitConversions.sql"
+    "03_AddInventoryRulesAndUnitConversions.sql"
 )
 if (-not $SkipSeed -and -not $SkipExtendedSeed) {
-    $migrationFiles += @("14_SeedBoundaryTestData.sql", "15_ConvertTabletDrugsToBasePill.sql")
+    $migrationFiles += @("04_SeedBoundaryTestData.sql", "05_ConvertTabletDrugsToBasePill.sql")
 }
 foreach ($migration in $migrationFiles) {
     $migrationPath = Join-Path $PSScriptRoot $migration

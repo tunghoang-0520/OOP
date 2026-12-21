@@ -17,7 +17,7 @@ public sealed class SqlCustomerRepository : ICustomerRepository
     private const string CustomerSelectColumns = """
         CustomerId, CustomerCode, FullName, PhoneNumber,
         DateOfBirth, Gender, Address, CitizenId, HealthInsuranceNumber,
-        AllergyNotes, CurrentDebt, LoyaltyPoints, MemberTier, IsActive,
+        AllergyNotes, LoyaltyPoints, MemberTier, IsActive,
         CreatedAt, UpdatedAt
         """;
 
@@ -136,12 +136,12 @@ public sealed class SqlCustomerRepository : ICustomerRepository
                 INSERT INTO dbo.Customer
                     (CustomerCode, FullName, PhoneNumber,
                      DateOfBirth, Gender, Address, CitizenId, HealthInsuranceNumber,
-                     AllergyNotes, CurrentDebt, LoyaltyPoints, MemberTier, IsActive,
+                     AllergyNotes, LoyaltyPoints, MemberTier, IsActive,
                      CreatedAt, UpdatedAt)
                 VALUES
                     (@CustomerCode, @FullName, @PhoneNumber,
                      @DateOfBirth, @Gender, @Address, @CitizenId, @HealthInsuranceNumber,
-                     @AllergyNotes, @CurrentDebt, @LoyaltyPoints, @MemberTier, @IsActive,
+                     @AllergyNotes, @LoyaltyPoints, @MemberTier, @IsActive,
                      @CreatedAt, @UpdatedAt);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);
                 """;
@@ -177,7 +177,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
                     CitizenId = @CitizenId,
                     HealthInsuranceNumber = @HealthInsuranceNumber,
                     AllergyNotes = @AllergyNotes,
-                    CurrentDebt = @CurrentDebt,
                     LoyaltyPoints = @LoyaltyPoints,
                     MemberTier = @MemberTier,
                     IsActive = @IsActive,
@@ -234,7 +233,6 @@ public sealed class SqlCustomerRepository : ICustomerRepository
         SqlRepositoryHelper.AddParam(cmd, "@CitizenId", SqlDbType.NVarChar, customer.CitizenId);
         SqlRepositoryHelper.AddParam(cmd, "@HealthInsuranceNumber", SqlDbType.NVarChar, customer.HealthInsuranceNumber);
         SqlRepositoryHelper.AddParam(cmd, "@AllergyNotes", SqlDbType.NVarChar, customer.AllergyNotes);
-        SqlRepositoryHelper.AddParam(cmd, "@CurrentDebt", SqlDbType.Decimal, customer.CurrentDebt);
     }
 
     private static Customer Map(SqlDataReader reader)
@@ -243,18 +241,17 @@ public sealed class SqlCustomerRepository : ICustomerRepository
             customerCode: reader.GetString(1),
             fullName: reader.GetString(2),
             phoneNumber: reader.IsDBNull(3) ? null : reader.GetString(3),
-            loyaltyPoints: reader.GetInt32(11),
-            memberTier: (CustomerTier)reader.GetByte(12),
-            isActive: reader.GetBoolean(13),
+            loyaltyPoints: reader.GetInt32(10),
+            memberTier: (CustomerTier)reader.GetByte(11),
+            isActive: reader.GetBoolean(12),
             id: reader.GetInt32(0),
-            createdAt: reader.GetDateTime(14),
-            updatedAt: reader.IsDBNull(15) ? null : reader.GetDateTime(15),
+            createdAt: reader.GetDateTime(13),
+            updatedAt: reader.IsDBNull(14) ? null : reader.GetDateTime(14),
             dateOfBirth: reader.IsDBNull(4) ? null : reader.GetDateTime(4),
             gender: reader.IsDBNull(5) ? null : reader.GetByte(5),
             address: reader.IsDBNull(6) ? null : reader.GetString(6),
             citizenId: reader.IsDBNull(7) ? null : reader.GetString(7),
             healthInsuranceNumber: reader.IsDBNull(8) ? null : reader.GetString(8),
-            allergyNotes: reader.IsDBNull(9) ? null : reader.GetString(9),
-            currentDebt: reader.GetDecimal(10));
+            allergyNotes: reader.IsDBNull(9) ? null : reader.GetString(9));
     }
 }
