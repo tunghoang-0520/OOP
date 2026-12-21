@@ -141,4 +141,25 @@ public sealed class DrugBatchTests
         Assert.Throws<InvalidStateTransitionException>(() =>
             batch.RestoreStock(quantity: 5, now: FixedSaleDate));
     }
+
+    [Fact]
+    public void ReverseRestoredStock_GuardsDisposedInsufficientStockAndDepletedBoundary()
+    {
+        // Arrange
+        DateTime cancelTime = FixedSaleDate.AddHours(2);
+        var disposedBatch = CreateBatch(id: 88, initialQty: 20, currentStock: 0, unitCost: 40_000m, status: BatchStatus.Disposed);
+        var lowStockBatch = CreateBatch(id: 89, initialQty: 20, currentStock: 2, unitCost: 40_000m, status: BatchStatus.Active);
+
+        // Act & Assert — Disposed batch rejected
+        Assert.Throws<InvalidStateTransitionException>(() => disposedBatch.ReverseRestoredStock(1, cancelTime));
+
+        // Act & Assert — Insufficient stock rejected without mutating QuantityOnHand
+        Assert.Throws<InsufficientStockException>(() => lowStockBatch.ReverseRestoredStock(3, cancelTime));
+        Assert.Equal(2, lowStockBatch.QuantityOnHand);
+
+        // Act & Assert — Boundary equal to QuantityOnHand (2 == 2) transitions to 0 & Depleted
+        lowStockBatch.ReverseRestoredStock(2, cancelTime);
+        Assert.Equal(0, lowStockBatch.QuantityOnHand);
+        Assert.Equal(BatchStatus.Depleted, lowStockBatch.Status);
+    }
 }

@@ -49,13 +49,10 @@ export function InvoiceManagementPage() {
       ),
     },
     {
-      key: 'shift',
-      header: 'Ca & Người bán',
+      key: 'staff',
+      header: 'Người bán',
       render: (i) => (
-        <div className="text-xs">
-          <div className="font-medium text-on-surface">{i.createdByUserName}</div>
-          <div className="text-outline font-mono-data">{i.shiftCode ?? 'Chưa gắn ca'}</div>
-        </div>
+        <div className="text-xs font-medium text-on-surface">{i.createdByUserName}</div>
       ),
     },
     {

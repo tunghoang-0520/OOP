@@ -3,7 +3,6 @@ using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
-using Pharmacy.Sales.Domain;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Contracts.Dtos;
 using Pharmacy.Shared.Domain;
@@ -59,6 +58,40 @@ public sealed class ImportReceiptAndPatternsTests
 
         public override DocumentLedgerSummary GetLedgerSummary() =>
             new(DocumentTypeCode, DocumentCode, DocumentDate, Status, _amount, _lineCount, "Stub Invoice TV2");
+    }
+
+    private sealed class StubReturnDocument : BaseDocument
+    {
+        private readonly decimal _refundAmount;
+        private readonly int _lineCount;
+
+        public StubReturnDocument(
+            string returnCode,
+            DateTime documentDate,
+            int createdByUserId,
+            decimal refundAmount,
+            int lineCount,
+            DocumentStatus status = DocumentStatus.Completed)
+            : base(returnCode, documentDate, createdByUserId, status)
+        {
+            _refundAmount = refundAmount;
+            _lineCount = lineCount;
+        }
+
+        public override string DocumentTypeCode => "RETURN";
+
+        public override decimal CalculateTotalAmount() => _refundAmount;
+
+        public override void ValidateBusinessInvariants()
+        {
+            if (_refundAmount <= 0m || _lineCount <= 0)
+            {
+                throw new BusinessRuleException("Chứng từ Stub đổi trả không hợp lệ.");
+            }
+        }
+
+        public override DocumentLedgerSummary GetLedgerSummary() =>
+            new(DocumentTypeCode, DocumentCode, DocumentDate, Status, _refundAmount, _lineCount, "Stub Return TV2");
     }
 
     [Theory]
@@ -245,9 +278,13 @@ public sealed class ImportReceiptAndPatternsTests
             lineCount: 2,
             status: DocumentStatus.Completed);
 
-        var realSalesInvoice = new Invoice("HD-REAL-01", FixedDate, createdByUserId: 3, id: 2);
-        realSalesInvoice.AddLineItem(drugId: 1, batchId: 1, quantity: 2, historicalUnitPrice: 65_000m, historicalCostPrice: 45_000m, now: FixedDate);
-        realSalesInvoice.Complete(now: FixedDate); // 130,000 VNĐ (Completed)
+        var secondStubInvoice = new StubSalesInvoiceDocument(
+            invoiceCode: "HD-STUB-02",
+            documentDate: FixedDate,
+            createdByUserId: 3,
+            amount: 130_000m,
+            lineCount: 1,
+            status: DocumentStatus.Completed);
 
         var draftImport = new ImportReceipt("PN-UT10-DRAFT", FixedDate, supplierId: 1, createdByUserId: 2, id: 3);
         draftImport.AddLineItem(2, "LOT-11", FixedDate.AddMonths(-2), FixedDate.AddYears(1), 5, 30_000m, FixedDate); // Draft
@@ -255,7 +292,7 @@ public sealed class ImportReceiptAndPatternsTests
         var auditEngine = new DocumentAuditEngine();
 
         // Act
-        DocumentAuditReport report = auditEngine.GenerateAuditSummary([importDoc, stubInvoice, realSalesInvoice, draftImport]);
+        DocumentAuditReport report = auditEngine.GenerateAuditSummary([importDoc, stubInvoice, secondStubInvoice, draftImport]);
 
         // Assert
         Assert.Equal(4, report.TotalDocumentCount);
@@ -271,6 +308,42 @@ public sealed class ImportReceiptAndPatternsTests
         DocumentTypeBreakdown invoiceBreakdown = Assert.Single(report.BreakdownByType, b => b.DocumentTypeCode == "HD");
         Assert.Equal(2, invoiceBreakdown.Count);
         Assert.Equal(455_000m, invoiceBreakdown.TotalAmount);
+    }
+
+    [Fact]
+    public void DocumentAuditEngine_WithImportReceiptAndStubReturnDocument_AggregatesPolymorphically()
+    {
+        // Arrange (Cross-Module LSP: ImportReceipt + StubReturnDocument qua BaseDocument, 0 cast)
+        var importDate = new DateTime(2026, 11, 1, 8, 0, 0);
+        var importReceipt = new ImportReceipt("PN-LSP", importDate, supplierId: 1, createdByUserId: 2, createdAt: importDate);
+        importReceipt.AddLineItem(
+            drugId: 1,
+            batchNumber: "LOT-LSP",
+            manufactureDate: new DateTime(2026, 1, 1),
+            expiryDate: new DateTime(2028, 1, 1),
+            quantity: 10,
+            unitImportPrice: 40_000m,
+            now: importDate);
+        importReceipt.Approve(importDate);
+
+        var returnDoc = new StubReturnDocument(
+            returnCode: "PDT-DAY7-OK",
+            documentDate: new DateTime(2026, 11, 27, 16, 0, 0),
+            createdByUserId: 3,
+            refundAmount: 130_000m,
+            lineCount: 1,
+            status: DocumentStatus.Completed);
+
+        var auditEngine = new DocumentAuditEngine();
+
+        // Act
+        DocumentAuditReport audit = auditEngine.GenerateAuditSummary([importReceipt, returnDoc]);
+
+        // Assert
+        Assert.Equal(2, audit.TotalDocumentCount);
+        Assert.Equal(2, audit.CompletedCount);
+        Assert.Equal(530_000m, audit.CompletedTotalAmount); // 400,000 + 130,000
+        Assert.Contains(audit.BreakdownByType, b => b.DocumentTypeCode == "RETURN" && b.TotalAmount == 130_000m);
     }
 
     [Fact]

@@ -21,12 +21,10 @@ import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
 import { PromotionCatalogPage } from './features/sales/PromotionCatalogPage';
 import { PosCheckoutPage } from './features/sales/PosCheckoutPage';
 import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
-import { ShiftManagementPage } from './features/sales/ShiftManagementPage';
 import { InvoiceManagementPage } from './features/sales/InvoiceManagementPage';
 import { RevenueReportPage } from './features/sales/RevenueReportPage';
 import { PrescriptionReportPage } from './features/sales/PrescriptionReportPage';
 import { ProfitSummaryReportPage } from './features/sales/ProfitSummaryReportPage';
-import { ConfigurationManagementPage } from './features/system/ConfigurationManagementPage';
 import { PermissionManagementPage } from './features/system/PermissionManagementPage';
 
 const queryClient = new QueryClient({
@@ -79,22 +77,6 @@ export function App() {
                   element={
                     <RoleRouteGuard>
                       <ChangePasswordPage />
-                    </RoleRouteGuard>
-                  }
-                />
-                <Route
-                  path="settings"
-                  element={
-                    <RoleRouteGuard allowedRoles={['Admin']}>
-                      <ConfigurationManagementPage />
-                    </RoleRouteGuard>
-                  }
-                />
-                <Route
-                  path="vietqr-settings"
-                  element={
-                    <RoleRouteGuard allowedRoles={['Admin']}>
-                      <ConfigurationManagementPage />
                     </RoleRouteGuard>
                   }
                 />
@@ -192,16 +174,8 @@ export function App() {
                     </RoleRouteGuard>
                   }
                 />
-                <Route
-                  path="shifts"
-                  element={
-                    <RoleRouteGuard featureKey="shifts" allowedRoles={['Admin', 'Pharmacist']}>
-                      <ShiftManagementPage />
-                    </RoleRouteGuard>
-                  }
-                />
 
-                {/* 5. Báo cáo thống kê (BC01–BC05) */}
+                {/* 5. Báo cáo Kho (BC01–BC02) */}
                 <Route
                   path="reports/inventory"
                   element={
@@ -218,6 +192,7 @@ export function App() {
                     </RoleRouteGuard>
                   }
                 />
+                {/* 6. Báo cáo Doanh Thu (BC03–BC05) */}
                 <Route
                   path="reports/revenue"
                   element={

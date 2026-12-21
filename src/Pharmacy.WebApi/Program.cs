@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -109,9 +110,9 @@ if (!app.Environment.IsEnvironment("Testing") &&
         {
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            // Bỏ qua nếu môi trường không có trình duyệt mặc định
+            app.Logger.LogWarning(ex, "Không thể tự động mở trình duyệt cho URL {Url}.", url);
         }
     });
 }

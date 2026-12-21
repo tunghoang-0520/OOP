@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { apiGet, apiPost, ApiError } from '../../../lib/apiClient';
 import { formatVnd, toIsoDateInput, type PaymentMethod } from '../../../lib/formatters';
@@ -8,7 +7,6 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAlertStream } from '../../../context/AlertStreamContext';
 import { usePharmacyProfile } from '../../system/usePharmacyProfile';
 import { useInventoryRules, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
-import type { CurrentWorkShiftResponse } from '../ShiftManagementPage';
 import type {
   CartLine,
   CompletedReceiptState,
@@ -29,7 +27,6 @@ export function usePosCheckout() {
   const { profile: pharmacyProfile } = usePharmacyProfile();
   const { rules: inventoryRules } = useInventoryRules();
   const qc = useQueryClient();
-  const navigate = useNavigate();
 
   const [drugSearch, setDrugSearch] = useState('');
   const [invoiceCode, setInvoiceCode] = useState(`HD-${Date.now().toString().slice(-6)}`);
@@ -68,14 +65,14 @@ export function usePosCheckout() {
   useEffect(() => {
     try {
       sessionStorage.setItem('pos_checkout_cart_v1', JSON.stringify(cart));
-    } catch {
+    } catch (err) {
       // Bỏ qua lỗi tràn sessionStorage
+      console.warn('Không thể lưu giỏ hàng vào sessionStorage:', err);
     }
   }, [cart]);
 
   const [error, setError] = useState<string | null>(null);
   const [completedReceipt, setCompletedReceipt] = useState<CompletedReceiptState | null>(null);
-  const [quickOpenShiftModal, setQuickOpenShiftModal] = useState(false);
 
   const customerId = matchedCustomer?.id ?? 0;
 
@@ -100,14 +97,6 @@ export function usePosCheckout() {
     if (discountMode === 'promo') return appliedPromo?.promotionCode ? `KM:${appliedPromo.promotionCode}` : 'NONE';
     return 'NONE';
   }, [discountMode, selectedPolicyCode, appliedPromo]);
-
-  const { data: currentShiftData, isLoading: loadingShift } = useQuery({
-    queryKey: ['current-shift'],
-    queryFn: () => apiGet<CurrentWorkShiftResponse>('/api/shifts/current'),
-  });
-
-  const hasOpenShift = Boolean(currentShiftData?.hasOpenShift && currentShiftData.shift);
-  const activeShift = currentShiftData?.shift ?? null;
 
   const { data: drugs = [] } = useQuery({
     queryKey: ['pos-drugs'],
@@ -375,7 +364,6 @@ export function usePosCheckout() {
       clearPromoCode(false);
       setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
-      qc.invalidateQueries({ queryKey: ['current-shift'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       refreshNow();
     },
@@ -383,7 +371,7 @@ export function usePosCheckout() {
   });
 
   return {
-    isAdmin, pharmacyProfile, inventoryRules, navigate,
+    isAdmin, pharmacyProfile, inventoryRules,
     drugSearch, setDrugSearch, invoiceCode,
     phoneInput, setPhoneInput, matchedCustomer, setMatchedCustomer, phoneLookupStatus, setPhoneLookupStatus,
     phoneLookupError, newCustomerName, setNewCustomerName, creatingCustomer,
@@ -393,8 +381,8 @@ export function usePosCheckout() {
     effectivePromotionsCount: effectivePromotions.length,
     paymentMethod, setPaymentMethod, overrideNearExpiryLock, setOverrideNearExpiryLock,
     cart, setCart, error, setError,
-    completedReceipt, setCompletedReceipt, quickOpenShiftModal, setQuickOpenShiftModal,
-    loadingShift, hasOpenShift, activeShift, drugs, unitConversionsByDrug, salesRules,
+    completedReceipt, setCompletedReceipt,
+    drugs, unitConversionsByDrug, salesRules,
     drugMap, filteredDrugs,
     subtotal, effectivePointValue, effectiveMaxRedeemPercent, maxRedeemablePoints, parsedRedeemPoints,
     discountAmount, finalTotal, estimatedPoints, includedVatAmount,

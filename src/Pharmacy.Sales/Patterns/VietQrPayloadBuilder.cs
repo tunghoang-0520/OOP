@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Pharmacy.Sales.Domain;
+using System.Text.RegularExpressions;
 using Pharmacy.Shared.Exceptions;
 
 namespace Pharmacy.Sales.Patterns;
@@ -19,7 +19,7 @@ public sealed record VietQrPayloadResult(
 /// Bộ sinh chuỗi chuẩn EMVCo Merchant-Presented QR / NAPAS 247 (QRIBFTTA) kèm CRC-16/CCITT-FALSE.
 /// Hoạt động 100% offline, không phụ thuộc dịch vụ bên thứ ba.
 /// </summary>
-public static class VietQrPayloadBuilder
+public sealed partial class VietQrPayloadBuilder
 {
     public const string NapasAid = "A000000727";
     public const string ServiceCodeAccount = "QRIBFTTA";
@@ -27,9 +27,34 @@ public static class VietQrPayloadBuilder
     public const string CountryCodeVn = "VN";
     public const int MaxTransferContentLength = 50;
 
-    public static VietQrPayloadResult Build(VietQrSetting setting, string invoiceCode, decimal amount)
+    public static VietQrPayloadResult Build(
+        string bankBin,
+        string bankShortName,
+        string accountNumber,
+        string accountName,
+        string? transferPrefix,
+        string invoiceCode,
+        decimal amount)
     {
-        ArgumentNullException.ThrowIfNull(setting);
+        string trimmedBankBin = bankBin?.Trim() ?? string.Empty;
+        string trimmedBankShortName = bankShortName?.Trim() ?? string.Empty;
+        string trimmedAccountNumber = accountNumber?.Trim() ?? string.Empty;
+        string trimmedAccountName = accountName?.Trim() ?? string.Empty;
+
+        if (!BankBinRegex().IsMatch(trimmedBankBin))
+        {
+            throw new ValidationDomainException("Mã BIN ngân hàng (Napas) trong appsettings.json phải gồm đúng 6 chữ số.");
+        }
+
+        if (!AccountNumberRegex().IsMatch(trimmedAccountNumber))
+        {
+            throw new ValidationDomainException("Số tài khoản ngân hàng trong appsettings.json phải từ 4 đến 30 ký tự chữ hoặc số.");
+        }
+
+        if (string.IsNullOrWhiteSpace(trimmedBankShortName) || string.IsNullOrWhiteSpace(trimmedAccountName))
+        {
+            throw new ValidationDomainException("Thiếu tên ngân hàng hoặc tên chủ tài khoản VietQR trong appsettings.json.");
+        }
 
         if (string.IsNullOrWhiteSpace(invoiceCode))
         {
@@ -48,11 +73,11 @@ public static class VietQrPayloadBuilder
         }
 
         string trimmedInvoiceCode = invoiceCode.Trim();
-        string transferContent = NormalizeTransferContent(setting.TransferPrefix, trimmedInvoiceCode);
+        string transferContent = NormalizeTransferContent(transferPrefix, trimmedInvoiceCode);
 
         string bankInfo =
-            FormatTlv("00", setting.BankBin) +
-            FormatTlv("01", setting.AccountNumber);
+            FormatTlv("00", trimmedBankBin) +
+            FormatTlv("01", trimmedAccountNumber);
 
         string merchantAccountInfo =
             FormatTlv("00", NapasAid) +
@@ -80,14 +105,20 @@ public static class VietQrPayloadBuilder
 
         return new VietQrPayloadResult(
             QrPayload: fullPayload,
-            BankBin: setting.BankBin,
-            BankShortName: setting.BankShortName,
-            AccountNumber: setting.AccountNumber,
-            AccountName: setting.AccountName,
+            BankBin: trimmedBankBin,
+            BankShortName: trimmedBankShortName,
+            AccountNumber: trimmedAccountNumber,
+            AccountName: trimmedAccountName,
             Amount: roundedAmount,
             InvoiceCode: trimmedInvoiceCode,
             TransferContent: transferContent);
     }
+
+    [GeneratedRegex(@"^\d{6}$")]
+    private static partial Regex BankBinRegex();
+
+    [GeneratedRegex(@"^[A-Za-z0-9]{4,30}$")]
+    private static partial Regex AccountNumberRegex();
 
     public static string NormalizeTransferContent(string? prefix, string invoiceCode)
     {

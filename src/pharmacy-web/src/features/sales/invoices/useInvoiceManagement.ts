@@ -70,7 +70,6 @@ export function useInvoiceManagement() {
       setCancelError(null);
       qc.invalidateQueries({ queryKey: ['invoices-management'] });
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
-      qc.invalidateQueries({ queryKey: ['current-shift'] });
       refreshNow();
     },
     onError: (e) => {

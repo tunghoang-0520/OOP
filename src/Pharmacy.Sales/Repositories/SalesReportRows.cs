@@ -105,8 +105,6 @@ public sealed record InvoiceManagementSummaryDto(
     int? CustomerId,
     string CustomerName,
     string? CustomerPhone,
-    int? ShiftId,
-    string? ShiftCode,
     int CreatedByUserId,
     string CreatedByUserName,
     PaymentMethod PaymentMethod,

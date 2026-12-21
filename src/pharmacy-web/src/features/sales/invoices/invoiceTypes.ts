@@ -7,8 +7,6 @@ export interface InvoiceManagementSummaryDto {
   customerId: number | null;
   customerName: string;
   customerPhone: string | null;
-  shiftId: number | null;
-  shiftCode: string | null;
   createdByUserId: number;
   createdByUserName: string;
   paymentMethod: PaymentMethod;

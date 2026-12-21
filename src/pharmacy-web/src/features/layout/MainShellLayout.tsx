@@ -19,7 +19,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
-  SlidersHorizontal,
   Tag,
   Trash2,
   TrendingUp,
@@ -35,7 +34,7 @@ import { cn } from '../../lib/cn';
 import { usePharmacyProfile } from '../system/usePharmacyProfile';
 import { getAllowedRolesFromMatrix, useRbacMatrix } from '../system/useRbacMatrix';
 
-type GroupCode = 'SAL' | 'INV' | 'CAT' | 'RPT' | 'SYS';
+type GroupCode = 'SAL' | 'INV' | 'CAT' | 'RPT_INV' | 'RPT_REV' | 'SYS';
 
 interface NavSpec {
   featureKey: string;
@@ -59,7 +58,6 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'pos', to: '/pos', label: 'Bán thuốc', group: 'SAL', icon: <ShoppingCart className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'invoices', to: '/invoices', label: 'Quản lý Hóa đơn', group: 'SAL', icon: <FileText className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
   { featureKey: 'returns', to: '/returns', label: 'Trả hàng', group: 'SAL', icon: <RotateCcw className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'shifts', to: '/shifts', label: 'Quản lý Ca', group: 'SAL', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
 
   // 3. Quản lý kho thuốc (BFD)
   { featureKey: 'imports', to: '/imports', label: 'Quản lý Nhập kho', group: 'INV', icon: <Archive className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
@@ -73,12 +71,14 @@ const NAV_ITEMS: NavSpec[] = [
   { featureKey: 'customers', to: '/customers', label: 'Quản lý Khách hàng', group: 'CAT', icon: <Users className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
   { featureKey: 'promotions', to: '/promotions', label: 'Quản lý Khuyến mãi', group: 'CAT', icon: <Tag className="w-4 h-4" />, roles: ['Admin', 'Pharmacist', 'WarehouseManager'] },
 
-  // 5. Báo cáo thống kê (BC01–BC05)
-  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho', group: 'RPT', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Nhập hàng', group: 'RPT', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
-  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu', group: 'RPT', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-prescriptions', to: '/reports/prescriptions', label: 'Báo cáo Đơn thuốc', group: 'RPT', icon: <ClipboardList className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
-  { featureKey: 'reports-profit', to: '/reports/profit', label: 'Báo cáo Lợi nhuận', group: 'RPT', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin'] },
+  // 5. Báo cáo Kho (BC01–BC02)
+  { featureKey: 'reports-inventory', to: '/reports/inventory', label: 'Báo cáo Tồn kho', group: 'RPT_INV', icon: <PackageCheck className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+  { featureKey: 'reports-procurement', to: '/reports/procurement', label: 'Báo cáo Nhập hàng', group: 'RPT_INV', icon: <Wallet className="w-4 h-4" />, roles: ['Admin', 'WarehouseManager'] },
+
+  // 6. Báo cáo Doanh Thu (BC03–BC05)
+  { featureKey: 'reports-revenue', to: '/reports/revenue', label: 'Báo cáo Doanh thu', group: 'RPT_REV', icon: <BarChart3 className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-prescriptions', to: '/reports/prescriptions', label: 'Báo cáo Đơn thuốc', group: 'RPT_REV', icon: <ClipboardList className="w-4 h-4" />, roles: ['Admin', 'Pharmacist'] },
+  { featureKey: 'reports-profit', to: '/reports/profit', label: 'Báo cáo Lợi nhuận', group: 'RPT_REV', icon: <TrendingUp className="w-4 h-4" />, roles: ['Admin'] },
 
   // 1. Quản trị hệ thống (BFD)
   { featureKey: 'users', to: '/users', label: 'Quản lý Tài khoản', group: 'SYS', icon: <Users className="w-4 h-4" />, roles: ['Admin'] },
@@ -90,7 +90,8 @@ const SECTIONS: SectionSpec[] = [
   { code: 'SAL', cluster: 'CORE', title: 'Quản lý Bán thuốc', subtitle: 'POS, đơn thuốc, hoàn trả', icon: <ShoppingCart className="w-4 h-4" /> },
   { code: 'INV', cluster: 'CORE', title: 'Quản lý Kho thuốc', subtitle: 'Nhập kho, lô FEFO, hủy, công nợ', icon: <Boxes className="w-4 h-4" /> },
   { code: 'CAT', cluster: 'CORE', title: 'Quản lý Danh mục', subtitle: 'Thuốc, nhà CC, khách hàng, KM', icon: <Pill className="w-4 h-4" /> },
-  { code: 'RPT', cluster: 'MONITOR', title: 'Báo cáo thống kê', subtitle: 'Tồn kho, nhập hàng, doanh thu, đơn thuốc, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
+  { code: 'RPT_INV', cluster: 'MONITOR', title: 'Báo cáo Kho', subtitle: 'Tồn kho, nhập hàng', icon: <PackageCheck className="w-4 h-4" /> },
+  { code: 'RPT_REV', cluster: 'MONITOR', title: 'Báo cáo Doanh Thu', subtitle: 'Doanh thu, đơn thuốc, lợi nhuận', icon: <BarChart3 className="w-4 h-4" /> },
   { code: 'SYS', cluster: 'MONITOR', title: 'Quản trị Hệ thống', subtitle: 'Tài khoản, vai trò và phân quyền RBAC', icon: <Settings className="w-4 h-4" /> },
 ];
 
@@ -228,25 +229,6 @@ export function MainShellLayout() {
                   <span className="truncate">{item.label}</span>
                 </NavLink>
               ))}
-              {sec.code === 'SYS' && user?.role === 'Admin' && (
-                <NavLink
-                  to="/settings"
-                  onClick={() => setOpenGroup(null)}
-                  className={({ isActive }) => {
-                    const isConfigActive =
-                      isActive || location.pathname.startsWith('/vietqr-settings');
-                    return cn(
-                      'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all',
-                      isConfigActive
-                        ? 'bg-primary-container text-white font-semibold shadow-xs'
-                        : 'text-on-surface-variant hover:bg-surface-low hover:text-on-surface font-medium'
-                    );
-                  }}
-                >
-                  <SlidersHorizontal className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Quản lý Cấu hình</span>
-                </NavLink>
-              )}
               {sec.code === 'SYS' && (
                 <button
                   type="button"

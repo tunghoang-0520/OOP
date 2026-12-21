@@ -1,6 +1,4 @@
 using Moq;
-using Pharmacy.Inventory.Domain;
-using Pharmacy.Inventory.Services;
 using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Repositories;
 using Pharmacy.Sales.Services;
@@ -107,25 +105,15 @@ public sealed class ReturnExchangeTests
             Times.Never);
         uowMock.Verify(u => u.Commit(), Times.Once);
 
-        // Act & Assert 4 — Cross-Module LSP: truyền ReturnReceipt (TV2) & ImportReceipt (TV1) vào DocumentAuditEngine (0 cast)
-        var importDate = new DateTime(2026, 11, 1, 8, 0, 0);
-        var importReceipt = new ImportReceipt("PN-LSP", importDate, supplierId: 1, createdByUserId: 2, createdAt: importDate);
-        importReceipt.AddLineItem(
-            drugId: 1,
-            batchNumber: "LOT-LSP",
-            manufactureDate: new DateTime(2026, 1, 1),
-            expiryDate: new DateTime(2028, 1, 1),
-            quantity: 10,
-            unitImportPrice: 40_000m,
-            now: importDate);
-        importReceipt.Approve(importDate);
-
-        var auditEngine = new DocumentAuditEngine();
-        DocumentAuditReport audit = auditEngine.GenerateAuditSummary([importReceipt, result.ReturnDocument]);
-        Assert.Equal(2, audit.TotalDocumentCount);
-        Assert.Equal(2, audit.CompletedCount);
-        Assert.Equal(530_000m, audit.CompletedTotalAmount); // 400,000 + 130,000
-        Assert.Contains(audit.BreakdownByType, b => b.DocumentTypeCode == "RETURN" && b.TotalAmount == 130_000m);
+        // Act & Assert 4 — Hợp đồng đa hình BaseDocument trên ReturnReceipt (0 phụ thuộc cụ thể Inventory;
+        // bài kiểm thử DocumentAuditEngine chéo module nằm ở Inventory/ImportReceiptAndPatternsTests.cs)
+        BaseDocument baseDoc = result.ReturnDocument;
+        baseDoc.ValidateBusinessInvariants();
+        DocumentLedgerSummary ledgerSummary = baseDoc.GetLedgerSummary();
+        Assert.Equal("RETURN", ledgerSummary.DocumentTypeCode);
+        Assert.Equal(DocumentStatus.Completed, ledgerSummary.Status);
+        Assert.Equal(130_000m, baseDoc.CalculateTotalAmount());
+        Assert.Equal(130_000m, ledgerSummary.TotalAmount);
     }
 
     [Fact]
@@ -366,19 +354,6 @@ public sealed class ReturnExchangeTests
         faultUow.Verify(u => u.Rollback(), Times.Once);
         faultUow.Verify(u => u.Commit(), Times.Never);
         faultEventBus.Verify(b => b.Publish(It.IsAny<ReturnExchangeCancelledEvent>()), Times.Never);
-
-        // Act & Assert 4 — Domain Guards trên DrugBatch.ReverseRestoredStock (Disposed / InsufficientStock / Depleted boundary)
-        var disposedBatch = new DrugBatch(1, 1, "LOT-DISP", new DateTime(2025, 1, 1), new DateTime(2027, 1, 1), 20, 0, 40_000m, BatchStatus.Disposed, id: 88);
-        Assert.Throws<InvalidStateTransitionException>(() => disposedBatch.ReverseRestoredStock(1, cancelTime));
-
-        var lowStockBatch = new DrugBatch(1, 1, "LOT-LOW", new DateTime(2025, 1, 1), new DateTime(2027, 1, 1), 20, 2, 40_000m, BatchStatus.Active, id: 89);
-        Assert.Throws<InsufficientStockException>(() => lowStockBatch.ReverseRestoredStock(3, cancelTime));
-        Assert.Equal(2, lowStockBatch.QuantityOnHand);
-
-        // Biên đúng bằng QuantityOnHand (2 == 2) -> về 0 & chuyển Depleted
-        lowStockBatch.ReverseRestoredStock(2, cancelTime);
-        Assert.Equal(0, lowStockBatch.QuantityOnHand);
-        Assert.Equal(BatchStatus.Depleted, lowStockBatch.Status);
     }
 
     [Fact]

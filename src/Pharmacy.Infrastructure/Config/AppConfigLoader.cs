@@ -12,7 +12,12 @@ public sealed record PharmacyAppConfig(
     int InvoiceCancelWindowHours,
     int CommandTimeoutSeconds,
     string LogDirectory,
-    string SourceFilePath);
+    string SourceFilePath,
+    string VietQrBankBin = "",
+    string VietQrBankShortName = "",
+    string VietQrAccountNumber = "",
+    string VietQrAccountName = "",
+    string? VietQrTransferPrefix = null);
 
 /// <summary>
 /// Bộ nạp cấu hình duy nhất đọc từ tệp appsettings.json (0 hard-code chuỗi kết nối hay đường dẫn máy).
@@ -84,13 +89,22 @@ public static class AppConfigLoader
             ? "logs"
             : appSection.LogDirectory.Trim();
 
+        RawVietQrSection vietQrSection = root?.VietQr ?? new RawVietQrSection();
+
         return new PharmacyAppConfig(
             ConnectionString: connectionString,
             NearExpiryWarningDays: nearExpiryWarningDays,
             InvoiceCancelWindowHours: invoiceCancelWindowHours,
             CommandTimeoutSeconds: commandTimeoutSeconds,
             LogDirectory: logDirectory,
-            SourceFilePath: resolvedPath);
+            SourceFilePath: resolvedPath,
+            VietQrBankBin: vietQrSection.BankBin?.Trim() ?? string.Empty,
+            VietQrBankShortName: vietQrSection.BankShortName?.Trim() ?? string.Empty,
+            VietQrAccountNumber: vietQrSection.AccountNumber?.Trim() ?? string.Empty,
+            VietQrAccountName: vietQrSection.AccountName?.Trim() ?? string.Empty,
+            VietQrTransferPrefix: string.IsNullOrWhiteSpace(vietQrSection.TransferPrefix)
+                ? null
+                : vietQrSection.TransferPrefix.Trim());
     }
 
     /// <summary>
@@ -148,6 +162,16 @@ public static class AppConfigLoader
     {
         public RawConnectionStringsSection? ConnectionStrings { get; init; }
         public RawAppSettingsSection? AppSettings { get; init; }
+        public RawVietQrSection? VietQr { get; init; }
+    }
+
+    private sealed class RawVietQrSection
+    {
+        public string? BankBin { get; init; }
+        public string? BankShortName { get; init; }
+        public string? AccountNumber { get; init; }
+        public string? AccountName { get; init; }
+        public string? TransferPrefix { get; init; }
     }
 
     private sealed class RawConnectionStringsSection

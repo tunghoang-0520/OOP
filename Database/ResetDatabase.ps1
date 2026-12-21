@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$ServerInstance = ".\SQLEXPRESS",
     [string]$DatabaseName = "PharmacyManagementDB",
     [string]$Username = "",

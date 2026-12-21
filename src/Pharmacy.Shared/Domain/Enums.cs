@@ -50,12 +50,3 @@ public enum PaymentMethod
     Cash = 1,
     BankTransfer = 2
 }
-
-/// <summary>
-/// Trạng thái ca làm việc thu ngân tại quầy POS.
-/// </summary>
-public enum WorkShiftStatus
-{
-    Open = 1,
-    Closed = 2
-}

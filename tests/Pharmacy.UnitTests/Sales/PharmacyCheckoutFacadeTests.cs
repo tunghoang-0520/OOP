@@ -268,6 +268,7 @@ public sealed class PharmacyCheckoutFacadeTests
     [Fact]
     public void CompleteSale_WithMultipleDiscountModes_ThrowsBusinessRuleException()
     {
+        // Arrange
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(1, "admin", "Quản Trị Viên", UserRole.Admin);
         var inventoryServiceMock = new Mock<IInventoryService>();
@@ -290,6 +291,7 @@ public sealed class PharmacyCheckoutFacadeTests
             new Mock<IPharmacyEventBus>().Object,
             userContext);
 
+        // Act & Assert
         Assert.Throws<BusinessRuleException>(() =>
             facade.CompleteSale(new CompleteSaleRequest(
                 InvoiceCode: "HD-POS-MULTI",
@@ -302,6 +304,7 @@ public sealed class PharmacyCheckoutFacadeTests
     [Fact]
     public void CompleteSale_WithManualDiscountAsPharmacist_WhenDisallowed_ThrowsUnauthorized()
     {
+        // Arrange
         var userContext = new CurrentUserContext();
         userContext.SetCurrentUser(2, "banhang01", "Nhân Viên Bán Hàng", UserRole.Pharmacist);
 
@@ -326,6 +329,7 @@ public sealed class PharmacyCheckoutFacadeTests
             new Mock<IPharmacyEventBus>().Object,
             userContext);
 
+        // Act & Assert
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             facade.CompleteSale(new CompleteSaleRequest(
                 InvoiceCode: "HD-POS-MANUAL-DENY",

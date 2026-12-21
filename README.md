@@ -28,7 +28,7 @@ dotnet run --project src\Pharmacy.WebApi
 - Đổi cổng / tắt tự mở trình duyệt: đặt `ASPNETCORE_URLS` hoặc `PHARMACY_NO_BROWSER=1`.
 
 ## Cơ sở dữ liệu (`Database/`)
-`01_CreateSchema_3NF.sql` · `02_SeedData_120Plus.sql` · `03_AddInventoryRulesAndUnitConversions.sql` · `04_SeedBoundaryTestData.sql` · `05_ConvertTabletDrugsToBasePill.sql` · `ResetDatabase.ps1` (19 bảng).
+`01_CreateSchema_3NF.sql` · `02_SeedData_120Plus.sql` · `03_AddInventoryRulesAndUnitConversions.sql` · `04_SeedBoundaryTestData.sql` · `05_ConvertTabletDrugsToBasePill.sql` · `ResetDatabase.ps1` (17 bảng).
 
 ## Tài khoản mẫu (`dbo.[User]`)
 | Username | Vai trò | Trạng thái |

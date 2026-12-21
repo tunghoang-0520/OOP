@@ -35,7 +35,12 @@ public sealed record SystemBusinessConfig(
     bool RequireOriginalInvoiceForReturn = SystemBusinessConfig.DefaultRequireOriginalInvoiceForReturn,
     int LoyaltyEarnAmountPerPoint = SystemBusinessConfig.DefaultLoyaltyEarnAmountPerPoint,
     int LoyaltyPointRedemptionValue = SystemBusinessConfig.DefaultLoyaltyPointRedemptionValue,
-    int MaxLoyaltyRedeemPercent = SystemBusinessConfig.DefaultMaxLoyaltyRedeemPercent)
+    int MaxLoyaltyRedeemPercent = SystemBusinessConfig.DefaultMaxLoyaltyRedeemPercent,
+    string VietQrBankBin = "",
+    string VietQrBankShortName = "",
+    string VietQrAccountNumber = "",
+    string VietQrAccountName = "",
+    string? VietQrTransferPrefix = null)
 {
     public const int DefaultNearExpiryWarningDays = 30;
     public const int DefaultInvoiceCancelWindowHours = 24;

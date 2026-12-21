@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Pharmacy.Infrastructure.Config;
 using Pharmacy.Inventory.Patterns;
 using Pharmacy.Inventory.Services;
 using Pharmacy.Sales.Repositories;

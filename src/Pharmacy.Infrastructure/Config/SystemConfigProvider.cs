@@ -24,6 +24,11 @@ public sealed class SystemConfigProvider : ISystemConfigProvider
             InvoiceCancelWindowHours: appConfig.InvoiceCancelWindowHours,
             ReturnWindowDays: SystemBusinessConfig.DefaultReturnWindowDays,
             CommandTimeoutSeconds: appConfig.CommandTimeoutSeconds,
-            LogDirectory: appConfig.LogDirectory);
+            LogDirectory: appConfig.LogDirectory,
+            VietQrBankBin: appConfig.VietQrBankBin,
+            VietQrBankShortName: appConfig.VietQrBankShortName,
+            VietQrAccountNumber: appConfig.VietQrAccountNumber,
+            VietQrAccountName: appConfig.VietQrAccountName,
+            VietQrTransferPrefix: appConfig.VietQrTransferPrefix);
     }
 }

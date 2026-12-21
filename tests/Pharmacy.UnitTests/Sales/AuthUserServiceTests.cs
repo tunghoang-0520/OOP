@@ -76,6 +76,7 @@ public sealed class AuthUserServiceTests
     [InlineData(UserRole.WarehouseManager)]
     public void UserManagement_ByNonAdmin_ThrowsUnauthorizedForAllAdminOperations(UserRole role)
     {
+        // Arrange
         var hasher = new DeterministicTestPasswordHasher();
         var userRepoMock = new Mock<IUserRepository>(MockBehavior.Strict);
         var userContext = new CurrentUserContext();
@@ -83,6 +84,7 @@ public sealed class AuthUserServiceTests
 
         var service = new AuthUserService(userRepoMock.Object, hasher, userContext);
 
+        // Act & Assert
         Assert.Throws<UnauthorizedAccessDomainException>(() => service.SearchUsers());
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             service.CreateUser("NV099", "newuser", "Pass@123", "User Mới", UserRole.Pharmacist));

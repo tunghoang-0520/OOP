@@ -16,11 +16,7 @@ internal static class CheckoutDiscountApplier
         DateTime saleDate)
     {
         IDiscountStrategy discountStrategy = resolver.Resolve(discountStrategyCode);
-        Promotion? appliedPromotion = discountStrategy switch
-        {
-            CatalogPromotionDiscountStrategy catalogPromotion => catalogPromotion.Promotion,
-            _ => null
-        };
+        Promotion? appliedPromotion = discountStrategy.AssociatedPromotion;
 
         if (appliedPromotion is not null)
         {
@@ -101,14 +97,10 @@ internal static class CheckoutDiscountApplier
         {
             ApplyManualDiscount(request.ManualDiscountAmount, invoice, userContext, systemConfigProvider, saleDate);
         }
-        else if (discountStrategy is CatalogPromotionDiscountStrategy catalogPromoStrategy)
-        {
-            decimal promoDiscount = catalogPromoStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
-            invoice.ApplyDiscountAmount(promoDiscount, catalogPromoStrategy.Code, saleDate);
-        }
         else
         {
-            invoice.ApplyDiscount(discountStrategy, customer, saleDate);
+            decimal discount = discountStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
+            invoice.ApplyDiscountAmount(discount, discountStrategy.Code, saleDate);
         }
     }
 

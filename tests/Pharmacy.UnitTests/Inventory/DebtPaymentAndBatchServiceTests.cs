@@ -2,7 +2,6 @@ using Moq;
 using Pharmacy.Inventory.Domain;
 using Pharmacy.Inventory.Repositories;
 using Pharmacy.Inventory.Services;
-using Pharmacy.Sales.Domain;
 using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Events;
@@ -20,6 +19,40 @@ public sealed class DebtPaymentAndBatchServiceTests
         var context = new CurrentUserContext();
         context.SetCurrentUser(userId, username, $"User {username}", role);
         return context;
+    }
+
+    private sealed class StubSalesInvoiceDocument : BaseDocument
+    {
+        private readonly decimal _amount;
+        private readonly int _lineCount;
+
+        public StubSalesInvoiceDocument(
+            string invoiceCode,
+            DateTime documentDate,
+            int createdByUserId,
+            decimal amount,
+            int lineCount,
+            DocumentStatus status = DocumentStatus.Completed)
+            : base(invoiceCode, documentDate, createdByUserId, status)
+        {
+            _amount = amount;
+            _lineCount = lineCount;
+        }
+
+        public override string DocumentTypeCode => "HD";
+
+        public override decimal CalculateTotalAmount() => _amount;
+
+        public override void ValidateBusinessInvariants()
+        {
+            if (_amount <= 0m || _lineCount <= 0)
+            {
+                throw new BusinessRuleException("Chứng từ Stub hóa đơn không hợp lệ.");
+            }
+        }
+
+        public override DocumentLedgerSummary GetLedgerSummary() =>
+            new(DocumentTypeCode, DocumentCode, DocumentDate, Status, _amount, _lineCount, "Stub Invoice TV2");
     }
 
     [Theory]
@@ -203,7 +236,7 @@ public sealed class DebtPaymentAndBatchServiceTests
     [Fact]
     public void UT28_DocumentAuditEngine_WithDebtPaymentImportAndSalesInvoice_ShouldSupportCrossModuleLsp()
     {
-        // Arrange (Cross-Module LSP: SupplierDebtPayment TV1 + ImportReceipt TV1 + Invoice TV2 qua BaseDocument)
+        // Arrange (Cross-Module LSP: SupplierDebtPayment TV1 + ImportReceipt TV1 + StubSalesInvoiceDocument qua BaseDocument)
         var paymentDoc = new SupplierDebtPayment(
             paymentCode: "PCN-LSP-01",
             paymentDate: FixedDate,
@@ -218,9 +251,13 @@ public sealed class DebtPaymentAndBatchServiceTests
         importDoc.AddLineItem(1, "LOT-LSP", FixedDate.AddMonths(-2), FixedDate.AddYears(1), 10, 50_000m, FixedDate);
         importDoc.Approve(FixedDate); // 500,000 VNĐ
 
-        var salesInvoice = new Invoice("HD-LSP-01", FixedDate, createdByUserId: 3, id: 3);
-        salesInvoice.AddLineItem(1, 1, 2, 65_000m, 45_000m, FixedDate);
-        salesInvoice.Complete(now: FixedDate); // 130,000 VNĐ
+        var salesInvoice = new StubSalesInvoiceDocument(
+            invoiceCode: "HD-LSP-01",
+            documentDate: FixedDate,
+            createdByUserId: 3,
+            amount: 130_000m,
+            lineCount: 1,
+            status: DocumentStatus.Completed); // 130,000 VNĐ
 
         var auditEngine = new DocumentAuditEngine();
 

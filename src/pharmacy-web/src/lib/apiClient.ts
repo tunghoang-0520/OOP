@@ -54,8 +54,9 @@ async function handleResponse<T>(res: Response): Promise<T> {
         details: parsed.details,
       };
     }
-  } catch {
+  } catch (err) {
     // Giữ thông báo mặc định nếu không parse được JSON
+    console.warn(`Không thể parse phản hồi lỗi JSON (HTTP ${res.status}):`, err);
   }
 
   if (res.status === 401 && unauthorizedHandler) {

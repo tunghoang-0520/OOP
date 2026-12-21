@@ -160,7 +160,7 @@ public sealed class SalesService
         decimal discount;
         if (items is { Count: > 0 }
             && _inventoryQueryService is not null
-            && strategy is CatalogPromotionDiscountStrategy)
+            && strategy.RequiresDrugDetails)
         {
             var drugMap = new Dictionary<int, DrugSummaryDto>();
             int syntheticBatchId = 1;
@@ -197,12 +197,9 @@ public sealed class SalesService
                     now: effectiveTime);
             }
 
-            discount = strategy switch
-            {
-                CatalogPromotionDiscountStrategy catalogPromo when previewInvoice.Items.Count > 0
-                    => catalogPromo.CalculateDiscountForDrugs(previewInvoice, customer, drugMap),
-                _ => strategy.CalculateDiscount(previewInvoice, customer)
-            };
+            discount = previewInvoice.Items.Count > 0
+                ? strategy.CalculateDiscountForDrugs(previewInvoice, customer, drugMap)
+                : strategy.CalculateDiscount(previewInvoice, customer);
         }
         else
         {

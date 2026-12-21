@@ -35,20 +35,21 @@ public sealed class RoleGuardTests
     [Fact]
     public void RoleGuard_DynamicFeatureScope_OverridesAndRestoresOnDispose()
     {
+        // Arrange
         var warehouse = new FakeUserContext { UserId = 4, Username = "kho01", FullName = "Thủ kho", Role = UserRole.WarehouseManager };
 
-        // Outside scope: static check rejects WarehouseManager for Pharmacist-only action
+        // Act & Assert — Outside scope: static check rejects WarehouseManager for Pharmacist-only action
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             RoleGuard.RequireRoles(warehouse, UserRole.Admin, UserRole.Pharmacist));
 
-        // Inside dynamic scope where WarehouseManager is granted access: allowed
+        // Act & Assert — Inside dynamic scope where WarehouseManager is granted access: allowed
         using (RoleGuard.BeginDynamicFeatureScope([UserRole.Admin, UserRole.WarehouseManager]))
         {
             RoleGuard.RequireRoles(warehouse, UserRole.Admin, UserRole.Pharmacist);
             Assert.True(RoleGuard.HasAnyRole(warehouse, UserRole.Admin, UserRole.Pharmacist));
         }
 
-        // After dispose: static check is restored
+        // Assert — After dispose: static check is restored
         Assert.Throws<UnauthorizedAccessDomainException>(() =>
             RoleGuard.RequireRoles(warehouse, UserRole.Admin, UserRole.Pharmacist));
     }
@@ -58,9 +59,11 @@ public sealed class RoleGuardTests
     [InlineData(UserRole.Pharmacist)]
     public void RoleGuard_DynamicFeatureScope_NeverEscalatesAdminOnlyGuard(UserRole nonAdminRole)
     {
+        // Arrange
         var nonAdmin = new FakeUserContext { UserId = 4, Username = "staff", FullName = "Staff", Role = nonAdminRole };
         var admin = new FakeUserContext { UserId = 1, Username = "admin", FullName = "Admin", Role = UserRole.Admin };
 
+        // Act & Assert
         using (RoleGuard.BeginDynamicFeatureScope([UserRole.Admin, UserRole.WarehouseManager, UserRole.Pharmacist]))
         {
             Assert.Throws<UnauthorizedAccessDomainException>(() =>

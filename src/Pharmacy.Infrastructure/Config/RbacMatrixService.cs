@@ -34,14 +34,15 @@ public sealed class RbacMatrixService
         new("pos", "Quản lý Bán thuốc", "Bán thuốc (/pos)", "/pos", "Toàn quyền", null, "Toàn quyền"),
         new("invoices", "Quản lý Bán thuốc", "Quản lý Hóa đơn (/invoices)", "/invoices", "Toàn quyền", null, "Toàn quyền"),
         new("returns", "Quản lý Bán thuốc", "Trả hàng (/returns)", "/returns", "Toàn quyền", null, "Toàn quyền"),
-        new("shifts", "Quản lý Bán thuốc", "Quản lý Ca (/shifts)", "/shifts", "Toàn quyền", null, "Toàn quyền"),
 
-        // 5. Báo cáo (BC01–BC05)
-        new("reports-inventory", "Báo cáo", "Báo cáo Tồn kho (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
-        new("reports-procurement", "Báo cáo", "Báo cáo Nhập hàng (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
-        new("reports-revenue", "Báo cáo", "Báo cáo Doanh thu (/reports/revenue)", "/reports/revenue", "Toàn quyền", null, "Xem"),
-        new("reports-prescriptions", "Báo cáo", "Báo cáo Đơn thuốc (/reports/prescriptions)", "/reports/prescriptions", "Toàn quyền", null, "Xem"),
-        new("reports-profit", "Báo cáo", "Báo cáo Lợi nhuận (/reports/profit)", "/reports/profit", "Toàn quyền", null, null),
+        // 5. Báo cáo Kho (BC01–BC02)
+        new("reports-inventory", "Báo cáo Kho", "Báo cáo Tồn kho (/reports/inventory)", "/reports/inventory", "Toàn quyền", "Toàn quyền", null),
+        new("reports-procurement", "Báo cáo Kho", "Báo cáo Nhập hàng (/reports/procurement)", "/reports/procurement", "Toàn quyền", "Toàn quyền", null),
+
+        // 6. Báo cáo Doanh Thu (BC03–BC05)
+        new("reports-revenue", "Báo cáo Doanh Thu", "Báo cáo Doanh thu (/reports/revenue)", "/reports/revenue", "Toàn quyền", null, "Xem"),
+        new("reports-prescriptions", "Báo cáo Doanh Thu", "Báo cáo Đơn thuốc (/reports/prescriptions)", "/reports/prescriptions", "Toàn quyền", null, "Xem"),
+        new("reports-profit", "Báo cáo Doanh Thu", "Báo cáo Lợi nhuận (/reports/profit)", "/reports/profit", "Toàn quyền", null, null),
     ];
 
     private readonly IRbacMatrixRepository _repository;

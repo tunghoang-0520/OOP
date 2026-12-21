@@ -70,7 +70,7 @@ public static class PharmacyComposition
             autoSubscribe: true));
         services.AddSingleton<RealtimeEventBroadcaster>();
 
-        // 15 core ADO.NET repositories (plus RbacMatrix registered above = 16 total)
+        // 13 core ADO.NET repositories (plus RbacMatrix registered above = 14 total)
         services.AddSingleton<IDrugRepository, SqlDrugRepository>();
         services.AddSingleton<IDrugUnitConversionRepository, SqlDrugUnitConversionRepository>();
         services.AddSingleton<IDrugBatchRepository, SqlDrugBatchRepository>();
@@ -84,9 +84,7 @@ public static class PharmacyComposition
         services.AddSingleton<IPromotionRepository, SqlPromotionRepository>();
         services.AddSingleton<IInvoiceRepository, SqlInvoiceRepository>();
         services.AddSingleton<IReturnReceiptRepository, SqlReturnReceiptRepository>();
-        services.AddSingleton<IWorkShiftRepository, SqlWorkShiftRepository>();
         services.AddSingleton<IConsolidatedReportRepository, SqlConsolidatedReportRepository>();
-        services.AddSingleton<IVietQrSettingRepository, SqlVietQrSettingRepository>();
 
         // Scoped per HTTP request: RBAC Context & ACID UnitOfWork
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
@@ -119,7 +117,6 @@ public static class PharmacyComposition
         services.AddScoped<CustomerService>();
         services.AddScoped<PromotionService>();
         services.AddScoped<SalesService>();
-        services.AddScoped<WorkShiftService>();
         services.AddScoped<ReturnExchangeService>();
         services.AddScoped<ConsolidatedReportService>();
         services.AddScoped<VietQrService>();

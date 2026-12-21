@@ -1,6 +1,5 @@
-using Pharmacy.Sales.Domain;
 using Pharmacy.Sales.Patterns;
-using Pharmacy.Sales.Repositories;
+using Pharmacy.Shared.Contracts;
 using Pharmacy.Shared.Domain;
 using Pharmacy.Shared.Exceptions;
 using Pharmacy.Shared.Security;
@@ -8,71 +7,69 @@ using Pharmacy.Shared.Security;
 namespace Pharmacy.Sales.Services;
 
 /// <summary>
-/// Dịch vụ cấu hình tài khoản ngân hàng VietQR và sinh mã QR động cho POS.
+/// Thông tin tài khoản ngân hàng VietQR đọc từ cấu hình ngoài appsettings.json.
+/// </summary>
+public sealed record VietQrAccountInfo(
+    string BankBin,
+    string BankShortName,
+    string AccountNumber,
+    string AccountName,
+    string? TransferPrefix);
+
+/// <summary>
+/// Dịch vụ sinh mã VietQR động cho POS dựa trên cấu hình ngoài appsettings.json (không cần bảng DB riêng).
 /// </summary>
 public sealed class VietQrService
 {
-    private readonly IVietQrSettingRepository _repository;
+    private readonly ISystemConfigProvider _configProvider;
     private readonly ICurrentUserContext _userContext;
 
-    public VietQrService(IVietQrSettingRepository repository, ICurrentUserContext userContext)
+    public VietQrService(ISystemConfigProvider configProvider, ICurrentUserContext userContext)
     {
-        ArgumentNullException.ThrowIfNull(repository);
+        ArgumentNullException.ThrowIfNull(configProvider);
         ArgumentNullException.ThrowIfNull(userContext);
 
-        _repository = repository;
+        _configProvider = configProvider;
         _userContext = userContext;
     }
 
-    public VietQrSetting? GetCurrentSetting()
+    public VietQrAccountInfo? GetCurrentSetting()
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
-        return _repository.GetCurrent();
-    }
-
-    public VietQrSetting SaveSetting(
-        string bankBin,
-        string bankShortName,
-        string accountNumber,
-        string accountName,
-        string? transferPrefix)
-    {
-        RoleGuard.RequireRoles(_userContext, UserRole.Admin);
-
-        VietQrSetting? existing = _repository.GetCurrent();
-        if (existing is null)
+        SystemBusinessConfig cfg = _configProvider.Current;
+        if (string.IsNullOrWhiteSpace(cfg.VietQrBankBin) ||
+            string.IsNullOrWhiteSpace(cfg.VietQrAccountNumber) ||
+            string.IsNullOrWhiteSpace(cfg.VietQrAccountName))
         {
-            var created = new VietQrSetting(
-                bankBin: bankBin,
-                bankShortName: bankShortName,
-                accountNumber: accountNumber,
-                accountName: accountName,
-                transferPrefix: transferPrefix,
-                updatedByUserId: _userContext.UserId);
-            return _repository.Upsert(created);
+            return null;
         }
 
-        existing.Update(
-            bankBin: bankBin,
-            bankShortName: bankShortName,
-            accountNumber: accountNumber,
-            accountName: accountName,
-            transferPrefix: transferPrefix,
-            updatedByUserId: _userContext.UserId);
-        return _repository.Upsert(existing);
+        return new VietQrAccountInfo(
+            BankBin: cfg.VietQrBankBin,
+            BankShortName: string.IsNullOrWhiteSpace(cfg.VietQrBankShortName) ? cfg.VietQrBankBin : cfg.VietQrBankShortName,
+            AccountNumber: cfg.VietQrAccountNumber,
+            AccountName: cfg.VietQrAccountName,
+            TransferPrefix: cfg.VietQrTransferPrefix);
     }
 
     public VietQrPayloadResult GenerateDynamicQr(string invoiceCode, decimal amount)
     {
         RoleGuard.RequireRoles(_userContext, UserRole.Admin, UserRole.Pharmacist);
 
-        VietQrSetting? setting = _repository.GetCurrent();
+        VietQrAccountInfo? setting = GetCurrentSetting();
         if (setting is null)
         {
             throw new BusinessRuleException(
-                "Chưa cấu hình tài khoản ngân hàng VietQR. Vui lòng liên hệ Quản trị viên (Admin) thiết lập tại mục Cài đặt VietQR.");
+                "Chưa cấu hình tài khoản ngân hàng VietQR. Vui lòng thiết lập mục 'VietQr' trong tệp appsettings.json.");
         }
 
-        return VietQrPayloadBuilder.Build(setting, invoiceCode, amount);
+        return VietQrPayloadBuilder.Build(
+            setting.BankBin,
+            setting.BankShortName,
+            setting.AccountNumber,
+            setting.AccountName,
+            setting.TransferPrefix,
+            invoiceCode,
+            amount);
     }
 }

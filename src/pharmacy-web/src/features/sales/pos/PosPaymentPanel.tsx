@@ -1,4 +1,4 @@
-import { Copy, QrCode, Settings } from 'lucide-react';
+import { Copy, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '../../../lib/apiClient';
 import { formatNumber, formatVnd } from '../../../lib/formatters';
@@ -8,10 +8,10 @@ type PosState = ReturnType<typeof usePosCheckout>;
 
 export function PosPaymentPanel({ state }: { state: PosState }) {
   const {
-    isAdmin, inventoryRules, navigate,
+    isAdmin, inventoryRules,
     invoiceCode, discountMode, staticStrategies, selectedPolicyCode, parsedRedeemPoints, appliedPromo,
     paymentMethod, overrideNearExpiryLock, setOverrideNearExpiryLock,
-    cart, setError, hasOpenShift,
+    cart, setError,
     subtotal, discountAmount, finalTotal, estimatedPoints, includedVatAmount,
     inlineVietQr, loadingInlineQr, inlineQrError, copyText, checkoutMutation,
   } = state;
@@ -65,11 +65,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
               <span>Mã VietQR</span>
             </div>
             <div className="inline-flex items-center gap-2">
-              {isAdmin && (
-                <button type="button" onClick={() => navigate('/vietqr-settings')} className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant hover:text-primary cursor-pointer">
-                  <Settings className="w-3 h-3" /> Cài đặt TK
-                </button>
-              )}
+              <span className="text-[11px] font-medium text-outline">Cấu hình qua appsettings.json</span>
             </div>
           </div>
 
@@ -88,11 +84,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
           ) : inlineQrError ? (
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-error text-[11px] space-y-1.5">
               <div>{inlineQrError instanceof ApiError || inlineQrError instanceof Error ? inlineQrError.message : 'Không thể tạo mã VietQR.'}</div>
-              {isAdmin && (
-                <button type="button" onClick={() => navigate('/vietqr-settings')} className="inline-flex items-center gap-1 font-semibold underline cursor-pointer">
-                  <Settings className="w-3 h-3" /> Thiết lập tài khoản ngân hàng ngay
-                </button>
-              )}
+              <div className="text-[11px] text-error/90">Vui lòng kiểm tra mục <code>VietQr</code> trong tệp <code>appsettings.json</code>.</div>
             </div>
           ) : inlineVietQr ? (
             <div className="flex flex-col sm:flex-row items-center gap-3 bg-white p-2.5 rounded-xl border border-sky-200">
@@ -145,9 +137,8 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
 
       <button
         type="button"
-        disabled={checkoutMutation.isPending || cart.length === 0 || !hasOpenShift}
+        disabled={checkoutMutation.isPending || cart.length === 0}
         onClick={() => {
-          if (!hasOpenShift) { setError('Chưa có ca làm việc nào đang mở. Vui lòng mở ca trước khi thanh toán.'); return; }
           if (!invoiceCode.trim()) { setError('Mã hóa đơn không được để trống.'); return; }
           if (cart.length === 0) { setError('Giỏ hàng đang trống.'); return; }
           setError(null);
@@ -155,13 +146,11 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
         }}
         className="w-full h-11 rounded-xl btn-primary-gradient text-white text-sm font-bold cursor-pointer disabled:opacity-50"
       >
-        {!hasOpenShift
-          ? 'Vui lòng mở ca trước khi thanh toán'
-          : checkoutMutation.isPending
-            ? 'Đang xuất kho FEFO...'
-            : paymentMethod === 'BankTransfer' && finalTotal > 0
-              ? 'Xác nhận đã nhận tiền & Xuất kho FEFO'
-              : 'Thanh toán & Xuất kho FEFO'}
+        {checkoutMutation.isPending
+          ? 'Đang xuất kho FEFO...'
+          : paymentMethod === 'BankTransfer' && finalTotal > 0
+            ? 'Xác nhận đã nhận tiền & Xuất kho FEFO'
+            : 'Thanh toán & Xuất kho FEFO'}
       </button>
     </>
   );

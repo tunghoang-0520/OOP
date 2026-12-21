@@ -25,6 +25,10 @@ public sealed class CatalogPromotionDiscountStrategy : IDiscountStrategy
     public string DisplayName =>
         $"[CTKM] {Promotion.PromotionCode} — {Promotion.ProgramName} ({Promotion.GetDiscountSummary()})";
 
+    public bool RequiresDrugDetails => true;
+
+    public Promotion? AssociatedPromotion => Promotion;
+
     public decimal CalculateDiscount(Invoice invoice, Customer? customer)
     {
         ArgumentNullException.ThrowIfNull(invoice);

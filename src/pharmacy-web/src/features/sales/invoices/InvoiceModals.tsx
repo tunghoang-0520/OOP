@@ -80,12 +80,11 @@ export function InvoiceModals({
                 )}
               </div>
               <div>
-                <span className="text-outline block">Người bán &amp; Ca</span>
+                <span className="text-outline block">Người bán &amp; Thời gian</span>
                 <strong className="text-on-surface">
                   {invoiceDetail.header.createdByUserName}
                 </strong>
                 <div className="font-mono-data text-outline">
-                  {invoiceDetail.header.shiftCode ?? 'Chưa gắn ca'} •{' '}
                   {formatDateTime(invoiceDetail.header.documentDate)}
                 </div>
               </div>

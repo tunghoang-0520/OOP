@@ -18,7 +18,6 @@ public sealed class ReturnReceipt : BaseDocument
     public string ReturnDocumentCode => DocumentCode;
     public int OriginalInvoiceId { get; private set; }
     public int? CustomerId { get; private set; }
-    public int? ShiftId { get; private set; }
     public string Reason { get; private set; }
     public decimal TotalRefundAmount { get; private set; }
     public IReadOnlyList<ReturnReceiptItem> Items => _items.AsReadOnly();
@@ -37,8 +36,7 @@ public sealed class ReturnReceipt : BaseDocument
         string? notes = null,
         int id = 0,
         DateTime? createdAt = null,
-        DateTime? updatedAt = null,
-        int? shiftId = null)
+        DateTime? updatedAt = null)
         : base(returnDocumentCode, documentDate, createdByUserId, status, notes, id, createdAt, updatedAt)
     {
         if (originalInvoiceId <= 0)
@@ -49,11 +47,6 @@ public sealed class ReturnReceipt : BaseDocument
         if (customerId.HasValue && customerId.Value <= 0)
         {
             throw new ValidationDomainException("Mã khách hàng trên phiếu trả hàng không hợp lệ.");
-        }
-
-        if (shiftId.HasValue && shiftId.Value <= 0)
-        {
-            throw new ValidationDomainException("Mã ca làm việc trên phiếu trả hàng phải lớn hơn 0.");
         }
 
         if (string.IsNullOrWhiteSpace(reason))
@@ -68,7 +61,6 @@ public sealed class ReturnReceipt : BaseDocument
 
         OriginalInvoiceId = originalInvoiceId;
         CustomerId = customerId;
-        ShiftId = shiftId;
         Reason = reason.Trim();
         TotalRefundAmount = totalRefundAmount;
     }

@@ -41,8 +41,9 @@ export function AlertStreamProvider({ children }: { children: React.ReactNode })
       try {
         const alertList = await apiGet<InventoryAlertItem[]>('/api/events/alerts');
         setAlerts(alertList);
-      } catch {
+      } catch (err) {
         // Bỏ qua lỗi mạng tạm thời
+        console.warn('Không thể tải cảnh báo tồn kho:', err);
       }
     };
 
@@ -54,8 +55,9 @@ export function AlertStreamProvider({ children }: { children: React.ReactNode })
       try {
         const metricSnap = await apiGet<DashboardMetricsSnapshot>('/api/events/metrics');
         setMetrics(metricSnap);
-      } catch {
+      } catch (err) {
         // Bỏ qua lỗi mạng tạm thời
+        console.warn('Không thể tải chỉ số tổng quan:', err);
       }
     };
 
@@ -79,7 +81,7 @@ export function AlertStreamProvider({ children }: { children: React.ReactNode })
           refreshNow();
         }
       } catch {
-        // Ignore malformed heartbeat
+        // Ignore malformed or non-JSON SSE heartbeat frames
       }
     };
 

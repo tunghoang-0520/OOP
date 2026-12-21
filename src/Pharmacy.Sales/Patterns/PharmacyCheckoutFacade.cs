@@ -22,7 +22,6 @@ public sealed class PharmacyCheckoutFacade
     private readonly ICurrentUserContext _userContext;
     private readonly IReturnReceiptRepository? _returnReceiptRepo;
     private readonly ISystemConfigProvider? _systemConfigProvider;
-    private readonly IWorkShiftRepository? _shiftRepo;
     private readonly IPromotionRepository? _promotionRepo;
 
     public PharmacyCheckoutFacade(
@@ -36,7 +35,6 @@ public sealed class PharmacyCheckoutFacade
         ICurrentUserContext userContext,
         IReturnReceiptRepository? returnReceiptRepo = null,
         ISystemConfigProvider? systemConfigProvider = null,
-        IWorkShiftRepository? shiftRepo = null,
         IPromotionRepository? promotionRepo = null)
     {
         ArgumentNullException.ThrowIfNull(inventoryService);
@@ -58,7 +56,6 @@ public sealed class PharmacyCheckoutFacade
         _userContext = userContext;
         _returnReceiptRepo = returnReceiptRepo;
         _systemConfigProvider = systemConfigProvider;
-        _shiftRepo = shiftRepo;
         _promotionRepo = promotionRepo;
     }
 
@@ -123,10 +120,6 @@ public sealed class PharmacyCheckoutFacade
         _uow.BeginTransaction();
         try
         {
-            int? activeShiftId = _shiftRepo is null
-                ? null
-                : (_shiftRepo.GetCurrentOpen(_uow) ?? throw new BusinessRuleException("Chưa có ca làm việc nào đang mở. Vui lòng mở ca trước khi thanh toán hóa đơn POS.")).Id;
-
             customer = LoadAndValidateCustomerInTransaction(request.CustomerId, out previousTier);
             CheckoutDiscountApplier.ValidatePromotionEligibilityInTransaction(appliedPromotion, customer, drugMap);
 
@@ -137,8 +130,7 @@ public sealed class PharmacyCheckoutFacade
                 customerId: customer?.Id,
                 paymentMethod: request.PaymentMethod,
                 notes: request.Notes,
-                createdAt: saleDate,
-                shiftId: activeShiftId);
+                createdAt: saleDate);
 
             AllocateAndAddInvoiceLines(invoice, orderedDrugIds, groupedItems, drugMap, saleDate, request.OverrideNearExpiryLock);
             CheckoutDiscountApplier.ApplyInvoiceDiscount(request, invoice, customer, discountStrategy, drugMap, _userContext, _systemConfigProvider, saleDate);
