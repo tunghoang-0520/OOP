@@ -22,6 +22,8 @@ public sealed class PharmacyCheckoutFacade
     private readonly ICurrentUserContext _userContext;
     private readonly IReturnReceiptRepository? _returnReceiptRepo;
     private readonly ISystemConfigProvider? _systemConfigProvider;
+    private readonly IWorkShiftRepository? _shiftRepo;
+    private readonly IPromotionRepository? _promotionRepo;
 
     public PharmacyCheckoutFacade(
         IInventoryService inventoryService,
@@ -33,7 +35,9 @@ public sealed class PharmacyCheckoutFacade
         IPharmacyEventBus eventBus,
         ICurrentUserContext userContext,
         IReturnReceiptRepository? returnReceiptRepo = null,
-        ISystemConfigProvider? systemConfigProvider = null)
+        ISystemConfigProvider? systemConfigProvider = null,
+        IWorkShiftRepository? shiftRepo = null,
+        IPromotionRepository? promotionRepo = null)
     {
         ArgumentNullException.ThrowIfNull(inventoryService);
         ArgumentNullException.ThrowIfNull(inventoryQueryService);
@@ -54,18 +58,20 @@ public sealed class PharmacyCheckoutFacade
         _userContext = userContext;
         _returnReceiptRepo = returnReceiptRepo;
         _systemConfigProvider = systemConfigProvider;
+        _shiftRepo = shiftRepo;
+        _promotionRepo = promotionRepo;
     }
 
     public CompleteSaleResult CompleteSale(CompleteSaleRequest request)
     {
         int actorUserId = CheckoutValidationHelper.AuthorizeAndValidateSaleRequest(_userContext, _systemConfigProvider, request, out DateTime saleDate);
         Dictionary<int, List<SaleItemRequest>> groupedItems = CheckoutValidationHelper.GroupAndValidateItems(request.Items, out List<int> orderedDrugIds);
-        IDiscountStrategy discountStrategy = _discountStrategyResolver.Resolve(request.DiscountStrategyCode);
+        (IDiscountStrategy discountStrategy, Promotion? appliedPromotion) = CheckoutDiscountApplier.ResolveAndValidatePromotion(_discountStrategyResolver, request.DiscountStrategyCode, saleDate);
         Dictionary<int, DrugSummaryDto> drugMap = CheckoutValidationHelper.LoadActiveDrugs(_inventoryQueryService, orderedDrugIds);
 
         Invoice invoice = ExecuteSaleTransaction(
             request, actorUserId, saleDate, groupedItems, orderedDrugIds,
-            discountStrategy, drugMap,
+            discountStrategy, appliedPromotion, drugMap,
             out Customer? customer, out CustomerTier? previousTier, out int pointsEarned);
 
         // Observer: chỉ phát sự kiện sau khi Transaction Commit thành công
@@ -103,6 +109,7 @@ public sealed class PharmacyCheckoutFacade
         Dictionary<int, List<SaleItemRequest>> groupedItems,
         List<int> orderedDrugIds,
         IDiscountStrategy discountStrategy,
+        Promotion? appliedPromotion,
         Dictionary<int, DrugSummaryDto> drugMap,
         out Customer? customer,
         out CustomerTier? previousTier,
@@ -116,7 +123,12 @@ public sealed class PharmacyCheckoutFacade
         _uow.BeginTransaction();
         try
         {
+            int? activeShiftId = _shiftRepo is null
+                ? null
+                : (_shiftRepo.GetCurrentOpen(_uow) ?? throw new BusinessRuleException("Chưa có ca làm việc nào đang mở. Vui lòng mở ca trước khi thanh toán hóa đơn POS.")).Id;
+
             customer = LoadAndValidateCustomerInTransaction(request.CustomerId, out previousTier);
+            CheckoutDiscountApplier.ValidatePromotionEligibilityInTransaction(appliedPromotion, customer, drugMap);
 
             var invoice = new Invoice(
                 invoiceCode: request.InvoiceCode,
@@ -125,10 +137,11 @@ public sealed class PharmacyCheckoutFacade
                 customerId: customer?.Id,
                 paymentMethod: request.PaymentMethod,
                 notes: request.Notes,
-                createdAt: saleDate);
+                createdAt: saleDate,
+                shiftId: activeShiftId);
 
             AllocateAndAddInvoiceLines(invoice, orderedDrugIds, groupedItems, drugMap, saleDate, request.OverrideNearExpiryLock);
-            CheckoutDiscountApplier.ApplyInvoiceDiscount(request, invoice, customer, discountStrategy, _userContext, _systemConfigProvider, saleDate);
+            CheckoutDiscountApplier.ApplyInvoiceDiscount(request, invoice, customer, discountStrategy, drugMap, _userContext, _systemConfigProvider, saleDate);
 
             // BR10: tích điểm & thăng hạng thành viên
             if (customer is not null)
@@ -138,6 +151,11 @@ public sealed class PharmacyCheckoutFacade
 
             invoice.Complete(pointsEarned, saleDate);
             _invoiceRepo.Insert(invoice, _uow);
+
+            if (appliedPromotion is not null)
+            {
+                _promotionRepo?.IncrementUsage(appliedPromotion.Id, saleDate, _uow);
+            }
 
             if (customer is not null && (pointsEarned > 0 || request.RedeemedPoints > 0))
             {
@@ -171,13 +189,31 @@ public sealed class PharmacyCheckoutFacade
 
             foreach (SaleItemRequest line in groupedItems[drugId])
             {
+                int rate = Math.Max(1, line.ConversionRate);
                 decimal? authoritativeUnitPrice = null;
-                if (line.OverrideUnitPrice.HasValue && line.OverrideUnitPrice.Value > 0m && _systemConfigProvider?.Current.AllowStaffManualDiscount == true)
+
+                if (line.UnitConversionId.HasValue)
+                {
+                    IReadOnlyList<DrugUnitConversionInfoDto> conversions = _inventoryQueryService.GetDrugUnitConversions(drugId);
+                    if (conversions.Count > 0)
+                    {
+                        DrugUnitConversionInfoDto conv = conversions.FirstOrDefault(c => c.Id == line.UnitConversionId.Value)
+                            ?? throw new BusinessRuleException($"Không tìm thấy đơn vị quy đổi #{line.UnitConversionId.Value} cho thuốc '{drug.DrugName}'.");
+                        rate = Math.Max(1, conv.ConversionFactor);
+                        authoritativeUnitPrice = conv.SellingPrice;
+                    }
+                    else if (line.OverrideUnitPrice.HasValue && line.OverrideUnitPrice.Value > 0m && _systemConfigProvider?.Current.AllowStaffManualDiscount == true)
+                    {
+                        authoritativeUnitPrice = line.OverrideUnitPrice.Value;
+                    }
+                }
+                else if (line.OverrideUnitPrice.HasValue && line.OverrideUnitPrice.Value > 0m && _systemConfigProvider?.Current.AllowStaffManualDiscount == true)
                 {
                     authoritativeUnitPrice = line.OverrideUnitPrice.Value;
                 }
 
-                quantity = checked(quantity + line.Quantity);
+                int lineBaseQty = checked(line.Quantity * rate);
+                quantity = checked(quantity + lineBaseQty);
                 if (authoritativeUnitPrice.HasValue)
                 {
                     hasCustomPrice = true;
@@ -185,7 +221,7 @@ public sealed class PharmacyCheckoutFacade
                 }
                 else
                 {
-                    totalRevenue += line.Quantity * drug.ListPrice;
+                    totalRevenue += lineBaseQty * drug.ListPrice;
                 }
             }
 
@@ -257,6 +293,15 @@ public sealed class PharmacyCheckoutFacade
                             _customerRepo.UpdateLoyalty(customer.Id, customer.LoyaltyPoints, customer.MemberTier, effectiveCancelTime, _uow);
                         }
                     }
+                }
+            }
+
+            if (wasCompleted && _promotionRepo is not null && CheckoutDiscountApplier.TryExtractPromotionCode(invoice.DiscountStrategyCode, out string promoCode))
+            {
+                Promotion? promo = _promotionRepo.GetByCode(promoCode, _uow);
+                if (promo is not null)
+                {
+                    _promotionRepo.DecrementUsage(promo.Id, effectiveCancelTime, _uow);
                 }
             }
 

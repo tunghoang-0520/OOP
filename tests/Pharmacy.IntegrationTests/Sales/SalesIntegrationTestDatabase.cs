@@ -454,10 +454,14 @@ public sealed class SalesIntegrationScope : IDisposable
     public IUserRepository UserRepository { get; }
     public IInvoiceRepository InvoiceRepository { get; }
     public ICustomerRepository CustomerRepository { get; }
+    public IPromotionRepository PromotionRepository { get; }
+    public IReturnReceiptRepository ReturnReceiptRepository { get; }
     public IConsolidatedReportRepository ConsolidatedReportRepository { get; }
     public PharmacyCheckoutFacade CheckoutFacade { get; }
     public AuthUserService AuthUserService { get; }
+    public PromotionService PromotionService { get; }
     public SalesService SalesService { get; }
+    public ReturnExchangeService ReturnExchangeService { get; }
     public ConsolidatedReportService ConsolidatedReportService { get; }
 
     public SalesIntegrationScope(
@@ -500,6 +504,8 @@ public sealed class SalesIntegrationScope : IDisposable
         ICustomerRepository baseCustomerRepo = new SqlCustomerRepository(connectionFactory);
         CustomerRepository = wrapCustomerRepo is null ? baseCustomerRepo : wrapCustomerRepo(baseCustomerRepo);
 
+        PromotionRepository = new SqlPromotionRepository(connectionFactory);
+        ReturnReceiptRepository = new SqlReturnReceiptRepository(connectionFactory);
         ConsolidatedReportRepository = new SqlConsolidatedReportRepository(connectionFactory);
 
         DiscountStrategyResolver = new DiscountStrategyResolver(
@@ -507,7 +513,7 @@ public sealed class SalesIntegrationScope : IDisposable
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
             new BulkOrderDiscountStrategy()
-        ]);
+        ], PromotionRepository);
 
         CheckoutFacade = new PharmacyCheckoutFacade(
             inventoryService: InventoryService,
@@ -524,11 +530,24 @@ public sealed class SalesIntegrationScope : IDisposable
             passwordHasher: new Pbkdf2PasswordHasher(),
             userContext: UserContext);
 
+        PromotionService = new PromotionService(
+            promotionRepo: PromotionRepository,
+            userContext: UserContext);
+
         SalesService = new SalesService(
             invoiceRepo: InvoiceRepository,
             customerRepo: CustomerRepository,
             discountStrategyResolver: DiscountStrategyResolver,
             checkoutFacade: CheckoutFacade,
+            userContext: UserContext);
+
+        ReturnExchangeService = new ReturnExchangeService(
+            returnRepo: ReturnReceiptRepository,
+            invoiceRepo: InvoiceRepository,
+            customerRepo: CustomerRepository,
+            inventoryService: InventoryService,
+            uow: UnitOfWork,
+            eventBus: EventBus,
             userContext: UserContext);
 
         ConsolidatedReportService = new ConsolidatedReportService(

@@ -18,14 +18,14 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Drug WHERE DrugCode = N'BOUND-PARA-500')
 BEGIN
     INSERT INTO dbo.Drug (
         DrugCode, Barcode, DrugName, ShortName, ActiveIngredient, Unit,
-        ListPrice, MinimumStockLevel, StorageCondition, IsReturnable,
+        ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable,
         NationalDrugCode, RegistrationNumber, DosageForm, Concentration, Manufacturer, CountryOfOrigin,
         IsPrescriptionDrug, StorageLocation, IsActive, CreatedAt
     )
     VALUES (
         N'BOUND-PARA-500', N'8939999000011', N'Paracetamol 500mg (Viên lẻ - Biên)', N'Para 500 Biên',
         N'Paracetamol', N'Viên',
-        1500.00, 50, N'Thường', 1,
+        1500.00, 50, 500, N'Thường', 1,
         N'DQG-BOUND-001', N'VD-BOUND-001', N'Viên nén', N'500mg', N'Dược Hậu Giang', N'Việt Nam',
         0, N'Kệ A1-Biên', 1, SYSDATETIME()
     );
@@ -36,21 +36,56 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Drug WHERE DrugCode = N'BOUND-AMOX-500')
 BEGIN
     INSERT INTO dbo.Drug (
         DrugCode, Barcode, DrugName, ShortName, ActiveIngredient, Unit,
-        ListPrice, MinimumStockLevel, StorageCondition, IsReturnable,
+        ListPrice, MinimumStockLevel, MaximumStockLevel, StorageCondition, IsReturnable,
         NationalDrugCode, RegistrationNumber, DosageForm, Concentration, Manufacturer, CountryOfOrigin,
         IsPrescriptionDrug, StorageLocation, IsActive, CreatedAt
     )
     VALUES (
         N'BOUND-AMOX-500', N'8939999000028', N'Amoxicillin 500mg (Rx - Viên lẻ)', N'Amox 500 Biên',
         N'Amoxicillin', N'Viên',
-        2500.00, 30, N'Thường', 1,
+        2500.00, 30, 300, N'Thường', 1,
         N'DQG-BOUND-002', N'VD-BOUND-002', N'Viên nang cứng', N'500mg', N'Imexpharm', N'Việt Nam',
         1, N'Kệ Rx-Biên', 1, SYSDATETIME()
     );
 END
 GO
 
--- 2. Boundary DrugBatches (FEFO, Near-Expiry 30d/31d, Expired -1d, Depleted 0, Over-max)
+-- 2. Multi-level DrugUnitConversion (Viên x1 -> Vỉ x10 -> Hộp x100)
+DECLARE @ParaId INT = (SELECT DrugId FROM dbo.Drug WHERE DrugCode = N'BOUND-PARA-500');
+IF @ParaId IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.DrugUnitConversion WHERE DrugId = @ParaId AND UnitName = N'Viên')
+        INSERT INTO dbo.DrugUnitConversion (DrugId, UnitName, ConversionFactor, SellingPrice, Barcode, IsBaseUnit, SortOrder)
+        VALUES (@ParaId, N'Viên', 1, 1500.00, N'8939999000011', 1, 1);
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.DrugUnitConversion WHERE DrugId = @ParaId AND UnitName = N'Vỉ')
+        INSERT INTO dbo.DrugUnitConversion (DrugId, UnitName, ConversionFactor, SellingPrice, Barcode, IsBaseUnit, SortOrder)
+        VALUES (@ParaId, N'Vỉ', 10, 14000.00, N'8939999000012', 0, 2);
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.DrugUnitConversion WHERE DrugId = @ParaId AND UnitName = N'Hộp')
+        INSERT INTO dbo.DrugUnitConversion (DrugId, UnitName, ConversionFactor, SellingPrice, Barcode, IsBaseUnit, SortOrder)
+        VALUES (@ParaId, N'Hộp', 100, 130000.00, N'8939999000013', 0, 3);
+END
+GO
+
+DECLARE @AmoxId INT = (SELECT DrugId FROM dbo.Drug WHERE DrugCode = N'BOUND-AMOX-500');
+IF @AmoxId IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.DrugUnitConversion WHERE DrugId = @AmoxId AND UnitName = N'Viên')
+        INSERT INTO dbo.DrugUnitConversion (DrugId, UnitName, ConversionFactor, SellingPrice, Barcode, IsBaseUnit, SortOrder)
+        VALUES (@AmoxId, N'Viên', 1, 2500.00, N'8939999000028', 1, 1);
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.DrugUnitConversion WHERE DrugId = @AmoxId AND UnitName = N'Vỉ')
+        INSERT INTO dbo.DrugUnitConversion (DrugId, UnitName, ConversionFactor, SellingPrice, Barcode, IsBaseUnit, SortOrder)
+        VALUES (@AmoxId, N'Vỉ', 10, 24000.00, N'8939999000029', 0, 2);
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.DrugUnitConversion WHERE DrugId = @AmoxId AND UnitName = N'Hộp')
+        INSERT INTO dbo.DrugUnitConversion (DrugId, UnitName, ConversionFactor, SellingPrice, Barcode, IsBaseUnit, SortOrder)
+        VALUES (@AmoxId, N'Hộp', 100, 220000.00, N'8939999000030', 0, 3);
+END
+GO
+
+-- 3. Boundary DrugBatches (FEFO, Near-Expiry 30d/31d, Expired -1d, Depleted 0, Over-max)
 DECLARE @ParaDrugId INT = (SELECT DrugId FROM dbo.Drug WHERE DrugCode = N'BOUND-PARA-500');
 DECLARE @AmoxDrugId INT = (SELECT DrugId FROM dbo.Drug WHERE DrugCode = N'BOUND-AMOX-500');
 DECLARE @Today DATE = CAST(GETDATE() AS DATE);
@@ -152,6 +187,37 @@ BEGIN
     VALUES (
         N'NCC-BOUND-02', N'Công ty Dược Ngừng Hợp Tác', N'0109990002', N'0243999002', N'ngung@ncc.vn',
         N'Thanh Xuân, Hà Nội', 0.00, 0, SYSDATETIME()
+    );
+END
+GO
+
+-- 6. Boundary Promotions (Ending Today & Expired Yesterday)
+DECLARE @TodayPromo DATE = CAST(GETDATE() AS DATE);
+IF NOT EXISTS (SELECT 1 FROM dbo.Promotion WHERE PromotionCode = N'KM-BOUND-TODAY')
+BEGIN
+    INSERT INTO dbo.Promotion (
+        PromotionCode, ProgramName, Description, DiscountType, DiscountValue,
+        MinOrderAmount, MaxDiscountAmount, StartDate, EndDate, IsActive, CreatedAt
+    )
+    VALUES (
+        N'KM-BOUND-TODAY', N'Ưu đãi ngày cuối cùng (Hết hạn hôm nay)',
+        N'Test điều kiện biên ngày kết thúc = hôm nay', 1, 10.00,
+        100000.00, 50000.00, DATEADD(DAY, -7, @TodayPromo), @TodayPromo, 1, SYSDATETIME()
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.Promotion WHERE PromotionCode = N'KM-BOUND-EXPIRED')
+BEGIN
+    DECLARE @YesterdayPromo DATE = DATEADD(DAY, -1, CAST(GETDATE() AS DATE));
+    INSERT INTO dbo.Promotion (
+        PromotionCode, ProgramName, Description, DiscountType, DiscountValue,
+        MinOrderAmount, MaxDiscountAmount, StartDate, EndDate, IsActive, CreatedAt
+    )
+    VALUES (
+        N'KM-BOUND-EXPIRED', N'Ưu đãi đã hết hạn hôm qua',
+        N'Test điều kiện biên ngày kết thúc = hôm qua (không được áp dụng)', 1, 15.00,
+        50000.00, 100000.00, DATEADD(DAY, -10, @YesterdayPromo), @YesterdayPromo, 1, SYSDATETIME()
     );
 END
 GO

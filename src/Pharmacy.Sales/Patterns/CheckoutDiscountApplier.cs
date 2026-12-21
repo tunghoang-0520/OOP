@@ -10,11 +10,69 @@ namespace Pharmacy.Sales.Patterns;
 // Strategy & nghiệp vụ giảm giá (CTKM / Hạng thẻ / Đổi điểm / Giảm giá tay)
 internal static class CheckoutDiscountApplier
 {
+    public static (IDiscountStrategy Strategy, Promotion? AppliedPromotion) ResolveAndValidatePromotion(
+        DiscountStrategyResolver resolver,
+        string? discountStrategyCode,
+        DateTime saleDate)
+    {
+        IDiscountStrategy discountStrategy = resolver.Resolve(discountStrategyCode);
+        Promotion? appliedPromotion = discountStrategy switch
+        {
+            CatalogPromotionDiscountStrategy catalogPromotion => catalogPromotion.Promotion,
+            _ => null
+        };
+
+        if (appliedPromotion is not null)
+        {
+            if (!appliedPromotion.HasRemainingUsage())
+            {
+                throw new BusinessRuleException(
+                    $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' đã hết lượt sử dụng (BR14).");
+            }
+
+            if (!appliedPromotion.IsEffectiveOn(saleDate))
+            {
+                throw new BusinessRuleException(
+                    $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' đang bị khóa hoặc đã hết hiệu lực tại ngày {saleDate:dd/MM/yyyy} (BR14).");
+            }
+        }
+
+        return (discountStrategy, appliedPromotion);
+    }
+
+    public static void ValidatePromotionEligibilityInTransaction(
+        Promotion? appliedPromotion,
+        Customer? customer,
+        Dictionary<int, DrugSummaryDto> drugMap)
+    {
+        if (appliedPromotion is null) return;
+
+        if (!appliedPromotion.IsEligibleForCustomer(customer))
+        {
+            throw new BusinessRuleException(
+                $"Khách hàng không đạt hạng thành viên tối thiểu ({appliedPromotion.MinMemberTier}) để áp dụng khuyến mãi '{appliedPromotion.PromotionCode}' (BR14).");
+        }
+
+        if (appliedPromotion.ApplicableScope == PromotionApplicableScope.All) return;
+
+        bool hasAnyMatchingDrug = drugMap.Values.Any(drug => MatchesScope(appliedPromotion, drug));
+        bool hasEligibleNonRxDrug = drugMap.Values.Any(drug => !drug.IsPrescriptionDrug && MatchesScope(appliedPromotion, drug));
+
+        if (!hasEligibleNonRxDrug)
+        {
+            string scopeError = hasAnyMatchingDrug
+                ? $"Chương trình khuyến mãi '{appliedPromotion.PromotionCode}' không áp dụng cho thuốc kê đơn (Rx)."
+                : $"Giỏ hàng không có thuốc không kê đơn phù hợp phạm vi áp dụng của khuyến mãi '{appliedPromotion.PromotionCode}'.";
+            throw new BusinessRuleException(scopeError);
+        }
+    }
+
     public static void ApplyInvoiceDiscount(
         CompleteSaleRequest request,
         Invoice invoice,
         Customer? customer,
         IDiscountStrategy discountStrategy,
+        Dictionary<int, DrugSummaryDto> drugMap,
         ICurrentUserContext userContext,
         ISystemConfigProvider? systemConfigProvider,
         DateTime saleDate)
@@ -32,7 +90,7 @@ internal static class CheckoutDiscountApplier
         if (activeDiscountModes > 1)
         {
             throw new BusinessRuleException(
-                "Chỉ được áp dụng 1 hình thức giảm giá trên mỗi hóa đơn (Chiến lược chiết khấu, Đổi điểm tích lũy, hoặc Giảm giá tay).");
+                "Chỉ được áp dụng 1 hình thức giảm giá trên mỗi hóa đơn (CTKM/Hạng thẻ, Đổi điểm tích lũy, hoặc Giảm giá tay).");
         }
 
         if (request.RedeemedPoints > 0)
@@ -43,10 +101,30 @@ internal static class CheckoutDiscountApplier
         {
             ApplyManualDiscount(request.ManualDiscountAmount, invoice, userContext, systemConfigProvider, saleDate);
         }
+        else if (discountStrategy is CatalogPromotionDiscountStrategy catalogPromoStrategy)
+        {
+            decimal promoDiscount = catalogPromoStrategy.CalculateDiscountForDrugs(invoice, customer, drugMap);
+            invoice.ApplyDiscountAmount(promoDiscount, catalogPromoStrategy.Code, saleDate);
+        }
         else
         {
             invoice.ApplyDiscount(discountStrategy, customer, saleDate);
         }
+    }
+
+    public static bool TryExtractPromotionCode(string? strategyCode, out string promoCode)
+    {
+        promoCode = string.Empty;
+        if (string.IsNullOrWhiteSpace(strategyCode)) return false;
+
+        string trimmed = strategyCode.Trim();
+        if (trimmed.StartsWith(CatalogPromotionDiscountStrategy.CodePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            promoCode = CatalogPromotionDiscountStrategy.ExtractPromotionCode(trimmed);
+            return !string.IsNullOrWhiteSpace(promoCode);
+        }
+
+        return false;
     }
 
     public static bool TryExtractRedeemedPoints(string? strategyCode, out int redeemedPoints)
@@ -60,6 +138,15 @@ internal static class CheckoutDiscountApplier
 
         string rawPoints = trimmed[prefix.Length..].Trim();
         return int.TryParse(rawPoints, out redeemedPoints) && redeemedPoints > 0;
+    }
+
+    private static bool MatchesScope(Promotion promotion, DrugSummaryDto drug)
+    {
+        return promotion.ApplicableScope switch
+        {
+            PromotionApplicableScope.Drug => drug.DrugId == promotion.TargetDrugId,
+            _ => false
+        };
     }
 
     private static void ApplyPointsRedemptionDiscount(

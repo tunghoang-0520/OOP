@@ -32,7 +32,7 @@ PharmCarePro/
 |   |-- 01_CreateSchema_3NF.sql
 |   |-- 02_SeedData_120Plus.sql
 |   |-- 03..13, 16 (Migration scripts)
-|   |-- 14_SeedBoundaryTestData.sql
+|   |-- 14_SeedBoundaryTestData.sql, 15_SeedExtended.sql
 |   +-- ResetDatabase.ps1
 |-- docs/
 |   +-- baocao/
@@ -40,7 +40,7 @@ PharmCarePro/
 |   |-- Pharmacy.Shared/         (1/5: BaseDocument, Exceptions, Contracts)
 |   |-- Pharmacy.Inventory/      (2/5: TV1 Domain, FefoAllocator, Services)
 |   |-- Pharmacy.Sales/          (3/5: TV2 Domain, Facade, Strategy, VietQR)
-|   |-- Pharmacy.Infrastructure/ (4/5: SqlUnitOfWork, 12 SQL Repos, Export)
+|   |-- Pharmacy.Infrastructure/ (4/5: SqlUnitOfWork, 20 SQL Repos, Export)
 |   |-- Pharmacy.WebApi/         (5/5: Controllers, RBAC Filter, Middleware)
 |   +-- pharmacy-web/            (React 19 + TS + Tailwind v4 + Vite 6)
 |       +-- src/features/{inventory,sales,system}/
@@ -69,7 +69,7 @@ Controller API & Nhóm theo phân hệ nghiệp vụ trong \texttt{Controllers/\
 Frontend Feature & Tổ chức theo module trong \texttt{src/features/\{inventory,sales,system\}/}. & \texttt{features/sales/\-VietQrPaymentModal.tsx} \\
 Định danh C\# & Lớp, phương thức, thuộc tính dùng \texttt{PascalCase}; tham số, biến cục bộ dùng \texttt{camelCase}; trường riêng tư dùng \texttt{\_camelCase}; giao diện có tiền tố \texttt{I}. & \texttt{FefoAllocator}, \texttt{requestedQuantity}, \texttt{\_uow}, \texttt{IUnitOfWork} \\
 Nguyên lý DRY & Gom các kiểm tra hợp lệ và logic tính toán dùng chung vào các lớp nền và lớp trợ giúp như \texttt{BaseDocument}, \texttt{CheckoutValidationHelper}. & \texttt{BaseDocument.\allowbreak ValidateBusiness\allowbreak Invariants()} \\
-Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Request và rà soát mã nguồn chéo giữa TV1 và TV2 trước khi hợp nhất. & \textbf{108 non-merge commits}: 51 từ TV1 đạt 47,2\% và 57 từ TV2 đạt 52,8\% \\
+Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Request và rà soát mã nguồn chéo giữa TV1 và TV2 trước khi hợp nhất. & \textbf{86 non-merge commits}: 44 từ TV1 đạt 51,2\% và 42 từ TV2 đạt 48,8\% \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -80,7 +80,7 @@ Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Reque
 
 \subsection{Quản lý Giao dịch ACID xuyên phân hệ qua \texttt{SqlUnitOfWork}}
 
-Trong nghiệp vụ bán hàng hoặc hủy hóa đơn, hệ thống phải đồng thời cập nhật dữ liệu trên cả bảng tồn kho lô thuốc \texttt{DrugBatch} thuộc phân hệ Kho TV1 lẫn các bảng \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{Customer} thuộc phân hệ Bán hàng TV2. Như trình bày tại Đoạn mã~\ref{lst:sql_unit_of_work}, lớp \texttt{SqlUnitOfWork} giữ duy nhất một kết nối \texttt{SqlConnection} và một giao dịch \texttt{SqlTransaction} chia sẻ cho toàn bộ 12 Repository trong phạm vi một yêu cầu HTTP. Nếu bất kỳ bước nào phát sinh ngoại lệ, khối \texttt{Rollback()} sẽ hoàn tác toàn bộ thay đổi về trạng thái nhất quán ban đầu.
+Trong nghiệp vụ bán hàng hoặc hủy hóa đơn, hệ thống phải đồng thời cập nhật dữ liệu trên cả bảng tồn kho lô thuốc \texttt{DrugBatch} thuộc phân hệ Kho TV1 lẫn các bảng \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{Customer} thuộc phân hệ Bán hàng TV2. Như trình bày tại Đoạn mã~\ref{lst:sql_unit_of_work}, lớp \texttt{SqlUnitOfWork} giữ duy nhất một kết nối \texttt{SqlConnection} và một giao dịch \texttt{SqlTransaction} chia sẻ cho toàn bộ 20 Repository trong phạm vi một yêu cầu HTTP. Nếu bất kỳ bước nào phát sinh ngoại lệ, khối \texttt{Rollback()} sẽ hoàn tác toàn bộ thay đổi về trạng thái nhất quán ban đầu.
 
 \begin{lstlisting}[style=csharpstyle, label={lst:sql_unit_of_work}, caption={Cài đặt SqlUnitOfWork quản lý giao dịch ACID xuyên phân hệ TV1--TV2}]
 public sealed class SqlUnitOfWork : IUnitOfWork
@@ -128,9 +128,9 @@ public sealed class SqlUnitOfWork : IUnitOfWork
 }
 \end{lstlisting}
 
-\subsection{Truy vấn SQL tham số hóa 100\% và Kiến trúc 12 Repository}
+\subsection{Truy vấn SQL tham số hóa 100\% và Kiến trúc 20 Repository}
 
-Tầng \texttt{Pharmacy.Infrastructure} triển khai đầy đủ \textbf{12 SQL Repository} chia theo hai phân hệ Kho TV1 (6 Repo), Bán hàng \& Báo cáo TV2 (5 Repo) và Hệ thống RBAC (1 Repo). Tất cả câu lệnh truy vấn \texttt{SELECT}, \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE} đều sử dụng \texttt{SqlCommand} với tham số \texttt{SqlParameter} qua \texttt{AddWithValue} hoặc khai báo kiểu tường minh, tuyệt đối không nối chuỗi đầu vào người dùng, qua đó triệt tiêu hoàn toàn nguy cơ tấn công SQL Injection.
+Tầng \texttt{Pharmacy.Infrastructure} triển khai đầy đủ \textbf{20 SQL Repository} chia theo ba phân hệ: \textbf{8 Repository Kho TV1}, \textbf{10 Repository Bán hàng TV2} và \textbf{2 Repository Hệ thống}. Tất cả câu lệnh truy vấn \texttt{SELECT}, \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE} đều sử dụng \texttt{SqlCommand} với tham số \texttt{SqlParameter} qua \texttt{AddWithValue} hoặc khai báo kiểu tường minh, tuyệt đối không nối chuỗi đầu vào người dùng, qua đó triệt tiêu hoàn toàn nguy cơ tấn công SQL Injection.
 
 \subsection{Bảo mật phiên Cookie, PBKDF2, Phân quyền RBAC động và Phân cấp Ngoại lệ}
 

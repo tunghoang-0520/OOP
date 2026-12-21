@@ -401,7 +401,21 @@ VALUES
     (12, N'KH012', N'Tạ Văn Sơn', N'0911000012',   30, 1, '2026-09-10 11:30:00');
 SET IDENTITY_INSERT dbo.Customer OFF;
 
--- 9. SUPPLIER EXTENSIONS (Branch 2 Catalog Upgrade)
+-- 9. PROMOTIONS (dbo.Promotion — 4 rows)
+SET IDENTITY_INSERT dbo.Promotion ON;
+INSERT INTO dbo.Promotion
+    (PromotionId, PromotionCode, ProgramName, DiscountType, DiscountValue, MaxDiscountAmount, MinOrderAmount,
+     StartDate, EndDate, IsActive, Description, CreatedAt)
+VALUES
+    (1, N'KM-THANG11-10',  N'Ưu đãi sức khỏe cuối năm (-10%, tối đa 120.000đ)', 1,    10.00, 120000.00, 200000.00, '2026-11-01', '2026-12-31', 1, N'Áp dụng hóa đơn từ 200.000đ trong tháng 11–12/2026.',       '2026-11-01 08:00:00'),
+    (2, N'KM-GIAM50K',     N'Giảm trực tiếp 50.000đ cho đơn từ 500.000đ',       2, 50000.00,      NULL, 500000.00, '2026-10-15', '2026-12-31', 1, N'Khuyến mãi giảm tiền cố định cho hóa đơn mua lẻ lớn.',     '2026-10-15 08:00:00'),
+    (3, N'KM-TRUNGTHU-15', N'Khuyến mãi Trung Thu 2026 (-15%, tối đa 150.000đ)',1,    15.00, 150000.00, 300000.00, '2026-09-01', '2026-09-30', 1, N'Chương trình đã hết hiệu lực cuối tháng 09/2026.',         '2026-09-01 08:00:00'),
+    (4, N'KM-NOIBO-20',    N'Ưu đãi nội bộ tạm ngừng (-20%, tối đa 200.000đ)',  1,    20.00, 200000.00, 100000.00, '2026-11-01', '2026-12-31', 0, N'Chương trình đang khóa mềm để kiểm thử BR14.',             '2026-11-01 08:00:00');
+SET IDENTITY_INSERT dbo.Promotion OFF;
+
+-- 10. VIETQR SETTING (dbo.VietQrSetting — để trống mặc định, Admin tự cấu hình trên giao diện)
+
+-- 11. SUPPLIER EXTENSIONS (Branch 2 Catalog Upgrade)
 UPDATE dbo.Supplier SET ContactPerson = N'Nguyễn Văn Hùng',  PaymentTermDays = 30 WHERE SupplierId = 1;
 UPDATE dbo.Supplier SET ContactPerson = N'Trần Thị Thu Hà',  PaymentTermDays = 45 WHERE SupplierId = 2;
 UPDATE dbo.Supplier SET ContactPerson = N'Lê Minh Tuấn',     PaymentTermDays = 30 WHERE SupplierId = 3;
@@ -450,7 +464,27 @@ UPDATE dbo.Customer SET Gender = 1, Address = N'Cầu Giấy, Hà Nội'     WHE
 UPDATE dbo.Customer SET DateOfBirth = '1988-05-14', CitizenId = N'001088012345', HealthInsuranceNumber = N'DN4010012345678', AllergyNotes = N'Dị ứng Penicillin' WHERE CustomerId = 2;
 UPDATE dbo.Customer SET DateOfBirth = '1975-11-20', CitizenId = N'001075098765', AllergyNotes = N'Dị ứng Aspirin' WHERE CustomerId = 10;
 
--- 14. DISPOSAL RECEIPTS (1 Completed + 1 Draft)
+-- 14. PROMOTION SCOPE & TIER CONFIGURATION
+UPDATE dbo.Promotion
+SET ApplicableScope = 2, TargetDrugId = 1, MinMemberTier = 2, UsageLimit = 100
+WHERE PromotionId = 4;
+
+-- 17. STOCK ADJUSTMENT, DISPOSAL RECEIPTS, SUPPLIER DEBT PAYMENTS, INVOICES & RETURNS (Multi-month 3NF Seed)
+SET IDENTITY_INSERT dbo.StockAdjustmentReceipt ON;
+INSERT INTO dbo.StockAdjustmentReceipt
+    (StockAdjustmentReceiptId, AdjustmentCode, DocumentDate, CreatedByUserId, Reason, Status, Notes, CreatedAt)
+VALUES
+    (1, N'KKDC-202612-001', '2026-12-01 11:00:00', 2, N'Kiểm kê định kỳ đầu tháng 12/2026', 1, N'Phiếu nháp cân bằng kiểm kê mẫu', '2026-12-01 11:00:00');
+SET IDENTITY_INSERT dbo.StockAdjustmentReceipt OFF;
+
+SET IDENTITY_INSERT dbo.StockAdjustmentItem ON;
+INSERT INTO dbo.StockAdjustmentItem
+    (StockAdjustmentItemId, StockAdjustmentReceiptId, DrugId, DrugBatchId, SystemQuantity, ActualQuantity, QuantityDelta, UnitCostPrice)
+VALUES
+    (1, 1, 5, 5, 75, 77, 2, 30000.00);
+SET IDENTITY_INSERT dbo.StockAdjustmentItem OFF;
+
+-- 18. DISPOSAL RECEIPTS (1 Completed + 1 Draft)
 SET IDENTITY_INSERT dbo.DisposalReceipt ON;
 INSERT INTO dbo.DisposalReceipt
     (DisposalReceiptId, DisposalReceiptCode, DocumentDate, CreatedByUserId, ApprovedByUserId, DisposalType, DisposalReason, Status, TotalLossAmount, CreatedAt)
@@ -494,9 +528,9 @@ VALUES
     (3, N'HD-202610-001', '2026-10-10 10:20:00', 2, 5, 1, N'NONE', 195000.00, 0.00, 195000.00, 19, 2, NULL, NULL, NULL, N'Bán kháng sinh tháng 10', '2026-10-10 10:20:00'),
     (4, N'HD-202610-002', '2026-10-20 16:00:00', 3, 5, 2, N'NONE', 240000.00, 0.00, 240000.00, 24, 2, NULL, NULL, NULL, N'Bán lẻ Smecta tháng 10', '2026-10-20 16:00:00'),
     (5, N'HD-202611-001', '2026-11-05 11:00:00', 4, 3, 1, N'NONE', 150000.00, 0.00, 150000.00, 0, 3, N'Khách đổi ý không lấy thuốc', 1, '2026-11-05 11:15:00', N'Hóa đơn đã hủy mẫu', '2026-11-05 11:00:00'),
-    (6, N'HD-202611-002', '2026-11-18 15:30:00', 5, 3, 1, N'MEMBER_TIER', 300000.00, 30000.00, 270000.00, 27, 2, NULL, NULL, NULL, N'Chiết khấu hạng thành viên', '2026-11-18 15:30:00'),
+    (6, N'HD-202611-002', '2026-11-18 15:30:00', 5, 3, 1, N'CATALOG_PROMOTION', 300000.00, 30000.00, 270000.00, 27, 2, NULL, NULL, NULL, N'Áp dụng KM-THANG11-10', '2026-11-18 15:30:00'),
     (7, N'HD-202611-003', '2026-11-28 09:45:00', 6, 1, 1, N'NONE', 200000.00, 0.00, 200000.00, 20, 2, NULL, NULL, NULL, N'Admin bán kiểm tra quầy', '2026-11-28 09:45:00'),
-    (8, N'HD-202612-001', '2026-12-01 09:00:00', 2, 3, 2, N'BULK_ORDER', 250000.00, 25000.00, 225000.00, 22, 2, NULL, NULL, NULL, N'Hóa đơn trong 24h phục vụ kiểm thử hủy', '2026-12-01 09:00:00');
+    (8, N'HD-202612-001', '2026-12-01 09:00:00', 2, 3, 2, N'CATALOG_PROMOTION', 250000.00, 25000.00, 225000.00, 22, 2, NULL, NULL, NULL, N'Hóa đơn trong 24h phục vụ kiểm thử hủy/đổi trả', '2026-12-01 09:00:00');
 SET IDENTITY_INSERT dbo.Invoice OFF;
 
 SET IDENTITY_INSERT dbo.InvoiceItem ON;
@@ -520,7 +554,7 @@ UPDATE dbo.DrugBatch SET QuantityOnHand = 66 WHERE DrugBatchId = 4;
 UPDATE dbo.DrugBatch SET QuantityOnHand = 75 WHERE DrugBatchId = 5;
 UPDATE dbo.DrugBatch SET QuantityOnHand = 45 WHERE DrugBatchId = 62;
 
--- 16. RETURN RECEIPTS & ITEMS (1 Completed + 1 Cancelled)
+-- 21. RETURN RECEIPTS & ITEMS (1 Completed + 1 Cancelled)
 SET IDENTITY_INSERT dbo.ReturnReceipt ON;
 INSERT INTO dbo.ReturnReceipt
     (ReturnReceiptId, ReturnDocumentCode, OriginalInvoiceId, CustomerId, CreatedByUserId,

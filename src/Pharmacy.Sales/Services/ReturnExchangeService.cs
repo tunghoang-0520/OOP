@@ -21,6 +21,7 @@ public sealed class ReturnExchangeService
     private readonly IPharmacyEventBus _eventBus;
     private readonly ICurrentUserContext _userContext;
     private readonly ISystemConfigProvider? _systemConfigProvider;
+    private readonly IWorkShiftRepository? _shiftRepo;
 
     public ReturnExchangeService(
         IReturnReceiptRepository returnRepo,
@@ -31,7 +32,8 @@ public sealed class ReturnExchangeService
         IPharmacyEventBus eventBus,
         ICurrentUserContext userContext,
         IInventoryQueryService? inventoryQueryService = null,
-        ISystemConfigProvider? systemConfigProvider = null)
+        ISystemConfigProvider? systemConfigProvider = null,
+        IWorkShiftRepository? shiftRepo = null)
     {
         ArgumentNullException.ThrowIfNull(returnRepo);
         ArgumentNullException.ThrowIfNull(invoiceRepo);
@@ -50,6 +52,7 @@ public sealed class ReturnExchangeService
         _eventBus = eventBus;
         _userContext = userContext;
         _systemConfigProvider = systemConfigProvider;
+        _shiftRepo = shiftRepo;
     }
 
     public ReturnReceipt? GetById(int returnDocumentId)
@@ -127,7 +130,8 @@ public sealed class ReturnExchangeService
             reason: request.Reason,
             customerId: originalInvoice.CustomerId,
             notes: request.Notes,
-            createdAt: returnDate);
+            createdAt: returnDate,
+            shiftId: _shiftRepo?.GetCurrentOpen()?.Id);
 
         // BR15: kiểm tra thời hạn đổi trả theo cấu hình
         returnDoc.EnsureWithinReturnWindow(originalInvoice.DocumentDate, _systemConfigProvider?.Current.ReturnWindowDays);

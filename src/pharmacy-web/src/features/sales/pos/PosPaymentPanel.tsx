@@ -1,3 +1,6 @@
+import { Copy, QrCode, Settings } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { ApiError } from '../../../lib/apiClient';
 import { formatNumber, formatVnd } from '../../../lib/formatters';
 import type { usePosCheckout } from './usePosCheckout';
 
@@ -5,22 +8,23 @@ type PosState = ReturnType<typeof usePosCheckout>;
 
 export function PosPaymentPanel({ state }: { state: PosState }) {
   const {
-    isAdmin, inventoryRules,
-    invoiceCode, paymentMethod,
-    discountMode, staticStrategies, selectedPolicyCode, parsedRedeemPoints,
-    overrideNearExpiryLock, setOverrideNearExpiryLock,
+    isAdmin, inventoryRules, navigate,
+    invoiceCode, discountMode, staticStrategies, selectedPolicyCode, parsedRedeemPoints, appliedPromo,
+    paymentMethod, overrideNearExpiryLock, setOverrideNearExpiryLock,
     cart, setError, hasOpenShift,
     subtotal, discountAmount, finalTotal, estimatedPoints, includedVatAmount,
-    checkoutMutation,
+    inlineVietQr, loadingInlineQr, inlineQrError, copyText, checkoutMutation,
   } = state;
 
   const selectedPolicy = staticStrategies.find((s) => s.code === selectedPolicyCode);
   const discountLabel =
     discountMode === 'points' && parsedRedeemPoints > 0
       ? ` (Đổi ${formatNumber(parsedRedeemPoints)} điểm)`
-      : discountMode === 'policy' && selectedPolicy && selectedPolicy.code !== 'NONE'
-        ? ` (${selectedPolicy.displayName})`
-        : '';
+      : discountMode === 'promo' && appliedPromo && discountAmount > 0
+        ? ` (${appliedPromo.promotionCode})`
+        : discountMode === 'policy' && selectedPolicy && selectedPolicy.code !== 'NONE'
+          ? ` (${selectedPolicy.displayName})`
+          : '';
 
   return (
     <>
@@ -52,6 +56,85 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
           </div>
         )}
       </div>
+
+      {paymentMethod === 'BankTransfer' && (
+        <div className="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200 text-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 font-bold text-on-surface">
+              <QrCode className="w-4 h-4 text-primary" />
+              <span>Mã VietQR</span>
+            </div>
+            <div className="inline-flex items-center gap-2">
+              {isAdmin && (
+                <button type="button" onClick={() => navigate('/vietqr-settings')} className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant hover:text-primary cursor-pointer">
+                  <Settings className="w-3 h-3" /> Cài đặt TK
+                </button>
+              )}
+            </div>
+          </div>
+
+          {cart.length === 0 || finalTotal <= 0 ? (
+            <div className="py-3 text-center text-[11px] text-outline bg-white/70 rounded-lg border border-dashed border-sky-200">
+              Thêm thuốc vào giỏ để tự động sinh mã VietQR.
+            </div>
+          ) : !invoiceCode.trim() ? (
+            <div className="py-3 text-center text-[11px] text-error bg-white/70 rounded-lg border border-dashed border-rose-200">
+              Nhập mã hóa đơn (HD-...) để tạo mã VietQR.
+            </div>
+          ) : loadingInlineQr ? (
+            <div className="py-5 text-center text-[11px] text-outline bg-white/70 rounded-lg">
+              Đang sinh mã VietQR chuẩn Napas 247...
+            </div>
+          ) : inlineQrError ? (
+            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-error text-[11px] space-y-1.5">
+              <div>{inlineQrError instanceof ApiError || inlineQrError instanceof Error ? inlineQrError.message : 'Không thể tạo mã VietQR.'}</div>
+              {isAdmin && (
+                <button type="button" onClick={() => navigate('/vietqr-settings')} className="inline-flex items-center gap-1 font-semibold underline cursor-pointer">
+                  <Settings className="w-3 h-3" /> Thiết lập tài khoản ngân hàng ngay
+                </button>
+              )}
+            </div>
+          ) : inlineVietQr ? (
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white p-2.5 rounded-xl border border-sky-200">
+              <div className="shrink-0 p-1.5 rounded-lg border border-border-hairline bg-white">
+                <QRCodeSVG value={inlineVietQr.qrPayload} size={140} level="M" includeMargin bgColor="#FFFFFF" fgColor="#0F172A" />
+              </div>
+              <div className="flex-1 min-w-0 w-full space-y-1.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-outline">Ngân hàng:</span>
+                  <span className="font-semibold text-on-surface truncate">{inlineVietQr.bankShortName} ({inlineVietQr.bankBin})</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-outline">Số TK:</span>
+                  <span className="inline-flex items-center gap-1 font-mono-data font-bold text-on-surface">
+                    {inlineVietQr.accountNumber}
+                    <button type="button" onClick={() => copyText(inlineVietQr.accountNumber, 'số tài khoản')} className="text-primary hover:opacity-75 cursor-pointer" title="Sao chép số tài khoản">
+                      <Copy className="w-3 h-3" />
+                    </button>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-outline">Chủ TK:</span>
+                  <span className="font-semibold text-on-surface truncate">{inlineVietQr.accountName}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-outline">Số tiền:</span>
+                  <span className="font-mono-data font-bold text-primary text-xs">{formatVnd(inlineVietQr.amount)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed border-border-hairline">
+                  <span className="text-outline shrink-0">Nội dung:</span>
+                  <span className="inline-flex items-center gap-1 font-mono-data font-bold text-primary truncate">
+                    {inlineVietQr.transferContent}
+                    <button type="button" onClick={() => copyText(inlineVietQr.transferContent, 'nội dung chuyển khoản')} className="text-primary hover:opacity-75 shrink-0 cursor-pointer" title="Sao chép nội dung chuyển khoản">
+                      <Copy className="w-3 h-3" />
+                    </button>
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {isAdmin && inventoryRules.nearExpiryLockDays > 0 && inventoryRules.allowAdminOverrideNearExpiryLock && (
         <label className="flex items-center gap-2 text-[11px] font-semibold text-error bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 cursor-pointer">

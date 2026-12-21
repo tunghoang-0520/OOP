@@ -70,8 +70,9 @@ public static class PharmacyComposition
             autoSubscribe: true));
         services.AddSingleton<RealtimeEventBroadcaster>();
 
-        // 10 core ADO.NET repositories (6 TV1 Inventory + 4 TV2 Sales & Reports)
+        // 19 core ADO.NET repositories (plus RbacMatrix registered above = 20 total)
         services.AddSingleton<IDrugRepository, SqlDrugRepository>();
+        services.AddSingleton<IDrugUnitConversionRepository, SqlDrugUnitConversionRepository>();
         services.AddSingleton<IDrugBatchRepository, SqlDrugBatchRepository>();
         services.AddSingleton<ISupplierRepository, SqlSupplierRepository>();
         services.AddSingleton<IImportReceiptRepository, SqlImportReceiptRepository>();
@@ -80,9 +81,12 @@ public static class PharmacyComposition
 
         services.AddSingleton<IUserRepository, SqlUserRepository>();
         services.AddSingleton<ICustomerRepository, SqlCustomerRepository>();
+        services.AddSingleton<IPromotionRepository, SqlPromotionRepository>();
         services.AddSingleton<IInvoiceRepository, SqlInvoiceRepository>();
         services.AddSingleton<IReturnReceiptRepository, SqlReturnReceiptRepository>();
+        services.AddSingleton<IWorkShiftRepository, SqlWorkShiftRepository>();
         services.AddSingleton<IConsolidatedReportRepository, SqlConsolidatedReportRepository>();
+        services.AddSingleton<IVietQrSettingRepository, SqlVietQrSettingRepository>();
 
         // Scoped per HTTP request: RBAC Context & ACID UnitOfWork
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
@@ -94,7 +98,7 @@ public static class PharmacyComposition
             new NoDiscountStrategy(),
             new MemberTierDiscountStrategy(),
             new BulkOrderDiscountStrategy(sp.GetRequiredService<ISystemConfigProvider>())
-        ]));
+        ], sp.GetRequiredService<IPromotionRepository>()));
 
         // Services TV1 (Inventory)
         services.AddScoped<InventoryService>();
@@ -113,9 +117,12 @@ public static class PharmacyComposition
         // Services TV2 (Sales & Consolidated Reports)
         services.AddScoped<AuthUserService>();
         services.AddScoped<CustomerService>();
+        services.AddScoped<PromotionService>();
         services.AddScoped<SalesService>();
+        services.AddScoped<WorkShiftService>();
         services.AddScoped<ReturnExchangeService>();
         services.AddScoped<ConsolidatedReportService>();
+        services.AddScoped<VietQrService>();
         services.AddScoped<RbacMatrixService>();
 
         return services;

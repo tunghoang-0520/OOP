@@ -13,100 +13,30 @@ Dựa trên kết quả khảo sát hiện trạng và yêu cầu nghiệp vụ 
 Sơ đồ Phân cấp Chức năng BFD mô tả cấu trúc phân rã từ trên xuống các chức năng nghiệp vụ của hệ thống nhà thuốc. Hệ thống được tổ chức thành \textbf{5 nhánh chức năng cấp 1} và phân rã chi tiết qua \textbf{3 mức}, với trên 6 nhánh con cấp 2 trải đều trên cả hai phân hệ TV1 và TV2:
 
 \begin{itemize}
-  \item \textbf{F1.1 -- Quản trị hệ thống (4 chức năng):} Đăng nhập/đăng xuất xác thực mật khẩu băm \texttt{PBKDF2-SHA256}, đổi mật khẩu cá nhân, quản lý tài khoản người dùng, và phân quyền động theo ma trận RBAC (\texttt{RbacMatrix} -- 3 vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist}).
-  \item \textbf{F1.2 -- Quản lý danh mục (3 chức năng):} Quản lý danh mục thuốc chuẩn GPP, danh mục nhà cung cấp và danh mục khách hàng (kèm hạng thành viên \& điểm tích lũy).
-  \item \textbf{F1.3 -- Quản lý Kho thuốc của phân hệ TV1 (4 chức năng):} Nhập kho \& sinh lô tự động theo hạn dùng; quản lý lô tồn kho \& cảnh báo cận date FEFO; kiểm kê \& xuất hủy lô hết hạn/hư hỏng có phê duyệt; và thanh toán công nợ nhà cung cấp.
-  \item \textbf{F1.4 -- Quản lý Bán thuốc của phân hệ TV2 (3 chức năng):} Bán hàng tại quầy POS (OTC/Rx, trừ tồn FEFO, chiết khấu Strategy); quản lý \& hủy hóa đơn trong 24 giờ (hoàn tồn lô ACID); và đổi/trả hàng (hoàn tiền \& hoàn tồn đúng lô).
-  \item \textbf{F1.5 -- Báo cáo thống kê (5 chức năng):} 5 báo cáo trọng tâm \texttt{BC01--BC05} (Tồn kho, Nhập hàng \& công nợ, Doanh thu, Đơn thuốc Rx/OTC, Lợi nhuận tổng hợp liên phân hệ) xuất Excel/PDF sạch font, cùng Dashboard thời gian thực qua SSE.
+  \item \textbf{F1.1 -- Quản trị hệ thống:} Gồm các chức năng: đăng nhập/đăng xuất xác thực mật khẩu băm \texttt{PBKDF2-SHA256}, đổi mật khẩu \& cập nhật hồ sơ cá nhân, quản lý tài khoản người dùng, phân quyền động theo ma trận RBAC (\texttt{RbacMatrix} -- 3 vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist}), cùng cấu hình hệ thống tập trung qua một tệp \texttt{appsettings.json} duy nhất.
+  \item \textbf{F1.2 -- Quản lý danh mục:} Quản lý danh mục thuốc kèm quy đổi đa đơn vị tính như Hộp, Vỉ và Viên, nhà cung cấp, khách hàng cùng tiền sử dị ứng và hạng thành viên, bảng giá và chương trình khuyến mãi.
+  \item \textbf{F1.3 -- Nghiệp vụ Kho \& Cung ứng của phân hệ TV1:} Gồm bốn nhánh cấp 2 là đặt hàng và nhập kho theo lô với đầy đủ số lô, ngày sản xuất, hạn sử dụng và giá vốn lịch sử; quản lý lô tồn kho và truy vết FEFO; kiểm kê chênh lệch và xuất hủy lô hết hạn hoặc hư hỏng có phê duyệt; cùng với trả hàng và thanh toán công nợ nhà cung cấp.
+  \item \textbf{F1.4 -- Nghiệp vụ Bán hàng POS \& Khách hàng của phân hệ TV2:} Gồm bốn nhánh cấp 2 là bán hàng tại quầy POS hỗ trợ đơn OTC/Rx, kiểm tra dị ứng, tính chiết khấu theo mẫu Strategy và thanh toán tiền mặt hoặc VietQR; quản lý đơn thuốc mẫu và đối chiếu đơn Rx; quản lý hóa đơn và đổi trả hàng trong 7 ngày; cùng với quản lý ca làm việc và dòng tiền thu chi trong ca.
+  \item \textbf{F1.5 -- Báo cáo thống kê \& Dự báo:} Tổng hợp 5 nhóm báo cáo trọng tâm \texttt{BC01--BC05}, bảng điều khiển thời gian thực qua giao thức SSE và phân tích dự báo nhập hàng theo chỉ số \texttt{DaysOfSupply} kết hợp đề xuất xả kho lô cận date.
 \end{itemize}
 
-Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể cân đối gồm 5 nhánh cấp 1 và 19 chức năng lá của hệ thống.
+Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể của hệ thống.
 
 \begin{figure}[htbp]
   \centering
-  \resizebox{\textwidth}{!}{%
-  \begin{tikzpicture}[
-    font=\scriptsize,
-    root/.style={rounded corners=4pt, draw=hustblue, very thick, fill=hustblue, text=white, font=\footnotesize\bfseries, minimum width=6.8cm, minimum height=0.75cm, align=center},
-    l1/.style={rounded corners=3pt, draw=hustblue, thick, fill=softbg, text=hustblue, font=\scriptsize\bfseries, minimum width=2.85cm, minimum height=0.72cm, align=center},
-    l1t/.style={rounded corners=3pt, draw=pharmteal, thick, fill=pharmteal!10, text=pharmteal, font=\scriptsize\bfseries, minimum width=2.85cm, minimum height=0.72cm, align=center},
-    leaf/.style={rounded corners=2pt, draw=gray!60, fill=white, minimum width=2.85cm, minimum height=0.52cm, align=center, font=\tiny, inner sep=2pt},
-    edge/.style={draw=hustblue!70, thick}
-  ]
-    \node[root] (r) at (0, 4.2) {HỆ THỐNG QUẢN LÝ NHÀ THUỐC PHARMCARE PRO (GPP)};
-
-    % Level 1 (5 balanced branches)
-    \node[l1]  (f1) at (-6.4, 2.7) {F1.1 Quản trị\\Hệ thống (4)};
-    \node[l1]  (f2) at (-3.2, 2.7) {F1.2 Quản lý\\Danh mục (3)};
-    \node[l1t] (f3) at ( 0.0, 2.7) {F1.3 Quản lý\\Kho thuốc [TV1] (4)};
-    \node[l1]  (f4) at ( 3.2, 2.7) {F1.4 Quản lý\\Bán thuốc [TV2] (3)};
-    \node[l1t] (f5) at ( 6.4, 2.7) {F1.5 Báo cáo\\Thống kê (5)};
-
-    \foreach \n in {f1,f2,f3,f4,f5} {
-      \draw[edge] (r.south) -- ++(0,-0.32) -| (\n.north);
-    }
-
-    % Leaves F1.1
-    \node[leaf] (f11) at (-6.4, 1.55) {1.1.1 Đăng nhập / Đăng xuất};
-    \node[leaf] (f12) at (-6.4, 0.85) {1.1.2 Đổi mật khẩu};
-    \node[leaf] (f13) at (-6.4, 0.15) {1.1.3 Quản lý Tài khoản};
-    \node[leaf] (f14) at (-6.4,-0.55) {1.1.4 Phân quyền RBAC};
-    \draw[edge] (f1.south) -- (f11.north);
-    \draw[edge] (f11.south) -- (f12.north);
-    \draw[edge] (f12.south) -- (f13.north);
-    \draw[edge] (f13.south) -- (f14.north);
-
-    % Leaves F1.2
-    \node[leaf] (f21) at (-3.2, 1.55) {1.2.1 Danh mục Thuốc [TV1]};
-    \node[leaf] (f22) at (-3.2, 0.85) {1.2.2 Nhà cung cấp [TV1]};
-    \node[leaf] (f23) at (-3.2, 0.15) {1.2.3 Khách hàng [TV2]};
-    \draw[edge] (f2.south) -- (f21.north);
-    \draw[edge] (f21.south) -- (f22.north);
-    \draw[edge] (f22.south) -- (f23.north);
-
-    % Leaves F1.3
-    \node[leaf] (f31) at (0.0, 1.55) {1.3.1 Nhập kho \& Sinh lô};
-    \node[leaf] (f32) at (0.0, 0.85) {1.3.2 Quản lý Lô FEFO};
-    \node[leaf] (f33) at (0.0, 0.15) {1.3.3 Kiểm kê \& Xuất hủy};
-    \node[leaf] (f34) at (0.0,-0.55) {1.3.4 Công nợ NCC};
-    \draw[edge] (f3.south) -- (f31.north);
-    \draw[edge] (f31.south) -- (f32.north);
-    \draw[edge] (f32.south) -- (f33.north);
-    \draw[edge] (f33.south) -- (f34.north);
-
-    % Leaves F1.4
-    \node[leaf] (f41) at (3.2, 1.55) {1.4.1 Bán thuốc POS (OTC/Rx)};
-    \node[leaf] (f42) at (3.2, 0.85) {1.4.2 Quản lý \& Hủy Hóa đơn};
-    \node[leaf] (f43) at (3.2, 0.15) {1.4.3 Đổi / Trả hàng};
-    \draw[edge] (f4.south) -- (f41.north);
-    \draw[edge] (f41.south) -- (f42.north);
-    \draw[edge] (f42.south) -- (f43.north);
-
-    % Leaves F1.5
-    \node[leaf] (f51) at (6.4, 1.55) {1.5.1 BC01 Tồn kho [TV1]};
-    \node[leaf] (f52) at (6.4, 0.85) {1.5.2 BC02 Nhập \& Nợ [TV1]};
-    \node[leaf] (f53) at (6.4, 0.15) {1.5.3 BC03 Doanh thu [TV2]};
-    \node[leaf] (f54) at (6.4,-0.55) {1.5.4 BC04 Đơn thuốc [TV2]};
-    \node[leaf] (f55) at (6.4,-1.25) {1.5.5 BC05 Lợi nhuận [TV1+2]};
-    \draw[edge] (f5.south) -- (f51.north);
-    \draw[edge] (f51.south) -- (f52.north);
-    \draw[edge] (f52.south) -- (f53.north);
-    \draw[edge] (f53.south) -- (f54.north);
-    \draw[edge] (f54.south) -- (f55.north);
-  \end{tikzpicture}%
-  }
-  \caption{Sơ đồ Phân cấp Chức năng BFD cân đối gồm 5 nhánh cấp 1 và 19 chức năng lá}
+  \includegraphics[width=\textwidth,height=0.65\textheight,keepaspectratio]{BFD.pdf}
+  \caption{Sơ đồ Phân cấp Chức năng BFD hệ thống PharmCare Pro}
   \label{fig:bfd}
 \end{figure}
 
-Để đảm bảo tính nhất quán xuyên suốt từ giai đoạn phân tích đến cài đặt, Bảng~\ref{tab:bfd_traceability} cung cấp ma trận truy vết đầy đủ từ 19 chức năng lá trên BFD tới phân hệ phụ trách, toàn bộ \textbf{13 API Controller} ở tầng Backend trên nền tảng .NET 8, màn hình giao diện React 19 và biểu mẫu khảo sát/báo cáo tương ứng.
+Để đảm bảo tính nhất quán xuyên suốt từ giai đoạn phân tích đến cài đặt, Bảng~\ref{tab:bfd_traceability} cung cấp ma trận truy vết đầy đủ từ các chức năng lá trên BFD tới phân hệ phụ trách, toàn bộ \textbf{21 API Controller} ở tầng Backend trên nền tảng .NET 8, màn hình giao diện React 19 và biểu mẫu khảo sát/báo cáo tương ứng.
 
 \begin{center}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
 \renewcommand{\arraystretch}{1.22}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.1cm} c >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{1.7cm}@{}}
-  \caption{Ma trận truy vết từ chức năng lá BFD đến 13 Controller, màn hình React và Biểu mẫu}
+  \caption{Ma trận truy vết từ chức năng lá BFD đến 21 Controller, màn hình React và Biểu mẫu}
   \label{tab:bfd_traceability} \\
   \toprule
   \textbf{Chức năng lá BFD} & \textbf{Phân hệ} & \textbf{API Controller} & \textbf{Màn hình React} & \textbf{Biểu mẫu / BC} \\
@@ -118,29 +48,35 @@ Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể c
   \endhead
   \bottomrule
   \endfoot
-  Đăng nhập / Đăng xuất \& Đổi MK & System & \texttt{AuthController} & \texttt{LoginPage}, \texttt{ChangePasswordPage} & -- \\
+  Đăng nhập \& đổi mật khẩu & System & \texttt{AuthController} & \texttt{LoginPage} & -- \\
   Quản lý tài khoản & System & \texttt{UsersController} & \texttt{UserManagement\-Page} & -- \\
-  Phân quyền RBAC & System & \texttt{RbacMatrixController} & \texttt{PermissionManagement\-Page} & -- \\
-  Sự kiện SSE \& Tổng quan & System & \texttt{EventsController} & \texttt{DashboardPage} & -- \\
+  Ma trận phân quyền RBAC & System & \texttt{RbacMatrixController} & \texttt{PermissionManagement\-Page} & -- \\
+  Cấu hình hệ thống & System & \texttt{SystemConfigProvider} (\texttt{appsettings.json}) & Tệp cấu hình ngoài & -- \\
+  Cấu hình VietQR & TV2 & \texttt{VietQrController} & \texttt{ConfigurationManagement\-Page} & -- \\
   \midrule
-  Danh mục thuốc & TV1 & \texttt{CatalogController} & \texttt{DrugCatalog\-Page} & -- \\
+  Danh mục thuốc \& Quy đổi & TV1 & \texttt{CatalogController} & \texttt{DrugCatalog\-Page} & -- \\
   Danh mục Nhà cung cấp & TV1 & \texttt{CatalogController} & \texttt{SupplierCatalog\-Page} & -- \\
   Danh mục Khách hàng & TV2 & \texttt{CustomersController} & \texttt{CustomerCatalog\-Page} & -- \\
+  Bảng giá bán & TV2 & \texttt{PriceBooksController} & \texttt{PriceBookPage} & -- \\
+  Chương trình khuyến mãi & TV2 & \texttt{PromotionsController} & \texttt{PromotionCatalog\-Page} & -- \\
   \midrule
   Nhập kho \& Sinh lô & TV1 & \texttt{ImportsController} & \texttt{ImportReceipt\-Page} & \texttt{BM01} \\
   Quản lý lô tồn \& Cận date & TV1 & \texttt{BatchesController} & \texttt{DrugBatchManagement\-Page} & \texttt{BC01} \\
-  Kiểm kê \& Xuất hủy lô & TV1 & \texttt{DisposalsController} & \texttt{StockDisposal\-Page} & \texttt{BM04} \\
+  Xuất hủy lô & TV1 & \texttt{DisposalsController} & \texttt{StockDisposal\-Page} & \texttt{BM04} \\
   Thanh toán công nợ NCC & TV1 & \texttt{DebtPayments\-Controller} & \texttt{SupplierDebtPayment\-Page} & \texttt{BC02} \\
   \midrule
   Bán hàng POS \& Đơn Rx & TV2 & \texttt{SalesController} & \texttt{PosCheckoutPage} & \texttt{BM02, BM03} \\
+  Mẫu đơn thuốc bác sĩ & TV2 & \texttt{PrescriptionTemplates\-Controller} & \texttt{PosCheckoutPage} & \texttt{BM03} \\
   Quản lý \& Hủy hóa đơn & TV2 & \texttt{SalesController} & \texttt{InvoiceManagement\-Page} & \texttt{BM02} \\
-  Đổi / Trả hàng & TV2 & \texttt{ReturnsController} & \texttt{ReturnExchange\-Page} & \texttt{BM02} \\
+  Đổi trả hàng 7 ngày & TV2 & \texttt{ReturnsController} & \texttt{ReturnExchange\-Page} & \texttt{BM02} \\
+  Ca làm việc \& Dòng tiền & TV2 & \texttt{ShiftsController} & \texttt{ShiftManagement\-Page} & -- \\
   \midrule
+  Sự kiện SSE \& Tổng quan & System & \texttt{EventsController} & \texttt{DashboardPage} & -- \\
   Báo cáo Tồn kho & TV1 & \texttt{ReportsController} & \texttt{StockExpiryReport\-Page} & \texttt{BC01} \\
   Báo cáo Nhập hàng \& Công nợ & TV1 & \texttt{ReportsController} & \texttt{ProcurementDebt\-ReportPage} & \texttt{BC02} \\
   Báo cáo Doanh thu & TV2 & \texttt{ReportsController} & \texttt{RevenueReportPage} & \texttt{BC03} \\
-  Báo cáo Đơn thuốc Rx/OTC & TV2 & \texttt{ReportsController} & \texttt{PrescriptionReportPage} & \texttt{BC04} \\
-  Báo cáo Tổng hợp Lợi nhuận & TV1+TV2 & \texttt{ReportsController} & \texttt{ProfitSummary\-ReportPage} & \texttt{BC05} \\
+  Báo cáo Khách hàng \& Đơn Rx & TV2 & \texttt{ReportsController} & \texttt{CustomerReportPage} & \texttt{BC04} \\
+  Báo cáo Tổng hợp Lợi nhuận & TV2 & \texttt{ReportsController} & \texttt{ProfitSummary\-ReportPage} & \texttt{BC05} \\
 \end{longtable}
 \end{center}
 
@@ -514,13 +450,13 @@ Hình~\ref{fig:dfd0} trình bày Sơ đồ Luồng Dữ liệu mức 0 mô tả 
 
 \subsection{Phân loại thực thể và Mô hình ERD chuẩn 3NF}
 
-Cơ sở dữ liệu của hệ thống gồm \textbf{15 bảng chuẩn 3NF} khai báo thống nhất trong kịch bản duy nhất \texttt{01\_CreateSchema\_3NF.sql}~\cite{sqlserver_docs} với tổng cộng \textbf{25 khóa ngoại}, \textbf{49 ràng buộc CHECK} và \textbf{32 chỉ mục}. Về mặt mô hình hóa miền dữ liệu, các thực thể được phân thành hai nhóm rõ rệt:
+Cơ sở dữ liệu của hệ thống gồm \textbf{33 bảng} (32 bảng khai báo trong SQL scripts và 1 bảng \texttt{RbacPermissionMatrix} do repository tự tạo), trong đó có 29 bảng hoạt động và 4 bảng dự phòng, được chuẩn hóa ở dạng chuẩn 3NF~\cite{sqlserver_docs} với tổng cộng \textbf{60 khóa ngoại}. Về mặt mô hình hóa miền dữ liệu, các thực thể được phân thành hai nhóm rõ rệt:
 \begin{itemize}
-  \item \textbf{Nhóm thực thể danh mục \& cấu hình (5 bảng, $33{,}3\% \le 40\%$):} Gồm \texttt{User}, \texttt{Drug}, \texttt{Supplier}, \texttt{Customer} và \texttt{RbacPermissionMatrix}.
-  \item \textbf{Nhóm thực thể giao dịch \& liên kết $n$--$n$ (10 bảng):} Gồm \texttt{DrugBatch}, \texttt{Import\-Receipt}, \texttt{Import\-Receipt\-Item}, \texttt{Disposal\-Receipt}, \texttt{Disposal\-Receipt\-Item}, \texttt{Supplier\-Debt\-Payment} thuộc phân hệ Kho TV1 và \texttt{Invoice}, \texttt{Invoice\-Item}, \texttt{Return\-Receipt}, \texttt{Return\-Receipt\-Item} thuộc phân hệ Bán hàng TV2.
+  \item \textbf{Nhóm thực thể cụ thể:} Bao gồm các danh mục và đối tượng nền như \texttt{User}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{DrugBatch}, \texttt{SupplierGroup}, \texttt{Supplier}, \texttt{CustomerGroup} và \texttt{Customer}, dùng để lưu giữ trạng thái danh mục và đối tượng tác nghiệp lâu dài.
+  \item \textbf{Nhóm thực thể trừu tượng và giao dịch:} Bao gồm các chứng từ và sự kiện như \texttt{Import\-Receipt}, \texttt{Disposal\-Receipt}, \texttt{Stock\-Adjustment\-Receipt}, \texttt{Supplier\-Debt\-Payment}, \texttt{Invoice}, \texttt{Return\-Receipt}, \texttt{WorkShift}, \texttt{WorkShift\-CashFlow}, \texttt{Promotion}, \texttt{PriceBook}, \texttt{Prescription\-Template}, \texttt{Customer\-Debt\-Payment}, bảng cấu hình thanh toán \texttt{VietQr\-Setting}, bảng phân quyền động \texttt{RbacPermission\-Matrix} (tạo tự động bởi repository khi lưu), cùng 4 bảng chứng từ dự phòng là \texttt{Purchase\-Order}, \texttt{Purchase\-Order\-Item}, \texttt{Supplier\-Return\-Receipt} và \texttt{Supplier\-Return\-ReceiptItem}.
 \end{itemize}
 
-Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF tổng thể gồm 15 bảng và 25 khóa ngoại của hệ thống.
+Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF tổng thể gồm 33 bảng và 60 khóa ngoại của hệ thống.
 
 \begin{figure}[htbp]
   \centering
@@ -530,50 +466,72 @@ Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết
     grp/.style={rounded corners=4pt, draw=hustblue, very thick, fill=softbg},
     ent/.style={rectangle, draw=hustblue!80, fill=white, minimum width=3.4cm, minimum height=0.52cm, align=left, font=\ttfamily\scriptsize, inner sep=3pt},
     assoc/.style={rectangle, draw=pharmteal, thick, fill=pharmteal!10, minimum width=3.4cm, minimum height=0.52cm, align=left, font=\ttfamily\scriptsize, inner sep=3pt},
+    res/.style={rectangle, draw=gray, dashed, fill=gray!10, minimum width=3.4cm, minimum height=0.52cm, align=left, font=\ttfamily\scriptsize, inner sep=3pt},
     fk/.style={-{Stealth[length=2.2mm]}, draw=hustred, thick},
     fklab/.style={font=\tiny, fill=white, inner sep=1pt}
   ]
-    % Box 1: Master & RBAC (5 tables)
-    \draw[grp] (-7.5, -1.6) rectangle (-3.3, 4.4);
-    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (-5.4, 4.25) {Danh mục \& RBAC (5 bảng)};
-    \node[ent] (m1) at (-5.4, 3.3) {User};
-    \node[ent] (m2) at (-5.4, 2.4) {RbacPermissionMatrix};
-    \node[ent] (m6) at (-5.4, 1.5) {Drug};
-    \node[ent] (m9) at (-5.4, 0.6) {Supplier};
-    \node[ent] (m11) at (-5.4, -0.3) {Customer};
+    % Box 1: Master & Config (9 tables)
+    \draw[grp] (-7.5, -5.0) rectangle (-3.3, 4.6);
+    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (-5.4, 4.45) {Master \& Config (9 bảng)};
+    \node[ent] (m1) at (-5.4, 3.6) {User};
+    \node[ent] (m2) at (-5.4, 2.9) {VietQrSetting};
+    \node[ent] (m3) at (-5.4, 2.2) {RbacPermissionMatrix};
+    \node[ent] (m6) at (-5.4, 0.1) {Drug};
+    \node[ent] (m7) at (-5.4, -0.6) {DrugUnitConversion};
+    \node[ent] (m8) at (-5.4, -1.3) {SupplierGroup};
+    \node[ent] (m9) at (-5.4, -2.0) {Supplier};
+    \node[ent] (m10) at (-5.4, -2.7) {CustomerGroup};
+    \node[ent] (m11) at (-5.4, -3.4) {Customer};
 
-    % Box 2: TV1 Inventory (6 tables)
-    \draw[grp, draw=pharmteal, fill=pharmteal!4] (-2.2, -1.6) rectangle (2.2, 4.4);
-    \node[anchor=north, font=\scriptsize\bfseries\color{pharmteal}] at (0, 4.25) {TV1: Inventory (6 bảng)};
-    \node[ent] (i1) at (0, 3.3) {DrugBatch};
-    \node[ent] (i2) at (0, 2.5) {ImportReceipt};
-    \node[assoc] (i3) at (0, 1.7) {ImportReceiptItem*};
-    \node[ent] (i4) at (0, 0.9) {DisposalReceipt};
-    \node[assoc] (i5) at (0, 0.1) {DisposalReceiptItem*};
-    \node[ent] (i8) at (0, -0.7) {SupplierDebtPayment};
+    % Box 2: TV1 Inventory (12 tables incl 6 reserved)
+    \draw[grp, draw=pharmteal, fill=pharmteal!4] (-2.2, -5.0) rectangle (2.2, 4.6);
+    \node[anchor=north, font=\scriptsize\bfseries\color{pharmteal}, align=center] at (0, 4.48) {TV1: Inventory (12 bảng)\\{\tiny (6 hoạt động + 6 dự phòng)}};
+    \node[ent] (i1) at (0, 3.4) {DrugBatch};
+    \node[ent] (i2) at (0, 2.7) {ImportReceipt};
+    \node[assoc] (i3) at (0, 2.0) {ImportReceiptItem*};
+    \node[ent] (i4) at (0, 1.3) {DisposalReceipt};
+    \node[assoc] (i5) at (0, 0.6) {DisposalReceiptItem*};
+    \node[res] (i6) at (0, -0.1) {StockAdjustmentReceipt [Res]};
+    \node[res] (i7) at (0, -0.8) {StockAdjustmentItem [Res]};
+    \node[ent] (i8) at (0, -1.5) {SupplierDebtPayment};
+    \node[res] (i9) at (0, -2.3) {PurchaseOrder [Res]};
+    \node[res] (i10) at (0, -3.0) {PurchaseOrderItem [Res]};
+    \node[res] (i11) at (0, -3.7) {SupplierReturnReceipt [Res]};
+    \node[res] (i12) at (0, -4.4) {SupplierReturnItem [Res]};
 
-    % Box 3: TV2 Sales (4 tables)
-    \draw[grp] (3.3, -1.6) rectangle (7.6, 4.4);
-    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (5.45, 4.25) {TV2: Sales (4 bảng)};
-    \node[ent] (s3) at (5.45, 3.1) {Invoice};
-    \node[assoc] (s4) at (5.45, 2.0) {InvoiceItem*};
-    \node[ent] (s5) at (5.45, 0.9) {ReturnReceipt};
-    \node[assoc] (s6) at (5.45, -0.2) {ReturnReceiptItem*};
+    % Box 3: TV2 Sales (12 tables)
+    \draw[grp] (3.3, -5.0) rectangle (7.6, 4.6);
+    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (5.45, 4.45) {TV2: Sales (12 bảng)};
+    \node[ent] (s1) at (5.45, 3.6) {WorkShift};
+    \node[ent] (s2) at (5.45, 2.9) {WorkShiftCashFlow};
+    \node[ent] (s3) at (5.45, 2.2) {Invoice};
+    \node[assoc] (s4) at (5.45, 1.5) {InvoiceItem*};
+    \node[ent] (s5) at (5.45, 0.8) {ReturnReceipt};
+    \node[assoc] (s6) at (5.45, 0.1) {ReturnReceiptItem*};
+    \node[ent] (s7) at (5.45, -0.6) {PriceBook};
+    \node[assoc] (s8) at (5.45, -1.3) {PriceBookItem*};
+    \node[ent] (s9) at (5.45, -2.0) {Promotion};
+    \node[ent] (s10) at (5.45, -2.7) {PrescriptionTemplate};
+    \node[assoc] (s11) at (5.45, -3.4) {PrescriptionTemplateItem*};
+    \node[ent] (s12) at (5.45, -4.1) {VietQrSetting / DebtPay};
 
-    % Cross-module FK bridges (TV2 -> TV1/Master)
+    % Cross-module FK bridges (7 bridges TV2 -> TV1/Master)
     \draw[fk] (s4.west) to[out=165, in=15] node[fklab, above, pos=0.52, fill=white, inner sep=1pt] {DrugBatchId} (i1.east);
     \draw[fk] (s6.west) to[out=175, in=-10] node[fklab, below, pos=0.52, fill=white, inner sep=1pt] {DrugBatchId} (i1.south east);
+    \draw[fk] (s8.west) -- ++(-0.6,0) |- (m6.east);
+    \draw[fk] (s9.west) -- ++(-0.4,0) |- (m6.east);
+    \draw[fk] (s11.west) -- ++(-0.8,0) |- (m6.south east);
     \draw[fk] (i1.west) -- (m6.north east);
 
     % Legend
-    \node[anchor=north, font=\scriptsize, align=center] at (0, -1.85) {
-      \textbf{Tổng cộng: 15 bảng 3NF | 25 Khóa ngoại (FK) | 49 CHECK | 32 Index} \quad
-      \textcolor{pharmteal}{\textbf{*}} 4 bảng kết nối $n$--$n$ lưu giá lịch sử \quad
-      \textcolor{hustred}{$\longrightarrow$} Cầu nối FK liên phân hệ \texttt{TV2 $\rightarrow$ TV1}
+    \node[anchor=north, font=\scriptsize, align=center] at (0, -5.25) {
+      \textbf{Tổng cộng: 33 bảng (29 hoạt động + 4 dự phòng) | 60 Khóa ngoại (FK)} \quad
+      \textcolor{pharmteal}{\textbf{*}} 7 bảng kết nối $n$--$n$ lưu giá lịch sử \quad
+      \textcolor{hustred}{$\longrightarrow$} 7 cầu nối FK liên phân hệ \texttt{TV2 $\rightarrow$ TV1}
     };
   \end{tikzpicture}%
   }
-  \caption{Kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF gồm 15 bảng và 25 khóa ngoại}
+  \caption{Kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF gồm 33 bảng và 60 khóa ngoại}
   \label{fig:erd}
 \end{figure}
 

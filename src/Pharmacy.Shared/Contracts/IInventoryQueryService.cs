@@ -10,4 +10,6 @@ public interface IInventoryQueryService
     DrugSummaryDto? GetDrugInfo(int drugId);
 
     IReadOnlyList<DrugSummaryDto> SearchAvailableDrugs(string? keyword = null);
+
+    IReadOnlyList<DrugUnitConversionInfoDto> GetDrugUnitConversions(int drugId) => Array.Empty<DrugUnitConversionInfoDto>();
 }

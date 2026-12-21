@@ -19,6 +19,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
     private readonly IPharmacyEventBus _eventBus;
     private readonly IDisposalReceiptRepository? _disposalRepo;
     private readonly ISystemConfigProvider? _systemConfigProvider;
+    private readonly IDrugUnitConversionRepository? _unitConversionRepo;
 
     public InventoryService(
         IDrugRepository drugRepo,
@@ -26,7 +27,8 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         FefoAllocator fefoAllocator,
         IPharmacyEventBus eventBus,
         IDisposalReceiptRepository? disposalRepo = null,
-        ISystemConfigProvider? systemConfigProvider = null)
+        ISystemConfigProvider? systemConfigProvider = null,
+        IDrugUnitConversionRepository? unitConversionRepo = null)
     {
         ArgumentNullException.ThrowIfNull(drugRepo);
         ArgumentNullException.ThrowIfNull(batchRepo);
@@ -39,6 +41,7 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
         _eventBus = eventBus;
         _disposalRepo = disposalRepo;
         _systemConfigProvider = systemConfigProvider;
+        _unitConversionRepo = unitConversionRepo;
     }
 
     public IReadOnlyList<BatchAllocationResult> AllocateAndDeductFefo(
@@ -304,6 +307,25 @@ public sealed class InventoryService : IInventoryService, IInventoryQueryService
             keyword: keyword,
             onlyBelowMinimum: false,
             includeInactive: false);
+    }
+
+    public IReadOnlyList<DrugUnitConversionInfoDto> GetDrugUnitConversions(int drugId)
+    {
+        if (drugId <= 0 || _unitConversionRepo is null)
+        {
+            return Array.Empty<DrugUnitConversionInfoDto>();
+        }
+
+        return _unitConversionRepo.GetByDrugId(drugId)
+            .Select(c => new DrugUnitConversionInfoDto(
+                c.Id,
+                c.DrugId,
+                c.UnitName,
+                c.ConversionFactor,
+                c.SellingPrice,
+                c.IsBaseUnit))
+            .ToList()
+            .AsReadOnly();
     }
 
     private void PublishStockSnapshot(
