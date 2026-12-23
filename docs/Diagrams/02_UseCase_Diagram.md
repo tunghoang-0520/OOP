@@ -1,0 +1,85 @@
+# Sơ đồ Use Case Tổng thể
+
+> 3 Actors RBAC (`Admin`, `WarehouseManager`, `Pharmacist`) và 12 Use Cases cốt lõi, làm nổi bật 4 luồng liên phân hệ `TV1 ↔ TV2` (`UC07`, `UC08`, `UC09`, `UC11`).
+
+```mermaid
+flowchart LR
+    Admin["Actor: Admin (Quản trị viên)"]
+    Kho["Actor: WarehouseManager (Thủ kho)"]
+    DS["Actor: Pharmacist (Dược sĩ / Bán hàng)"]
+
+    subgraph SYS["HỆ THỐNG QUẢN LÝ NHÀ THUỐC GPP"]
+        UC01(["UC01: Đăng nhập & Đổi mật khẩu"])
+        UC02(["UC02: Quản lý Tài khoản & Ma trận RBAC"])
+        UC03(["UC03: Quản lý Danh mục Thuốc & ĐVT (TV1)"])
+        UC04(["UC04: Quản lý Nhập kho & Duyệt sinh Lô (TV1)"])
+        UC05(["UC05: Kiểm kê & Xuất hủy Lô (TV1)"])
+        UC06(["UC06: Thanh toán Công nợ NCC (TV1)"])
+
+        UC07(["UC07: Bán thuốc POS & Thanh toán (Liên PH TV2 -> TV1)"])
+        UC07a(["Phân bổ & Trừ kho FEFO"])
+        UC07b(["Áp dụng Khuyến mãi / Strategy"])
+        UC07c(["Tạo mã thanh toán VietQR"])
+
+        UC08(["UC08: Hủy Hóa đơn & Hoàn kho (Liên PH TV2 -> TV1)"])
+        UC09(["UC09: Đổi / Trả hàng & Hoàn kho (Liên PH TV2 -> TV1)"])
+        UC10(["UC10: Quản lý Khách hàng & Khuyến mãi (TV2)"])
+        UC11(["UC11: Báo cáo Tổng hợp BC01–BC05 & Kiểm toán (Liên PH)"])
+        UC11a(["Xuất báo cáo Excel / PDF"])
+        UC12(["UC12: Theo dõi Cảnh báo Cận hạn & Tồn thấp"])
+    end
+
+    Admin --> UC01
+    Admin --> UC02
+    Admin --> UC03
+    Admin --> UC04
+    Admin --> UC05
+    Admin --> UC06
+    Admin --> UC07
+    Admin --> UC08
+    Admin --> UC09
+    Admin --> UC10
+    Admin --> UC11
+    Admin --> UC12
+
+    Kho --> UC01
+    Kho --> UC03
+    Kho --> UC04
+    Kho --> UC05
+    Kho --> UC06
+    Kho --> UC10
+    Kho --> UC11
+    Kho --> UC12
+
+    DS --> UC01
+    DS --> UC03
+    DS --> UC07
+    DS --> UC08
+    DS --> UC09
+    DS --> UC10
+    DS --> UC11
+    DS --> UC12
+
+    UC07 -.->|"&lt;&lt;include&gt;&gt;"| UC07a
+    UC07 -.->|"&lt;&lt;extend&gt;&gt;"| UC07b
+    UC07 -.->|"&lt;&lt;extend&gt;&gt;"| UC07c
+    UC11 -.->|"&lt;&lt;extend&gt;&gt;"| UC11a
+```
+
+## Phân định sở hữu & Ranh giới RBAC
+
+| Mã UC | Tên Use Case | Phân hệ | Quyền cho phép (Mặc định) | Giao dịch liên PH |
+| :---: | :--- | :---: | :--- | :---: |
+| UC01 | Đăng nhập, đăng xuất & đổi mật khẩu | Shared/TV2 | Admin, Kho, Dược sĩ | Không |
+| UC02 | Quản lý tài khoản & ma trận RBAC | TV2 | Admin | Không |
+| UC03 | Quản lý thuốc, ĐVT & NCC | TV1 | Admin, Kho (Dược sĩ chỉ đọc) | Không |
+| UC04 | Lập & duyệt phiếu nhập kho (sinh lô + tăng nợ NCC) | TV1 | Admin, Kho | Không |
+| UC05 | Kiểm kê & xuất hủy lô thuốc | TV1 | Admin, Kho | Không |
+| UC06 | Lập & hủy phiếu thanh toán công nợ NCC | TV1 | Admin, Kho | Không |
+| **UC07** | **Bán thuốc POS (FEFO, khuyến mãi, tích điểm, VietQR)** | **TV2 ↔ TV1** | Admin, Dược sĩ | **Có (`IInventoryService`)** |
+| **UC08** | **Hủy hóa đơn & hoàn tồn kho (≤24h)** | **TV2 ↔ TV1** | Admin (Dược sĩ xem) | **Có (`RestoreBatchStock`)** |
+| **UC09** | **Đổi / trả thuốc & hoàn kho / hủy lô lỗi** | **TV2 ↔ TV1** | Admin, Dược sĩ | **Có (`IInventoryService`)** |
+| UC10 | Quản lý khách hàng & khuyến mãi | TV2 | Admin, Dược sĩ (Kho xem) | Không |
+| **UC11** | **Báo cáo BC01–BC05 & Kiểm toán `BaseDocument`** | **TV1 ↔ TV2** | Theo ma trận RBAC (BC05 chỉ Admin) | **Có (JOIN TV1+TV2)** |
+| UC12 | Cảnh báo tồn thấp / cận hạn (SSE Observer) | Liên PH | Admin, Kho, Dược sĩ | Có (`IPharmacyEventBus`) |
+
