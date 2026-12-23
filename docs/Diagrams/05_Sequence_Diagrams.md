@@ -13,6 +13,7 @@ sequenceDiagram
     autonumber
     participant C as SalesController
     participant F as PharmacyCheckoutFacade
+    participant DA as CheckoutDiscountApplier
     participant DR as DiscountStrategyResolver
     participant U as SqlUnitOfWork
     participant IS as IInventoryService (TV1)
@@ -23,22 +24,27 @@ sequenceDiagram
     participant EB as IPharmacyEventBus
 
     C->>F: CompleteSale(request)
-    F->>DR: ResolveAndValidatePromotion(code, saleDate)
-    DR-->>F: (IDiscountStrategy, Promotion?)
+    F->>DA: ResolveAndValidatePromotion(_discountStrategyResolver, code, saleDate)
+    DA->>DR: Resolve(code)
+    DR-->>DA: IDiscountStrategy
+    DA-->>F: (IDiscountStrategy, Promotion?)
+    F->>F: ExecuteSaleTransaction(...)
     F->>U: BeginTransaction()
+    F->>F: AllocateAndAddInvoiceLines(...)
     loop Với mỗi dòng thuốc đặt mua
         F->>IS: AllocateAndDeductFefo(drugId, qty, saleDate, uow)
         IS->>FA: Allocate(drugId, qty, saleDate, sellableBatches)
         FA->>DB: DeductStock(allocatedQty, saleDate)
         FA-->>IS: IReadOnlyList<BatchAllocationResult>
         IS-->>F: allocations
-        F->>INV: AddLineItem(drugId, batchId, qty, unitPrice, costPrice)
+        F->>INV: AddLineItem(drugId, batchId, qty, unitPrice, costPrice, saleDate)
     end
-    F->>INV: ApplyDiscount(strategyCode, discountAmount)
+    F->>DA: ApplyInvoiceDiscount(request, invoice, customer, discountStrategy, ...)
+    DA->>INV: ApplyDiscountAmount(discountAmount, strategyCode, saleDate)
     opt Khách hàng thành viên
-        F->>CUS: EarnPoints(totalAmount, saleDate)
+        F->>CUS: EarnPoints(invoice.TotalAmount, saleDate, ...)
     end
-    F->>INV: Complete(earnedPoints, saleDate)
+    F->>INV: Complete(pointsEarned, saleDate)
     alt Thành công toàn bộ bước
         F->>U: Commit()
         F->>EB: Publish(InvoiceCompletedEvent)

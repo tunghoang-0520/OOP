@@ -12,43 +12,43 @@ interface StatusBadgeProps {
 
 const BADGE_STYLES: Record<BadgeTone, { box: string; dot: string }> = {
   safe: {
-    box: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-    dot: 'bg-tertiary',
+    box: 'bg-emerald-50 text-emerald-800 border border-emerald-200/90',
+    dot: 'bg-emerald-500',
   },
   warning: {
-    box: 'bg-warning-soft text-warning-text border border-warning-border',
-    dot: 'bg-warning',
+    box: 'bg-amber-50 text-amber-800 border border-amber-200/90',
+    dot: 'bg-amber-500',
   },
   danger: {
-    box: 'bg-error-container/70 text-on-error-container border border-rose-200',
-    dot: 'bg-error',
+    box: 'bg-rose-50 text-rose-800 border border-rose-200/90',
+    dot: 'bg-rose-500',
   },
   mint: {
-    box: 'bg-secondary-fixed/70 text-on-secondary-fixed border border-teal-200',
-    dot: 'bg-primary',
+    box: 'bg-teal-50 text-teal-800 border border-teal-200/90',
+    dot: 'bg-teal-600',
   },
   primary: {
-    box: 'bg-primary text-white border border-primary',
+    box: 'bg-primary text-white border border-primary-dark/40',
     dot: 'bg-white',
   },
   neutral: {
-    box: 'bg-surface-container text-on-surface-variant border border-border-hairline',
-    dot: 'bg-outline',
+    box: 'bg-slate-100 text-slate-700 border border-slate-200/90',
+    dot: 'bg-slate-400',
   },
 };
 
-export function StatusBadge({ label, tone = 'neutral', dot = false, pulse = false, className }: StatusBadgeProps) {
+export function StatusBadge({ label, tone = 'neutral', dot = true, pulse = false, className }: StatusBadgeProps) {
   const s = BADGE_STYLES[tone];
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]',
+        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide whitespace-nowrap transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]',
         s.box,
         className
       )}
     >
       {dot && (
-        <span className="relative flex h-1.5 w-1.5">
+        <span className="relative flex h-1.5 w-1.5 shrink-0">
           {pulse && <span className={cn('animate-ping absolute inline-flex h-full w-full rounded-full opacity-75', s.dot)} />}
           <span className={cn('relative inline-flex rounded-full h-1.5 w-1.5', s.dot)} />
         </span>

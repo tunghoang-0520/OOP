@@ -1,6 +1,6 @@
 # Sơ đồ Thực thể – Liên kết (ERD — 17 Bảng Chuẩn 3NF)
 
-> Đồng bộ 1–1 với [01_CreateSchema_3NF.sql](file:///b:/OOP/Database/01_CreateSchema_3NF.sql) và [03_AddInventoryRulesAndUnitConversions.sql](file:///b:/OOP/Database/03_AddInventoryRulesAndUnitConversions.sql).  
+> Đồng bộ 1–1 với [01_CreateSchema_3NF.sql](../../Database/01_CreateSchema_3NF.sql) và [03_AddInventoryRulesAndUnitConversions.sql](../../Database/03_AddInventoryRulesAndUnitConversions.sql).  
 > Toàn bộ khóa ngoại dùng `ON DELETE NO ACTION` (riêng `DrugUnitConversion → Drug` dùng `ON DELETE CASCADE`) để bảo toàn lịch sử kiểm toán.
 
 ```mermaid

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Filter, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Filter, Inbox, Search, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
 export interface DataTableColumn<T> {
@@ -25,10 +25,15 @@ interface DataTableProps<T> {
   rowClassName?: (row: T, index: number) => string;
   onRowClick?: (row: T) => void;
   emptyText?: string;
+  emptyDescription?: string;
   pageSize?: number;
   loading?: boolean;
+  stickyHeader?: boolean;
+  maxHeightClass?: string;
   renderFooter?: (filteredRows: T[]) => React.ReactNode;
 }
+
+const SKELETON_WIDTHS = ['w-4/5', 'w-3/5', 'w-full', 'w-2/3', 'w-3/4'];
 
 export function DataTable<T>({
   columns,
@@ -37,8 +42,11 @@ export function DataTable<T>({
   rowClassName,
   onRowClick,
   emptyText = 'Không có dữ liệu phù hợp.',
+  emptyDescription,
   pageSize = 15,
   loading = false,
+  stickyHeader = true,
+  maxHeightClass,
   renderFooter,
 }: DataTableProps<T>) {
   const [page, setPage] = useState(1);
@@ -152,10 +160,10 @@ export function DataTable<T>({
 
   return (
     <div className="bg-surface-lowest rounded-2xl border border-border-hairline shadow-clinical overflow-hidden flex flex-col">
-      <div className="overflow-x-auto w-full">
+      <div className={cn('overflow-x-auto w-full custom-scroll', maxHeightClass && 'overflow-y-auto', maxHeightClass)}>
         <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-surface-low/90 text-outline text-xs font-bold uppercase tracking-wider border-b border-border-hairline">
+          <thead className={cn(stickyHeader && 'sticky top-0 z-10')}>
+            <tr className="bg-surface-low/95 backdrop-blur-xs text-slate-600 text-[11px] font-bold uppercase tracking-wider border-b border-border-hairline">
               {columns.map((col) => {
                 const filterState = columnFilters[col.key];
                 const isFiltered = Boolean(
@@ -180,7 +188,7 @@ export function DataTable<T>({
                           onClick={(e) => handleToggleFilter(col.key, e)}
                           title={`Lọc theo ${col.header}`}
                           className={cn(
-                            'p-1 rounded-md transition-colors cursor-pointer',
+                            'p-1 rounded-md transition-all cursor-pointer',
                             isFiltered
                               ? 'bg-primary text-white shadow-xs'
                               : openFilterKey === col.key
@@ -197,21 +205,61 @@ export function DataTable<T>({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-container/80 text-sm text-on-surface">
+          <tbody className="divide-y divide-border-hairline/70 text-sm text-on-surface">
             {loading ? (
-              Array.from({ length: 5 }).map((_, rowIdx) => (
-                <tr key={`skeleton-${rowIdx}`}>
-                  {columns.map((col) => (
-                    <td key={col.key} className="py-3.5 px-4">
-                      <div className="h-4 rounded-md skeleton-shimmer w-4/5" />
-                    </td>
-                  ))}
+              Array.from({ length: 6 }).map((_, rowIdx) => (
+                <tr key={`skeleton-${rowIdx}`} className="even:bg-surface/40">
+                  {columns.map((col, colIdx) => {
+                    const widthCls = SKELETON_WIDTHS[(rowIdx + colIdx) % SKELETON_WIDTHS.length];
+                    return (
+                      <td
+                        key={col.key}
+                        className={cn(
+                          'py-3.5 px-4',
+                          col.align === 'right' && 'text-right',
+                          col.align === 'center' && 'text-center'
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            'h-4 rounded-md skeleton-shimmer',
+                            widthCls,
+                            col.align === 'right' && 'ml-auto',
+                            col.align === 'center' && 'mx-auto'
+                          )}
+                        />
+                      </td>
+                    );
+                  })}
                 </tr>
               ))
             ) : pagedRows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="py-10 text-center text-outline">
-                  {emptyText}
+                <td colSpan={columns.length} className="py-12 px-4 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2.5 max-w-sm mx-auto">
+                    <div className="w-12 h-12 rounded-2xl bg-surface-low border border-border-hairline flex items-center justify-center text-outline/80">
+                      <Inbox className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-on-surface">{emptyText}</p>
+                      {emptyDescription && (
+                        <p className="text-xs text-outline leading-relaxed">{emptyDescription}</p>
+                      )}
+                    </div>
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setColumnFilters({});
+                          setPage(1);
+                        }}
+                        className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Xóa {activeFilterCount} bộ lọc cột
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -222,7 +270,7 @@ export function DataTable<T>({
                     key={rowKey(row, absoluteIdx)}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={cn(
-                      'hover:bg-surface-low/60 transition-colors',
+                      'even:bg-surface/40 hover:bg-primary/[0.045] transition-colors duration-150',
                       onRowClick && 'cursor-pointer',
                       rowClassName?.(row, absoluteIdx)
                     )}
@@ -306,7 +354,7 @@ export function DataTable<T>({
         <div
           ref={popoverRef}
           style={{ top: popoverPos.top, left: popoverPos.left }}
-          className="fixed z-50 w-[264px] bg-surface-lowest rounded-xl border border-border-hairline shadow-2xl p-3 text-left normal-case tracking-normal"
+          className="fixed z-50 w-[264px] bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical-lg p-3 text-left normal-case tracking-normal animate-fade-slide-in"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-on-surface truncate">

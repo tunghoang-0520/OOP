@@ -2,7 +2,7 @@
 -- BTL MI4090 — PHARMACY MANAGEMENT SYSTEM (GPP)
 -- File: 01_CreateSchema_3NF.sql
 -- Description: Initialize 3NF relational database schema (16 tables (+ DrugUnitConversion = 17 tables total), 27 FKs,
---              5 junction n-n tables, 5 cross-module FKs TV2 -> TV1, CHECK/UQ & Indexes).
+--              4 junction n-n tables, 5 cross-module FKs TV2 -> TV1, CHECK/UQ & Indexes).
 --              1-to-1 alignment with C# Rich Domain Entities (0% drift).
 --              All FKs use ON DELETE NO ACTION to preserve cross-module audit history.
 -- ==============================================================================
@@ -351,13 +351,13 @@ CREATE NONCLUSTERED INDEX IX_SupplierDebtPayment_PaymentDate_Status
 GO
 
 -- ==============================================================================
--- [TV2 — 8 TABLES 3NF] POS SALES, PRESCRIPTIONS (Rx), CUSTOMERS, PROMOTIONS & RETURNS
--- System total: 18 3NF tables (1 Shared User + 9 TV1 + 8 TV2), 31 FKs,
--- 5 junction n-n tables, and 5 direct cross-module FKs (TV2 -> TV1):
---   Cross FK #1: PrescriptionItem.DrugId     -> dbo.Drug(DrugId)
---   Cross FK #2: InvoiceItem.DrugId          -> dbo.Drug(DrugId)
---   Cross FK #3: InvoiceItem.DrugBatchId     -> dbo.DrugBatch(DrugBatchId)
---   Cross FK #4: ReturnReceiptItem.DrugId    -> dbo.Drug(DrugId)
+-- [TV2 — 6 TABLES 3NF] POS SALES, CUSTOMERS, PROMOTIONS & RETURNS
+-- System total: 17 3NF tables (2 Shared: User, RbacPermissionMatrix + 9 TV1 incl. DrugUnitConversion + 6 TV2),
+-- 27 FKs, 4 junction n-n tables, and 5 direct cross-module FKs (TV2 -> TV1):
+--   Cross FK #1: Promotion.TargetDrugId        -> dbo.Drug(DrugId)
+--   Cross FK #2: InvoiceItem.DrugId            -> dbo.Drug(DrugId)
+--   Cross FK #3: InvoiceItem.DrugBatchId       -> dbo.DrugBatch(DrugBatchId)
+--   Cross FK #4: ReturnReceiptItem.DrugId      -> dbo.Drug(DrugId)
 --   Cross FK #5: ReturnReceiptItem.DrugBatchId -> dbo.DrugBatch(DrugBatchId)
 -- ==============================================================================
 
@@ -439,7 +439,7 @@ CREATE TABLE dbo.Invoice
 );
 GO
 
--- 14. InvoiceItem (Junction n-n #4: Invoice <-> Drug/DrugBatch; Cross-Module FK #2 & #3 TV2 -> TV1)
+-- 14. InvoiceItem (Junction n-n #3: Invoice <-> Drug/DrugBatch; Cross-Module FK #2 & #3 TV2 -> TV1)
 --     Snapshots HistoricalUnitPrice & HistoricalCostPrice per FEFO batch for exact COGS/BC05 (BR08)
 CREATE TABLE dbo.InvoiceItem
 (
@@ -567,7 +567,7 @@ GO
 
 -- ==============================================================================
 -- [TV2 EXTENSION — TABLES #17 & #18] RETURN & EXCHANGE MANAGEMENT (BFD 4.3, BR15)
--- ReturnReceiptItem is Junction n-n #5, creating Cross-Module FK #4 (-> Drug) & #5 (-> DrugBatch)
+-- ReturnReceiptItem is Junction n-n #4, creating Cross-Module FK #4 (-> Drug) & #5 (-> DrugBatch)
 -- ==============================================================================
 CREATE TABLE dbo.ReturnReceipt
 (

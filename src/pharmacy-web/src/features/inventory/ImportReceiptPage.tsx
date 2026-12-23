@@ -1,6 +1,8 @@
-import { Plus, Search } from 'lucide-react';
-import { formatDate, formatNumber, translateDocumentStatus } from '../../lib/formatters';
+import { useMemo, type CSSProperties } from 'react';
+import { CheckCircle2, Clock3, FileSpreadsheet, Plus, RefreshCw, Search, Wallet } from 'lucide-react';
+import { formatDate, formatNumber, formatVnd, translateDocumentStatus } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { KpiCard } from '../../components/ui/KpiCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useImportReceipt } from './imports/useImportReceipt';
@@ -25,6 +27,29 @@ export function ImportReceiptPage() {
     startNew, selectReceipt,
   } = state;
 
+  // Derive top KPI metrics directly from the currently filtered receipt list
+  const summary = useMemo(() => {
+    const totalCount = filteredReceipts.length;
+    const completedReceipts = filteredReceipts.filter((r) => r.status === 'Completed');
+    const draftCount = filteredReceipts.filter((r) => r.status === 'Draft').length;
+    const cancelledCount = filteredReceipts.filter((r) => r.status === 'Cancelled').length;
+    const completedValue = completedReceipts.reduce((sum, r) => sum + computeReceiptTotal(r), 0);
+    const totalDebtAdded = completedReceipts.reduce(
+      (sum, r) => sum + Math.max(0, computeReceiptTotal(r) - (r.paidAmount ?? 0)),
+      0
+    );
+    return {
+      totalCount,
+      completedCount: completedReceipts.length,
+      draftCount,
+      cancelledCount,
+      completedValue,
+      totalDebtAdded,
+    };
+  }, [filteredReceipts]);
+
+  const hasActiveFilter = Boolean(filterKeyword || filterFrom || filterTo || filterSupplierId || filterStatus);
+
   const columns: DataTableColumn<ImportReceiptDto>[] = [
     {
       key: 'code', header: 'Mã Phiếu',
@@ -34,7 +59,7 @@ export function ImportReceiptPage() {
     {
       key: 'supplier', header: 'Nhà cung cấp',
       filterValue: (r) => supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`, filterPlaceholder: 'Tìm nhà cung cấp...',
-      render: (r) => <span className="text-xs font-medium">{supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`}</span>,
+      render: (r) => <span className="text-xs font-medium text-on-surface">{supplierMap.get(r.supplierId) || `NCC #${r.supplierId}`}</span>,
     },
     {
       key: 'date', header: 'Ngày lập',
@@ -43,7 +68,7 @@ export function ImportReceiptPage() {
     },
     {
       key: 'total', header: 'Tổng tiền (VNĐ)', align: 'right',
-      render: (r) => <span className="font-mono-data font-bold whitespace-nowrap">{formatNumber(computeReceiptTotal(r))}</span>,
+      render: (r) => <span className="font-mono-data font-bold text-on-surface whitespace-nowrap">{formatNumber(computeReceiptTotal(r))}</span>,
     },
     {
       key: 'status', header: 'Trạng thái',
@@ -55,32 +80,123 @@ export function ImportReceiptPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 animate-intro-reveal">
-        <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Nhập kho</h2>
-        <button type="button" onClick={() => { startNew(); setDetailModalOpen(true); }} className="btn-primary-gradient btn-shine h-9 px-3.5 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45">
+        <div>
+          <h2 className="font-headline text-xl font-bold text-on-surface">Quản lý Nhập kho</h2>
+          <p className="text-xs text-outline mt-0.5">
+            Lập phiếu nhập lô hàng, kiểm tra hạn dùng GPP và ghi nhận công nợ nhà cung cấp
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => { startNew(); setDetailModalOpen(true); }}
+          className="btn-primary-gradient btn-shine h-9 px-4 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98] disabled:opacity-45 shadow-sm"
+        >
           <Plus className="w-4 h-4" /> Tạo phiếu nhập mới
         </button>
       </div>
 
+      <div
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 animate-intro-reveal"
+        style={{ '--stagger-delay': '40ms' } as CSSProperties}
+      >
+        <KpiCard
+          title="Tổng phiếu nhập"
+          valueText={formatNumber(summary.totalCount)}
+          unitText="phiếu"
+          badgeText={`Hoàn tất: ${summary.completedCount}`}
+          subText={`Nháp: ${summary.draftCount} • Hủy: ${summary.cancelledCount}`}
+          tone="primary"
+          progressRatio={summary.totalCount > 0 ? summary.completedCount / summary.totalCount : 0.1}
+          icon={<FileSpreadsheet className="w-4 h-4" />}
+        />
+        <KpiCard
+          title="Tổng giá trị nhập hoàn tất"
+          valueText={formatVnd(summary.completedValue)}
+          badgeText={`${summary.completedCount} phiếu`}
+          subText="Đã hạch toán vào tồn kho"
+          tone="success"
+          progressRatio={summary.completedValue > 0 ? 0.85 : 0.1}
+          icon={<CheckCircle2 className="w-4 h-4" />}
+        />
+        <KpiCard
+          title="Phiếu nháp chờ duyệt"
+          valueText={formatNumber(summary.draftCount)}
+          unitText="phiếu"
+          badgeText="Chưa vào kho"
+          subText="Cần kiểm tra & duyệt nhập kho"
+          tone={summary.draftCount > 0 ? 'warning' : 'primaryDark'}
+          progressRatio={summary.totalCount > 0 ? summary.draftCount / summary.totalCount : 0.1}
+          icon={<Clock3 className="w-4 h-4" />}
+        />
+        <KpiCard
+          title="Công nợ NCC phát sinh"
+          valueText={formatVnd(summary.totalDebtAdded)}
+          badgeText={summary.totalDebtAdded > 0 ? 'Cần theo dõi' : 'Đã tất toán'}
+          subText="Từ các phiếu đã duyệt"
+          tone={summary.totalDebtAdded > 0 ? 'danger' : 'success'}
+          progressRatio={summary.completedValue > 0 ? summary.totalDebtAdded / summary.completedValue : 0.1}
+          icon={<Wallet className="w-4 h-4" />}
+        />
+      </div>
+
       <div className="space-y-4 animate-fade-slide-in">
-        <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 shadow-clinical animate-intro-reveal">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type="text" value={filterKeyword} onChange={(e) => setFilterKeyword(e.target.value)} placeholder="Tìm mã phiếu, tên NCC..." className="h-9 pl-8 pr-3 w-52 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
+        <div className="bg-surface-lowest p-4 rounded-xl border border-border-hairline shadow-clinical space-y-2.5 animate-intro-reveal">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-outline">Bộ lọc đa tiêu chí</span>
+            <div className="flex items-center gap-3">
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterKeyword('');
+                    setFilterFrom('');
+                    setFilterTo('');
+                    setFilterSupplierId('');
+                    setFilterStatus('');
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Đặt lại
+                </button>
+              )}
+              <span className="text-[11px] text-outline hidden sm:inline">Nhấp vào một phiếu để xem chi tiết</span>
+            </div>
           </div>
-          <DateInputVi value={filterFrom} onChange={setFilterFrom} className="w-36" />
-          <span className="text-xs text-outline">đến</span>
-          <DateInputVi value={filterTo} onChange={setFilterTo} className="w-36" />
-          <select value={filterSupplierId} onChange={(e) => setFilterSupplierId(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs max-w-[200px] transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
-            <option value="">Tất cả nhà cung cấp</option>
-            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.supplierName}</option>)}
-          </select>
-          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 px-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
-            <option value="">Tất cả trạng thái</option>
-            <option value="Draft">Nháp</option>
-            <option value="Completed">Hoàn tất</option>
-            <option value="Cancelled">Đã hủy</option>
-          </select>
-          <span className="text-[11px] text-outline ml-auto">Nhấp vào một phiếu để xem chi tiết</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 min-w-[210px] max-w-xs">
+              <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={filterKeyword}
+                onChange={(e) => setFilterKeyword(e.target.value)}
+                placeholder="Tìm mã phiếu, tên NCC..."
+                className="w-full h-9 pl-8 pr-3 rounded-lg border border-input-border bg-surface-low/50 text-xs transition-all duration-150 hover:border-primary/50 focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <DateInputVi value={filterFrom} onChange={setFilterFrom} className="w-36" />
+              <span className="text-xs text-outline">đến</span>
+              <DateInputVi value={filterTo} onChange={setFilterTo} className="w-36" />
+            </div>
+            <select
+              value={filterSupplierId}
+              onChange={(e) => setFilterSupplierId(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-input-border bg-surface-low/50 text-xs max-w-[220px] cursor-pointer transition-all duration-150 hover:border-primary/50 focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+            >
+              <option value="">Tất cả nhà cung cấp</option>
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.supplierName}</option>)}
+            </select>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-input-border bg-surface-low/50 text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="Draft">Nháp</option>
+              <option value="Completed">Hoàn tất</option>
+              <option value="Cancelled">Đã hủy</option>
+            </select>
+          </div>
         </div>
 
         <DataTable

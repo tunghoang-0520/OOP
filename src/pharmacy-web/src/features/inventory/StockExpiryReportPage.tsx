@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Boxes, Calendar, Layers, List, PackageCheck, Wallet } from 'lucide-react';
+import { Boxes, Calendar, Layers, List, PackageCheck, RefreshCw, Wallet } from 'lucide-react';
 import { apiGet, ApiError } from '../../lib/apiClient';
 import { cn } from '../../lib/cn';
 import { formatDate, formatNumber, formatVnd, toIsoDateInput } from '../../lib/formatters';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { KpiCard } from '../../components/ui/KpiCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ExportFormatToolbar } from '../../components/ui/ExportFormatToolbar';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { DateInputVi } from '../../components/ui/DateInputVi';
 import { useInventoryRules } from './useInventoryRules';
+import { StockExpiryCharts } from './components/StockExpiryCharts';
+import { BatchExpiryBreakdownPanel } from './components/BatchExpiryBreakdownPanel';
 
 interface Bc01Result {
   referenceDate: string;
@@ -261,35 +264,56 @@ export function StockExpiryReportPage() {
       </div>
 
       <div
-        className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center gap-3 text-xs shadow-clinical animate-intro-reveal"
+        className="bg-surface-lowest p-4 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3 text-xs shadow-clinical animate-intro-reveal"
         style={{ '--stagger-delay': '40ms' } as CSSProperties}
       >
-        <label className="inline-flex items-center gap-1.5">
-          <span className="font-semibold text-on-surface-variant">Mốc kiểm tra:</span>
-          <DateInputVi value={refDate} onChange={setRefDate} className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
-        </label>
-        <label className="inline-flex items-center gap-1.5">
-          <span className="font-semibold text-on-surface-variant">Ngưỡng cận date:</span>
-          <select
-            value={warningDays}
-            onChange={(e) => {
-              setHasUserChangedWarningDays(true);
-              setWarningDays(Number(e.target.value));
-            }}
-            className="h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs cursor-pointer transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
-          >
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-1.5">
+            <span className="font-semibold text-on-surface-variant">Mốc kiểm tra:</span>
+            <DateInputVi value={refDate} onChange={setRefDate} className="h-9 px-2.5 rounded-lg border border-input-border bg-surface-low/50 text-xs transition-all duration-150 hover:border-primary/50 focus:bg-surface-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none" />
+          </label>
+          <div className="inline-flex items-center gap-1.5">
+            <span className="font-semibold text-on-surface-variant">Ngưỡng cận date:</span>
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-surface-low border border-border-hairline">
+              {[30, 60, 90].map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => {
+                    setHasUserChangedWarningDays(true);
+                    setWarningDays(days);
+                  }}
+                  className={cn(
+                    'h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer',
+                    warningDays === days
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'text-on-surface-variant hover:text-primary'
+                  )}
+                >
+                  {days} ngày
+                </button>
+              ))}
+            </div>
             {hasCustomWarningOption && (
-              <option value={warningDays}>{warningDays} ngày (mặc định)</option>
+              <span className="px-2 py-1 rounded-md bg-teal-50 border border-teal-200 text-primary font-semibold">
+                Tùy chỉnh: {warningDays} ngày
+              </span>
             )}
-            <option value={30}>30 ngày</option>
-            <option value={60}>60 ngày</option>
-            <option value={90}>90 ngày</option>
-          </select>
-        </label>
-        <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface-variant">
-          <input type="checkbox" checked={onlyNearOrExpired} onChange={(e) => setOnlyNearOrExpired(e.target.checked)} className="accent-primary" />
-          <span>Chỉ hiện lô cận date / hết hạn</span>
-        </label>
+          </div>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer text-on-surface-variant font-medium">
+            <input type="checkbox" checked={onlyNearOrExpired} onChange={(e) => setOnlyNearOrExpired(e.target.checked)} className="accent-primary" />
+            <span>Chỉ lô cận date / hết hạn</span>
+          </label>
+        </div>
+        {onlyNearOrExpired && (
+          <button
+            type="button"
+            onClick={() => setOnlyNearOrExpired(false)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Đặt lại
+          </button>
+        )}
       </div>
 
       {isError ? (
@@ -298,43 +322,57 @@ export function StockExpiryReportPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '60ms' } as CSSProperties}>
-              <div className="flex items-center justify-between">
-                <div className="text-[11px] font-semibold text-outline uppercase">Tổng số lô</div>
-                <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
-                  <Boxes className="w-3.5 h-3.5" />
-                </div>
-              </div>
-              <div className="font-mono-data text-2xl font-bold text-on-surface mt-1">{formatNumber(bc01?.totalBatches)} <span className="font-sans text-xs font-medium text-outline">lô</span></div>
-            </div>
-            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-tertiary/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
-              <div className="flex items-center justify-between">
-                <div className="text-[11px] font-semibold text-outline uppercase">Tổng ĐVT tồn</div>
-                <div className="w-7 h-7 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
-                  <PackageCheck className="w-3.5 h-3.5" />
-                </div>
-              </div>
-              <div className="font-mono-data text-2xl font-bold text-tertiary mt-1">{formatNumber(bc01?.totalUnitsInStock)} <span className="font-sans text-xs font-medium text-outline">ĐVT</span></div>
-            </div>
-            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-error/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '180ms' } as CSSProperties}>
-              <div className="flex items-center justify-between">
-                <div className="text-[11px] font-semibold text-outline uppercase">Lô cận date / hết hạn</div>
-                <div className="w-7 h-7 rounded-lg bg-error/10 text-error flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
-                  <Calendar className="w-3.5 h-3.5" />
-                </div>
-              </div>
-              <div className="font-mono-data text-2xl font-bold text-error mt-1">{bc01?.nearExpiryBatchCount ?? 0} / {bc01?.expiredBatchCount ?? 0}</div>
-            </div>
-            <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '240ms' } as CSSProperties}>
-              <div className="flex items-center justify-between">
-                <div className="text-[11px] font-semibold text-outline uppercase">Tổng giá trị tồn</div>
-                <div className="w-7 h-7 rounded-lg bg-surface-low text-on-surface-variant flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
-                  <Wallet className="w-3.5 h-3.5" />
-                </div>
-              </div>
-              <div className="font-mono-data text-2xl font-bold text-primary mt-1">{formatNumber(bc01?.totalStockCostValue)} <span className="font-sans text-xs font-medium text-outline">đ</span></div>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 animate-intro-reveal" style={{ '--stagger-delay': '60ms' } as CSSProperties}>
+            <KpiCard
+              title="Tổng số lô theo dõi"
+              valueText={formatNumber(bc01?.totalBatches)}
+              unitText="lô"
+              badgeText={`Mốc: ${warningDays} ngày`}
+              subText={`${formatNumber(drugSummaries.length)} mặt hàng thuốc`}
+              tone="primary"
+              progressRatio={(bc01?.totalBatches ?? 0) > 0 ? 0.8 : 0.1}
+              icon={<Boxes className="w-4 h-4" />}
+            />
+            <KpiCard
+              title="Tổng đơn vị tồn"
+              valueText={formatNumber(bc01?.totalUnitsInStock)}
+              unitText="ĐVT"
+              badgeText="Tồn khả dụng"
+              subText="Tính theo đơn vị cơ bản"
+              tone="success"
+              progressRatio={(bc01?.totalUnitsInStock ?? 0) > 0 ? 0.82 : 0.1}
+              icon={<PackageCheck className="w-4 h-4" />}
+            />
+            <KpiCard
+              title="Lô cận hạn / quá hạn"
+              valueText={formatNumber((bc01?.nearExpiryBatchCount ?? 0) + (bc01?.expiredBatchCount ?? 0))}
+              unitText="lô"
+              badgeText={`Quá hạn: ${bc01?.expiredBatchCount ?? 0}`}
+              subText={`Cận hạn: ${bc01?.nearExpiryBatchCount ?? 0} lô`}
+              tone={
+                (bc01?.expiredBatchCount ?? 0) > 0
+                  ? 'danger'
+                  : (bc01?.nearExpiryBatchCount ?? 0) > 0
+                    ? 'warning'
+                    : 'success'
+              }
+              progressRatio={
+                (bc01?.totalBatches ?? 0) > 0
+                  ? ((bc01?.nearExpiryBatchCount ?? 0) + (bc01?.expiredBatchCount ?? 0)) / (bc01?.totalBatches ?? 1)
+                  : 0.1
+              }
+              icon={<Calendar className="w-4 h-4" />}
+              onClick={() => setOnlyNearOrExpired((v) => !v)}
+            />
+            <KpiCard
+              title="Tổng giá trị vốn tồn kho"
+              valueText={formatVnd(bc01?.totalStockCostValue ?? 0)}
+              badgeText="Giá vốn lịch sử"
+              subText="Khớp sổ kho FEFO"
+              tone="primaryDark"
+              progressRatio={(bc01?.totalStockCostValue ?? 0) > 0 ? 0.85 : 0.1}
+              icon={<Wallet className="w-4 h-4" />}
+            />
           </div>
 
           {/* Expiry Risk Breakdown Strip */}
@@ -367,6 +405,27 @@ export function StockExpiryReportPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Recharts Visualizations */}
+          <div className="animate-intro-reveal" style={{ '--stagger-delay': '270ms' } as CSSProperties}>
+            <StockExpiryCharts
+              items={bc01?.items ?? []}
+              drugSummaries={drugSummaries}
+              loading={isLoading}
+            />
+          </div>
+
+          {/* 5-Horizon GPP Expiry Risk Breakdown */}
+          <div className="animate-intro-reveal" style={{ '--stagger-delay': '275ms' } as CSSProperties}>
+            <BatchExpiryBreakdownPanel
+              items={bc01?.items ?? []}
+              activeWarningDays={warningDays}
+              onSelectWarningDays={(days) => {
+                setHasUserChangedWarningDays(true);
+                setWarningDays(days);
+              }}
+            />
           </div>
 
           {/* 2-Mode View Switcher */}

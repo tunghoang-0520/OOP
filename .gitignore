@@ -100,3 +100,6 @@ docs/baocao/*.lot
 docs/baocao/*.fdb_latexmk
 docs/baocao/*.fls
 docs/baocao/*.synctex.gz
+
+## Unpacked release folder (keep only package/*.zip in repo)
+package/PharmCarePro/

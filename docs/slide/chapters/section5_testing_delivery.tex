@@ -10,10 +10,10 @@
       \toprule
       \textbf{Bộ kiểm thử} & \textbf{Kết quả} & \textbf{Phạm vi kiểm chứng chính} & \textbf{Môi trường} \\
       \midrule
-      \texttt{Pharmacy.UnitTests} & \textbf{59 / 59 PASS} & FEFO, \texttt{BR01--15}, Facade, GoF & Headless 0 DB / 0 Infra \\
-      \texttt{Pharmacy.IntegrationTests} & \textbf{15 / 15 PASS} & \texttt{IT01--15}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
+      \texttt{Pharmacy.UnitTests} & \textbf{198 / 198 PASS} & FEFO, \texttt{BR01--15}, ĐVT, Facade, GoF & Headless 0 DB / 0 Infra \\
+      \texttt{Pharmacy.IntegrationTests} & \textbf{17 / 17 PASS} & \texttt{IT01--17}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
       \midrule
-      \textbf{Toàn bộ Solution} & \textbf{74 / 74 PASS} & \textbf{2 dự án xUnit / 7 \texttt{.csproj}: 0 Warning/Error} & \textbf{100\% PASS} \\
+      \textbf{Toàn bộ Solution} & \textbf{215 / 215 PASS} & \textbf{2 dự án xUnit / 7 \texttt{.csproj}: 0 Warning/Error} & \textbf{100\% PASS} \\
       \bottomrule
     \end{tabular}}
   \end{center}
@@ -78,8 +78,8 @@
       \toprule
       \textbf{Mã} & \textbf{Tiêu chí Rubric} & \textbf{Minh chứng kiểm chứng thực tế} & \textbf{Trạng thái} \\
       \midrule
-      \textbf{5.1} & Ma trận ca test \& Mock & \textbf{59/59 PASS} Headless; TV1 \& TV2 dùng \texttt{Moq}/\texttt{Stub} độc lập, không phụ thuộc DB. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{15/15} Integration PASS trên SQL Server thật (Fault-Injection Rollback, RBAC BLL, \texttt{BC01--05}). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{5.1} & Ma trận ca test \& Mock & \textbf{198/198 PASS} Headless; TV1 \& TV2 dùng \texttt{Moq}/\texttt{Stub} độc lập, không phụ thuộc DB. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{17/17} Integration PASS trên SQL Server thật (Fault-Injection Rollback, RBAC BLL, \texttt{BC01--05}). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{5.3} & Mutation, Debug \& Hỏi chéo & Diệt \textbf{3/3} đột biến; Call Stack xuyên \texttt{TV2 $\rightarrow$ TV1}; đối chiếu \texttt{BC01--05} khớp 100\%. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
     \end{tabular}}
@@ -100,10 +100,10 @@
       \toprule
       \textbf{Khóa} & \textbf{Nội dung kiểm toán thực tế} & \textbf{Trạng thái} \\
       \midrule
-      \textbf{Khóa 1} & \textbf{Anemic \& Class Bloat:} \textbf{31/31} lớp Domain có hành vi thực chất, \textbf{0} lớp Anemic, \textbf{0} \texttt{public set} mutable. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Khóa 2} & \textbf{Quy mô \& Master-Detail:} \textbf{30/34} bảng hoạt động (\textbf{62} FK) và \textbf{23} màn hình React; đủ \textbf{$\ge$ 5} màn Master-Detail ACID (danh mục $\le$ 40\%). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Khóa 3} & \textbf{Git Audit:} Phân chia dọc 50/50 giữa TV1 \& TV2 (\textbf{84+} non-merge commits, 21/11--11/12/2026: \textbf{49.4\%} TV1 / \textbf{50.6\%} TV2), review chéo PR. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật (Chương 5 báo cáo); toàn bộ \textbf{74/74} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 1} & \textbf{Anemic \& Class Bloat:} \textbf{19/19} lớp Domain (UML tổng \textbf{50} lớp/interface) có hành vi thực chất, \textbf{0} lớp Anemic, \textbf{0} \texttt{public set} mutable. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 2} & \textbf{Quy mô \& Master-Detail:} \textbf{17} bảng 3NF (\textbf{27} FK, danh mục \textbf{35.3\%} $\le$ 40\%) và \textbf{21} màn hình React; đủ \textbf{5} màn Master-Detail ACID. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 3} & \textbf{Git Audit:} Phân chia dọc cân đối giữa TV1 \& TV2 (\textbf{115} non-merge commits, 6 tuần 21/11--23/12/2026: \textbf{48.7\%} TV1 / \textbf{51.3\%} TV2), 25 PR/merge. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật (Chương 5 báo cáo); toàn bộ \textbf{215/215} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 5} & \textbf{Không Dead Code / Fake Pattern:} Đủ \textbf{5} mẫu GoF (\texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory Method}, \texttt{Builder}) + \texttt{DocumentAuditEngine} (LSP) nối thật qua \texttt{PharmacyComposition.cs}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
     \end{tabular}}
@@ -120,8 +120,8 @@
       \toprule
       \textbf{Hạng mục} & \textbf{Nội dung kiểm toán thực tế} & \textbf{Trạng thái} \\
       \midrule
-      \textbf{Dependency} & \textbf{0} \texttt{SqlClient}/UI trong lõi Domain, \textbf{0} Circular Dependency, \textbf{20/20} Repo dùng SQL Parameterized (\textbf{20} Controllers), \textbf{0} \texttt{catch \{\}} rỗng. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Phạm vi BFD} & Hoàn thiện \textbf{18/18} chức năng lá theo \texttt{BFD.pdf} cho cả TV1 \& TV2; đồng bộ sơ đồ lớp và thiết kế CSDL. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Dependency} & \textbf{0} \texttt{SqlClient}/UI trong lõi Domain, \textbf{0} Circular Dependency, \textbf{14/14} Repo dùng SQL Parameterized (\textbf{15} Controllers), \textbf{0} \texttt{catch \{\}} rỗng. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Phạm vi BFD} & Hoàn thiện \textbf{6/6} nhánh cấp 2 (\textbf{21} chức năng lá) theo \texttt{01\_BFD\_Diagram.md} cho cả TV1 \& TV2; đồng bộ UML 50 lớp và CSDL 17 bảng. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Đóng gói} & \texttt{README.md} Clean-Room $\le$ 3 phút, \texttt{ResetDatabase.ps1} 1-click, build Debug/Release \textbf{0 Warning / 0 Error}, hoàn thiện Slide. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Báo cáo} & Nhúng font \texttt{arial.ttf}; kiểm khớp \texttt{BC01--BC05} trên SQL thật và kiểm định header \texttt{.xlsx} (\texttt{PK}) \& \texttt{.pdf} (\texttt{\%PDF-}). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Vấn đáp} & Sẵn sàng diễn tập \textbf{Live OCP} (\texttt{CsvReportExporter} / \texttt{HolidayDiscountStrategy}) \& hỏi chéo TV1 $\leftrightarrow$ TV2. & \textbf{\textcolor{hustblue}{[ ] Sẵn sàng}} \\
@@ -186,8 +186,8 @@
     at ([xshift=0.45cm]c1.west) {01};
     \node[anchor=west, text width=12.1cm, align=left, font=\small, text=black]
     at ([xshift=0.90cm]c1.west) {
-      \textbf{\textcolor{hustblue}{Bán hàng POS và kê đơn Rx:}}
-      Bước 1: Đăng nhập \texttt{banhang01}, mở Bán hàng, chọn khách thành viên và nhập thông tin đơn \texttt{Rx}.
+      \textbf{\textcolor{hustblue}{Bán hàng POS và thuốc Rx:}}
+      Bước 1: Đăng nhập \texttt{banhang01}, mở Bán hàng, chọn khách thành viên và thêm thuốc (hiển thị nhãn \texttt{Rx}/\texttt{OTC}).
       Bước 2: Chọn thuốc, bấm Thanh toán $\rightarrow$ tự động trừ lô theo \texttt{FEFO}, lưu hóa đơn và cộng điểm thưởng.
     };
 
@@ -198,9 +198,9 @@
     at ([xshift=0.45cm]c2.west) {02};
     \node[anchor=west, text width=12.1cm, align=left, font=\small, text=black]
     at ([xshift=0.90cm]c2.west) {
-      \textbf{\textcolor{hustred}{Thử ca biên dị ứng lâm sàng:}}
-      Bước 1: Chọn khách khai báo dị ứng \texttt{Penicillin}, tìm và thêm thuốc chứa \texttt{Amoxicillin} vào giỏ hàng.
-      Bước 2: Quan sát \texttt{React} bật cảnh báo đỏ chặn nhập liệu và Domain ném \texttt{AllergyConflictException}.
+      \textbf{\textcolor{hustred}{Thử ca biên dị ứng \& thiếu tồn:}}
+      Bước 1: Chọn khách khai báo dị ứng \texttt{Penicillin} để quan sát cảnh báo đỏ (\texttt{AllergyNotes}) ngay trên bảng khách hàng POS.
+      Bước 2: Nhập số lượng vượt tồn khả dụng $\rightarrow$ Domain ném \texttt{InsufficientStockException} (\texttt{HTTP 409}) và rollback sạch.
     };
 
     % Card 03

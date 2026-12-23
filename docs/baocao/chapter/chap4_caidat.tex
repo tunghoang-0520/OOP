@@ -24,30 +24,35 @@ Hệ thống được xây dựng theo kiến trúc phân lớp tách biệt rõ
 
 \subsection{Cấu trúc Solution và Phân chia Thư mục}
 
-Toàn bộ mã nguồn dự án được tổ chức theo kiến trúc sạch Clean Architecture \cite{martin_clean_arch}, gồm \textbf{8 tệp dự án \texttt{.csproj}} chia thành 5 dự án mã nguồn trong \texttt{src/} và 3 dự án kiểm thử trong \texttt{tests/}, cùng ứng dụng giao diện \texttt{pharmacy-web}, thư mục kịch bản cơ sở dữ liệu \texttt{Database/} và tài liệu \texttt{docs/} như minh họa trong Đoạn mã~\ref{lst:solution_tree}:
+Toàn bộ mã nguồn dự án được tổ chức theo kiến trúc sạch Clean Architecture \cite{martin_clean_arch}, gồm \textbf{7 tệp dự án \texttt{.csproj}} chia thành 5 dự án mã nguồn trong \texttt{src/} và 2 dự án kiểm thử trong \texttt{tests/}, cùng ứng dụng giao diện \texttt{pharmacy-web}, thư mục kịch bản cơ sở dữ liệu \texttt{Database/} và tài liệu \texttt{docs/} như minh họa trong Đoạn mã~\ref{lst:solution_tree}:
 
-\begin{lstlisting}[style=treestyle, label={lst:solution_tree}, caption={Cấu trúc thư mục Solution PharmCare Pro (8 .csproj + Frontend + Database)}]
+\begin{lstlisting}[style=treestyle, label={lst:solution_tree}, caption={Cấu trúc thư mục Solution PharmCare Pro (7 .csproj + Frontend + Database)}]
 PharmCarePro/
 |-- Database/
 |   |-- 01_CreateSchema_3NF.sql
 |   |-- 02_SeedData_120Plus.sql
-|   |-- 07_AddInventoryRulesAndUnitConversions.sql
-|   |-- 14_SeedBoundaryTestData.sql
-|   |-- 15_ConvertTabletDrugsToBasePill.sql
+|   |-- 03_AddInventoryRulesAndUnitConversions.sql
+|   |-- 04_SeedBoundaryTestData.sql
+|   |-- 05_ConvertTabletDrugsToBasePill.sql
 |   +-- ResetDatabase.ps1
 |-- docs/
-|   +-- baocao/
+|   |-- baocao/                  (LaTeX report + main.pdf)
+|   |-- slide/                   (Beamer defense slides + main.pdf)
+|   |-- Diagrams/                (BFD, UC, ERD, UML, Seq, State, Pkg)
+|   |-- Checklist_BTL_HTTTQL_v2026.md
+|   |-- huongdanchamdiem.md
+|   +-- Test_Matrix.md           (215/215 traceability matrix)
 |-- src/
 |   |-- Pharmacy.Shared/         (1/5: BaseDocument, Exceptions, Contracts)
 |   |-- Pharmacy.Inventory/      (2/5: TV1 Domain, FefoAllocator, Services)
 |   |-- Pharmacy.Sales/          (3/5: TV2 Domain, Facade, Strategy, VietQR)
-|   |-- Pharmacy.Infrastructure/ (4/5: SqlUnitOfWork, 16 SQL Repos, Export)
-|   |-- Pharmacy.WebApi/         (5/5: Controllers, RBAC Filter, Middleware)
+|   |-- Pharmacy.Infrastructure/ (4/5: SqlUnitOfWork, 14 SQL Repos, Export)
+|   |-- Pharmacy.WebApi/         (5/5: 15 Controllers, RBAC Filter, DI)
 |   +-- pharmacy-web/            (React 19 + TS + Tailwind v4 + Vite 6)
-|       +-- src/features/{inventory,sales,system}/
+|       +-- src/features/{auth,dashboard,inventory,layout,sales,system}/
 |-- tests/
-|   |-- Pharmacy.UnitTests/        (1/2: Unit & Domain Tests TV1-TV2, Moq)
-|   +-- Pharmacy.IntegrationTests/ (2/2: SQL Server, ACID Rollback, BC01-05)
+|   |-- Pharmacy.UnitTests/        (1/2: 198 Headless Tests TV1-TV2, Moq)
+|   +-- Pharmacy.IntegrationTests/ (2/2: 17 SQL Server Tests, ACID, BC01-05)
 +-- PharmacyManagement.sln
 \end{lstlisting}
 
@@ -67,10 +72,10 @@ Nhóm tuân thủ nghiêm ngặt quy chuẩn đặt tên và tổ chức mã ngu
 \midrule
 Thư mục CSDL & Toàn bộ script DDL, DML, Migration và script reset đặt trong \texttt{Database/} đánh số thứ tự. & \texttt{01\_CreateSchema\_3NF.sql}, \texttt{ResetDatabase.ps1} \\
 Controller API & Nhóm theo phân hệ nghiệp vụ trong \texttt{Controllers/\{Inventory,Sales,System\}/}. & \texttt{Controllers/Sales/\-SalesController.cs} \\
-Frontend Feature & Tổ chức theo module trong \texttt{src/features/\{inventory,sales,system\}/}. & \texttt{features/sales/\-VietQrPaymentModal.tsx} \\
+Frontend Feature & Tổ chức theo module trong \path{src/features/{auth,dashboard,inventory,sales,system}/}. & \texttt{features/sales/\-PosCheckoutPage.tsx} \\
 Định danh C\# & Lớp, phương thức, thuộc tính dùng \texttt{PascalCase}; tham số, biến cục bộ dùng \texttt{camelCase}; trường riêng tư dùng \texttt{\_camelCase}; giao diện có tiền tố \texttt{I}. & \texttt{FefoAllocator}, \texttt{requestedQuantity}, \texttt{\_uow}, \texttt{IUnitOfWork} \\
 Nguyên lý DRY & Gom các kiểm tra hợp lệ và logic tính toán dùng chung vào các lớp nền và lớp trợ giúp như \texttt{BaseDocument}, \texttt{CheckoutValidationHelper}. & \texttt{BaseDocument.\allowbreak ValidateBusiness\allowbreak Invariants()} \\
-Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Request và rà soát mã nguồn chéo giữa TV1 và TV2 trước khi hợp nhất. & \textbf{86 non-merge commits}: 44 từ TV1 đạt 51,2\% và 42 từ TV2 đạt 48,8\% \\
+Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Request và rà soát mã nguồn chéo giữa TV1 và TV2 trước khi hợp nhất. & \textbf{115 non-merge commits}: 56 từ TV1 (48,7\%) và 59 từ TV2 (51,3\%) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -81,7 +86,7 @@ Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Reque
 
 \subsection{Quản lý Giao dịch ACID xuyên phân hệ qua \texttt{SqlUnitOfWork}}
 
-Trong nghiệp vụ bán hàng hoặc hủy hóa đơn, hệ thống phải đồng thời cập nhật dữ liệu trên cả bảng tồn kho lô thuốc \texttt{DrugBatch} thuộc phân hệ Kho TV1 lẫn các bảng \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{Customer} thuộc phân hệ Bán hàng TV2. Như trình bày tại Đoạn mã~\ref{lst:sql_unit_of_work}, lớp \texttt{SqlUnitOfWork} giữ duy nhất một kết nối \texttt{SqlConnection} và một giao dịch \texttt{SqlTransaction} chia sẻ cho toàn bộ 16 Repository (15 lõi + \texttt{SqlRbacMatrixRepository}) trong phạm vi một yêu cầu HTTP. Nếu bất kỳ bước nào phát sinh ngoại lệ, khối \texttt{Rollback()} sẽ hoàn tác toàn bộ thay đổi về trạng thái nhất quán ban đầu.
+Trong nghiệp vụ bán hàng hoặc hủy hóa đơn, hệ thống phải đồng thời cập nhật dữ liệu trên cả bảng tồn kho lô thuốc \texttt{DrugBatch} thuộc phân hệ Kho TV1 lẫn các bảng \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{Customer} thuộc phân hệ Bán hàng TV2. Như trình bày tại Đoạn mã~\ref{lst:sql_unit_of_work}, lớp \texttt{SqlUnitOfWork} giữ duy nhất một kết nối \texttt{SqlConnection} và một giao dịch \texttt{SqlTransaction} chia sẻ cho toàn bộ 14 Repository trong phạm vi một yêu cầu HTTP. Nếu bất kỳ bước nào phát sinh ngoại lệ, khối \texttt{Rollback()} sẽ hoàn tác toàn bộ thay đổi về trạng thái nhất quán ban đầu.
 
 \begin{lstlisting}[style=csharpstyle, label={lst:sql_unit_of_work}, caption={Cài đặt SqlUnitOfWork quản lý giao dịch ACID xuyên phân hệ TV1--TV2}]
 public sealed class SqlUnitOfWork : IUnitOfWork
@@ -129,9 +134,9 @@ public sealed class SqlUnitOfWork : IUnitOfWork
 }
 \end{lstlisting}
 
-\subsection{Truy vấn SQL tham số hóa 100\% và Kiến trúc 16 Repository}
+\subsection{Truy vấn SQL tham số hóa 100\% và Kiến trúc 14 Repository}
 
-Tầng \texttt{Pharmacy.Infrastructure} triển khai đầy đủ \textbf{16 SQL Repository} (15 lõi + \texttt{SqlRbacMatrixRepository}) chia theo ba phân hệ: \textbf{7 Repository Kho TV1}, \textbf{8 Repository Bán hàng TV2} (gồm cả \texttt{SqlUserRepository} và \texttt{SqlVietQrSettingRepository}) và \textbf{1 Repository Hệ thống} (\texttt{SqlRbacMatrixRepository}). Tất cả câu lệnh truy vấn \texttt{SELECT}, \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE} đều sử dụng \texttt{SqlCommand} với tham số \texttt{SqlParameter} qua \texttt{AddWithValue} hoặc khai báo kiểu tường minh, tuyệt đối không nối chuỗi đầu vào người dùng, qua đó triệt tiêu hoàn toàn nguy cơ tấn công SQL Injection.
+Tầng \texttt{Pharmacy.Infrastructure} triển khai đầy đủ \textbf{14 SQL Repository} chia theo ba phân hệ: \textbf{7 Repository Kho TV1}, \textbf{5 Repository Bán hàng TV2} (\texttt{SqlCustomerRepository}, \texttt{SqlPromotionRepository}, \texttt{SqlInvoiceRepository}, \texttt{SqlReturnReceiptRepository}, \texttt{SqlConsolidatedReportRepository}) và \textbf{2 Repository Hệ thống} (\texttt{SqlUserRepository}, \texttt{SqlRbacMatrixRepository}). Tất cả câu lệnh truy vấn \texttt{SELECT}, \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE} đều sử dụng \texttt{SqlCommand} với tham số \texttt{SqlParameter} qua \texttt{AddWithValue} hoặc khai báo kiểu tường minh, tuyệt đối không nối chuỗi đầu vào người dùng, qua đó triệt tiêu hoàn toàn nguy cơ tấn công SQL Injection.
 
 \subsection{Bảo mật phiên Cookie, PBKDF2, Phân quyền RBAC động và Phân cấp Ngoại lệ}
 
@@ -346,16 +351,16 @@ public class ReportExporterFactory
 
 \subsection[Điều phối bán hàng PharmacyCheckoutFacade với Facade ACID]{Điều phối bán hàng \texttt{PharmacyCheckoutFacade} với mô hình Facade ACID}
 
-Lớp \texttt{PharmacyCheckoutFacade} tại Đoạn mã~\ref{lst:checkout_facade} áp dụng mẫu \textit{Facade} \cite{gamma_gof} nhằm che giấu sự phức tạp của quy trình thanh toán POS. Trong một lời gọi \texttt{CompleteSale}, Facade lần lượt xác thực đầu vào, giải mã chiến lược giảm giá, nạp thông tin thuốc đang kinh doanh, thực thi giao dịch ACID gồm trừ kho FEFO, ghi nhận hóa đơn, lưu lịch sử phân bổ lô, cộng điểm thành viên và cập nhật ca làm việc, rồi mới phát sự kiện miền sau khi \texttt{Commit} thành công.
+Lớp \texttt{PharmacyCheckoutFacade} tại Đoạn mã~\ref{lst:checkout_facade} áp dụng mẫu \textit{Facade} \cite{gamma_gof} nhằm che giấu sự phức tạp của quy trình thanh toán POS. Trong một lời gọi \texttt{CompleteSale}, Facade lần lượt xác thực đầu vào, giải mã chiến lược giảm giá, nạp thông tin thuốc đang kinh doanh, thực thi giao dịch ACID gồm trừ kho FEFO, ghi nhận hóa đơn, lưu lịch sử phân bổ lô và cộng điểm thành viên, rồi mới phát sự kiện miền sau khi \texttt{Commit} thành công.
 
 \begin{lstlisting}[style=csharpstyle, label={lst:checkout_facade}, caption={PharmacyCheckoutFacade điều phối luồng bán hàng và phát sự kiện sau Commit}]
 public CompleteSaleResult CompleteSale(CompleteSaleRequest request)
 {
-    int actorId = CheckoutValidationHelper.AuthorizeAndValidateSaleRequest(
+    int actorUserId = CheckoutValidationHelper.AuthorizeAndValidateSaleRequest(
         _userContext, _systemConfigProvider, request, out DateTime saleDate);
-    var grouped = CheckoutValidationHelper.GroupAndValidateItems(
+    var groupedItems = CheckoutValidationHelper.GroupAndValidateItems(
         request.Items, out List<int> orderedDrugIds);
-    var (strategy, promo) =
+    var (discountStrategy, appliedPromotion) =
         CheckoutDiscountApplier.ResolveAndValidatePromotion(
             _discountStrategyResolver,
             request.DiscountStrategyCode, saleDate);
@@ -363,24 +368,23 @@ public CompleteSaleResult CompleteSale(CompleteSaleRequest request)
         _inventoryQueryService, orderedDrugIds);
 
     Invoice invoice = ExecuteSaleTransaction(
-        request, actorId, saleDate, grouped, orderedDrugIds,
-        strategy, promo, drugMap,
-        out Customer? customer, out CustomerTier? prevTier, out int pts);
+        request, actorUserId, saleDate, groupedItems, orderedDrugIds,
+        discountStrategy, appliedPromotion, drugMap,
+        out Customer? customer, out CustomerTier? previousTier, out int pointsEarned);
 
-    // Observer: publish domain events only after ACID transaction commits
+    // Observer: publish domain event only after ACID transaction commits
     _eventBus.Publish(new InvoiceCompletedEvent(
         invoice.Id, invoice.InvoiceCode, invoice.CustomerId,
         invoice.TotalAmount, saleDate));
-    PublishCustomerTierChangedIfNeeded(customer, prevTier, saleDate);
 
     return new CompleteSaleResult(
-        invoice, pts, prevTier, customer?.MemberTier);
+        invoice, pointsEarned, previousTier, customer?.MemberTier);
 }
 \end{lstlisting}
 
 \subsection{Định tuyến giảm giá \texttt{DiscountStrategyResolver} theo Strategy và Live OCP}
 
-Áp dụng mẫu \textit{Strategy} \cite{gamma_gof}, lớp \texttt{DiscountStrategyResolver} trong Đoạn mã~\ref{lst:discount_resolver} nhận danh sách các \texttt{IDiscountStrategy} qua \textit{Constructor Injection} gồm \texttt{NoDiscount\allowbreak Strategy}, \texttt{MemberTier\allowbreak Discount\allowbreak Strategy}, \texttt{BulkOrder\allowbreak Discount\allowbreak Strategy}, \texttt{NearExpiry\allowbreak Clearance\allowbreak Strategy} và lớp mở rộng Live OCP \texttt{Holiday\allowbreak Discount\allowbreak Strategy}, đồng thời nạp thêm các chương trình khuyến mãi động từ bảng \texttt{dbo.Promotion} theo quy tắc BR14 qua phương thức \texttt{Resolve(string? code)}. Nhờ đó, việc thêm chính sách giảm giá mới không làm thay đổi mã nguồn quầy POS.
+Áp dụng mẫu \textit{Strategy} \cite{gamma_gof}, lớp \texttt{DiscountStrategyResolver} trong Đoạn mã~\ref{lst:discount_resolver} nhận danh sách các \texttt{IDiscountStrategy} qua \textit{Constructor Injection} gồm \texttt{NoDiscount\allowbreak Strategy}, \texttt{MemberTier\allowbreak Discount\allowbreak Strategy}, \texttt{BulkOrder\allowbreak Discount\allowbreak Strategy} (mở rộng Live OCP với \texttt{Holiday\allowbreak Discount\allowbreak Strategy}), đồng thời nạp thêm các chương trình khuyến mãi động \texttt{CatalogPromotionDiscountStrategy} từ bảng \texttt{dbo.Promotion} theo quy tắc BR14 qua phương thức \texttt{Resolve(string? code)}. Nhờ đó, việc thêm chính sách giảm giá mới không làm thay đổi mã nguồn quầy POS.
 
 \begin{lstlisting}[style=csharpstyle, label={lst:discount_resolver}, caption={DiscountStrategyResolver nạp chiến lược OCP và tra cứu khuyến mãi BR14}]
 public DiscountStrategyResolver(
@@ -460,16 +464,20 @@ Lớp \texttt{VietQrPayloadBuilder} tại Đoạn mã~\ref{lst:vietqr_builder} s
 
 \begin{lstlisting}[style=csharpstyle, label={lst:vietqr_builder}, caption={Sinh chuỗi thanh toán VietQR chuẩn EMVCo/NAPAS 247 kèm mã CRC-16}]
 public static VietQrPayloadResult Build(
-    VietQrSetting setting, string invoiceCode, decimal amount)
+    string bankBin, string bankShortName, string accountNumber,
+    string accountName, string? transferPrefix,
+    string invoiceCode, decimal amount)
 {
-    long rounded = (long)Math.Round(
+    long roundedAmount = (long)Math.Round(
         amount, 0, MidpointRounding.AwayFromZero);
-    string content = NormalizeTransferContent(
-        setting.TransferPrefix, invoiceCode.Trim());
+    string trimmedInvoiceCode = invoiceCode.Trim();
+    string transferContent = NormalizeTransferContent(
+        transferPrefix, trimmedInvoiceCode);
 
-    string bank = FormatTlv("00", setting.BankBin)
-        + FormatTlv("01", setting.AccountNumber);
-    string merchant = FormatTlv("00", NapasAid) + FormatTlv("01", bank)
+    string bankInfo = FormatTlv("00", bankBin.Trim())
+        + FormatTlv("01", accountNumber.Trim());
+    string merchant = FormatTlv("00", NapasAid)
+        + FormatTlv("01", bankInfo)
         + FormatTlv("02", ServiceCodeAccount);
 
     var sb = new StringBuilder();
@@ -477,18 +485,18 @@ public static VietQrPayloadResult Build(
     sb.Append(FormatTlv("38", merchant))
       .Append(FormatTlv("53", CurrencyCodeVnd));
     sb.Append(FormatTlv("54",
-        rounded.ToString(CultureInfo.InvariantCulture)));
+        roundedAmount.ToString(CultureInfo.InvariantCulture)));
     sb.Append(FormatTlv("58", CountryCodeVn));
-    if (!string.IsNullOrEmpty(content))
-        sb.Append(FormatTlv("62", FormatTlv("08", content)));
+    if (!string.IsNullOrEmpty(transferContent))
+        sb.Append(FormatTlv("62", FormatTlv("08", transferContent)));
 
     sb.Append("6304");
     string body = sb.ToString();
     ushort crc = ComputeCrc16CcittFalse(body);
     string full = body + crc.ToString("X4", CultureInfo.InvariantCulture);
-    return new VietQrPayloadResult(full, setting.BankBin,
-        setting.BankShortName, setting.AccountNumber,
-        setting.AccountName, rounded, invoiceCode, content);
+    return new VietQrPayloadResult(full, bankBin.Trim(),
+        bankShortName.Trim(), accountNumber.Trim(),
+        accountName.Trim(), roundedAmount, trimmedInvoiceCode, transferContent);
 }
 \end{lstlisting}
 
@@ -500,11 +508,11 @@ public static VietQrPayloadResult Build(
 
 Thư mục \texttt{Database/} chứa \textbf{6 tệp} tái tạo cơ sở dữ liệu sạch từ đầu theo quy trình Clean-Room:
 \begin{itemize}
-    \item \texttt{01\_CreateSchema\_3NF.sql}: Khởi tạo lược đồ 17 bảng lõi chuẩn 3NF, khóa chính, khóa ngoại, ràng buộc toàn vẹn \texttt{CHECK} và chỉ mục tối ưu.
-    \item \texttt{02\_SeedData\_120Plus.sql}: Nạp hơn 120 bản ghi dữ liệu thực tế trải dài \textbf{3 kỳ/tháng liên tiếp} bao gồm danh mục thuốc, nhà cung cấp, lô thuốc, phiếu nhập, hóa đơn bán hàng và khách hàng thành viên, phục vụ kiểm chứng báo cáo doanh thu, lợi nhuận gộp và công nợ theo thời gian.
-    \item \texttt{07\_AddInventoryRulesAndUnitConversions.sql}: Bổ sung bảng quy đổi đơn vị tính \texttt{DrugUnitConversion} (nâng tổng lên 18 bảng DDL; cộng \texttt{RbacPermissionMatrix} tạo tự động thành \textbf{19 bảng CSDL}) cùng các quy tắc nghiệp vụ tồn kho.
-    \item \texttt{14\_SeedBoundaryTestData.sql}: Nạp đầy đủ các \textbf{trạng thái biên} gồm lô thuốc đã hết hạn, lô cận hạn $\le 30$ ngày, lô đã xuất hết ở trạng thái \texttt{Depleted}, lô đã xuất hủy ở trạng thái \texttt{Disposed}, hóa đơn đã hủy và khách hàng đạt ngưỡng thăng hạng.
-    \item \texttt{15\_ConvertTabletDrugsToBasePill.sql}: Chuẩn hóa đơn vị cơ sở của các thuốc dạng viên về đơn vị viên lẻ để tính quy đổi chính xác khi bán lẻ POS.
+    \item \texttt{01\_CreateSchema\_3NF.sql}: Khởi tạo lược đồ 16 bảng lõi chuẩn 3NF, khóa chính, khóa ngoại, ràng buộc toàn vẹn \texttt{CHECK} và chỉ mục tối ưu.
+    \item \texttt{02\_SeedData\_120Plus.sql}: Nạp hơn 120 bản ghi dữ liệu thực tế trải dài \textbf{3 kỳ/tháng liên tiếp} (\texttt{01/09/2026--01/12/2026}) bao gồm danh mục thuốc, nhà cung cấp, lô thuốc, phiếu nhập, hóa đơn bán hàng, đổi trả và khách hàng thành viên, phục vụ kiểm chứng báo cáo doanh thu, lợi nhuận gộp và công nợ theo thời gian.
+    \item \texttt{03\_AddInventoryRulesAndUnitConversions.sql}: Bổ sung bảng quy đổi đơn vị tính \texttt{DrugUnitConversion} (nâng tổng lên \textbf{17 bảng CSDL 3NF}) cùng các quy tắc nghiệp vụ tồn kho.
+    \item \texttt{04\_SeedBoundaryTestData.sql}: Nạp đầy đủ các \textbf{trạng thái biên} gồm lô thuốc đã hết hạn, lô cận hạn $\le 30$ ngày, lô đã xuất hết ở trạng thái \texttt{Depleted}, lô đã xuất hủy ở trạng thái \texttt{Disposed}, hóa đơn đã hủy và khách hàng đạt ngưỡng thăng hạng.
+    \item \texttt{05\_ConvertTabletDrugsToBasePill.sql}: Chuẩn hóa đơn vị cơ sở của các thuốc dạng viên về đơn vị viên lẻ để tính quy đổi chính xác khi bán lẻ POS.
     \item \texttt{ResetDatabase.ps1}: Kịch bản PowerShell thực thi tự động chỉ với một lệnh để xóa, tạo lại CSDL và chạy tuần tự 5 tệp SQL nêu trên.
 \end{itemize}
 
@@ -524,7 +532,7 @@ Hệ thống khởi tạo sẵn \textbf{5 tài khoản mẫu} đại diện cho 
 \midrule
 admin & Admin@123 & Admin & Hoạt động & Toàn quyền hệ thống, cấu hình, quản trị nhân sự, kho và bán hàng. \\
 kho01 & Kho@123 & WarehouseManager & Hoạt động & Quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy, công nợ NCC. \\
-banhang01 & BanHang@123 & Pharmacist & Hoạt động & Bán hàng POS, áp dụng khuyến mãi, VietQR, đổi trả, quản lý ca và khách hàng. \\
+banhang01 & BanHang@123 & Pharmacist & Hoạt động & Bán hàng POS, áp dụng khuyến mãi, VietQR động, đổi trả 7 ngày và quản lý khách hàng. \\
 banhang02 & BanHang@123 & Pharmacist & Hoạt động & Dược sĩ ca phụ, phục vụ kiểm thử đối soát doanh thu nhiều nhân viên. \\
 nv\_nghi & Locked@123 & Pharmacist & Ngưng hoạt động & Tài khoản đã nghỉ việc với \texttt{IsActive = 0}, bị chặn đăng nhập theo ca sử dụng UC01. \\
 \bottomrule
@@ -536,9 +544,9 @@ nv\_nghi & Locked@123 & Pharmacist & Ngưng hoạt động & Tài khoản đã n
 Dự án được đóng gói độc lập để giảng viên hoặc người đánh giá có thể dựng lại từ môi trường sạch chỉ trong \textbf{3 bước với thời gian $\le 3$ phút}:
 
 \begin{enumerate}
-    \item \textbf{Bước 1 -- Khởi tạo Cơ sở dữ liệu}: Mở PowerShell tại thư mục \texttt{Database/} và chạy lệnh \texttt{.\textbackslash ResetDatabase.ps1}, có thể chỉ định thêm tham số \texttt{-ServerInstance} nếu dùng SQL Server Express hoặc Named Instance. Kịch bản sẽ tự động tạo CSDL và chạy tuần tự các tệp \texttt{01}, \texttt{02}, \texttt{07}, \texttt{14} và \texttt{15}.
-    \item \textbf{Bước 2 -- Cấu hình và Khởi chạy Backend API}: Sao chép \path{src/Pharmacy.WebApi/appsettings.example.json} thành \texttt{appsettings.json}, cập nhật chuỗi kết nối SQL Server phù hợp, sau đó chạy lệnh \texttt{dotnet run --project src/Pharmacy.WebApi}. Máy chủ API cùng ứng dụng SPA đóng gói sẵn sẽ sẵn sàng tại địa chỉ \texttt{http://localhost:5000}.
-    \item \textbf{Bước 3 -- Khởi chạy Frontend SPA ở chế độ phát triển}: Di chuyển vào thư mục \texttt{src/pharmacy-web/}, chạy \texttt{npm install} và \texttt{npm run dev}. Truy cập trình duyệt theo địa chỉ Vite hiển thị, mặc định là \texttt{http://localhost:5173}, và đăng nhập bằng một trong các tài khoản ở Bảng~\ref{tab:sample_rbac_accounts}.
+    \item \textbf{Bước 1 -- Khởi tạo Cơ sở dữ liệu}: Mở PowerShell tại thư mục gốc và chạy lệnh \texttt{.\textbackslash Database\textbackslash ResetDatabase.ps1} (có thể thêm \texttt{-ServerInstance} nếu dùng SQL instance khác \texttt{.\textbackslash SQLEXPRESS}). Kịch bản sẽ tự động tạo CSDL và chạy tuần tự các tệp \texttt{01}, \texttt{02}, \texttt{03}, \texttt{04} và \texttt{05}.
+    \item \textbf{Bước 2 -- Build giao diện React}: Chạy lệnh \texttt{npm --prefix src\textbackslash pharmacy-web install} và \texttt{npm --prefix src\textbackslash pharmacy-web run build} để đóng gói giao diện vào Backend.
+    \item \textbf{Bước 3 -- Khởi chạy Backend API \& SPA}: Chạy \texttt{dotnet run --project src\textbackslash Pharmacy.WebApi}. Hệ thống tự dùng cấu hình mặc định \path{src/Pharmacy.WebApi/appsettings.example.json} (hoặc bản sao \texttt{appsettings.json} nếu có), phục vụ toàn bộ API và giao diện tại \texttt{http://localhost:5000}, đăng nhập bằng một trong các tài khoản ở Bảng~\ref{tab:sample_rbac_accounts}.
 \end{enumerate}
 
 \end{document}

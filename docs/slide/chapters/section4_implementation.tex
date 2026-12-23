@@ -34,11 +34,11 @@
 \end{frame}
 
 \subsection{4.4 Factory Method --- Khởi tạo bộ xuất báo cáo}
-\begin{frame}{IV. Cài đặt --- 4.4 Factory Method: Xuất báo cáo}
+\begin{frame}{IV. Cài đặt --- 4.4 Factory Method: Xuất báo cáo (\& Builder VietQR)}
   \vspace{-0.40em}
   \begin{block}{\scriptsize Mục đích áp dụng}
     \scriptsize
-    Tách biệt khởi tạo bộ xuất Excel/PDF khỏi tầng nghiệp vụ qua \texttt{ReportExporterFactory} (\textbf{Live OCP}).
+    \textbf{Factory Method:} Tách khởi tạo Excel/PDF qua \texttt{ReportExporterFactory} (\textbf{Live OCP}). \textbf{Builder:} \texttt{VietQrPayloadBuilder} dựng chuỗi EMVCo/NAPAS 247 + CRC-16 từ \texttt{appsettings.json} (100\% offline).
   \end{block}
   \vspace{-0.30em}
   \smartfigure[5.0cm]{../Diagrams/Factory.pdf}{Biểu đồ lớp mẫu Factory Method (\texttt{ReportExporterFactory} \& \texttt{IReportExporter})}

@@ -49,8 +49,8 @@ flowchart TD
 | F1.2 | Đổi mật khẩu | Shared/TV2 | `ChangePasswordPage.tsx` | `AuthController` | `AuthUserService` |
 | F1.3 | Quản lý Tài khoản | TV2 | `UserManagementPage.tsx` | `UsersController` | `AuthUserService` |
 | F1.4 | Phân quyền RBAC | TV2 | `PermissionManagementPage.tsx` | `RbacMatrixController` | `RbacMatrixActionFilter` |
-| F2.1 | Danh mục Thuốc & ĐVT | TV1 | `DrugCatalogPage.tsx` | `DrugsController` | `CatalogService` |
-| F2.2 | Nhà cung cấp | TV1 | `SupplierCatalogPage.tsx` | `SuppliersController` | `CatalogService` |
+| F2.1 | Danh mục Thuốc & ĐVT | TV1 | `DrugCatalogPage.tsx` | `CatalogController` | `CatalogService` |
+| F2.2 | Nhà cung cấp | TV1 | `SupplierCatalogPage.tsx` | `CatalogController` | `CatalogService` |
 | F2.3 | Khách hàng | TV2 | `CustomerCatalogPage.tsx` | `CustomersController` | `CustomerService` |
 | F2.4 | Khuyến mãi | TV2 | `PromotionCatalogPage.tsx` | `PromotionsController` | `PromotionService` |
 | F3.1 | Nhập kho | TV1 | `ImportReceiptPage.tsx` | `ImportsController` | `ProcurementService` |
@@ -65,5 +65,5 @@ flowchart TD
 | F6.1 | BC03 Doanh thu | TV2 | `RevenueReportPage.tsx` | `ReportsController` | `ConsolidatedReportService` |
 | F6.2 | BC04 Đơn thuốc | TV2 | `PrescriptionReportPage.tsx` | `ReportsController` | `ConsolidatedReportService` |
 | F6.3 | BC05 Lợi nhuận gộp | Liên PH | `ProfitSummaryReportPage.tsx` | `ReportsController` | `ConsolidatedReportService`, `DocumentAuditEngine` |
-| F6.4 | Dashboard & Cảnh báo | Liên PH | `DashboardPage.tsx` | `AlertsController` / `ReportsController` | `PharmacyEventBus`, Observers |
+| F6.4 | Dashboard & Cảnh báo | Liên PH | `DashboardPage.tsx` | `EventsController` / `ReportsController` | `PharmacyEventBus`, Observers |
 

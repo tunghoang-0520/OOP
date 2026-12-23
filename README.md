@@ -22,6 +22,9 @@ Backend tự dùng cấu hình mặc định `src/Pharmacy.WebApi/appsettings.ex
 dotnet run --project src\Pharmacy.WebApi
 ```
 
+**Gói thực thi đóng sẵn (`package/PharmCarePro-win-x64.zip`):**
+Giải nén `package/PharmCarePro-win-x64.zip` và chạy `Start-PharmCarePro.bat` (hoặc `.\Start-PharmCarePro.ps1`), hoặc tự đóng gói lại bằng `.\BuildRelease.ps1`.
+
 **Tùy chọn:**
 - SQL instance khác `.\SQLEXPRESS`: chạy `.\Database\ResetDatabase.ps1 -ServerInstance "<instance>"`, copy `appsettings.example.json` thành `appsettings.json` và sửa `ConnectionStrings:PharmacyDb`.
 - Dev Frontend (Hot Reload): `npm --prefix src\pharmacy-web run dev` → `http://localhost:5173`.
