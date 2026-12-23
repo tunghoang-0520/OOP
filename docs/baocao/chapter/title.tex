@@ -1,0 +1,56 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+	\begin{titlepage}
+		\begin{tikzpicture}[remember picture, overlay]
+			% 1. Vẽ khung ngoài (Đậm - màu xanh HUST)
+			\draw [line width=2pt, color=hustblue]
+			($ (current page.north west) + (3cm, -2cm) $) % Lề trái 3cm để đóng gáy, lề trên 2cm
+			rectangle
+			($ (current page.south east) + (-2cm, 2cm) $); % Lề phải 2cm, lề dưới 2cm
+
+			% 2. Vẽ khung trong (Mảnh) - cách khung ngoài ~1.8mm
+			\draw [line width=0.5pt, color=black!75]
+			($ (current page.north west) + (3.18cm, -2.18cm) $)
+			rectangle
+			($ (current page.south east) + (-2.18cm, 2.18cm) $);
+		\end{tikzpicture}
+
+		\vspace*{0.6cm}
+		\centering
+		{\bfseries \large ĐẠI HỌC BÁCH KHOA HÀ NỘI \par}
+		{\bfseries \large KHOA TOÁN -- TIN \par}
+
+		\vspace{0.4cm}
+		\textcolor{hustblue}{\rule[0.4ex]{2.4cm}{0.8pt}\;\ensuremath{\diamond}\;\rule[0.4ex]{2.4cm}{0.8pt}}
+
+		\vspace{0.9cm}
+		\includegraphics[width=0.25\textwidth]{logofami.png}
+
+		\vspace{0.9cm}
+		{\bfseries \Large BÁO CÁO BÀI TẬP LỚN CUỐI KỲ \par}
+
+		\vspace{0.35cm}
+		{\large\bfseries LẬP TRÌNH HƯỚNG ĐỐI TƯỢNG (MI4090) \par}
+
+		\vspace{0.5cm}
+		{\Large\bfseries\color{hustblue} Xây dựng Hệ thống Thông tin Quản lý\\Nhà thuốc Chuẩn GPP (PharmCare Pro) \par}
+
+		\vspace{0.4cm}
+		{\bfseries \large Nhóm 6 -- Mã lớp: 174374 \par}
+
+		\vspace{0.8cm}
+		{\large
+			\renewcommand{\arraystretch}{1.2}
+			\begin{tabular}{@{}l@{\hspace{1.2cm}}l@{}}
+				\textbf{Giảng viên hướng dẫn:} & \textbf{TS. Trần Ngọc Thăng}\\[0.25cm]
+				\textbf{Sinh viên thực hiện}  & \textbf{MSSV} \\
+				Lâm Quý Đô        & 202418868 \\
+				Hoàng Vũ Tùng     & 202419012 \\
+			\end{tabular}
+		\par}
+
+		\vfill
+		{\bfseries \large Hà Nội, tháng 12 năm 2026 \par}
+		\vspace*{0.6cm}
+	\end{titlepage}
+\end{document}

@@ -1,0 +1,79 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter*{Lời mở đầu}
+\addcontentsline{toc}{chapter}{Lời mở đầu}
+\markboth{Lời mở đầu}{}
+
+Trong bối cảnh ngành bán lẻ dược phẩm tại Việt Nam ngày càng chuẩn hóa theo quy định \textit{Thực hành tốt cơ sở bán lẻ thuốc} GPP của Bộ Y tế tại Thông tư 02/2018/TT-BYT~\cite{tt02_2018_gpp}, các nhà thuốc bán lẻ đối mặt với yêu cầu kép: vừa phải phục vụ nhanh chóng tại quầy bán hàng POS, vừa phải kiểm soát nghiêm ngặt tính an toàn lâm sàng và tính pháp lý của từng lô thuốc. Việc quản lý thủ công bằng sổ sách hoặc bảng tính rời rạc dễ dẫn đến sai sót trong theo dõi hạn dùng theo nguyên tắc xuất trước cho hàng hết hạn trước FEFO, nhầm lẫn giá vốn lịch sử theo từng lô nhập, bỏ sót cảnh báo dị ứng thuốc trên đơn bác sĩ Rx, cũng như thiếu dấu vết kiểm toán và phân quyền nhân sự.
+
+Xuất phát từ bài toán thực tế đó, nhóm chúng em lựa chọn đề tài \textbf{``Xây dựng Hệ thống Thông tin Quản lý Nhà thuốc Chuẩn GPP -- PharmCare Pro''} cho đồ án môn học \textit{Lập trình Hướng đối tượng}, mã học phần \texttt{MI4090}, thuộc Nhóm 6 -- Mã lớp 174374. Thay vì thiết kế theo lối mô hình miền nghèo nàn chỉ chứa dữ liệu thuần túy, hệ thống được kiến trúc theo mô hình \textit{3-Layer kết hợp Modular Monolith} trên nền tảng \texttt{.NET 8}~\cite{dotnet8_docs}, \texttt{React 19}~\cite{react19_docs} và \texttt{SQL Server} chuẩn 3NF~\cite{sqlserver_docs}. Toàn bộ 15 quy tắc nghiệp vụ cốt lõi \texttt{BR01--BR15} được đóng gói trực tiếp vào 31 lớp miền giàu hành vi, áp dụng chặt chẽ các nguyên lý SOLID~\cite{martin_clean_arch} và 5 mẫu thiết kế GoF~\cite{gamma_gof} gồm \textit{Factory Method}, \textit{Observer}, \textit{Facade}, \textit{Strategy} và \textit{Builder} trên hai phân hệ độc lập là Kho thuốc \texttt{Pharmacy.Inventory} và Bán hàng \texttt{Pharmacy.Sales}. Hệ thống đạt quy mô 34 bảng CSDL gồm 30 bảng hoạt động và 4 bảng dự phòng với 62 khóa ngoại và 55 chỉ mục, 21 Controllers, 20 SQL Repositories, 23 trang giao diện React cùng bộ kiểm thử tự động 74 ca kiểm thử xUnit~\cite{xunit_moq_docs}.
+
+Nội dung báo cáo được tổ chức thành 5 chương nội dung chính cùng phần Kết luận và Hướng phát triển theo trình tự phương pháp luận phân tích và thiết kế hệ thống thông tin quản lý~\cite{thang_htttql}:
+\begin{itemize}
+	\item \textbf{Chương 1 -- Khảo sát Hệ thống:} Phân tích hiện trạng, đối chiếu 5 phần mềm nhà thuốc thực tế, xác định phạm vi qua mô hình 4W+1H và thu thập các đầu ra khảo sát gồm \texttt{BM01--BM04}, \texttt{BC01--BC05}, phân nhóm dữ liệu và 4 quy trình nghiệp vụ cốt lõi.
+	\item \textbf{Chương 2 -- Phân tích Hệ thống:} Trình bày sơ đồ phân rã chức năng BFD, 14 Use Cases, sơ đồ luồng dữ liệu DFD mức 0, mô hình thực thể liên kết ERD chuẩn 3NF, 15 quy tắc nghiệp vụ \texttt{BR01--BR15} và ma trận phân quyền RBAC.
+	\item \textbf{Chương 3 -- Thiết kế Hệ thống, Kiến trúc OOP/SOLID và Design Patterns:} Trình bày kiến trúc 3-Layer Modular Monolith, biểu đồ lớp UML tổng với 6 loại quan hệ, biểu đồ tuần tự/trạng thái kèm Call Stack, cơ chế đa hình LSP liên phân hệ, 5 mẫu thiết kế GoF cùng kịch bản Live OCP, thiết kế CSDL 34 bảng chuẩn 3NF và thiết kế 23 trang giao diện React.
+	\item \textbf{Chương 4 -- Cài đặt và Xây dựng Chương trình:} Trình bày chuẩn cấu trúc solution, cài đặt tầng Domain, thuật toán FEFO, các mẫu thiết kế GoF, phân quyền động Dynamic RBAC, xác thực Cookie Auth và tính năng xuất báo cáo \texttt{ClosedXML} theo khung Excel mẫu tùy biến cùng \texttt{QuestPDF}~\cite{closedxml_questpdf}.
+	\item \textbf{Chương 5 -- Kiểm thử, Kiểm chứng và Tự đánh giá theo Checklist:} Tổng hợp kết quả thực thi 74 ca kiểm thử tự động xUnit gồm 59 ca Unit và 15 ca Integration, thực hiện kiểm chứng đột biến, đối chiếu bộ báo cáo \texttt{BC01--BC05} và kiểm toán 5 khóa chặn cùng 20 tiêu chí đánh giá.
+	\item \textbf{Phần Kết luận và Hướng phát triển:} Tổng kết kết quả đạt được, đánh giá hạn chế còn tồn tại và đề xuất lộ trình nâng cấp hệ thống trong tương lai.
+\end{itemize}
+
+Nhóm chúng em xin chân thành cảm ơn \textbf{TS. Trần Ngọc Thăng} đã tận tình giảng dạy, cung cấp khung phương pháp luận bài bản~\cite{thang_htttql} và định hướng chuyên môn giúp nhóm hoàn thành tốt đồ án môn học này. Trong quá trình thực hiện không tránh khỏi những hạn chế nhất định, nhóm rất mong nhận được ý kiến đóng góp của thầy.
+
+\begin{flushright}
+\textit{Nhóm 6 xin trân trọng cảm ơn!}
+\end{flushright}
+
+\newpage
+\chapter*{Phân công và Đánh giá Thành viên}\label{sec:phancong_nhom}
+\addcontentsline{toc}{chapter}{Phân công và Đánh giá Thành viên}
+\markboth{Phân công và Đánh giá Thành viên}{}
+
+Nhóm thực hiện gồm 02 thành viên, phân công theo chiều dọc từ tầng miền nghiệp vụ, mẫu thiết kế, tầng truy xuất dữ liệu Repository, tầng API Controller, giao diện React UI đến kiểm thử tự động xUnit cho từng phân hệ độc lập. Tỷ lệ đóng góp được kiểm chứng trực tiếp qua lịch sử quản lý mã nguồn Git với tổng cộng 86 non-merge commits: thành viên 1 đóng góp 44 commits đạt 51,2\% và thành viên 2 đóng góp 42 commits đạt 48,8\%, phân bổ đều từ 21/11/2026 đến 11/12/2026.
+
+\begin{table}[htbp]
+\centering
+\caption*{Bảng phân công nhiệm vụ theo chiều dọc và đánh giá thành viên Nhóm 6}
+\label{tab:phancong}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}C{0.7cm}L{2.5cm}C{1.6cm}YC{1.3cm}C{1.3cm}@{}}
+\toprule
+\textbf{STT} & \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Phạm vi phân công theo chiều dọc} & \textbf{Đánh giá} & \textbf{Chữ ký} \\
+\midrule
+1 & Lâm Quý Đô & 202418868 &
+\textbf{Phân hệ Kho thuốc \texttt{Pharmacy.Inventory}:} Danh mục thuốc \& quy đổi đơn vị; Nhà cung cấp \& công nợ NCC; Nhập kho \& sinh lô tự động; Bộ phân bổ \textit{FEFO Allocator}; Kiểm kê \& Xuất hủy; Báo cáo \texttt{BC01--BC02}; Áp dụng mẫu \textit{Factory Method}, \textit{AlertObserver} và đa hình liên phân hệ \texttt{DocumentAuditEngine}; Cài đặt Repository, Controller, UI và Unit/Integration Tests liên quan, đạt 44/86 commits hay 51,2\%. &
+10/10 & \\
+\midrule
+2 & Hoàng Vũ Tùng & 202419012 &
+\textbf{Phân hệ Bán hàng \texttt{Pharmacy.Sales}:} Xác thực PBKDF2 \& phân quyền RBAC 3 vai trò; Khách hàng \& cảnh báo dị ứng lâm sàng; Khuyến mãi \& Bảng giá; Đơn thuốc Rx \& Mẫu đơn; Bán hàng POS; Ca làm việc \& Dòng tiền; Đổi trả; Chiến lược xả kho cận date; Báo cáo tổng hợp \texttt{BC03--BC05}; Áp dụng mẫu \textit{Facade}, \textit{Strategy}, \textit{EventBus}, \textit{Builder}; Cài đặt Repository, Controller, UI và Unit/Integration Tests liên quan, đạt 42/86 commits hay 48,8\%. &
+10/10 & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption*{Kế hoạch và tiến độ thực hiện đồ án trong 5 tuần T1--T5}
+\label{tab:tiendo}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}C{0.7cm}YC{0.45cm}C{0.45cm}C{0.45cm}C{0.45cm}C{0.45cm}L{4.0cm}@{}}
+\toprule
+\textbf{STT} & \textbf{Nội dung công việc chính} & \textbf{T1} & \textbf{T2} & \textbf{T3} & \textbf{T4} & \textbf{T5} & \textbf{Sản phẩm bàn giao} \\
+\midrule
+1 & Khảo sát hiện trạng nhà thuốc GPP, thu thập biểu mẫu \texttt{BM01--BM04}, phân tích 4W+1H và xác định phạm vi hệ thống. & \checkmark & & & & & Hồ sơ khảo sát, danh mục \texttt{BR01--BR15}, 4 quy trình. \\
+\midrule
+2 & Phân tích hệ thống: sơ đồ BFD, 14 Use Cases, DFD mức 0, ERD chuẩn 3NF, quy tắc nghiệp vụ \texttt{BR01--BR15} và ma trận RBAC. & & \checkmark & & & & Bộ biểu đồ BFD, Use Case, DFD, ERD 3NF, BR/RBAC. \\
+\midrule
+3 & Thiết kế kiến trúc 3-Layer Modular Monolith, UML tổng 6 quan hệ, 5 mẫu GoF, CSDL 34 bảng và 23 trang giao diện React. & & & \checkmark & & & Kiến trúc OOP/SOLID, script DDL 3NF, mockup 23 trang UI. \\
+\midrule
+4 & Cài đặt Giai đoạn 1: lõi Domain gồm 31 lớp giàu hành vi, 20 SQL Repositories, 21 Controllers, FEFO, GoF và Dynamic RBAC. & & & & \checkmark & & Mã nguồn Backend \texttt{.NET 8} với 21 Controllers hoàn chỉnh. \\
+\midrule
+5 & Cài đặt Giai đoạn 2 gồm tích hợp React 19, xuất báo cáo \texttt{BC01--BC05} theo khung Excel mẫu \& QuestPDF, kiểm thử 74 ca xUnit và hoàn thiện báo cáo. & & & & & \checkmark & Hệ thống hoàn chỉnh, 74 ca xUnit, báo cáo \texttt{BC01--BC05} theo khung Excel mẫu. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
