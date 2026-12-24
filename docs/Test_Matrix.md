@@ -1,4 +1,4 @@
-# Ma trận Ca kiểm thử Chung & Đối chứng Số liệu Báo cáo (Test Matrix — 215/215 PASS)
+# Ma trận Ca kiểm thử Chung & Đối chứng Số liệu Báo cáo (Test Matrix — 85/85 PASS)
 
 > Đáp ứng trọn vẹn tiêu chí **`5.1`**, **`5.2`**, **`1.3`** của [Checklist_BTL_HTTTQL_v2026.md](Checklist_BTL_HTTTQL_v2026.md) và **5/5 Test Quality Gates** trong [huongdanchamdiem.md](huongdanchamdiem.md).  
 > Toàn bộ đường dẫn trong tệp sử dụng đường dẫn tương đối trong kho mã nguồn.
@@ -9,15 +9,15 @@
 
 | Hạng mục | Định mức N2 (Nhóm 02 SV) | Thực tế dự án | Phân bổ theo phân hệ | Trạng thái |
 | :--- | :---: | :---: | :--- | :---: |
-| **Unit Tests Headless** (`tests/Pharmacy.UnitTests/`) | ≥ 18 ca (≥ 9/TV) | **198 ca** | `[TV1]`: **165** · `[TV2]`: **30** · `[Shared]`: **3** | Đạt vượt mức |
+| **Unit Tests Headless** (`tests/Pharmacy.UnitTests/`) | ≥ 18 ca (≥ 9/TV) | **68 ca** | `[TV1]`: **35** · `[TV2]`: **30** · `[Shared]`: **3** | Đạt vượt mức |
 | **Integration Tests SQL thật** (`tests/Pharmacy.IntegrationTests/`) | ≥ 8 ca | **17 ca** | `[TV1]`: **7** · `[TV2↔TV1]`: **8** · `[Shared]`: **2** | Đạt vượt mức |
-| **Tổng số ca kiểm thử** | ≥ 26 ca | **215 ca** | **0 Failed · 0 Skipped · 0 Warning** | **215/215 PASS** |
+| **Tổng số ca kiểm thử** | ≥ 26 ca | **85 ca** | **0 Failed · 0 Skipped · 0 Warning** | **85/85 PASS** |
 
 ### Kiểm định 5/5 Test Quality Gates (`huongdanchamdiem.md`)
 
 | Gate | Nội dung kiểm định | Bằng chứng thực tế trong mã kiểm thử | Kết quả |
 | :---: | :--- | :--- | :---: |
-| **G1** | Truy vết 2 chiều `A ↔ TC ↔ B` | Toàn bộ 215 ca (68 ca lõi + 130 ca TV1 mở rộng + 17 ca tích hợp) ánh xạ đầy đủ Yêu cầu/BR ↔ TC-ID ↔ Lớp/Hàm tại Mục 2 | **PASS** |
+| **G1** | Truy vết 2 chiều `A ↔ TC ↔ B` | Toàn bộ 85 ca (68 ca Unit lõi + 17 ca tích hợp) ánh xạ đầy đủ Yêu cầu/BR ↔ TC-ID ↔ Lớp/Hàm tại Mục 2 | **PASS** |
 | **G2** | Chuẩn `AAA` & `F.I.R.S.T.` | `Pharmacy.UnitTests` dùng mốc thời gian cố định (`FixedDate`), 0 phụ thuộc SQL/mạng, chạy xong trong **111 ms** | **PASS** |
 | **G3** | Assertion thực chất | `0` `[Ignore]`/`Skip`, `0` `catch {}` nuốt lỗi, tiền tệ kiểm tra chính xác bằng kiểu `decimal` | **PASS** |
 | **G4** | Cô lập 100% qua Fake/Stub/Mock | `Pharmacy.UnitTests.csproj` không tham chiếu `Pharmacy.Infrastructure`; cả TV1 & TV2 đều mock/stub chéo Interface của nhau (Mục 3) | **PASS** |
@@ -25,9 +25,9 @@
 
 ---
 
-## 2. Ma trận truy vết 2 chiều `A ↔ TC ↔ B` (215 test case)
+## 2. Ma trận truy vết 2 chiều `A ↔ TC ↔ B` (85 test case)
 
-### 2.1. Unit Tests Headless — 198 ca (`tests/Pharmacy.UnitTests/`)
+### 2.1. Unit Tests Headless — 68 ca (`tests/Pharmacy.UnitTests/`)
 
 | TC-ID | Phân hệ | Yêu cầu / Quy tắc nghiệp vụ (A) | Lớp / Hàm kiểm thử (B) | Kỹ thuật kiểm thử | Tệp & tên hàm test |
 | :---: | :---: | :--- | :--- | :--- | :--- |
@@ -99,19 +99,6 @@
 | **UT-66** | `[Shared]` | Phạm vi quyền động tạm ghi đè và tự khôi phục khi `Dispose()` | `RoleGuard.EnterFeatureScope` | RBAC / State Scope | `System/RoleGuardTests.cs` — `RoleGuard_DynamicFeatureScope_OverridesAndRestoresOnDispose` |
 | **UT-67** | `[Shared]` | Không bao giờ leo thang quyền `Admin`-only cho `WarehouseManager` | `RoleGuard` | Security / RBAC Lock | `System/RoleGuardTests.cs` — `RoleGuard_DynamicFeatureScope_NeverEscalatesAdminOnlyGuard(WarehouseManager)` |
 | **UT-68** | `[Shared]` | Không bao giờ leo thang quyền `Admin`-only cho `Pharmacist` | `RoleGuard` | Security / RBAC Lock | `System/RoleGuardTests.cs` — `RoleGuard_DynamicFeatureScope_NeverEscalatesAdminOnlyGuard(Pharmacist)` |
-
-#### 2.1.1. Các bộ Unit Test TV1 mở rộng (8 tệp mới — +130 ca thực thi, tổng 198 ca Unit)
-
-| Nhóm TC | Phân hệ | Yêu cầu / Quy tắc nghiệp vụ (A) | Lớp / Hàm kiểm thử (B) | Kỹ thuật kiểm thử | Tệp kiểm thử (`tests/Pharmacy.UnitTests/Inventory/`) |
-| :---: | :---: | :--- | :--- | :--- | :--- |
-| **UT-EXT-01** | `[TV1]` | BR02/BR03: tách 3 lô FEFO, biên HSD cùng ngày, tie-break `BatchId`, FIFO, khóa bán cận hạn, `Dispose`/`MarkExpired`/`AdjustStockQuantity`, biên công nợ `Supplier` | `FefoAllocator`, `DrugBatch`, `Supplier` | BVA / EP / State / Mutation | `InventoryBoundaryAndMutationTests.cs` (15 hàm test) |
-| **UT-EXT-02** | `[TV1]` | Kiểm tra transaction active, thuốc ngừng KD, hoàn tồn tái kích hoạt lô `Depleted`, vòng đời `LowStockAlertObserver` & `NearExpiryAlertObserver` (+ `InvoiceCompletedEvent` chéo), OCP `ReportExporterFactory` | `InventoryService`, `LowStockAlertObserver`, `NearExpiryAlertObserver`, `ReportExporterFactory` | Mock chéo / GoF Observer / OCP | `InventoryServiceAndObserverUnitTests.cs` (9 hàm test) |
-| **UT-EXT-03** | `[TV1]` | BR04: kiểm kê chênh lệch tồn (`EvaluateStockCount`), phân tách lập/duyệt xuất hủy, Admin duyệt phát sự kiện, Cross-Module LSP `DocumentAuditEngine`, báo cáo BC01/BC02 | `StockDisposalService`, `DocumentAuditEngine`, `InventoryReportService` | EP / RBAC / LSP / Mock chéo | `DisposalAndStockCountUnitTests.cs` (6 hàm test) |
-| **UT-EXT-04** | `[TV1]` | Bất biến `Drug` & `DrugUnitConversion` (giá, tồn Min–Max, barcode > 50 ký tự, hệ số quy đổi); `CatalogService` trùng mã/barcode, Transaction commit/rollback quy đổi ĐVT, RBAC `Pharmacist` bị chặn | `Drug`, `DrugUnitConversion`, `CatalogService` | BVA / EP / RBAC / ACID Mock | `CatalogAndUnitConversionUnitTests.cs` (20 hàm test) |
-| **UT-EXT-05** | `[TV1]` | BR01/BR02: điều khoản tài chính/VAT/chiết khấu, biên HSD ≤ 30 ngày, tạo/sửa/duyệt/hủy phiếu nhập; `ProcurementService` chặn trùng mã/NCC ngừng HT, skip update nợ khi trả đủ, Rollback 0 phát event | `ImportReceipt`, `ImportReceiptItem`, `ProcurementService` | BVA / State / RBAC / ACID Mock | `ImportReceiptDomainAndServiceTests.cs` (17 hàm test) |
-| **UT-EXT-06** | `[TV1]` | BR13: biên trả nợ đúng dư nợ/vượt nợ, Admin hủy ≤ 24h (và custom window), `GetLedgerSummary` (`PCN`); `SupplierDebtPaymentService` chặn `WarehouseManager` hủy, hoàn nợ nguyên tử & Rollback | `SupplierDebtPayment`, `SupplierDebtPaymentService` | BVA / RBAC / State / ACID Mock | `SupplierDebtPaymentDomainAndServiceTests.cs` (13 hàm test) |
-| **UT-EXT-07** | `[TV1]` | Tra cứu/lọc lô FEFO (`IsExpired`, `IsNearExpiry`, `IsLockedForSale`), quét chuyển lô quá hạn phát event theo thuốc duy nhất & Rollback; BC01/BC02 loại `Draft`/`Cancelled`/`Disposed`, cộng trả trước | `InventoryBatchService`, `InventoryReportService` | BVA / Report / RBAC / ACID Mock | `InventoryBatchAndReportServiceTests.cs` (11 hàm test) |
-| **UT-EXT-08** | `[TV1]` | BR04: lý do/loại xuất hủy, prefix `PXH-RT-`, trùng lô, cập nhật/xóa dòng ở `Draft`, chặn tự duyệt (`approvedByUserId == CreatedByUserId`), khóa sửa sau `Completed`, `GetLedgerSummary` (`PXH`) | `DisposalReceipt`, `DisposalReceiptItem` | State / BR04 / Exception | `DisposalReceiptDomainTests.cs` (12 hàm test) |
 
 ### 2.2. Integration Tests trên SQL Server thật — 17 ca (`tests/Pharmacy.IntegrationTests/`)
 
@@ -224,6 +211,6 @@ dotnet test PharmacyManagement.sln --no-restore
 
 | Project kiểm thử | Tổng số | Passed | Failed | Skipped | Thời gian chạy |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `Pharmacy.UnitTests` | **198** | **198** | 0 | 0 | `111 ms` |
+| `Pharmacy.UnitTests` | **68** | **68** | 0 | 0 | `~1 s` |
 | `Pharmacy.IntegrationTests` | **17** | **17** | 0 | 0 | `37 s` |
-| **Toàn Solution (`PharmacyManagement.sln`)** | **215** | **215** | **0** | **0** | **0 Failed · 0 Skipped** |
+| **Toàn Solution (`PharmacyManagement.sln`)** | **85** | **85** | **0** | **0** | **0 Failed · 0 Skipped** |

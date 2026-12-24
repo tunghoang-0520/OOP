@@ -10,10 +10,10 @@
       \toprule
       \textbf{Bộ kiểm thử} & \textbf{Kết quả} & \textbf{Phạm vi kiểm chứng chính} & \textbf{Môi trường} \\
       \midrule
-      \texttt{Pharmacy.UnitTests} & \textbf{198 / 198 PASS} & FEFO, \texttt{BR01--15}, ĐVT, Facade, GoF & Headless 0 DB / 0 Infra \\
+      \texttt{Pharmacy.UnitTests} & \textbf{68 / 68 PASS} & FEFO, \texttt{BR01--15}, ĐVT, Facade, GoF & Headless 0 DB / 0 Infra \\
       \texttt{Pharmacy.IntegrationTests} & \textbf{17 / 17 PASS} & \texttt{IT01--17}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
       \midrule
-      \textbf{Toàn bộ Solution} & \textbf{215 / 215 PASS} & \textbf{2 dự án xUnit / 7 \texttt{.csproj}: 0 Warning/Error} & \textbf{100\% PASS} \\
+      \textbf{Toàn bộ Solution} & \textbf{85 / 85 PASS} & \textbf{2 dự án xUnit / 7 \texttt{.csproj}: 0 Warning/Error} & \textbf{100\% PASS} \\
       \bottomrule
     \end{tabular}}
   \end{center}
@@ -78,7 +78,7 @@
       \toprule
       \textbf{Mã} & \textbf{Tiêu chí Rubric} & \textbf{Minh chứng kiểm chứng thực tế} & \textbf{Trạng thái} \\
       \midrule
-      \textbf{5.1} & Ma trận ca test \& Mock & \textbf{198/198 PASS} Headless; TV1 \& TV2 dùng \texttt{Moq}/\texttt{Stub} độc lập, không phụ thuộc DB. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{5.1} & Ma trận ca test \& Mock & \textbf{68/68 PASS} Headless; TV1 \& TV2 dùng \texttt{Moq}/\texttt{Stub} độc lập, không phụ thuộc DB. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{17/17} Integration PASS trên SQL Server thật (Fault-Injection Rollback, RBAC BLL, \texttt{BC01--05}). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{5.3} & Mutation, Debug \& Hỏi chéo & Diệt \textbf{3/3} đột biến; Call Stack xuyên \texttt{TV2 $\rightarrow$ TV1}; đối chiếu \texttt{BC01--05} khớp 100\%. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
@@ -103,7 +103,7 @@
       \textbf{Khóa 1} & \textbf{Anemic \& Class Bloat:} \textbf{19/19} lớp Domain (UML tổng \textbf{50} lớp/interface) có hành vi thực chất, \textbf{0} lớp Anemic, \textbf{0} \texttt{public set} mutable. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 2} & \textbf{Quy mô \& Master-Detail:} \textbf{17} bảng 3NF (\textbf{27} FK, danh mục \textbf{35.3\%} $\le$ 40\%) và \textbf{21} màn hình React; đủ \textbf{5} màn Master-Detail ACID. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 3} & \textbf{Git Audit:} Phân chia dọc cân đối giữa TV1 \& TV2 (\textbf{115} non-merge commits, 6 tuần 21/11--23/12/2026: \textbf{48.7\%} TV1 / \textbf{51.3\%} TV2), 25 PR/merge. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật (Chương 5 báo cáo); toàn bộ \textbf{215/215} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật (Chương 5 báo cáo); toàn bộ \textbf{85/85} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 5} & \textbf{Không Dead Code / Fake Pattern:} Đủ \textbf{5} mẫu GoF (\texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory Method}, \texttt{Builder}) + \texttt{DocumentAuditEngine} (LSP) nối thật qua \texttt{PharmacyComposition.cs}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
     \end{tabular}}

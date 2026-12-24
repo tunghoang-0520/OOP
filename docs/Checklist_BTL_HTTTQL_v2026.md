@@ -30,7 +30,7 @@
 | Quy tắc | `BR01–BR15` (13 quy tắc lõi + 2 kiểm soát an toàn/cảnh báo) & `3` vai trò RBAC động |
 | GoF | `5` mẫu (Factory Method, Observer, Facade, Strategy, Builder — cầu nối: Observer/Facade) |
 | Seed | `120+` dòng (`02_SeedData_120Plus.sql`, `04_SeedBoundaryTestData.sql`, `05_ConvertTabletDrugsToBasePill.sql`) |
-| Tests | `198` Unit + `17` Int (`215/215 PASS`, `0` failed, `0` skipped) — [Test_Matrix.md](Test_Matrix.md) |
+| Tests | `68` Unit + `17` Int (`85/85 PASS`, `0` failed, `0` skipped) — [Test_Matrix.md](Test_Matrix.md) |
 | Git | `140` commits (`115` non-merge — TV1: `56` / `48.7%`, TV2: `59` / `51.3%`, `25` merge/PR, 5 tuần `21/11–23/12/2026`) |
 
 ---
@@ -84,9 +84,9 @@
 
 | Mã | Tiêu chí đánh giá chi tiết (Khối lượng, Chất lượng & Độ hiểu sâu A ↔ B) | Điểm chữ | Điểm số (/0.50) | Check (X) | Minh chứng (Trang BC \| Tệp/Lớp \| Chỉ số) |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| **5.1** | **MA TRẬN CA TEST CHUNG & ≥18 UNIT TESTS AAA (MOCK CHÉO):** [A→B] Ma trận truy vết 2 phân hệ (EP/BVA/State/Ngoại lệ) & ≥18 Unit Tests AAA (≥9/TV, tổng ≥26 tests), mỗi TV ≥2 ca Mock/Stub Interface phân hệ bạn; [B→A] TV1 chạy PASS không cần DB & code thật TV2 (và ngược lại), khớp `git blame`. | | | [x] | [TV1 & TV2] Tr.59–63 \| [Test_Matrix.md](Test_Matrix.md), `tests/Pharmacy.UnitTests/` \| 198 Unit Tests PASS (TV1: 165, TV2: 30, Shared: 3) + Mock chéo |
+| **5.1** | **MA TRẬN CA TEST CHUNG & ≥18 UNIT TESTS AAA (MOCK CHÉO):** [A→B] Ma trận truy vết 2 phân hệ (EP/BVA/State/Ngoại lệ) & ≥18 Unit Tests AAA (≥9/TV, tổng ≥26 tests), mỗi TV ≥2 ca Mock/Stub Interface phân hệ bạn; [B→A] TV1 chạy PASS không cần DB & code thật TV2 (và ngược lại), khớp `git blame`. | | | [x] | [TV1 & TV2] Tr.59–63 \| [Test_Matrix.md](Test_Matrix.md), `tests/Pharmacy.UnitTests/` \| 68 Unit Tests PASS + Mock chéo |
 | **5.2** | **INTEGRATION TEST LIÊN PHÂN HỆ (≥8 CA), ROLLBACK & RBAC:** [A→B] ≥8 Integration Tests trên Seed ≥120 dòng (≥2 luồng TV1↔TV2, ≥2 Rollback tiêm lỗi xuyên phân hệ, ≥2 báo cáo liên phân hệ khớp tính tay, ≥2 RBAC ≥3 vai trò); [B→A] Rollback sạch xuyên bảng & chặt quyền ở tầng Service. | | | [x] | [TV1 & TV2] Tr.60–63 \| [Test_Matrix.md](Test_Matrix.md), `tests/Pharmacy.IntegrationTests/` \| 17 Integration Tests PASS trên SQL thật |
-| **5.3** | **LIVE FAULT-INJECTION, DEBUG XUYÊN PHÂN HỆ & HỎI CHÉO:** [A→B] Chạy trực tiếp toàn bộ ≥26 tests PASS 100%; GV tiêm lỗi vào TV1 hoặc TV2; [B→A] Cả 2 TV chứng minh Unit/Integration Test bắt lỗi (hoặc viết Regression Test 3–5p), dùng Debugger Call Stack xuyên phân hệ sửa lỗi & trả lời câu hỏi chéo. | | | [x] | [TV1 & TV2] Tr.64 \| [Test_Matrix.md](Test_Matrix.md), `dotnet test PharmacyManagement.sln` \| 215/215 PASS, diệt 3/3 đột biến |
+| **5.3** | **LIVE FAULT-INJECTION, DEBUG XUYÊN PHÂN HỆ & HỎI CHÉO:** [A→B] Chạy trực tiếp toàn bộ ≥26 tests PASS 100%; GV tiêm lỗi vào TV1 hoặc TV2; [B→A] Cả 2 TV chứng minh Unit/Integration Test bắt lỗi (hoặc viết Regression Test 3–5p), dùng Debugger Call Stack xuyên phân hệ sửa lỗi & trả lời câu hỏi chéo. | | | [x] | [TV1 & TV2] Tr.64 \| [Test_Matrix.md](Test_Matrix.md), `dotnet test PharmacyManagement.sln` \| 85/85 PASS, diệt 3/3 đột biến |
 
 **Trạng thái phiếu:** Thiếu 1 mục (`1.4` — chỉ còn quay Video Demo 3–5p) | Tổng điểm: `0.00` (chưa nhập cột Điểm chữ) | Số mục đã check: `19 / 20`
 

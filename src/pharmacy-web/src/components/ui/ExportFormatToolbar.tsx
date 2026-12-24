@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, Loader2 } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiDownload, apiGet, ApiError } from '../../lib/apiClient';
 
@@ -55,12 +55,11 @@ export function ExportFormatToolbar({
   };
 
   return (
-    <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-surface-low/80 border border-border-hairline shadow-xs">
+    <div className="inline-flex items-center gap-2">
       <select
         value={activeFormat}
         onChange={(e) => setSelectedFormat(e.target.value)}
-        aria-label="Chọn định dạng xuất báo cáo"
-        className="h-8 px-2.5 bg-surface-lowest border border-border-hairline rounded-lg text-xs font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-colors cursor-pointer"
+        className="h-9 px-3 bg-surface-lowest border border-input-border rounded-md text-xs font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
       >
         {formats.map((f) => (
           <option key={f.formatCode} value={f.formatCode}>
@@ -72,13 +71,9 @@ export function ExportFormatToolbar({
         type="button"
         disabled={exporting}
         onClick={handleExport}
-        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-dark active:translate-y-px transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-xs"
+        className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-surface-lowest border border-input-border text-xs font-semibold text-on-surface hover:border-primary hover:bg-surface-low transition-colors cursor-pointer disabled:opacity-50"
       >
-        {exporting ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        ) : (
-          <Download className="w-3.5 h-3.5" />
-        )}
+        <Download className="w-3.5 h-3.5 text-primary" />
         <span>{exporting ? 'Đang xuất...' : label}</span>
       </button>
     </div>

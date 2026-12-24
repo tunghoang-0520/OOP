@@ -22,7 +22,7 @@ Qua quá trình khảo sát, phân tích, thiết kế, cài đặt và kiểm t
     \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
         \item Áp dụng triệt để tư duy hướng đối tượng thực chất với 19 lớp Domain giàu hành vi (trong 01 UML tổng gồm 50 lớp và interface) và 0 lớp Anemic, bảo vệ bất biến ngay tại tầng thực thể và tuân thủ các nguyên lý SOLID, đặc biệt là LSP, ISP, DIP theo kiến trúc sạch~\cite{martin_clean_arch}.
         \item Hiện thực hóa 5 mẫu thiết kế GoF gồm Strategy, Factory Method, Builder, Observer và Facade~\cite{gamma_gof}, gắn với khả năng mở rộng động Live OCP tại \texttt{PharmacyComposition.cs}.
-        \item Xây dựng hệ thống kiểm thử tự động 215 ca kiểm thử trên 2 dự án xUnit~\cite{xunit_moq_docs}: \texttt{Pharmacy.UnitTests} đạt \textbf{198/198 PASS} khi chạy độc lập với 0 DB và 0 Infrastructure nhờ cô lập chéo bằng \texttt{Moq}, và \texttt{Pharmacy.IntegrationTests} đạt \textbf{17/17 PASS} trên SQL Server thật, tổng cộng đạt \textbf{215/215 PASS}, 0 failed và 0 skipped.
+        \item Xây dựng hệ thống kiểm thử tự động 85 ca kiểm thử trên 2 dự án xUnit~\cite{xunit_moq_docs}: \texttt{Pharmacy.UnitTests} đạt \textbf{68/68 PASS} khi chạy độc lập với 0 DB và 0 Infrastructure nhờ cô lập chéo bằng \texttt{Moq}, và \texttt{Pharmacy.IntegrationTests} đạt \textbf{17/17 PASS} trên SQL Server thật, tổng cộng đạt \textbf{85/85 PASS}, 0 failed và 0 skipped.
         \item Vượt qua kiểm chứng đột biến với 3/3 đột biến bị tiêu diệt và đối chiếu tường minh ngăn xếp gọi hàm liên tầng qua trình gỡ lỗi, khẳng định chất lượng thực chất và nói không với kiểm thử đối phó.
     \end{itemize}
 \end{itemize}

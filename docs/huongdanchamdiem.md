@@ -94,7 +94,7 @@
 | Cổng | Trạng thái | Minh chứng định lượng thực tế |
 | :--- | :---: | :--- |
 | **Cổng 1 — `G_Product`** | **`PASS`** (trần `10.0`) | Đạt ≥100% định mức N2: **6** nhánh BFD (`21` lá), **12** UC (`4` liên PH + SSE), **21** màn React (`5` Master-Detail), **5** báo cáo `BC01–BC05` + Dashboard SSE, **17** bảng 3NF (`27` FK, `34` chỉ mục, danh mục `6/17 = 35.3% ≤ 40%`), Seed `>120` dòng (`02_`, `04_`), Clean-Room `ResetDatabase.ps1` ≤ 3 phút. |
-| **Cổng 2 — `G_Epistemic`** | **`PASS`** (trần `10.0`) | **19** Rich Domain (`0` Anemic, `0` `public set`), **01** UML tổng **50** lớp/interface (6 quan hệ), **4** Sequence + **2** State khớp Call Stack, `0` Circular Dep / `0` SQL trong lõi, **5** mẫu GoF thật + 2 điểm Live OCP (`CsvReportExporter` / `HolidayDiscountStrategy`), **215/215** test PASS (`198` Unit + `17` Int). |
+| **Cổng 2 — `G_Epistemic`** | **`PASS`** (trần `10.0`) | **19** Rich Domain (`0` Anemic, `0` `public set`), **01** UML tổng **50** lớp/interface (6 quan hệ), **4** Sequence + **2** State khớp Call Stack, `0` Circular Dep / `0` SQL trong lõi, **5** mẫu GoF thật + 2 điểm Live OCP (`CsvReportExporter` / `HolidayDiscountStrategy`), **85/85** test PASS (`68` Unit + `17` Int). |
 
 ### 7.2. Kiểm toán 5 Khóa chặn chống đối phó
 
@@ -103,16 +103,16 @@
 | **Khóa 1** *(Class Bloat / Anemic)* | **ĐẠT** | `19/19` lớp Domain có phương thức & bất biến thực chất (`0` Anemic); chỉ đếm `50` lớp/interface có hành vi trong [`04_UML_Class_Diagram.md`](Diagrams/04_UML_Class_Diagram.md). |
 | **Khóa 2** *(Copy-paste CRUD ≤ 40%)* | **ĐẠT** | Bảng danh mục đơn `6/17 = 35.3% ≤ 40%`; `5` màn Master-Detail thực chất (`Import`, `Disposal`, `POS`, `Invoice`, `Return`); quy tắc `BR01–BR15` gắn Domain/Service. |
 | **Khóa 3** *(Gánh team / Git 40–60%)* | **ĐẠT** | **140** tổng commits (**115** non-merge + **25** merge/PR) rải đều **5 tuần** (`21/11–23/12/2026`): TV1 `Lam Quy Do` **56** (`48.7%`) / TV2 `Tung` **59** (`51.3%`). |
-| **Khóa 4** *(Unit Test / Mutation)* | **ĐẠT** | `198/198` Unit PASS headless (~100 ms, `0` DB, `0` Infra, Mock chéo `Moq`), `17/17` Integration PASS trên SQL thật, **5/5 Test Quality Gates**, diệt **3/3** đột biến. |
+| **Khóa 4** *(Unit Test / Mutation)* | **ĐẠT** | `68/68` Unit PASS headless (~100 ms, `0` DB, `0` Infra, Mock chéo `Moq`), `17/17` Integration PASS trên SQL thật, **5/5 Test Quality Gates**, diệt **3/3** đột biến. |
 | **Khóa 5** *(Dead Code / Fake Pattern)* | **ĐẠT** | Đủ **5** mẫu GoF nối thật qua `PharmacyComposition.cs` (`Factory Method`, `Observer`, `Facade`, `Strategy`, `Builder`); `0` `catch {}` rỗng; RBAC `403` cưỡng chế tại BLL (`RoleGuard`). |
 
 ### 7.3. Mức độ sẵn sàng Live Probes & Đầu việc cuối trước bảo vệ
 
 | Hạng mục | Trạng thái | Ghi chú |
 | :--- | :---: | :--- |
-| **Báo cáo PDF (`docs/baocao/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ 100% số liệu (`17` bảng, `19` Domain / `50` UML, `14` Repo, `15` Ctrl, `21` React, `215/215 PASS`, Git `115`). |
+| **Báo cáo PDF (`docs/baocao/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ số liệu (`17` bảng, `19` Domain / `50` UML, `14` Repo, `15` Ctrl, `21` React, `85/85 PASS`, Git `115`). |
 | **Slide bảo vệ (`docs/slide/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ 100% số liệu & bổ sung đầy đủ phần Kiểm thử, 5 Khóa chặn, Rà soát Checklist. |
-| **5/5 Test Quality Gates & `Test_Matrix.md`** | **Sẵn sàng** | Đầy đủ truy vết `A ↔ TC ↔ B` cho `215/215` ca + đối chứng số liệu `BC01–BC05`. |
+| **5/5 Test Quality Gates & `Test_Matrix.md`** | **Sẵn sàng** | Đầy đủ truy vết `A ↔ TC ↔ B` cho `85/85` ca + đối chứng số liệu `BC01–BC05`. |
 | **Live Probes (`Δ`, `W`, Live OCP, Fault-Injection)** | **Cần diễn tập** | Kịch bản 1–1 đã sẵn sàng cho cả TV1 & TV2; cả 2 tự tập viết lại `CsvReportExporter` / `HolidayDiscountStrategy` (tắt AI, ≤ 3p). |
 | **Video Demo 3–5 phút (Tiêu chí `1.4`)** | **Chờ quay** | Đầu việc **duy nhất** còn thiếu để đánh dấu `[x]` mục `1.4` (`20/20`). |
 

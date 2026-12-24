@@ -22,8 +22,8 @@ Backend tự dùng cấu hình mặc định `src/Pharmacy.WebApi/appsettings.ex
 dotnet run --project src\Pharmacy.WebApi
 ```
 
-**Gói thực thi đóng sẵn (`package/PharmCarePro-win-x64.zip`):**
-Giải nén `package/PharmCarePro-win-x64.zip` và chạy `Start-PharmCarePro.bat` (hoặc `.\Start-PharmCarePro.ps1`), hoặc tự đóng gói lại bằng `.\BuildRelease.ps1`.
+**Đóng gói bản phát hành (tùy chọn):**
+Chạy `.\BuildRelease.ps1` để build và nén gói thực thi vào `package\PharmCarePro-win-x64.zip`.
 
 **Tùy chọn:**
 - SQL instance khác `.\SQLEXPRESS`: chạy `.\Database\ResetDatabase.ps1 -ServerInstance "<instance>"`, copy `appsettings.example.json` thành `appsettings.json` và sửa `ConnectionStrings:PharmacyDb`.
