@@ -10,15 +10,14 @@ Dựa trên kết quả khảo sát hiện trạng và yêu cầu nghiệp vụ 
 \section{Sơ đồ Phân cấp Chức năng BFD}\label{sec:bfd}
 % ==============================================================================
 
-Sơ đồ Phân cấp Chức năng BFD mô tả cấu trúc phân rã từ trên xuống các chức năng nghiệp vụ của hệ thống nhà thuốc. Hệ thống được tổ chức thành \textbf{6 nhánh chức năng cấp 2} (đồng bộ 1--1 với thanh điều hướng \texttt{MainShellLayout.tsx} và \texttt{docs/Diagrams/01\_BFD\_Diagram.md}) gồm \textbf{21 chức năng lá} chia đều giữa TV1 và TV2:
+Sơ đồ Phân cấp Chức năng BFD mô tả cấu trúc phân rã từ trên xuống các chức năng nghiệp vụ của hệ thống nhà thuốc. Hệ thống được tổ chức thành \textbf{5 nhánh chức năng cấp 2} (đồng bộ 1--1 với thanh điều hướng \texttt{MainShellLayout.tsx}) gồm \textbf{19 chức năng lá} (cùng \texttt{Đổi mật khẩu} gộp trong Quản lý tài khoản và \texttt{Dashboard SSE} tại trang Tổng quan, tổng \textbf{21 màn hình React}) chia đều giữa TV1 và TV2:
 
 \begin{itemize}
-  \item \textbf{F1 -- Quản trị hệ thống (Shared/TV2):} Đăng nhập/đăng xuất xác thực mật khẩu băm \texttt{PBKDF2-SHA256}, đổi mật khẩu cá nhân, quản lý tài khoản người dùng và ma trận phân quyền RBAC động (\texttt{RbacPermissionMatrix} -- 3 vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist}).
-  \item \textbf{F2 -- Quản lý danh mục (TV1 \& TV2):} Danh mục thuốc kèm quy đổi đa đơn vị tính (\texttt{DrugUnitConversion}), nhà cung cấp (TV1), khách hàng kèm tiền sử dị ứng và hạng thành viên, và chương trình khuyến mãi (TV2).
-  \item \textbf{F3 -- Quản lý Kho thuốc (TV1):} Nhập kho theo lô (\texttt{Draft $\rightarrow$ Completed}), quản lý lô thuốc và hạn dùng FEFO, kiểm kê và xuất hủy lô hỏng/hết hạn có phê duyệt, cùng thanh toán công nợ nhà cung cấp (\texttt{BR13}).
-  \item \textbf{F4 -- Quản lý Bán thuốc (TV2):} Bán hàng tại quầy POS và thanh toán VietQR động, quản lý và hủy hóa đơn trong 24 giờ (\texttt{BR08}, \texttt{BR09}), đổi/trả hàng trong 7 ngày và hoàn tồn đúng lô (\texttt{BR15}).
-  \item \textbf{F5 -- Báo cáo Kho (TV1):} Gồm báo cáo \texttt{BC01} (Tồn kho \& Cận hạn) và \texttt{BC02} (Nhập hàng \& Công nợ NCC).
-  \item \textbf{F6 -- Báo cáo Doanh thu \& Tổng hợp (TV2):} Gồm báo cáo \texttt{BC03} (Doanh thu), \texttt{BC04} (Đơn thuốc Rx/OTC), \texttt{BC05} (Lợi nhuận gộp liên phân hệ \texttt{TV1 $\leftrightarrow$ TV2}) và Dashboard kèm cảnh báo thời gian thực (SSE).
+  \item \textbf{F1 -- Quản trị hệ thống (Shared/TV2):} Quản lý tài khoản (bao gồm đổi mật khẩu cá nhân), ma trận phân quyền RBAC động (\texttt{RbacPermissionMatrix} -- 3 vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist}) và đăng nhập/đăng xuất xác thực mật khẩu băm \texttt{PBKDF2-SHA256}.
+  \item \textbf{F2 -- Quản lý danh mục (TV1 \& TV2):} Quản lý danh mục thuốc kèm quy đổi đa đơn vị tính (\texttt{DrugUnitConversion}), quản lý nhà cung cấp (TV1), quản lý khách hàng kèm tiền sử dị ứng và hạng thành viên, và quản lý khuyến mãi (TV2).
+  \item \textbf{F3 -- Quản lý kho thuốc (TV1):} Quản lý nhập kho theo lô (\texttt{Draft $\rightarrow$ Completed}), quản lý lô thuốc và hạn dùng FEFO, kiểm kê và xuất hủy lô hỏng/hết hạn có phê duyệt, cùng thanh toán công nợ nhà cung cấp (\texttt{BR13}).
+  \item \textbf{F4 -- Quản lý bán thuốc (TV2):} Bán thuốc tại quầy POS và thanh toán VietQR động, quản lý và hủy hóa đơn trong 24 giờ (\texttt{BR08}, \texttt{BR09}), và trả hàng / hoàn tồn đúng lô trong 7 ngày (\texttt{BR15}).
+  \item \textbf{F5 -- Báo cáo \& Thống kê (TV1 \& TV2):} Gồm báo cáo tồn kho \& cận hạn (\texttt{BC01}), báo cáo nhập hàng \& công nợ NCC (\texttt{BC02}), báo cáo doanh thu (\texttt{BC03}), báo cáo đơn thuốc Rx/OTC (\texttt{BC04}) và báo cáo lợi nhuận gộp liên phân hệ (\texttt{BC05}) cùng Dashboard cảnh báo thời gian thực (SSE).
 \end{itemize}
 
 Hình~\ref{fig:bfd} minh họa sơ đồ phân cấp chức năng tổng thể của hệ thống.
@@ -88,102 +87,7 @@ Hệ thống được mô hình hóa thành \textbf{12 Use Case} cốt lõi (đ�
 
 \begin{figure}[htbp]
   \centering
-  \resizebox{\textwidth}{!}{%
-  \begin{tikzpicture}[
-    font=\scriptsize,
-    uc/.style={ellipse, draw=hustblue, fill=softbg, text width=2.9cm, align=center, minimum height=0.85cm, inner sep=2pt},
-    ucsub/.style={ellipse, draw=pharmteal, fill=pharmteal!8, text width=2.6cm, align=center, minimum height=0.78cm, inner sep=2pt},
-    actorbox/.style={rectangle, draw=none, align=center, inner sep=2pt},
-    assoc/.style={draw=black!70, thick},
-    rel/.style={dashed, -{Stealth[length=2.2mm]}, draw=hustred, thick}
-  ]
-    % System boundary
-    \draw[rounded corners=6pt, draw=hustblue, very thick, fill=white] (-4.7,-6.0) rectangle (6.6,5.5);
-    \node[anchor=north, font=\small\bfseries\color{hustblue}] at (0.95,5.35) {Hệ thống PharmCare Pro (12 Use Cases)};
-
-    % Actors
-    \node[actorbox] (admin) at (-6.9, 3.2) {
-      \begin{tikzpicture}[scale=0.38]
-        \draw[thick, hustblue] (0,1.4) circle (0.45);
-        \draw[thick, hustblue] (0,0.95) -- (0,-0.3);
-        \draw[thick, hustblue] (-0.65,0.5) -- (0.65,0.5);
-        \draw[thick, hustblue] (0,-0.3) -- (-0.55,-1.1);
-        \draw[thick, hustblue] (0,-0.3) -- (0.55,-1.1);
-      \end{tikzpicture}\\[1pt]
-      \textbf{Admin}\\{\tiny (Quản trị viên)}
-    };
-
-    \node[actorbox] (wh) at (-6.9, -1.2) {
-      \begin{tikzpicture}[scale=0.38]
-        \draw[thick, pharmteal] (0,1.4) circle (0.45);
-        \draw[thick, pharmteal] (0,0.95) -- (0,-0.3);
-        \draw[thick, pharmteal] (-0.65,0.5) -- (0.65,0.5);
-        \draw[thick, pharmteal] (0,-0.3) -- (-0.55,-1.1);
-        \draw[thick, pharmteal] (0,-0.3) -- (0.55,-1.1);
-      \end{tikzpicture}\\[1pt]
-      \textbf{WarehouseManager}\\{\tiny (Thủ kho)}
-    };
-
-    \node[actorbox] (pharm) at (8.7, -0.8) {
-      \begin{tikzpicture}[scale=0.38]
-        \draw[thick, hustblue] (0,1.4) circle (0.45);
-        \draw[thick, hustblue] (0,0.95) -- (0,-0.3);
-        \draw[thick, hustblue] (-0.65,0.5) -- (0.65,0.5);
-        \draw[thick, hustblue] (0,-0.3) -- (-0.55,-1.1);
-        \draw[thick, hustblue] (0,-0.3) -- (0.55,-1.1);
-      \end{tikzpicture}\\[1pt]
-      \textbf{Pharmacist}\\{\tiny (Dược sĩ bán hàng)}
-    };
-
-    % Group 1: System (top)
-    \node[uc] (uc01) at (-2.1, 4.1) {\textbf{UC01}: Đăng nhập \& Đổi MK};
-    \node[uc] (uc02) at (2.2, 4.1) {\textbf{UC02}: Tài khoản \& Ma trận RBAC};
-
-    % Group 2: TV1 Inventory (left)
-    \node[uc] (uc03) at (-2.3, 2.2) {\textbf{UC03}: Danh mục Thuốc, ĐVT \& NCC};
-    \node[uc] (uc04) at (-2.3, 0.7) {\textbf{UC04}: Nhập kho \& Duyệt sinh lô};
-    \node[uc] (uc05) at (-2.3, -0.8) {\textbf{UC05}: Kiểm kê \& Xuất hủy lô};
-    \node[uc] (uc06) at (-2.3, -2.3) {\textbf{UC06}: Thanh toán công nợ NCC};
-
-    % Group 3: TV2 Sales & Cross-Module (right & bottom)
-    \node[uc] (uc10) at (4.3, 2.2) {\textbf{UC10}: Khách hàng \& Khuyến mãi};
-    \node[uc] (uc07) at (4.3, 0.5) {\textbf{UC07}: Bán thuốc POS (FEFO ACID)};
-    \node[ucsub] (uc07a) at (0.9, 1.3) {Phân bổ \& Trừ kho FEFO};
-    \node[ucsub] (uc07b) at (0.9, 0.0) {Chiến lược KM / VietQR};
-    \node[uc] (uc08) at (4.3, -1.3) {\textbf{UC08}: Hủy HĐ $\le 24$h \& Hoàn kho};
-    \node[uc] (uc09) at (4.3, -2.8) {\textbf{UC09}: Đổi trả 7 ngày \& Hoàn lô};
-    \node[uc] (uc11) at (-0.6, -4.4) {\textbf{UC11}: Báo cáo BC01--BC05 \& Kiểm toán};
-    \node[uc] (uc12) at (3.6, -4.4) {\textbf{UC12}: Cảnh báo cận hạn \& Tồn thấp (SSE)};
-
-    % Associations: Admin
-    \draw[assoc] (admin.east) -- (uc01.west);
-    \draw[assoc] (admin.north east) to[out=35, in=155] (uc02.north west);
-    \draw[assoc] (admin.east) -- (uc03.west);
-    \draw[assoc] (admin.south) to[out=-105, in=165] (uc05.west);
-    \draw[assoc] (admin.south) to[out=-115, in=180] (-4.4, -3.5) to[out=0, in=185] (uc08.west);
-    \draw[assoc] (admin.south) to[out=-120, in=180] (uc11.west);
-
-    % Associations: WarehouseManager
-    \draw[assoc] (wh.north west) to[out=120, in=185] (uc01.west);
-    \draw[assoc] (wh.north east) to[out=60, in=180] (uc03.west);
-    \draw[assoc] (wh.north east) -- (uc04.west);
-    \draw[assoc] (wh.east) -- (uc05.west);
-    \draw[assoc] (wh.south east) -- (uc06.west);
-    \draw[assoc] (wh.south) to[out=-85, in=180] (uc11.west);
-
-    % Associations: Pharmacist
-    \draw[assoc] (pharm.north) to[out=95, in=15] (uc01.north east);
-    \draw[assoc] (pharm.north west) -- (uc10.east);
-    \draw[assoc] (pharm.north west) -- (uc07.east);
-    \draw[assoc] (pharm.south west) -- (uc09.east);
-    \draw[assoc] (pharm.south) to[out=-100, in=0] (uc11.east);
-    \draw[assoc] (pharm.south) to[out=-90, in=0] (uc12.east);
-
-    % Include / Extend relationships
-    \draw[rel] (uc07.west) -- node[above, sloped, font=\tiny\bfseries, fill=white, inner sep=1pt] {$\ll$include$\gg$} (uc07a.east);
-    \draw[rel] (uc07b.east) -- node[below, sloped, font=\tiny\bfseries, fill=white, inner sep=1pt] {$\ll$extend$\gg$} (uc07.west);
-  \end{tikzpicture}%
-  }
+  \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{UseCase.pdf}
   \caption{Sơ đồ Use Case tổng thể hệ thống PharmCare Pro (12 Use Cases)}
   \label{fig:usecase_diagram}
 \end{figure}
@@ -348,7 +252,7 @@ Trong thực tế vận hành nhà thuốc, yêu cầu nghiệp vụ có thể p
     \toprule
     \textbf{Tầng kiến trúc} & \textbf{Trạng thái hiện tại} & \textbf{Phạm vi thay đổi $\Delta$} \\
     \midrule
-    \textbf{BFD \& RBAC} & 6 nhánh cấp 2; 3 vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist} & Bổ sung 1 nút lá duyệt chứng từ tại \texttt{F3}/\texttt{F4}; gán quyền duyệt cho \texttt{Admin} hoặc vai trò mở rộng mới \\
+    \textbf{BFD \& RBAC} & 5 nhánh cấp 2 (19 chức năng lá); 3 vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist} & Bổ sung 1 nút lá duyệt chứng từ tại \texttt{F3}/\texttt{F4}; gán quyền duyệt cho \texttt{Admin} hoặc vai trò mở rộng mới \\
     \textbf{DTO / Domain} & Chứng từ chuyển thẳng \texttt{Draft} $\rightarrow$ \texttt{Completed} & Thêm trạng thái trung gian \texttt{PendingApproval} cùng cặp thuộc tính \texttt{ApprovedByUserId}, \texttt{ApprovedAt} \\
     \textbf{Service / Contract} & \texttt{PharmacyCheckoutFacade} gọi trực tiếp \texttt{IInventoryService} & Giữ nguyên thuật toán lõi; chỉ thêm kiểm tra điều kiện duyệt tại \texttt{CheckoutValidationHelper} hoặc \texttt{RoleGuard} phía TV1 \\
     \bottomrule
@@ -371,56 +275,7 @@ Hình~\ref{fig:dfd0} trình bày Sơ đồ Luồng Dữ liệu mức 0 mô tả 
 
 \begin{figure}[htbp]
   \centering
-  \resizebox{0.98\textwidth}{!}{%
-  \begin{tikzpicture}[
-    font=\scriptsize,
-    ext/.style={rectangle, draw=hustblue, very thick, fill=softbg, minimum width=2.8cm, minimum height=0.95cm, align=center, font=\scriptsize\bfseries},
-    proc/.style={circle, draw=pharmteal, very thick, fill=pharmteal!10, minimum size=3.3cm, align=center, font=\small\bfseries\color{hustblue}},
-    store/.style={rectangle, draw=black!75, thick, fill=gray!8, minimum width=3.5cm, minimum height=0.72cm, align=left, font=\scriptsize},
-    flow/.style={-{Stealth[length=2.3mm]}, draw=black!80, thick},
-    flab/.style={font=\tiny, fill=white, inner sep=1.5pt, align=center}
-  ]
-    % Central Process
-    \node[proc] (p0) at (0,0) {0.\\Hệ thống\\PharmCare Pro\\[2pt]{\tiny (TV1 + TV2 + System)}};
-
-    % External Entities (left & top)
-    \node[ext] (admin) at (-8.0, 3.5) {Quản trị viên\\(Admin)};
-    \node[ext] (wh) at (-8.0, 0.0) {Thủ kho\\(WarehouseManager)};
-    \node[ext] (ncc) at (-8.0, -3.5) {Nhà cung cấp\\(NCC)};
-    \node[ext] (pharm) at (8.0, 3.2) {Dược sĩ bán hàng\\(Pharmacist)};
-    \node[ext] (cust) at (8.0, -3.2) {Khách hàng /\\Bác sĩ kê đơn};
-
-    % Data Stores (bottom & top)
-    \node[store] (d1) at (-3.6, 5.9) {\textbf{D1:} Danh mục \& Người dùng};
-    \node[store] (d2) at (0, 5.9) {\textbf{D2:} Kho \& Lô FEFO};
-    \node[store] (d3) at (3.6, 5.9) {\textbf{D3:} Bán hàng POS \& KM};
-    \node[store] (d4) at (-3.2, -5.5) {\textbf{D4:} Công nợ \& Tài chính};
-    \node[store] (d5) at (3.2, -5.5) {\textbf{D5:} Cấu hình \& Mẫu Excel};
-
-    % Flows: External <-> Process
-    \draw[flow] (admin.east) -- node[flab, above, sloped, pos=0.45] {Phân quyền RBAC,\\Duyệt hủy (BR04, BR09)} (p0.north west);
-    \draw[flow] (p0.north west) to[bend left=22] node[flab, below, sloped, pos=0.52] {Báo cáo BC01--BC05} (admin.south east);
-
-    \draw[flow] (wh.east) -- node[flab, above, pos=0.48] {Phiếu nhập (BM01),\\Kiểm kê \& Hủy (BM04)} (p0.west);
-    \draw[flow] (p0.west) to[bend left=20] node[flab, below, pos=0.5] {Cảnh báo tồn/cận date\\(BR06), BC01--BC02} (wh.south east);
-
-    \draw[flow] (ncc.east) -- node[flab, above, sloped, pos=0.46] {Hóa đơn nhập, Số lô,\\HSD (BR01)} (p0.south west);
-    \draw[flow] (p0.south west) to[bend right=22] node[flab, below, sloped, pos=0.52] {Đơn đặt, Thanh toán nợ (BR13)} (ncc.south east);
-
-    \draw[flow] (pharm.west) -- node[flab, above, sloped, pos=0.46] {Đơn POS/Rx,\\Đổi trả 7d (BR15)} (p0.north east);
-    \draw[flow] (p0.north east) to[bend left=22] node[flab, below, sloped, pos=0.52] {Cảnh báo dị ứng,\\BC03--BC04} (pharm.south west);
-
-    \draw[flow] (cust.west) -- node[flab, above, sloped, pos=0.46] {Yêu cầu mua Rx/OTC,\\Hàng trả, Thanh toán} (p0.south east);
-    \draw[flow] (p0.south east) to[bend right=22] node[flab, below, sloped, pos=0.52] {Hóa đơn POS (BM02),\\VietQR, Điểm (BR10)} (cust.south west);
-
-    % Flows: Process <-> Data Stores
-    \draw[flow, <->] (p0) -- node[flab, left, pos=0.72] {Đọc/ghi DM, User} (d1);
-    \draw[flow, <->] (p0) -- node[flab, right] {Sinh lô, FEFO (BR03)} (d2);
-    \draw[flow, <->] (p0) -- node[flab, right, pos=0.72] {Hóa đơn, Đổi trả, KM (BR08, BR14)} (d3);
-    \draw[flow, <->] (p0) -- node[flab, left, pos=0.72] {Công nợ NCC, Thu/Chi} (d4);
-    \draw[flow, <->] (p0) -- node[flab, right, pos=0.72] {Tham số, Mẫu Excel} (d5);
-  \end{tikzpicture}%
-  }
+  \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{DFD_Level0.pdf}
   \caption{Sơ đồ Luồng Dữ liệu mức 0 của hệ thống PharmCare Pro}
   \label{fig:dfd0}
 \end{figure}
@@ -449,58 +304,7 @@ Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết
 
 \begin{figure}[htbp]
   \centering
-  \resizebox{\textwidth}{!}{%
-  \begin{tikzpicture}[
-    font=\scriptsize,
-    grp/.style={rounded corners=4pt, draw=hustblue, very thick, fill=softbg},
-    ent/.style={rectangle, draw=hustblue!80, fill=white, minimum width=3.4cm, minimum height=0.52cm, align=left, font=\ttfamily\scriptsize, inner sep=3pt},
-    assoc/.style={rectangle, draw=pharmteal, thick, fill=pharmteal!10, minimum width=3.4cm, minimum height=0.52cm, align=left, font=\ttfamily\scriptsize, inner sep=3pt},
-    fk/.style={-{Stealth[length=2.2mm]}, draw=hustred, thick},
-    fklab/.style={font=\tiny, fill=white, inner sep=1pt}
-  ]
-    % Box 1: Master & RBAC (6 tables)
-    \draw[grp] (-7.5, -2.2) rectangle (-3.3, 4.3);
-    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (-5.4, 4.15) {Master \& RBAC (6 bảng)};
-    \node[ent] (m1) at (-5.4, 3.2) {User};
-    \node[ent] (m3) at (-5.4, 2.3) {RbacPermissionMatrix};
-    \node[ent] (m6) at (-5.4, 1.1) {Drug};
-    \node[ent] (m7) at (-5.4, 0.3) {DrugUnitConversion};
-    \node[ent] (m9) at (-5.4, -0.6) {Supplier};
-    \node[ent] (m11) at (-5.4, -1.4) {Customer};
-
-    % Box 2: TV1 Inventory (6 tables)
-    \draw[grp, draw=pharmteal, fill=pharmteal!4] (-2.2, -2.2) rectangle (2.2, 4.3);
-    \node[anchor=north, font=\scriptsize\bfseries\color{pharmteal}, align=center] at (0, 4.18) {TV1: Inventory (6 bảng)};
-    \node[ent] (i1) at (0, 3.1) {DrugBatch};
-    \node[ent] (i2) at (0, 2.2) {ImportReceipt};
-    \node[assoc] (i3) at (0, 1.3) {ImportReceiptItem*};
-    \node[ent] (i4) at (0, 0.4) {DisposalReceipt};
-    \node[assoc] (i5) at (0, -0.5) {DisposalReceiptItem*};
-    \node[ent] (i8) at (0, -1.4) {SupplierDebtPayment};
-
-    % Box 3: TV2 Sales (5 tables)
-    \draw[grp] (3.3, -2.2) rectangle (7.6, 4.3);
-    \node[anchor=north, font=\scriptsize\bfseries\color{hustblue}] at (5.45, 4.15) {TV2: Sales (5 bảng)};
-    \node[ent] (s3) at (5.45, 2.8) {Invoice};
-    \node[assoc] (s4) at (5.45, 1.8) {InvoiceItem*};
-    \node[ent] (s5) at (5.45, 0.8) {ReturnReceipt};
-    \node[assoc] (s6) at (5.45, -0.2) {ReturnReceiptItem*};
-    \node[ent] (s9) at (5.45, -1.2) {Promotion};
-
-    % Cross-module FK bridges (TV2 -> TV1/Master)
-    \draw[fk] (s4.west) to[out=165, in=15] node[fklab, above, pos=0.52, fill=white, inner sep=1pt] {DrugBatchId} (i1.east);
-    \draw[fk] (s6.west) to[out=175, in=-10] node[fklab, below, pos=0.52, fill=white, inner sep=1pt] {DrugBatchId} (i1.south east);
-    \draw[fk] (s9.west) -- ++(-0.5,0) |- (m6.east);
-    \draw[fk] (i1.west) -- (m6.north east);
-
-    % Legend
-    \node[anchor=north, font=\scriptsize, align=center] at (0, -2.5) {
-      \textbf{Tổng cộng: 17 bảng 3NF (27 FK, 34 chỉ mục)} \quad
-      \textcolor{pharmteal}{\textbf{*}} 4 bảng kết nối $n$--$n$ lưu giá lịch sử \quad
-      \textcolor{hustred}{$\longrightarrow$} 5 cầu nối FK liên phân hệ \texttt{TV2 $\rightarrow$ TV1}
-    };
-  \end{tikzpicture}%
-  }
+  \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{ERD_Architecture.pdf}
   \caption{Kiến trúc Mô hình Thực thể Liên kết ERD chuẩn 3NF gồm 17 bảng}
   \label{fig:erd}
 \end{figure}
