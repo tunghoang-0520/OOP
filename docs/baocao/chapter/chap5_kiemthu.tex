@@ -223,14 +223,14 @@ Phần này tổng hợp bảng tự kê khai khối lượng theo mẫu trang �
 \textbf{Hạng mục kê khai} & \textbf{Chỉ số định lượng} & \textbf{Ghi chú xác minh} \\
 \midrule
 Tên đề tài \& Hệ thống & PharmCare Pro chuẩn GPP & Hệ thống quản lý nhà thuốc bán lẻ chuẩn GPP~\cite{tt02_2018_gpp}. \\
-Phân tích BFD \& Use Case & 6 nhánh cấp 2 (21 lá); 12 UC & \texttt{UC01--UC12} với TV1 = 3 nhánh và TV2 = 3 nhánh (4 luồng liên PH chính + 1 SSE). \\
+Phân tích BFD \& Use Case & 5 nhánh cấp 2 (19 chức năng lá); 12 UC & \texttt{UC01--UC12} khớp thanh điều hướng thực tế (4 luồng liên PH chính + 1 SSE). \\
 Kiến trúc \& Lớp Domain & 19 lớp Domain (20 tệp \texttt{.cs} gồm \texttt{Enums.cs}), 50 lớp/interface UML & 100\% thực thể chứa hành vi và bảo vệ bất biến (0 Anemic); 5 mẫu GoF + Live OCP. \\
 API \& Tầng dữ liệu & 15 Controllers; 14 SQL Repos & Tách bạch Interface \texttt{I*Repository} và cài đặt SQL Server thuần tham số hóa 100\%. \\
 Cơ sở dữ liệu 3NF & 17 bảng (16 lõi + \texttt{DrugUnitConversion}); 27 FK, 34 chỉ mục; 6 danh mục ($35{,}3\% \le 40\%$) & Chuẩn hóa 3NF, 4 bảng $n$--$n$ lịch sử, 5 cross-FK nối TV2$\rightarrow$TV1, \texttt{CHECK} đầy đủ. \\
 Giao diện người dùng & 21 trang React, 5 Master-Detail & Hỗ trợ đầy đủ quy trình nhập kho, bán hàng OTC/Rx, VietQR, đổi trả, báo cáo~\cite{react19_docs}. \\
 Báo cáo thống kê & 5 báo cáo \texttt{BC01--BC05} & Xuất \texttt{.xlsx} qua ClosedXML và \texttt{.pdf} qua QuestPDF dùng \texttt{arial.ttf} thông qua \texttt{ReportExporterFactory}. \\
 Kiểm thử tự động & 215/215 PASS trên 2 dự án xUnit & 198/198 UnitTests độc lập (0 DB, 0 Infrastructure), 17/17 IntegrationTests (SQL Server thật); 0 failed, 0 skipped. \\
-Lịch sử Git 21/11--23/12/2026 & 115 non-merge commits (140 tổng), rải đều 6 tuần & TV1 (\texttt{Lam Quy Do}) 56 commits (48,7\%); TV2 (\texttt{Tung}) 59 commits (51,3\%); 25 merge/PR. \\
+Lịch sử Git 21/11--23/12/2026 & 115 non-merge commits (140 tổng), rải đều 5 tuần & TV1 (\texttt{Lam Quy Do}) 56 commits (48,7\%); TV2 (\texttt{Tung}) 59 commits (51,3\%); 25 merge/PR. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -247,7 +247,7 @@ Lịch sử Git 21/11--23/12/2026 & 115 non-merge commits (140 tổng), rải đ
 \midrule
 K1 & Thổi phồng lớp \& Anemic Model & 19/19 lớp Domain (trong UML tổng 50 lớp/interface) có phương thức nghiệp vụ và bảo vệ bất biến, 0 Anemic; đạt 100\% LSP/ISP/DIP. & ĐẠT \\
 K2 & Copy-paste nội dung và tỷ lệ danh mục đơn $\le 40\%$ & Tỷ lệ bảng danh mục đơn $6/17 \approx 35{,}3\% \le 40\%$ (\texttt{User}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{Supplier}, \texttt{Customer}, \texttt{Promotion}); có 5 màn Master-Detail và 15 quy tắc nghiệp vụ \texttt{BR01--BR15}. & ĐẠT \\
-K3 & Gánh team \& Rửa commit với tỷ lệ Git 40--60\% & 115 non-merge commits (140 tổng kèm 25 merge/PR) cân bằng giữa TV1 56 commits (48,7\%) và TV2 59 commits (51,3\%), rải đều 6 tuần từ 21/11 đến 23/12/2026. & ĐẠT \\
+K3 & Gánh team \& Rửa commit với tỷ lệ Git 40--60\% & 115 non-merge commits (140 tổng kèm 25 merge/PR) cân bằng giữa TV1 56 commits (48,7\%) và TV2 59 commits (51,3\%), rải đều 5 tuần từ 21/11 đến 23/12/2026. & ĐẠT \\
 K4 & Unit Test hình thức không DB \& Mutation & 198/198 UnitTest chạy không cần DB/Infrastructure nhờ \texttt{Moq}; tiêu diệt 3/3 đột biến trong kiểm chứng Mutation; \texttt{SqlTransaction} Rollback thật. & ĐẠT \\
 K5 & Dead Code, Fake Pattern \& AI sinh code & 5 mẫu GoF vận hành thực qua Call Stack và 2 điểm mở rộng Live OCP; giải thích tường minh mã nguồn và kiểm soát RBAC HTTP 403. & ĐẠT \\
 \midrule
@@ -278,15 +278,15 @@ Cuối cùng, Bảng~\ref{tab:checklist_20} đối chiếu toàn bộ 20 tiêu c
 \endfoot
 \bottomrule
 \endlastfoot
-1.1 & \textbf{Trục I:} Quy mô BFD, UC, Form \& RBAC & [TV1+TV2] 6 nhánh BFD cấp 2 (21 lá), 12 UC \texttt{UC01--12}, 21 trang React, 17 bảng CSDL với tỷ lệ danh mục $6/17 \approx 35{,}3\% \le 40\%$, 3 vai trò RBAC; xem Mục~\ref{sec:bfd}, \ref{sec:usecase}, Tr.~\pageref{sec:bfd}--\pageref{sec:usecase}. & A \\
+1.1 & \textbf{Trục I:} Quy mô BFD, UC, Form \& RBAC & [TV1+TV2] 5 nhánh BFD cấp 2 (19 chức năng lá), 12 UC \texttt{UC01--12}, 21 trang React, 17 bảng CSDL với tỷ lệ danh mục $6/17 \approx 35{,}3\% \le 40\%$, 3 vai trò RBAC; xem Mục~\ref{sec:bfd}, \ref{sec:usecase}, Tr.~\pageref{sec:bfd}--\pageref{sec:usecase}. & A \\
 1.2 & \textbf{Trục I:} Master-Detail, Lọc \& $\ge 5$ Báo cáo & [TV1+TV2] 5 màn Master-Detail gồm \texttt{Import}, \texttt{Disposal}, \texttt{POS}, \texttt{Invoice}, \texttt{Return}, 5 báo cáo \texttt{BC01--05} xuất Excel/PDF sạch font; xem Mục~\ref{sec:thietke_ui}, \ref{sec:kiemchung_bc}, Tr.~\pageref{sec:thietke_ui}, \pageref{sec:kiemchung_bc}. & A \\
 1.3 & \textbf{Trục I:} Seed Data $\ge 120$ bản ghi liên thông & [TV1+TV2] \texttt{02\_SeedData\_120Plus.sql} \& \texttt{04\_SeedBoundaryTestData.sql} gồm 102 thuốc, 104 lô, 6 phiếu nhập, 8 hóa đơn, 2 đổi trả, 2 xuất hủy, 3 TT công nợ NCC; xem Mục~\ref{sec:seed_cleanroom}, Tr.~\pageref{sec:seed_cleanroom}. & A \\
-1.4 & \textbf{Trục I:} Đóng gói Clean-Room \& Git nhóm & [TV1+TV2] Đủ \texttt{README.md}, \texttt{ResetDatabase.ps1}, Báo cáo, Slide, 115 non-merge commits (TV1 48,7\% / TV2 51,3\%, 6 tuần); còn quay \textit{Video Demo 3--5p} trước khi bảo vệ; xem Tr.~\pageref{sec:phancong_nhom}, \pageref{sec:seed_cleanroom}. & B \\
+1.4 & \textbf{Trục I:} Đóng gói Clean-Room \& Git nhóm & [TV1+TV2] Đủ \texttt{README.md}, \texttt{ResetDatabase.ps1}, gói thực thi \texttt{PharmCarePro-win-x64.zip}, Báo cáo, Slide, 115 non-merge commits (TV1 48,7\% / TV2 51,3\%, 5 tuần); còn quay \textit{Video Demo 3--5p} trước khi bảo vệ; xem Tr.~\pageref{sec:phancong_nhom}, \pageref{sec:seed_cleanroom}. & B \\
 2.1 & \textbf{Trục I:} UI/UX 1 Shell \& Validation 2 lớp & [TV1+TV2] \texttt{MainShellLayout.tsx} đồng nhất 21 trang theo định dạng \texttt{\#,\#\#0} và \texttt{dd/MM/yyyy}, kiểm tra Form kết hợp \texttt{DomainExceptionMiddleware}; xem Mục~\ref{sec:thietke_ui}, Tr.~\pageref{sec:thietke_ui}. & A \\
 2.2 & \textbf{Trục I:} Ổn định, Bảo mật \& ACID xuyên PH & [TV1+TV2] Cây \texttt{PharmacyDomainException} với 0 \texttt{catch \{\}}, Cookie \texttt{PharmCare.Session} + PBKDF2-SHA256, 100\% \texttt{SqlParameter}, \texttt{SqlUnitOfWork} Rollback; xem Mục~\ref{sec:acid_baomat}, Tr.~\pageref{sec:acid_baomat}. & A \\
 2.3 & \textbf{Trục I:} Hiệu năng JOIN \& Config thống nhất & [TV1+TV2] 34 chỉ mục tường minh tối ưu JOIN không N+1, 1 cấu hình \texttt{appsettings.json}/\texttt{example.json}, \texttt{ResetDatabase.ps1} 1-click; xem Mục~\ref{sec:csdl_3nf}, \ref{sec:acid_baomat}, Tr.~\pageref{sec:csdl_3nf}, \pageref{sec:acid_baomat}. & A \\
 2.4 & \textbf{Trục I:} Clean Code \& Đồng nhất 2 thành viên & [TV1+TV2] Chuẩn cây Solution 7 \texttt{.csproj}, Naming Convention thống nhất, 0 dead code, PR review chéo TV1 $\leftrightarrow$ TV2; xem Mục~\ref{sec:solution_naming}, Tr.~\pageref{sec:solution_naming}. & A \\
-3.1 & \textbf{Trục II:} Khảo sát 4W1H, Biểu mẫu, BFD \& UC & [TV1+TV2] Khảo sát 4W+1H, biểu mẫu \texttt{BM01--04}, BFD 6 nhánh cấp 2 \& 12 UC ánh xạ 100\% Form/Service; xem Mục~\ref{sec:4w1h}, \ref{sec:bieumau_quytrinh}, \ref{sec:bfd}, \ref{sec:usecase}, Tr.~\pageref{sec:4w1h}--\pageref{sec:usecase}. & A \\
+3.1 & \textbf{Trục II:} Khảo sát 4W1H, Biểu mẫu, BFD \& UC & [TV1+TV2] Khảo sát 4W+1H, biểu mẫu \texttt{BM01--04}, BFD 5 nhánh cấp 2 \& 12 UC ánh xạ 100\% Form/Service; xem Mục~\ref{sec:4w1h}, \ref{sec:bieumau_quytrinh}, \ref{sec:bfd}, \ref{sec:usecase}, Tr.~\pageref{sec:4w1h}--\pageref{sec:usecase}. & A \\
 3.2 & \textbf{Trục II:} ERD thống nhất ($\ge 3$ n--n) \& Domain chung & [TV1+TV2] Lược đồ ERD 3NF tại Hình~\ref{fig:erd} gồm 17 bảng, 4 bảng liên kết n--n lưu giá lịch sử, 19 lớp Domain dùng chung không trùng lặp; xem Mục~\ref{sec:erd}, Tr.~\pageref{sec:erd}. & A \\
 3.3 & \textbf{Trục II:} Quy tắc nghiệp vụ $\ge 8$ \& RBAC $\ge 3$ & [TV1+TV2] Quy tắc \texttt{BR01--15} trong Domain/Service + \texttt{RoleGuard} chặn 3 vai trò tại BLL; xem Mục~\ref{sec:br_rbac}, Tr.~\pageref{sec:br_rbac}. & A \\
 4.1 & \textbf{Trục II:} UML Tổng $\ge 20$, 6 Quan hệ \& CSDL 3NF & [TV1+TV2] UML tổng 50 lớp/interface (\texttt{04\_UML\_Class\_Diagram.md}, \texttt{Domain\_Core.pdf}, \texttt{Domain\_Sale.pdf}) đủ 6 quan hệ UML, 17 bảng CSDL (27 FK, 5 cross-FK), 15 Controllers, 14 SQL Repos; xem Mục~\ref{sec:uml_6quanhe}, \ref{sec:csdl_3nf}, Tr.~\pageref{sec:uml_6quanhe}, \pageref{sec:csdl_3nf}. & A \\
