@@ -1,43 +1,43 @@
 # Sơ đồ Tuần tự (Sequence Diagrams — 4 Luồng Nghiệp vụ Trọng tâm)
 
 > Khớp chính xác 100% Call Stack thực tế trong C# (phục vụ đặt Breakpoint kiểm chứng tiêu chí **4.2**):
-> - `SEQ-01` **[Liên PH TV2 → TV1]**: Bán thuốc POS & Trừ kho FEFO (`PharmacyCheckoutFacade.CompleteSale`)
-> - `SEQ-02` **[Liên PH TV2 → TV1]**: Đổi / Trả hàng & Hoàn kho (`ReturnExchangeService.CreateAndCompleteReturn`)
-> - `SEQ-03` **[TV1]**: Duyệt Phiếu Nhập kho & Sinh Lô (`ProcurementService.ApproveImport`)
-> - `SEQ-04` **[TV1]**: Thanh toán Công nợ Nhà cung cấp (`SupplierDebtPaymentService.PaySupplierDebt`)
+> - `SEQ-01` **[Liên PH TV1 → TV2]**: Bán thuốc POS & Trừ kho FEFO (`ThanhToanFacade.HoanTatBanHang`)
+> - `SEQ-02` **[Liên PH TV1 → TV2]**: Đổi / Trả hàng & Hoàn kho (`DichVuDoiTra.TaoVaHoanTatDoiTra`)
+> - `SEQ-03` **[TV2]**: Duyệt Phiếu Nhập kho & Sinh Lô (`DichVuNhapHang.DuyetPhieuNhap`)
+> - `SEQ-04` **[TV2]**: Thanh toán Công nợ Nhà cung cấp (`DichVuThanhToanCongNo.ThanhToanCongNoNcc`)
 
-## SEQ-01: Bán thuốc POS & Trừ kho FEFO [Liên PH TV2 → TV1]
+## SEQ-01: Bán thuốc POS & Trừ kho FEFO [Liên PH TV1 → TV2]
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as SalesController
-    participant F as PharmacyCheckoutFacade
-    participant DA as CheckoutDiscountApplier
-    participant DR as DiscountStrategyResolver
-    participant U as SqlUnitOfWork
-    participant IS as IInventoryService (TV1)
-    participant FA as FefoAllocator
-    participant DB as DrugBatch
-    participant INV as Invoice
-    participant CUS as Customer
-    participant EB as IPharmacyEventBus
+    participant C as BanHangController
+    participant F as ThanhToanFacade
+    participant DA as BoApDungGiamGiaThanhToan
+    participant DR as BoChonChienLuocGiamGia
+    participant U as DonViCongViecSql
+    participant IS as IDichVuKho (TV2)
+    participant FA as BoPhanBoFefo
+    participant DB as LoThuoc
+    participant INV as HoaDon
+    participant CUS as KhachHang
+    participant EB as ITrucSuKienNhaThuoc
 
-    C->>F: CompleteSale(request)
+    C->>F: HoanTatBanHang(request)
     F->>DA: ResolveAndValidatePromotion(_discountStrategyResolver, code, saleDate)
     DA->>DR: Resolve(code)
-    DR-->>DA: IDiscountStrategy
-    DA-->>F: (IDiscountStrategy, Promotion?)
+    DR-->>DA: IChienLuocGiamGiaStrategy
+    DA-->>F: (IChienLuocGiamGiaStrategy, KhuyenMai?)
     F->>F: ExecuteSaleTransaction(...)
-    F->>U: BeginTransaction()
+    F->>U: BatDauGiaoDich()
     F->>F: AllocateAndAddInvoiceLines(...)
     loop Với mỗi dòng thuốc đặt mua
-        F->>IS: AllocateAndDeductFefo(drugId, qty, saleDate, uow)
-        IS->>FA: Allocate(drugId, qty, saleDate, sellableBatches)
-        FA->>DB: DeductStock(allocatedQty, saleDate)
-        FA-->>IS: IReadOnlyList<BatchAllocationResult>
+        F->>IS: PhanBoVaTruKhoFefo(idThuoc, qty, saleDate, uow)
+        IS->>FA: Allocate(idThuoc, qty, saleDate, sellableBatches)
+        FA->>DB: TruTonKho(allocatedQty, saleDate)
+        FA-->>IS: IReadOnlyList~KetQuaPhanBoLo~
         IS-->>F: allocations
-        F->>INV: AddLineItem(drugId, batchId, qty, unitPrice, costPrice, saleDate)
+        F->>INV: AddLineItem(idThuoc, idLoThuoc, qty, unitPrice, costPrice, saleDate)
     end
     F->>DA: ApplyInvoiceDiscount(request, invoice, customer, discountStrategy, ...)
     DA->>INV: ApplyDiscountAmount(discountAmount, strategyCode, saleDate)
@@ -46,67 +46,67 @@ sequenceDiagram
     end
     F->>INV: Complete(pointsEarned, saleDate)
     alt Thành công toàn bộ bước
-        F->>U: Commit()
-        F->>EB: Publish(InvoiceCompletedEvent)
-        F-->>C: CompleteSaleResult
+        F->>U: XacNhanGiaoDich()
+        F->>EB: Publish(SuKienHoaDonHoanTat)
+        F-->>C: KetQuaHoanTatBanHang
     else Lỗi nghiệp vụ / hết tồn / SQL lỗi
-        F->>U: Rollback()
-        F-->>C: throw PharmacyDomainException
+        F->>U: HoanTacGiaoDich()
+        F-->>C: throw NgoaiLeNghiepVuNhaThuoc
     end
 ```
 
-## SEQ-02: Đổi / Trả hàng & Hoàn kho [Liên PH TV2 → TV1]
+## SEQ-02: Đổi / Trả hàng & Hoàn kho [Liên PH TV1 → TV2]
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as ReturnsController
-    participant S as ReturnExchangeService
-    participant R as ReturnReceipt
-    participant U as SqlUnitOfWork
-    participant IS as IInventoryService (TV1)
-    participant DB as DrugBatch
-    participant EB as IPharmacyEventBus
+    participant C as DoiTraController
+    participant S as DichVuDoiTra
+    participant R as PhieuDoiTra
+    participant U as DonViCongViecSql
+    participant IS as IDichVuKho (TV2)
+    participant DB as LoThuoc
+    participant EB as ITrucSuKienNhaThuoc
 
-    C->>S: CreateAndCompleteReturn(request)
-    S->>R: new ReturnReceipt(...)
+    C->>S: TaoVaHoanTatDoiTra(request)
+    S->>R: new PhieuDoiTra(...)
     S->>R: EnsureWithinReturnWindow(originalInvoiceDate)
-    S->>R: AddLineItem(drugId, batchId, qty, refundPrice, restock)
-    S->>U: BeginTransaction()
-    alt RestockToInventory = true (Hàng nguyên vẹn)
-        S->>IS: RestoreBatchStock(restoreRequests, uow)
-        IS->>DB: RestoreStock(qty, now)
-    else RestockToInventory = false (Hàng lỗi)
+    S->>R: AddLineItem(idThuoc, idLoThuoc, qty, refundPrice, restock)
+    S->>U: BatDauGiaoDich()
+    alt HoanTonVeKho = true (Hàng nguyên vẹn)
+        S->>IS: HoanTonLoThuoc(restoreRequests, uow)
+        IS->>DB: HoanTonKho(qty, now)
+    else HoanTonVeKho = false (Hàng lỗi)
         S->>IS: RecordDefectiveReturnForDisposal(...)
     end
     S->>R: Complete(returnDate)
     alt Thành công
-        S->>U: Commit()
-        S->>EB: Publish(ReturnExchangeCompletedEvent)
-        S-->>C: ReturnExchangeResult
+        S->>U: XacNhanGiaoDich()
+        S->>EB: Publish(SuKienDoiTraHoanTat)
+        S-->>C: KetQuaDoiTra
     else Lỗi bất kỳ
-        S->>U: Rollback()
-        S-->>C: throw PharmacyDomainException
+        S->>U: HoanTacGiaoDich()
+        S-->>C: throw NgoaiLeNghiepVuNhaThuoc
     end
 ```
 
-## SEQ-03: Duyệt Phiếu Nhập kho & Sinh Lô [TV1]
+## SEQ-03: Duyệt Phiếu Nhập kho & Sinh Lô [TV2]
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as ImportsController
-    participant S as ProcurementService
-    participant U as SqlUnitOfWork
-    participant IR as ImportReceipt
-    participant BR as IDrugBatchRepository
-    participant SUP as Supplier
-    participant EB as IPharmacyEventBus
+    participant C as PhieuNhapController
+    participant S as DichVuNhapHang
+    participant U as DonViCongViecSql
+    participant IR as PhieuNhap
+    participant BR as IKhoLoThuoc
+    participant SUP as NhaCungCap
+    participant EB as ITrucSuKienNhaThuoc
 
-    C->>S: ApproveImport(importReceiptId, now)
-    S->>U: BeginTransaction()
+    C->>S: DuyetPhieuNhap(idPhieuNhap, now)
+    S->>U: BatDauGiaoDich()
     S->>IR: Approve(effectiveNow)
-    IR-->>S: IReadOnlyList<DrugBatch> createdBatches
+    IR-->>S: IReadOnlyList~LoThuoc~ createdBatches
     loop Với mỗi lô thuốc mới
         S->>BR: Add(batch, uow)
     end
@@ -114,38 +114,37 @@ sequenceDiagram
         S->>SUP: IncreaseDebt(debtDelta, effectiveNow)
     end
     alt Thành công
-        S->>U: Commit()
-        S->>EB: Publish(StockChangedEvent)
+        S->>U: XacNhanGiaoDich()
+        S->>EB: Publish(SuKienTonKhoThayDoi)
         S-->>C: createdBatches
     else Lỗi nghiệp vụ / SQL
-        S->>U: Rollback()
-        S-->>C: throw PharmacyDomainException
+        S->>U: HoanTacGiaoDich()
+        S-->>C: throw NgoaiLeNghiepVuNhaThuoc
     end
 ```
 
-## SEQ-04: Thanh toán Công nợ Nhà cung cấp [TV1]
+## SEQ-04: Thanh toán Công nợ Nhà cung cấp [TV2]
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as DebtPaymentsController
-    participant S as SupplierDebtPaymentService
-    participant U as SqlUnitOfWork
-    participant SUP as Supplier
-    participant PAY as SupplierDebtPayment
+    participant C as ThanhToanCongNoController
+    participant S as DichVuThanhToanCongNo
+    participant U as DonViCongViecSql
+    participant SUP as NhaCungCap
+    participant PAY as PhieuThanhToanCongNo
 
-    C->>S: PaySupplierDebt(code, supplierId, amount, method)
-    S->>PAY: new SupplierDebtPayment(..., Status = Draft)
-    S->>U: BeginTransaction()
-    S->>SUP: GetById(supplierId, uow)
+    C->>S: ThanhToanCongNoNcc(maPhieuThanhToan, idNhaCungCap, soTien, phuongThuc)
+    S->>PAY: new PhieuThanhToanCongNo(..., TrangThai = Nhap)
+    S->>U: BatDauGiaoDich()
+    S->>SUP: GetById(idNhaCungCap, uow)
     alt Số tiền hợp lệ & NCC còn hoạt động
         S->>PAY: Complete(supplier.CurrentDebt, effectiveDate)
         S->>SUP: DecreaseDebt(paymentAmount, effectiveDate)
-        S->>U: Commit()
-        S-->>C: SupplierDebtPayment (Completed)
+        S->>U: XacNhanGiaoDich()
+        S-->>C: PhieuThanhToanCongNo (HoanTat)
     else Vượt công nợ / NCC ngừng hợp tác / SQL lỗi
-        S->>U: Rollback()
-        S-->>C: throw BusinessRuleException
+        S->>U: HoanTacGiaoDich()
+        S-->>C: throw NgoaiLeQuyTacNghiepVu
     end
 ```
-

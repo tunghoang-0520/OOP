@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NhaThuoc.DungChung\NhaThuoc.DungChung.csproj" />
+    <ProjectReference Include="..\NhaThuoc.KhoThuoc\NhaThuoc.KhoThuoc.csproj" />
+    <ProjectReference Include="..\NhaThuoc.BanHang\NhaThuoc.BanHang.csproj" />
+    <ProjectReference Include="..\NhaThuoc.HaTang\NhaThuoc.HaTang.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.example.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="appsettings.json" Condition="Exists('appsettings.json')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <Content Include="..\NhaThuoc.HaTang\TaiNguyen\PhongChu\arial.ttf" Link="TaiNguyen\PhongChu\arial.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\NhaThuoc.HaTang\TaiNguyen\PhongChu\arialbd.ttf" Link="TaiNguyen\PhongChu\arialbd.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

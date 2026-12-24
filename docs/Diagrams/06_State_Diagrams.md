@@ -1,45 +1,44 @@
 # Sơ đồ Trạng thái (State Diagrams — State Guards Thực tế)
 
-> Đồng bộ 1–1 với `Enums.cs`, `BaseDocument.EnsureStatus(...)`, `Invoice.cs`, và `DrugBatch.cs`.
+> Đồng bộ 1–1 với `CacLietKe.cs`, `ChungTuCoSo.EnsureStatus(...)`, `HoaDon.cs`, và `LoThuoc.cs`.
 
-## STATE-01: Vòng đời Chứng từ Hóa đơn (`DocumentStatus`) [TV2 / Shared]
-
-```mermaid
-stateDiagram-v2
-    [*] --> Draft : new Invoice(...) [Status = Draft]
-
-    Draft --> Draft : AddLineItem() / RemoveLineItem() / ApplyDiscount()
-    Draft --> Completed : Complete(earnedPoints) [BR08: Subtotal - Discount = Total]
-    Draft --> Cancelled : Cancel(actorRole, reason) [State Guard]
-
-    Completed --> Cancelled : Cancel(Admin, <= 24h, không có ReturnReceipt active) [BR09]
-    Cancelled --> [*] : Khóa vĩnh viễn (cấm hủy lần 2 / cấm sửa dòng)
-```
-
-### Quy tắc Guard trên `Invoice`
-- Chỉ cho phép `AddLineItem` / `RemoveLineItem` / `ApplyDiscount` khi `Status == Draft`.
-- Chuyển `Completed → Cancelled` bắt buộc thỏa đồng thời: `Role == Admin`, thời gian hủy `<= 24 giờ` (cấu hình được qua `InvoiceCancelWindowHours`), và **không còn phiếu đổi/trả hoạt động**.
-- Thao tác sai trạng thái ném `InvalidStateTransitionException` từ `BaseDocument.EnsureStatus(...)`.
-
-## STATE-02: Vòng đời Lô thuốc (`BatchStatus`) [TV1]
+## STATE-01: Vòng đời Chứng từ Hóa đơn (`TrangThaiChungTu`) [TV1 / Shared]
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Active : ImportReceipt.Approve() [InitialQuantity > 0, Expiry > Mfg]
+    [*] --> Nhap : new HoaDon(...) [TrangThai = Nhap]
 
-    Active --> Active : DeductStock(qty < QuantityOnHand) [BR03]
-    Active --> Depleted : DeductStock(qty == QuantityOnHand) [Qty = 0]
-    Depleted --> Active : RestoreStock(qty > 0) [Hủy HD / Đổi trả nguyên vẹn]
+    Nhap --> Nhap : AddLineItem() / RemoveLineItem() / ApplyDiscount()
+    Nhap --> HoanTat : Complete(earnedPoints) [BR08: TamTinh - SoTienGiam = TongThanhToan]
+    Nhap --> DaHuy : Cancel(actorRole, reason) [State Guard]
 
-    Active --> Expired : IsExpiredAt(saleDate) [ExpiryDate <= saleDate]
-    Active --> Disposed : DisposalReceipt.Approve() [Hủy / Thu hồi]
-    Expired --> Disposed : DisposalReceipt.Approve() [Xuất hủy lô hết hạn]
-
-    Disposed --> [*] : Chặn vĩnh viễn DeductStock / Xuất bán
+    HoanTat --> DaHuy : Cancel(QuanTriVien, <= 24h, khong co PhieuDoiTra active) [BR09]
+    DaHuy --> [*] : Khoa vinh vien (cam huy lan 2 / cam sua dong)
 ```
 
-### Quy tắc Guard trên `DrugBatch`
-- `DeductStock(qty, saleDate)` chặn đứng lô `Expired` hoặc `Disposed`; nếu lô `Active` nhưng đã quá hạn tại thời điểm bán sẽ tự chuyển `Expired` và ném `BusinessRuleException` (BR03).
-- `RestoreStock(qty)` chỉ hoàn tồn khi không vượt quá `InitialQuantity`; nếu lô đang `Depleted` sẽ khôi phục về `Active`.
-- `CanCancelImport()` chỉ trả về `true` khi `Status == Active` và `QuantityOnHand == InitialQuantity`.
+### Quy tắc Guard trên `HoaDon`
+- Chỉ cho phép `AddLineItem` / `RemoveLineItem` / `ApplyDiscount` khi `TrangThai == Nhap`.
+- Chuyển `HoanTat → DaHuy` bắt buộc thỏa đồng thời: `VaiTro == QuanTriVien`, thời gian hủy `<= 24 giờ` (cấu hình qua `InvoiceCancelWindowHours`), và **không còn phiếu đổi/trả hoạt động**.
+- Thao tác sai trạng thái ném `NgoaiLeChuyenTrangThaiKhongHopLe` từ `ChungTuCoSo.EnsureStatus(...)`.
 
+## STATE-02: Vòng đời Lô thuốc (`TrangThaiLoThuoc`) [TV2]
+
+```mermaid
+stateDiagram-v2
+    [*] --> DangBan : PhieuNhap.Approve() [SoLuongNhapBanDau > 0, HanSuDung > NgaySanXuat]
+
+    DangBan --> DangBan : TruTonKho(qty < SoLuongTon) [BR03]
+    DangBan --> HetTon : TruTonKho(qty == SoLuongTon) [Qty = 0]
+    HetTon --> DangBan : HoanTonKho(qty > 0) [Huy HD / Doi tra nguyen ven]
+
+    DangBan --> HetHan : IsExpiredAt(saleDate) [HanSuDung <= saleDate]
+    DangBan --> DaHuy : PhieuXuatHuy.Approve() [Huy / Thu hoi]
+    HetHan --> DaHuy : PhieuXuatHuy.Approve() [Xuat huy lo het han]
+
+    DaHuy --> [*] : Chan vinh vien TruTonKho / Xuat ban
+```
+
+### Quy tắc Guard trên `LoThuoc`
+- `TruTonKho(qty, saleDate)` chặn đứng lô `HetHan` hoặc `DaHuy`; nếu lô `DangBan` nhưng đã quá hạn tại thời điểm bán sẽ tự chuyển `HetHan` và ném `NgoaiLeQuyTacNghiepVu` (BR03).
+- `HoanTonKho(qty)` chỉ hoàn tồn khi không vượt quá `SoLuongNhapBanDau`; nếu lô đang `HetTon` sẽ khôi phục về `DangBan`.
+- `CanCancelImport()` chỉ trả về `true` khi `TrangThai == DangBan` và `SoLuongTon == SoLuongNhapBanDau`.

@@ -1,31 +1,31 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
-import { AuthProvider } from './context/AuthContext';
-import { AlertStreamProvider } from './context/AlertStreamContext';
-import { RoleRouteGuard } from './features/auth/RoleRouteGuard';
-import { LoginPage } from './features/auth/LoginPage';
-import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
-import { MainShellLayout } from './features/layout/MainShellLayout';
-import { DashboardPage } from './features/dashboard/DashboardPage';
-import { DrugCatalogPage } from './features/inventory/DrugCatalogPage';
-import { SupplierCatalogPage } from './features/inventory/SupplierCatalogPage';
-import { ImportReceiptPage } from './features/inventory/ImportReceiptPage';
-import { DrugBatchManagementPage } from './features/inventory/DrugBatchManagementPage';
-import { StockDisposalPage } from './features/inventory/StockDisposalPage';
-import { SupplierDebtPaymentPage } from './features/inventory/SupplierDebtPaymentPage';
-import { StockExpiryReportPage } from './features/inventory/StockExpiryReportPage';
-import { ProcurementDebtReportPage } from './features/inventory/ProcurementDebtReportPage';
-import { UserManagementPage } from './features/sales/UserManagementPage';
-import { CustomerCatalogPage } from './features/sales/CustomerCatalogPage';
-import { PromotionCatalogPage } from './features/sales/PromotionCatalogPage';
-import { PosCheckoutPage } from './features/sales/PosCheckoutPage';
-import { ReturnExchangePage } from './features/sales/ReturnExchangePage';
-import { InvoiceManagementPage } from './features/sales/InvoiceManagementPage';
-import { RevenueReportPage } from './features/sales/RevenueReportPage';
-import { PrescriptionReportPage } from './features/sales/PrescriptionReportPage';
-import { ProfitSummaryReportPage } from './features/sales/ProfitSummaryReportPage';
-import { PermissionManagementPage } from './features/system/PermissionManagementPage';
+import { NhaCungCapXacThuc } from './nguCanh/NguCanhXacThuc';
+import { NhaCungCapCanhBao } from './nguCanh/NguCanhCanhBao';
+import { BaoVeTuyenVaiTro } from './tinhNang/xacThuc/BaoVeTuyenVaiTro';
+import { TrangDangNhap } from './tinhNang/xacThuc/TrangDangNhap';
+import { TrangDoiMatKhau } from './tinhNang/xacThuc/TrangDoiMatKhau';
+import { KhungGiaoDienChinh } from './tinhNang/boCuc/KhungGiaoDienChinh';
+import { TrangBangDieuKhien } from './tinhNang/bangDieuKhien/TrangBangDieuKhien';
+import { TrangDanhMucThuoc } from './tinhNang/khoThuoc/TrangDanhMucThuoc';
+import { TrangDanhMucNhaCungCap } from './tinhNang/khoThuoc/TrangDanhMucNhaCungCap';
+import { ImportReceiptPage } from './tinhNang/khoThuoc/TrangPhieuNhapKho';
+import { TrangQuanLyLoThuoc } from './tinhNang/khoThuoc/TrangQuanLyLoThuoc';
+import { StockDisposalPage } from './tinhNang/khoThuoc/TrangXuatHuyKho';
+import { TrangThanhToanCongNoNcc } from './tinhNang/khoThuoc/TrangThanhToanCongNoNcc';
+import { TrangBaoCaoTonKhoCanHan } from './tinhNang/khoThuoc/TrangBaoCaoTonKhoCanHan';
+import { TrangBaoCaoNhapHangCongNo } from './tinhNang/khoThuoc/TrangBaoCaoNhapHangCongNo';
+import { TrangQuanLyNguoiDung } from './tinhNang/banHang/TrangQuanLyNguoiDung';
+import { TrangDanhMucKhachHang } from './tinhNang/banHang/TrangDanhMucKhachHang';
+import { TrangDanhMucKhuyenMai } from './tinhNang/banHang/TrangDanhMucKhuyenMai';
+import { TrangBanHangTaiQuay } from './tinhNang/banHang/TrangBanHangTaiQuay';
+import { TrangDoiTraHang } from './tinhNang/banHang/TrangDoiTraHang';
+import { TrangQuanLyHoaDon } from './tinhNang/banHang/TrangQuanLyHoaDon';
+import { TrangBaoCaoDoanhThu } from './tinhNang/banHang/TrangBaoCaoDoanhThu';
+import { TrangBaoCaoDonThuoc } from './tinhNang/banHang/TrangBaoCaoDonThuoc';
+import { TrangBaoCaoLoiNhuan } from './tinhNang/banHang/TrangBaoCaoLoiNhuan';
+import { TrangQuanLyPhanQuyen } from './tinhNang/heThong/TrangQuanLyPhanQuyen';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,45 +39,45 @@ const queryClient = new QueryClient({
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AlertStreamProvider>
+      <NhaCungCapXacThuc>
+        <NhaCungCapCanhBao>
           <BrowserRouter>
             <Routes>
-              <Route path="/login" element={<LoginPage />} />
+              <Route path="/login" element={<TrangDangNhap />} />
 
               <Route
                 path="/"
                 element={
-                  <RoleRouteGuard>
-                    <MainShellLayout />
-                  </RoleRouteGuard>
+                  <BaoVeTuyenVaiTro>
+                    <KhungGiaoDienChinh />
+                  </BaoVeTuyenVaiTro>
                 }
               >
-                <Route index element={<DashboardPage />} />
+                <Route index element={<TrangBangDieuKhien />} />
 
                 {/* 1. Quản trị hệ thống */}
                 <Route
                   path="users"
                   element={
-                    <RoleRouteGuard featureKey="users" allowedRoles={['Admin']}>
-                      <UserManagementPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="users" vaiTroChoPhep={['QuanTriVien']}>
+                      <TrangQuanLyNguoiDung />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="permissions"
                   element={
-                    <RoleRouteGuard featureKey="permissions" allowedRoles={['Admin']}>
-                      <PermissionManagementPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="permissions" vaiTroChoPhep={['QuanTriVien']}>
+                      <TrangQuanLyPhanQuyen />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="change-password"
                   element={
-                    <RoleRouteGuard>
-                      <ChangePasswordPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro>
+                      <TrangDoiMatKhau />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
 
@@ -85,33 +85,33 @@ export function App() {
                 <Route
                   path="drugs"
                   element={
-                    <RoleRouteGuard featureKey="drugs" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
-                      <DrugCatalogPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="drugs" vaiTroChoPhep={['QuanTriVien', 'ThuKho', 'DuocSi']}>
+                      <TrangDanhMucThuoc />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="suppliers"
                   element={
-                    <RoleRouteGuard featureKey="suppliers" allowedRoles={['Admin', 'WarehouseManager']}>
-                      <SupplierCatalogPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="suppliers" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
+                      <TrangDanhMucNhaCungCap />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="customers"
                   element={
-                    <RoleRouteGuard featureKey="customers" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
-                      <CustomerCatalogPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="customers" vaiTroChoPhep={['QuanTriVien', 'ThuKho', 'DuocSi']}>
+                      <TrangDanhMucKhachHang />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="promotions"
                   element={
-                    <RoleRouteGuard featureKey="promotions" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
-                      <PromotionCatalogPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="promotions" vaiTroChoPhep={['QuanTriVien', 'ThuKho', 'DuocSi']}>
+                      <TrangDanhMucKhuyenMai />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
 
@@ -119,33 +119,33 @@ export function App() {
                 <Route
                   path="imports"
                   element={
-                    <RoleRouteGuard featureKey="imports" allowedRoles={['Admin', 'WarehouseManager']}>
+                    <BaoVeTuyenVaiTro maChucNang="imports" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
                       <ImportReceiptPage />
-                    </RoleRouteGuard>
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="batches"
                   element={
-                    <RoleRouteGuard featureKey="batches" allowedRoles={['Admin', 'WarehouseManager', 'Pharmacist']}>
-                      <DrugBatchManagementPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="batches" vaiTroChoPhep={['QuanTriVien', 'ThuKho', 'DuocSi']}>
+                      <TrangQuanLyLoThuoc />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="disposals"
                   element={
-                    <RoleRouteGuard featureKey="disposals" allowedRoles={['Admin', 'WarehouseManager']}>
+                    <BaoVeTuyenVaiTro maChucNang="disposals" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
                       <StockDisposalPage />
-                    </RoleRouteGuard>
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="debt-payments"
                   element={
-                    <RoleRouteGuard featureKey="debt-payments" allowedRoles={['Admin', 'WarehouseManager']}>
-                      <SupplierDebtPaymentPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="debt-payments" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
+                      <TrangThanhToanCongNoNcc />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
 
@@ -153,25 +153,25 @@ export function App() {
                 <Route
                   path="pos"
                   element={
-                    <RoleRouteGuard featureKey="pos" allowedRoles={['Admin', 'Pharmacist']}>
-                      <PosCheckoutPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="pos" vaiTroChoPhep={['QuanTriVien', 'DuocSi']}>
+                      <TrangBanHangTaiQuay />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="invoices"
                   element={
-                    <RoleRouteGuard featureKey="invoices" allowedRoles={['Admin', 'Pharmacist']}>
-                      <InvoiceManagementPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="invoices" vaiTroChoPhep={['QuanTriVien', 'DuocSi']}>
+                      <TrangQuanLyHoaDon />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="returns"
                   element={
-                    <RoleRouteGuard featureKey="returns" allowedRoles={['Admin', 'Pharmacist']}>
-                      <ReturnExchangePage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="returns" vaiTroChoPhep={['QuanTriVien', 'DuocSi']}>
+                      <TrangDoiTraHang />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
 
@@ -179,43 +179,43 @@ export function App() {
                 <Route
                   path="reports/inventory"
                   element={
-                    <RoleRouteGuard featureKey="reports-inventory" allowedRoles={['Admin', 'WarehouseManager']}>
-                      <StockExpiryReportPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="reports-inventory" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
+                      <TrangBaoCaoTonKhoCanHan />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="reports/procurement"
                   element={
-                    <RoleRouteGuard featureKey="reports-procurement" allowedRoles={['Admin', 'WarehouseManager']}>
-                      <ProcurementDebtReportPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="reports-procurement" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
+                      <TrangBaoCaoNhapHangCongNo />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 {/* 6. Báo cáo Doanh Thu (BC03–BC05) */}
                 <Route
                   path="reports/revenue"
                   element={
-                    <RoleRouteGuard featureKey="reports-revenue" allowedRoles={['Admin', 'Pharmacist']}>
-                      <RevenueReportPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="reports-revenue" vaiTroChoPhep={['QuanTriVien', 'DuocSi']}>
+                      <TrangBaoCaoDoanhThu />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route
                   path="reports/prescriptions"
                   element={
-                    <RoleRouteGuard featureKey="reports-prescriptions" allowedRoles={['Admin', 'Pharmacist']}>
-                      <PrescriptionReportPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="reports-prescriptions" vaiTroChoPhep={['QuanTriVien', 'DuocSi']}>
+                      <TrangBaoCaoDonThuoc />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
                 <Route path="reports/customers" element={<Navigate to="/reports/prescriptions" replace />} />
                 <Route
                   path="reports/profit"
                   element={
-                    <RoleRouteGuard featureKey="reports-profit" allowedRoles={['Admin']}>
-                      <ProfitSummaryReportPage />
-                    </RoleRouteGuard>
+                    <BaoVeTuyenVaiTro maChucNang="reports-profit" vaiTroChoPhep={['QuanTriVien']}>
+                      <TrangBaoCaoLoiNhuan />
+                    </BaoVeTuyenVaiTro>
                   }
                 />
 
@@ -224,8 +224,8 @@ export function App() {
             </Routes>
           </BrowserRouter>
           <Toaster position="top-right" richColors closeButton />
-        </AlertStreamProvider>
-      </AuthProvider>
+        </NhaCungCapCanhBao>
+      </NhaCungCapXacThuc>
     </QueryClientProvider>
   );
 }

@@ -9,11 +9,11 @@ $ErrorActionPreference = "Stop"
 Write-Host "1. Building frontend (React + Vite)..." -ForegroundColor Cyan
 npm --prefix src\pharmacy-web run build
 
-Write-Host "2. Publishing Pharmacy.WebApi ($Configuration)..." -ForegroundColor Cyan
+Write-Host "2. Publishing NhaThuoc.WebApi ($Configuration)..." -ForegroundColor Cyan
 if (Test-Path $OutputDir) {
     Remove-Item -Recurse -Force $OutputDir
 }
-dotnet publish src\Pharmacy.WebApi\Pharmacy.WebApi.csproj -c $Configuration --no-self-contained -o $OutputDir
+dotnet publish src\NhaThuoc.WebApi\NhaThuoc.WebApi.csproj -c $Configuration --no-self-contained -o $OutputDir
 
 # Remove local appsettings.json if copied; keep appsettings.example.json as template
 $localAppSettings = Join-Path $OutputDir "appsettings.json"
@@ -30,7 +30,7 @@ if (-not (Test-Path "appsettings.json") -and (Test-Path "appsettings.example.jso
     Write-Host "Created appsettings.json from appsettings.example.json" -ForegroundColor Yellow
 }
 Write-Host "Starting PharmCare Pro at http://localhost:5000 ..." -ForegroundColor Green
-dotnet --roll-forward LatestMajor Pharmacy.WebApi.dll
+dotnet --roll-forward LatestMajor NhaThuoc.WebApi.dll
 '@
 Set-Content -Path (Join-Path $OutputDir "Start-PharmCarePro.ps1") -Value $psLauncher -Encoding UTF8
 
@@ -39,7 +39,7 @@ $batLauncher = @'
 cd /d "%~dp0"
 if not exist "appsettings.json" if exist "appsettings.example.json" copy /Y "appsettings.example.json" "appsettings.json" >nul
 echo Starting PharmCare Pro at http://localhost:5000 ...
-dotnet --roll-forward LatestMajor Pharmacy.WebApi.dll
+dotnet --roll-forward LatestMajor NhaThuoc.WebApi.dll
 pause
 '@
 Set-Content -Path (Join-Path $OutputDir "Start-PharmCarePro.bat") -Value $batLauncher -Encoding ASCII

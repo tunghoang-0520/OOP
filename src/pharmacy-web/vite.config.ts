@@ -18,7 +18,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../Pharmacy.WebApi/wwwroot',
+    outDir: '../NhaThuoc.WebApi/wwwroot',
     emptyOutDir: true,
   },
 });

@@ -5,32 +5,32 @@
 ```mermaid
 flowchart LR
     %% ===== TÁC NHÂN NGOÀI (EXTERNAL ENTITIES) =====
-    E_ADM["Tác nhân: Admin (Quản trị viên)"]
-    E_KHO["Tác nhân: WarehouseManager (Thủ kho)"]
-    E_DS["Tác nhân: Pharmacist (Dược sĩ)"]
+    E_ADM["Tác nhân: QuanTriVien (Quản trị viên)"]
+    E_KHO["Tác nhân: ThuKho (Thủ kho)"]
+    E_DS["Tác nhân: DuocSi (Dược sĩ)"]
     E_NCC["Tác nhân: Nhà cung cấp"]
     E_KH["Tác nhân: Khách hàng"]
 
     %% ===== 6 TIẾN TRÌNH CHÍNH (PROCESSES) =====
     P1(["1.0 Quản trị Hệ thống & RBAC"])
     P2(["2.0 Quản lý Danh mục"])
-    P3(["3.0 Quản lý Kho thuốc (TV1)"])
-    P4(["4.0 Quản lý Bán thuốc & Đổi/Trả (TV2)"])
-    P5(["5.0 Báo cáo Kho BC01–BC02 (TV1)"])
-    P6(["6.0 Báo cáo Doanh thu & Tổng hợp BC03–BC05 (TV2)"])
+    P3(["3.0 Quản lý Kho thuốc (TV2)"])
+    P4(["4.0 Quản lý Bán thuốc & Đổi/Trả (TV1)"])
+    P5(["5.0 Báo cáo Kho BC01–BC02 (TV2)"])
+    P6(["6.0 Báo cáo Doanh thu & Tổng hợp BC03–BC05 (TV1)"])
 
     %% ===== 5 KHO DỮ LIỆU (DATA STORES - 17 BẢNG 3NF) =====
-    D1[("D1: User & RbacPermissionMatrix")]
-    D2[("D2: Drug, DrugUnitConversion, Supplier, Customer, Promotion")]
-    D3[("D3: ImportReceipt, ImportReceiptItem, DrugBatch")]
-    D4[("D4: DisposalReceipt, DisposalReceiptItem, SupplierDebtPayment")]
-    D5[("D5: Invoice, InvoiceItem, ReturnReceipt, ReturnReceiptItem")]
+    D1[("D1: NguoiDung & MaTranPhanQuyen")]
+    D2[("D2: Thuoc, QuyDoiDonViThuoc, NhaCungCap, KhachHang, KhuyenMai")]
+    D3[("D3: PhieuNhap, ChiTietPhieuNhap, LoThuoc")]
+    D4[("D4: PhieuXuatHuy, ChiTietPhieuXuatHuy, PhieuThanhToanCongNo")]
+    D5[("D5: HoaDon, ChiTietHoaDon, PhieuDoiTra, ChiTietPhieuDoiTra")]
 
     %% ===== LUỒNG DỮ LIỆU =====
     E_ADM -->|"Tài khoản, ma trận RBAC"| P1
     P1 <-->|"Đọc/ghi người dùng, phân quyền"| D1
-    P1 -->|"Phiên đăng nhập & Role"| E_KHO
-    P1 -->|"Phiên đăng nhập & Role"| E_DS
+    P1 -->|"Phiên đăng nhập & VaiTro"| E_KHO
+    P1 -->|"Phiên đăng nhập & VaiTro"| E_DS
 
     E_ADM -->|"Cập nhật danh mục chung"| P2
     E_KHO -->|"Thuốc, ĐVT, Nhà cung cấp"| P2
@@ -60,7 +60,7 @@ flowchart LR
 
     D2 -->|"Giá niêm yết, KH, phân loại Rx/OTC"| P6
     D3 -->|"Giá vốn lô lịch sử (COGS)"| P6
-    D5 -->|"HĐ Completed, đổi trả"| P6
+    D5 -->|"HĐ HoanTat, đổi trả"| P6
     P6 -->|"BC03, BC04 (Excel/PDF)"| E_DS
     P6 -->|"BC03, BC04, BC05 & Dashboard"| E_ADM
 ```
@@ -69,9 +69,9 @@ flowchart LR
 
 | Tiến trình DFD | Nhánh BFD tương ứng | Kho dữ liệu chính | Phân hệ |
 | :---: | :--- | :--- | :---: |
-| `1.0` | `F1` Quản trị Hệ thống | `D1` (2 bảng) | Shared / TV2 |
+| `1.0` | `F1` Quản trị Hệ thống | `D1` (2 bảng) | Shared / TV1 |
 | `2.0` | `F2` Quản lý Danh mục | `D2` (5 bảng) | TV1 & TV2 |
-| `3.0` | `F3` Quản lý Kho thuốc | `D3` (3 bảng), `D4` (3 bảng), `D2` | TV1 |
-| `4.0` | `F4` Quản lý Bán thuốc | `D5` (4 bảng), `D3` (FEFO), `D2` | TV2 ↔ TV1 |
-| `5.0` | `F5` Báo cáo Kho (`BC01–BC02`) | `D2`, `D3`, `D4` | TV1 |
-| `6.0` | `F6` Báo cáo Doanh thu & Tổng hợp (`BC03–BC05`) | `D2`, `D3`, `D5` | TV2 ↔ TV1 |
+| `3.0` | `F3` Quản lý Kho thuốc | `D3` (3 bảng), `D4` (3 bảng), `D2` | TV2 |
+| `4.0` | `F4` Quản lý Bán thuốc | `D5` (4 bảng), `D3` (FEFO), `D2` | TV1 ↔ TV2 |
+| `5.0` | `F5` Báo cáo Kho (`BC01–BC02`) | `D2`, `D3`, `D4` | TV2 |
+| `6.0` | `F6` Báo cáo Doanh thu & Tổng hợp (`BC03–BC05`) | `D2`, `D3`, `D5` | TV1 ↔ TV2 |

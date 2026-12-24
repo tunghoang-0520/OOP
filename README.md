@@ -9,8 +9,8 @@
 
 | Thành viên | MSSV – Họ tên | GitHub | Phân hệ sở hữu dọc |
 | :---: | :--- | :--- | :--- |
-| **TV1** | `202418868` – Lâm Quý Đô | `lamquydo` | Bán hàng (`Pharmacy.Sales`): Auth/RBAC, Khách hàng, Khuyến mãi, POS/VietQR, Hóa đơn, Đổi/Trả, `BC03–BC05`, Dashboard |
-| **TV2** | `202419012` – Hoàng Vũ Tùng | `tunghoang-0520` | Kho thuốc (`Pharmacy.Inventory`): Thuốc & ĐVT, NCC, Nhập kho, Lô FEFO, Kiểm kê/Xuất hủy, Công nợ NCC, `BC01–BC02` |
+| **TV1** | `202418868` – Lâm Quý Đô | `lamquydo` | Bán hàng (`NhaThuoc.BanHang`): Xác thực/RBAC, Khách hàng, Khuyến mãi, POS/VietQR, Hóa đơn, Đổi/Trả, `BC03–BC05`, Dashboard |
+| **TV2** | `202419012` – Hoàng Vũ Tùng | `tunghoang-0520` | Kho thuốc (`NhaThuoc.KhoThuoc`): Thuốc & ĐVT, NCC, Nhập kho, Lô FEFO, Kiểm kê/Xuất hủy, Công nợ NCC, `BC01–BC02` |
 
 ---
 
@@ -33,15 +33,17 @@
 ```text
 src/
 ├── pharmacy-web/             # Giao diện React + Vite + TypeScript (6 nhóm menu, 21 màn hình)
-├── Pharmacy.WebApi/          # REST API, RBAC Filter, Middleware & Composition Root
-├── Pharmacy.Shared/          # BaseEntity, BaseDocument, PersonBase, Contracts, Events, Exceptions
-├── Pharmacy.Inventory/       # TV2 — Kho, FEFO, Nhập/Hủy, Công nợ NCC, ReportExporterFactory
-├── Pharmacy.Sales/           # TV1 — POS, Hóa đơn, Đổi/Trả, Strategy giảm giá, CheckoutFacade
-└── Pharmacy.Infrastructure/  # SqlUnitOfWork, 14 SQL Repos (Parameterized), PBKDF2, Excel/PDF
+├── NhaThuoc.WebApi/          # REST API (/api/xac-thuc, /api/ban-hang, ...), BoLocMaTranPhanQuyenFilter, CauHinhPhuThuoc
+├── NhaThuoc.DungChung/       # ThucTheCoSo, ChungTuCoSo, DoiTuongNguoiCoSo, HopDong, SuKien, NgoaiLeNghiepVuNhaThuoc
+├── NhaThuoc.KhoThuoc/        # TV2 — Kho, BoPhanBoFefo, DichVuNhapHang/XuatHuyKho/ThanhToanCongNo, NhaMayXuatBaoCaoFactory
+├── NhaThuoc.BanHang/         # TV1 — POS, HoaDon, DichVuDoiTra, IChienLuocGiamGiaStrategy, ThanhToanFacade
+└── NhaThuoc.HaTang/          # DonViCongViecSql, 14 Kho*Sql (Parameterized), BoBamMatKhauPbkdf2, BoXuatExcel/BoXuatPdf
 tests/
-├── Pharmacy.UnitTests/       # 68 Unit Tests (Headless, Mock chéo, 0 DB)
-└── Pharmacy.IntegrationTests/# 17 Integration Tests (SQL thật: luồng TV1↔TV2, Rollback, BC, RBAC)
+├── NhaThuoc.KiemThuDonVi/    # 68 Unit Tests (Headless, Mock chéo, 0 DB)
+└── NhaThuoc.KiemThuTichHop/  # 17 Integration Tests (SQL thật: luồng TV1↔TV2, Rollback, BC, RBAC)
 ```
+
+> *Quy ước đặt tên:* Solution (`QuanLyNhaThuoc.sln`), 7 project, 17 bảng SQL (`QuanLyNhaThuocDB`, khóa PK/FK `Id*`, mã nghiệp vụ `Ma*`), namespace, base class, enum, contracts, repositories, controllers, services, GoF patterns và 8 sơ đồ Mermaid (`docs/Diagrams/01`–`08`) đều dùng tiếng Việt không dấu đồng bộ (`ThanhToanFacade`, `TrucSuKienNhaThuoc`, `IChienLuocGiamGiaStrategy`, `NhaMayXuatBaoCaoFactory`, `BoPhanBoFefo`, `BoKiemToanChungTu`, `DonViCongViecSql`, `BoBamMatKhauPbkdf2`, `BoXuLyNgoaiLeNghiepVuMiddleware`, ...).
 
 ---
 
@@ -57,19 +59,19 @@ tests/
 
 ### Lần đầu (3 lệnh)
 ```powershell
-.\Database\ResetDatabase.ps1
+.\Database\KhoiTaoLaiCSDL.ps1
 npm --prefix src\pharmacy-web install; npm --prefix src\pharmacy-web run build
-dotnet run --project src\Pharmacy.WebApi
+dotnet run --project src\NhaThuoc.WebApi
 ```
-Backend tự đọc cấu hình mẫu [`src/Pharmacy.WebApi/appsettings.example.json`](src/Pharmacy.WebApi/appsettings.example.json) (`.\SQLEXPRESS`), phục vụ luôn giao diện tại `http://localhost:5000` và tự mở trình duyệt.
+Backend tự đọc cấu hình mẫu [`src/NhaThuoc.WebApi/appsettings.example.json`](src/NhaThuoc.WebApi/appsettings.example.json) (`.\SQLEXPRESS`), phục vụ luôn giao diện tại `http://localhost:5000` và tự mở trình duyệt.
 
 ### Các lần sau (1 lệnh)
 ```powershell
-dotnet run --project src\Pharmacy.WebApi
+dotnet run --project src\NhaThuoc.WebApi
 ```
 
 ### Tùy chọn
-- **SQL instance khác `.\SQLEXPRESS`:** chạy `.\Database\ResetDatabase.ps1 -ServerInstance "<instance>"`, sao chép `appsettings.example.json` thành `appsettings.json` và sửa `ConnectionStrings:PharmacyDb`.
+- **SQL instance khác `.\SQLEXPRESS`:** chạy `.\Database\KhoiTaoLaiCSDL.ps1 -ServerInstance "<instance>"`, sao chép `appsettings.example.json` thành `appsettings.json` và sửa `ConnectionStrings:PharmacyDb`.
 - **Dev Frontend (Hot Reload):** `npm --prefix src\pharmacy-web run dev` → `http://localhost:5173`.
 - **Đổi cổng / tắt tự mở trình duyệt:** đặt biến môi trường `ASPNETCORE_URLS` hoặc `PHARMACY_NO_BROWSER=1`.
 - **Đóng gói bản phát hành:** chạy `.\BuildRelease.ps1` để tạo `package\PharmCarePro-win-x64.zip`.
@@ -78,32 +80,32 @@ dotnet run --project src\Pharmacy.WebApi
 
 ## Cơ sở dữ liệu (`Database/`)
 
-Chạy tuần tự qua `.\Database\ResetDatabase.ps1` (khởi tạo **17 bảng 3NF**, **27 FK**, **34 index**, dữ liệu mẫu `>120` dòng liên thông):
-- `01_CreateSchema_3NF.sql` — Schema 3NF, ràng buộc `CHECK`/`UNIQUE`/`FK`
-- `02_SeedData_120Plus.sql` — Dữ liệu mẫu liên thông TV1 ↔ TV2
-- `03_AddInventoryRulesAndUnitConversions.sql` — Bảng quy đổi ĐVT `DrugUnitConversion`
-- `04_SeedBoundaryTestData.sql` — Dữ liệu biên kiểm thử
-- `05_ConvertTabletDrugsToBasePill.sql` — Chuẩn hóa đơn vị tính cơ sở
+Chạy tuần tự qua `.\Database\KhoiTaoLaiCSDL.ps1` (khởi tạo **17 bảng 3NF**, **27 FK**, **34 index**, dữ liệu mẫu `>120` dòng liên thông):
+- `01_TaoLuocDo_3NF.sql` — Lược đồ 3NF, ràng buộc `CHECK`/`UNIQUE`/`FK`
+- `02_DuLieuMau_120Plus.sql` — Dữ liệu mẫu liên thông TV1 ↔ TV2
+- `03_BoSungQuyDoiDonViVaDinhMuc.sql` — Bảng quy đổi ĐVT `QuyDoiDonViThuoc` và định mức tồn kho
+- `04_DuLieuBienKiemThu.sql` — Dữ liệu biên kiểm thử
+- `05_ChuanHoaDonViCoSoVien.sql` — Chuẩn hóa đơn vị tính cơ sở (viên)
 
 ---
 
-## Tài khoản mẫu (`dbo.[User]`)
+## Tài khoản mẫu (`dbo.NguoiDung`)
 
-| Username | Mật khẩu | Vai trò | Trạng thái |
+| `TenDangNhap` | Mật khẩu | Vai trò | Trạng thái |
 | :--- | :--- | :--- | :--- |
-| `admin` | `Admin@123` | Quản trị viên (`Role = 1`) | Hoạt động |
-| `kho01` | `Kho@123` | Thủ kho (`Role = 2`) | Hoạt động |
-| `banhang01`, `banhang02` | `BanHang@123` | Dược sĩ / Bán hàng (`Role = 3`) | Hoạt động |
-| `nv_nghi` | — | Dược sĩ / Bán hàng (`Role = 3`) | Đã khóa (`IsActive = 0`) |
+| `admin` | `Admin@123` | `QuanTriVien` (`VaiTro = 1`) | Hoạt động |
+| `kho01` | `Kho@123` | `ThuKho` (`VaiTro = 2`) | Hoạt động |
+| `banhang01`, `banhang02` | `BanHang@123` | `DuocSi` (`VaiTro = 3`) | Hoạt động |
+| `nv_nghi` | — | `DuocSi` (`VaiTro = 3`) | Đã khóa (`DangHoatDong = 0`) |
 
-*Trong CSDL, mật khẩu được lưu dưới dạng băm một chiều có salt `PBKDF2-SHA256` (`Pbkdf2PasswordHasher`).*
+*Trong CSDL, mật khẩu được lưu dưới dạng băm một chiều có salt `PBKDF2-SHA256` (`BoBamMatKhauPbkdf2`).*
 
 ---
 
 ## Kiểm thử tự động (`85/85 PASS`)
 
 ```powershell
-dotnet test PharmacyManagement.sln
+dotnet test QuanLyNhaThuoc.sln
 ```
-- `Pharmacy.UnitTests`: **68/68 PASS** (`0 failed, 0 skipped`, chạy headless không cần SQL Server)
-- `Pharmacy.IntegrationTests`: **17/17 PASS** (`0 failed, 0 skipped`, trên SQL Server thật)
+- `NhaThuoc.KiemThuDonVi`: **68/68 PASS** (`0 failed, 0 skipped`, chạy headless không cần SQL Server)
+- `NhaThuoc.KiemThuTichHop`: **17/17 PASS** (`0 failed, 0 skipped`, trên SQL Server thật)
