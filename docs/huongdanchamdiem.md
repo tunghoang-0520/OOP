@@ -87,7 +87,7 @@
 ## PHẦN VII — TỰ KIỂM TOÁN NHÓM 6 (ĐỐI CHIẾU RUBRIC A–F, 2 CỔNG CHẶN & 5 KHÓA CHẶN)
 
 > **Cập nhật ngày 23/12/2026** — đồng bộ 100% với mã nguồn, [`docs/baocao/main.pdf`](baocao/main.pdf), [`docs/slide/main.pdf`](slide/main.pdf), [`docs/Checklist_BTL_HTTTQL_v2026.md`](Checklist_BTL_HTTTQL_v2026.md) và [`docs/Test_Matrix.md`](Test_Matrix.md).  
-> **Phân công dọc:** TV1 = `202418868 – Lâm Quý Đô` (`lamquydo`, Kho thuốc `Pharmacy.Inventory`); TV2 = `202419012 – Hoàng Vũ Tùng` (`tunghoang-0520`, Bán hàng `Pharmacy.Sales`).
+> **Phân công dọc:** TV1 = `202418868 – Lâm Quý Đô` (`lamquydo`, Bán hàng `Pharmacy.Sales`); TV2 = `202419012 – Hoàng Vũ Tùng` (`tunghoang-0520`, Kho thuốc `Pharmacy.Inventory`).
 
 ### 7.1. Trạng thái 2 Cổng chặn (`G_Product` & `G_Epistemic`)
 

@@ -13,8 +13,8 @@
 |---|---|
 | **Mã nhóm** | `Nhóm 6 — Mã lớp 174374` |
 | **Tên đề tài** | `Xây dựng Hệ thống Thông tin Quản lý Nhà thuốc Chuẩn GPP (PharmCare Pro)` |
-| **TV1 (MSSV – Họ tên)** | `202418868 – Lâm Quý Đô (lamquydo) — Phân hệ Kho, Nhập/Hủy, Lô FEFO, Công nợ NCC` |
-| **TV2 (MSSV – Họ tên)** | `202419012 – Hoàng Vũ Tùng (tunghoang-0520) — Phân hệ POS, Hóa đơn, Đổi/Trả, Khuyến mãi, Báo cáo` |
+| **TV1 (MSSV – Họ tên)** | `202418868 – Lâm Quý Đô (lamquydo) — Phân hệ POS, Hóa đơn, Đổi/Trả, Khuyến mãi, Báo cáo` |
+| **TV2 (MSSV – Họ tên)** | `202419012 – Hoàng Vũ Tùng (tunghoang-0520) — Phân hệ Kho, Nhập/Hủy, Lô FEFO, Công nợ NCC` |
 | **Git** | `https://github.com/tunghoang-0520/OOP.git` |
 
 ## Tự kê khai khối lượng (Nhóm 2 SV điền)
