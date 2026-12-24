@@ -1,13 +1,13 @@
 import { AlertTriangle, CheckCircle, Printer, Save, Search, ShieldAlert, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatDate, formatNumber, formatVnd, translateDocumentStatus } from '../../../lib/formatters';
-import { Modal } from '../../../components/ui/Modal';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
-import { DateInputVi } from '../../../components/ui/DateInputVi';
-import { NumberInput } from '../../../components/ui/NumberInput';
-import { DISPOSAL_TYPE_OPTIONS, getDisposalTypeMeta, type DisposalType } from './disposalTypes';
-import type { useStockDisposal } from './useStockDisposal';
+import { dinhDangNgay, dinhDangSo, dinhDangTienVnd, dichTrangThaiChungTu } from '../../../thuVien/dinhDang';
+import { HopThoai } from '../../../thanhPhan/giaoDien/HopThoai';
+import { NhanTrangThai } from '../../../thanhPhan/giaoDien/NhanTrangThai';
+import { BieuNguLoiBieuMau } from '../../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
+import { OChonNgayVi } from '../../../thanhPhan/giaoDien/OChonNgayVi';
+import { ONhapSo } from '../../../thanhPhan/giaoDien/ONhapSo';
+import { DISPOSAL_TYPE_OPTIONS, getDisposalTypeMeta, type DisposalType } from './kieuXuatHuy';
+import type { useStockDisposal } from './useXuatHuyKho';
 
 type DisposalState = ReturnType<typeof useStockDisposal>;
 
@@ -31,20 +31,20 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
     selectedDisposalRecord.idNguoiLap === user.idNguoiDung;
 
   return (
-    <Modal
-      open={disposalModalOpen}
-      onClose={() => setDisposalModalOpen(false)}
-      title={selectedId ? `Chi tiết Biên bản ${disposalCode}` : 'Lập Biên bản Xuất hủy mới'}
-      maxWidthClass="max-w-4xl"
-    >
+    <HopThoai
+      dangMo={disposalModalOpen}
+      khiDong={() => setDisposalModalOpen(false)}
+      tieuDe={selectedId ? `Chi tiết Biên bản ${disposalCode}` : 'Lập Biên bản Xuất hủy mới'}
+      lopChieuRongToiDa="max-w-4xl"
+      noiDung={(
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-surface-container pb-3">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-headline text-sm font-bold">{selectedId ? `Biên bản #${selectedId}` : 'Biên bản xuất hủy mới'}</h3>
-            <StatusBadge label={translateDocumentStatus(currentStatus)} tone={currentStatus === 'HoanTat' ? 'safe' : currentStatus === 'DaHuy' ? 'danger' : 'mint'} />
-            <StatusBadge label={getDisposalTypeMeta(disposalType).label} tone={getDisposalTypeMeta(disposalType).tone} />
+            <NhanTrangThai nhan={dichTrangThaiChungTu(currentStatus)} sacThai={currentStatus === 'HoanTat' ? 'safe' : currentStatus === 'DaHuy' ? 'danger' : 'mint'} />
+            <NhanTrangThai nhan={getDisposalTypeMeta(disposalType).label} sacThai={getDisposalTypeMeta(disposalType).tone} />
           </div>
-          <span className="font-mono-data text-base font-bold text-error">Thiệt hại: {formatVnd(totalLoss)}</span>
+          <span className="font-mono-data text-base font-bold text-error">Thiệt hại: {dinhDangTienVnd(totalLoss)}</span>
         </div>
 
         {!isAdmin && (
@@ -61,7 +61,7 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
           </div>
         )}
 
-        <FormErrorBanner message={error} />
+        <BieuNguLoiBieuMau thongBao={error} />
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -70,7 +70,7 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
           </div>
           <div>
             <label className="block text-[11px] font-semibold mb-1">Ngày lập</label>
-            <DateInputVi disabled={!isEditable} value={documentDate} onChange={setDocumentDate} className="w-full" />
+            <OChonNgayVi voHieuHoa={!isEditable} giaTri={documentDate} khiThayDoi={setDocumentDate} lopCss="w-full" />
           </div>
           <div>
             <label className="block text-[11px] font-semibold mb-1">Loại xuất *</label>
@@ -117,7 +117,7 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
                   onClick={() => setLines((prev) => [...prev, { idLoThuoc: b.idLoThuoc, soLuongXuatHuy: b.soLuongTon, giaVonLichSu: b.giaVonLichSu }])}
                   className="px-2 py-1 rounded bg-white border border-rose-200 hover:border-rose-400 text-[11px] text-rose-900 font-medium cursor-pointer"
                 >
-                  <span className="font-mono-data font-bold">{b.soLo}</span> • {b.tenThuoc} (HSD: {formatDate(b.hanSuDung)}, Tồn: {formatNumber(b.soLuongTon)}) +
+                  <span className="font-mono-data font-bold">{b.soLo}</span> • {b.tenThuoc} (HSD: {dinhDangNgay(b.hanSuDung)}, Tồn: {dinhDangSo(b.soLuongTon)}) +
                 </button>
               ))}
             </div>
@@ -157,7 +157,7 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
                         >
                           <div className="truncate"><span className="font-mono-data font-bold text-primary">{b.soLo}</span> — {b.tenThuoc}</div>
                           <div className="shrink-0 text-[11px] font-mono-data text-outline">
-                            Tồn: <strong>{b.soLuongTon}</strong> • HSD: {formatDate(b.hanSuDung)}
+                            Tồn: <strong>{b.soLuongTon}</strong> • HSD: {dinhDangNgay(b.hanSuDung)}
                             {isExp && <span className="ml-1 text-rose-600 font-bold">(Hết hạn)</span>}
                           </div>
                         </button>
@@ -167,7 +167,7 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
                 </div>
               )}
             </div>
-            <NumberInput min={1} fallbackValue={1} value={addQty} onValueChange={(val) => setAddQty(Math.max(1, val))} className="col-span-2 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data" />
+            <ONhapSo min={1} giaTriDuPhong={1} giaTri={addQty} khiThayDoiGiaTri={(val) => setAddQty(Math.max(1, val))} className="col-span-2 h-8 px-2 rounded border border-input-border bg-surface-lowest text-xs font-mono-data" />
             <button
               type="button"
               onClick={() => {
@@ -208,9 +208,9 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
                   return (
                     <tr key={`${l.idLoThuoc}-${idx}`}>
                       <td className="py-2 px-3"><span className="font-mono-data font-bold text-primary mr-1.5">{b?.soLo || `#${l.idLoThuoc}`}</span><span>{b?.tenThuoc}</span></td>
-                      <td className="py-2 px-3 text-right font-mono-data font-bold">{formatNumber(l.soLuongXuatHuy)}</td>
-                      <td className="py-2 px-3 text-right font-mono-data">{formatVnd(l.giaVonLichSu)}</td>
-                      <td className="py-2 px-3 text-right font-mono-data font-bold text-error">{formatVnd(l.soLuongXuatHuy * l.giaVonLichSu)}</td>
+                      <td className="py-2 px-3 text-right font-mono-data font-bold">{dinhDangSo(l.soLuongXuatHuy)}</td>
+                      <td className="py-2 px-3 text-right font-mono-data">{dinhDangTienVnd(l.giaVonLichSu)}</td>
+                      <td className="py-2 px-3 text-right font-mono-data font-bold text-error">{dinhDangTienVnd(l.soLuongXuatHuy * l.giaVonLichSu)}</td>
                       {isEditable && (
                         <td className="py-2 px-2 text-center">
                           <button type="button" onClick={() => setLines((p) => p.filter((_, i) => i !== idx))} className="p-1 text-error hover:bg-rose-50 rounded cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -249,6 +249,6 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
           )}
         </div>
       </div>
-    </Modal>
+    )} />
   );
 }

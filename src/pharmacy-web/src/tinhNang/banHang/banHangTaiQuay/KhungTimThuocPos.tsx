@@ -1,13 +1,13 @@
 import { Search } from 'lucide-react';
-import { formatNumber, formatVnd } from '../../../lib/formatters';
-import { formatMultiLevelStock, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
-import type { DrugDto } from './posTypes';
+import { dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
+import { dinhDangTonDaCap, type QuyDoiDonViThuocDto } from '../../khoThuoc/useQuyTacKho';
+import type { DrugDto } from './kieuPos';
 
 interface PosDrugSearchPanelProps {
   drugSearch: string;
   onDrugSearchChange: (val: string) => void;
   filteredDrugs: DrugDto[];
-  unitConversionsByDrug: Record<number, DrugUnitConversionDto[]>;
+  unitConversionsByDrug: Record<number, QuyDoiDonViThuocDto[]>;
   onAddDrug: (drug: DrugDto) => void;
 }
 
@@ -51,11 +51,11 @@ export function PosDrugSearchPanel({
                 </div>
                 <div className="text-[11px] text-outline truncate">
                   {d.hoatChat} • Tồn:{' '}
-                  {formatMultiLevelStock(d.tongTonKhaDung, d.donViTinh, unitConversionsByDrug[d.idThuoc]) ??
-                    `${formatNumber(d.tongTonKhaDung)} ${d.donViTinh}`}
+                  {dinhDangTonDaCap(d.tongTonKhaDung, d.donViTinh, unitConversionsByDrug[d.idThuoc]) ??
+                    `${dinhDangSo(d.tongTonKhaDung)} ${d.donViTinh}`}
                 </div>
               </div>
-              <span className="font-mono-data text-xs font-bold text-primary shrink-0">{formatVnd(d.giaNiemYet)}</span>
+              <span className="font-mono-data text-xs font-bold text-primary shrink-0">{dinhDangTienVnd(d.giaNiemYet)}</span>
             </button>
           ))}
         </div>

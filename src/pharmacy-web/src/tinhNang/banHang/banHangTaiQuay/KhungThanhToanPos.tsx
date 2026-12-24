@@ -1,8 +1,8 @@
 import { Copy, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { ApiError } from '../../../lib/apiClient';
-import { formatNumber, formatVnd } from '../../../lib/formatters';
-import type { usePosCheckout } from './usePosCheckout';
+import { LoiApi } from '../../../thuVien/khachHangApi';
+import { dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
+import type { usePosCheckout } from './useThanhToanPos';
 
 type PosState = ReturnType<typeof usePosCheckout>;
 
@@ -19,7 +19,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
   const selectedPolicy = staticStrategies.find((s) => s.ma === selectedPolicyCode);
   const discountLabel =
     discountMode === 'points' && parsedRedeemPoints > 0
-      ? ` (Đổi ${formatNumber(parsedRedeemPoints)} điểm)`
+      ? ` (Đổi ${dinhDangSo(parsedRedeemPoints)} điểm)`
       : discountMode === 'promo' && appliedPromo && discountAmount > 0
         ? ` (${appliedPromo.maKhuyenMai})`
         : discountMode === 'policy' && selectedPolicy && selectedPolicy.ma !== 'NONE'
@@ -31,28 +31,28 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
       <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
         <div className="flex justify-between text-xs text-on-surface-variant">
           <span>Tạm tính:</span>
-          <span className="font-mono-data font-semibold">{formatVnd(subtotal)}</span>
+          <span className="font-mono-data font-semibold">{dinhDangTienVnd(subtotal)}</span>
         </div>
         <div className="flex justify-between text-xs text-emerald-700">
           <span>
             Đã giảm giá{discountLabel}:
           </span>
-          <span className="font-mono-data font-semibold">-{formatVnd(discountAmount)}</span>
+          <span className="font-mono-data font-semibold">-{dinhDangTienVnd(discountAmount)}</span>
         </div>
         {includedVatAmount > 0 && (
           <div className="flex justify-between text-[11px] text-on-surface-variant">
             <span>Trong đó VAT (đã bao gồm):</span>
-            <span className="font-mono-data">{formatVnd(Math.round(includedVatAmount))}</span>
+            <span className="font-mono-data">{dinhDangTienVnd(Math.round(includedVatAmount))}</span>
           </div>
         )}
         <div className="pt-1.5 border-t border-dashed border-emerald-300 flex items-baseline justify-between">
           <span className="text-xs font-bold text-on-surface uppercase">Tổng thanh toán:</span>
-          <span className="font-mono-data text-[22px] font-bold text-primary">{formatVnd(finalTotal)}</span>
+          <span className="font-mono-data text-[22px] font-bold text-primary">{dinhDangTienVnd(finalTotal)}</span>
         </div>
         {estimatedPoints > 0 && (
           <div className="flex justify-between text-[11px] text-primary">
             <span>Điểm tích lũy dự kiến (BR10):</span>
-            <span className="font-mono-data font-semibold">+{formatNumber(estimatedPoints)} điểm</span>
+            <span className="font-mono-data font-semibold">+{dinhDangSo(estimatedPoints)} điểm</span>
           </div>
         )}
       </div>
@@ -83,7 +83,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
             </div>
           ) : inlineQrError ? (
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-error text-[11px] space-y-1.5">
-              <div>{inlineQrError instanceof ApiError || inlineQrError instanceof Error ? inlineQrError.message : 'Không thể tạo mã VietQR.'}</div>
+              <div>{inlineQrError instanceof LoiApi || inlineQrError instanceof Error ? inlineQrError.message : 'Không thể tạo mã VietQR.'}</div>
               <div className="text-[11px] text-error/90">Vui lòng kiểm tra mục <code>VietQr</code> trong tệp <code>appsettings.json</code>.</div>
             </div>
           ) : inlineVietQr ? (
@@ -111,7 +111,7 @@ export function PosPaymentPanel({ state }: { state: PosState }) {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-outline">Số tiền:</span>
-                  <span className="font-mono-data font-bold text-primary text-xs">{formatVnd(inlineVietQr.soTien)}</span>
+                  <span className="font-mono-data font-bold text-primary text-xs">{dinhDangTienVnd(inlineVietQr.soTien)}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed border-border-hairline">
                   <span className="text-outline shrink-0">Nội dung:</span>

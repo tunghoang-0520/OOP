@@ -1,4 +1,4 @@
-import type { CustomerTier, DocumentStatus, PaymentMethod } from '../../../lib/formatters';
+import type { HangKhachHang, TrangThaiChungTu, PhuongThucThanhToan } from '../../../thuVien/dinhDang';
 
 export interface DrugDto {
   idThuoc: number;
@@ -31,7 +31,7 @@ export interface CustomerDto {
   maKhachHang: string;
   hoTen: string;
   soDienThoai: string | null;
-  hangKhachHang: CustomerTier;
+  hangKhachHang: HangKhachHang;
   diemTichLuy: number;
   dangHoatDong: boolean;
   ghiChuDiUng?: string | null;
@@ -69,8 +69,8 @@ export interface InvoiceDto {
   tamTinh: number;
   soTienGiam: number;
   tongThanhToan: number;
-  phuongThucThanhToan: PaymentMethod;
-  trangThai: DocumentStatus;
+  phuongThucThanhToan: PhuongThucThanhToan;
+  trangThai: TrangThaiChungTu;
   ghiChu: string | null;
   chiTiet: {
     idThuoc: number;
@@ -84,8 +84,8 @@ export interface InvoiceDto {
 export interface CompleteSaleResultDto {
   hoaDon: InvoiceDto;
   diemTichLuyNhanDuoc: number;
-  hangTruocDo: CustomerTier | null;
-  hangHienTai: CustomerTier | null;
+  hangTruocDo: HangKhachHang | null;
+  hangHienTai: HangKhachHang | null;
 }
 
 export interface CartLine {

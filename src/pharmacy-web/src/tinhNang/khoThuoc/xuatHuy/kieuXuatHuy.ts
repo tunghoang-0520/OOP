@@ -1,4 +1,4 @@
-import type { DocumentStatus } from '../../../lib/formatters';
+import type { TrangThaiChungTu } from '../../../thuVien/dinhDang';
 
 export type DisposalType = 'HetHanHoacHuHong' | 'ThuHoiBoYTe' | 'SuDungNoiBo';
 
@@ -94,7 +94,7 @@ export interface DisposalReceiptDto {
   ngayLap: string;
   loaiXuatHuy?: DisposalType | number;
   lyDoXuatHuy: string;
-  trangThai: DocumentStatus;
+  trangThai: TrangThaiChungTu;
   ghiChu: string | null;
   idNguoiLap?: number | null;
   idNguoiDuyet?: number | null;

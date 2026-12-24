@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPut, ApiError } from '../../../lib/apiClient';
-import { formatDate, toIsoDateInput, type DocumentStatus } from '../../../lib/formatters';
-import { useAuth } from '../../../context/AuthContext';
-import { useAlertStream } from '../../../context/AlertStreamContext';
+import { layApi, guiPostApi, guiPutApi, LoiApi } from '../../../thuVien/khachHangApi';
+import { dinhDangNgay, chuyenSangONhapNgayIso, type TrangThaiChungTu } from '../../../thuVien/dinhDang';
+import { useXacThuc } from '../../../nguCanh/NguCanhXacThuc';
+import { useLuongCanhBao } from '../../../nguCanh/NguCanhCanhBao';
 import {
   getDisposalTypeMeta,
   normalizeDisposalType,
@@ -14,24 +14,24 @@ import {
   type DisposalType,
   type StockCountEvaluationDto,
   type StockCountRow,
-} from './disposalTypes';
-import { printDisposalReceipt, printStockCountReport } from './disposalPrint';
+} from './kieuXuatHuy';
+import { printDisposalReceipt, printStockCountReport } from './inPhieuXuatHuy';
 
 export function useStockDisposal() {
-  const { user, hasRole } = useAuth();
-  const { refreshNow } = useAlertStream();
-  const isAdmin = hasRole('QuanTriVien');
+  const { nguoiDung: user, coVaiTro } = useXacThuc();
+  const { lamMoiNgay } = useLuongCanhBao();
+  const isAdmin = coVaiTro('QuanTriVien');
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<'count' | 'disposal'>('count');
-  const [countRefDate, setCountRefDate] = useState(toIsoDateInput(new Date()));
+  const [countRefDate, setCountRefDate] = useState(chuyenSangONhapNgayIso(new Date()));
   const [countRows, setCountRows] = useState<StockCountRow[]>([]);
   const [evalResult, setEvalResult] = useState<StockCountEvaluationDto | null>(null);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [currentStatus, setCurrentStatus] = useState<DocumentStatus>('Nhap');
+  const [currentStatus, setCurrentStatus] = useState<TrangThaiChungTu>('Nhap');
   const [disposalCode, setDisposalCode] = useState(`PXH-${Date.now().toString().slice(-6)}`);
-  const [documentDate, setDocumentDate] = useState(toIsoDateInput(new Date()));
+  const [documentDate, setDocumentDate] = useState(chuyenSangONhapNgayIso(new Date()));
   const [disposalType, setDisposalType] = useState<DisposalType>('HetHanHoacHuHong');
   const [reason, setReason] = useState('Thuốc hết hạn / hư hỏng theo kiểm kê');
   const [notes, setNotes] = useState('');
@@ -49,7 +49,7 @@ export function useStockDisposal() {
 
   const { data: batches = [] } = useQuery({
     queryKey: ['disposable-batches'],
-    queryFn: () => apiGet<DisposableBatchDto[]>('/api/xuat-huy/lo-co-the-huy'),
+    queryFn: () => layApi<DisposableBatchDto[]>('/api/xuat-huy/lo-co-the-huy'),
   });
 
   const {
@@ -59,7 +59,7 @@ export function useStockDisposal() {
     isError: isDisposalsError,
   } = useQuery({
     queryKey: ['disposals'],
-    queryFn: () => apiGet<DisposalReceiptDto[]>('/api/xuat-huy'),
+    queryFn: () => layApi<DisposalReceiptDto[]>('/api/xuat-huy'),
   });
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export function useStockDisposal() {
 
   const evaluateMutation = useMutation({
     mutationFn: () =>
-      apiPost<StockCountEvaluationDto>('/api/xuat-huy/kiem-ke/danh-gia', {
+      guiPostApi<StockCountEvaluationDto>('/api/xuat-huy/kiem-ke/danh-gia', {
         ngayThamChieu: countRefDate,
         cacDong: countRows.map((r) => ({ idLoThuoc: r.idLoThuoc, soLuongThucTe: r.soLuongThucTe, ghiChu: r.ghiChu || null })),
       }),
@@ -144,7 +144,7 @@ export function useStockDisposal() {
       setEvalResult(res);
       toast.success(`Đã đối chiếu ${res.tongSoLoKiemKe} lô: ${res.tongSoLoKiemKe - res.soLoKhopSoSach} lô lệch / hết hạn.`);
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Lỗi đối chiếu kiểm kê.'),
+    onError: (e) => toast.error(e instanceof LoiApi ? e.message : 'Lỗi đối chiếu kiểm kê.'),
   });
 
   const transferToDisposal = () => {
@@ -152,7 +152,7 @@ export function useStockDisposal() {
     const candidates = evalResult.danhSachMuc.filter((i) => i.soLuongDeXuatXuatHuy > 0);
     if (candidates.length === 0) { toast.info('Không có lô nào hết hạn hoặc thiếu hụt cần lập biên bản xuất hủy.'); return; }
     setSelectedId(null); setCurrentStatus('Nhap'); setDisposalCode(`PXH-${Date.now().toString().slice(-6)}`);
-    setDisposalType('HetHanHoacHuHong'); setReason(`Xuất hủy theo kết quả kiểm kê ngày ${formatDate(countRefDate)}`);
+    setDisposalType('HetHanHoacHuHong'); setReason(`Xuất hủy theo kết quả kiểm kê ngày ${dinhDangNgay(countRefDate)}`);
     setLines(candidates.map((c) => ({ idLoThuoc: c.idLoThuoc, soLuongXuatHuy: c.soLuongDeXuatXuatHuy, giaVonLichSu: batchMap.get(c.idLoThuoc)?.giaVonLichSu ?? 0 })));
     setActiveTab('disposal'); setDisposalModalOpen(true);
     toast.success(`Đã nạp ${candidates.length} lô cần hủy sang Tab Biên bản Xuất hủy.`);
@@ -160,13 +160,13 @@ export function useStockDisposal() {
 
   const startNewDisposal = () => {
     setSelectedId(null); setCurrentStatus('Nhap'); setDisposalCode(`PXH-${Date.now().toString().slice(-6)}`);
-    setDocumentDate(toIsoDateInput(new Date())); setDisposalType('HetHanHoacHuHong');
+    setDocumentDate(chuyenSangONhapNgayIso(new Date())); setDisposalType('HetHanHoacHuHong');
     setReason('Thuốc hết hạn / hư hỏng'); setNotes(''); setLines([]); setError(null); setDisposalModalOpen(true);
   };
 
   const selectDisposal = (d: DisposalReceiptDto) => {
     setSelectedId(d.id); setCurrentStatus(d.trangThai); setDisposalCode(d.maPhieuXuatHuy);
-    setDocumentDate(toIsoDateInput(new Date(d.ngayLap))); setDisposalType(normalizeDisposalType(d.loaiXuatHuy));
+    setDocumentDate(chuyenSangONhapNgayIso(new Date(d.ngayLap))); setDisposalType(normalizeDisposalType(d.loaiXuatHuy));
     setReason(d.lyDoXuatHuy); setNotes(d.ghiChu || ''); setLines(d.danhSachChiTiet.map((i) => ({ ...i })));
     setError(null); setDisposalModalOpen(true);
   };
@@ -190,18 +190,18 @@ export function useStockDisposal() {
       if (!reason.trim()) throw new Error('Lý do xuất hủy không được để trống.');
       if (lines.length === 0) throw new Error('Biên bản phải có ít nhất 1 lô thuốc.');
       const payload = { maPhieuXuatHuy: disposalCode.trim(), ngayLap: documentDate, loaiXuatHuy: disposalType, lyDoXuatHuy: reason.trim(), ghiChu: notes.trim() || null, danhSachChiTiet: lines };
-      if (selectedId) { await apiPut(`/api/xuat-huy/${selectedId}`, payload); return selectedId; }
-      const res = await apiPost<{ id: number }>('/api/xuat-huy', payload);
+      if (selectedId) { await guiPutApi(`/api/xuat-huy/${selectedId}`, payload); return selectedId; }
+      const res = await guiPostApi<{ id: number }>('/api/xuat-huy', payload);
       return res.id;
     },
     onSuccess: (id) => { toast.success('Đã lưu biên bản xuất hủy nháp.'); setSelectedId(id); qc.invalidateQueries({ queryKey: ['disposals'] }); },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi lưu biên bản.'),
+    onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi lưu biên bản.'),
   });
 
   const approveMutation = useMutation({
     mutationFn: async () => {
       if (!selectedId) throw new Error('Vui lòng lưu nháp trước khi duyệt.');
-      await apiPost(`/api/xuat-huy/${selectedId}/duyet`);
+      await guiPostApi(`/api/xuat-huy/${selectedId}/duyet`);
     },
     onSuccess: () => {
       toast.success('Admin đã duyệt xuất hủy! Đã trừ tồn kho lô tương ứng.');
@@ -214,15 +214,15 @@ export function useStockDisposal() {
         'catalog-drugs-all',
         'report-bc01',
       ].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      void refreshNow();
+      void lamMoiNgay();
     },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi duyệt xuất hủy.'),
+    onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi duyệt xuất hủy.'),
   });
 
   const cancelMutation = useMutation({
-    mutationFn: async () => { if (selectedId) await apiPost(`/api/xuat-huy/${selectedId}/huy`, { lyDo: 'Hủy bản nháp' }); },
+    mutationFn: async () => { if (selectedId) await guiPostApi(`/api/xuat-huy/${selectedId}/huy`, { lyDo: 'Hủy bản nháp' }); },
     onSuccess: () => { toast.success('Đã hủy biên bản nháp.'); setCurrentStatus('DaHuy'); qc.invalidateQueries({ queryKey: ['disposals'] }); },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể hủy nháp.'),
+    onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Không thể hủy nháp.'),
   });
 
   return {

@@ -1,7 +1,7 @@
 import { AlertOctagon, Search, Tag, UserPlus, X } from 'lucide-react';
-import { cn } from '../../../lib/cn';
-import { formatNumber, formatVnd, type PaymentMethod } from '../../../lib/formatters';
-import type { usePosCheckout } from './usePosCheckout';
+import { gopLop } from '../../../thuVien/gopLop';
+import { dinhDangSo, dinhDangTienVnd, type PhuongThucThanhToan } from '../../../thuVien/dinhDang';
+import type { usePosCheckout } from './useThanhToanPos';
 
 type PosState = ReturnType<typeof usePosCheckout>;
 
@@ -38,12 +38,12 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
       <div>
         <label className="block text-xs font-semibold mb-1.5 text-on-surface">Phương thức thanh toán</label>
         <div className="grid grid-cols-2 gap-2">
-          {(['TienMat', 'ChuyenKhoan'] as PaymentMethod[]).map((method) => (
+          {(['TienMat', 'ChuyenKhoan'] as PhuongThucThanhToan[]).map((method) => (
             <button
               key={method}
               type="button"
               onClick={() => setPaymentMethod(method)}
-              className={cn(
+              className={gopLop(
                 'h-10 px-3 rounded-lg border text-sm font-semibold transition-all cursor-pointer flex items-center justify-center',
                 paymentMethod === method
                   ? 'border-primary bg-primary/10 text-primary shadow-sm'
@@ -111,7 +111,7 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
                 <span className="font-mono-data text-[11px] text-on-surface-variant">({matchedCustomer.maKhachHang})</span>
               </div>
               <div className="text-[11px] text-on-surface-variant mt-0.5">
-                Điểm hiện tại: <span className="font-mono-data font-semibold text-primary">{formatNumber(matchedCustomer.diemTichLuy)}</span>
+                Điểm hiện tại: <span className="font-mono-data font-semibold text-primary">{dinhDangSo(matchedCustomer.diemTichLuy)}</span>
               </div>
             </div>
           </div>
@@ -153,14 +153,14 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
           <button
             type="button"
             onClick={() => { setDiscountMode('policy'); setRedeemPointsInput(''); }}
-            className={cn('py-1.5 px-2 rounded-md transition-colors cursor-pointer', discountMode === 'policy' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
+            className={gopLop('py-1.5 px-2 rounded-md transition-colors cursor-pointer', discountMode === 'policy' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
           >
             Chính sách
           </button>
           <button
             type="button"
             onClick={() => { setDiscountMode('promo'); setRedeemPointsInput(''); }}
-            className={cn('py-1.5 px-2 rounded-md transition-colors cursor-pointer', discountMode === 'promo' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
+            className={gopLop('py-1.5 px-2 rounded-md transition-colors cursor-pointer', discountMode === 'promo' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
           >
             Mã KM
           </button>
@@ -168,7 +168,7 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
             type="button"
             disabled={!matchedCustomer || matchedCustomer.diemTichLuy <= 0}
             onClick={() => { setDiscountMode('points'); clearPromoCode(); }}
-            className={cn('py-1.5 px-2 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed', discountMode === 'points' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
+            className={gopLop('py-1.5 px-2 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed', discountMode === 'points' ? 'bg-surface-lowest text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface')}
           >
             Đổi điểm
           </button>
@@ -240,7 +240,7 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
                   Đang áp dụng: <strong className="font-mono-data">{appliedPromo.maKhuyenMai}</strong> — {appliedPromo.tenChuongTrinh}
                 </span>
                 {subtotal > 0 && subtotal < appliedPromo.donHangToiThieu && (
-                  <span className="text-amber-700 font-semibold ml-2">(Chưa đạt đơn tối thiểu {formatVnd(appliedPromo.donHangToiThieu)})</span>
+                  <span className="text-amber-700 font-semibold ml-2">(Chưa đạt đơn tối thiểu {dinhDangTienVnd(appliedPromo.donHangToiThieu)})</span>
                 )}
               </div>
             )}
@@ -250,8 +250,8 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
         {discountMode === 'points' && matchedCustomer && (
           <div className="p-3 rounded-lg bg-surface-low border border-border-hairline space-y-2 text-xs">
             <div className="flex justify-between text-xs text-on-surface-variant">
-              <span>Điểm khả dụng: <strong className="font-mono-data text-primary">{formatNumber(matchedCustomer.diemTichLuy)}</strong></span>
-              <span>1 điểm = {formatVnd(effectivePointValue)} (tối đa {effectiveMaxRedeemPercent}%)</span>
+              <span>Điểm khả dụng: <strong className="font-mono-data text-primary">{dinhDangSo(matchedCustomer.diemTichLuy)}</strong></span>
+              <span>1 điểm = {dinhDangTienVnd(effectivePointValue)} (tối đa {effectiveMaxRedeemPercent}%)</span>
             </div>
             <div className="flex gap-1.5">
               <input
@@ -260,7 +260,7 @@ export function PosCustomerPromoPanel({ state }: { state: PosState }) {
                 max={maxRedeemablePoints}
                 value={redeemPointsInput}
                 onChange={(e) => setRedeemPointsInput(e.target.value)}
-                placeholder={`Nhập số điểm (tối đa ${formatNumber(maxRedeemablePoints)})...`}
+                placeholder={`Nhập số điểm (tối đa ${dinhDangSo(maxRedeemablePoints)})...`}
                 className="flex-1 h-9 px-3 rounded-lg border border-input-border text-sm font-mono-data bg-surface-lowest"
               />
               <button

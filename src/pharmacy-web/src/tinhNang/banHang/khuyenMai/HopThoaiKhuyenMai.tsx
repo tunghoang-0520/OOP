@@ -1,10 +1,10 @@
 import { Check, Copy, Lock, Sparkles, Tag, Trash2, Unlock } from 'lucide-react';
-import { formatDate, formatVnd, type PromotionDiscountType } from '../../../lib/formatters';
-import { Modal } from '../../../components/ui/Modal';
-import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
-import { DateInputVi } from '../../../components/ui/DateInputVi';
-import { cn } from '../../../lib/cn';
-import { PresetDropdownInput, UsageProgress } from './PromotionInputs';
+import { dinhDangNgay, dinhDangTienVnd, type LoaiGiamGiaKhuyenMai } from '../../../thuVien/dinhDang';
+import { HopThoai } from '../../../thanhPhan/giaoDien/HopThoai';
+import { BieuNguLoiBieuMau } from '../../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
+import { OChonNgayVi } from '../../../thanhPhan/giaoDien/OChonNgayVi';
+import { gopLop } from '../../../thuVien/gopLop';
+import { PresetDropdownInput, UsageProgress } from './ONhapKhuyenMai';
 import {
   FIXED_AMOUNT_PRESETS,
   formatMoneyInput,
@@ -14,7 +14,7 @@ import {
   PERCENT_PRESETS,
   USAGE_LIMIT_PRESETS,
   type PromotionDto,
-} from './promotionTypes';
+} from './kieuKhuyenMai';
 
 interface PromotionFormModalProps {
   open: boolean;
@@ -30,8 +30,8 @@ interface PromotionFormModalProps {
   onPromotionCodeChange: (v: string) => void;
   programName: string;
   onProgramNameChange: (v: string) => void;
-  discountType: PromotionDiscountType;
-  onDiscountTypeChange: (v: PromotionDiscountType) => void;
+  discountType: LoaiGiamGiaKhuyenMai;
+  onDiscountTypeChange: (v: LoaiGiamGiaKhuyenMai) => void;
   discountValue: string;
   onDiscountValueChange: (v: string) => void;
   maxDiscountAmount: string;
@@ -101,14 +101,14 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
 
   return (
     <>
-      <Modal
-        open={open}
-        onClose={onClose}
-        title={selectedId ? 'Sửa khuyến mãi' : 'Thêm khuyến mãi'}
-        maxWidthClass="max-w-xl"
-      >
+      <HopThoai
+        dangMo={open}
+        khiDong={onClose}
+        tieuDe={selectedId ? 'Sửa khuyến mãi' : 'Thêm khuyến mãi'}
+        lopChieuRongToiDa="max-w-xl"
+       noiDung={<>
         <div className="space-y-4">
-          <FormErrorBanner message={error} />
+          <BieuNguLoiBieuMau thongBao={error} />
 
           {/* Thẻ xem trước Voucher */}
           <div className="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-secondary-fixed/35 to-surface-lowest p-4 transition-all duration-300">
@@ -142,7 +142,7 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                 <div className="inline-flex items-center px-3 py-1 rounded-lg bg-primary text-white font-mono-data text-base font-bold shadow-sm transition-all duration-200">
                   {discountType === 'PhanTram'
                     ? `-${Number(discountValue || 0)}%`
-                    : `-${formatVnd(Number(discountValue || 0))}`}
+                    : `-${dinhDangTienVnd(Number(discountValue || 0))}`}
                 </div>
               </div>
             </div>
@@ -152,7 +152,7 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
               <div className="flex items-center gap-1.5">
                 <span
-                  className={cn(
+                  className={gopLop(
                     'inline-block w-2 h-2 rounded-full',
                     selectedIsActive ? 'bg-emerald-500 animate-pulse' : 'bg-outline'
                   )}
@@ -161,11 +161,11 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                   {selectedIsActive ? 'Đang chạy' : 'Tạm ngưng'}
                 </span>
                 {Number(minOrderAmount || 0) > 0 && (
-                  <span>• Đơn ≥ {formatVnd(Number(minOrderAmount))}</span>
+                  <span>• Đơn ≥ {dinhDangTienVnd(Number(minOrderAmount))}</span>
                 )}
               </div>
               <span className="font-mono-data font-medium">
-                {startDate ? formatDate(startDate) : '—'} → {endDate ? formatDate(endDate) : '—'}
+                {startDate ? dinhDangNgay(startDate) : '—'} → {endDate ? dinhDangNgay(endDate) : '—'}
               </span>
             </div>
 
@@ -235,7 +235,7 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                       onDiscountValueChange('10');
                     }
                   }}
-                  className={cn(
+                  className={gopLop(
                     'rounded-md text-sm font-semibold transition-all duration-200 cursor-pointer',
                     discountType === 'PhanTram'
                       ? 'bg-surface-lowest text-primary shadow-sm border border-border-hairline'
@@ -255,7 +255,7 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                       onDiscountValueChange('20000');
                     }
                   }}
-                  className={cn(
+                  className={gopLop(
                     'rounded-md text-sm font-semibold transition-all duration-200 cursor-pointer',
                     discountType === 'SoTienCoDinh'
                       ? 'bg-surface-lowest text-primary shadow-sm border border-border-hairline'
@@ -369,21 +369,21 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-semibold mb-1.5 text-on-surface">Từ ngày</label>
-              <DateInputVi
-                disabled={!isAdmin}
-                value={startDate}
-                onChange={onStartDateChange}
-                className="w-full h-11 px-3 rounded-lg text-base"
+              <OChonNgayVi
+                voHieuHoa={!isAdmin}
+                giaTri={startDate}
+                khiThayDoi={onStartDateChange}
+                lopCss="w-full h-11 px-3 rounded-lg text-base"
               />
             </div>
             <div>
               <label className="block text-sm font-semibold mb-1.5 text-on-surface">Đến ngày</label>
-              <DateInputVi
-                disabled={!isAdmin}
-                min={startDate}
-                value={endDate}
-                onChange={onEndDateChange}
-                className="w-full h-11 px-3 rounded-lg text-base"
+              <OChonNgayVi
+                voHieuHoa={!isAdmin}
+                nhoNhat={startDate}
+                giaTri={endDate}
+                khiThayDoi={onEndDateChange}
+                lopCss="w-full h-11 px-3 rounded-lg text-base"
               />
             </div>
           </div>
@@ -437,17 +437,17 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
             </div>
           )}
         </div>
-      </Modal>
+      </>} />
 
-      <Modal
-        open={deleteModalOpen}
-        onClose={onCloseDeleteModal}
-        title="Xác nhận xóa khuyến mãi"
-        subtitle={
+      <HopThoai
+        dangMo={deleteModalOpen}
+        khiDong={onCloseDeleteModal}
+        tieuDe="Xác nhận xóa khuyến mãi"
+        phuDe={
           selectedPromo ? `${selectedPromo.maKhuyenMai} — ${selectedPromo.tenChuongTrinh}` : undefined
         }
-        maxWidthClass="max-w-md"
-      >
+        lopChieuRongToiDa="max-w-md"
+       noiDung={<>
         <div className="space-y-4">
           <p className="text-sm text-on-surface-variant">
             Bạn có chắc chắn muốn xóa chương trình khuyến mãi này? Hành động này không thể hoàn tác.
@@ -470,7 +470,9 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
             </button>
           </div>
         </div>
-      </Modal>
+      </>} />
     </>
   );
 }
+
+export { PromotionFormModal as HopThoaiKhuyenMai };

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import { formatNumber } from '../../../lib/formatters';
-import { cn } from '../../../lib/cn';
-import type { PresetOption } from './promotionTypes';
+import { dinhDangSo } from '../../../thuVien/dinhDang';
+import { gopLop } from '../../../thuVien/gopLop';
+import type { PresetOption } from './kieuKhuyenMai';
 
 export function PresetDropdownInput({
   value,
@@ -70,7 +70,7 @@ export function PresetDropdownInput({
           className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md flex items-center justify-center text-outline hover:text-primary hover:bg-surface-low transition-colors cursor-pointer"
         >
           <ChevronDown
-            className={cn(
+            className={gopLop(
               'w-4 h-4 transition-transform duration-200',
               open && 'rotate-180 text-primary'
             )}
@@ -92,7 +92,7 @@ export function PresetDropdownInput({
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={cn(
+                className={gopLop(
                   'w-full px-3 py-2 text-left text-sm flex items-center justify-between transition-colors cursor-pointer',
                   isSelected
                     ? 'bg-secondary-fixed/50 text-primary font-semibold'
@@ -120,7 +120,7 @@ export function UsageProgress({
   if (usageLimit === null || usageLimit === undefined || usageLimit <= 0) {
     return (
       <div className="text-xs font-mono-data text-on-surface-variant">
-        {formatNumber(usedCount)} / <span className="text-outline">∞</span>
+        {dinhDangSo(usedCount)} / <span className="text-outline">∞</span>
       </div>
     );
   }
@@ -134,7 +134,7 @@ export function UsageProgress({
   return (
     <div className="space-y-1 min-w-[96px]">
       <div className={`text-xs font-mono-data ${textColor}`}>
-        {formatNumber(usedCount)} / {formatNumber(usageLimit)}
+        {dinhDangSo(usedCount)} / {dinhDangSo(usageLimit)}
       </div>
       <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden">
         <div
@@ -145,3 +145,5 @@ export function UsageProgress({
     </div>
   );
 }
+
+export { UsageProgress as ThanhTienDoLuotDung };

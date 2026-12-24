@@ -1,15 +1,15 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatNumber, formatVnd } from '../../../lib/formatters';
-import { formatMultiLevelStock, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
-import type { CartLine, DrugDto } from './posTypes';
+import { dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
+import { dinhDangTonDaCap, type QuyDoiDonViThuocDto } from '../../khoThuoc/useQuyTacKho';
+import type { CartLine, DrugDto } from './kieuPos';
 
 interface PosCartPanelProps {
   cart: CartLine[];
   setCart: Dispatch<SetStateAction<CartLine[]>>;
   onClearManualPromo: () => void;
-  unitConversionsByDrug: Record<number, DrugUnitConversionDto[]>;
+  unitConversionsByDrug: Record<number, QuyDoiDonViThuocDto[]>;
   drugMap: Map<number, DrugDto>;
 }
 
@@ -65,8 +65,8 @@ export function PosCartPanel({
                       <div className="font-semibold text-on-surface">{c.tenThuoc}</div>
                       <div className="text-[10px] text-outline">
                         {c.hoatChat} • Tồn:{' '}
-                        {formatMultiLevelStock(c.tonToiDa, c.donViCoSo || c.donViTinh, conversions) ??
-                          `${formatNumber(c.tonToiDa)} ${c.donViCoSo || c.donViTinh}`}
+                        {dinhDangTonDaCap(c.tonToiDa, c.donViCoSo || c.donViTinh, conversions) ??
+                          `${dinhDangSo(c.tonToiDa)} ${c.donViCoSo || c.donViTinh}`}
                       </div>
                       {conversions.length > 0 && (
                         <div className="mt-1 flex items-center gap-1.5">
@@ -115,20 +115,20 @@ export function PosCartPanel({
                             className="h-6 px-1.5 rounded border border-input-border bg-surface-lowest text-[11px] font-semibold text-primary cursor-pointer"
                           >
                             <option value="">
-                              {c.donViCoSo || drugMap.get(c.idThuoc)?.donViTinh || c.donViTinh} (×1 — {formatVnd(c.giaCoSo ?? drugMap.get(c.idThuoc)?.giaNiemYet ?? c.donGia)})
+                              {c.donViCoSo || drugMap.get(c.idThuoc)?.donViTinh || c.donViTinh} (×1 — {dinhDangTienVnd(c.giaCoSo ?? drugMap.get(c.idThuoc)?.giaNiemYet ?? c.donGia)})
                             </option>
                             {conversions
                               .filter((u) => !u.laDonViCoSo && u.heSoQuyDoi > 1)
                               .map((u) => (
                                 <option key={u.id} value={u.id}>
-                                  {u.tenDonVi} (×{u.heSoQuyDoi} — {formatVnd(u.giaBan)})
+                                  {u.tenDonVi} (×{u.heSoQuyDoi} — {dinhDangTienVnd(u.giaBan)})
                                 </option>
                               ))}
                           </select>
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 px-2 text-right font-mono-data whitespace-nowrap">{formatVnd(c.donGia)}</td>
+                    <td className="py-2.5 px-2 text-right font-mono-data whitespace-nowrap">{dinhDangTienVnd(c.donGia)}</td>
                     <td className="py-2.5 px-2">
                       <div className="inline-flex items-center justify-center gap-1 w-full">
                         <button
@@ -169,7 +169,7 @@ export function PosCartPanel({
                       </div>
                     </td>
                     <td className="py-2.5 px-2.5 text-right font-mono-data font-bold text-primary whitespace-nowrap">
-                      {formatVnd(c.soLuong * c.donGia)}
+                      {dinhDangTienVnd(c.soLuong * c.donGia)}
                     </td>
                     <td className="py-2.5 px-1.5 text-center">
                       <button

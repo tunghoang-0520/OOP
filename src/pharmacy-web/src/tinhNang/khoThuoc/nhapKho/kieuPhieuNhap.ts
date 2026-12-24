@@ -1,4 +1,4 @@
-import type { DocumentStatus } from '../../../lib/formatters';
+import type { TrangThaiChungTu } from '../../../thuVien/dinhDang';
 
 export interface DrugDto {
   idThuoc: number;
@@ -27,7 +27,7 @@ export interface ImportReceiptDto {
   maPhieuNhap: string;
   ngayLap: string;
   idNhaCungCap: number;
-  trangThai: DocumentStatus;
+  trangThai: TrangThaiChungTu;
   ghiChu: string | null;
   soTienChietKhau?: number;
   phanTramVat?: number;

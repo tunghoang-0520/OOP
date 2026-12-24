@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiGet, apiPost, ApiError } from '../../../lib/apiClient';
-import { formatVnd, toIsoDateInput, type PaymentMethod } from '../../../lib/formatters';
-import { useAuth } from '../../../context/AuthContext';
-import { useAlertStream } from '../../../context/AlertStreamContext';
-import { usePharmacyProfile } from '../../system/usePharmacyProfile';
-import { useInventoryRules, type DrugUnitConversionDto } from '../../inventory/useInventoryRules';
+import { layApi, guiPostApi, LoiApi } from '../../../thuVien/khachHangApi';
+import { dinhDangTienVnd, chuyenSangONhapNgayIso, type PhuongThucThanhToan } from '../../../thuVien/dinhDang';
+import { useXacThuc } from '../../../nguCanh/NguCanhXacThuc';
+import { useLuongCanhBao } from '../../../nguCanh/NguCanhCanhBao';
+import { useHoSoNhaThuoc } from '../../heThong/useHoSoNhaThuoc';
+import { useQuyTacKho, type QuyDoiDonViThuocDto } from '../../khoThuoc/useQuyTacKho';
 import type {
   CartLine,
   CompletedReceiptState,
@@ -18,14 +18,14 @@ import type {
   PromotionDto,
   SalesPricingTaxRulesDto,
   VietQrPayloadDto,
-} from './posTypes';
+} from './kieuPos';
 
 export function usePosCheckout() {
-  const { hasRole } = useAuth();
-  const isAdmin = hasRole('QuanTriVien');
-  const { refreshNow } = useAlertStream();
-  const { profile: pharmacyProfile } = usePharmacyProfile();
-  const { rules: inventoryRules } = useInventoryRules();
+  const { coVaiTro } = useXacThuc();
+  const isAdmin = coVaiTro('QuanTriVien');
+  const { lamMoiNgay } = useLuongCanhBao();
+  const { hoSo: pharmacyProfile } = useHoSoNhaThuoc();
+  const { quyTac: inventoryRules } = useQuyTacKho();
   const qc = useQueryClient();
 
   const [drugSearch, setDrugSearch] = useState('');
@@ -47,7 +47,7 @@ export function usePosCheckout() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [checkingPromo, setCheckingPromo] = useState(false);
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('TienMat');
+  const [paymentMethod, setPaymentMethod] = useState<PhuongThucThanhToan>('TienMat');
   const [notes, setNotes] = useState('');
   const [overrideNearExpiryLock, setOverrideNearExpiryLock] = useState(false);
 
@@ -80,7 +80,7 @@ export function usePosCheckout() {
     queryKey: ['pos-discount-strategies'],
     queryFn: async () => {
       try {
-        return await apiGet<DiscountStrategyOptionDto[]>('/api/ban-hang/chien-luoc-giam-gia');
+        return await layApi<DiscountStrategyOptionDto[]>('/api/ban-hang/chien-luoc-giam-gia');
       } catch {
         return [];
       }
@@ -100,17 +100,17 @@ export function usePosCheckout() {
 
   const { data: drugs = [] } = useQuery({
     queryKey: ['pos-drugs'],
-    queryFn: () => apiGet<DrugDto[]>('/api/danh-muc/thuoc'),
+    queryFn: () => layApi<DrugDto[]>('/api/danh-muc/thuoc'),
   });
 
   const { data: unitConversionsByDrug = {} } = useQuery({
     queryKey: ['all-drug-unit-conversions'],
-    queryFn: () => apiGet<Record<number, DrugUnitConversionDto[]>>('/api/danh-muc/thuoc/quy-doi-don-vi'),
+    queryFn: () => layApi<Record<number, QuyDoiDonViThuocDto[]>>('/api/danh-muc/thuoc/quy-doi-don-vi'),
   });
 
   const { data: salesRules } = useQuery({
     queryKey: ['pos-sales-rules'],
-    queryFn: () => apiGet<SalesPricingTaxRulesDto>('/api/ban-hang/quy-tac-ban-hang'),
+    queryFn: () => layApi<SalesPricingTaxRulesDto>('/api/ban-hang/quy-tac-ban-hang'),
   });
 
   const drugMap = useMemo(() => new Map(drugs.map((d) => [d.idThuoc, d])), [drugs]);
@@ -132,7 +132,7 @@ export function usePosCheckout() {
   const { data: effectivePromotions = [] } = useQuery({
     queryKey: ['pos-effective-promotions'],
     queryFn: async () => {
-      try { return await apiGet<PromotionDto[]>('/api/khuyen-mai/hieu-luc'); }
+      try { return await layApi<PromotionDto[]>('/api/khuyen-mai/hieu-luc'); }
       catch { return []; }
     },
   });
@@ -167,7 +167,7 @@ export function usePosCheckout() {
 
   const { data: discountPreview } = useQuery({
     queryKey: ['pos-preview-discount', subtotal, strategyCode, customerId, previewItems],
-    queryFn: () => apiPost<DiscountPreviewDto>('/api/ban-hang/xem-truoc-giam-gia', {
+    queryFn: () => guiPostApi<DiscountPreviewDto>('/api/ban-hang/xem-truoc-giam-gia', {
       tamTinh: subtotal, maChienLuoc: strategyCode, idKhachHang: customerId > 0 ? customerId : null, danhSachMatHang: previewItems,
     }),
     enabled: subtotal > 0,
@@ -210,7 +210,7 @@ export function usePosCheckout() {
 
   const { data: inlineVietQr, isLoading: loadingInlineQr, error: inlineQrError } = useQuery({
     queryKey: ['pos-inline-vietqr', invoiceCode.trim(), Math.round(finalTotal)],
-    queryFn: () => apiPost<VietQrPayloadDto>('/api/vietqr/tao-ma', { maHoaDon: invoiceCode.trim(), soTien: Math.round(finalTotal) }),
+    queryFn: () => guiPostApi<VietQrPayloadDto>('/api/vietqr/tao-ma', { maHoaDon: invoiceCode.trim(), soTien: Math.round(finalTotal) }),
     enabled: paymentMethod === 'ChuyenKhoan' && Boolean(invoiceCode.trim()) && finalTotal > 0,
     retry: false,
   });
@@ -270,11 +270,11 @@ export function usePosCheckout() {
     }
     setPhoneLookupStatus('searching'); setPhoneLookupError(null);
     try {
-      const found = await apiGet<CustomerDto>(`/api/khach-hang/theo-so-dien-thoai?soDienThoai=${encodeURIComponent(trimmed)}`);
+      const found = await layApi<CustomerDto>(`/api/khach-hang/theo-so-dien-thoai?soDienThoai=${encodeURIComponent(trimmed)}`);
       setMatchedCustomer(found); setPhoneLookupStatus('found'); setNewCustomerName('');
     } catch (e) {
       setMatchedCustomer(null);
-      if (e instanceof ApiError && e.status === 404) { setPhoneLookupStatus('not_found'); setPhoneLookupError(null); }
+      if (e instanceof LoiApi && e.trangThai === 404) { setPhoneLookupStatus('not_found'); setPhoneLookupError(null); }
       else { setPhoneLookupStatus('error'); setPhoneLookupError(e instanceof Error ? e.message : 'Không thể tra cứu số điện thoại.'); }
     }
   };
@@ -286,12 +286,12 @@ export function usePosCheckout() {
     if (!trimmedName) throw new Error('Vui lòng nhập họ tên khách hàng mới.');
     setCreatingCustomer(true); setPhoneLookupError(null);
     try {
-      const created = await apiPost<CustomerDto>('/api/khach-hang/tao-nhanh', { soDienThoai: trimmedPhone, hoTen: trimmedName });
+      const created = await guiPostApi<CustomerDto>('/api/khach-hang/tao-nhanh', { soDienThoai: trimmedPhone, hoTen: trimmedName });
       setMatchedCustomer(created); setPhoneLookupStatus('found'); setNewCustomerName('');
       toast.success(`Đã tạo khách hàng mới: ${created.hoTen} (${created.maKhachHang})`);
       return created;
     } catch (e) {
-      setPhoneLookupError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể tạo khách hàng mới.');
+      setPhoneLookupError(e instanceof LoiApi || e instanceof Error ? e.message : 'Không thể tạo khách hàng mới.');
       throw e;
     } finally { setCreatingCustomer(false); }
   };
@@ -307,20 +307,20 @@ export function usePosCheckout() {
     if (!code) { clearPromoCode(true); return; }
     setCheckingPromo(true); setPromoError(null);
     try {
-      const promo = await apiGet<PromotionDto>(`/api/khuyen-mai/theo-ma?ma=${encodeURIComponent(code)}`);
+      const promo = await layApi<PromotionDto>(`/api/khuyen-mai/theo-ma?ma=${encodeURIComponent(code)}`);
       if (!promo.dangHoatDong) { setAppliedPromo(null); setPromoError(`Mã giảm giá '${promo.maKhuyenMai}' đang tạm khóa.`); return; }
-      const today = toIsoDateInput(new Date());
+      const today = chuyenSangONhapNgayIso(new Date());
       if (today < promo.ngayBatDau.slice(0, 10) || today > promo.ngayKetThuc.slice(0, 10)) {
         setAppliedPromo(null); setPromoError(`Mã giảm giá '${promo.maKhuyenMai}' đã hết hạn hoặc chưa đến ngày áp dụng.`); return;
       }
       if (subtotal > 0 && subtotal < promo.donHangToiThieu) {
-        setAppliedPromo(null); setPromoError(`Mã '${promo.maKhuyenMai}' yêu cầu đơn tối thiểu ${formatVnd(promo.donHangToiThieu)}.`); return;
+        setAppliedPromo(null); setPromoError(`Mã '${promo.maKhuyenMai}' yêu cầu đơn tối thiểu ${dinhDangTienVnd(promo.donHangToiThieu)}.`); return;
       }
       setPromoCodeInput(promo.maKhuyenMai); setAppliedPromo(promo);
       toast.success(`Đã áp dụng mã giảm giá ${promo.maKhuyenMai} — ${promo.tenChuongTrinh}`);
     } catch (e) {
       setAppliedPromo(null);
-      setPromoError(e instanceof ApiError && e.status === 404 ? `Không tìm thấy mã giảm giá '${code}'.` : (e instanceof Error ? e.message : 'Không thể kiểm tra mã giảm giá.'));
+      setPromoError(e instanceof LoiApi && e.trangThai === 404 ? `Không tìm thấy mã giảm giá '${code}'.` : (e instanceof Error ? e.message : 'Không thể kiểm tra mã giảm giá.'));
     } finally { setCheckingPromo(false); }
   };
 
@@ -335,7 +335,7 @@ export function usePosCheckout() {
       }
       const customerName = resolvedCustomer?.hoTen || 'Khách lẻ';
       const customerPhone = resolvedCustomer?.soDienThoai || undefined;
-      const result = await apiPost<CompleteSaleResultDto>('/api/ban-hang/hoa-don', {
+      const result = await guiPostApi<CompleteSaleResultDto>('/api/ban-hang/hoa-don', {
         maHoaDon: invoiceCode.trim(),
         danhSachMatHang: cart.map((c) => {
           const drugListPrice = drugMap.get(c.idThuoc)?.giaNiemYet;
@@ -365,9 +365,9 @@ export function usePosCheckout() {
       setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
-      refreshNow();
+      lamMoiNgay();
     },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi thanh toán.'),
+    onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi thanh toán.'),
   });
 
   return {
@@ -391,3 +391,5 @@ export function usePosCheckout() {
     quickCreateCustomer, clearPromoCode, applyPromoCode, checkoutMutation,
   };
 }
+
+export { usePosCheckout as useThanhToanPos };

@@ -1,15 +1,15 @@
 import type { CSSProperties } from 'react';
 import { ClipboardCheck, Plus, Search, Trash2 } from 'lucide-react';
-import { cn } from '../../lib/cn';
-import { formatDate, formatNumber, translateDocumentStatus } from '../../lib/formatters';
-import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
-import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { ApiError } from '../../lib/apiClient';
-import { getDisposalTypeMeta, type DisposalReceiptDto } from './disposal/disposalTypes';
-import { useStockDisposal } from './disposal/useStockDisposal';
-import { StockCountPanel } from './disposal/StockCountPanel';
-import { DisposalDraftModal } from './disposal/DisposalDraftModal';
+import { gopLop } from '../../thuVien/gopLop';
+import { dinhDangNgay, dinhDangSo, dichTrangThaiChungTu } from '../../thuVien/dinhDang';
+import { BangDuLieu, type CotBangDuLieu } from '../../thanhPhan/giaoDien/BangDuLieu';
+import { BieuNguLoiBieuMau } from '../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
+import { NhanTrangThai } from '../../thanhPhan/giaoDien/NhanTrangThai';
+import { LoiApi } from '../../thuVien/khachHangApi';
+import { getDisposalTypeMeta, type DisposalReceiptDto } from './xuatHuy/kieuXuatHuy';
+import { useStockDisposal } from './xuatHuy/useXuatHuyKho';
+import { StockCountPanel } from './xuatHuy/BangKiemKeKho';
+import { DisposalDraftModal } from './xuatHuy/HopThoaiPhieuXuatHuy';
 
 export function StockDisposalPage() {
   const state = useStockDisposal();
@@ -19,30 +19,30 @@ export function StockDisposalPage() {
     startNewDisposal, selectDisposal,
   } = state;
 
-  const disposalColumns: DataTableColumn<DisposalReceiptDto>[] = [
+  const disposalColumns: CotBangDuLieu<DisposalReceiptDto>[] = [
     {
-      key: 'code', header: 'Mã Biên Bản',
-      filterValue: (r) => r.maPhieuXuatHuy, filterPlaceholder: 'Tìm mã biên bản...',
-      render: (r) => <span className="font-mono-data font-bold text-primary whitespace-nowrap">{r.maPhieuXuatHuy}</span>,
+      khoa: 'code', tieuDe: 'Mã Biên Bản',
+      giaTriLoc: (r) => r.maPhieuXuatHuy, goiYLoc: 'Tìm mã biên bản...',
+      hienThi: (r) => <span className="font-mono-data font-bold text-primary whitespace-nowrap">{r.maPhieuXuatHuy}</span>,
     },
     {
-      key: 'type', header: 'Loại xuất',
-      filterValue: (r) => getDisposalTypeMeta(r.loaiXuatHuy).label, filterPlaceholder: 'Tìm loại xuất...',
-      render: (r) => { const meta = getDisposalTypeMeta(r.loaiXuatHuy); return <StatusBadge label={meta.label} tone={meta.tone} />; },
+      khoa: 'type', tieuDe: 'Loại xuất',
+      giaTriLoc: (r) => getDisposalTypeMeta(r.loaiXuatHuy).label, goiYLoc: 'Tìm loại xuất...',
+      hienThi: (r) => { const meta = getDisposalTypeMeta(r.loaiXuatHuy); return <NhanTrangThai nhan={meta.label} sacThai={meta.tone} />; },
     },
     {
-      key: 'date', header: 'Ngày lập',
-      filterValue: (r) => formatDate(r.ngayLap), filterPlaceholder: 'Tìm ngày (dd/MM/yyyy)...',
-      render: (r) => <span className="font-mono-data text-xs whitespace-nowrap">{formatDate(r.ngayLap)}</span>,
+      khoa: 'date', tieuDe: 'Ngày lập',
+      giaTriLoc: (r) => dinhDangNgay(r.ngayLap), goiYLoc: 'Tìm ngày (dd/MM/yyyy)...',
+      hienThi: (r) => <span className="font-mono-data text-xs whitespace-nowrap">{dinhDangNgay(r.ngayLap)}</span>,
     },
     {
-      key: 'loss', header: 'Thiệt hại (VNĐ)', align: 'right',
-      render: (r) => <span className="font-mono-data font-bold text-error whitespace-nowrap">{formatNumber(r.danhSachChiTiet.reduce((sum, i) => sum + i.soLuongXuatHuy * i.giaVonLichSu, 0))}</span>,
+      khoa: 'loss', tieuDe: 'Thiệt hại (VNĐ)', canLe: 'right',
+      hienThi: (r) => <span className="font-mono-data font-bold text-error whitespace-nowrap">{dinhDangSo(r.danhSachChiTiet.reduce((sum, i) => sum + i.soLuongXuatHuy * i.giaVonLichSu, 0))}</span>,
     },
     {
-      key: 'status', header: 'Trạng thái',
-      filterValue: (r) => translateDocumentStatus(r.trangThai), filterPlaceholder: 'Tìm trạng thái...',
-      render: (r) => <StatusBadge label={translateDocumentStatus(r.trangThai)} tone={r.trangThai === 'HoanTat' ? 'safe' : r.trangThai === 'DaHuy' ? 'danger' : 'mint'} />,
+      khoa: 'status', tieuDe: 'Trạng thái',
+      giaTriLoc: (r) => dichTrangThaiChungTu(r.trangThai), goiYLoc: 'Tìm trạng thái...',
+      hienThi: (r) => <NhanTrangThai nhan={dichTrangThaiChungTu(r.trangThai)} sacThai={r.trangThai === 'HoanTat' ? 'safe' : r.trangThai === 'DaHuy' ? 'danger' : 'mint'} />,
     },
   ];
 
@@ -59,7 +59,7 @@ export function StockDisposalPage() {
         <button
           type="button"
           onClick={() => setActiveTab('count')}
-          className={cn(
+          className={gopLop(
             'inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98]',
             activeTab === 'count'
               ? 'btn-primary-gradient btn-shine text-white shadow-sm'
@@ -72,7 +72,7 @@ export function StockDisposalPage() {
         <button
           type="button"
           onClick={() => setActiveTab('disposal')}
-          className={cn(
+          className={gopLop(
             'inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98]',
             activeTab === 'disposal'
               ? 'btn-primary-gradient btn-shine text-white shadow-sm'
@@ -102,9 +102,8 @@ export function StockDisposalPage() {
           </div>
 
           {isDisposalsError && (
-            <FormErrorBanner
-              message={
-                disposalsError instanceof ApiError || disposalsError instanceof Error
+            <BieuNguLoiBieuMau thongBao={
+                disposalsError instanceof LoiApi || disposalsError instanceof Error
                   ? disposalsError.message
                   : 'Không thể tải danh sách biên bản xuất hủy.'
               }
@@ -112,21 +111,21 @@ export function StockDisposalPage() {
           )}
 
           <div className="animate-intro-reveal" style={{ '--stagger-delay': '80ms' } as CSSProperties}>
-            <DataTable
-              columns={disposalColumns}
-              data={filteredDisposals}
-              rowKey={(r) => r.id}
-              loading={loadingDisposals}
-              onRowClick={selectDisposal}
-              rowClassName={(r) => (selectedId === r.id && disposalModalOpen ? 'bg-secondary-fixed/25' : '')}
-              pageSize={12}
-              renderFooter={(rows) => {
+            <BangDuLieu
+              cacCot={disposalColumns}
+              duLieu={filteredDisposals}
+              khoaDong={(r) => r.id}
+              dangTai={loadingDisposals}
+              khiNhanDong={selectDisposal}
+              lopDong={(r) => (selectedId === r.id && disposalModalOpen ? 'bg-secondary-fixed/25' : '')}
+              kichThuocTrang={12}
+              hienThiChanBang={(rows) => {
                 const completed = rows.filter((r) => r.trangThai === 'HoanTat');
                 const total = completed.reduce((sum, r) => sum + r.danhSachChiTiet.reduce((s, i) => s + i.soLuongXuatHuy * i.giaVonLichSu, 0), 0);
                 return (
                   <tr>
                     <td colSpan={3} className="py-3 px-4 font-bold text-on-surface">Tổng thiệt hại (Trạng thái Hoàn tất: {completed.length} biên bản)</td>
-                    <td className="py-3 px-4 text-right font-mono-data font-bold text-error whitespace-nowrap">{formatNumber(total)}</td>
+                    <td className="py-3 px-4 text-right font-mono-data font-bold text-error whitespace-nowrap">{dinhDangSo(total)}</td>
                     <td className="py-3 px-4 text-xs text-outline">VNĐ</td>
                   </tr>
                 );

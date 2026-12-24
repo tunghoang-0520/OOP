@@ -1,10 +1,10 @@
-import type { PromotionDiscountType } from '../../../lib/formatters';
+import type { LoaiGiamGiaKhuyenMai } from '../../../thuVien/dinhDang';
 
 export interface PromotionDto {
   id: number;
   maKhuyenMai: string;
   tenChuongTrinh: string;
-  loaiGiamGia: PromotionDiscountType;
+  loaiGiamGia: LoaiGiamGiaKhuyenMai;
   giaTriGiam: number;
   giamToiDa: number | null;
   donHangToiThieu: number;
@@ -78,3 +78,5 @@ export const USAGE_LIMIT_PRESETS: PresetOption[] = [
   { label: '500 lượt', value: '500' },
   { label: '1.000 lượt', value: '1000' },
 ];
+
+export type { PromotionDto as KhuyenMaiDto };

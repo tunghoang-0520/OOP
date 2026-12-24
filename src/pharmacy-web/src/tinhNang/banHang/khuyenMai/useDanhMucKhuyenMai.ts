@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, ApiError } from '../../../lib/apiClient';
-import { addDays, toIsoDateInput, type PromotionDiscountType } from '../../../lib/formatters';
-import { useAuth } from '../../../context/AuthContext';
-import type { PromotionDto } from './promotionTypes';
+import { xoaApi, layApi, guiPatchApi, guiPostApi, guiPutApi, LoiApi } from '../../../thuVien/khachHangApi';
+import { congNgay, chuyenSangONhapNgayIso, type LoaiGiamGiaKhuyenMai } from '../../../thuVien/dinhDang';
+import { useXacThuc } from '../../../nguCanh/NguCanhXacThuc';
+import type { PromotionDto } from './kieuKhuyenMai';
 
 export function usePromotionCatalog() {
-  const { hasRole } = useAuth();
-  const isAdmin = hasRole('QuanTriVien');
+  const { coVaiTro } = useXacThuc();
+  const isAdmin = coVaiTro('QuanTriVien');
   const qc = useQueryClient();
 
   const [keyword, setKeyword] = useState('');
@@ -19,12 +19,12 @@ export function usePromotionCatalog() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [promotionCode, setPromotionCode] = useState('');
   const [programName, setProgramName] = useState('');
-  const [discountType, setDiscountType] = useState<PromotionDiscountType>('PhanTram');
+  const [discountType, setDiscountType] = useState<LoaiGiamGiaKhuyenMai>('PhanTram');
   const [discountValue, setDiscountValue] = useState('10');
   const [maxDiscountAmount, setMaxDiscountAmount] = useState('');
   const [minOrderAmount, setMinOrderAmount] = useState('0');
-  const [startDate, setStartDate] = useState(toIsoDateInput(new Date()));
-  const [endDate, setEndDate] = useState(toIsoDateInput(addDays(new Date(), 30)));
+  const [startDate, setStartDate] = useState(chuyenSangONhapNgayIso(new Date()));
+  const [endDate, setEndDate] = useState(chuyenSangONhapNgayIso(congNgay(new Date(), 30)));
   const [description, setDescription] = useState('');
   const [usageLimit, setUsageLimit] = useState<string>('');
   const [selectedIsActive, setSelectedIsActive] = useState(true);
@@ -37,7 +37,7 @@ export function usePromotionCatalog() {
       if (keyword.trim()) p.set('tuKhoa', keyword.trim());
       if (statusFilter === 'active') p.set('dangHoatDong', 'true');
       if (statusFilter === 'inactive') p.set('dangHoatDong', 'false');
-      return apiGet<PromotionDto[]>(`/api/khuyen-mai?${p.toString()}`);
+      return layApi<PromotionDto[]>(`/api/khuyen-mai?${p.toString()}`);
     },
   });
 
@@ -54,8 +54,8 @@ export function usePromotionCatalog() {
     setDiscountValue('10');
     setMaxDiscountAmount('');
     setMinOrderAmount('0');
-    setStartDate(toIsoDateInput(new Date()));
-    setEndDate(toIsoDateInput(addDays(new Date(), 30)));
+    setStartDate(chuyenSangONhapNgayIso(new Date()));
+    setEndDate(chuyenSangONhapNgayIso(congNgay(new Date(), 30)));
     setDescription('');
     setUsageLimit('');
     setSelectedIsActive(true);
@@ -71,8 +71,8 @@ export function usePromotionCatalog() {
     setDiscountValue(String(p.giaTriGiam));
     setMaxDiscountAmount(p.giamToiDa ? String(p.giamToiDa) : '');
     setMinOrderAmount(String(p.donHangToiThieu));
-    setStartDate(toIsoDateInput(new Date(p.ngayBatDau)));
-    setEndDate(toIsoDateInput(new Date(p.ngayKetThuc)));
+    setStartDate(chuyenSangONhapNgayIso(new Date(p.ngayBatDau)));
+    setEndDate(chuyenSangONhapNgayIso(new Date(p.ngayKetThuc)));
     setDescription(p.moTa || '');
     setUsageLimit(p.gioiHanLuotDung != null ? String(p.gioiHanLuotDung) : '');
     setSelectedIsActive(p.dangHoatDong);
@@ -153,9 +153,9 @@ export function usePromotionCatalog() {
       };
 
       if (selectedId) {
-        await apiPut(`/api/khuyen-mai/${selectedId}`, payload);
+        await guiPutApi(`/api/khuyen-mai/${selectedId}`, payload);
       } else {
-        await apiPost('/api/khuyen-mai', payload);
+        await guiPostApi('/api/khuyen-mai', payload);
       }
     },
     onSuccess: () => {
@@ -164,22 +164,22 @@ export function usePromotionCatalog() {
       setFormModalOpen(false);
     },
     onError: (e) =>
-      setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi lưu khuyến mãi.'),
+      setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi lưu khuyến mãi.'),
   });
 
   const toggleMutation = useMutation({
     mutationFn: (d: { id: number; next: boolean }) =>
-      apiPatch(`/api/khuyen-mai/${d.id}/trang-thai`, { dangHoatDong: d.next }),
+      guiPatchApi(`/api/khuyen-mai/${d.id}/trang-thai`, { dangHoatDong: d.next }),
     onSuccess: () => {
       toast.success('Đã cập nhật trạng thái khuyến mãi.');
       qc.invalidateQueries({ queryKey: ['promotions'] });
       setSelectedIsActive((v) => !v);
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Không thể đổi trạng thái.'),
+    onError: (e) => toast.error(e instanceof LoiApi ? e.message : 'Không thể đổi trạng thái.'),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => apiDelete(`/api/khuyen-mai/${id}`),
+    mutationFn: (id: number) => xoaApi(`/api/khuyen-mai/${id}`),
     onSuccess: () => {
       toast.success('Đã xóa chương trình khuyến mãi.');
       qc.invalidateQueries({ queryKey: ['promotions'] });
@@ -189,7 +189,7 @@ export function usePromotionCatalog() {
     },
     onError: (e) => {
       setDeleteModalOpen(false);
-      const msg = e instanceof ApiError || e instanceof Error ? e.message : 'Không thể xóa khuyến mãi.';
+      const msg = e instanceof LoiApi || e instanceof Error ? e.message : 'Không thể xóa khuyến mãi.';
       setError(msg);
       toast.error(msg);
     },
@@ -239,5 +239,51 @@ export function usePromotionCatalog() {
     selectPromo,
     copyPromoCode,
     generatePromoCode,
+    // Vietnamese aliases
+    laQuanTriVien: isAdmin,
+    tuKhoa: keyword,
+    setTuKhoa: setKeyword,
+    locTrangThai: statusFilter,
+    setLocTrangThai: setStatusFilter,
+    dangMoHopThoaiXoa: deleteModalOpen,
+    setDangMoHopThoaiXoa: setDeleteModalOpen,
+    dangMoHopThoaiBieuMau: formModalOpen,
+    setDangMoHopThoaiBieuMau: setFormModalOpen,
+    maDaSaoChep: copiedCode,
+    idDangChon: selectedId,
+    khuyenMaiDangChon: selectedPromo,
+    maKhuyenMai: promotionCode,
+    setMaKhuyenMai: setPromotionCode,
+    tenChuongTrinh: programName,
+    setTenChuongTrinh: setProgramName,
+    loaiGiamGia: discountType,
+    setLoaiGiamGia: setDiscountType,
+    giaTriGiam: discountValue,
+    setGiaTriGiam: setDiscountValue,
+    giamToiDa: maxDiscountAmount,
+    setGiamToiDa: setMaxDiscountAmount,
+    donHangToiThieu: minOrderAmount,
+    setDonHangToiThieu: setMinOrderAmount,
+    ngayBatDau: startDate,
+    setNgayBatDau: setStartDate,
+    ngayKetThuc: endDate,
+    setNgayKetThuc: setEndDate,
+    moTa: description,
+    setMoTa: setDescription,
+    gioiHanLuotDung: usageLimit,
+    setGioiHanLuotDung: setUsageLimit,
+    trangThaiHoatDongDangChon: selectedIsActive,
+    loiBieuMau: error,
+    danhSachKhuyenMai: promotions,
+    dangTai: isLoading,
+    thaoTacLuu: saveMutation,
+    thaoTacDoiTrangThai: toggleMutation,
+    thaoTacXoa: deleteMutation,
+    batDauTaoMoi: startNew,
+    chonKhuyenMai: selectPromo,
+    saoChepMaKhuyenMai: copyPromoCode,
+    tuSinhMaKhuyenMai: generatePromoCode,
   };
 }
+
+export { usePromotionCatalog as useDanhMucKhuyenMai };

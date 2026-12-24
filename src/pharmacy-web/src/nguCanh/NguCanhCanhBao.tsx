@@ -100,7 +100,7 @@ export function NhaCungCapCanhBao({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useLuongCanhBao(): GiaTriNguCanhBao {
+export function useLuongCanhBao(): GiaTriNguCanhCanhBao {
   const nguCanh = useContext(NguCanhCanhBao);
   if (!nguCanh) {
     throw new Error('useLuongCanhBao phải được dùng bên trong NhaCungCapCanhBao');

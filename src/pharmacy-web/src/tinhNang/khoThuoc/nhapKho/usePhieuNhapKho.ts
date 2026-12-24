@@ -1,28 +1,28 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiGet, apiPost, apiPut, ApiError } from '../../../lib/apiClient';
-import { addDays, toIsoDateInput, type DocumentStatus } from '../../../lib/formatters';
-import { useAlertStream } from '../../../context/AlertStreamContext';
-import type { DrugUnitConversionDto } from '../useInventoryRules';
-import type { DrugDto, ImportReceiptDto, SupplierDto, WorkingImportLine } from './importTypes';
-import { printImportReceipt } from './importPrint';
+import { layApi, guiPostApi, guiPutApi, LoiApi } from '../../../thuVien/khachHangApi';
+import { congNgay, chuyenSangONhapNgayIso, type TrangThaiChungTu } from '../../../thuVien/dinhDang';
+import { useLuongCanhBao } from '../../../nguCanh/NguCanhCanhBao';
+import type { QuyDoiDonViThuocDto } from '../useQuyTacKho';
+import type { DrugDto, ImportReceiptDto, SupplierDto, WorkingImportLine } from './kieuPhieuNhap';
+import { printImportReceipt } from './inPhieuNhap';
 
 export function useImportReceipt() {
   const qc = useQueryClient();
-  const { refreshNow } = useAlertStream();
+  const { lamMoiNgay } = useLuongCanhBao();
 
   const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [filterFrom, setFilterFrom] = useState(toIsoDateInput(addDays(new Date(), -90)));
-  const [filterTo, setFilterTo] = useState(toIsoDateInput(new Date()));
+  const [filterFrom, setFilterFrom] = useState(chuyenSangONhapNgayIso(congNgay(new Date(), -90)));
+  const [filterTo, setFilterTo] = useState(chuyenSangONhapNgayIso(new Date()));
   const [filterStatus, setFilterStatus] = useState('');
   const [filterSupplierId, setFilterSupplierId] = useState('');
   const [filterKeyword, setFilterKeyword] = useState('');
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [currentStatus, setCurrentStatus] = useState<DocumentStatus>('Nhap');
+  const [currentStatus, setCurrentStatus] = useState<TrangThaiChungTu>('Nhap');
   const [receiptCode, setReceiptCode] = useState(`PNK-${Date.now().toString().slice(-6)}`);
-  const [documentDate, setDocumentDate] = useState(toIsoDateInput(new Date()));
+  const [documentDate, setDocumentDate] = useState(chuyenSangONhapNgayIso(new Date()));
   const [supplierId, setSupplierId] = useState(0);
   const [notes, setNotes] = useState('');
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -34,26 +34,26 @@ export function useImportReceipt() {
   const [lineDrugId, setLineDrugId] = useState(0);
   const [lineConversionFactor, setLineConversionFactor] = useState(1);
   const [lineBatchNo, setLineBatchNo] = useState('');
-  const [lineMfgDate, setLineMfgDate] = useState(toIsoDateInput(addDays(new Date(), -30)));
-  const [lineExpDate, setLineExpDate] = useState(toIsoDateInput(addDays(new Date(), 365)));
+  const [lineMfgDate, setLineMfgDate] = useState(chuyenSangONhapNgayIso(congNgay(new Date(), -30)));
+  const [lineExpDate, setLineExpDate] = useState(chuyenSangONhapNgayIso(congNgay(new Date(), 365)));
   const [lineQty, setLineQty] = useState(10);
   const [linePrice, setLinePrice] = useState(50000);
 
   const { data: drugs = [] } = useQuery({
     queryKey: ['catalog-drugs-all'],
-    queryFn: () => apiGet<DrugDto[]>('/api/danh-muc/thuoc'),
+    queryFn: () => layApi<DrugDto[]>('/api/danh-muc/thuoc'),
   });
 
   const { data: lineUnitConversions = [] } = useQuery({
     queryKey: ['drug-unit-conversions', lineDrugId],
-    queryFn: () => apiGet<DrugUnitConversionDto[]>(`/api/danh-muc/thuoc/${lineDrugId}/quy-doi-don-vi`),
+    queryFn: () => layApi<QuyDoiDonViThuocDto[]>(`/api/danh-muc/thuoc/${lineDrugId}/quy-doi-don-vi`),
     enabled: lineDrugId > 0,
     retry: false,
   });
 
   const { data: suppliers = [] } = useQuery({
     queryKey: ['catalog-suppliers-all'],
-    queryFn: () => apiGet<SupplierDto[]>('/api/danh-muc/nha-cung-cap'),
+    queryFn: () => layApi<SupplierDto[]>('/api/danh-muc/nha-cung-cap'),
   });
 
   const { data: receipts = [], isLoading } = useQuery({
@@ -63,7 +63,7 @@ export function useImportReceipt() {
       if (filterFrom) p.set('tuNgay', filterFrom);
       if (filterTo) p.set('denNgay', filterTo);
       if (filterStatus) p.set('trangThai', filterStatus);
-      return apiGet<ImportReceiptDto[]>(`/api/phieu-nhap?${p.toString()}`);
+      return layApi<ImportReceiptDto[]>(`/api/phieu-nhap?${p.toString()}`);
     },
   });
 
@@ -100,20 +100,20 @@ export function useImportReceipt() {
 
   const startNew = () => {
     setSelectedId(null); setCurrentStatus('Nhap'); setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
-    setDocumentDate(toIsoDateInput(new Date())); setSupplierId(suppliers[0]?.id || 0);
+    setDocumentDate(chuyenSangONhapNgayIso(new Date())); setSupplierId(suppliers[0]?.id || 0);
     setNotes('');
     setDiscountAmount(0); setVatPercent(0); setPaidAmount(0); setLines([]); setError(null);
   };
 
   const selectReceipt = (r: ImportReceiptDto) => {
     setSelectedId(r.id); setCurrentStatus(r.trangThai); setReceiptCode(r.maPhieuNhap);
-    setDocumentDate(toIsoDateInput(new Date(r.ngayLap))); setSupplierId(r.idNhaCungCap);
+    setDocumentDate(chuyenSangONhapNgayIso(new Date(r.ngayLap))); setSupplierId(r.idNhaCungCap);
     setNotes(r.ghiChu || ''); setDiscountAmount(r.soTienChietKhau ?? 0);
     setVatPercent(r.phanTramVat ?? 0); setPaidAmount(r.soTienDaThanhToan ?? 0);
     setLines(r.danhSachChiTiet.map((i) => ({
       idThuoc: i.idThuoc, soLo: i.soLo,
-      ngaySanXuat: toIsoDateInput(new Date(i.ngaySanXuat)),
-      hanSuDung: toIsoDateInput(new Date(i.hanSuDung)),
+      ngaySanXuat: chuyenSangONhapNgayIso(new Date(i.ngaySanXuat)),
+      hanSuDung: chuyenSangONhapNgayIso(new Date(i.hanSuDung)),
       soLuong: i.soLuong, donGiaNhap: i.donGiaNhap,
     })));
     setError(null); setDetailModalOpen(true);
@@ -124,14 +124,14 @@ export function useImportReceipt() {
     const copiedLines: WorkingImportLine[] = source
       ? source.danhSachChiTiet.map((i) => ({
           idThuoc: i.idThuoc, soLo: i.soLo,
-          ngaySanXuat: toIsoDateInput(new Date(i.ngaySanXuat)),
-          hanSuDung: toIsoDateInput(new Date(i.hanSuDung)),
+          ngaySanXuat: chuyenSangONhapNgayIso(new Date(i.ngaySanXuat)),
+          hanSuDung: chuyenSangONhapNgayIso(new Date(i.hanSuDung)),
           soLuong: i.soLuong, donGiaNhap: i.donGiaNhap,
         }))
       : lines.map((l) => ({ ...l }));
 
     setSelectedId(null); setCurrentStatus('Nhap'); setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
-    setDocumentDate(toIsoDateInput(new Date())); setSupplierId(source ? source.idNhaCungCap : supplierId);
+    setDocumentDate(chuyenSangONhapNgayIso(new Date())); setSupplierId(source ? source.idNhaCungCap : supplierId);
     setNotes(source ? source.ghiChu || '' : notes);
     setDiscountAmount(source ? (source.soTienChietKhau ?? 0) : effectiveDiscount);
     setVatPercent(source ? (source.phanTramVat ?? 0) : effectiveVatPercent);
@@ -173,16 +173,16 @@ export function useImportReceipt() {
         ghiChu: notes.trim() || null,
         soTienChietKhau: effectiveDiscount, phanTramVat: effectiveVatPercent, soTienDaThanhToan: 0, danhSachChiTiet: lines,
       };
-      if (selectedId) { await apiPut(`/api/phieu-nhap/${selectedId}`, payload); return selectedId; }
-      const res = await apiPost<{ id: number }>('/api/phieu-nhap', payload);
+      if (selectedId) { await guiPutApi(`/api/phieu-nhap/${selectedId}`, payload); return selectedId; }
+      const res = await guiPostApi<{ id: number }>('/api/phieu-nhap', payload);
       return res.id;
     },
     onSuccess: (id) => { toast.success('Đã lưu phiếu nhập nháp.'); setSelectedId(id); qc.invalidateQueries({ queryKey: ['imports'] }); },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi lưu phiếu nhập.'),
+    onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi lưu phiếu nhập.'),
   });
 
   const approveMutation = useMutation({
-    mutationFn: async () => { if (!selectedId) throw new Error('Vui lòng lưu nháp phiếu nhập trước khi duyệt.'); await apiPost(`/api/phieu-nhap/${selectedId}/duyet`); },
+    mutationFn: async () => { if (!selectedId) throw new Error('Vui lòng lưu nháp phiếu nhập trước khi duyệt.'); await guiPostApi(`/api/phieu-nhap/${selectedId}/duyet`); },
     onSuccess: () => {
       toast.success('Duyệt nhập kho thành công! Đã sinh lô FEFO và cập nhật công nợ NCC.');
       setCurrentStatus('HoanTat');
@@ -197,16 +197,16 @@ export function useImportReceipt() {
         'report-bc01',
         'report-bc02',
       ].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      refreshNow();
+      lamMoiNgay();
     },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Lỗi duyệt nhập kho.'),
+    onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi duyệt nhập kho.'),
   });
 
   const cancelMutation = useMutation({
     mutationFn: async () => {
       if (!selectedId) return;
       const reason = window.prompt('Nhập lý do hủy phiếu nhập:') || 'Hủy phiếu nhập';
-      await apiPost(`/api/phieu-nhap/${selectedId}/huy`, { lyDo: reason });
+      await guiPostApi(`/api/phieu-nhap/${selectedId}/huy`, { lyDo: reason });
     },
     onSuccess: () => {
       toast.success('Đã hủy phiếu nhập.');
@@ -223,9 +223,9 @@ export function useImportReceipt() {
         'report-bc01',
         'report-bc02',
       ].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      refreshNow();
+      lamMoiNgay();
     },
-    onError: (e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'Không thể hủy phiếu nhập.'),
+    onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Không thể hủy phiếu nhập.'),
   });
 
   return {

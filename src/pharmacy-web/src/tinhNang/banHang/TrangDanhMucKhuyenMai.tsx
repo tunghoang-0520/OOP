@@ -63,8 +63,8 @@ export function TrangDanhMucKhuyenMai() {
       tieuDe: 'Lượt dùng',
       hienThi: (khuyenMai) => (
         <ThanhTienDoLuotDung
-          soLuotDaDung={khuyenMai.soLuotDaDung ?? 0}
-          gioiHanLuotDung={khuyenMai.gioiHanLuotDung}
+          usedCount={khuyenMai.soLuotDaDung ?? 0}
+          usageLimit={khuyenMai.gioiHanLuotDung}
         />
       ),
     },
@@ -146,50 +146,50 @@ export function TrangDanhMucKhuyenMai() {
       </div>
 
       <HopThoaiKhuyenMai
-        dangMo={qlkm.dangMoHopThoaiBieuMau}
-        khiDong={() => qlkm.setDangMoHopThoaiBieuMau(false)}
-        dangMoHopThoaiXoa={qlkm.dangMoHopThoaiXoa}
-        khiMoHopThoaiXoa={() => qlkm.setDangMoHopThoaiXoa(true)}
-        khiDongHopThoaiXoa={() => qlkm.setDangMoHopThoaiXoa(false)}
-        laQuanTriVien={qlkm.laQuanTriVien}
-        idDangChon={qlkm.idDangChon}
-        khuyenMaiDangChon={qlkm.khuyenMaiDangChon}
-        maDaSaoChep={qlkm.maDaSaoChep}
-        maKhuyenMai={qlkm.maKhuyenMai}
-        khiThayDoiMaKhuyenMai={qlkm.setMaKhuyenMai}
-        tenChuongTrinh={qlkm.tenChuongTrinh}
-        khiThayDoiTenChuongTrinh={qlkm.setTenChuongTrinh}
-        loaiGiamGia={qlkm.loaiGiamGia}
-        khiThayDoiLoaiGiamGia={qlkm.setLoaiGiamGia}
-        giaTriGiam={qlkm.giaTriGiam}
-        khiThayDoiGiaTriGiam={qlkm.setGiaTriGiam}
-        giamToiDa={qlkm.giamToiDa}
-        khiThayDoiGiamToiDa={qlkm.setGiamToiDa}
-        donHangToiThieu={qlkm.donHangToiThieu}
-        khiThayDoiDonHangToiThieu={qlkm.setDonHangToiThieu}
-        ngayBatDau={qlkm.ngayBatDau}
-        khiThayDoiNgayBatDau={qlkm.setNgayBatDau}
-        ngayKetThuc={qlkm.ngayKetThuc}
-        khiThayDoiNgayKetThuc={qlkm.setNgayKetThuc}
-        moTa={qlkm.moTa}
-        khiThayDoiMoTa={qlkm.setMoTa}
-        gioiHanLuotDung={qlkm.gioiHanLuotDung}
-        khiThayDoiGioiHanLuotDung={qlkm.setGioiHanLuotDung}
-        trangThaiHoatDongDangChon={qlkm.trangThaiHoatDongDangChon}
-        loiBieuMau={qlkm.loiBieuMau}
-        dangLuu={qlkm.thaoTacLuu.isPending}
-        dangXoa={qlkm.thaoTacXoa.isPending}
-        khiSaoChepMa={qlkm.saoChepMaKhuyenMai}
-        khiTuSinhMa={qlkm.tuSinhMaKhuyenMai}
-        khiLuu={() => qlkm.thaoTacLuu.mutate()}
-        khiDoiTrangThai={() =>
+        open={qlkm.dangMoHopThoaiBieuMau}
+        onClose={() => qlkm.setDangMoHopThoaiBieuMau(false)}
+        deleteModalOpen={qlkm.dangMoHopThoaiXoa}
+        onOpenDeleteModal={() => qlkm.setDangMoHopThoaiXoa(true)}
+        onCloseDeleteModal={() => qlkm.setDangMoHopThoaiXoa(false)}
+        isAdmin={qlkm.laQuanTriVien}
+        selectedId={qlkm.idDangChon}
+        selectedPromo={qlkm.khuyenMaiDangChon}
+        copiedCode={qlkm.maDaSaoChep}
+        promotionCode={qlkm.maKhuyenMai}
+        onPromotionCodeChange={qlkm.setMaKhuyenMai}
+        programName={qlkm.tenChuongTrinh}
+        onProgramNameChange={qlkm.setTenChuongTrinh}
+        discountType={qlkm.loaiGiamGia}
+        onDiscountTypeChange={qlkm.setLoaiGiamGia}
+        discountValue={qlkm.giaTriGiam}
+        onDiscountValueChange={qlkm.setGiaTriGiam}
+        maxDiscountAmount={qlkm.giamToiDa}
+        onMaxDiscountAmountChange={qlkm.setGiamToiDa}
+        minOrderAmount={qlkm.donHangToiThieu}
+        onMinOrderAmountChange={qlkm.setDonHangToiThieu}
+        startDate={qlkm.ngayBatDau}
+        onStartDateChange={qlkm.setNgayBatDau}
+        endDate={qlkm.ngayKetThuc}
+        onEndDateChange={qlkm.setNgayKetThuc}
+        description={qlkm.moTa}
+        onDescriptionChange={qlkm.setMoTa}
+        usageLimit={qlkm.gioiHanLuotDung}
+        onUsageLimitChange={qlkm.setGioiHanLuotDung}
+        selectedIsActive={qlkm.trangThaiHoatDongDangChon}
+        error={qlkm.loiBieuMau}
+        isSaving={qlkm.thaoTacLuu.isPending}
+        isDeleting={qlkm.thaoTacXoa.isPending}
+        onCopyPromoCode={qlkm.saoChepMaKhuyenMai}
+        onGeneratePromoCode={qlkm.tuSinhMaKhuyenMai}
+        onSave={() => qlkm.thaoTacLuu.mutate()}
+        onToggleActive={() =>
           qlkm.idDangChon &&
           qlkm.thaoTacDoiTrangThai.mutate({
             id: qlkm.idDangChon,
-            trangThaiMoi: !qlkm.trangThaiHoatDongDangChon,
+            next: !qlkm.trangThaiHoatDongDangChon,
           })
         }
-        khiXacNhanXoa={() => qlkm.idDangChon && qlkm.thaoTacXoa.mutate(qlkm.idDangChon)}
+        onConfirmDelete={() => qlkm.idDangChon && qlkm.thaoTacXoa.mutate(qlkm.idDangChon)}
       />
     </div>
   );

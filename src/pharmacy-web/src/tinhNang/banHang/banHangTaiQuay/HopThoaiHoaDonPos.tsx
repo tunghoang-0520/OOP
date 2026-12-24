@@ -1,23 +1,17 @@
 import { Printer } from 'lucide-react';
-import { Modal } from '../../../components/ui/Modal';
+import { HopThoai } from '../../../thanhPhan/giaoDien/HopThoai';
 import {
-  PharmacyReceipt,
-  printPharmacyReceipt,
-  type PrintableReceiptPayload,
-} from '../PharmacyReceipt';
-import type { CompletedReceiptState, DrugDto, SalesPricingTaxRulesDto } from './posTypes';
+  MauInHoaDonNhaThuoc,
+  inHoaDonNhaThuoc,
+  type DuLieuHoaDonInDuoc,
+} from '../MauInHoaDonNhaThuoc';
+import type { HoSoNhaThuocDto } from '../../heThong/useHoSoNhaThuoc';
+import type { CompletedReceiptState, DrugDto, SalesPricingTaxRulesDto } from './kieuPos';
 
 interface PosReceiptModalProps {
   completedReceipt: CompletedReceiptState | null;
   onClose: () => void;
-  pharmacyProfile: {
-    pharmacyName: string;
-    pharmacyAddress: string;
-    pharmacyHotline: string;
-    pharmacyTaxCode: string;
-    gppCertificateNumber: string;
-    chiefPharmacistName: string;
-  };
+  pharmacyProfile: HoSoNhaThuocDto;
   salesRules: SalesPricingTaxRulesDto | undefined;
   drugMap: Map<number, DrugDto>;
 }
@@ -32,13 +26,13 @@ export function PosReceiptModal({
   drugMap,
 }: PosReceiptModalProps) {
   return (
-    <Modal
-      open={Boolean(completedReceipt)}
-      onClose={onClose}
-      title="Hóa đơn Thanh toán Thành công"
-      subtitle="Đã hoàn tất xuất kho FEFO"
-      maxWidthClass="max-w-lg"
-    >
+    <HopThoai
+      dangMo={Boolean(completedReceipt)}
+      khiDong={onClose}
+      tieuDe="Hóa đơn Thanh toán Thành công"
+      phuDe="Đã hoàn tất xuất kho FEFO"
+      lopChieuRongToiDa="max-w-lg"
+     noiDung={<>
       {completedReceipt && (() => {
         const inv = completedReceipt.result.hoaDon;
         const invSubtotal = inv.tamTinh || 0;
@@ -49,44 +43,44 @@ export function PosReceiptModal({
           return s + (linePayable * drugVat) / (100 + drugVat);
         }, 0);
 
-        const receiptPayload: PrintableReceiptPayload = {
-          invoiceCode: inv.maHoaDon,
-          documentDate: inv.ngayLap,
-          pharmacyName: pharmacyProfile.pharmacyName,
-          pharmacyAddress: pharmacyProfile.pharmacyAddress,
-          pharmacyHotline: pharmacyProfile.pharmacyHotline,
-          pharmacyTaxCode: pharmacyProfile.pharmacyTaxCode,
-          gppCertificateNumber: pharmacyProfile.gppCertificateNumber,
-          chiefPharmacistName: pharmacyProfile.chiefPharmacistName,
-          customerName: completedReceipt.customerName,
-          customerPhone: completedReceipt.customerPhone,
-          paymentMethod: inv.phuongThucThanhToan,
-          subtotal: inv.tamTinh,
-          discountAmount: inv.soTienGiam,
-          vatAmount: vatSum,
-          totalAmount: inv.tongThanhToan,
-          items: inv.chiTiet.map((it) => {
+        const receiptPayload: DuLieuHoaDonInDuoc = {
+          maHoaDon: inv.maHoaDon,
+          ngayLap: inv.ngayLap,
+          tenNhaThuoc: pharmacyProfile.tenNhaThuoc,
+          diaChiNhaThuoc: pharmacyProfile.diaChiNhaThuoc,
+          duongDayNongNhaThuoc: pharmacyProfile.duongDayNongNhaThuoc,
+          maSoThueNhaThuoc: pharmacyProfile.maSoThueNhaThuoc,
+          soChungNhanGpp: pharmacyProfile.soChungNhanGpp,
+          tenDuocSiPhuTrach: pharmacyProfile.tenDuocSiPhuTrach,
+          tenKhachHang: completedReceipt.customerName,
+          soDienThoaiKhachHang: completedReceipt.customerPhone,
+          phuongThucThanhToan: inv.phuongThucThanhToan,
+          tamTinh: inv.tamTinh,
+          soTienGiam: inv.soTienGiam,
+          tienThueVat: vatSum,
+          tongThanhToan: inv.tongThanhToan,
+          danhSachMatHang: inv.chiTiet.map((it) => {
             const drug = drugMap.get(it.idThuoc);
             return {
-              drugName: drug?.tenThuoc || `Thuốc #${it.idThuoc}`,
-              batchInfo: `Lô #${it.idLoThuoc}`,
-              unit: drug?.donViTinh || '—',
-              quantity: it.soLuong,
-              unitPrice: it.donGiaBanLichSu,
-              lineTotal: it.soLuong * it.donGiaBanLichSu,
+              tenThuoc: drug?.tenThuoc || `Thuốc #${it.idThuoc}`,
+              thongTinLo: `Lô #${it.idLoThuoc}`,
+              donViTinh: drug?.donViTinh || '—',
+              soLuong: it.soLuong,
+              donGia: it.donGiaBanLichSu,
+              thanhTien: it.soLuong * it.donGiaBanLichSu,
             };
           }),
         };
 
         return (
           <div className="space-y-4">
-            <PharmacyReceipt data={receiptPayload} elementId={POS_RECEIPT_ELEMENT_ID} />
+            <MauInHoaDonNhaThuoc duLieu={receiptPayload} maPhanTu={POS_RECEIPT_ELEMENT_ID} />
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() =>
-                  printPharmacyReceipt(POS_RECEIPT_ELEMENT_ID, `Hóa đơn ${inv.maHoaDon}`)
+                  inHoaDonNhaThuoc(POS_RECEIPT_ELEMENT_ID, `Hóa đơn ${inv.maHoaDon}`)
                 }
                 className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-xs font-semibold cursor-pointer"
               >
@@ -103,6 +97,6 @@ export function PosReceiptModal({
           </div>
         );
       })()}
-    </Modal>
+    </>} />
   );
 }

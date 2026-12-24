@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react';
 import { AlertTriangle, ArrowRight, ClipboardCheck, PackageMinus, Printer, Search, Wallet } from 'lucide-react';
-import { cn } from '../../../lib/cn';
-import { formatDate, formatNumber, formatVnd } from '../../../lib/formatters';
-import { DateInputVi } from '../../../components/ui/DateInputVi';
-import { NumberInput } from '../../../components/ui/NumberInput';
-import type { useStockDisposal } from './useStockDisposal';
+import { gopLop } from '../../../thuVien/gopLop';
+import { dinhDangNgay, dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
+import { OChonNgayVi } from '../../../thanhPhan/giaoDien/OChonNgayVi';
+import { ONhapSo } from '../../../thanhPhan/giaoDien/ONhapSo';
+import type { useStockDisposal } from './useXuatHuyKho';
 
 type DisposalState = ReturnType<typeof useStockDisposal>;
 
@@ -21,7 +21,7 @@ export function StockCountPanel({ state }: { state: DisposalState }) {
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3 shadow-clinical animate-intro-reveal">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold text-on-surface-variant">Ngày đối chiếu:</span>
-          <DateInputVi value={countRefDate} onChange={setCountRefDate} />
+          <OChonNgayVi giaTri={countRefDate} khiThayDoi={setCountRefDate} />
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -85,7 +85,7 @@ export function StockCountPanel({ state }: { state: DisposalState }) {
                 <PackageMinus className="w-3.5 h-3.5" />
               </div>
             </div>
-            <div className="font-mono-data text-2xl font-bold text-on-surface mt-1">{formatNumber(evalResult.danhSachMuc.reduce((sum, i) => sum + i.soLuongDeXuatXuatHuy, 0))}</div>
+            <div className="font-mono-data text-2xl font-bold text-on-surface mt-1">{dinhDangSo(evalResult.danhSachMuc.reduce((sum, i) => sum + i.soLuongDeXuatXuatHuy, 0))}</div>
           </div>
           <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-error/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '240ms' } as CSSProperties}>
             <div className="flex items-center justify-between">
@@ -94,7 +94,7 @@ export function StockCountPanel({ state }: { state: DisposalState }) {
                 <Wallet className="w-3.5 h-3.5" />
               </div>
             </div>
-            <div className="font-mono-data text-2xl font-bold text-error mt-1">{formatVnd(evalResult.tongGiaTriThietHaiThieu)}</div>
+            <div className="font-mono-data text-2xl font-bold text-error mt-1">{dinhDangTienVnd(evalResult.tongGiaTriThietHaiThieu)}</div>
           </div>
         </div>
       )}
@@ -123,26 +123,26 @@ export function StockCountPanel({ state }: { state: DisposalState }) {
                 const diff = row.soLuongThucTe - row.soLuongSoSach;
                 const isExpiredRow = new Date(row.hanSuDung).getTime() <= new Date(countRefDate).setHours(23, 59, 59, 999);
                 return (
-                  <tr key={row.idLoThuoc} className={cn(diff < 0 && 'bg-rose-50/40', isExpiredRow && diff === 0 && 'bg-amber-50/35')}>
+                  <tr key={row.idLoThuoc} className={gopLop(diff < 0 && 'bg-rose-50/40', isExpiredRow && diff === 0 && 'bg-amber-50/35')}>
                     <td className="py-2.5 px-4 font-mono-data font-bold text-primary whitespace-nowrap">{row.soLo}</td>
                     <td className="py-2.5 px-4 font-medium">{row.tenThuoc}</td>
                     <td className="py-2.5 px-4 font-mono-data whitespace-nowrap">
-                      <span>{formatDate(row.hanSuDung)}</span>
+                      <span>{dinhDangNgay(row.hanSuDung)}</span>
                       {isExpiredRow && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Hết hạn</span>}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono-data font-bold">{formatNumber(row.soLuongSoSach)}</td>
+                    <td className="py-2.5 px-4 text-right font-mono-data font-bold">{dinhDangSo(row.soLuongSoSach)}</td>
                     <td className="py-2.5 px-4 text-right">
-                      <NumberInput
+                      <ONhapSo
                         min={0}
-                        value={row.soLuongThucTe}
-                        onValueChange={(val) => {
+                        giaTri={row.soLuongThucTe}
+                        khiThayDoiGiaTri={(val) => {
                           const safeVal = Math.max(0, val);
                           setCountRows((prev) => prev.map((r) => (r.idLoThuoc === row.idLoThuoc ? { ...r, soLuongThucTe: safeVal } : r)));
                         }}
                         className="w-24 h-8 px-2 text-right rounded-md border border-input-border bg-surface-lowest font-mono-data transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
                       />
                     </td>
-                    <td className={cn('py-2.5 px-4 text-right font-mono-data font-bold', diff < 0 ? 'text-error' : diff > 0 ? 'text-tertiary' : 'text-outline')}>
+                    <td className={gopLop('py-2.5 px-4 text-right font-mono-data font-bold', diff < 0 ? 'text-error' : diff > 0 ? 'text-tertiary' : 'text-outline')}>
                       {diff > 0 ? `+${diff}` : diff}
                     </td>
                     <td className="py-2.5 px-4">
