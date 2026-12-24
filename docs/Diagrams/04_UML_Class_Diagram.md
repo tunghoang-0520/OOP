@@ -1,16 +1,16 @@
 # Sơ đồ Lớp UML Tổng thể (UML Class Diagram — 50 Lớp & Interface Thực chất)
 
-> Đồng bộ **1–1 tuyệt đối** với mã nguồn C# trên nhánh `main` và Composition Root [`PharmacyComposition.cs`](../../src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs).  
+> Đồng bộ **1–1 tuyệt đối** với mã nguồn C# và Composition Root [`CauHinhPhuThuoc.cs`](../../src/NhaThuoc.WebApi/TiemPhuThuoc/CauHinhPhuThuoc.cs).  
 > Đáp ứng tiêu chí **`4.1`**, **`4.4`**, **`4.5`**, **`4.6`** của [Checklist_BTL_HTTTQL_v2026.md](../Checklist_BTL_HTTTQL_v2026.md).
 
 ## 1. Thống kê tổng quan & Quy tắc đếm lớp thực chất
 
 | Phân hệ / Tầng | Số lớp / interface | Phạm vi thực chất |
 | :--- | :---: | :--- |
-| **`Pharmacy.Shared`** (`[Shared]`) | **14** | 3 abstract base classes (`BaseEntity`, `BaseDocument`, `PersonBase`), 3 Domain Entities dùng chung (`Drug`, `DrugUnitConversion`, `User`), 8 Interfaces hợp đồng/bảo mật |
-| **`Pharmacy.Inventory`** (`[TV1]`) | **16** | 7 Domain Entities, 5 Services (`FefoAllocator`, `InventoryService`, `ProcurementService`, `StockDisposalService`, `SupplierDebtPaymentService`), 1 Engine đa hình (`DocumentAuditEngine`), 3 lớp Pattern (`ReportExporterFactory`, `LowStockAlertObserver`, `NearExpiryAlertObserver`) |
-| **`Pharmacy.Sales`** (`[TV2]`) | **16** | 6 Domain Entities, 1 Interface + 4 Strategy classes, 1 Resolver, 2 lớp Observer/EventBus, 1 Facade (`PharmacyCheckoutFacade`), 1 Service (`ReturnExchangeService`) |
-| **`Pharmacy.Infrastructure`** (`[Infrastructure]`) | **4** | `SqlUnitOfWork`, `ExcelReportExporter`, `PdfReportExporter`, `Pbkdf2PasswordHasher` (chứng minh DIP & Realization) |
+| **`NhaThuoc.DungChung`** (`[Shared]`) | **14** | 3 abstract base classes (`ThucTheCoSo`, `ChungTuCoSo`, `DoiTuongNguoiCoSo`), 3 Domain Entities dùng chung (`Thuoc`, `QuyDoiDonViThuoc`, `NguoiDung`), 8 Interfaces hợp đồng/bảo mật |
+| **`NhaThuoc.KhoThuoc`** (`[TV2]`) | **16** | 7 Domain Entities, 5 Services (`BoPhanBoFefo`, `DichVuKho`, `DichVuNhapHang`, `DichVuXuatHuyKho`, `DichVuThanhToanCongNo`), 1 Engine đa hình (`BoKiemToanChungTu`), 3 lớp Pattern (`NhaMayXuatBaoCaoFactory`, `QuanSatTonThapObserver`, `QuanSatCanHanObserver`) |
+| **`NhaThuoc.BanHang`** (`[TV1]`) | **16** | 6 Domain Entities, 1 Interface + 4 Strategy classes, 1 Resolver, 2 lớp Observer/EventBus, 1 Facade (`ThanhToanFacade`), 1 Service (`DichVuDoiTra`) |
+| **`NhaThuoc.HaTang`** (`[Infrastructure]`) | **4** | `DonViCongViecSql`, `BoXuatExcel`, `BoXuatPdf`, `BoBamMatKhauPbkdf2` (chứng minh DIP & Realization) |
 | **Tổng cộng** | **50** | **100% lớp/interface có hành vi/bất biến/hợp đồng thực chất** (KHÔNG tính DTO rỗng, Enum ≤ 2 giá trị, `Program.cs` hay tệp sinh tự động) |
 
 ---
@@ -21,35 +21,35 @@
 classDiagram
     direction TB
 
-    namespace Pharmacy_Shared {
-        class BaseEntity {
+    namespace NhaThuoc_DungChung {
+        class ThucTheCoSo {
             <<abstract>>
             +int Id
             +DateTime CreatedAt
             +DateTime? UpdatedAt
-            #BaseEntity(int id, DateTime? createdAt, DateTime? updatedAt)
+            #ThucTheCoSo(int id, DateTime? createdAt, DateTime? updatedAt)
             +SetId(int id) void
             +MarkUpdated(DateTime? now) void
             +Equals(object? obj) bool
             +GetHashCode() int
         }
 
-        class BaseDocument {
+        class ChungTuCoSo {
             <<abstract>>
             +string DocumentCode
             +DateTime DocumentDate
             +int CreatedByUserId
-            +DocumentStatus Status
+            +TrangThaiChungTu Status
             +string? Notes
             +string DocumentTypeCode*
-            #EnsureStatus(DocumentStatus expected, string actionName) void
+            #EnsureStatus(TrangThaiChungTu expected, string actionName) void
             +UpdateNote(string? notes, DateTime? now) void
             +CalculateTotalAmount()* decimal
             +ValidateBusinessInvariants()* void
-            +GetLedgerSummary()* DocumentLedgerSummary
+            +GetLedgerSummary()* TomTatSoCaiChungTu
         }
 
-        class PersonBase {
+        class DoiTuongNguoiCoSo {
             <<abstract>>
             +string Code
             +string FullName
@@ -64,7 +64,7 @@ classDiagram
             +GetContactSummary() string
         }
 
-        class Drug {
+        class Thuoc {
             +string DrugCode
             +string? Barcode
             +string DrugName
@@ -85,7 +85,7 @@ classDiagram
             +Activate(DateTime? now) void
         }
 
-        class DrugUnitConversion {
+        class QuyDoiDonViThuoc {
             +int DrugId
             +string UnitName
             +int ConversionFactor
@@ -94,94 +94,94 @@ classDiagram
             +int SortOrder
         }
 
-        class User {
+        class NguoiDung {
             +string UserCode
             +string Username
             +string PasswordHash
-            +UserRole Role
+            +VaiTroNguoiDung Role
             +string? Degree
             +string? DegreeNumber
             +string? DegreeIssuedBy
             +DateTime? DegreeIssuedDate
             +string? DegreeImageUrl
-            +CreateWithPlainPassword(string userCode, string username, string plainPassword, string fullName, UserRole role, IPasswordHasher passwordHasher)$ User
+            +CreateWithPlainPassword(string userCode, string username, string plainPassword, string fullName, VaiTroNguoiDung role, IBoBamMatKhau passwordHasher)$ NguoiDung
             +UpdateDegree(string? degree, string? degreeNumber, string? degreeIssuedBy, DateTime? degreeIssuedDate, string? degreeImageUrl, DateTime? now) void
-            +VerifyPassword(string plainPassword, IPasswordHasher passwordHasher) bool
+            +XacThucMatKhau(string plainPassword, IBoBamMatKhau passwordHasher) bool
             +EnsureAccountActive() void
-            +ChangePassword(string currentPlainPassword, string newPlainPassword, IPasswordHasher passwordHasher, DateTime? now) void
-            +ResetPassword(string newPlainPassword, IPasswordHasher passwordHasher, DateTime? now) void
+            +ChangePassword(string currentPlainPassword, string newPlainPassword, IBoBamMatKhau passwordHasher, DateTime? now) void
+            +ResetPassword(string newPlainPassword, IBoBamMatKhau passwordHasher, DateTime? now) void
             +LockAccount(DateTime? now) void
             +UnlockAccount(DateTime? now) void
-            +ChangeRole(UserRole newRole, DateTime? now) void
-            +HasRole(UserRole role) bool
-            +HasAnyRole(UserRole[] roles) bool
+            +ChangeRole(VaiTroNguoiDung newRole, DateTime? now) void
+            +HasRole(VaiTroNguoiDung role) bool
+            +HasAnyRole(VaiTroNguoiDung[] roles) bool
             +GetDisplayProfile() string
             +GetContactSummary() string
         }
 
-        class IUnitOfWork {
+        class IDonViCongViec {
             <<interface>>
             +bool HasActiveTransaction
-            +BeginTransaction() void
-            +Commit() void
-            +Rollback() void
+            +BatDauGiaoDich() void
+            +XacNhanGiaoDich() void
+            +HoanTacGiaoDich() void
         }
 
-        class IInventoryService {
+        class IDichVuKho {
             <<interface>>
-            +AllocateAndDeductFefo(int drugId, int quantity, DateTime saleDate, IUnitOfWork uow) IReadOnlyList~BatchAllocationResult~
-            +RestoreBatchStock(IReadOnlyList~BatchRestoreRequest~ items, IUnitOfWork uow) void
-            +DeductSpecificBatchStock(IReadOnlyList~BatchDeductRequest~ items, DateTime referenceDate, IUnitOfWork uow) void
-            +RecordDefectiveReturnForDisposal(string returnDocumentCode, IReadOnlyList~BatchRestoreRequest~ defectiveItems, int actorUserId, DateTime returnDate, IUnitOfWork uow) void
+            +PhanBoVaTruKhoFefo(int drugId, int quantity, DateTime saleDate, IDonViCongViec uow) IReadOnlyList~KetQuaPhanBoLo~
+            +HoanTonLoThuoc(IReadOnlyList~YeuCauHoanTonLo~ items, IDonViCongViec uow) void
+            +DeductSpecificBatchStock(IReadOnlyList~YeuCauTruTonLo~ items, DateTime referenceDate, IDonViCongViec uow) void
+            +RecordDefectiveReturnForDisposal(string returnDocumentCode, IReadOnlyList~YeuCauHoanTonLo~ defectiveItems, int actorUserId, DateTime returnDate, IDonViCongViec uow) void
         }
 
-        class IInventoryQueryService {
+        class IDichVuTruyVanKho {
             <<interface>>
-            +GetDrugInfo(int drugId) DrugSummaryDto?
-            +SearchAvailableDrugs(string? keyword) IReadOnlyList~DrugSummaryDto~
-            +GetDrugUnitConversions(int drugId) IReadOnlyList~DrugUnitConversionInfoDto~
+            +GetDrugInfo(int drugId) ThongTinTomTatThuocDto?
+            +SearchAvailableDrugs(string? keyword) IReadOnlyList~ThongTinTomTatThuocDto~
+            +GetDrugUnitConversions(int drugId) IReadOnlyList~ThongTinQuyDoiDonViDto~
         }
 
-        class IPharmacyEventBus {
+        class ITrucSuKienNhaThuoc {
             <<interface>>
-            +Subscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
-            +Unsubscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
+            +Subscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
+            +Unsubscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
             +Publish~TEvent~(TEvent domainEvent) void
         }
 
-        class IPharmacyEventObserver {
+        class IBoQuanSatSuKien {
             <<interface>>
             +Handle(TEvent domainEvent) void
         }
 
-        class IReportExporter {
+        class IBoXuatBaoCao {
             <<interface>>
             +string FormatCode
             +string DisplayName
             +string FileExtension
-            +Export(ReportExportRequest request, string outputFilePath) void
+            +XuatBaoCao(YeuCauXuatBaoCao request, string outputFilePath) void
         }
 
-        class IPasswordHasher {
+        class IBoBamMatKhau {
             <<interface>>
-            +HashPassword(string plainPassword) string
-            +VerifyPassword(string plainPassword, string storedHash) bool
+            +BamMatKhau(string plainPassword) string
+            +XacThucMatKhau(string plainPassword, string storedHash) bool
         }
 
-        class ICurrentUserContext {
+        class INguoiDungHienTai {
             <<interface>>
             +int? UserId
             +string? Username
             +string? FullName
-            +UserRole? Role
+            +VaiTroNguoiDung? Role
             +bool IsAuthenticated
-            +SetCurrentUser(int userId, string username, string fullName, UserRole role) void
+            +SetCurrentUser(int userId, string username, string fullName, VaiTroNguoiDung role) void
             +Clear() void
         }
     }
 
-    namespace Pharmacy_Inventory_TV1 {
-        class Supplier {
+    namespace NhaThuoc_KhoThuoc_TV2 {
+        class NhaCungCap {
             +string SupplierCode
             +string SupplierName
             +string? TaxCode
@@ -195,7 +195,7 @@ classDiagram
             +GetContactSummary() string
         }
 
-        class DrugBatch {
+        class LoThuoc {
             +int DrugId
             +int ImportReceiptId
             +string BatchNumber
@@ -204,22 +204,22 @@ classDiagram
             +int InitialQuantity
             +int QuantityOnHand
             +decimal HistoricalCostPrice
-            +BatchStatus Status
+            +TrangThaiLoThuoc Status
             +IsExpiredAt(DateTime referenceDate) bool
             +IsNearExpiryAt(DateTime referenceDate, int warningDays) bool
             +IsSellableAt(DateTime saleDate) bool
             +CanCancelImport() bool
             +CalculateRemainingStockValue() decimal
-            +DeductStock(int quantity, DateTime saleDate, DateTime? now) void
-            +RestoreStock(int quantity, DateTime? now) void
+            +TruTonKho(int quantity, DateTime saleDate, DateTime? now) void
+            +HoanTonKho(int quantity, DateTime? now) void
             +ReverseRestoredStock(int quantity, DateTime? now) void
             +MarkExpired(DateTime referenceDate, DateTime? now) void
             +DisposeStock(int disposeQuantity, DateTime? now) void
             +AdjustStockQuantity(int actualQuantity, DateTime? now) void
         }
 
-        class ImportReceipt {
-            -List~ImportReceiptItem~ _items
+        class PhieuNhap {
+            -List~ChiTietPhieuNhap~ _items
             +int SupplierId
             +decimal DiscountAmount
             +decimal VatPercent
@@ -228,22 +228,22 @@ classDiagram
             +decimal TotalImportAmount
             +decimal DebtIncreaseAmount
             +string ImportReceiptCode
-            +IReadOnlyList~ImportReceiptItem~ Items
+            +IReadOnlyList~ChiTietPhieuNhap~ Items
             +string DocumentTypeCode
             +SetFinancialTerms(decimal discountAmount, decimal vatPercent, decimal paidAmount, DateTime? now) void
             +ChangeSupplier(int supplierId, DateTime? now) void
-            +AddLineItem(int drugId, string batchNumber, DateTime manufactureDate, DateTime expiryDate, int quantity, decimal unitImportPrice, DateTime? now) ImportReceiptItem
+            +AddLineItem(int drugId, string batchNumber, DateTime manufactureDate, DateTime expiryDate, int quantity, decimal unitImportPrice, DateTime? now) ChiTietPhieuNhap
             +UpdateLineItem(int drugId, string oldBatchNumber, string newBatchNumber, DateTime manufactureDate, DateTime expiryDate, int quantity, decimal unitImportPrice, DateTime? now) void
             +RemoveLineItem(int drugId, string batchNumber, DateTime? now) void
-            +Approve(DateTime? now) IReadOnlyList~DrugBatch~
+            +Approve(DateTime? now) IReadOnlyList~LoThuoc~
             +Cancel(bool hasUsedBatches, string? reason, DateTime? now) void
             +CalculateSubtotal() decimal
             +CalculateTotalAmount() decimal
             +ValidateBusinessInvariants() void
-            +GetLedgerSummary() DocumentLedgerSummary
+            +GetLedgerSummary() TomTatSoCaiChungTu
         }
 
-        class ImportReceiptItem {
+        class ChiTietPhieuNhap {
             +int ImportReceiptId
             +int DrugId
             +string BatchNumber
@@ -256,29 +256,29 @@ classDiagram
             +UpdateLine(string batchNumber, DateTime manufactureDate, DateTime expiryDate, int quantity, decimal unitImportPrice, DateTime? now) void
         }
 
-        class DisposalReceipt {
-            -List~DisposalReceiptItem~ _items
+        class PhieuXuatHuy {
+            -List~ChiTietPhieuXuatHuy~ _items
             +string DisposalReceiptCode
             +bool IsFromDefectiveReturn
             +string DisposalReason
-            +DisposalType DisposalType
+            +LoaiXuatHuy LoaiXuatHuy
             +int? ApprovedByUserId
             +DateTime? ApprovedAt
-            +IReadOnlyList~DisposalReceiptItem~ Items
+            +IReadOnlyList~ChiTietPhieuXuatHuy~ Items
             +string DocumentTypeCode
             +UpdateReason(string disposalReason, DateTime? now) void
-            +UpdateDisposalType(DisposalType disposalType, DateTime? now) void
-            +AddLineItem(int batchId, int disposedQuantity, decimal historicalCostPrice, DateTime? now) DisposalReceiptItem
+            +UpdateDisposalType(LoaiXuatHuy disposalType, DateTime? now) void
+            +AddLineItem(int batchId, int disposedQuantity, decimal historicalCostPrice, DateTime? now) ChiTietPhieuXuatHuy
             +UpdateLineItem(int batchId, int disposedQuantity, DateTime? now) void
             +RemoveLineItem(int batchId, DateTime? now) void
             +Approve(int approvedByUserId, DateTime? now) void
             +Cancel(string? reason, DateTime? now) void
             +CalculateTotalAmount() decimal
             +ValidateBusinessInvariants() void
-            +GetLedgerSummary() DocumentLedgerSummary
+            +GetLedgerSummary() TomTatSoCaiChungTu
         }
 
-        class DisposalReceiptItem {
+        class ChiTietPhieuXuatHuy {
             +int DisposalReceiptId
             +int BatchId
             +int DisposedQuantity
@@ -287,113 +287,113 @@ classDiagram
             +UpdateQuantity(int disposedQuantity, DateTime? now) void
         }
 
-        class SupplierDebtPayment {
+        class PhieuThanhToanCongNo {
             +string PaymentCode
             +DateTime PaymentDate
             +int SupplierId
             +decimal PaymentAmount
-            +PaymentMethod PaymentMethod
+            +PhuongThucThanhToan PhuongThucThanhToan
             +string? ReferenceNumber
             +string? CancelReason
             +int? CancelledByUserId
             +DateTime? CancelledAt
             +string DocumentTypeCode
             +Complete(decimal currentSupplierDebt, DateTime? now) void
-            +Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
+            +Cancel(VaiTroNguoiDung actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
             +CalculateTotalAmount() decimal
             +ValidateBusinessInvariants() void
-            +GetLedgerSummary() DocumentLedgerSummary
+            +GetLedgerSummary() TomTatSoCaiChungTu
         }
 
-        class FefoAllocator {
-            +Allocate(int drugId, int requestedQuantity, DateTime saleDate, IEnumerable~DrugBatch~ candidateBatches, DateTime? now, string stockOutStrategy, int nearExpiryLockDays) IReadOnlyList~BatchAllocationResult~
+        class BoPhanBoFefo {
+            +Allocate(int drugId, int requestedQuantity, DateTime saleDate, IEnumerable~LoThuoc~ candidateBatches, DateTime? now, string stockOutStrategy, int nearExpiryLockDays) IReadOnlyList~KetQuaPhanBoLo~
         }
 
-        class InventoryService {
-            -IDrugRepository _drugRepo
-            -IDrugBatchRepository _batchRepo
-            -FefoAllocator _fefoAllocator
-            -IPharmacyEventBus _eventBus
-            -IDisposalReceiptRepository? _disposalRepo
-            -ISystemConfigProvider? _systemConfigProvider
-            -IDrugUnitConversionRepository? _unitConversionRepo
-            +AllocateAndDeductFefo(int drugId, int quantity, DateTime saleDate, IUnitOfWork uow) IReadOnlyList~BatchAllocationResult~
-            +RestoreBatchStock(IReadOnlyList~BatchRestoreRequest~ items, IUnitOfWork uow) void
-            +DeductSpecificBatchStock(IReadOnlyList~BatchDeductRequest~ items, DateTime referenceDate, IUnitOfWork uow) void
-            +RecordDefectiveReturnForDisposal(string returnDocumentCode, IReadOnlyList~BatchRestoreRequest~ defectiveItems, int actorUserId, DateTime returnDate, IUnitOfWork uow) void
-            +GetDrugInfo(int drugId) DrugSummaryDto?
-            +SearchAvailableDrugs(string? keyword) IReadOnlyList~DrugSummaryDto~
-            +GetDrugUnitConversions(int drugId) IReadOnlyList~DrugUnitConversionInfoDto~
+        class DichVuKho {
+            -IKhoThuoc _drugRepo
+            -IKhoLoThuoc _batchRepo
+            -BoPhanBoFefo _fefoAllocator
+            -ITrucSuKienNhaThuoc _eventBus
+            -IKhoPhieuXuatHuy? _disposalRepo
+            -ICungCapCauHinhHeThong? _systemConfigProvider
+            -IKhoQuyDoiDonViThuoc? _unitConversionRepo
+            +PhanBoVaTruKhoFefo(int drugId, int quantity, DateTime saleDate, IDonViCongViec uow) IReadOnlyList~KetQuaPhanBoLo~
+            +HoanTonLoThuoc(IReadOnlyList~YeuCauHoanTonLo~ items, IDonViCongViec uow) void
+            +DeductSpecificBatchStock(IReadOnlyList~YeuCauTruTonLo~ items, DateTime referenceDate, IDonViCongViec uow) void
+            +RecordDefectiveReturnForDisposal(string returnDocumentCode, IReadOnlyList~YeuCauHoanTonLo~ defectiveItems, int actorUserId, DateTime returnDate, IDonViCongViec uow) void
+            +GetDrugInfo(int drugId) ThongTinTomTatThuocDto?
+            +SearchAvailableDrugs(string? keyword) IReadOnlyList~ThongTinTomTatThuocDto~
+            +GetDrugUnitConversions(int drugId) IReadOnlyList~ThongTinQuyDoiDonViDto~
         }
 
-        class ProcurementService {
-            -IImportReceiptRepository _importReceiptRepo
-            -IDrugBatchRepository _batchRepo
-            -ISupplierRepository _supplierRepo
-            -IDrugRepository _drugRepo
-            -IUnitOfWork _uow
-            -ICurrentUserContext _userContext
-            -IPharmacyEventBus _eventBus
-            +GetImports(DateTime? fromDate, DateTime? toDate, DocumentStatus? status) IReadOnlyList~ImportReceipt~
-            +GetImportById(int importReceiptId) ImportReceipt?
-            +CreateDraft(ImportReceipt importReceipt) int
-            +UpdateDraft(ImportReceipt importReceipt) void
-            +ApproveImport(int importReceiptId, DateTime? now) IReadOnlyList~DrugBatch~
+        class DichVuNhapHang {
+            -IKhoPhieuNhap _importReceiptRepo
+            -IKhoLoThuoc _batchRepo
+            -IKhoNhaCungCap _supplierRepo
+            -IKhoThuoc _drugRepo
+            -IDonViCongViec _uow
+            -INguoiDungHienTai _userContext
+            -ITrucSuKienNhaThuoc _eventBus
+            +GetImports(DateTime? fromDate, DateTime? toDate, TrangThaiChungTu? status) IReadOnlyList~PhieuNhap~
+            +GetImportById(int importReceiptId) PhieuNhap?
+            +CreateDraft(PhieuNhap importReceipt) int
+            +UpdateDraft(PhieuNhap importReceipt) void
+            +DuyetPhieuNhap(int importReceiptId, DateTime? now) IReadOnlyList~LoThuoc~
             +CancelImport(int importReceiptId, string? reason, DateTime? now) void
         }
 
-        class StockDisposalService {
-            -IDisposalReceiptRepository _disposalReceiptRepo
-            -IDrugBatchRepository _batchRepo
-            -IDrugRepository _drugRepo
-            -IUnitOfWork _uow
-            -ICurrentUserContext _userContext
-            -IPharmacyEventBus _eventBus
-            +GetDisposals(DateTime? fromDate, DateTime? toDate, DocumentStatus? status) IReadOnlyList~DisposalReceipt~
-            +GetDisposalById(int disposalReceiptId) DisposalReceipt?
-            +CreateDraft(DisposalReceipt disposalReceipt) int
-            +UpdateDraft(DisposalReceipt disposalReceipt) void
+        class DichVuXuatHuyKho {
+            -IKhoPhieuXuatHuy _disposalReceiptRepo
+            -IKhoLoThuoc _batchRepo
+            -IKhoThuoc _drugRepo
+            -IDonViCongViec _uow
+            -INguoiDungHienTai _userContext
+            -ITrucSuKienNhaThuoc _eventBus
+            +GetDisposals(DateTime? fromDate, DateTime? toDate, TrangThaiChungTu? status) IReadOnlyList~PhieuXuatHuy~
+            +GetDisposalById(int disposalReceiptId) PhieuXuatHuy?
+            +CreateDraft(PhieuXuatHuy disposalReceipt) int
+            +UpdateDraft(PhieuXuatHuy disposalReceipt) void
             +CancelDraft(int disposalReceiptId, string? reason, DateTime? now) void
             +ApproveDisposal(int disposalReceiptId, DateTime? now) void
         }
 
-        class SupplierDebtPaymentService {
-            -ISupplierDebtPaymentRepository _debtPaymentRepo
-            -ISupplierRepository _supplierRepo
-            -IUnitOfWork _uow
-            -ICurrentUserContext _userContext
-            -ISystemConfigProvider? _systemConfigProvider
-            +GetPayments(DateTime? fromDate, DateTime? toDate, int? supplierId) IReadOnlyList~SupplierDebtPayment~
-            +GetById(int paymentId) SupplierDebtPayment?
-            +PaySupplierDebt(string paymentCode, int supplierId, decimal paymentAmount, PaymentMethod paymentMethod, string? referenceNumber, string? notes, DateTime? paymentDate) SupplierDebtPayment
-            +CancelPayment(int paymentId, string reason, DateTime? cancelTime) SupplierDebtPayment
+        class DichVuThanhToanCongNo {
+            -IKhoPhieuThanhToanCongNo _debtPaymentRepo
+            -IKhoNhaCungCap _supplierRepo
+            -IDonViCongViec _uow
+            -INguoiDungHienTai _userContext
+            -ICungCapCauHinhHeThong? _systemConfigProvider
+            +GetPayments(DateTime? fromDate, DateTime? toDate, int? supplierId) IReadOnlyList~PhieuThanhToanCongNo~
+            +GetById(int paymentId) PhieuThanhToanCongNo?
+            +ThanhToanCongNoNcc(string paymentCode, int supplierId, decimal paymentAmount, PhuongThucThanhToan paymentMethod, string? referenceNumber, string? notes, DateTime? paymentDate) PhieuThanhToanCongNo
+            +CancelPayment(int paymentId, string reason, DateTime? cancelTime) PhieuThanhToanCongNo
         }
 
-        class DocumentAuditEngine {
-            +GenerateAuditSummary(IEnumerable~BaseDocument~ documents) DocumentAuditReport
+        class BoKiemToanChungTu {
+            +GenerateAuditSummary(IEnumerable~ChungTuCoSo~ documents) DocumentAuditReport
         }
 
-        class ReportExporterFactory {
+        class NhaMayXuatBaoCaoFactory {
             -Dictionary _registry
-            +Register(IReportExporter exporter) void
-            +Create(string formatCode) IReportExporter
+            +Register(IBoXuatBaoCao exporter) void
+            +Create(string formatCode) IBoXuatBaoCao
             +Supports(string formatCode) bool
             +GetSupportedFormats() IReadOnlyList~ReportFormatOption~
         }
 
-        class LowStockAlertObserver {
-            -IPharmacyEventBus _eventBus
+        class QuanSatTonThapObserver {
+            -ITrucSuKienNhaThuoc _eventBus
             -Dictionary _activeAlerts
             -bool _subscribed
             +Attach() void
             +Detach() void
             +GetCurrentAlerts() IReadOnlyList~InventoryAlertItem~
-            +Handle(StockChangedEvent domainEvent) void
+            +Handle(SuKienTonKhoThayDoi domainEvent) void
             +Dispose() void
         }
 
-        class NearExpiryAlertObserver {
-            -IPharmacyEventBus _eventBus
+        class QuanSatCanHanObserver {
+            -ITrucSuKienNhaThuoc _eventBus
             -int _warningDays
             -Dictionary _activeAlerts
             -bool _subscribed
@@ -401,15 +401,15 @@ classDiagram
             +string? LastInvoiceCode
             +Attach() void
             +Detach() void
-            +GetCurrentAlerts() IReadOnlyList~InventoryAlertItem~
-            +Handle(StockChangedEvent domainEvent) void
-            +Handle(InvoiceCompletedEvent domainEvent) void
+            +GetCurrentAlerts() IReadOnlyList~MucCanhBaoKho~
+            +Handle(SuKienTonKhoThayDoi domainEvent) void
+            +Handle(SuKienHoaDonHoanTat domainEvent) void
             +Dispose() void
         }
     }
 
-    namespace Pharmacy_Sales_TV2 {
-        class Customer {
+    namespace NhaThuoc_BanHang_TV1 {
+        class KhachHang {
             +string CustomerCode
             +DateTime? DateOfBirth
             +byte? Gender
@@ -417,8 +417,8 @@ classDiagram
             +string? HealthInsuranceNumber
             +string? AllergyNotes
             +int LoyaltyPoints
-            +CustomerTier MemberTier
-            +CalculateTier(int points)$ CustomerTier
+            +HangKhachHang MemberTier
+            +CalculateTier(int points)$ HangKhachHang
             +CalculatePointsFromAmount(decimal paidAmount, decimal? amountPerPoint)$ int
             +EarnPoints(decimal paidAmount, DateTime? now, decimal? amountPerPoint) int
             +DeductPoints(int points, DateTime? now) int
@@ -427,11 +427,11 @@ classDiagram
             +GetContactSummary() string
         }
 
-        class Invoice {
-            -List~InvoiceItem~ _items
+        class HoaDon {
+            -List~ChiTietHoaDon~ _items
             +string InvoiceCode
             +int? CustomerId
-            +PaymentMethod PaymentMethod
+            +PhuongThucThanhToan PhuongThucThanhToan
             +string DiscountStrategyCode
             +decimal Subtotal
             +decimal DiscountAmount
@@ -440,25 +440,25 @@ classDiagram
             +string? CancelReason
             +int? CancelledByUserId
             +DateTime? CancelledAt
-            +IReadOnlyList~InvoiceItem~ Items
+            +IReadOnlyList~ChiTietHoaDon~ Items
             +string DocumentTypeCode
-            +AddLineItem(int drugId, int batchId, int quantity, decimal historicalUnitPrice, decimal historicalCostPrice, DateTime? now) InvoiceItem
+            +AddLineItem(int drugId, int batchId, int quantity, decimal historicalUnitPrice, decimal historicalCostPrice, DateTime? now) ChiTietHoaDon
             +RemoveLineItem(int batchId, DateTime? now) void
-            +LoadExistingLineItem(InvoiceItem item) void
+            +LoadExistingLineItem(ChiTietHoaDon item) void
             +AssignCustomer(int? customerId, DateTime? now) void
-            +ChangePaymentMethod(PaymentMethod paymentMethod, DateTime? now) void
+            +ChangePaymentMethod(PhuongThucThanhToan paymentMethod, DateTime? now) void
             +ApplyDiscountAmount(decimal discountAmount, string strategyCode, DateTime? now) void
-            +ApplyDiscount(IDiscountStrategy strategy, Customer? customer, DateTime? now) decimal
+            +ApplyDiscount(IChienLuocGiamGiaStrategy strategy, KhachHang? customer, DateTime? now) decimal
             +Complete(int awardedPoints, DateTime? now) void
-            +Cancel(UserRole actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
+            +Cancel(VaiTroNguoiDung actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
             +CalculateTotalCostOfGoods() decimal
             +CalculateGrossProfit() decimal
             +CalculateTotalAmount() decimal
             +ValidateBusinessInvariants() void
-            +GetLedgerSummary() DocumentLedgerSummary
+            +GetLedgerSummary() TomTatSoCaiChungTu
         }
 
-        class InvoiceItem {
+        class ChiTietHoaDon {
             +int InvoiceId
             +int DrugId
             +int BatchId
@@ -471,26 +471,26 @@ classDiagram
             +AttachToInvoice(int invoiceId) void
         }
 
-        class ReturnReceipt {
-            -List~ReturnReceiptItem~ _items
+        class PhieuDoiTra {
+            -List~ChiTietPhieuDoiTra~ _items
             +string ReturnDocumentCode
             +int OriginalInvoiceId
             +int? CustomerId
             +string Reason
             +decimal TotalRefundAmount
-            +IReadOnlyList~ReturnReceiptItem~ Items
+            +IReadOnlyList~ChiTietPhieuDoiTra~ Items
             +string DocumentTypeCode
-            +AddLineItem(int drugId, int batchId, int returnedQuantity, decimal historicalRefundUnitPrice, bool restockToInventory, DateTime? now) ReturnReceiptItem
-            +LoadExistingLineItem(ReturnReceiptItem item) void
+            +AddLineItem(int drugId, int batchId, int returnedQuantity, decimal historicalRefundUnitPrice, bool restockToInventory, DateTime? now) ChiTietPhieuDoiTra
+            +LoadExistingLineItem(ChiTietPhieuDoiTra item) void
             +EnsureWithinReturnWindow(DateTime originalInvoiceDate, int? maxReturnWindowDays) void
             +Complete(DateTime? now) void
-            +Cancel(UserRole actorRole, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
+            +Cancel(VaiTroNguoiDung actorRole, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
             +CalculateTotalAmount() decimal
             +ValidateBusinessInvariants() void
-            +GetLedgerSummary() DocumentLedgerSummary
+            +GetLedgerSummary() TomTatSoCaiChungTu
         }
 
-        class ReturnReceiptItem {
+        class ChiTietPhieuDoiTra {
             +int ReturnDocumentId
             +int DrugId
             +int BatchId
@@ -501,16 +501,16 @@ classDiagram
             +AttachToReturn(int returnDocumentId) void
         }
 
-        class Promotion {
+        class KhuyenMai {
             +string PromotionCode
             +string ProgramName
-            +PromotionDiscountType DiscountType
+            +LoaiGiamGiaKhuyenMai DiscountType
             +decimal DiscountValue
             +decimal? MaxDiscountAmount
             +decimal MinOrderAmount
-            +PromotionApplicableScope ApplicableScope
+            +PhamViApDungKhuyenMai ApplicableScope
             +int? TargetDrugId
-            +CustomerTier? MinMemberTier
+            +HangKhachHang? MinMemberTier
             +int? UsageLimit
             +int UsedCount
             +DateTime StartDate
@@ -519,7 +519,7 @@ classDiagram
             +Activate(DateTime? now) void
             +Deactivate(DateTime? now) void
             +HasRemainingUsage() bool
-            +IsEligibleForCustomer(Customer? customer) bool
+            +IsEligibleForCustomer(KhachHang? customer) bool
             +IncrementUsage(DateTime? now) void
             +DecrementUsage(DateTime? now) void
             +IsEffectiveOn(DateTime saleDate) bool
@@ -528,228 +528,228 @@ classDiagram
             +GetDiscountSummary() string
         }
 
-        class IDiscountStrategy {
+        class IChienLuocGiamGiaStrategy {
             <<interface>>
             +string Code
             +string DisplayName
             +bool RequiresDrugDetails
-            +CalculateDiscount(Invoice invoice, Customer? customer) decimal
-            +CalculateDiscountForDrugs(Invoice invoice, Customer? customer, IReadOnlyDictionary~int_DrugSummaryDto~ drugMap) decimal
+            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
+            +CalculateDiscountForDrugs(HoaDon invoice, KhachHang? customer, IReadOnlyDictionary~int_ThongTinTomTatThuocDto~ drugMap) decimal
         }
 
-        class NoDiscountStrategy {
+        class ChienLuocKhongGiamGiaStrategy {
             +string Code
             +string DisplayName
-            +CalculateDiscount(Invoice invoice, Customer? customer) decimal
+            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
         }
 
-        class MemberTierDiscountStrategy {
+        class ChienLuocGiamTheoHangThanhVienStrategy {
             +string Code
             +string DisplayName
-            +CalculateDiscount(Invoice invoice, Customer? customer) decimal
-            -GetRateForTier(CustomerTier tier)$ decimal
+            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
+            -GetRateForTier(HangKhachHang tier)$ decimal
         }
 
-        class BulkOrderDiscountStrategy {
-            -ISystemConfigProvider? _configProvider
+        class ChienLuocGiamTheoDonLonStrategy {
+            -ICungCapCauHinhHeThong? _configProvider
             +string Code
             +string DisplayName
-            +CalculateDiscount(Invoice invoice, Customer? customer) decimal
+            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
         }
 
-        class CatalogPromotionDiscountStrategy {
-            +Promotion Promotion
+        class ChienLuocGiamTheoKhuyenMaiStrategy {
+            +KhuyenMai KhuyenMai
             +string Code
             +string DisplayName
             +bool RequiresDrugDetails
-            +Promotion? AssociatedPromotion
-            +CalculateDiscount(Invoice invoice, Customer? customer) decimal
-            +CalculateDiscountForDrugs(Invoice invoice, Customer? customer, IReadOnlyDictionary~int_DrugSummaryDto~ drugMap) decimal
+            +KhuyenMai? AssociatedPromotion
+            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
+            +CalculateDiscountForDrugs(HoaDon invoice, KhachHang? customer, IReadOnlyDictionary~int_ThongTinTomTatThuocDto~ drugMap) decimal
             +ExtractPromotionCode(string strategyCode)$ string
         }
 
-        class DiscountStrategyResolver {
+        class BoChonChienLuocGiamGia {
             -Dictionary _strategiesByCode
-            -IReadOnlyList~IDiscountStrategy~ _orderedStrategies
-            -IPromotionRepository? _promotionRepo
-            +GetAllStrategies() IReadOnlyList~IDiscountStrategy~
-            +GetAllStrategiesWithCatalogPromotions(DateTime? asOfDate) IReadOnlyList~IDiscountStrategy~
-            +Resolve(string? code) IDiscountStrategy
-            +TryResolve(string? code, out IDiscountStrategy? strategy) bool
+            -IReadOnlyList~IChienLuocGiamGiaStrategy~ _orderedStrategies
+            -IKhoKhuyenMai? _promotionRepo
+            +GetAllStrategies() IReadOnlyList~IChienLuocGiamGiaStrategy~
+            +GetAllStrategiesWithCatalogPromotions(DateTime? asOfDate) IReadOnlyList~IChienLuocGiamGiaStrategy~
+            +Resolve(string? code) IChienLuocGiamGiaStrategy
+            +TryResolve(string? code, out IChienLuocGiamGiaStrategy? strategy) bool
         }
 
-        class PharmacyEventBus {
+        class TrucSuKienNhaThuoc {
             -object _syncRoot
             -Dictionary _subscribers
-            +Subscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
-            +Unsubscribe~TEvent~(IPharmacyEventObserver~TEvent~ observer) void
+            +Subscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
+            +Unsubscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
             +Publish~TEvent~(TEvent domainEvent) void
             +GetSubscriberCount~TEvent~() int
         }
 
-        class DashboardMetricsObserver {
-            -IPharmacyEventBus _eventBus
+        class QuanSatDashboardObserver {
+            -ITrucSuKienNhaThuoc _eventBus
             -Queue~string~ _recentActivities
             -bool _subscribed
             +Attach() void
             +Detach() void
-            +Handle(InvoiceCompletedEvent domainEvent) void
-            +Handle(InvoiceCancelledEvent domainEvent) void
-            +Handle(ReturnExchangeCompletedEvent domainEvent) void
-            +Handle(ReturnExchangeCancelledEvent domainEvent) void
-            +GetSnapshot() DashboardMetricsSnapshot
+            +Handle(SuKienHoaDonHoanTat domainEvent) void
+            +Handle(SuKienHoaDonDaHuy domainEvent) void
+            +Handle(SuKienDoiTraHoanTat domainEvent) void
+            +Handle(SuKienDoiTraDaHuy domainEvent) void
+            +GetSnapshot() BanChupChiSoDashboard
             +ResetSessionMetrics() void
             +Dispose() void
         }
 
-        class PharmacyCheckoutFacade {
-            -IInventoryService _inventoryService
-            -IInventoryQueryService _inventoryQueryService
-            -IInvoiceRepository _invoiceRepo
-            -ICustomerRepository _customerRepo
-            -DiscountStrategyResolver _discountStrategyResolver
-            -IUnitOfWork _uow
-            -IPharmacyEventBus _eventBus
-            -ICurrentUserContext _userContext
-            -IReturnReceiptRepository? _returnReceiptRepo
-            -ISystemConfigProvider? _systemConfigProvider
-            -IPromotionRepository? _promotionRepo
-            +CompleteSale(CompleteSaleRequest request) CompleteSaleResult
-            +CancelInvoice(int invoiceId, string reason, DateTime? cancelTime) Invoice
-            -ExecuteSaleTransaction(...) Invoice
+        class ThanhToanFacade {
+            -IDichVuKho _inventoryService
+            -IDichVuTruyVanKho _inventoryQueryService
+            -IKhoHoaDon _invoiceRepo
+            -IKhoKhachHang _customerRepo
+            -BoChonChienLuocGiamGia _discountStrategyResolver
+            -IDonViCongViec _uow
+            -ITrucSuKienNhaThuoc _eventBus
+            -INguoiDungHienTai _userContext
+            -IKhoPhieuDoiTra? _returnReceiptRepo
+            -ICungCapCauHinhHeThong? _systemConfigProvider
+            -IKhoKhuyenMai? _promotionRepo
+            +HoanTatBanHang(YeuCauHoanTatBanHang request) KetQuaHoanTatBanHang
+            +HuyHoaDon(int invoiceId, string reason, DateTime? cancelTime) HoaDon
+            -ExecuteSaleTransaction(...) HoaDon
             -ExecuteCancelTransaction(...) void
         }
 
-        class ReturnExchangeService {
-            -IReturnReceiptRepository _returnRepo
-            -IInvoiceRepository _invoiceRepo
-            -ICustomerRepository _customerRepo
-            -IInventoryService _inventoryService
-            -IInventoryQueryService? _inventoryQueryService
-            -IUnitOfWork _uow
-            -IPharmacyEventBus _eventBus
-            -ICurrentUserContext _userContext
-            -ISystemConfigProvider? _systemConfigProvider
-            +GetById(int returnDocumentId) ReturnReceipt?
-            +GetReturnableLinesForInvoice(int originalInvoiceId) IReadOnlyList~ReturnableInvoiceLineDto~
-            +CreateAndCompleteReturn(CreateReturnExchangeRequest request) ReturnExchangeResult
-            +CancelReturn(int returnDocumentId, string reason, DateTime? cancelTime) ReturnReceipt
+        class DichVuDoiTra {
+            -IKhoPhieuDoiTra _returnRepo
+            -IKhoHoaDon _invoiceRepo
+            -IKhoKhachHang _customerRepo
+            -IDichVuKho _inventoryService
+            -IDichVuTruyVanKho? _inventoryQueryService
+            -IDonViCongViec _uow
+            -ITrucSuKienNhaThuoc _eventBus
+            -INguoiDungHienTai _userContext
+            -ICungCapCauHinhHeThong? _systemConfigProvider
+            +GetById(int returnDocumentId) PhieuDoiTra?
+            +GetReturnableLinesForInvoice(int originalInvoiceId) IReadOnlyList~DongHoaDonCoTheDoiTraDto~
+            +TaoVaHoanTatDoiTra(YeuCauTaoPhieuDoiTra request) KetQuaDoiTra
+            +CancelReturn(int returnDocumentId, string reason, DateTime? cancelTime) PhieuDoiTra
         }
     }
 
-    namespace Pharmacy_Infrastructure {
-        class SqlUnitOfWork {
+    namespace NhaThuoc_HaTang {
+        class DonViCongViecSql {
             -SqlConnectionFactory _connectionFactory
             -List~Action~ _afterCommitCallbacks
             -SqlConnection? _connection
             -SqlTransaction? _transaction
             +bool HasActiveTransaction
-            +BeginTransaction() void
+            +BatDauGiaoDich() void
             +RegisterAfterCommit(Action callback) void
-            +Commit() void
-            +Rollback() void
+            +XacNhanGiaoDich() void
+            +HoanTacGiaoDich() void
             +Dispose() void
         }
 
-        class ExcelReportExporter {
-            -ISystemConfigProvider? _systemConfigProvider
+        class BoXuatExcel {
+            -ICungCapCauHinhHeThong? _systemConfigProvider
             +string FormatCode
             +string DisplayName
             +string FileExtension
-            +Export(ReportExportRequest request, string outputFilePath) void
+            +XuatBaoCao(YeuCauXuatBaoCao request, string outputFilePath) void
         }
 
-        class PdfReportExporter {
+        class BoXuatPdf {
             +string FormatCode
             +string DisplayName
             +string FileExtension
-            +Export(ReportExportRequest request, string outputFilePath) void
+            +XuatBaoCao(YeuCauXuatBaoCao request, string outputFilePath) void
         }
 
-        class Pbkdf2PasswordHasher {
+        class BoBamMatKhauPbkdf2 {
             -int _iterations
-            +HashPassword(string plainPassword) string
-            +VerifyPassword(string plainPassword, string storedHash) bool
+            +BamMatKhau(string plainPassword) string
+            +XacThucMatKhau(string plainPassword, string storedHash) bool
         }
     }
 
     %% 1. INHERITANCE (Ke thua)
-    BaseEntity <|-- BaseDocument
-    BaseEntity <|-- PersonBase
-    BaseEntity <|-- Drug
-    BaseEntity <|-- DrugUnitConversion
-    BaseEntity <|-- DrugBatch
-    BaseEntity <|-- ImportReceiptItem
-    BaseEntity <|-- DisposalReceiptItem
-    BaseEntity <|-- InvoiceItem
-    BaseEntity <|-- ReturnReceiptItem
-    BaseEntity <|-- Promotion
+    ThucTheCoSo <|-- ChungTuCoSo
+    ThucTheCoSo <|-- DoiTuongNguoiCoSo
+    ThucTheCoSo <|-- Thuoc
+    ThucTheCoSo <|-- QuyDoiDonViThuoc
+    ThucTheCoSo <|-- LoThuoc
+    ThucTheCoSo <|-- ChiTietPhieuNhap
+    ThucTheCoSo <|-- ChiTietPhieuXuatHuy
+    ThucTheCoSo <|-- ChiTietHoaDon
+    ThucTheCoSo <|-- ChiTietPhieuDoiTra
+    ThucTheCoSo <|-- KhuyenMai
 
-    BaseDocument <|-- ImportReceipt
-    BaseDocument <|-- DisposalReceipt
-    BaseDocument <|-- SupplierDebtPayment
-    BaseDocument <|-- Invoice
-    BaseDocument <|-- ReturnReceipt
+    ChungTuCoSo <|-- PhieuNhap
+    ChungTuCoSo <|-- PhieuXuatHuy
+    ChungTuCoSo <|-- PhieuThanhToanCongNo
+    ChungTuCoSo <|-- HoaDon
+    ChungTuCoSo <|-- PhieuDoiTra
 
-    PersonBase <|-- User
-    PersonBase <|-- Supplier
-    PersonBase <|-- Customer
+    DoiTuongNguoiCoSo <|-- NguoiDung
+    DoiTuongNguoiCoSo <|-- NhaCungCap
+    DoiTuongNguoiCoSo <|-- KhachHang
 
     %% 2. REALIZATION (Hien thuc Interface)
-    IInventoryService <|.. InventoryService
-    IInventoryQueryService <|.. InventoryService
-    IDiscountStrategy <|.. NoDiscountStrategy
-    IDiscountStrategy <|.. MemberTierDiscountStrategy
-    IDiscountStrategy <|.. BulkOrderDiscountStrategy
-    IDiscountStrategy <|.. CatalogPromotionDiscountStrategy
-    IReportExporter <|.. ExcelReportExporter
-    IReportExporter <|.. PdfReportExporter
-    IPharmacyEventBus <|.. PharmacyEventBus
-    IPharmacyEventObserver <|.. LowStockAlertObserver
-    IPharmacyEventObserver <|.. NearExpiryAlertObserver
-    IPharmacyEventObserver <|.. DashboardMetricsObserver
-    IUnitOfWork <|.. SqlUnitOfWork
-    IPasswordHasher <|.. Pbkdf2PasswordHasher
+    IDichVuKho <|.. DichVuKho
+    IDichVuTruyVanKho <|.. DichVuKho
+    IChienLuocGiamGiaStrategy <|.. ChienLuocKhongGiamGiaStrategy
+    IChienLuocGiamGiaStrategy <|.. ChienLuocGiamTheoHangThanhVienStrategy
+    IChienLuocGiamGiaStrategy <|.. ChienLuocGiamTheoDonLonStrategy
+    IChienLuocGiamGiaStrategy <|.. ChienLuocGiamTheoKhuyenMaiStrategy
+    IBoXuatBaoCao <|.. BoXuatExcel
+    IBoXuatBaoCao <|.. BoXuatPdf
+    ITrucSuKienNhaThuoc <|.. TrucSuKienNhaThuoc
+    IBoQuanSatSuKien <|.. QuanSatTonThapObserver
+    IBoQuanSatSuKien <|.. QuanSatCanHanObserver
+    IBoQuanSatSuKien <|.. QuanSatDashboardObserver
+    IDonViCongViec <|.. DonViCongViecSql
+    IBoBamMatKhau <|.. BoBamMatKhauPbkdf2
 
     %% 3. COMPOSITION (Hop thanh — vong doi chi tiet gan chat chung tu cha)
-    ImportReceipt "1" *-- "1..*" ImportReceiptItem : gom dong nhap
-    DisposalReceipt "1" *-- "1..*" DisposalReceiptItem : gom dong huy
-    Invoice "1" *-- "1..*" InvoiceItem : gom dong hoa don
-    ReturnReceipt "1" *-- "1..*" ReturnReceiptItem : gom dong tra
+    PhieuNhap "1" *-- "1..*" ChiTietPhieuNhap : gom dong nhap
+    PhieuXuatHuy "1" *-- "1..*" ChiTietPhieuXuatHuy : gom dong huy
+    HoaDon "1" *-- "1..*" ChiTietHoaDon : gom dong hoa don
+    PhieuDoiTra "1" *-- "1..*" ChiTietPhieuDoiTra : gom dong tra
 
     %% 4. AGGREGATION (Tap hop — quan ly danh sach doi tuong doc lap)
-    DiscountStrategyResolver "1" o-- "*" IDiscountStrategy : quan ly chien luoc
-    ReportExporterFactory "1" o-- "*" IReportExporter : dang ky bo xuat
-    PharmacyEventBus "1" o-- "*" IPharmacyEventObserver : luu danh sach subscriber
+    BoChonChienLuocGiamGia "1" o-- "*" IChienLuocGiamGiaStrategy : quan ly chien luoc
+    NhaMayXuatBaoCaoFactory "1" o-- "*" IBoXuatBaoCao : dang ky bo xuat
+    TrucSuKienNhaThuoc "1" o-- "*" IBoQuanSatSuKien : luu danh sach subscriber
 
     %% 5. ASSOCIATION (Ket hop — tham chieu mien / FK CSDL)
-    Drug "1" --> "*" DrugBatch : co lo FEFO
-    Drug "1" --> "*" DrugUnitConversion : quy doi DVT
-    Drug "0..1" --> "*" Promotion : muc tieu KM
-    DrugBatch "1" --> "*" DisposalReceiptItem : xuat huy lo
-    Supplier "1" --> "*" ImportReceipt : cung cap
-    Supplier "1" --> "*" SupplierDebtPayment : thanh toan no
-    Customer "0..1" --> "*" Invoice : mua hang
-    Invoice "1" --> "*" ReturnReceipt : hoa don goc
-    CatalogPromotionDiscountStrategy "1" --> "1" Promotion : boc quy tac KM
+    Thuoc "1" --> "*" LoThuoc : co lo FEFO
+    Thuoc "1" --> "*" QuyDoiDonViThuoc : quy doi DVT
+    Thuoc "0..1" --> "*" KhuyenMai : muc tieu KM
+    LoThuoc "1" --> "*" ChiTietPhieuXuatHuy : xuat huy lo
+    NhaCungCap "1" --> "*" PhieuNhap : cung cap
+    NhaCungCap "1" --> "*" PhieuThanhToanCongNo : thanh toan no
+    KhachHang "0..1" --> "*" HoaDon : mua hang
+    HoaDon "1" --> "*" PhieuDoiTra : hoa don goc
+    ChienLuocGiamTheoKhuyenMaiStrategy "1" --> "1" KhuyenMai : boc quy tac KM
 
     %% 6. DEPENDENCY (Phu thuoc — DI qua Interface / tham so phuong thuc)
-    PharmacyCheckoutFacade ..> IInventoryService : tru / hoan kho FEFO
-    PharmacyCheckoutFacade ..> IInventoryQueryService : tra cuu thuoc
-    PharmacyCheckoutFacade ..> DiscountStrategyResolver : chon Strategy
-    PharmacyCheckoutFacade ..> IUnitOfWork : ACID transaction
-    PharmacyCheckoutFacade ..> IPharmacyEventBus : phat su kien
-    PharmacyCheckoutFacade ..> ICurrentUserContext : kiem tra RBAC
-    ReturnExchangeService ..> IInventoryService : hoan kho / bao loi
-    ReturnExchangeService ..> IUnitOfWork : ACID transaction
-    ReturnExchangeService ..> IPharmacyEventBus : phat su kien
-    DocumentAuditEngine ..> BaseDocument : kiem toan da hinh LSP
-    InventoryService ..> FefoAllocator : phan bo FEFO/FIFO
-    InventoryService ..> IPharmacyEventBus : phat StockChangedEvent
-    ProcurementService ..> IUnitOfWork : ACID transaction
-    StockDisposalService ..> IUnitOfWork : ACID transaction
-    SupplierDebtPaymentService ..> IUnitOfWork : ACID transaction
-    User ..> IPasswordHasher : bam & xac thuc
+    ThanhToanFacade ..> IDichVuKho : tru / hoan kho FEFO
+    ThanhToanFacade ..> IDichVuTruyVanKho : tra cuu thuoc
+    ThanhToanFacade ..> BoChonChienLuocGiamGia : chon Strategy
+    ThanhToanFacade ..> IDonViCongViec : ACID transaction
+    ThanhToanFacade ..> ITrucSuKienNhaThuoc : phat su kien
+    ThanhToanFacade ..> INguoiDungHienTai : kiem tra RBAC
+    DichVuDoiTra ..> IDichVuKho : hoan kho / bao loi
+    DichVuDoiTra ..> IDonViCongViec : ACID transaction
+    DichVuDoiTra ..> ITrucSuKienNhaThuoc : phat su kien
+    BoKiemToanChungTu ..> ChungTuCoSo : kiem toan da hinh LSP
+    DichVuKho ..> BoPhanBoFefo : phan bo FEFO/FIFO
+    DichVuKho ..> ITrucSuKienNhaThuoc : phat SuKienTonKhoThayDoi
+    DichVuNhapHang ..> IDonViCongViec : ACID transaction
+    DichVuXuatHuyKho ..> IDonViCongViec : ACID transaction
+    DichVuThanhToanCongNo ..> IDonViCongViec : ACID transaction
+    NguoiDung ..> IBoBamMatKhau : bam & xac thuc
 ```
 
 ---
@@ -758,12 +758,12 @@ classDiagram
 
 | # | Loại quan hệ UML | Ký hiệu Mermaid | Cặp lớp / interface minh chứng thực tế | Bằng chứng trong mã nguồn / CSDL |
 | :-: | :--- | :---: | :--- | :--- |
-| **1** | **Kế thừa** (*Inheritance / Generalization*) | `<\|--` | `BaseEntity`, `BaseDocument` → `ImportReceipt`, `DisposalReceipt`, `SupplierDebtPayment`, `Invoice`, `ReturnReceipt`; `PersonBase` → `User`, `Supplier`, `Customer` | Hai cây kế thừa trừu tượng dùng chung TV1–TV2 ([`BaseDocument.cs`](../../src/Pharmacy.Shared/Domain/BaseDocument.cs), [`PersonBase.cs`](../../src/Pharmacy.Shared/Domain/PersonBase.cs)) |
-| **2** | **Hiện thực** (*Realization*) | `<\|..` | `IInventoryService`/`IInventoryQueryService` ← `InventoryService`; `IDiscountStrategy` ← 4 lớp giảm giá; `IReportExporter` ← `Excel`/`PdfReportExporter`; `IPharmacyEventBus` ← `PharmacyEventBus`; `IPharmacyEventObserver` ← 3 Observer; `IUnitOfWork` ← `SqlUnitOfWork`; `IPasswordHasher` ← `Pbkdf2PasswordHasher` | Đảm bảo DIP — lõi nghiệp vụ chỉ phụ thuộc Abstraction trong `Pharmacy.Shared` |
-| **3** | **Hợp thành** (*Composition*) | `*--` | `ImportReceipt *-- ImportReceiptItem`; `DisposalReceipt *-- DisposalReceiptItem`; `Invoice *-- InvoiceItem`; `ReturnReceipt *-- ReturnReceiptItem` | Danh sách `_items` `private readonly List<T>` khởi tạo nội bộ trong chứng từ cha, expose qua `IReadOnlyList<T>`, dòng chi tiết không tồn tại độc lập ngoài chứng từ |
-| **4** | **Tập hợp** (*Aggregation*) | `o--` | `DiscountStrategyResolver o-- IDiscountStrategy`; `ReportExporterFactory o-- IReportExporter`; `PharmacyEventBus o-- IPharmacyEventObserver` | Các Strategy / Exporter / Observer được khởi tạo độc lập tại [`PharmacyComposition.cs`](../../src/Pharmacy.WebApi/DependencyInjection/PharmacyComposition.cs) rồi đăng ký vào tập hợp qua Constructor / `Subscribe()` |
-| **5** | **Kết hợp** (*Association*) | `-->` | `Drug --> DrugBatch`; `Drug --> DrugUnitConversion`; `Drug --> Promotion`; `Supplier --> ImportReceipt`; `Supplier --> SupplierDebtPayment`; `Customer --> Invoice`; `Invoice --> ReturnReceipt`; `DrugBatch --> DisposalReceiptItem`; `CatalogPromotionDiscountStrategy --> Promotion` | Tương ứng khóa ngoại thực tế trong [`01_CreateSchema_3NF.sql`](../../Database/01_CreateSchema_3NF.sql) & [`03_AddInventoryRulesAndUnitConversions.sql`](../../Database/03_AddInventoryRulesAndUnitConversions.sql) |
-| **6** | **Phụ thuộc** (*Dependency*) | `..>` | `PharmacyCheckoutFacade ..> IInventoryService`, `IInventoryQueryService`, `DiscountStrategyResolver`, `IUnitOfWork`, `IPharmacyEventBus`, `ICurrentUserContext`; `ReturnExchangeService ..> IInventoryService`; `DocumentAuditEngine ..> BaseDocument`; `InventoryService ..> FefoAllocator`; `User ..> IPasswordHasher` | Constructor Injection (100% Interface ở biên TV2↔TV1) và tham số phương thức (`DocumentAuditEngine.GenerateAuditSummary(IEnumerable<BaseDocument>)`, `User.VerifyPassword(..., IPasswordHasher)`) |
+| **1** | **Kế thừa** (*Inheritance / Generalization*) | `<\|--` | `ThucTheCoSo`, `ChungTuCoSo` → `PhieuNhap`, `PhieuXuatHuy`, `PhieuThanhToanCongNo`, `HoaDon`, `PhieuDoiTra`; `DoiTuongNguoiCoSo` → `NguoiDung`, `NhaCungCap`, `KhachHang` | Hai cây kế thừa trừu tượng dùng chung TV1–TV2 ([`ChungTuCoSo.cs`](../../src/NhaThuoc.DungChung/MienNghiepVu/ChungTuCoSo.cs), [`DoiTuongNguoiCoSo.cs`](../../src/NhaThuoc.DungChung/MienNghiepVu/DoiTuongNguoiCoSo.cs)) |
+| **2** | **Hiện thực** (*Realization*) | `<\|..` | `IDichVuKho`/`IDichVuTruyVanKho` ← `DichVuKho`; `IChienLuocGiamGiaStrategy` ← 4 lớp giảm giá; `IBoXuatBaoCao` ← `BoXuatExcel`/`BoXuatPdf`; `ITrucSuKienNhaThuoc` ← `TrucSuKienNhaThuoc`; `IBoQuanSatSuKien` ← 3 Observer; `IDonViCongViec` ← `DonViCongViecSql`; `IBoBamMatKhau` ← `BoBamMatKhauPbkdf2` | Đảm bảo DIP — lõi nghiệp vụ chỉ phụ thuộc Abstraction trong `NhaThuoc.DungChung` |
+| **3** | **Hợp thành** (*Composition*) | `*--` | `PhieuNhap *-- ChiTietPhieuNhap`; `PhieuXuatHuy *-- ChiTietPhieuXuatHuy`; `HoaDon *-- ChiTietHoaDon`; `PhieuDoiTra *-- ChiTietPhieuDoiTra` | Danh sách `_items` `private readonly List<T>` khởi tạo nội bộ trong chứng từ cha, expose qua `IReadOnlyList<T>`, dòng chi tiết không tồn tại độc lập ngoài chứng từ |
+| **4** | **Tập hợp** (*Aggregation*) | `o--` | `BoChonChienLuocGiamGia o-- IChienLuocGiamGiaStrategy`; `NhaMayXuatBaoCaoFactory o-- IBoXuatBaoCao`; `TrucSuKienNhaThuoc o-- IBoQuanSatSuKien` | Các Strategy / Exporter / Observer được khởi tạo độc lập tại [`CauHinhPhuThuoc.cs`](../../src/NhaThuoc.WebApi/TiemPhuThuoc/CauHinhPhuThuoc.cs) rồi đăng ký vào tập hợp qua Constructor / `Subscribe()` |
+| **5** | **Kết hợp** (*Association*) | `-->` | `Thuoc --> LoThuoc`; `Thuoc --> QuyDoiDonViThuoc`; `Thuoc --> KhuyenMai`; `NhaCungCap --> PhieuNhap`; `NhaCungCap --> PhieuThanhToanCongNo`; `KhachHang --> HoaDon`; `HoaDon --> PhieuDoiTra`; `LoThuoc --> ChiTietPhieuXuatHuy`; `ChienLuocGiamTheoKhuyenMaiStrategy --> KhuyenMai` | Tương ứng khóa ngoại thực tế trong [`01_TaoLuocDo_3NF.sql`](../../Database/01_TaoLuocDo_3NF.sql) & [`03_BoSungQuyDoiDonViVaDinhMuc.sql`](../../Database/03_BoSungQuyDoiDonViVaDinhMuc.sql) |
+| **6** | **Phụ thuộc** (*Dependency*) | `..>` | `ThanhToanFacade ..> IDichVuKho`, `IDichVuTruyVanKho`, `BoChonChienLuocGiamGia`, `IDonViCongViec`, `ITrucSuKienNhaThuoc`, `INguoiDungHienTai`; `DichVuDoiTra ..> IDichVuKho`; `BoKiemToanChungTu ..> ChungTuCoSo`; `DichVuKho ..> BoPhanBoFefo`; `NguoiDung ..> IBoBamMatKhau` | Constructor Injection (100% Interface ở biên TV1↔TV2) và tham số phương thức (`BoKiemToanChungTu.GenerateAuditSummary(IEnumerable<ChungTuCoSo>)`, `NguoiDung.XacThucMatKhau(..., IBoBamMatKhau)`) |
 
 ---
 
@@ -771,20 +771,20 @@ classDiagram
 
 | Nhóm sở hữu | Lớp / Interface | Vai trò & Bất biến đóng gói (*Encapsulation*) | Tệp nguồn |
 | :---: | :--- | :--- | :--- |
-| **`[Shared]`** | `BaseEntity`, `BaseDocument`, `PersonBase` | Khung trừu tượng dùng chung TV1–TV2; `protected set`, `EnsureStatus(...)` State Guard | `src/Pharmacy.Shared/Domain/` |
-| **`[Shared]`** | `Drug`, `DrugUnitConversion`, `User` | Miền chung: validate giá > 0, hệ số quy đổi ≥ 1, hash mật khẩu (`[JsonIgnore]`), khóa/mở khóa tài khoản | `src/Pharmacy.Shared/Domain/` |
-| **`[Shared]`** | `IInventoryService`, `IInventoryQueryService`, `IUnitOfWork`, `IPharmacyEventBus`, `IPharmacyEventObserver`, `IReportExporter`, `IPasswordHasher`, `ICurrentUserContext` | Hợp đồng ISP nhỏ gọn & ranh giới DIP giữa TV1, TV2, Infrastructure và WebApi | `src/Pharmacy.Shared/Contracts/`, `Security/` |
-| **`[TV1]`** | `Supplier`, `DrugBatch`, `ImportReceipt`, `ImportReceiptItem`, `DisposalReceipt`, `DisposalReceiptItem`, `SupplierDebtPayment` | Nghiệp vụ kho, lô FEFO, nhập/xuất hủy, công nợ NCC (0 public setter, `IReadOnlyList<T>` cho `_items`) | `src/Pharmacy.Inventory/Domain/` |
-| **`[TV1]`** | `FefoAllocator`, `InventoryService`, `ProcurementService`, `StockDisposalService`, `SupplierDebtPaymentService`, `DocumentAuditEngine` | Phân bổ FEFO/FIFO, giao dịch nhập/hủy/trả nợ ACID, kiểm toán đa hình chứng từ xuyên phân hệ | `src/Pharmacy.Inventory/Services/` |
-| **`[TV1]`** | `ReportExporterFactory`, `LowStockAlertObserver`, `NearExpiryAlertObserver` | Factory Method xuất báo cáo + Observer cảnh báo tồn thấp / cận hạn | `src/Pharmacy.Inventory/Patterns/` |
-| **`[TV2]`** | `Customer`, `Invoice`, `InvoiceItem`, `ReturnReceipt`, `ReturnReceiptItem`, `Promotion` | Tích điểm & hạng thành viên, hóa đơn snapshot giá lịch sử (BR08), hủy ≤ 24h (BR09), đổi trả (BR15), khuyến mãi (BR14) | `src/Pharmacy.Sales/Domain/` |
-| **`[TV2]`** | `IDiscountStrategy`, `NoDiscountStrategy`, `MemberTierDiscountStrategy`, `BulkOrderDiscountStrategy`, `CatalogPromotionDiscountStrategy`, `DiscountStrategyResolver` | Strategy Pattern tính giảm giá động tại Runtime (không `if/else` cứng) | `src/Pharmacy.Sales/Patterns/` |
-| **`[TV2]`** | `PharmacyEventBus`, `DashboardMetricsObserver`, `PharmacyCheckoutFacade`, `ReturnExchangeService` | Event Bus nội bộ, Observer KPI doanh thu, Facade điều phối bán/hủy & đổi/trả liên phân hệ qua `IInventoryService` | `src/Pharmacy.Sales/Patterns/`, `Services/` |
-| **`[Infrastructure]`** | `SqlUnitOfWork`, `ExcelReportExporter`, `PdfReportExporter`, `Pbkdf2PasswordHasher` | Cài đặt chi tiết SQL Server ACID Transaction, ClosedXML, QuestPDF Unicode, PBKDF2-SHA256 | `src/Pharmacy.Infrastructure/` |
+| **`[Shared]`** | `ThucTheCoSo`, `ChungTuCoSo`, `DoiTuongNguoiCoSo` | Khung trừu tượng dùng chung TV1–TV2; `protected set`, `EnsureStatus(...)` State Guard | `src/NhaThuoc.DungChung/MienNghiepVu/` |
+| **`[Shared]`** | `Thuoc`, `QuyDoiDonViThuoc`, `NguoiDung` | Miền chung: validate giá > 0, hệ số quy đổi ≥ 1, hash mật khẩu (`[JsonIgnore]`), khóa/mở khóa tài khoản | `src/NhaThuoc.DungChung/MienNghiepVu/` |
+| **`[Shared]`** | `IDichVuKho`, `IDichVuTruyVanKho`, `IDonViCongViec`, `ITrucSuKienNhaThuoc`, `IBoQuanSatSuKien`, `IBoXuatBaoCao`, `IBoBamMatKhau`, `INguoiDungHienTai` | Hợp đồng ISP nhỏ gọn & ranh giới DIP giữa TV1, TV2, Infrastructure và WebApi | `src/NhaThuoc.DungChung/HopDong/`, `BaoMat/` |
+| **`[TV2]`** | `NhaCungCap`, `LoThuoc`, `PhieuNhap`, `ChiTietPhieuNhap`, `PhieuXuatHuy`, `ChiTietPhieuXuatHuy`, `PhieuThanhToanCongNo` | Nghiệp vụ kho, lô FEFO, nhập/xuất hủy, công nợ NCC (0 public setter, `IReadOnlyList<T>` cho `_items`) | `src/NhaThuoc.KhoThuoc/MienNghiepVu/` |
+| **`[TV2]`** | `BoPhanBoFefo`, `DichVuKho`, `DichVuNhapHang`, `DichVuXuatHuyKho`, `DichVuThanhToanCongNo`, `BoKiemToanChungTu` | Phân bổ FEFO/FIFO, giao dịch nhập/hủy/trả nợ ACID, kiểm toán đa hình chứng từ xuyên phân hệ | `src/NhaThuoc.KhoThuoc/DichVu/` |
+| **`[TV2]`** | `NhaMayXuatBaoCaoFactory`, `QuanSatTonThapObserver`, `QuanSatCanHanObserver` | Factory Method xuất báo cáo + Observer cảnh báo tồn thấp / cận hạn | `src/NhaThuoc.KhoThuoc/MauThietKe/` |
+| **`[TV1]`** | `KhachHang`, `HoaDon`, `ChiTietHoaDon`, `PhieuDoiTra`, `ChiTietPhieuDoiTra`, `KhuyenMai` | Tích điểm & hạng thành viên, hóa đơn snapshot giá lịch sử (BR08), hủy ≤ 24h (BR09), đổi trả (BR15), khuyến mãi (BR14) | `src/NhaThuoc.BanHang/MienNghiepVu/` |
+| **`[TV1]`** | `IChienLuocGiamGiaStrategy`, `ChienLuocKhongGiamGiaStrategy`, `ChienLuocGiamTheoHangThanhVienStrategy`, `ChienLuocGiamTheoDonLonStrategy`, `ChienLuocGiamTheoKhuyenMaiStrategy`, `BoChonChienLuocGiamGia` | Strategy Pattern tính giảm giá động tại Runtime (không `if/else` cứng) | `src/NhaThuoc.BanHang/MauThietKe/` |
+| **`[TV1]`** | `TrucSuKienNhaThuoc`, `QuanSatDashboardObserver`, `ThanhToanFacade`, `DichVuDoiTra` | Event Bus nội bộ, Observer KPI doanh thu, Facade điều phối bán/hủy & đổi/trả liên phân hệ qua `IDichVuKho` | `src/NhaThuoc.BanHang/MauThietKe/`, `DichVu/` |
+| **`[Infrastructure]`** | `DonViCongViecSql`, `BoXuatExcel`, `BoXuatPdf`, `BoBamMatKhauPbkdf2` | Cài đặt chi tiết SQL Server ACID Transaction, ClosedXML, QuestPDF Unicode, PBKDF2-SHA256 | `src/NhaThuoc.HaTang/` |
 
 ### Chứng minh Cross-Module LSP (`4.4`)
-1. **Cây #1 — `BaseDocument`:** [`DocumentAuditEngine`](../../src/Pharmacy.Inventory/Services/DocumentAuditEngine.cs) (thuộc **TV1**) nhận `IEnumerable<BaseDocument>` và gọi đa hình `ValidateBusinessInvariants()`, `GetLedgerSummary()`, `CalculateTotalAmount()` trên cả chứng từ **TV1** (`ImportReceipt`, `DisposalReceipt`, `SupplierDebtPayment`) lẫn chứng từ **TV2** (`Invoice`, `ReturnReceipt`) mà **không có bất kỳ `is`/`as`/cast nào**.
-2. **Cây #2 — `PersonBase`:** `User` (**Shared**), `Supplier` (**TV1**) và `Customer` (**TV2**) đều thay thế được cho `PersonBase` qua `GetDisplayProfile()` và `GetContactSummary()` với validation SĐT/Email thống nhất.
+1. **Cây #1 — `ChungTuCoSo`:** [`BoKiemToanChungTu`](../../src/NhaThuoc.KhoThuoc/DichVu/BoKiemToanChungTu.cs) (thuộc **TV2**) nhận `IEnumerable<ChungTuCoSo>` và gọi đa hình `ValidateBusinessInvariants()`, `GetLedgerSummary()`, `CalculateTotalAmount()` trên cả chứng từ **TV2** (`PhieuNhap`, `PhieuXuatHuy`, `PhieuThanhToanCongNo`) lẫn chứng từ **TV1** (`HoaDon`, `PhieuDoiTra`) mà **không có bất kỳ `is`/`as`/cast nào**.
+2. **Cây #2 — `DoiTuongNguoiCoSo`:** `NguoiDung` (**Shared**), `NhaCungCap` (**TV2**) và `KhachHang` (**TV1**) đều thay thế được cho `DoiTuongNguoiCoSo` qua `GetDisplayProfile()` và `GetContactSummary()` với validation SĐT/Email thống nhất.
 
 ---
 
@@ -792,9 +792,9 @@ classDiagram
 
 | Mẫu GoF | Nhóm GoF | Vai trò / Lớp thực tế | Chủ sở hữu & Cầu nối | Điểm mở Live OCP (0 sửa lớp cũ) |
 | :--- | :--- | :--- | :---: | :--- |
-| **Factory Method** | *Creational* | `ReportExporterFactory` → `IReportExporter` (`ExcelReportExporter`, `PdfReportExporter`) | `[TV1]` | Đăng ký thêm 1 dòng trong `PharmacyComposition.cs` (VD: `CsvReportExporter`) |
-| **Strategy** | *Behavioral* | `DiscountStrategyResolver` → `IDiscountStrategy` (`NoDiscount`, `MemberTier`, `BulkOrder`, `CatalogPromotion`) | `[TV2]` | Đăng ký thêm 1 dòng trong `PharmacyComposition.cs` (VD: `HolidayDiscountStrategy`) |
-| **Observer** | *Behavioral* | `IPharmacyEventBus` (`PharmacyEventBus`) → `LowStockAlertObserver`, `NearExpiryAlertObserver`, `DashboardMetricsObserver` | **Cầu nối `TV1 ↔ TV2`** | Tạo Observer mới cài đặt `IPharmacyEventObserver<TEvent>` và `Subscribe()` |
-| **Facade** | *Structural* | `PharmacyCheckoutFacade` điều phối `IInventoryService` (TV1) + `DiscountStrategyResolver` + `IInvoiceRepository` + `ICustomerRepository` + `IUnitOfWork` + `IPharmacyEventBus` | **Cầu nối `TV2 → TV1`** | Thay đổi cài đặt `IInventoryService` / `IDiscountStrategy` không sửa Facade |
+| **Factory Method** | *Creational* | `NhaMayXuatBaoCaoFactory` → `IBoXuatBaoCao` (`BoXuatExcel`, `BoXuatPdf`) | `[TV2]` | Đăng ký thêm 1 dòng trong `CauHinhPhuThuoc.cs` (VD: `CsvReportExporter`) |
+| **Strategy** | *Behavioral* | `BoChonChienLuocGiamGia` → `IChienLuocGiamGiaStrategy` (`ChienLuocKhongGiamGia`, `GiamTheoHangThanhVien`, `GiamTheoDonLon`, `GiamTheoKhuyenMai`) | `[TV1]` | Đăng ký thêm 1 dòng trong `CauHinhPhuThuoc.cs` (VD: `HolidayDiscountStrategy`) |
+| **Observer** | *Behavioral* | `ITrucSuKienNhaThuoc` (`TrucSuKienNhaThuoc`) → `QuanSatTonThapObserver`, `QuanSatCanHanObserver`, `QuanSatDashboardObserver` | **Cầu nối `TV1 ↔ TV2`** | Tạo Observer mới cài đặt `IBoQuanSatSuKien<TEvent>` và `Subscribe()` |
+| **Facade** | *Structural* | `ThanhToanFacade` điều phối `IDichVuKho` (TV2) + `BoChonChienLuocGiamGia` + `IKhoHoaDon` + `IKhoKhachHang` + `IDonViCongViec` + `ITrucSuKienNhaThuoc` | **Cầu nối `TV1 → TV2`** | Thay đổi cài đặt `IDichVuKho` / `IChienLuocGiamGiaStrategy` không sửa Facade |
 
 > **Lưu ý kiểm toán ngược (`B → A`):** Các phương thức dài nhiều tham số (như `UpdateDetails`, `UpdateProfile`, `ExecuteSaleTransaction`) được hiển thị đúng tên và tham số cốt lõi trên sơ đồ; khi kiểm toán chi tiết từng tham số tùy chọn (`optional = null`), đối chiếu trực tiếp tệp `.cs` tương ứng ở bảng Mục 4.

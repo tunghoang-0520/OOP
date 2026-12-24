@@ -1,256 +1,255 @@
 # Sơ đồ Thực thể – Liên kết (ERD — 17 Bảng Chuẩn 3NF)
 
-> Đồng bộ 1–1 với [01_CreateSchema_3NF.sql](../../Database/01_CreateSchema_3NF.sql) và [03_AddInventoryRulesAndUnitConversions.sql](../../Database/03_AddInventoryRulesAndUnitConversions.sql).  
-> Toàn bộ khóa ngoại dùng `ON DELETE NO ACTION` (riêng `DrugUnitConversion → Drug` dùng `ON DELETE CASCADE`) để bảo toàn lịch sử kiểm toán.
+> Đồng bộ 1–1 với [01_TaoLuocDo_3NF.sql](../../Database/01_TaoLuocDo_3NF.sql) và [03_BoSungQuyDoiDonViVaDinhMuc.sql](../../Database/03_BoSungQuyDoiDonViVaDinhMuc.sql).  
+> Quy ước đặt tên: khóa `INT` PK/FK dùng tiền tố `Id*`, mã nghiệp vụ `NVARCHAR` dùng tiền tố `Ma*`. Toàn bộ khóa ngoại dùng `ON DELETE NO ACTION` (riêng `QuyDoiDonViThuoc → Thuoc` dùng `ON DELETE CASCADE`) để bảo toàn lịch sử kiểm toán.
 
 ```mermaid
 erDiagram
-    User {
-        int UserId PK
-        nvarchar UserCode UK
-        nvarchar Username UK
-        nvarchar PasswordHash
-        nvarchar FullName
-        tinyint Role
-        bit IsActive
+    NguoiDung {
+        int IdNguoiDung PK
+        nvarchar MaNguoiDung UK
+        nvarchar TenDangNhap UK
+        nvarchar MatKhauBam
+        nvarchar HoTen
+        tinyint VaiTro
+        bit DangHoatDong
     }
 
-    RbacPermissionMatrix {
-        varchar FeatureKey PK
-        int SortOrder
-        nvarchar GroupName
-        nvarchar FeatureName
-        varchar RoutePath
-        nvarchar AdminAccess
-        nvarchar WarehouseManagerAccess
-        nvarchar PharmacistAccess
-        bit IsAdminLocked
+    MaTranPhanQuyen {
+        varchar MaChucNang PK
+        int ThuTuHienThi
+        nvarchar TenNhom
+        nvarchar TenChucNang
+        varchar DuongDan
+        nvarchar QuyenQuanTriVien
+        nvarchar QuyenThuKho
+        nvarchar QuyenDuocSi
+        bit KhoaQuanTriVien
     }
 
-    Supplier {
-        int SupplierId PK
-        nvarchar SupplierCode UK
-        nvarchar SupplierName
-        nvarchar TaxCode
-        nvarchar PhoneNumber
-        int PaymentTermDays
-        decimal CurrentDebt
-        bit IsActive
+    NhaCungCap {
+        int IdNhaCungCap PK
+        nvarchar MaNhaCungCap UK
+        nvarchar TenNhaCungCap
+        nvarchar MaSoThue
+        nvarchar SoDienThoai
+        int HanThanhToanNgay
+        decimal CongNoHienTai
+        bit DangHoatDong
     }
 
-    Drug {
-        int DrugId PK
-        nvarchar DrugCode UK
-        nvarchar Barcode UK
-        nvarchar DrugName
-        nvarchar ActiveIngredient
-        nvarchar Unit
-        decimal ListPrice
-        int MinimumStockLevel
-        int MaximumStockLevel
-        bit IsPrescriptionDrug
-        bit IsReturnable
-        bit IsActive
+    Thuoc {
+        int IdThuoc PK
+        nvarchar MaThuoc UK
+        nvarchar MaVach UK
+        nvarchar TenThuoc
+        nvarchar HoatChat
+        nvarchar DonViTinh
+        decimal GiaNiemYet
+        int DinhMucTonToiThieu
+        int DinhMucTonToiDa
+        bit LaThuocKeDon
+        bit DuocPhepDoiTra
+        bit DangHoatDong
     }
 
-    DrugUnitConversion {
-        int DrugUnitConversionId PK
-        int DrugId FK
-        nvarchar UnitName
-        int ConversionFactor
-        decimal SellingPrice
-        bit IsBaseUnit
+    QuyDoiDonViThuoc {
+        int IdQuyDoiDonViThuoc PK
+        int IdThuoc FK
+        nvarchar TenDonVi
+        int HeSoQuyDoi
+        decimal GiaBan
+        bit LaDonViCoSo
     }
 
-    ImportReceipt {
-        int ImportReceiptId PK
-        nvarchar ImportReceiptCode UK
-        datetime2 DocumentDate
-        int SupplierId FK
-        int CreatedByUserId FK
-        tinyint Status
-        decimal DiscountAmount
-        decimal VatPercent
-        decimal VatAmount
-        decimal PaidAmount
-        decimal TotalImportAmount
+    PhieuNhap {
+        int IdPhieuNhap PK
+        nvarchar MaPhieuNhap UK
+        datetime2 NgayLap
+        int IdNhaCungCap FK
+        int IdNguoiLap FK
+        tinyint TrangThai
+        decimal SoTienChietKhau
+        decimal PhanTramVat
+        decimal SoTienVat
+        decimal SoTienDaThanhToan
+        decimal TongTienNhap
     }
 
-    ImportReceiptItem {
-        int ImportReceiptItemId PK
-        int ImportReceiptId FK
-        int DrugId FK
-        nvarchar BatchNumber
-        date ManufactureDate
-        date ExpiryDate
-        int Quantity
-        decimal UnitImportPrice
+    ChiTietPhieuNhap {
+        int IdChiTietPhieuNhap PK
+        int IdPhieuNhap FK
+        int IdThuoc FK
+        nvarchar SoLo
+        date NgaySanXuat
+        date HanSuDung
+        int SoLuong
+        decimal DonGiaNhap
     }
 
-    DrugBatch {
-        int DrugBatchId PK
-        int DrugId FK
-        int ImportReceiptId FK
-        nvarchar BatchNumber
-        date ManufactureDate
-        date ExpiryDate
-        int InitialQuantity
-        int QuantityOnHand
-        decimal HistoricalCostPrice
-        tinyint Status
+    LoThuoc {
+        int IdLoThuoc PK
+        int IdThuoc FK
+        int IdPhieuNhap FK
+        nvarchar SoLo
+        date NgaySanXuat
+        date HanSuDung
+        int SoLuongNhapBanDau
+        int SoLuongTon
+        decimal GiaVonLichSu
+        tinyint TrangThai
     }
 
-    DisposalReceipt {
-        int DisposalReceiptId PK
-        nvarchar DisposalReceiptCode UK
-        datetime2 DocumentDate
-        int CreatedByUserId FK
-        int ApprovedByUserId FK
-        tinyint DisposalType
-        tinyint Status
-        decimal TotalLossAmount
+    PhieuXuatHuy {
+        int IdPhieuXuatHuy PK
+        nvarchar MaPhieuXuatHuy UK
+        datetime2 NgayLap
+        int IdNguoiLap FK
+        int IdNguoiDuyet FK
+        tinyint LoaiXuatHuy
+        tinyint TrangThai
+        decimal TongGiaTriThietHai
     }
 
-    DisposalReceiptItem {
-        int DisposalReceiptItemId PK
-        int DisposalReceiptId FK
-        int DrugBatchId FK
-        int DisposedQuantity
-        decimal HistoricalCostPrice
+    ChiTietPhieuXuatHuy {
+        int IdChiTietPhieuXuatHuy PK
+        int IdPhieuXuatHuy FK
+        int IdLoThuoc FK
+        int SoLuongXuatHuy
+        decimal GiaVonLichSu
     }
 
-    SupplierDebtPayment {
-        int SupplierDebtPaymentId PK
-        nvarchar PaymentCode UK
-        int SupplierId FK
-        int CreatedByUserId FK
-        int CancelledByUserId FK
-        datetime2 PaymentDate
-        decimal PaymentAmount
-        tinyint PaymentMethod
-        tinyint Status
+    PhieuThanhToanCongNo {
+        int IdPhieuThanhToanCongNo PK
+        nvarchar MaPhieuThanhToan UK
+        int IdNhaCungCap FK
+        int IdNguoiLap FK
+        int IdNguoiHuy FK
+        datetime2 NgayThanhToan
+        decimal SoTienThanhToan
+        tinyint PhuongThucThanhToan
+        tinyint TrangThai
     }
 
-    Customer {
-        int CustomerId PK
-        nvarchar CustomerCode UK
-        nvarchar FullName
-        nvarchar PhoneNumber
-        int LoyaltyPoints
-        tinyint MemberTier
-        bit IsActive
+    KhachHang {
+        int IdKhachHang PK
+        nvarchar MaKhachHang UK
+        nvarchar HoTen
+        nvarchar SoDienThoai
+        int DiemTichLuy
+        tinyint HangKhachHang
+        bit DangHoatDong
     }
 
-    Promotion {
-        int PromotionId PK
-        nvarchar PromotionCode UK
-        nvarchar ProgramName
-        tinyint DiscountType
-        decimal DiscountValue
-        decimal MaxDiscountAmount
-        decimal MinOrderAmount
-        tinyint ApplicableScope
-        int TargetDrugId FK
-        tinyint MinMemberTier
-        int UsageLimit
-        int UsedCount
-        date StartDate
-        date EndDate
-        bit IsActive
+    KhuyenMai {
+        int IdKhuyenMai PK
+        nvarchar MaKhuyenMai UK
+        nvarchar TenChuongTrinh
+        tinyint LoaiGiamGia
+        decimal GiaTriGiam
+        decimal GiamToiDa
+        decimal DonHangToiThieu
+        tinyint PhamViApDung
+        int IdThuocApDung FK
+        tinyint HangKhachHangToiThieu
+        int GioiHanLuotDung
+        int SoLuotDaDung
+        date NgayBatDau
+        date NgayKetThuc
+        bit DangHoatDong
     }
 
-    Invoice {
-        int InvoiceId PK
-        nvarchar InvoiceCode UK
-        datetime2 DocumentDate
-        int CustomerId FK
-        int CreatedByUserId FK
-        int CancelledByUserId FK
-        tinyint PaymentMethod
-        nvarchar DiscountStrategyCode
-        decimal Subtotal
-        decimal DiscountAmount
-        decimal TotalAmount
-        int EarnedPoints
-        tinyint Status
+    HoaDon {
+        int IdHoaDon PK
+        nvarchar MaHoaDon UK
+        datetime2 NgayLap
+        int IdKhachHang FK
+        int IdNguoiLap FK
+        int IdNguoiHuy FK
+        tinyint PhuongThucThanhToan
+        nvarchar MaChienLuocGiamGia
+        decimal TamTinh
+        decimal SoTienGiam
+        decimal TongThanhToan
+        int DiemTichLuyNhanDuoc
+        tinyint TrangThai
     }
 
-    InvoiceItem {
-        int InvoiceItemId PK
-        int InvoiceId FK
-        int DrugId FK
-        int DrugBatchId FK
-        int Quantity
-        decimal HistoricalUnitPrice
-        decimal HistoricalCostPrice
+    ChiTietHoaDon {
+        int IdChiTietHoaDon PK
+        int IdHoaDon FK
+        int IdThuoc FK
+        int IdLoThuoc FK
+        int SoLuong
+        decimal DonGiaBanLichSu
+        decimal GiaVonLichSu
     }
 
-    ReturnReceipt {
-        int ReturnReceiptId PK
-        nvarchar ReturnDocumentCode UK
-        int OriginalInvoiceId FK
-        int CustomerId FK
-        int CreatedByUserId FK
-        datetime2 DocumentDate
-        nvarchar Reason
-        decimal TotalRefundAmount
-        tinyint Status
+    PhieuDoiTra {
+        int IdPhieuDoiTra PK
+        nvarchar MaPhieuDoiTra UK
+        int IdHoaDonGoc FK
+        int IdKhachHang FK
+        int IdNguoiLap FK
+        datetime2 NgayLap
+        nvarchar LyDo
+        decimal TongTienHoan
+        tinyint TrangThai
     }
 
-    ReturnReceiptItem {
-        int ReturnReceiptItemId PK
-        int ReturnReceiptId FK
-        int DrugId FK
-        int DrugBatchId FK
-        int ReturnedQuantity
-        decimal HistoricalRefundUnitPrice
-        bit RestockToInventory
+    ChiTietPhieuDoiTra {
+        int IdChiTietPhieuDoiTra PK
+        int IdPhieuDoiTra FK
+        int IdThuoc FK
+        int IdLoThuoc FK
+        int SoLuongTra
+        decimal DonGiaHoanLichSu
+        bit HoanTonVeKho
     }
 
-    %% Quan he Shared / TV1
-    Drug ||--o{ DrugUnitConversion : "co quy doi DVT"
-    Supplier ||--o{ ImportReceipt : "cung cap"
-    User ||--o{ ImportReceipt : "lap phieu nhap"
-    ImportReceipt ||--|{ ImportReceiptItem : "gom dong nhap"
-    Drug ||--o{ ImportReceiptItem : "nhap thuoc (n-n #1)"
-    Drug ||--o{ DrugBatch : "co lo FEFO"
-    ImportReceipt ||--o{ DrugBatch : "sinh lo"
+    %% Quan he Shared / TV2 (KhoThuoc)
+    Thuoc ||--o{ QuyDoiDonViThuoc : "co quy doi DVT"
+    NhaCungCap ||--o{ PhieuNhap : "cung cap"
+    NguoiDung ||--o{ PhieuNhap : "lap phieu nhap"
+    PhieuNhap ||--|{ ChiTietPhieuNhap : "gom dong nhap"
+    Thuoc ||--o{ ChiTietPhieuNhap : "nhap thuoc (n-n #1)"
+    Thuoc ||--o{ LoThuoc : "co lo FEFO"
+    PhieuNhap ||--o{ LoThuoc : "sinh lo"
 
-    User ||--o{ DisposalReceipt : "lap phieu huy"
-    User ||--o{ DisposalReceipt : "duyet huy"
-    DisposalReceipt ||--|{ DisposalReceiptItem : "gom dong huy"
-    DrugBatch ||--o{ DisposalReceiptItem : "xuat huy lo (n-n #2)"
+    NguoiDung ||--o{ PhieuXuatHuy : "lap phieu huy"
+    NguoiDung ||--o{ PhieuXuatHuy : "duyet huy"
+    PhieuXuatHuy ||--|{ ChiTietPhieuXuatHuy : "gom dong huy"
+    LoThuoc ||--o{ ChiTietPhieuXuatHuy : "xuat huy lo (n-n #2)"
 
-    Supplier ||--o{ SupplierDebtPayment : "nhan thanh toan no"
-    User ||--o{ SupplierDebtPayment : "lap phieu chi"
-    User ||--o{ SupplierDebtPayment : "huy phieu chi"
+    NhaCungCap ||--o{ PhieuThanhToanCongNo : "nhan thanh toan no"
+    NguoiDung ||--o{ PhieuThanhToanCongNo : "lap phieu chi"
+    NguoiDung ||--o{ PhieuThanhToanCongNo : "huy phieu chi"
 
-    %% Quan he TV2 & Xuyen phan he TV2 -> TV1
-    Drug ||--o{ Promotion : "ap dung KM (Cross FK)"
-    Customer ||--o{ Invoice : "mua hang"
-    User ||--o{ Invoice : "lap hoa don"
-    User ||--o{ Invoice : "huy hoa don"
-    Invoice ||--|{ InvoiceItem : "gom dong hoa don"
-    Drug ||--o{ InvoiceItem : "ban thuoc (Cross FK, n-n #3)"
-    DrugBatch ||--o{ InvoiceItem : "tru lo FEFO (Cross FK)"
+    %% Quan he TV1 (BanHang) & Xuyen phan he TV1 -> TV2
+    Thuoc ||--o{ KhuyenMai : "ap dung KM (Cross FK)"
+    KhachHang ||--o{ HoaDon : "mua hang"
+    NguoiDung ||--o{ HoaDon : "lap hoa don"
+    NguoiDung ||--o{ HoaDon : "huy hoa don"
+    HoaDon ||--|{ ChiTietHoaDon : "gom dong hoa don"
+    Thuoc ||--o{ ChiTietHoaDon : "ban thuoc (Cross FK, n-n #3)"
+    LoThuoc ||--o{ ChiTietHoaDon : "tru lo FEFO (Cross FK)"
 
-    Invoice ||--o{ ReturnReceipt : "hoa don goc"
-    Customer ||--o{ ReturnReceipt : "doi tra"
-    User ||--o{ ReturnReceipt : "lap phieu tra"
-    ReturnReceipt ||--|{ ReturnReceiptItem : "gom dong tra"
-    Drug ||--o{ ReturnReceiptItem : "tra thuoc (Cross FK, n-n #4)"
-    DrugBatch ||--o{ ReturnReceiptItem : "hoan lo (Cross FK)"
+    HoaDon ||--o{ PhieuDoiTra : "hoa don goc"
+    KhachHang ||--o{ PhieuDoiTra : "doi tra"
+    NguoiDung ||--o{ PhieuDoiTra : "lap phieu tra"
+    PhieuDoiTra ||--|{ ChiTietPhieuDoiTra : "gom dong tra"
+    Thuoc ||--o{ ChiTietPhieuDoiTra : "tra thuoc (Cross FK, n-n #4)"
+    LoThuoc ||--o{ ChiTietPhieuDoiTra : "hoan lo (Cross FK)"
 ```
 
 ## Chú thích kỹ thuật 3NF & Thuộc tính lịch sử
 
 | Bảng trung gian (n–n) | Thuộc tính lịch sử snapshot | Mục đích |
 | :--- | :--- | :--- |
-| `ImportReceiptItem` | `UnitImportPrice`, `BatchNumber`, `ExpiryDate` | Lưu đơn giá nhập từng lô tại thời điểm nhập |
-| `DisposalReceiptItem` | `HistoricalCostPrice`, `DisposedQuantity` | Tính chính xác giá trị tổn thất xuất hủy |
-| `InvoiceItem` | `HistoricalUnitPrice`, `HistoricalCostPrice` | Chống sai lệch doanh thu & giá vốn COGS (BC05) khi giá niêm yết thay đổi |
-| `ReturnReceiptItem` | `HistoricalRefundUnitPrice`, `RestockToInventory` | Hoàn tiền đúng giá thực trả trên hóa đơn gốc |
+| `ChiTietPhieuNhap` | `DonGiaNhap`, `SoLo`, `HanSuDung` | Lưu đơn giá nhập từng lô tại thời điểm nhập |
+| `ChiTietPhieuXuatHuy` | `GiaVonLichSu`, `SoLuongXuatHuy` | Tính chính xác giá trị tổn thất xuất hủy |
+| `ChiTietHoaDon` | `DonGiaBanLichSu`, `GiaVonLichSu` | Chống sai lệch doanh thu & giá vốn COGS (BC05) khi giá niêm yết thay đổi |
+| `ChiTietPhieuDoiTra` | `DonGiaHoanLichSu`, `HoanTonVeKho` | Hoàn tiền đúng giá thực trả trên hóa đơn gốc |
 
-- **5 FK xuyên phân hệ (`TV2 → TV1`):** `Promotion.TargetDrugId → Drug`, `InvoiceItem.DrugId → Drug`, `InvoiceItem.DrugBatchId → DrugBatch`, `ReturnReceiptItem.DrugId → Drug`, `ReturnReceiptItem.DrugBatchId → DrugBatch`.
-- **Tổng số bảng:** **17 bảng** (Shared: `User`, `RbacPermissionMatrix`; TV1: 9 bảng; TV2: 6 bảng).
-
+- **5 FK xuyên phân hệ (`TV1 → TV2`):** `KhuyenMai.IdThuocApDung → Thuoc`, `ChiTietHoaDon.IdThuoc → Thuoc`, `ChiTietHoaDon.IdLoThuoc → LoThuoc`, `ChiTietPhieuDoiTra.IdThuoc → Thuoc`, `ChiTietPhieuDoiTra.IdLoThuoc → LoThuoc`.
+- **Tổng số bảng:** **17 bảng** (Shared: `NguoiDung`, `MaTranPhanQuyen`; TV2 Kho thuốc: 9 bảng; TV1 Bán hàng: 6 bảng).
