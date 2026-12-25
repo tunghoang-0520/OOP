@@ -12,8 +12,8 @@ Xuất phát từ bài toán thực tế đó, nhóm chúng em lựa chọn đ�
 Nội dung báo cáo được tổ chức thành 5 chương nội dung chính cùng phần Kết luận và Hướng phát triển theo trình tự phương pháp luận phân tích và thiết kế hệ thống thông tin quản lý~\cite{thang_htttql}:
 \begin{itemize}
 	\item \textbf{Chương 1 -- Khảo sát Hệ thống:} Phân tích hiện trạng, đối chiếu 5 phần mềm nhà thuốc thực tế, xác định phạm vi qua mô hình 4W+1H và thu thập các đầu ra khảo sát gồm \texttt{BM01--BM04}, \texttt{BC01--BC05}, phân nhóm dữ liệu và 4 quy trình nghiệp vụ cốt lõi.
-	\item \textbf{Chương 2 -- Phân tích Hệ thống:} Trình bày sơ đồ phân rã chức năng BFD gồm 6 nhánh cấp 2, 12 Use Cases, sơ đồ luồng dữ liệu DFD mức 0, mô hình thực thể liên kết ERD 17 bảng chuẩn 3NF, quy tắc nghiệp vụ \texttt{BR01--BR15} và ma trận phân quyền RBAC động.
-	\item \textbf{Chương 3 -- Thiết kế Hệ thống, Kiến trúc OOP/SOLID và Design Patterns:} Trình bày kiến trúc 3-Layer Modular Monolith, biểu đồ lớp UML tổng 50 lớp/interface với 6 loại quan hệ, 4 biểu đồ tuần tự và 2 biểu đồ trạng thái kèm Call Stack, cơ chế đa hình LSP liên phân hệ, 5 mẫu thiết kế GoF cùng kịch bản Live OCP, thiết kế CSDL 17 bảng chuẩn 3NF và thiết kế 21 trang giao diện React.
+	\item \textbf{Chương 2 -- Phân tích Hệ thống:} Trình bày sơ đồ phân rã chức năng BFD gồm 6 nhánh cấp 2 với 21 chức năng lá, 12 Use Cases, sơ đồ luồng dữ liệu DFD mức 0, mô hình thực thể liên kết ERD 17 bảng chuẩn 3NF, quy tắc nghiệp vụ \texttt{BR01--BR15} và ma trận phân quyền RBAC động.
+	\item \textbf{Chương 3 -- Thiết kế Hệ thống, Kiến trúc OOP/SOLID và Design Patterns:} Trình bày kiến trúc 3-Layer Modular Monolith, biểu đồ lớp UML tổng 50 lớp/interface với 6 loại quan hệ, 4 biểu đồ tuần tự và 2 biểu đồ trạng thái kèm Call Stack, cơ chế đa hình LSP liên phân hệ, 5 mẫu thiết kế GoF cùng kịch bản Live OCP, 20 sơ đồ PDF vector sắc nét, thiết kế CSDL 17 bảng chuẩn 3NF và thiết kế 21 trang giao diện React.
 	\item \textbf{Chương 4 -- Cài đặt và Xây dựng Chương trình:} Trình bày chuẩn cấu trúc solution 7 \texttt{.csproj}, cài đặt tầng Domain, thuật toán FEFO, các mẫu thiết kế GoF, phân quyền động Dynamic RBAC, xác thực Cookie Auth và tính năng xuất báo cáo \texttt{ClosedXML} cùng \texttt{QuestPDF}~\cite{closedxml_questpdf}.
 	\item \textbf{Chương 5 -- Kiểm thử, Kiểm chứng và Tự đánh giá theo Checklist:} Tổng hợp kết quả thực thi 85 ca kiểm thử tự động xUnit gồm 68 ca Unit và 17 ca Integration, thực hiện kiểm chứng đột biến, đối chiếu bộ báo cáo \texttt{BC01--BC05} và kiểm toán 5 khóa chặn cùng 20 tiêu chí đánh giá.
 	\item \textbf{Phần Kết luận và Hướng phát triển:} Tổng kết kết quả đạt được, đánh giá hạn chế còn tồn tại và đề xuất lộ trình nâng cấp hệ thống trong tương lai.
@@ -30,7 +30,7 @@ Nhóm chúng em xin chân thành cảm ơn \textbf{TS. Trần Ngọc Thăng} đ�
 \addcontentsline{toc}{chapter}{Phân công và Đánh giá Thành viên}
 \markboth{Phân công và Đánh giá Thành viên}{}
 
-Nhóm thực hiện gồm 02 thành viên, phân công theo chiều dọc từ tầng miền nghiệp vụ, mẫu thiết kế, tầng truy xuất dữ liệu Repository, tầng API Controller, giao diện React UI đến kiểm thử tự động xUnit cho từng phân hệ độc lập. Tỷ lệ đóng góp được kiểm chứng trực tiếp qua lịch sử quản lý mã nguồn Git với tổng cộng 115 non-merge commits (tổng 140 commits kèm 25 merge/PR): thành viên 1 (\texttt{Lam Quy Do}) đóng góp 56 commits đạt 48,7\% và thành viên 2 (\texttt{Tung}) đóng góp 59 commits đạt 51,3\%, phân bổ đều qua 6 tuần từ 21/11/2026 đến 23/12/2026.
+Nhóm thực hiện gồm 02 thành viên, phân công theo chiều dọc từ tầng miền nghiệp vụ, mẫu thiết kế, tầng truy xuất dữ liệu Repository, tầng API Controller, giao diện React UI đến kiểm thử tự động xUnit cho từng phân hệ độc lập. Tỷ lệ đóng góp được kiểm chứng trực tiếp qua lịch sử quản lý mã nguồn Git với tổng cộng 124 non-merge commits (tổng 151 commits kèm 27 merge/PR): thành viên 1 (\texttt{lamquydo}) đóng góp 60 commits đạt 48,4\% và thành viên 2 (\texttt{tunghoang-0520}) đóng góp 64 commits đạt 51,6\%, phân bổ đều từ 21/11/2026 đến 25/12/2026.
 
 \begin{table}[htbp]
 \centering
@@ -43,11 +43,11 @@ Nhóm thực hiện gồm 02 thành viên, phân công theo chiều dọc từ t
 \textbf{STT} & \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Phạm vi phân công theo chiều dọc} & \textbf{Đánh giá} & \textbf{Chữ ký} \\
 \midrule
 1 & Lâm Quý Đô & 202418868 &
-\textbf{Phân hệ Kho thuốc \texttt{NhaThuoc.KhoThuoc}:} Danh mục thuốc \& quy đổi đơn vị; Nhà cung cấp \& công nợ NCC; Nhập kho \& sinh lô tự động; Bộ phân bổ \textit{FEFO Allocator}; Kiểm kê \& Xuất hủy; Báo cáo \texttt{BC01--BC02}; Áp dụng mẫu \textit{Factory Method}, \textit{AlertObserver} và đa hình liên phân hệ \texttt{BoKiemToanChungTu}; Cài đặt 7 SQL Repositories, 5 Controllers, 8 trang React và Unit/Integration Tests liên quan, đạt 56/115 commits hay 48,7\%. &
+\textbf{Phân hệ Bán hàng \texttt{NhaThuoc.BanHang}:} Xác thực PBKDF2 \& phân quyền RBAC 3 vai trò; Khách hàng \& theo dõi dị ứng; Khuyến mãi; Bán hàng POS \& VietQR động; Quản lý hóa đơn \& hủy trong 24h; Đổi trả trong 7 ngày hoàn tồn đúng lô; Báo cáo tổng hợp \texttt{BC03--BC05} \& Dashboard SSE; Áp dụng mẫu \textit{Strategy}, \textit{Facade}, \textit{Builder}, \texttt{TrucSuKienNhaThuoc} và Live OCP \texttt{HolidayDiscountStrategy}; Cài đặt 5 SQL Repositories Bán hàng + 2 Hệ thống, 5 Controllers Bán hàng + 5 Hệ thống, 9 trang Bán hàng + 4 trang Chung (3 M-D: POS, Hóa đơn, Đổi trả) và kiểm thử liên quan, đạt 60/124 commits hay 48,4\%. &
 10/10 & \\
 \midrule
 2 & Hoàng Vũ Tùng & 202419012 &
-\textbf{Phân hệ Bán hàng \texttt{NhaThuoc.BanHang}:} Xác thực PBKDF2 \& phân quyền RBAC 3 vai trò; Khách hàng \& theo dõi dị ứng; Khuyến mãi; Bán hàng POS \& VietQR động; Quản lý hóa đơn \& hủy trong 24h; Đổi trả trong 7 ngày hoàn tồn đúng lô; Báo cáo tổng hợp \texttt{BC03--BC05} \& Dashboard SSE; Áp dụng mẫu \textit{Facade}, \textit{Strategy}, \textit{EventBus}, \textit{Builder}; Cài đặt 5 SQL Repositories Sales + 2 System, 5 Controllers Sales + 5 System, 9 trang Sales + 4 trang Chung và Unit/Integration Tests liên quan, đạt 59/115 commits hay 51,3\%. &
+\textbf{Phân hệ Kho thuốc \texttt{NhaThuoc.KhoThuoc}:} Danh mục thuốc \& quy đổi ĐVT; Nhà cung cấp \& công nợ NCC (\texttt{DichVuCongNoNcc}); Nhập kho \& sinh lô tự động (\texttt{DichVuNhapKho}); Bộ phân bổ \textit{FEFO Allocator}; Kiểm kê \& Xuất hủy (\texttt{DichVuXuatHuy}); Báo cáo \texttt{BC01--BC02}; Áp dụng mẫu \textit{Factory Method}, \texttt{QuanSatTonThapObserver} / \texttt{QuanSatCanHanObserver}, đa hình liên phân hệ \texttt{ChungTuCoSo} / \texttt{BoKiemToanChungTu} và Live OCP \texttt{CsvReportExporter}; Cài đặt 7 SQL Repositories, 5 Controllers, 8 trang React (2 M-D: Nhập kho, Xuất hủy) và kiểm thử liên quan, đạt 64/124 commits hay 51,6\%. &
 10/10 & \\
 \bottomrule
 \end{tabularx}
@@ -65,9 +65,9 @@ Nhóm thực hiện gồm 02 thành viên, phân công theo chiều dọc từ t
 \midrule
 1 & Khảo sát hiện trạng nhà thuốc GPP, thu thập biểu mẫu \texttt{BM01--BM04}, phân tích 4W+1H và xác định phạm vi hệ thống. & \checkmark & & & & & Hồ sơ khảo sát, danh mục \texttt{BR01--BR15}, 4 quy trình. \\
 \midrule
-2 & Phân tích hệ thống: sơ đồ BFD 6 nhánh, 12 Use Cases, DFD mức 0, ERD 17 bảng chuẩn 3NF, quy tắc nghiệp vụ \texttt{BR01--BR15} và ma trận RBAC động. & & \checkmark & & & & Bộ biểu đồ BFD, Use Case, DFD, ERD 3NF, BR/RBAC. \\
+2 & Phân tích hệ thống: sơ đồ BFD 6 nhánh / 21 chức năng lá, 12 Use Cases, DFD mức 0, ERD 17 bảng chuẩn 3NF, quy tắc nghiệp vụ \texttt{BR01--BR15} và ma trận RBAC động. & & \checkmark & & & & Bộ biểu đồ BFD, Use Case, DFD, ERD 3NF, BR/RBAC. \\
 \midrule
-3 & Thiết kế kiến trúc 3-Layer Modular Monolith, UML tổng 50 lớp/interface với 6 quan hệ, 5 mẫu GoF, CSDL 17 bảng và 21 trang giao diện React. & & & \checkmark & & & Kiến trúc OOP/SOLID, script DDL 3NF, giao diện 21 trang UI. \\
+3 & Thiết kế kiến trúc 3-Layer Modular Monolith, UML tổng 50 lớp/interface với 6 quan hệ, 5 mẫu GoF, 20 sơ đồ PDF vector, CSDL 17 bảng và 21 trang giao diện React. & & & \checkmark & & & Kiến trúc OOP/SOLID, script DDL 3NF, giao diện 21 trang UI. \\
 \midrule
 4 & Cài đặt Giai đoạn 1: lõi Domain gồm 19 lớp giàu hành vi, 14 SQL Repositories, 15 Controllers, FEFO, GoF và Dynamic RBAC. & & & & \checkmark & & Mã nguồn Backend \texttt{.NET 8} với 15 Controllers hoàn chỉnh. \\
 \midrule

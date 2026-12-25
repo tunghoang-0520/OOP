@@ -86,8 +86,8 @@
 
 ## PHẦN VII — TỰ KIỂM TOÁN NHÓM 6 (ĐỐI CHIẾU RUBRIC A–F, 2 CỔNG CHẶN & 5 KHÓA CHẶN)
 
-> **Cập nhật ngày 23/12/2026** — đồng bộ 100% với mã nguồn, [`docs/baocao/main.pdf`](baocao/main.pdf), [`docs/slide/main.pdf`](slide/main.pdf), [`docs/Checklist_BTL_HTTTQL_v2026.md`](Checklist_BTL_HTTTQL_v2026.md) và [`docs/Test_Matrix.md`](Test_Matrix.md).  
-> **Phân công dọc:** TV1 = `202418868 – Lâm Quý Đô` (`lamquydo`, Bán hàng `NhaThuoc.BanHang`); TV2 = `202419012 – Hoàng Vũ Tùng` (`tunghoang-0520`, Kho thuốc `NhaThuoc.KhoThuoc`).
+> **Cập nhật ngày 25/12/2026** — đồng bộ 100% với mã nguồn, [`docs/baocao/main.pdf`](baocao/main.pdf), [`docs/slide/main.pdf`](slide/main.pdf), [`docs/Checklist_BTL_HTTTQL_v2026.md`](Checklist_BTL_HTTTQL_v2026.md) và [`docs/Test_Matrix.md`](Test_Matrix.md).  
+> **Phân công dọc:** TV1 = `202418868 – Lâm Quý Đô` (`lamquydo`, `NhaThuoc.BanHang`); TV2 = `202419012 – Hoàng Vũ Tùng` (`tunghoang-0520`, `NhaThuoc.KhoThuoc`).
 
 ### 7.1. Trạng thái 2 Cổng chặn (`G_Product` & `G_Epistemic`)
 
@@ -102,7 +102,7 @@
 | :---: | :---: | :--- |
 | **Khóa 1** *(Class Bloat / Anemic)* | **ĐẠT** | `19/19` lớp Domain có phương thức & bất biến thực chất (`0` Anemic); chỉ đếm `50` lớp/interface có hành vi trong [`04_UML_Class_Diagram.md`](Diagrams/04_UML_Class_Diagram.md). |
 | **Khóa 2** *(Copy-paste CRUD ≤ 40%)* | **ĐẠT** | Bảng danh mục đơn `6/17 = 35.3% ≤ 40%`; `5` màn Master-Detail thực chất (`Import`, `Disposal`, `POS`, `HoaDon`, `Return`); quy tắc `BR01–BR15` gắn Domain/Service. |
-| **Khóa 3** *(Gánh team / Git 40–60%)* | **ĐẠT** | **140** tổng commits (**115** non-merge + **25** merge/PR) rải đều **5 tuần** (`21/11–23/12/2026`): TV1 `Lam Quy Do` **56** (`48.7%`) / TV2 `Tung` **59** (`51.3%`). |
+| **Khóa 3** *(Gánh team / Git 40–60%)* | **ĐẠT** | **151** tổng commits (**124** non-merge + **27** merge/PR) rải đều **5 tuần** (`21/11–25/12/2026`): TV1 `202418868 – Lâm Quý Đô` (`lamquydo`) **60** (`48.4%`) / TV2 `202419012 – Hoàng Vũ Tùng` (`tunghoang-0520`) **64** (`51.6%`). |
 | **Khóa 4** *(Unit Test / Mutation)* | **ĐẠT** | `68/68` Unit PASS headless (~100 ms, `0` DB, `0` Infra, Mock chéo `Moq`), `17/17` Integration PASS trên SQL thật, **5/5 Test Quality Gates**, diệt **3/3** đột biến. |
 | **Khóa 5** *(Dead Code / Fake Pattern)* | **ĐẠT** | Đủ **5** mẫu GoF nối thật qua `CauHinhPhuThuoc.cs` (`Factory Method`, `Observer`, `Facade`, `Strategy`, `Builder`); `0` `catch {}` rỗng; RBAC `403` cưỡng chế tại BLL (`KiemTraVaiTro`). |
 
@@ -110,11 +110,11 @@
 
 | Hạng mục | Trạng thái | Ghi chú |
 | :--- | :---: | :--- |
-| **Báo cáo PDF (`docs/baocao/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ số liệu (`17` bảng, `19` Domain / `50` UML, `14` Repo, `15` Ctrl, `21` React, `85/85 PASS`, Git `115`). |
+| **Báo cáo PDF (`docs/baocao/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ số liệu (`17` bảng, `19` Domain / `50` UML, `14` Repo, `15` Ctrl, `21` React, `85/85 PASS`, Git `124` non-merge / `151` tổng). |
 | **Slide bảo vệ (`docs/slide/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ 100% số liệu & bổ sung đầy đủ phần Kiểm thử, 5 Khóa chặn, Rà soát Checklist. |
 | **5/5 Test Quality Gates & `Test_Matrix.md`** | **Sẵn sàng** | Đầy đủ truy vết `A ↔ TC ↔ B` cho `85/85` ca + đối chứng số liệu `BC01–BC05`. |
 | **Live Probes (`Δ`, `W`, Live OCP, Fault-Injection)** | **Cần diễn tập** | Kịch bản 1–1 đã sẵn sàng cho cả TV1 & TV2; cả 2 tự tập viết lại `CsvReportExporter` / `HolidayDiscountStrategy` (tắt AI, ≤ 3p). |
-| **Video Demo 3–5 phút (Tiêu chí `1.4`)** | **Chờ quay** | Đầu việc **duy nhất** còn thiếu để đánh dấu `[x]` mục `1.4` (`20/20`). |
+| **Video Demo 3–5 phút (`docs/Demo_PharmCarePro.mp4`, Tiêu chí `1.4`)** | **Hoàn thành** | **Hoàn thành (20/20 mục, tiêu chí `1.4` mức A)**. |
 
 ---
 

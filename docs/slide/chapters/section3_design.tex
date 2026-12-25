@@ -1,21 +1,47 @@
 \section{III. Thiết kế hệ thống}
 
-\subsection{3.1 Giao diện React 19 \& Màn hình trọng tâm}
-\begin{frame}{III. Thiết kế hệ thống}
+\subsection{3.1 Tổng quan giao diện React 19 \& Màn hình trọng tâm}
+\begin{frame}{III. Thiết kế --- 3.1 Tổng quan 21 màn hình React 19}
   \small
   \begin{itemize}
     \setlength{\itemsep}{4pt}
-    \item Hệ thống \& Chung (4 màn): Đăng nhập, Đổi mật khẩu, Dashboard, Ma trận RBAC.
-    \item Kho --- TV1 (8 màn): Thuốc \& ĐVT, NCC, Nhập kho, Lô FEFO, Xuất hủy, Công nợ NCC, \texttt{BC01--02}.
-    \item Bán hàng --- TV2 (9 màn): POS, Hóa đơn, Đổi trả, Khách hàng, CTKM, Nhân sự, \texttt{BC03--05}.
+    \item Hệ thống \& Chung (\textbf{4} màn): Đăng nhập, Đổi mật khẩu, Dashboard SSE, Ma trận RBAC.
+    \item Bán hàng --- \textbf{TV1} (\textbf{9} màn): POS, Hóa đơn, Đổi trả 7 ngày, Khách hàng, CTKM, Nhân sự, \texttt{BC03--05}.
+    \item Kho thuốc --- \textbf{TV2} (\textbf{8} màn): Thuốc \& ĐVT, NCC, Nhập kho, Lô FEFO, Xuất hủy, Công nợ NCC, \texttt{BC01--02}.
   \end{itemize}
 
-  \vspace{0.6em}
-  \underline{Hai màn hình trọng tâm \texttt{Master-Detail} (trong 5 màn hình Master-Detail)}
+  \vspace{0.55em}
+  \underline{Hai màn hình trọng tâm \texttt{Master-Detail} (trong \textbf{5} màn hình Master-Detail ACID)}
   \vspace{0.2em}
   \begin{itemize}
     \setlength{\itemsep}{4pt}
-    \item \texttt{TrangBanHangTaiQuay}: Master (khách hàng, cảnh báo dị ứng, VietQR động) --- Detail (phân bổ lô \texttt{FEFO}, giảm giá Strategy, chốt \texttt{ACID}).
-    \item \texttt{TrangPhieuNhapKho}: Master (NCC, số chứng từ, VAT, chiết khấu) --- Detail (lô, NSX, HSD, số lượng, đơn giá, sinh \texttt{LoThuoc}).
+    \item \texttt{TrangBanHangTaiQuay} (\textbf{TV1}): Master (khách hàng, cảnh báo dị ứng, VietQR động) --- Detail (phân bổ lô \texttt{FEFO}, giảm giá Strategy, chốt \texttt{ACID}).
+    \item \texttt{TrangPhieuNhapKho} (\textbf{TV2}): Master (NCC, số chứng từ, VAT, chiết khấu) --- Detail (lô, NSX, HSD, số lượng, đơn giá, sinh \texttt{LoThuoc}).
   \end{itemize}
+\end{frame}
+
+\subsection{3.2 Giao diện phân hệ Bán hàng (TV1)}
+\begin{frame}{III. Thiết kế --- 3.2 Giao diện phân hệ Bán hàng (TV1)}
+  \vspace{-0.2em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.485\textwidth}
+      \smartfigure[5.2cm]{figures/ui/13_pos.png}{Bán hàng POS, FEFO \& VietQR động}
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      \smartfigure[5.2cm]{figures/ui/14_returns.png}{Đổi trả 7 ngày hoàn đúng lô}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{3.3 Giao diện phân hệ Kho thuốc (TV2)}
+\begin{frame}{III. Thiết kế --- 3.3 Giao diện phân hệ Kho thuốc (TV2)}
+  \vspace{-0.2em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.485\textwidth}
+      \smartfigure[5.2cm]{figures/ui/08_imports.png}{Nhập kho sinh lô}
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      \smartfigure[5.2cm]{figures/ui/09_batches.png}{Quản lý lô FEFO \& Cận hạn}
+    \end{column}
+  \end{columns}
 \end{frame}

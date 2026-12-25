@@ -20,31 +20,33 @@ sequenceDiagram
     participant FA as BoPhanBoFefo
     participant DB as LoThuoc
     participant INV as HoaDon
+    participant HR as IKhoHoaDon
     participant CUS as KhachHang
     participant EB as ITrucSuKienNhaThuoc
 
     C->>F: HoanTatBanHang(yeuCau)
-    F->>DA: ChonVaKiemTraKhuyenMai(_boChonChienLuoc, maChienLuoc, ngayBan)
-    DA->>DR: ChonChienLuoc(maChienLuoc)
+    F->>DA: ChonVaKiemTraKhuyenMai(_boChonChienLuoc, yeuCau.MaChienLuocGiamGia, ngayBan)
+    DA->>DR: ChonChienLuoc(maChienLuocGiamGia)
     DR-->>DA: IChienLuocGiamGiaStrategy
     DA-->>F: (IChienLuocGiamGiaStrategy, KhuyenMai?)
     F->>F: ThucThiGiaoDichBanHang(...)
     F->>U: BatDauGiaoDich()
     F->>F: PhanBoVaThemDongHoaDon(...)
     loop Với mỗi dòng thuốc đặt mua
-        F->>IS: PhanBoVaTruKhoFefo(idThuoc, soLuong, ngayBan, donViCongViec)
-        IS->>FA: PhanBo(idThuoc, soLuong, ngayBan, loDuocPhepBan)
-        FA->>DB: TruTonKho(soLuongPhanBo, ngayBan)
+        F->>IS: PhanBoVaTruKhoFefo(idThuoc, tongSoLuong, ngayBan, _donViCongViec)
+        IS->>FA: PhanBo(idThuoc, soLuong, ngayBan, loDuocPhepBan, ngayBan, chienLuocXuatKho, soNgayKhoaCanHan)
+        FA->>DB: TruTonKho(soLuongLay, ngayBan, thoiDiemHieuLuc)
         FA-->>IS: IReadOnlyList~KetQuaPhanBoLo~
-        IS-->>F: danhSachPhanBoLo
-        F->>INV: ThemDongChiTiet(idThuoc, idLoThuoc, soLuong, donGiaBanLichSu, giaVonLichSu, ngayBan)
+        IS-->>F: phanBoLo
+        F->>INV: ThemDongChiTiet(lo.IdThuoc, lo.IdLoThuoc, lo.SoLuongPhanBo, donGiaCoSoHieuLuc, lo.GiaVonLichSu, ngayBan)
     end
-    F->>DA: ApDungGiamGiaHoaDon(yeuCau, hoaDon, khachHang, chienLuocGiamGia, ...)
-    DA->>INV: ApDungGiamGia(soTienGiam, maChienLuoc, ngayBan)
+    F->>DA: ApDungGiamGiaHoaDon(yeuCau, hoaDon, khachHang, chienLuocGiamGia, banDoThuoc, _nguoiDungHienTai, _cungCapCauHinh, ngayBan)
+    DA->>INV: ApDungSoTienGiam(soTienGiam, maChienLuoc, ngayBan)
     opt Khách hàng thành viên
-        F->>CUS: TichDiem(hoaDon.TongThanhToan, ngayBan, ...)
+        F->>CUS: TichDiem(hoaDon.TongThanhToan, ngayBan, soTienTrenMotDiemTichLuy)
     end
     F->>INV: HoanTat(diemTichLuyNhanDuoc, ngayBan)
+    F->>HR: ThemMoi(hoaDon, _donViCongViec)
     alt Thành công toàn bộ bước
         F->>U: XacNhanGiaoDich()
         F->>EB: PhatSuKien(SuKienHoaDonHoanTat)
@@ -63,6 +65,7 @@ sequenceDiagram
     participant C as DoiTraController
     participant S as DichVuDoiTra
     participant R as PhieuDoiTra
+    participant RR as IKhoPhieuDoiTra
     participant U as DonViCongViecSql
     participant IS as IDichVuKho (TV2)
     participant DB as LoThuoc
@@ -70,16 +73,17 @@ sequenceDiagram
 
     C->>S: TaoVaHoanTatDoiTra(yeuCau)
     S->>R: new PhieuDoiTra(...)
-    S->>R: DamBaoTrongThoiHanDoiTra(ngayLapHoaDonGoc)
-    S->>R: ThemDongChiTiet(idThuoc, idLoThuoc, soLuongTra, donGiaHoanLichSu, hoanTonVeKho)
+    S->>R: DamBaoTrongThoiHanDoiTra(hoaDonGoc.NgayLap, soNgayChoPhepDoiTra)
+    S->>R: ThemDongChiTiet(idThuoc, idLoThuoc, soLuongTra, donGiaHoan, hoanTonVeKho, ngayDoiTra)
     S->>U: BatDauGiaoDich()
-    alt HoanTonVeKho = true (Hàng nguyên vẹn)
-        S->>IS: HoanTonLoThuoc(danhSachLo, donViCongViec)
-        IS->>DB: HoanTonKho(soLuong, thoiDiemHienTai)
-    else HoanTonVeKho = false (Hàng lỗi)
-        S->>IS: GhiNhanHangLoiChoXuatHuy(...)
-    end
     S->>R: HoanTat(ngayDoiTra)
+    S->>RR: ThemMoi(phieuDoiTra, _donViCongViec)
+    alt HoanTonVeKho = true (Hàng nguyên vẹn)
+        S->>IS: HoanTonLoThuoc(danhSachHoanTon, _donViCongViec)
+        IS->>DB: HoanTonKho(tongSoLuong, thoiDiemHienTai)
+    else HoanTonVeKho = false (Hàng lỗi)
+        S->>IS: GhiNhanHangLoiChoXuatHuy(phieuDoiTra.MaPhieuDoiTra, danhSachHangLoi, idNguoiThucHien, ngayDoiTra, _donViCongViec)
+    end
     alt Thành công
         S->>U: XacNhanGiaoDich()
         S->>EB: PhatSuKien(SuKienPhieuDoiTraHoanTat)
@@ -98,25 +102,33 @@ sequenceDiagram
     participant C as PhieuNhapController
     participant S as DichVuNhapKho
     participant U as DonViCongViecSql
+    participant PR as IKhoPhieuNhap
     participant IR as PhieuNhap
     participant BR as IKhoLoThuoc
+    participant SR as IKhoNhaCungCap
     participant SUP as NhaCungCap
     participant EB as ITrucSuKienNhaThuoc
 
     C->>S: DuyetPhieuNhap(idPhieuNhap, thoiDiemHienTai)
     S->>U: BatDauGiaoDich()
-    S->>IR: DuyetPhieu(thoiDiemHienTai)
-    IR-->>S: IReadOnlyList~LoThuoc~ danhSachLoMoi
+    S->>PR: LayTheoId(idPhieuNhap, _donViCongViec)
+    PR-->>S: phieuNhap
+    S->>SR: LayTheoId(phieuNhap.IdNhaCungCap, _donViCongViec)
+    SR-->>S: nhaCungCap
+    S->>IR: DuyetPhieu(thoiDiemHieuLuc)
+    IR-->>S: IReadOnlyList~LoThuoc~ cacLoMoiTao
+    S->>PR: CapNhat(phieuNhap, _donViCongViec)
     loop Với mỗi lô thuốc mới
-        S->>BR: Them(loThuoc, donViCongViec)
+        S->>BR: Them(lo, _donViCongViec)
     end
-    opt SoTienTangCongNo > 0
-        S->>SUP: TangCongNo(soTienTang, thoiDiemHienTai)
+    opt phieuNhap.SoTienTangCongNo > 0
+        S->>SUP: TangCongNo(tienTangCongNo, thoiDiemHieuLuc)
+        S->>SR: CapNhat(nhaCungCap, _donViCongViec)
     end
     alt Thành công
         S->>U: XacNhanGiaoDich()
         S->>EB: PhatSuKien(SuKienTonKhoThayDoi)
-        S-->>C: danhSachLoMoi
+        S-->>C: cacLoMoiTao
     else Lỗi nghiệp vụ / SQL
         S->>U: HoanTacGiaoDich()
         S-->>C: throw NgoaiLeNghiepVuNhaThuoc
@@ -131,20 +143,25 @@ sequenceDiagram
     participant C as ThanhToanCongNoController
     participant S as DichVuCongNoNcc
     participant U as DonViCongViecSql
+    participant SR as IKhoNhaCungCap
     participant SUP as NhaCungCap
     participant PAY as PhieuThanhToanCongNo
+    participant PR as IKhoPhieuThanhToanCongNo
 
-    C->>S: ThanhToanCongNoNcc(maPhieuThanhToan, idNhaCungCap, soTien, phuongThuc)
-    S->>PAY: new PhieuThanhToanCongNo(..., TrangThai = Nhap)
+    C->>S: ThanhToanCongNoNcc(maPhieuThanhToan, idNhaCungCap, soTienThanhToan, phuongThucThanhToan)
+    S->>PAY: new PhieuThanhToanCongNo(..., trangThai: Nhap)
     S->>U: BatDauGiaoDich()
-    S->>SUP: LayTheoId(idNhaCungCap, donViCongViec)
+    S->>SR: LayTheoId(idNhaCungCap, _donViCongViec)
+    SR-->>S: nhaCungCap
     alt Số tiền hợp lệ & NCC còn hoạt động
-        S->>PAY: HoanTat(nhaCungCap.CongNoHienTai, ngayThanhToan)
-        S->>SUP: GiamCongNo(soTienThanhToan, ngayThanhToan)
+        S->>PAY: HoanTat(nhaCungCap.CongNoHienTai, ngayHieuLuc)
+        S->>PR: Them(phieu, _donViCongViec)
+        S->>SUP: GiamCongNo(soTienThanhToan, ngayHieuLuc)
+        S->>SR: CapNhat(nhaCungCap, _donViCongViec)
         S->>U: XacNhanGiaoDich()
-        S-->>C: PhieuThanhToanCongNo (HoanTat)
+        S-->>C: phieu (HoanTat)
     else Vượt công nợ / NCC ngừng hợp tác / SQL lỗi
         S->>U: HoanTacGiaoDich()
-        S-->>C: throw NgoaiLeQuyTacNghiepVu
+        S-->>C: throw NgoaiLeQuyTacNghiepVu / NgoaiLeDuLieuKhongHopLe
     end
 ```

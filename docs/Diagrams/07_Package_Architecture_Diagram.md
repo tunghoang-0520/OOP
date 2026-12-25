@@ -9,7 +9,7 @@
 flowchart TB
     subgraph UI["Tầng Trình diễn (Presentation Layer)"]
         WEB["pharmacy-web (React + TypeScript + Vite)"]
-        API["NhaThuoc.WebApi (Controllers, RBAC Filter, CauHinhPhuThuoc)"]
+        API["NhaThuoc.WebApi (Controllers, BoLocMaTranPhanQuyenFilter, CauHinhPhuThuoc)"]
     end
 
     subgraph CORE["Tầng Nghiệp vụ & Miền (Domain / BLL Layer)"]
@@ -57,4 +57,6 @@ flowchart TB
 | `NhaThuoc.KhoThuoc` (TV2) | `NhaThuoc.DungChung` | 0 phụ thuộc `BanHang`, `HaTang`, `WebApi` |
 | `NhaThuoc.BanHang` (TV1) | `NhaThuoc.DungChung` | 0 phụ thuộc `KhoThuoc`, `HaTang`, `WebApi` |
 | `NhaThuoc.HaTang` | `NhaThuoc.DungChung`, `NhaThuoc.KhoThuoc`, `NhaThuoc.BanHang` | Cài đặt `IDonViCongViec`, 14 `Kho*Sql`, `BoXuatExcel`, `BoXuatPdf`, `BoBamMatKhauPbkdf2` |
-| `NhaThuoc.WebApi` | `NhaThuoc.DungChung`, `NhaThuoc.KhoThuoc`, `NhaThuoc.BanHang`, `NhaThuoc.HaTang` | Composition Root (`CauHinhPhuThuoc.cs`) |
+| `NhaThuoc.WebApi` | `NhaThuoc.DungChung`, `NhaThuoc.KhoThuoc`, `NhaThuoc.BanHang`, `NhaThuoc.HaTang` | Composition Root (`CauHinhPhuThuoc.cs`), `BoLocMaTranPhanQuyenFilter` + `ChucNangPhanQuyenAttribute` |
+| `NhaThuoc.KiemThuDonVi` | `NhaThuoc.DungChung`, `NhaThuoc.KhoThuoc`, `NhaThuoc.BanHang` | 68 Unit Tests (`56 [Fact]`, `6 [Theory]` / `12 [InlineData]`) |
+| `NhaThuoc.KiemThuTichHop` | `NhaThuoc.DungChung`, `NhaThuoc.KhoThuoc`, `NhaThuoc.BanHang`, `NhaThuoc.HaTang` | 17 Integration Tests (`17 [Fact]`) |

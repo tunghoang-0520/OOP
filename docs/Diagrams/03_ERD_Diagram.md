@@ -217,25 +217,25 @@ erDiagram
     PhieuNhap ||--o{ LoThuoc : "sinh lo"
 
     NguoiDung ||--o{ PhieuXuatHuy : "lap phieu huy"
-    NguoiDung ||--o{ PhieuXuatHuy : "duyet huy"
+    NguoiDung |o--o{ PhieuXuatHuy : "duyet huy"
     PhieuXuatHuy ||--|{ ChiTietPhieuXuatHuy : "gom dong huy"
     LoThuoc ||--o{ ChiTietPhieuXuatHuy : "xuat huy lo (n-n #2)"
 
     NhaCungCap ||--o{ PhieuThanhToanCongNo : "nhan thanh toan no"
     NguoiDung ||--o{ PhieuThanhToanCongNo : "lap phieu chi"
-    NguoiDung ||--o{ PhieuThanhToanCongNo : "huy phieu chi"
+    NguoiDung |o--o{ PhieuThanhToanCongNo : "huy phieu chi"
 
     %% Quan he TV1 (BanHang) & Xuyen phan he TV1 -> TV2
-    Thuoc ||--o{ KhuyenMai : "ap dung KM (Cross FK)"
-    KhachHang ||--o{ HoaDon : "mua hang"
+    Thuoc |o--o{ KhuyenMai : "ap dung KM (Cross FK)"
+    KhachHang |o--o{ HoaDon : "mua hang"
     NguoiDung ||--o{ HoaDon : "lap hoa don"
-    NguoiDung ||--o{ HoaDon : "huy hoa don"
+    NguoiDung |o--o{ HoaDon : "huy hoa don"
     HoaDon ||--|{ ChiTietHoaDon : "gom dong hoa don"
     Thuoc ||--o{ ChiTietHoaDon : "ban thuoc (Cross FK, n-n #3)"
     LoThuoc ||--o{ ChiTietHoaDon : "tru lo FEFO (Cross FK)"
 
     HoaDon ||--o{ PhieuDoiTra : "hoa don goc"
-    KhachHang ||--o{ PhieuDoiTra : "doi tra"
+    KhachHang |o--o{ PhieuDoiTra : "doi tra"
     NguoiDung ||--o{ PhieuDoiTra : "lap phieu tra"
     PhieuDoiTra ||--|{ ChiTietPhieuDoiTra : "gom dong tra"
     Thuoc ||--o{ ChiTietPhieuDoiTra : "tra thuoc (Cross FK, n-n #4)"

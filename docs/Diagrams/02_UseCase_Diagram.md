@@ -54,16 +54,15 @@ flowchart LR
     DS --> UC01
     DS --> UC03
     DS --> UC07
-    DS --> UC08
     DS --> UC09
     DS --> UC10
     DS --> UC11
     DS --> UC12
 
     UC07 -.->|"<<include>>"| UC07a
-    UC07 -.->|"<<extend>>"| UC07b
-    UC07 -.->|"<<extend>>"| UC07c
-    UC11 -.->|"<<extend>>"| UC11a
+    UC07b -.->|"<<extend>>"| UC07
+    UC07c -.->|"<<extend>>"| UC07
+    UC11a -.->|"<<extend>>"| UC11
 ```
 
 ## Phân định sở hữu & Ranh giới RBAC

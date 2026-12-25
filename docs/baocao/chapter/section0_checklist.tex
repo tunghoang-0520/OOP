@@ -1,0 +1,161 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\chapter*{Phiếu Checklist Tự đánh giá Bài tập lớn (MI4090)}\label{sec:checklist_dau_bao_cao}
+\addcontentsline{toc}{chapter}{Phiếu Checklist Tự đánh giá BTL}
+\markboth{Checklist Tự đánh giá}{}
+
+\noindent\textbf{Học phần:} Lập trình Hướng đối tượng (\texttt{MI4090}) \hfill \textbf{Loại đề tài:} HTTTQL -- Nhóm 02 sinh viên \\
+\textbf{Cấu trúc điểm:} Trục I -- Hoàn thiện Sản phẩm (\texttt{4,00đ} -- 40\%) $\cdot$ Trục II -- Độ hiểu sâu A $\leftrightarrow$ B (\texttt{6,00đ} -- 60\%)
+
+\section*{A. Thông tin Nhóm 6 và Phân công dọc (TV1 / TV2)}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}L{3.1cm} Y@{}}
+\toprule
+\textbf{Trường thông tin} & \textbf{Chi tiết thực hiện} \\
+\midrule
+\textbf{Mã nhóm / Lớp} & Nhóm 6 -- Mã lớp \texttt{174374} \\
+\textbf{Tên đề tài} & Xây dựng Hệ thống Thông tin Quản lý Nhà thuốc Chuẩn GPP (\textbf{PharmCare Pro}) \\
+\textbf{Kho mã nguồn Git} & \url{https://github.com/tunghoang-0520/OOP.git} \\
+\textbf{TV1 -- Lâm Quý Đô} & \texttt{202418868} (\texttt{lamquydo}) -- Phân hệ \textbf{Bán hàng (\texttt{NhaThuoc.BanHang})}: Xác thực/RBAC, Khách hàng, Khuyến mãi, Bán hàng POS \& VietQR, Hóa đơn, Đổi/Trả 7 ngày, \texttt{BC03--BC05}, Dashboard SSE (\texttt{9} trang Bán hàng + \texttt{4} trang Chung, \texttt{3} M-D: POS, Hóa đơn, Đổi trả; GoF: \textit{Strategy}, \textit{Facade}, \textit{Builder}, \texttt{TrucSuKienNhaThuoc}; Live OCP: \texttt{HolidayDiscountStrategy}). \\
+\textbf{TV2 -- Hoàng Vũ Tùng} & \texttt{202419012} (\texttt{tunghoang-0520}) -- Phân hệ \textbf{Kho thuốc (\texttt{NhaThuoc.KhoThuoc})}: Danh mục Thuốc \& ĐVT, Nhà cung cấp, Nhập kho sinh lô, Lô thuốc FEFO, Kiểm kê \& Xuất hủy, Công nợ NCC, \texttt{BC01--BC02} (\texttt{8} trang Kho, \texttt{2} M-D: Nhập kho, Xuất hủy; GoF: \textit{Factory Method}, \texttt{QuanSatTonThapObserver} / \texttt{QuanSatCanHanObserver}, \texttt{ChungTuCoSo} / \texttt{BoKiemToanChungTu}; Live OCP: \texttt{CsvReportExporter}). \\
+\textbf{Hướng phụ thuộc} & \texttt{5} cross-FK từ \texttt{TV1} $\to$ \texttt{TV2} (\texttt{KhuyenMai}, \texttt{ChiTietHoaDon}, \texttt{ChiTietPhieuDoiTra} $\to$ \texttt{Thuoc}, \texttt{LoThuoc}); gọi dịch vụ \texttt{TV1} $\to$ \texttt{TV2} qua \texttt{IDichVuKho} \& \texttt{IDichVuTruyVanKho}. \\
+\bottomrule
+\end{tabularx}
+}
+
+\section*{B. Tự kê khai khối lượng thực tế}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}L{3.1cm} Y@{}}
+\toprule
+\textbf{Hạng mục} & \textbf{Khối lượng thực tế \& tệp minh chứng} \\
+\midrule
+BFD cấp 2 & \texttt{6} nhánh / \texttt{21} chức năng lá (\texttt{TV1: 3 / TV2: 3}) -- \texttt{docs/Diagrams/01\_BFD\_Diagram.md} \\
+Use Cases & \texttt{12} UC (\texttt{UC01--UC12}; \texttt{4} liên PH chính: \texttt{UC07, UC08, UC09, UC11} + \texttt{UC12} SSE) \\
+Form nghiệp vụ (UI) & \texttt{21} trang React (\texttt{5} M-D: POS, Hóa đơn, Đổi/Trả, Nhập kho, Xuất hủy) \\
+Báo cáo & \texttt{5} báo cáo (\texttt{BC01--BC05}) + \texttt{1} Dashboard Realtime SSE (\texttt{ClosedXML} / \texttt{QuestPDF}) \\
+Entity / UML & \texttt{19} lớp Domain (\texttt{0} Anemic, \texttt{0} \texttt{public set} mutable) trong \texttt{01} UML tổng \texttt{50} lớp \& interface \\
+CSDL 3NF & \texttt{17} bảng (\texttt{6} danh mục = \texttt{35,3\%} $\le$ \texttt{40\%}), \texttt{27} FK (\texttt{6} nullable FK), \texttt{34} index tường minh, \texttt{4} n--n lịch sử, \texttt{5} cross-FK \texttt{TV1} $\to$ \texttt{TV2} \\
+API \& Repository & \texttt{15} Controllers, \texttt{14} SQL Repositories (\texttt{100\%} \texttt{SqlParameter}), \texttt{7} dự án \texttt{.csproj} \\
+Quy tắc \& RBAC & \texttt{BR01--BR15} (\texttt{13} lõi + \texttt{2} kiểm soát an toàn/cảnh báo) \& \texttt{3} vai trò RBAC động \\
+Mẫu GoF \& Seed & \texttt{5} mẫu GoF (đủ \texttt{3} nhóm) + \texttt{2} điểm Live OCP; Seed \texttt{120+} dòng trên \texttt{15+} bảng (\texttt{3} kỳ) \\
+Sơ đồ thiết kế & \texttt{8} file Mermaid (\texttt{01--08}) + \texttt{diagram.drawio} (\texttt{20} tab) + \texttt{20} PDF vector trong \texttt{docs/Diagrams/} \\
+Kiểm thử \& Git & \texttt{85/85 PASS} (\texttt{68} Unit + \texttt{17} Integration), diệt \texttt{3/3} đột biến; Git \texttt{151} commits tổng (\texttt{124} non-merge: TV1 \texttt{60} / \texttt{48,4\%}, TV2 \texttt{64} / \texttt{51,6\%}; \texttt{27} merge/PR, 21/11--25/12/2026) \\
+\bottomrule
+\end{tabularx}
+}
+
+\section*{C. Phiếu đánh giá chi tiết (20 tiêu chí: 1.1--5.3)}
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{longtable}{@{}C{0.75cm} L{5.25cm} C{1.35cm} C{0.85cm} L{5.55cm}@{}}
+\toprule
+\textbf{Mã} & \textbf{Nhóm \& Tiêu chí đánh giá} & \textbf{Tự chấm} & \textbf{Check} & \textbf{Minh chứng (Tệp/Lớp $|$ Chỉ số $|$ Trang BC)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Nhóm \& Tiêu chí đánh giá} & \textbf{Tự chấm} & \textbf{Check} & \textbf{Minh chứng (Tệp/Lớp $|$ Chỉ số $|$ Trang BC)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Xem tiếp trang sau...}} \\
+\bottomrule
+\endfoot
+\bottomrule
+\endlastfoot
+
+\multicolumn{5}{@{}l}{\textbf{TRỤC I: HOÀN THIỆN SẢN PHẨM (4,00 điểm -- 40\%)}} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Nhóm 1: Khối lượng Công việc \& Hoàn thiện Chức năng (2,00 điểm)}} \\
+\midrule
+\textbf{1.1} & Quy mô BFD $\ge$6 nhánh, $\ge$8 UC liên PH, $\ge$9 Form (1 Shell), $\ge$3 vai trò RBAC. & A (0,500) & [x] & \texttt{01\_BFD}, \texttt{02\_UseCase}, \texttt{KhungGiaoDienChinh.tsx} $|$ 6 nhánh / 21 lá, 12 UC, 21 trang, 3 vai trò $|$ tr.~\pageref{sec:bfd}, \pageref{sec:usecase} \\
+\textbf{1.2} & $\ge$4 Form Master-Detail, lọc đa tiêu chí, $\ge$5 báo cáo (Excel/PDF sạch font). & A (0,500) & [x] & \texttt{TrangBanHangTaiQuay.tsx}, \texttt{TrangPhieuNhapKho.tsx}, \texttt{BaoCaoController.cs} $|$ 5 M-D, \texttt{BC01--BC05} + SSE $|$ tr.~\pageref{sec:thietke_ui}, \pageref{sec:kiemchung_bc} \\
+\textbf{1.3} & Seed Data liên thông $\ge$120 dòng xuyên $\ge$11 bảng, $\ge$2--3 kỳ, $\ge$3 vai trò. & A (0,500) & [x] & \texttt{02\_DuLieuMau\_120Plus.sql}, \texttt{04\_DuLieuBienKiemThu.sql} $|$ 120+ dòng, 15+ bảng, 3 kỳ, đủ trạng thái $|$ tr.~\pageref{sec:seed_cleanroom} \\
+\textbf{1.4} & Đóng gói Clean-Room ($\le$3p), README, Slide, Video 3--5p, Git Branch/PR/Merge (40--60\%). & A (0,500) & [x] & \texttt{KhoiTaoLaiCSDL.ps1}, \texttt{README.md}, \texttt{docs/Demo\_PharmCarePro.mp4} (Video Demo Full-HD 3--5p có phụ đề \& thuyết minh tiếng Việt), \texttt{Nhom6\_174374\_PharmCarePro.zip}, Git 151/124 commits (TV1 48,4\% / TV2 51,6\%) $|$ tr.~\pageref{sec:seed_cleanroom} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Nhóm 2: Chất lượng Sản phẩm, Trải nghiệm \& Độ tin cậy (2,00 điểm)}} \\
+\midrule
+\textbf{2.1} & UI/UX đồng nhất 2 PH trên 1 Shell, định dạng chuẩn \& Validation 2 lớp. & A (0,500) & [x] & \texttt{KhungGiaoDienChinh.tsx}, \texttt{ChungTuCoSo.cs} $|$ 21 trang React+TS chung 1 Shell, Validation 2 lớp $|$ tr.~\pageref{sec:thietke_ui} \\
+\textbf{2.2} & Ổn định E2E, \texttt{CustomException}, hash mật khẩu, SQL Parameterized, ACID xuyên bảng. & A (0,500) & [x] & \texttt{BoBamMatKhauPbkdf2.cs}, \texttt{DonViCongViecSql.cs} $|$ 0 \texttt{catch \{\}}, 14/14 Repo \texttt{SqlParameter}, ACID $|$ tr.~\pageref{sec:acid_baomat} \\
+\textbf{2.3} & Hiệu năng JOIN/Index liên PH, 1 config ngoài duy nhất, script tái lập 1-click. & A (0,500) & [x] & \texttt{01\_TaoLuocDo\_3NF.sql}, \texttt{appsettings.example.json} $|$ 34 chỉ mục tường minh, 1-click tái lập $|$ tr.~\pageref{sec:csdl_3nf}, \pageref{sec:acid_baomat} \\
+\textbf{2.4} & Chuẩn Solution, Naming Convention đồng bộ, Clean Code, 0 dead code. & A (0,500) & [x] & \texttt{QuanLyNhaThuoc.sln}, \texttt{src/NhaThuoc.*} $|$ 7 \texttt{.csproj} tiếng Việt, đồng nhất TV1/TV2 $|$ tr.~\pageref{sec:solution_naming} \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{TRỤC II: ĐỘ HIỂU SÂU PHÂN TÍCH -- THIẾT KẾ -- KIỂM THỬ $\leftrightarrow$ CODE (6,00 điểm -- 60\%)}} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Nhóm 3: Độ hiểu sâu Phân tích gắn với Cài đặt Code (1,50 điểm)}} \\
+\midrule
+\textbf{3.1} & Khảo sát 4W+1H, biểu mẫu, BFD $\ge$6 nhánh \& $\ge$8 UC $\leftrightarrow$ Menu/Form/Service. & A (0,500) & [x] & \texttt{BM01--BM04}, \texttt{01\_BFD}, \texttt{02\_UseCase} $|$ 4W+1H, 6 nhánh / 21 lá, 12 UC $|$ tr.~\pageref{sec:4w1h}, \pageref{sec:bieumau_quytrinh}, \pageref{sec:bfd}, \pageref{sec:usecase} \\
+\textbf{3.2} & ERD hợp nhất ($\ge$3 n--n có thuộc tính) $\leftrightarrow$ $\ge$13 lớp Entity/Domain chung. & A (0,500) & [x] & \texttt{03\_ERD\_Diagram.md}, \texttt{NhaThuoc.DungChung} $|$ 17 bảng 3NF (4 n--n lịch sử), 19 Domain $|$ tr.~\pageref{sec:erd} \\
+\textbf{3.3} & DFD, $\ge$8 quy tắc nghiệp vụ (\texttt{BR01--BR15}) \& RBAC $\ge$3 vai trò tại Domain/Service. & A (0,500) & [x] & \texttt{DichVuNhapKho}, \texttt{DichVuXuatHuy}, \texttt{DichVuDoiTra}, \texttt{KiemTraVaiTro} $|$ 13+2 BR, 3 vai trò $|$ tr.~\pageref{sec:dfd}, \pageref{sec:br_rbac} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Nhóm 4: Độ hiểu sâu Thiết kế, UML, OOP/SOLID \& Design Pattern $\leftrightarrow$ Code (3,00 điểm)}} \\
+\midrule
+\textbf{4.1} & 01 UML tổng ($\ge$20 lớp), 6 quan hệ \& CSDL 3NF ($\ge$11 bảng, $\ge$2 cross-FK). & A (0,500) & [x] & \texttt{04\_UML\_Class\_Diagram.md}, \texttt{01\_TaoLuocDo\_3NF.sql} $|$ 50 lớp/IF, 17 bảng, 27 FK, 5 cross-FK $|$ tr.~\pageref{sec:uml_6quanhe}, \pageref{sec:csdl_3nf} \\
+\textbf{4.2} & $\ge$4 sơ đồ hành vi động (Sequence/State) $\leftrightarrow$ Debugger Call Stack xuyên PH. & A (0,500) & [x] & \texttt{05\_Sequence}, \texttt{06\_State}, \texttt{ThanhToanFacade.cs} $|$ 4 Sequence + 2 State khớp Call Stack $|$ tr.~\pageref{sec:hanhvidong} \\
+\textbf{4.3} & Kiến trúc $\ge$3 tầng, ranh giới TV1/TV2/Shared, 0 SQL/UI trong lõi, 0 vòng lặp. & A (0,500) & [x] & \texttt{07\_Package\_Architecture\_Diagram.md} $|$ 3-Layer Modular Monolith, 0 Circular Dep $|$ tr.~\pageref{sec:kientruc3tang} \\
+\textbf{4.4} & Đóng gói bất biến Domain chung, đa hình \& Cross-Module LSP (0 cast). & A (0,500) & [x] & \texttt{ChungTuCoSo.cs}, \texttt{BoKiemToanChungTu.cs} $|$ 0 \texttt{public set} mutable, 5 chứng từ LSP $|$ tr.~\pageref{sec:oop_solid_lsp} \\
+\textbf{4.5} & SOLID cấu trúc (SRP, ISP, DIP/DI) \& hợp đồng Interface/Event \texttt{TV1} $\leftrightarrow$ \texttt{TV2}. & A (0,500) & [x] & \texttt{IDichVuKho}, \texttt{IDichVuTruyVanKho}, \texttt{CauHinhPhuThuoc.cs} $|$ 100\% DI qua Interface $|$ tr.~\pageref{sec:oop_solid_lsp}, \pageref{sec:code_tv1}, \pageref{sec:code_tv2} \\
+\textbf{4.6} & $\ge$3 mẫu GoF (cầu nối TV1$\leftrightarrow$TV2) \& kịch bản mở rộng Live OCP. & B (0,375) & [x] & \texttt{HolidayDiscountStrategy}, \texttt{CsvReportExporter} $|$ 5 GoF đủ 3 nhóm; cần diễn tập Live OCP $|$ tr.~\pageref{sec:gof_liveocp} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Nhóm 5: Độ hiểu sâu Kiểm thử \& Kiểm chứng gắn với Code (1,50 điểm)}} \\
+\midrule
+\textbf{5.1} & Ma trận ca test chung \& $\ge$18 Unit Tests AAA (Mock chéo độc lập DB). & A (0,500) & [x] & \texttt{Test\_Matrix.md}, \texttt{NhaThuoc.KiemThuDonVi} $|$ 68/68 Unit Tests PASS + Mock chéo $|$ tr.~\pageref{sec:chienluoc_test}, \pageref{sec:matran_test} \\
+\textbf{5.2} & $\ge$8 Integration Tests liên PH (luồng nối, Rollback, báo cáo, RBAC 3 vai trò). & A (0,500) & [x] & \texttt{NhaThuoc.KiemThuTichHop} $|$ 17/17 Integration Tests PASS trên SQL Server thật $|$ tr.~\pageref{sec:matran_test} \\
+\textbf{5.3} & Live Fault-Injection, Debug xuyên PH, kiểm chứng đột biến \& hỏi chéo. & B (0,375) & [x] & \texttt{dotnet test QuanLyNhaThuoc.sln} $|$ 85/85 PASS, diệt 3/3 đột biến; cần diễn tập hỏi chéo $|$ tr.~\pageref{sec:mutation_debug}, \pageref{sec:tukekhai_checklist} \\
+\end{longtable}
+}
+
+\section*{D. Kiểm toán 5 Khóa chống đối phó và Tổng hợp điểm Tự đánh giá}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}C{0.9cm} L{3.6cm} Y C{1.5cm}@{}}
+\toprule
+\textbf{Khóa} & \textbf{Nội dung kiểm toán} & \textbf{Minh chứng thực tế trong kho mã nguồn \& báo cáo} & \textbf{Trạng thái} \\
+\midrule
+\textbf{K1} & 1 Shell, 1 CSDL 3NF, 1 UML tổng & 21 trang chung \texttt{KhungGiaoDienChinh.tsx}; 17 bảng 3NF (5 cross-FK); 1 UML 50 lớp/IF. & \textbf{ĐẠT} \\
+\textbf{K2} & Đóng góp dọc 40--60\% / thành viên & 124 non-merge commits (21/11--25/12/2026): TV1 \texttt{60} (\texttt{48,4\%}), TV2 \texttt{64} (\texttt{51,6\%}). & \textbf{ĐẠT} \\
+\textbf{K3} & Chống Anemic \& kiểm quyền giả & 19 lớp Domain giàu hành vi (0 \texttt{public set} mutable); RBAC 3 vai trò tại tầng API/Service. & \textbf{ĐẠT} \\
+\textbf{K4} & Chống ghép nối cứng \& sai LSP & Giao tiếp \texttt{TV1} $\to$ \texttt{TV2} 100\% qua \texttt{IDichVuKho}, \texttt{IDichVuTruyVanKho}, \texttt{TrucSuKienNhaThuoc}; 0 cast. & \textbf{ĐẠT} \\
+\textbf{K5} & Chống test đối phó / dữ liệu giả & 85/85 xUnit PASS (68 Unit Mock chéo + 17 Int SQL thật), diệt 3/3 đột biến. & \textbf{ĐẠT} \\
+\bottomrule
+\end{tabularx}
+}
+
+\vspace{0.35cm}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}L{2.2cm} Y C{1.6cm} C{1.4cm} C{1.3cm}@{}}
+\toprule
+\textbf{Mã} & \textbf{Trục / Nhóm tiêu chí \& Cổng chặn} & \textbf{Điểm đạt} & \textbf{Tối đa} & \textbf{Tỷ lệ} \\
+\midrule
+\textbf{TRỤC I} & \textbf{Hoàn thiện Sản phẩm (Khối lượng \& Chất lượng)} & \textbf{4,000} & \textbf{4,000} & \textbf{100,0\%} \\
+Nhóm 1 & Khối lượng Công việc \& Hoàn thiện Chức năng (\texttt{1.1--1.4}) & 2,000 & 2,000 & 100,0\% \\
+Nhóm 2 & Chất lượng Sản phẩm, Trải nghiệm \& Độ tin cậy (\texttt{2.1--2.4}) & 2,000 & 2,000 & 100,0\% \\
+\midrule
+\textbf{TRỤC II} & \textbf{Độ hiểu sâu Phân tích -- Thiết kế -- Kiểm thử $\leftrightarrow$ Code} & \textbf{5,750} & \textbf{6,000} & \textbf{95,8\%} \\
+Nhóm 3 & Độ hiểu sâu Phân tích gắn với Cài đặt Code (\texttt{3.1--3.3}) & 1,500 & 1,500 & 100,0\% \\
+Nhóm 4 & Độ hiểu sâu Thiết kế, UML, OOP/SOLID \& Pattern (\texttt{4.1--4.6}) & 2,875 & 3,000 & 95,8\% \\
+Nhóm 5 & Độ hiểu sâu Kiểm thử \& Kiểm chứng gắn với Code (\texttt{5.1--5.3}) & 1,375 & 1,500 & 91,7\% \\
+\midrule
+\textbf{Cổng 1} & \texttt{G\_Product = PASS} ($\ge$80\% khối lượng, chạy ổn định) & \multicolumn{2}{c}{Trần: \texttt{10,00}} & \textbf{PASS} \\
+\textbf{Cổng 2} & \texttt{G\_Epistemic = ĐẠT} (Trục II = \texttt{5,750} $\ge$ \texttt{3,00}) & \multicolumn{2}{c}{Trần: \texttt{10,00}} & \textbf{ĐẠT} \\
+\midrule
+\textbf{TỔNG KẾT} & \textbf{Điểm thực tính (sau cổng chặn) -- Chốt làm tròn (bước 0,5) [20/20 mục]} & \textbf{9,750} & \textbf{10,000} & \textbf{Chốt: 10,0} \\
+\textbf{Hệ số CN} & TV1 Lâm Quý Đô: \textbf{1,00} $\cdot$ TV2 Hoàng Vũ Tùng: \textbf{1,00} & \multicolumn{3}{c}{Chi tiết kết luận: tr.~\pageref{chap:ketluan}} \\
+\bottomrule
+\end{tabularx}
+}
+
+\end{document}

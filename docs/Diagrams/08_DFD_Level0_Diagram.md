@@ -1,6 +1,6 @@
 # Sơ đồ Luồng dữ liệu Mức 0 (DFD Level 0 — PharmCare Pro)
 
-> Đồng bộ 1–1 với [01_BFD_Diagram.md](./01_BFD_Diagram.md) (6 tiến trình cấp 2), [03_ERD_Diagram.md](./03_ERD_Diagram.md) (5 kho dữ liệu tương ứng 17 bảng 3NF) và [DFD_Level0.pdf](./DFD_Level0.pdf).
+> Đồng bộ 1–1 với [01_BFD_Diagram.md](./01_BFD_Diagram.md) (6 tiến trình cấp 2) và [03_ERD_Diagram.md](./03_ERD_Diagram.md) (5 kho dữ liệu tương ứng 17 bảng 3NF).
 
 ```mermaid
 flowchart LR

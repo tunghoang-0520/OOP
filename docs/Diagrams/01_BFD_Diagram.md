@@ -53,10 +53,10 @@ flowchart TD
 | F2.2 | Nhà cung cấp | TV2 | `TrangDanhMucNhaCungCap.tsx` | `DanhMucController` (`/api/danh-muc`) | `DichVuDanhMuc` |
 | F2.3 | Khách hàng | TV1 | `TrangDanhMucKhachHang.tsx` | `KhachHangController` (`/api/khach-hang`) | `DichVuKhachHang` |
 | F2.4 | Khuyến mãi | TV1 | `TrangDanhMucKhuyenMai.tsx` | `KhuyenMaiController` (`/api/khuyen-mai`) | `DichVuKhuyenMai` |
-| F3.1 | Nhập kho | TV2 | `TrangPhieuNhapKho.tsx` | `PhieuNhapController` (`/api/phieu-nhap`) | `DichVuNhapHang` |
+| F3.1 | Nhập kho | TV2 | `TrangPhieuNhapKho.tsx` | `PhieuNhapController` (`/api/phieu-nhap`) | `DichVuNhapKho` |
 | F3.2 | Lô thuốc FEFO | TV2 | `TrangQuanLyLoThuoc.tsx` | `LoThuocController` (`/api/lo-thuoc`) | `DichVuLoThuoc` |
-| F3.3 | Kiểm kê & Xuất hủy | TV2 | `TrangXuatHuyKho.tsx` | `XuatHuyController` (`/api/xuat-huy`) | `DichVuXuatHuyKho` |
-| F3.4 | Công nợ NCC | TV2 | `TrangThanhToanCongNoNcc.tsx` | `ThanhToanCongNoController` (`/api/thanh-toan-cong-no`) | `DichVuThanhToanCongNo` |
+| F3.3 | Kiểm kê & Xuất hủy | TV2 | `TrangXuatHuyKho.tsx` | `XuatHuyController` (`/api/xuat-huy`) | `DichVuXuatHuy` |
+| F3.4 | Công nợ NCC | TV2 | `TrangThanhToanCongNoNcc.tsx` | `ThanhToanCongNoController` (`/api/thanh-toan-cong-no`) | `DichVuCongNoNcc` |
 | F4.1 | Bán thuốc POS & VietQR | TV1 | `TrangBanHangTaiQuay.tsx` | `BanHangController` (`/api/ban-hang`), `VietQrController` (`/api/vietqr`) | `ThanhToanFacade`, `DichVuVietQr` |
 | F4.2 | Hóa đơn | TV1 | `TrangQuanLyHoaDon.tsx` | `BanHangController` (`/api/ban-hang`) | `ThanhToanFacade`, `DichVuBanHang` |
 | F4.3 | Đổi / Trả hàng | TV1 | `TrangDoiTraHang.tsx` | `DoiTraController` (`/api/doi-tra`) | `DichVuDoiTra` |

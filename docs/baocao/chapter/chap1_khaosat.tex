@@ -210,13 +210,13 @@ Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} thông
 \toprule
 \textbf{Mã} & \textbf{Tên báo cáo / Chức năng} & \textbf{Chỉ tiêu thống kê chính} & \textbf{Phân hệ phụ trách} \\
 \midrule
-\textbf{BC01} & Báo cáo Tồn kho & Tổng tồn theo thuốc và từng số lô, ngưỡng tồn tối thiểu, danh sách lô cận date theo mốc \texttt{30/60/90} ngày và lô đã hết hạn. & TV1 -- \texttt{NhaThuoc.KhoThuoc} \\
+\textbf{BC01} & Báo cáo Tồn kho & Tổng tồn theo thuốc và từng số lô, ngưỡng tồn tối thiểu, danh sách lô cận date theo mốc \texttt{30/60/90} ngày và lô đã hết hạn. & TV2 -- \texttt{NhaThuoc.KhoThuoc} \\
 \addlinespace[3pt]
-\textbf{BC02} & Nhập hàng theo kỳ \& Công nợ Nhà cung cấp & Tổng hợp phiếu nhập theo kỳ \texttt{BM01}, giá trị nhập theo \texttt{GiaNhapDonVi}, dư nợ đầu kỳ, thanh toán trong kỳ và dư nợ cuối kỳ theo từng NCC. & TV1 -- \texttt{NhaThuoc.KhoThuoc} \\
+\textbf{BC02} & Nhập hàng theo kỳ \& Công nợ Nhà cung cấp & Tổng hợp phiếu nhập theo kỳ \texttt{BM01}, giá trị nhập theo \texttt{GiaNhapDonVi}, dư nợ đầu kỳ, thanh toán trong kỳ và dư nợ cuối kỳ theo từng NCC. & TV2 -- \texttt{NhaThuoc.KhoThuoc} \\
 \addlinespace[3pt]
-\textbf{BC03} & Doanh thu theo kỳ / nhân viên \& Lợi nhuận gộp & Doanh thu thuần tách riêng kênh OTC và Rx, giảm giá khuyến mãi, giá vốn theo \texttt{GiaVonLichSu}, lợi nhuận gộp theo kỳ và theo từng nhân viên. & TV2 -- \texttt{NhaThuoc.BanHang} \\
+\textbf{BC03} & Doanh thu theo kỳ / nhân viên \& Lợi nhuận gộp & Doanh thu thuần tách riêng kênh OTC và Rx, giảm giá khuyến mãi, giá vốn theo \texttt{GiaVonLichSu}, lợi nhuận gộp theo kỳ và theo từng nhân viên. & TV1 -- \texttt{NhaThuoc.BanHang} \\
 \addlinespace[3pt]
-\textbf{BC04} & Thống kê Khách hàng \& Tình hình tiêu thụ Đơn thuốc Rx & Tần suất mua hàng, tổng chi tiêu khách hàng, hồ sơ dị ứng và thống kê tỷ lệ/sản lượng tiêu thụ thuốc kê đơn Rx so với thuốc không kê đơn OTC. & TV2 -- \texttt{NhaThuoc.BanHang} \\
+\textbf{BC04} & Thống kê Khách hàng \& Tình hình tiêu thụ Đơn thuốc Rx & Tần suất mua hàng, tổng chi tiêu khách hàng, hồ sơ dị ứng và thống kê tỷ lệ/sản lượng tiêu thụ thuốc kê đơn Rx so với thuốc không kê đơn OTC. & TV1 -- \texttt{NhaThuoc.BanHang} \\
 \addlinespace[3pt]
 \textbf{BC05} & Tổng hợp Nhập -- Xuất -- Tồn \& Lợi nhuận gộp liên phân hệ & Đối soát liên phân hệ \texttt{TV1} $\leftrightarrow$ \texttt{TV2}: tồn đầu kỳ, nhập kho, xuất bán/đổi trả/xuất hủy, tồn cuối kỳ và lợi nhuận gộp tổng hợp, chỉ \texttt{QuanTriVien} được xem. & Liên PH -- \texttt{NhaThuoc.BanHang}, chỉ \texttt{QuanTriVien} \\
 \addlinespace[3pt]

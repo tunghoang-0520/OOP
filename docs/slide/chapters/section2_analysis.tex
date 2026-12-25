@@ -5,60 +5,92 @@
   \vspace{-0.25em}
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.73\textwidth}
-      \smartfigure[6.3cm]{../Diagrams/BFD.pdf}{Sơ đồ phân cấp chức năng BFD}
+      \smartfigure[6.2cm]{../Diagrams/BFD.pdf}{Sơ đồ phân cấp chức năng BFD (6 nhánh / 21 chức năng lá)}
     \end{column}
     \begin{column}{0.25\textwidth}
       \begin{block}{\scriptsize Mô tả sơ đồ}
         \scriptsize
-        Hệ thống phân rã thành 6 nhánh chức năng cấp 2 (21 chức năng lá khớp menu thực tế): Quản trị hệ thống, Quản lý danh mục, Quản lý kho thuốc (TV1), Quản lý bán thuốc (TV2), Báo cáo Kho (TV1) và Báo cáo Doanh thu (TV2).
+        Hệ thống phân rã thành \textbf{6 nhánh} chức năng cấp 2 (\textbf{21 chức năng lá} khớp menu thực tế): Quản trị hệ thống, Quản lý danh mục, Quản lý kho thuốc (\textbf{TV2}), Quản lý bán thuốc (\textbf{TV1}), Báo cáo Kho (\textbf{TV2}) và Báo cáo Doanh thu (\textbf{TV1}).
       \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
-\subsection{2.2 Biểu đồ lớp Domain Core \& Inventory}
-\begin{frame}{II. Phân tích --- 2.2 Biểu đồ lớp \texttt{Domain Core \& Inventory}}
+\subsection{2.2 Biểu đồ Use Case tổng quát}
+\begin{frame}{II. Phân tích --- 2.2 Biểu đồ Use Case tổng quát}
   \vspace{-0.25em}
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.73\textwidth}
-      \smartfigure[6.3cm]{../Diagrams/Domain_Core.pdf}{Biểu đồ lớp phân hệ \texttt{NhaThuoc.DungChung} \& \texttt{NhaThuoc.KhoThuoc}}
+      \smartfigure[6.2cm]{../Diagrams/UseCase.pdf}{Biểu đồ Use Case (\texttt{UC01--UC12}, 3 vai trò RBAC)}
     \end{column}
     \begin{column}{0.25\textwidth}
       \begin{block}{\scriptsize Mô tả sơ đồ}
         \scriptsize
-        Thể hiện phân cấp kế thừa từ \texttt{ThucTheCoSo}, \texttt{ChungTuCoSo}, \texttt{DoiTuongNguoiCoSo} (LSP) cùng các hợp đồng và thực thể quản lý lô, nhập/hủy, công nợ của phân hệ Kho (TV1).
+        Gồm \textbf{12 Use Cases} (\texttt{UC01--12}) cho 3 tác nhân RBAC động (\texttt{QuanTriVien}, \texttt{ThuKho}, \texttt{DuocSi}). Làm nổi bật \textbf{4 luồng liên phân hệ chính} (\texttt{TV1 $\rightarrow$ TV2}) và cảnh báo cận hạn thời gian thực qua \textbf{SSE}.
       \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
-\subsection{2.3 Biểu đồ lớp Domain Sales}
-\begin{frame}{II. Phân tích --- 2.3 Biểu đồ lớp \texttt{Domain Sales}}
+\subsection{2.3 Sơ đồ thực thể liên kết (ERD 3NF)}
+\begin{frame}{II. Phân tích --- 2.3 Sơ đồ thực thể liên kết (ERD 3NF)}
   \vspace{-0.25em}
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.73\textwidth}
-      \smartfigure[6.3cm]{../Diagrams/Domain_Sale.pdf}{Biểu đồ lớp phân hệ \texttt{NhaThuoc.BanHang}}
+      \smartfigure[6.2cm]{../Diagrams/ERD.pdf}{Sơ đồ ERD chuẩn hóa 3NF (17 bảng, 27 FK)}
     \end{column}
     \begin{column}{0.25\textwidth}
       \begin{block}{\scriptsize Mô tả sơ đồ}
         \scriptsize
-        Mô tả các thực thể bán hàng POS, khách hàng, khuyến mãi và đổi trả của phân hệ TV2 cùng các mẫu \texttt{Facade}, \texttt{Strategy}, \texttt{Observer} và \texttt{Builder}.
+        Thiết kế \textbf{17 bảng 3NF} (6 bảng danh mục = \textbf{35.3\%} $\le 40\%$), \textbf{27 FK}, \textbf{34 chỉ mục} và 4 bảng liên kết n--n. Có đúng \textbf{5 cross-FK} theo chiều \textbf{TV1 $\rightarrow$ TV2} bảo toàn toàn vẹn tham chiếu.
       \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
-\subsection{2.4 Biểu đồ tổng quan các Namespace}
-\begin{frame}{II. Phân tích --- 2.4 Biểu đồ tổng quan các \texttt{Namespace}}
+\subsection{2.4 Biểu đồ lớp \texttt{NhaThuoc.DungChung} \& \texttt{NhaThuoc.KhoThuoc}}
+\begin{frame}{II. Phân tích --- 2.4 Biểu đồ lớp \texttt{DungChung \& KhoThuoc}}
   \vspace{-0.25em}
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.73\textwidth}
-      \smartfigure[6.3cm]{../Diagrams/Infrastructure.pdf}{Biểu đồ tổng quan kiến trúc phân tầng theo \texttt{Namespace}}
+      \smartfigure[6.2cm]{../Diagrams/Domain_Core.pdf}{Biểu đồ lớp \texttt{NhaThuoc.DungChung} \& \texttt{NhaThuoc.KhoThuoc} (TV2)}
     \end{column}
     \begin{column}{0.25\textwidth}
       \begin{block}{\scriptsize Mô tả sơ đồ}
         \scriptsize
-        Biểu diễn kiến trúc Modular Monolith 3 tầng: \texttt{WebApi} lắp ráp qua \texttt{CauHinhPhuThuoc}, tách biệt \texttt{Inventory} và \texttt{Sales} qua lõi \texttt{Shared} và \texttt{Infrastructure}.
+        Thể hiện phân cấp kế thừa từ \texttt{ThucTheCoSo}, \texttt{ChungTuCoSo}, \texttt{DoiTuongNguoiCoSo} (LSP) cùng các hợp đồng \texttt{IDichVuKho}, \texttt{IDichVuTruyVanKho} và thực thể lô, nhập/hủy, công nợ của phân hệ Kho (\textbf{TV2}).
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{2.5 Biểu đồ lớp \texttt{NhaThuoc.BanHang}}
+\begin{frame}{II. Phân tích --- 2.5 Biểu đồ lớp \texttt{NhaThuoc.BanHang}}
+  \vspace{-0.25em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.73\textwidth}
+      \smartfigure[6.2cm]{../Diagrams/Domain_Sale.pdf}{Biểu đồ lớp phân hệ \texttt{NhaThuoc.BanHang} (TV1)}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \begin{block}{\scriptsize Mô tả sơ đồ}
+        \scriptsize
+        Mô tả các thực thể bán hàng POS, hóa đơn, khách hàng, khuyến mãi và đổi trả 7 ngày của phân hệ \textbf{TV1} cùng các mẫu \texttt{Facade}, \texttt{Strategy}, \texttt{Builder} và \texttt{TrucSuKienNhaThuoc}.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{2.6 Kiến trúc Modular Monolith \& phụ thuộc dự án}
+\begin{frame}{II. Phân tích --- 2.6 Kiến trúc 3 tầng \& phụ thuộc dự án}
+  \vspace{-0.25em}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.73\textwidth}
+      \smartfigure[6.2cm]{../Diagrams/Package_Architecture.pdf}{Kiến trúc Modular Monolith 3 tầng \& chiều phụ thuộc}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \begin{block}{\scriptsize Mô tả sơ đồ}
+        \scriptsize
+        \texttt{NhaThuoc.WebApi} lắp ráp qua \texttt{CauHinhPhuThuoc}; \texttt{NhaThuoc.BanHang} gọi \texttt{NhaThuoc.KhoThuoc} qua giao diện; \texttt{NhaThuoc.HaTang} triển khai SQL \& \texttt{NhaThuoc.DungChung} giữ lõi dùng chung (0 phụ thuộc vòng).
       \end{block}
     \end{column}
   \end{columns}
