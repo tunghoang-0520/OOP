@@ -6,12 +6,12 @@ import { NhanTrangThai } from '../../../thanhPhan/giaoDien/NhanTrangThai';
 import { BieuNguLoiBieuMau } from '../../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
 import { OChonNgayVi } from '../../../thanhPhan/giaoDien/OChonNgayVi';
 import { ONhapSo } from '../../../thanhPhan/giaoDien/ONhapSo';
-import { DISPOSAL_TYPE_OPTIONS, getDisposalTypeMeta, type DisposalType } from './kieuXuatHuy';
-import type { useStockDisposal } from './useXuatHuyKho';
+import { TUY_CHON_LOAI_XUAT_HUY, layThongTinLoaiXuatHuy, type LoaiXuatHuy } from './kieuXuatHuy';
+import type { useXuatHuyKho } from './useXuatHuyKho';
 
-type DisposalState = ReturnType<typeof useStockDisposal>;
+type DisposalState = ReturnType<typeof useXuatHuyKho>;
 
-export function DisposalDraftModal({ state }: { state: DisposalState }) {
+export function HopThoaiPhieuXuatHuy({ state }: { state: DisposalState }) {
   const {
     user, isAdmin, selectedId, selectedDisposalRecord, currentStatus, disposalCode, setDisposalCode,
     documentDate, setDocumentDate, disposalType, setDisposalType, reason, setReason,
@@ -42,7 +42,7 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-headline text-sm font-bold">{selectedId ? `Biên bản #${selectedId}` : 'Biên bản xuất hủy mới'}</h3>
             <NhanTrangThai nhan={dichTrangThaiChungTu(currentStatus)} sacThai={currentStatus === 'HoanTat' ? 'safe' : currentStatus === 'DaHuy' ? 'danger' : 'mint'} />
-            <NhanTrangThai nhan={getDisposalTypeMeta(disposalType).label} sacThai={getDisposalTypeMeta(disposalType).tone} />
+            <NhanTrangThai nhan={layThongTinLoaiXuatHuy(disposalType).label} sacThai={layThongTinLoaiXuatHuy(disposalType).tone} />
           </div>
           <span className="font-mono-data text-base font-bold text-error">Thiệt hại: {dinhDangTienVnd(totalLoss)}</span>
         </div>
@@ -74,8 +74,8 @@ export function DisposalDraftModal({ state }: { state: DisposalState }) {
           </div>
           <div>
             <label className="block text-[11px] font-semibold mb-1">Loại xuất *</label>
-            <select disabled={!isEditable} value={disposalType} onChange={(e) => setDisposalType(e.target.value as DisposalType)} className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs disabled:bg-surface-low">
-              {DISPOSAL_TYPE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            <select disabled={!isEditable} value={disposalType} onChange={(e) => setDisposalType(e.target.value as LoaiXuatHuy)} className="w-full h-9 px-2.5 rounded-md border border-input-border bg-surface-lowest text-xs disabled:bg-surface-low">
+              {TUY_CHON_LOAI_XUAT_HUY.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
           </div>
         </div>

@@ -3,17 +3,17 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
 import { dinhDangTonDaCap, type QuyDoiDonViThuocDto } from '../../khoThuoc/useQuyTacKho';
-import type { CartLine, DrugDto } from './kieuPos';
+import type { DongGioHangPos, ThuocPosDto } from './kieuPos';
 
 interface PosCartPanelProps {
-  cart: CartLine[];
-  setCart: Dispatch<SetStateAction<CartLine[]>>;
+  cart: DongGioHangPos[];
+  setCart: Dispatch<SetStateAction<DongGioHangPos[]>>;
   onClearManualPromo: () => void;
   unitConversionsByDrug: Record<number, QuyDoiDonViThuocDto[]>;
-  drugMap: Map<number, DrugDto>;
+  drugMap: Map<number, ThuocPosDto>;
 }
 
-export function PosCartPanel({
+export function BangGioHangPos({
   cart,
   setCart,
   onClearManualPromo,

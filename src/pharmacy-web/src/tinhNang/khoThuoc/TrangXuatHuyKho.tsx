@@ -6,20 +6,20 @@ import { BangDuLieu, type CotBangDuLieu } from '../../thanhPhan/giaoDien/BangDuL
 import { BieuNguLoiBieuMau } from '../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
 import { NhanTrangThai } from '../../thanhPhan/giaoDien/NhanTrangThai';
 import { LoiApi } from '../../thuVien/khachHangApi';
-import { getDisposalTypeMeta, type DisposalReceiptDto } from './xuatHuy/kieuXuatHuy';
-import { useStockDisposal } from './xuatHuy/useXuatHuyKho';
-import { StockCountPanel } from './xuatHuy/BangKiemKeKho';
-import { DisposalDraftModal } from './xuatHuy/HopThoaiPhieuXuatHuy';
+import { layThongTinLoaiXuatHuy, type PhieuXuatHuyDto } from './xuatHuy/kieuXuatHuy';
+import { useXuatHuyKho } from './xuatHuy/useXuatHuyKho';
+import { BangKiemKeKho } from './xuatHuy/BangKiemKeKho';
+import { HopThoaiPhieuXuatHuy } from './xuatHuy/HopThoaiPhieuXuatHuy';
 
-export function StockDisposalPage() {
-  const state = useStockDisposal();
+export function TrangXuatHuyKho() {
+  const state = useXuatHuyKho();
   const {
     activeTab, setActiveTab, selectedId, disposalModalOpen,
     disposalSearch, setDisposalSearch, loadingDisposals, disposalsError, isDisposalsError, filteredDisposals,
     startNewDisposal, selectDisposal,
   } = state;
 
-  const disposalColumns: CotBangDuLieu<DisposalReceiptDto>[] = [
+  const disposalColumns: CotBangDuLieu<PhieuXuatHuyDto>[] = [
     {
       khoa: 'code', tieuDe: 'Mã Biên Bản',
       giaTriLoc: (r) => r.maPhieuXuatHuy, goiYLoc: 'Tìm mã biên bản...',
@@ -27,8 +27,8 @@ export function StockDisposalPage() {
     },
     {
       khoa: 'type', tieuDe: 'Loại xuất',
-      giaTriLoc: (r) => getDisposalTypeMeta(r.loaiXuatHuy).label, goiYLoc: 'Tìm loại xuất...',
-      hienThi: (r) => { const meta = getDisposalTypeMeta(r.loaiXuatHuy); return <NhanTrangThai nhan={meta.label} sacThai={meta.tone} />; },
+      giaTriLoc: (r) => layThongTinLoaiXuatHuy(r.loaiXuatHuy).label, goiYLoc: 'Tìm loại xuất...',
+      hienThi: (r) => { const meta = layThongTinLoaiXuatHuy(r.loaiXuatHuy); return <NhanTrangThai nhan={meta.label} sacThai={meta.tone} />; },
     },
     {
       khoa: 'date', tieuDe: 'Ngày lập',
@@ -85,7 +85,7 @@ export function StockDisposalPage() {
       </div>
 
       {activeTab === 'count' ? (
-        <StockCountPanel state={state} />
+        <BangKiemKeKho state={state} />
       ) : (
         <div key="disposal" className="space-y-4 animate-fade-slide-in">
           <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3 shadow-clinical animate-intro-reveal">
@@ -133,7 +133,7 @@ export function StockDisposalPage() {
             />
           </div>
 
-          <DisposalDraftModal state={state} />
+          <HopThoaiPhieuXuatHuy state={state} />
         </div>
       )}
     </div>

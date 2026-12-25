@@ -1,6 +1,6 @@
 # Sơ đồ Phân rã Chức năng (BFD — Business Function Diagram)
 
-> Đồng bộ 1–1 với `MainShellLayout.tsx` (6 nhóm chức năng cấp 2) và mã nguồn hiện tại.
+> Đồng bộ 1–1 với `KhungGiaoDienChinh.tsx` (6 nhóm chức năng cấp 2) và mã nguồn hiện tại.
 
 ```mermaid
 flowchart TD
@@ -45,24 +45,24 @@ flowchart TD
 
 | Mã BFD | Chức năng | TV | Trang React (`src/pharmacy-web/src/`) | Controller (`NhaThuoc.WebApi`) | Service / Facade |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| F1.1 | Đăng nhập / Đăng xuất | Shared/TV1 | `LoginPage.tsx` | `XacThucController` (`/api/xac-thuc`) | `DichVuXacThucNguoiDung` |
-| F1.2 | Đổi mật khẩu | Shared/TV1 | `ChangePasswordPage.tsx` | `XacThucController` (`/api/xac-thuc`) | `DichVuXacThucNguoiDung` |
-| F1.3 | Quản lý Tài khoản | TV1 | `UserManagementPage.tsx` | `NguoiDungController` (`/api/nguoi-dung`) | `DichVuXacThucNguoiDung` |
-| F1.4 | Phân quyền RBAC | TV1 | `PermissionManagementPage.tsx` | `MaTranPhanQuyenController` (`/api/phan-quyen`) | `BoLocMaTranPhanQuyenFilter` |
-| F2.1 | Danh mục Thuốc & ĐVT | TV2 | `DrugCatalogPage.tsx` | `DanhMucController` (`/api/danh-muc`) | `DichVuDanhMuc` |
-| F2.2 | Nhà cung cấp | TV2 | `SupplierCatalogPage.tsx` | `DanhMucController` (`/api/danh-muc`) | `DichVuDanhMuc` |
-| F2.3 | Khách hàng | TV1 | `CustomerCatalogPage.tsx` | `KhachHangController` (`/api/khach-hang`) | `DichVuKhachHang` |
-| F2.4 | Khuyến mãi | TV1 | `PromotionCatalogPage.tsx` | `KhuyenMaiController` (`/api/khuyen-mai`) | `DichVuKhuyenMai` |
-| F3.1 | Nhập kho | TV2 | `ImportReceiptPage.tsx` | `PhieuNhapController` (`/api/phieu-nhap`) | `DichVuNhapHang` |
-| F3.2 | Lô thuốc FEFO | TV2 | `DrugBatchManagementPage.tsx` | `LoThuocController` (`/api/lo-thuoc`) | `DichVuLoThuoc` |
-| F3.3 | Kiểm kê & Xuất hủy | TV2 | `StockDisposalPage.tsx` | `XuatHuyController` (`/api/xuat-huy`) | `DichVuXuatHuyKho` |
-| F3.4 | Công nợ NCC | TV2 | `SupplierDebtPaymentPage.tsx` | `ThanhToanCongNoController` (`/api/thanh-toan-cong-no`) | `DichVuThanhToanCongNo` |
-| F4.1 | Bán thuốc POS & VietQR | TV1 | `PosCheckoutPage.tsx` | `BanHangController` (`/api/ban-hang`), `VietQrController` (`/api/vietqr`) | `ThanhToanFacade`, `DichVuVietQr` |
-| F4.2 | Hóa đơn | TV1 | `InvoiceManagementPage.tsx` | `BanHangController` (`/api/ban-hang`) | `ThanhToanFacade`, `DichVuBanHang` |
-| F4.3 | Đổi / Trả hàng | TV1 | `ReturnExchangePage.tsx` | `DoiTraController` (`/api/doi-tra`) | `DichVuDoiTra` |
-| F5.1 | BC01 Tồn kho | TV2 | `StockExpiryReportPage.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoKho` |
-| F5.2 | BC02 Nhập & Công nợ | TV2 | `ProcurementDebtReportPage.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoKho` |
-| F6.1 | BC03 Doanh thu | TV1 | `RevenueReportPage.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoTongHop` |
-| F6.2 | BC04 Đơn thuốc | TV1 | `PrescriptionReportPage.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoTongHop` |
-| F6.3 | BC05 Lợi nhuận gộp | Liên PH | `ProfitSummaryReportPage.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoTongHop`, `BoKiemToanChungTu` |
-| F6.4 | Dashboard & Cảnh báo | Liên PH | `DashboardPage.tsx` | `SuKienController` (`/api/su-kien`), `BaoCaoController` | `TrucSuKienNhaThuoc`, Observers |
+| F1.1 | Đăng nhập / Đăng xuất | Shared/TV1 | `TrangDangNhap.tsx` | `XacThucController` (`/api/xac-thuc`) | `DichVuXacThucNguoiDung` |
+| F1.2 | Đổi mật khẩu | Shared/TV1 | `TrangDoiMatKhau.tsx` | `XacThucController` (`/api/xac-thuc`) | `DichVuXacThucNguoiDung` |
+| F1.3 | Quản lý Tài khoản | TV1 | `TrangQuanLyNguoiDung.tsx` | `NguoiDungController` (`/api/nguoi-dung`) | `DichVuXacThucNguoiDung` |
+| F1.4 | Phân quyền RBAC | TV1 | `TrangQuanLyPhanQuyen.tsx` | `MaTranPhanQuyenController` (`/api/phan-quyen`) | `BoLocMaTranPhanQuyenFilter` |
+| F2.1 | Danh mục Thuốc & ĐVT | TV2 | `TrangDanhMucThuoc.tsx` | `DanhMucController` (`/api/danh-muc`) | `DichVuDanhMuc` |
+| F2.2 | Nhà cung cấp | TV2 | `TrangDanhMucNhaCungCap.tsx` | `DanhMucController` (`/api/danh-muc`) | `DichVuDanhMuc` |
+| F2.3 | Khách hàng | TV1 | `TrangDanhMucKhachHang.tsx` | `KhachHangController` (`/api/khach-hang`) | `DichVuKhachHang` |
+| F2.4 | Khuyến mãi | TV1 | `TrangDanhMucKhuyenMai.tsx` | `KhuyenMaiController` (`/api/khuyen-mai`) | `DichVuKhuyenMai` |
+| F3.1 | Nhập kho | TV2 | `TrangPhieuNhapKho.tsx` | `PhieuNhapController` (`/api/phieu-nhap`) | `DichVuNhapHang` |
+| F3.2 | Lô thuốc FEFO | TV2 | `TrangQuanLyLoThuoc.tsx` | `LoThuocController` (`/api/lo-thuoc`) | `DichVuLoThuoc` |
+| F3.3 | Kiểm kê & Xuất hủy | TV2 | `TrangXuatHuyKho.tsx` | `XuatHuyController` (`/api/xuat-huy`) | `DichVuXuatHuyKho` |
+| F3.4 | Công nợ NCC | TV2 | `TrangThanhToanCongNoNcc.tsx` | `ThanhToanCongNoController` (`/api/thanh-toan-cong-no`) | `DichVuThanhToanCongNo` |
+| F4.1 | Bán thuốc POS & VietQR | TV1 | `TrangBanHangTaiQuay.tsx` | `BanHangController` (`/api/ban-hang`), `VietQrController` (`/api/vietqr`) | `ThanhToanFacade`, `DichVuVietQr` |
+| F4.2 | Hóa đơn | TV1 | `TrangQuanLyHoaDon.tsx` | `BanHangController` (`/api/ban-hang`) | `ThanhToanFacade`, `DichVuBanHang` |
+| F4.3 | Đổi / Trả hàng | TV1 | `TrangDoiTraHang.tsx` | `DoiTraController` (`/api/doi-tra`) | `DichVuDoiTra` |
+| F5.1 | BC01 Tồn kho | TV2 | `TrangBaoCaoTonKhoCanHan.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoKho` |
+| F5.2 | BC02 Nhập & Công nợ | TV2 | `TrangBaoCaoNhapHangCongNo.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoKho` |
+| F6.1 | BC03 Doanh thu | TV1 | `TrangBaoCaoDoanhThu.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoTongHop` |
+| F6.2 | BC04 Đơn thuốc | TV1 | `TrangBaoCaoDonThuoc.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoTongHop` |
+| F6.3 | BC05 Lợi nhuận gộp | Liên PH | `TrangBaoCaoLoiNhuan.tsx` | `BaoCaoController` (`/api/bao-cao`) | `DichVuBaoCaoTongHop`, `BoKiemToanChungTu` |
+| F6.4 | Dashboard & Cảnh báo | Liên PH | `TrangBangDieuKhien.tsx` | `SuKienController` (`/api/su-kien`), `BaoCaoController` | `TrucSuKienNhaThuoc`, Observers |

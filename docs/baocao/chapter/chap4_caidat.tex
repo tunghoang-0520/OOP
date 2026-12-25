@@ -15,8 +15,8 @@ Chương này trình bày chi tiết quá trình hiện thực hóa thiết kế
 Hệ thống được xây dựng theo kiến trúc phân lớp tách biệt rõ ràng giữa Backend RESTful API và Frontend SPA, sử dụng các công nghệ hiện đại, ổn định và phù hợp với bài toán quản lý nhà thuốc đạt chuẩn GPP \cite{tt02_2018_gpp}:
 
 \begin{itemize}
-    \item \textbf{Backend Web API}: Xây dựng trên nền tảng \texttt{.NET 8 ASP.NET Core Web API} \cite{dotnet8_docs}, cung cấp các endpoint chuẩn RESTful với xác thực Cookie \texttt{HttpOnly} mang tên \texttt{PharmCare.Session} và phân quyền RBAC động cho ba vai trò \texttt{Admin}, \texttt{WarehouseManager} và \texttt{Pharmacist}.
-    \item \textbf{Tầng truy cập dữ liệu DAL}: Sử dụng ADO.NET thuần với thư viện \texttt{Microsoft.Data.\allowbreak SqlClient} kết hợp SQL Server \cite{sqlserver_docs}, không dùng ORM nhằm kiểm soát trực tiếp câu lệnh SQL tham số hóa 100\%, quản lý tường minh kết nối và giao dịch liên phân hệ qua \texttt{SqlUnitOfWork}.
+    \item \textbf{Backend Web API}: Xây dựng trên nền tảng \texttt{.NET 8 ASP.NET Core Web API} \cite{dotnet8_docs}, cung cấp các endpoint chuẩn RESTful với xác thực Cookie \texttt{HttpOnly} mang tên \texttt{PharmCare.Session} và phân quyền RBAC động cho ba vai trò \texttt{QuanTriVien}, \texttt{ThuKho} và \texttt{DuocSi}.
+    \item \textbf{Tầng truy cập dữ liệu DAL}: Sử dụng ADO.NET thuần với thư viện \texttt{Microsoft.Data.\allowbreak SqlClient} kết hợp SQL Server \cite{sqlserver_docs}, không dùng ORM nhằm kiểm soát trực tiếp câu lệnh SQL tham số hóa 100\%, quản lý tường minh kết nối và giao dịch liên phân hệ qua \texttt{DonViCongViecSql}.
     \item \textbf{Frontend SPA}: Phát triển bằng \texttt{React 19} kết hợp \texttt{TypeScript}, bộ công cụ đóng gói \texttt{Vite 6} và thư viện giao diện \texttt{Tailwind CSS v4} \cite{react19_docs}, tối ưu thao tác bàn phím nhanh cho quầy POS và hiển thị trực quan các bảng biểu kho.
     \item \textbf{Xuất báo cáo nghiệp vụ}: Sử dụng \texttt{ClosedXML} để xuất sổ sách Excel định dạng \texttt{.xlsx} và \texttt{QuestPDF} để kết xuất hóa đơn, phiếu kiểm kê và báo cáo định dạng \texttt{.pdf} \cite{closedxml_questpdf}.
     \item \textbf{Kiểm thử tự động}: Sử dụng khung kiểm thử \texttt{xUnit} kết hợp thư viện giả lập \texttt{Moq} \cite{xunit_moq_docs} cho các bài kiểm thử đơn vị, kiểm thử tích hợp và kiểm thử xuyên phân hệ.
@@ -29,12 +29,12 @@ Toàn bộ mã nguồn dự án được tổ chức theo kiến trúc sạch Cl
 \begin{lstlisting}[style=treestyle, label={lst:solution_tree}, caption={Cấu trúc thư mục Solution PharmCare Pro (7 .csproj + Frontend + Database)}]
 PharmCarePro/
 |-- Database/
-|   |-- 01_CreateSchema_3NF.sql
-|   |-- 02_SeedData_120Plus.sql
-|   |-- 03_AddInventoryRulesAndUnitConversions.sql
-|   |-- 04_SeedBoundaryTestData.sql
-|   |-- 05_ConvertTabletDrugsToBasePill.sql
-|   +-- ResetDatabase.ps1
+|   |-- 01_TaoLuocDo_3NF.sql
+|   |-- 02_DuLieuMau_120Plus.sql
+|   |-- 03_BoSungQuyDoiDonViVaDinhMuc.sql
+|   |-- 04_DuLieuBienKiemThu.sql
+|   |-- 05_ChuanHoaDonViCoSoVien.sql
+|   +-- KhoiTaoLaiCSDL.ps1
 |-- docs/
 |   |-- baocao/                  (LaTeX report + main.pdf)
 |   |-- slide/                   (Beamer defense slides + main.pdf)
@@ -43,17 +43,17 @@ PharmCarePro/
 |   |-- huongdanchamdiem.md
 |   +-- Test_Matrix.md           (85/85 traceability matrix)
 |-- src/
-|   |-- Pharmacy.Shared/         (1/5: BaseDocument, Exceptions, Contracts)
-|   |-- Pharmacy.Inventory/      (2/5: TV1 Domain, FefoAllocator, Services)
-|   |-- Pharmacy.Sales/          (3/5: TV2 Domain, Facade, Strategy, VietQR)
-|   |-- Pharmacy.Infrastructure/ (4/5: SqlUnitOfWork, 14 SQL Repos, Export)
-|   |-- Pharmacy.WebApi/         (5/5: 15 Controllers, RBAC Filter, DI)
+|   |-- NhaThuoc.DungChung/      (1/5: ChungTuCoSo, NgoaiLe, HopDong)
+|   |-- NhaThuoc.KhoThuoc/       (2/5: TV2 Domain, BoPhanBoFefo, DichVu)
+|   |-- NhaThuoc.BanHang/        (3/5: TV1 Domain, Facade, Strategy, VietQR)
+|   |-- NhaThuoc.HaTang/         (4/5: DonViCongViecSql, 14 Kho*Sql, Xuat)
+|   |-- NhaThuoc.WebApi/         (5/5: 15 Controllers, BoLocPhanQuyen, DI)
 |   +-- pharmacy-web/            (React 19 + TS + Tailwind v4 + Vite 6)
-|       +-- src/features/{auth,dashboard,inventory,layout,sales,system}/
+|       +-- src/tinhNang/{xacThuc,bangDieuKhien,khoThuoc,boCuc,banHang,heThong}/
 |-- tests/
-|   |-- Pharmacy.UnitTests/        (1/2: 68 Headless Tests TV1-TV2, Moq)
-|   +-- Pharmacy.IntegrationTests/ (2/2: 17 SQL Server Tests, ACID, BC01-05)
-+-- PharmacyManagement.sln
+|   |-- NhaThuoc.KiemThuDonVi/   (1/2: 68 Headless Tests TV1-TV2, Moq)
+|   +-- NhaThuoc.KiemThuTichHop/ (2/2: 17 SQL Server Tests, ACID, BC01-05)
++-- QuanLyNhaThuoc.sln
 \end{lstlisting}
 
 \subsection{Quy ước Coding/Naming và Quy trình Git}
@@ -70,11 +70,11 @@ Nhóm tuân thủ nghiêm ngặt quy chuẩn đặt tên và tổ chức mã ngu
 \toprule
 \textbf{Hạng mục} & \textbf{Quy chuẩn áp dụng} & \textbf{Ví dụ minh họa} \\
 \midrule
-Thư mục CSDL & Toàn bộ script DDL, DML, Migration và script reset đặt trong \texttt{Database/} đánh số thứ tự. & \texttt{01\_CreateSchema\_3NF.sql}, \texttt{ResetDatabase.ps1} \\
-Controller API & Nhóm theo phân hệ nghiệp vụ trong \texttt{Controllers/\{Inventory,Sales,System\}/}. & \texttt{Controllers/Sales/\-SalesController.cs} \\
-Frontend Feature & Tổ chức theo module trong \path{src/features/{auth,dashboard,inventory,sales,system}/}. & \texttt{features/sales/\-PosCheckoutPage.tsx} \\
-Định danh C\# & Lớp, phương thức, thuộc tính dùng \texttt{PascalCase}; tham số, biến cục bộ dùng \texttt{camelCase}; trường riêng tư dùng \texttt{\_camelCase}; giao diện có tiền tố \texttt{I}. & \texttt{FefoAllocator}, \texttt{requestedQuantity}, \texttt{\_uow}, \texttt{IUnitOfWork} \\
-Nguyên lý DRY & Gom các kiểm tra hợp lệ và logic tính toán dùng chung vào các lớp nền và lớp trợ giúp như \texttt{BaseDocument}, \texttt{CheckoutValidationHelper}. & \texttt{BaseDocument.\allowbreak ValidateBusiness\allowbreak Invariants()} \\
+Thư mục CSDL & Toàn bộ script DDL, DML, Migration và script reset đặt trong \texttt{Database/} đánh số thứ tự. & \texttt{01\_TaoLuocDo\_3NF.sql}, \texttt{KhoiTaoLaiCSDL.ps1} \\
+Controller API & Nhóm theo phân hệ nghiệp vụ trong \texttt{DieuKhien/\{KhoThuoc,BanHang,HeThong\}/}. & \texttt{DieuKhien/BanHang/\-BanHangController.cs} \\
+Frontend Feature & Tổ chức theo module trong \path{src/tinhNang/{xacThuc,bangDieuKhien,khoThuoc,banHang,heThong,boCuc}/}. & \texttt{tinhNang/banHang/\-TrangBanHangTaiQuay.tsx} \\
+Định danh C\# & Lớp, phương thức, thuộc tính dùng \texttt{PascalCase}; tham số, biến cục bộ dùng \texttt{camelCase}; trường riêng tư dùng \texttt{\_camelCase}; giao diện có tiền tố \texttt{I}. & \texttt{BoPhanBoFefo}, \texttt{soLuongYeuCau}, \texttt{\_donViCongViec}, \texttt{IDonViCongViec} \\
+Nguyên lý DRY & Gom các kiểm tra hợp lệ và logic tính toán dùng chung vào các lớp nền và lớp trợ giúp như \texttt{ChungTuCoSo}, \texttt{BoKiemTraHopLeThanhToan}. & \texttt{ChungTuCoSo.\allowbreak KiemTraBatBien\allowbreak NghiepVu()} \\
 Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Request và rà soát mã nguồn chéo giữa TV1 và TV2 trước khi hợp nhất. & \textbf{115 non-merge commits}: 56 từ TV1 (48,7\%) và 59 từ TV2 (51,3\%) \\
 \bottomrule
 \end{tabularx}
@@ -84,51 +84,52 @@ Quy trình Git & Làm việc theo mô hình nhánh tính năng, tạo Pull Reque
 \section{Cài đặt Hạ tầng, Bảo mật, Ngoại lệ và Giao dịch ACID}\label{sec:acid_baomat}
 % ==============================================================================
 
-\subsection{Quản lý Giao dịch ACID xuyên phân hệ qua \texttt{SqlUnitOfWork}}
+\subsection{Quản lý Giao dịch ACID xuyên phân hệ qua \texttt{DonViCongViecSql}}
 
-Trong nghiệp vụ bán hàng hoặc hủy hóa đơn, hệ thống phải đồng thời cập nhật dữ liệu trên cả bảng tồn kho lô thuốc \texttt{DrugBatch} thuộc phân hệ Kho TV1 lẫn các bảng \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{Customer} thuộc phân hệ Bán hàng TV2. Như trình bày tại Đoạn mã~\ref{lst:sql_unit_of_work}, lớp \texttt{SqlUnitOfWork} giữ duy nhất một kết nối \texttt{SqlConnection} và một giao dịch \texttt{SqlTransaction} chia sẻ cho toàn bộ 14 Repository trong phạm vi một yêu cầu HTTP. Nếu bất kỳ bước nào phát sinh ngoại lệ, khối \texttt{Rollback()} sẽ hoàn tác toàn bộ thay đổi về trạng thái nhất quán ban đầu.
+Trong nghiệp vụ bán hàng hoặc hủy hóa đơn, hệ thống phải đồng thời cập nhật dữ liệu trên cả bảng tồn kho lô thuốc \texttt{LoThuoc} thuộc phân hệ Kho TV1 lẫn các bảng \texttt{HoaDon}, \texttt{ChiTietHoaDon}, \texttt{KhachHang} thuộc phân hệ Bán hàng TV2. Như trình bày tại Đoạn mã~\ref{lst:sql_unit_of_work}, lớp \texttt{DonViCongViecSql} giữ duy nhất một kết nối \texttt{SqlConnection} và một giao dịch \texttt{SqlTransaction} chia sẻ cho toàn bộ 14 Repository trong phạm vi một yêu cầu HTTP. Nếu bất kỳ bước nào phát sinh ngoại lệ, khối \texttt{Rollback()} sẽ hoàn tác toàn bộ thay đổi về trạng thái nhất quán ban đầu.
 
-\begin{lstlisting}[style=csharpstyle, label={lst:sql_unit_of_work}, caption={Cài đặt SqlUnitOfWork quản lý giao dịch ACID xuyên phân hệ TV1--TV2}]
-public sealed class SqlUnitOfWork : IUnitOfWork
+\begin{lstlisting}[style=csharpstyle, label={lst:sql_unit_of_work}, caption={Cài đặt DonViCongViecSql quản lý giao dịch ACID xuyên phân hệ TV1--TV2}]
+public sealed class DonViCongViecSql : IDonViCongViec, IDangKySauCommit
 {
-    private readonly SqlConnectionFactory _connectionFactory;
-    private SqlConnection? _connection;
-    private SqlTransaction? _transaction;
+    private readonly NhaMayKetNoiSql _nhaMayKetNoi;
+    private SqlConnection? _ketNoi;
+    private SqlTransaction? _giaoDich;
 
-    public void BeginTransaction()
+    public void BatDauGiaoDich()
     {
-        if (_transaction is not null)
-            throw new BusinessRuleException("Transaction is already active.");
+        if (_giaoDich is not null)
+            throw new NgoaiLeQuyTacNghiepVu(
+                "Da ton tai giao dich CSDL dang mo trong UnitOfWork.");
 
-        var connection = EnsureOpenConnection();
-        _transaction = connection.BeginTransaction();
+        var ketNoi = DamBaoMoKetNoi();
+        _giaoDich = ketNoi.BeginTransaction();
     }
 
-    public void Commit()
+    public void XacNhanGiaoDich()
     {
-        if (_transaction is null)
-            throw new BusinessRuleException(
-                "No active transaction to commit.");
-        try { _transaction.Commit(); }
+        if (_giaoDich is null)
+            throw new NgoaiLeQuyTacNghiepVu(
+                "Khong co giao dich CSDL nao dang mo de Commit.");
+        try { _giaoDich.Commit(); }
         finally
         {
-            _transaction.Dispose();
-            _transaction = null;
+            _giaoDich.Dispose();
+            _giaoDich = null;
         }
     }
 
-    public void Rollback()
+    public void HoanTacGiaoDich()
     {
-        if (_transaction is null) return;
+        if (_giaoDich is null) return;
         try
         {
-            if (_transaction.Connection is not null)
-                _transaction.Rollback();
+            if (_giaoDich.Connection is not null)
+                _giaoDich.Rollback();
         }
         finally
         {
-            _transaction.Dispose();
-            _transaction = null;
+            _giaoDich.Dispose();
+            _giaoDich = null;
         }
     }
 }
@@ -136,15 +137,15 @@ public sealed class SqlUnitOfWork : IUnitOfWork
 
 \subsection{Truy vấn SQL tham số hóa 100\% và Kiến trúc 14 Repository}
 
-Tầng \texttt{Pharmacy.Infrastructure} triển khai đầy đủ \textbf{14 SQL Repository} chia theo ba phân hệ: \textbf{7 Repository Kho TV1}, \textbf{5 Repository Bán hàng TV2} (\texttt{SqlCustomerRepository}, \texttt{SqlPromotionRepository}, \texttt{SqlInvoiceRepository}, \texttt{SqlReturnReceiptRepository}, \texttt{SqlConsolidatedReportRepository}) và \textbf{2 Repository Hệ thống} (\texttt{SqlUserRepository}, \texttt{SqlRbacMatrixRepository}). Tất cả câu lệnh truy vấn \texttt{SELECT}, \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE} đều sử dụng \texttt{SqlCommand} với tham số \texttt{SqlParameter} qua \texttt{AddWithValue} hoặc khai báo kiểu tường minh, tuyệt đối không nối chuỗi đầu vào người dùng, qua đó triệt tiêu hoàn toàn nguy cơ tấn công SQL Injection.
+Tầng \texttt{NhaThuoc.HaTang} triển khai đầy đủ \textbf{14 SQL Repository} chia theo ba phân hệ: \textbf{7 Repository Kho TV1}, \textbf{5 Repository Bán hàng TV2} (\texttt{KhoKhachHangSql}, \texttt{KhoKhuyenMaiSql}, \texttt{KhoHoaDonSql}, \texttt{KhoPhieuDoiTraSql}, \texttt{KhoBaoCaoTongHopSql}) và \textbf{2 Repository Hệ thống} (\texttt{KhoNguoiDungSql}, \texttt{KhoMaTranPhanQuyenSql}). Tất cả câu lệnh truy vấn \texttt{SELECT}, \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE} đều sử dụng \texttt{SqlCommand} với tham số \texttt{SqlParameter} qua \texttt{AddWithValue} hoặc khai báo kiểu tường minh, tuyệt đối không nối chuỗi đầu vào người dùng, qua đó triệt tiêu hoàn toàn nguy cơ tấn công SQL Injection.
 
 \subsection{Bảo mật phiên Cookie, PBKDF2, Phân quyền RBAC động và Phân cấp Ngoại lệ}
 
 \begin{itemize}
     \item \textbf{Xác thực Cookie \texttt{HttpOnly} và giới hạn tốc độ truy cập}: Hệ thống sử dụng ASP.NET Core Cookie Authentication với phiên \texttt{PharmCare.Session} có thời hạn trượt 12 giờ, bật cờ \texttt{HttpOnly = true} và \texttt{SameSite = Lax}, kết hợp bộ giới hạn \texttt{FixedWindowLimiter} mang tên \texttt{auth-login} tại endpoint đăng nhập để chống tấn công dò mật khẩu tự động.
     \item \textbf{Băm mật khẩu \texttt{PBKDF2-SHA256}}: Mật khẩu người dùng được băm bằng thuật toán \texttt{Rfc2898DeriveBytes} với hàm băm \texttt{SHA256}, \textbf{100.000 vòng lặp}, muối ngẫu nhiên \textbf{16 byte} và khóa dẫn xuất \textbf{32 byte} theo định dạng \texttt{PBKDF2-SHA256\$100000\$<salt>\$<hash>}; quá trình xác thực dùng phép so sánh hằng thời gian \texttt{CryptographicOperations.\allowbreak FixedTimeEquals} chống tấn công đo thời gian.
-    \item \textbf{Phân quyền RBAC động}: Bộ lọc \texttt{RbacMatrixActionFilter} đọc thuộc tính \texttt{[RbacFeature]} trên Controller/Action để đối chiếu quyền truy cập trực tiếp với ma trận phân quyền cấu hình bởi \texttt{Admin} trong CSDL.
-    \item \textbf{Hệ thống phân cấp \texttt{PharmacyDomainException}}: Toàn bộ lỗi nghiệp vụ được chuẩn hóa thành 6 lớp ngoại lệ kế thừa \texttt{PharmacyDomainException} và được \texttt{DomainExceptionMiddleware} ánh xạ thống nhất sang mã HTTP: \texttt{400} cho \texttt{ValidationDomain\allowbreak Exception}, \texttt{403} cho \texttt{UnauthorizedAccess\allowbreak DomainException}, \texttt{409} cho \texttt{InsufficientStock\allowbreak Exception}, \texttt{422} cho \texttt{InvalidStateTransition\allowbreak Exception} và \texttt{BusinessRule\allowbreak Exception}, và \texttt{500} cho \texttt{DataAccessException}. Mã nguồn cam kết \textbf{0 khối \texttt{catch \{\}} rỗng}.
+    \item \textbf{Phân quyền RBAC động}: Bộ lọc \texttt{BoLocMaTranPhanQuyenFilter} đọc thuộc tính \texttt{[ChucNangPhanQuyen]} trên Controller/Action để đối chiếu quyền truy cập trực tiếp với ma trận phân quyền cấu hình bởi \texttt{QuanTriVien} trong CSDL.
+    \item \textbf{Hệ thống phân cấp \texttt{NgoaiLeNghiepVuNhaThuoc}}: Toàn bộ lỗi nghiệp vụ được chuẩn hóa thành 6 lớp ngoại lệ kế thừa \texttt{NgoaiLeNghiepVuNhaThuoc} và được \texttt{BoXuLyNgoaiLeNghiepVuMiddleware} ánh xạ thống nhất sang mã HTTP: \texttt{400} cho \texttt{NgoaiLeDuLieuKhongHopLe}, \texttt{403} cho \texttt{NgoaiLeKhongCoQuyenTruyCap}, \texttt{409} cho \texttt{NgoaiLeKhongDuTonKho}, \texttt{422} cho \texttt{NgoaiLeChuyenTrangThaiKhongHopLe} và \texttt{NgoaiLeQuyTacNghiepVu}, và \texttt{500} cho \texttt{NgoaiLeTruyCapDuLieu}. Mã nguồn cam kết \textbf{0 khối \texttt{catch \{\}} rỗng}.
     \item \textbf{Cấu hình ngoại vi tập trung}: Toàn bộ chuỗi kết nối CSDL và tham số vận hành được đặt trong tệp cấu hình duy nhất \texttt{appsettings.json} cùng tệp mẫu \texttt{appsettings.example.json}, đảm bảo \textbf{0 đường dẫn cứng} trong mã nguồn C\#.
 \end{itemize}
 
@@ -152,195 +153,195 @@ Tầng \texttt{Pharmacy.Infrastructure} triển khai đầy đủ \textbf{14 SQL
 \section{Cài đặt Nghiệp vụ Cốt lõi Phân hệ Kho TV1}\label{sec:code_tv1}
 % ==============================================================================
 
-\subsection[Thuật toán phân bổ xuất kho FefoAllocator -- quy tắc BR03]{Thuật toán phân bổ xuất kho \texttt{FefoAllocator.\allowbreak Allocate(...)} theo quy tắc BR03}
+\subsection[Thuật toán phân bổ xuất kho BoPhanBoFefo -- quy tắc BR03]{Thuật toán phân bổ xuất kho \texttt{BoPhanBoFefo.\allowbreak PhanBo(...)} theo quy tắc BR03}
 
-Theo quy định thực hành tốt bảo quản thuốc GPP \cite{tt02_2018_gpp}, hệ thống mặc định áp dụng chiến lược \textbf{FEFO} nhằm ưu tiên xuất lô có hạn sử dụng gần nhất trước, đồng thời hỗ trợ chuyển đổi sang chiến lược \textbf{FIFO} xuất theo thứ tự nhập trước theo cấu hình kho và khóa các lô cận hạn trong ngưỡng \texttt{nearExpiryLockDays}. Phương thức \texttt{Allocate} tại Đoạn mã~\ref{lst:fefo_allocator} tự động tách số lượng yêu cầu qua nhiều lô liên tiếp nếu một lô không đủ tồn.
+Theo quy định thực hành tốt bảo quản thuốc GPP \cite{tt02_2018_gpp}, hệ thống mặc định áp dụng chiến lược \textbf{FEFO} nhằm ưu tiên xuất lô có hạn sử dụng gần nhất trước, đồng thời hỗ trợ chuyển đổi sang chiến lược \textbf{FIFO} xuất theo thứ tự nhập trước theo cấu hình kho và khóa các lô cận hạn trong ngưỡng \texttt{soNgayKhoaCanHan}. Phương thức \texttt{PhanBo} tại Đoạn mã~\ref{lst:fefo_allocator} tự động tách số lượng yêu cầu qua nhiều lô liên tiếp nếu một lô không đủ tồn.
 
 \begin{lstlisting}[style=csharpstyle, label={lst:fefo_allocator}, caption={Thuật toán phân bổ xuất kho FEFO/FIFO và khóa lô cận hạn (BR03)}]
-public IReadOnlyList<BatchAllocationResult> Allocate(
-    int drugId, int requestedQuantity, DateTime saleDate,
-    IEnumerable<DrugBatch> candidateBatches, DateTime? now = null,
-    string stockOutStrategy = "FEFO", int nearExpiryLockDays = 0)
+public IReadOnlyList<KetQuaPhanBoLo> PhanBo(
+    int idThuoc, int soLuongYeuCau, DateTime ngayBan,
+    IEnumerable<LoThuoc> danhSachLoUngVien, DateTime? thoiDiemHienTai = null,
+    string chienLuocXuatKho = "FEFO", int soNgayKhoaCanHan = 0)
 {
-    List<DrugBatch> sellable = candidateBatches
-        .Where(b => b.DrugId == drugId && b.IsSellableAt(saleDate))
+    List<LoThuoc> loDuocPhepBan = danhSachLoUngVien
+        .Where(lo => lo.IdThuoc == idThuoc && lo.DuocPhepBanTai(ngayBan))
         .ToList();
-    int totalBeforeLock = sellable.Sum(b => b.QuantityOnHand);
+    int tongTruocKhiKhoa = loDuocPhepBan.Sum(lo => lo.SoLuongTon);
 
-    IEnumerable<DrugBatch> unlocked = nearExpiryLockDays > 0
-        ? sellable.Where(b =>
-            (b.ExpiryDate.Date - saleDate.Date).Days > nearExpiryLockDays)
-        : sellable;
+    IEnumerable<LoThuoc> loMoKhoa = soNgayKhoaCanHan > 0
+        ? loDuocPhepBan.Where(lo =>
+            (lo.HanSuDung.Date - ngayBan.Date).Days > soNgayKhoaCanHan)
+        : loDuocPhepBan;
 
-    bool useFifo = string.Equals(stockOutStrategy?.Trim(), "FIFO",
+    bool dungFifo = string.Equals(chienLuocXuatKho?.Trim(), "FIFO",
         StringComparison.OrdinalIgnoreCase);
-    var eligible = (useFifo
-        ? unlocked.OrderBy(b => b.CreatedAt)
-            .ThenBy(b => b.ImportReceiptId).ThenBy(b => b.Id)
-        : unlocked.OrderBy(b => b.ExpiryDate.Date)
-            .ThenBy(b => b.Id)).ToList();
+    var loHopLe = (dungFifo
+        ? loMoKhoa.OrderBy(lo => lo.NgayTao)
+            .ThenBy(lo => lo.IdPhieuNhap).ThenBy(lo => lo.Id)
+        : loMoKhoa.OrderBy(lo => lo.HanSuDung.Date)
+            .ThenBy(lo => lo.Id)).ToList();
 
-    int totalAvailable = eligible.Sum(b => b.QuantityOnHand);
-    if (totalAvailable < requestedQuantity)
+    int tongKhaDung = loHopLe.Sum(lo => lo.SoLuongTon);
+    if (tongKhaDung < soLuongYeuCau)
     {
-        if (nearExpiryLockDays > 0 && totalBeforeLock >= requestedQuantity)
-            throw new BusinessRuleException(
-                $"Drug #{drugId} locked within {nearExpiryLockDays}d.");
-        throw new InsufficientStockException(
-            drugId, requestedQuantity, totalAvailable);
+        if (soNgayKhoaCanHan > 0 && tongTruocKhiKhoa >= soLuongYeuCau)
+            throw new NgoaiLeQuyTacNghiepVu(
+                $"Thuoc #{idThuoc} bi khoa can han {soNgayKhoaCanHan} ngay.");
+        throw new NgoaiLeKhongDuTonKho(
+            idThuoc, soLuongYeuCau, tongKhaDung);
     }
 
-    var allocations = new List<BatchAllocationResult>();
-    int remaining = requestedQuantity;
-    foreach (var batch in eligible)
+    var ketQuaPhanBo = new List<KetQuaPhanBoLo>();
+    int conLai = soLuongYeuCau;
+    foreach (var lo in loHopLe)
     {
-        if (remaining == 0) break;
-        int take = Math.Min(remaining, batch.QuantityOnHand);
-        batch.DeductStock(take, saleDate, now ?? saleDate);
-        allocations.Add(new BatchAllocationResult(
-            batch.Id, batch.DrugId, batch.BatchNumber,
-            batch.ExpiryDate, take, batch.HistoricalCostPrice));
-        remaining -= take;
+        if (conLai == 0) break;
+        int soLuongLay = Math.Min(conLai, lo.SoLuongTon);
+        lo.TruTonKho(soLuongLay, ngayBan, thoiDiemHienTai ?? ngayBan);
+        ketQuaPhanBo.Add(new KetQuaPhanBoLo(
+            lo.Id, lo.IdThuoc, lo.SoLo,
+            lo.HanSuDung, soLuongLay, lo.GiaVonLichSu));
+        conLai -= soLuongLay;
     }
-    return allocations.AsReadOnly();
+    return ketQuaPhanBo.AsReadOnly();
 }
 \end{lstlisting}
 
-\subsection{Bất biến miền thực thể \texttt{DrugBatch} qua \texttt{DeductStock} và \texttt{RestoreStock}}
+\subsection{Bất biến miền thực thể \texttt{LoThuoc} qua \texttt{TruTonKho} và \texttt{HoanTonKho}}
 
-Thực thể \texttt{DrugBatch} trong Đoạn mã~\ref{lst:drug_batch_invariants} đóng gói chặt chẽ trạng thái tồn kho, không cho phép gán trực tiếp \texttt{QuantityOnHand} từ bên ngoài. Hai phương thức \texttt{DeductStock} phục vụ xuất kho theo quy tắc BR03 và \texttt{RestoreStock} phục vụ hoàn kho khi hủy hóa đơn theo quy tắc BR05 luôn kiểm tra bất biến: chặn xuất lô hết hạn hoặc đã xuất hủy ở trạng thái \texttt{Disposed}, tự chuyển sang trạng thái \texttt{Depleted} khi tồn về 0, và chặn hoàn kho vượt quá số lượng nhập ban đầu \texttt{InitialQuantity}.
+Thực thể \texttt{LoThuoc} trong Đoạn mã~\ref{lst:drug_batch_invariants} đóng gói chặt chẽ trạng thái tồn kho, không cho phép gán trực tiếp \texttt{SoLuongTon} từ bên ngoài. Hai phương thức \texttt{TruTonKho} phục vụ xuất kho theo quy tắc BR03 và \texttt{HoanTonKho} phục vụ hoàn kho khi hủy hóa đơn theo quy tắc BR05 luôn kiểm tra bất biến: chặn xuất lô hết hạn hoặc đã xuất hủy ở trạng thái \texttt{DaHuy}, tự chuyển sang trạng thái \texttt{HetTon} khi tồn về 0, và chặn hoàn kho vượt quá số lượng nhập ban đầu \texttt{SoLuongNhapBanDau}.
 
-\begin{lstlisting}[style=csharpstyle, label={lst:drug_batch_invariants}, caption={Bảo vệ bất biến tồn kho trong DrugBatch.DeductStock và RestoreStock}]
-public void DeductStock(int quantity, DateTime saleDate, DateTime? now = null)
+\begin{lstlisting}[style=csharpstyle, label={lst:drug_batch_invariants}, caption={Bảo vệ bất biến tồn kho trong LoThuoc.TruTonKho và HoanTonKho}]
+public void TruTonKho(int soLuong, DateTime ngayBan, DateTime? thoiDiemHienTai = null)
 {
-    if (quantity <= 0)
-        throw new ValidationDomainException("Deduct quantity must be > 0.");
-    if (Status == BatchStatus.Disposed || Status == BatchStatus.Expired)
-        throw new InvalidStateTransitionException(
-            Status.ToString(), "Deduct", $"Batch {BatchNumber} invalid.");
-    if (IsExpiredAt(saleDate))
+    if (soLuong <= 0)
+        throw new NgoaiLeDuLieuKhongHopLe("So luong xuat kho phai > 0.");
+    if (TrangThai == TrangThaiLoThuoc.DaHuy || TrangThai == TrangThaiLoThuoc.HetHan)
+        throw new NgoaiLeChuyenTrangThaiKhongHopLe(
+            TrangThai.ToString(), "TruTonKho", $"Lo {SoLo} khong hop le.");
+    if (DaHetHanTai(ngayBan))
     {
-        Status = BatchStatus.Expired;
-        MarkUpdated(now);
-        throw new BusinessRuleException(
-            $"Batch {BatchNumber} is expired (BR03).");
+        TrangThai = TrangThaiLoThuoc.HetHan;
+        DanhDauCapNhat(thoiDiemHienTai);
+        throw new NgoaiLeQuyTacNghiepVu(
+            $"Lo {SoLo} da het han su dung (BR03).");
     }
-    if (Status != BatchStatus.Active)
-        throw new InvalidStateTransitionException(
-            Status.ToString(), "Deduct", "Batch is not active.");
-    if (QuantityOnHand < quantity)
-        throw new InsufficientStockException(
-            DrugId, quantity, QuantityOnHand);
+    if (TrangThai != TrangThaiLoThuoc.DangBan)
+        throw new NgoaiLeChuyenTrangThaiKhongHopLe(
+            TrangThai.ToString(), "TruTonKho", "Lo khong o trang thai DangBan.");
+    if (SoLuongTon < soLuong)
+        throw new NgoaiLeKhongDuTonKho(IdThuoc, soLuong, SoLuongTon);
 
-    QuantityOnHand -= quantity;
-    if (QuantityOnHand == 0) Status = BatchStatus.Depleted;
-    MarkUpdated(now);
+    SoLuongTon -= soLuong;
+    if (SoLuongTon == 0) TrangThai = TrangThaiLoThuoc.HetTon;
+    DanhDauCapNhat(thoiDiemHienTai);
 }
 
-public void RestoreStock(int quantity, DateTime? now = null)
+public void HoanTonKho(int soLuong, DateTime? thoiDiemHienTai = null)
 {
-    if (Status == BatchStatus.Disposed)
-        throw new InvalidStateTransitionException(
-            Status.ToString(), "Active", "Disposed batch (BR05).");
-    if (QuantityOnHand + quantity > InitialQuantity)
-        throw new BusinessRuleException(
-            "Restore exceeds initial quantity (BR05).");
+    if (TrangThai == TrangThaiLoThuoc.DaHuy)
+        throw new NgoaiLeChuyenTrangThaiKhongHopLe(
+            TrangThai.ToString(), "DangBan", "Lo da xuat huy (BR05).");
+    if (SoLuongTon + soLuong > SoLuongNhapBanDau)
+        throw new NgoaiLeQuyTacNghiepVu(
+            "Hoan ton vuot so luong nhap ban dau (BR05).");
 
-    QuantityOnHand += quantity;
-    if (Status == BatchStatus.Depleted && QuantityOnHand > 0)
-        Status = BatchStatus.Active;
-    MarkUpdated(now);
+    SoLuongTon += soLuong;
+    if (TrangThai == TrangThaiLoThuoc.HetTon && SoLuongTon > 0)
+        TrangThai = TrangThaiLoThuoc.DangBan;
+    DanhDauCapNhat(thoiDiemHienTai);
 }
 \end{lstlisting}
 
-\subsection{Kiểm toán chứng từ đa hình \texttt{DocumentAuditEngine} theo nguyên lý LSP}
+\subsection{Kiểm toán chứng từ đa hình \texttt{BoKiemToanChungTu} theo nguyên lý LSP}
 
-Lớp \texttt{DocumentAuditEngine} tại Đoạn mã~\ref{lst:document_audit_engine} minh họa rõ nét nguyên lý thay thế Liskov xuyên suốt hai phân hệ: phương thức \texttt{GenerateAuditSummary} nhận một tập hợp \texttt{IEnumerable<BaseDocument>} bao gồm cả phiếu nhập, phiếu xuất hủy, phiếu trả nợ của TV1 lẫn hóa đơn bán hàng, phiếu đổi trả của TV2 mà \textbf{không sử dụng bất kỳ phép ép kiểu hay kiểm tra kiểu cụ thể nào}.
+Lớp \texttt{BoKiemToanChungTu} tại Đoạn mã~\ref{lst:document_audit_engine} minh họa rõ nét nguyên lý thay thế Liskov xuyên suốt hai phân hệ: phương thức \texttt{TaoTomTatKiemToan} nhận một tập hợp \texttt{IEnumerable<ChungTuCoSo>} bao gồm cả phiếu nhập, phiếu xuất hủy, phiếu trả nợ của TV1 lẫn hóa đơn bán hàng, phiếu đổi trả của TV2 mà \textbf{không sử dụng bất kỳ phép ép kiểu hay kiểm tra kiểu cụ thể nào}.
 
-\begin{lstlisting}[style=csharpstyle, label={lst:document_audit_engine}, caption={DocumentAuditEngine xử lý đa hình BaseDocument xuyên phân hệ (0 cast)}]
-public DocumentAuditReport GenerateAuditSummary(
-    IEnumerable<BaseDocument> documents)
+\begin{lstlisting}[style=csharpstyle, label={lst:document_audit_engine}, caption={BoKiemToanChungTu xử lý đa hình ChungTuCoSo xuyên phân hệ (0 cast)}]
+public BaoCaoKiemToanChungTu TaoTomTatKiemToan(
+    IEnumerable<ChungTuCoSo> cacChungTu)
 {
-    var summaries = new List<DocumentLedgerSummary>();
-    var grouped = new Dictionary<string, (int C, decimal T, decimal Comp)>(
+    var danhSachTomTat = new List<TomTatSoCaiChungTu>();
+    var nhomTheoLoai = new Dictionary<string, (int Sl, decimal Tong, decimal Ht)>(
         StringComparer.OrdinalIgnoreCase);
-    int completedCount = 0, draftCount = 0, cancelledCount = 0;
-    decimal completedTotalAmount = 0m;
+    int soHoanTat = 0, soNhap = 0, soDaHuy = 0;
+    decimal tongTienHoanTat = 0m;
 
-    foreach (BaseDocument doc in documents)
+    foreach (ChungTuCoSo chungTu in cacChungTu)
     {
-        doc.ValidateBusinessInvariants();
-        DocumentLedgerSummary summary = doc.GetLedgerSummary();
-        decimal amount = doc.CalculateTotalAmount();
-        summaries.Add(summary);
+        chungTu.KiemTraBatBienNghiepVu();
+        TomTatSoCaiChungTu tomTat = chungTu.LayTomTatSoCai();
+        decimal soTien = chungTu.TinhTongTien();
+        danhSachTomTat.Add(tomTat);
 
-        decimal compDelta = 0m;
-        if (summary.Status == DocumentStatus.Completed)
+        decimal phanHoanTat = 0m;
+        if (tomTat.TrangThai == TrangThaiChungTu.HoanTat)
         {
-            completedCount++;
-            completedTotalAmount += amount;
-            compDelta = amount;
+            soHoanTat++;
+            tongTienHoanTat += soTien;
+            phanHoanTat = soTien;
         }
-        else if (summary.Status == DocumentStatus.Draft) draftCount++;
-        else if (summary.Status == DocumentStatus.Cancelled) cancelledCount++;
+        else if (tomTat.TrangThai == TrangThaiChungTu.Nhap) soNhap++;
+        else if (tomTat.TrangThai == TrangThaiChungTu.DaHuy) soDaHuy++;
 
-        var cur = grouped.GetValueOrDefault(summary.DocumentTypeCode);
-        grouped[summary.DocumentTypeCode] =
-            (cur.C + 1, cur.T + amount, cur.Comp + compDelta);
+        var ht = nhomTheoLoai.GetValueOrDefault(tomTat.MaLoaiChungTu);
+        nhomTheoLoai[tomTat.MaLoaiChungTu] =
+            (ht.Sl + 1, ht.Tong + soTien, ht.Ht + phanHoanTat);
     }
-    var breakdowns = grouped
-        .OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase)
-        .Select(k => new DocumentTypeBreakdown(
-            k.Key, k.Value.C, k.Value.T, k.Value.Comp))
+    var danhSachPhanBo = nhomTheoLoai
+        .OrderBy(cap => cap.Key, StringComparer.OrdinalIgnoreCase)
+        .Select(cap => new PhanBoTheoLoaiChungTu(
+            cap.Key, cap.Value.Sl, cap.Value.Tong, cap.Value.Ht))
         .ToList().AsReadOnly();
-    return new DocumentAuditReport(
-        summaries.Count, completedCount, draftCount, cancelledCount,
-        completedTotalAmount, breakdowns, summaries.AsReadOnly());
+    return new BaoCaoKiemToanChungTu(
+        danhSachTomTat.Count, soHoanTat, soNhap, soDaHuy,
+        tongTienHoanTat, danhSachPhanBo, danhSachTomTat.AsReadOnly());
 }
 \end{lstlisting}
 
-\subsection{Khởi tạo bộ xuất báo cáo \texttt{ReportExporterFactory} theo Factory Method và Live OCP}
+\subsection{Khởi tạo bộ xuất báo cáo \texttt{NhaMayXuatBaoCaoFactory} theo Factory Method và Live OCP}
 
-Áp dụng mẫu thiết kế \textit{Factory Method} \cite{gamma_gof}, lớp \texttt{ReportExporterFactory} trong Đoạn mã~\ref{lst:report_exporter_factory} quản lý từ điển đăng ký các bộ xuất \texttt{IReportExporter}, bao gồm \texttt{ExcelReportExporter} dùng \texttt{ClosedXML} và \texttt{PdfReportExporter} dùng \texttt{QuestPDF}, đồng thời nhận danh sách bộ xuất ban đầu qua Dependency Injection tại \texttt{PharmacyComposition.cs}. Khi cần bổ sung định dạng mới như \texttt{CSV}, hệ thống chỉ cần đăng ký thêm mà không phải sửa đổi mã nguồn lõi của Factory, qua đó tuân thủ nguyên lý Live OCP.
+Áp dụng mẫu thiết kế \textit{Factory Method} \cite{gamma_gof}, lớp \texttt{NhaMayXuatBaoCaoFactory} trong Đoạn mã~\ref{lst:report_exporter_factory} quản lý từ điển đăng ký các bộ xuất \texttt{IBoXuatBaoCao}, bao gồm \texttt{BoXuatExcel} dùng \texttt{ClosedXML} và \texttt{BoXuatPdf} dùng \texttt{QuestPDF}, đồng thời nhận danh sách bộ xuất ban đầu qua Dependency Injection tại \texttt{CauHinhPhuThuoc.cs}. Khi cần bổ sung định dạng mới như \texttt{CSV}, hệ thống chỉ cần đăng ký thêm mà không phải sửa đổi mã nguồn lõi của Factory, qua đó tuân thủ nguyên lý Live OCP.
 
-\begin{lstlisting}[style=csharpstyle, label={lst:report_exporter_factory}, caption={ReportExporterFactory hỗ trợ mở rộng định dạng xuất báo cáo theo Live OCP}]
-public class ReportExporterFactory
+\begin{lstlisting}[style=csharpstyle, label={lst:report_exporter_factory}, caption={NhaMayXuatBaoCaoFactory hỗ trợ mở rộng định dạng xuất báo cáo theo Live OCP}]
+public class NhaMayXuatBaoCaoFactory
 {
     private readonly Dictionary<string,
-        (ReportFormatOption Option, Func<IReportExporter> Creator)>
-        _registry = new(StringComparer.OrdinalIgnoreCase);
+        (TuyChonDinhDangBaoCao TuyChon, Func<IBoXuatBaoCao> BoTao)>
+        _soDangKy = new(StringComparer.OrdinalIgnoreCase);
 
-    public ReportExporterFactory(
-        IEnumerable<IReportExporter>? initialExporters = null)
+    public NhaMayXuatBaoCaoFactory(
+        IEnumerable<IBoXuatBaoCao>? cacBoXuatBanDau = null)
     {
-        if (initialExporters is null) return;
-        foreach (IReportExporter exporter in initialExporters)
-            Register(exporter);
+        if (cacBoXuatBanDau is null) return;
+        foreach (IBoXuatBaoCao boXuat in cacBoXuatBanDau)
+            DangKy(boXuat);
     }
 
-    public void Register(IReportExporter exporter)
+    public void DangKy(IBoXuatBaoCao boXuat)
     {
-        Register(exporter.FormatCode, exporter.DisplayName,
-            exporter.FileExtension, () => exporter);
+        DangKy(boXuat.MaDinhDang, boXuat.TenHienThi,
+            boXuat.PhanMoRongTep, () => boXuat);
     }
 
-    public void Register(string formatCode, string displayName,
-        string fileExt, Func<IReportExporter> creator)
+    public void DangKy(string maDinhDang, string tenHienThi,
+        string phanMoRongTep, Func<IBoXuatBaoCao> boTao)
     {
-        string code = formatCode.Trim().ToUpperInvariant();
-        string rawExt = fileExt.Trim();
-        string ext = rawExt.StartsWith('.') ? rawExt : $".{rawExt}";
-        _registry[code] = (
-            new ReportFormatOption(code, displayName.Trim(), ext), creator);
+        string maChuanHoa = maDinhDang.Trim().ToUpperInvariant();
+        string duoi = phanMoRongTep.Trim();
+        string duoiChuanHoa = duoi.StartsWith('.') ? duoi : $".{duoi}";
+        _soDangKy[maChuanHoa] = (
+            new TuyChonDinhDangBaoCao(maChuanHoa, tenHienThi.Trim(), duoiChuanHoa),
+            boTao);
     }
 
-    public virtual IReportExporter Create(string formatCode)
+    public virtual IBoXuatBaoCao TaoBoXuat(string maDinhDang)
     {
-        string code = formatCode.Trim().ToUpperInvariant();
-        if (!_registry.TryGetValue(code, out var entry))
-            throw new BusinessRuleException(
-                $"Unsupported export format '{formatCode}'.");
-        return entry.Creator();
+        string maChuanHoa = maDinhDang.Trim().ToUpperInvariant();
+        if (!_soDangKy.TryGetValue(maChuanHoa, out var muc))
+            throw new NgoaiLeQuyTacNghiepVu(
+                $"Dinh dang '{maDinhDang}' chua duoc ho tro.");
+        return muc.BoTao();
     }
 }
 \end{lstlisting}
@@ -349,154 +350,154 @@ public class ReportExporterFactory
 \section{Cài đặt Nghiệp vụ Cốt lõi Phân hệ Bán hàng TV2}\label{sec:code_tv2}
 % ==============================================================================
 
-\subsection[Điều phối bán hàng PharmacyCheckoutFacade với Facade ACID]{Điều phối bán hàng \texttt{PharmacyCheckoutFacade} với mô hình Facade ACID}
+\subsection[Điều phối bán hàng ThanhToanFacade với Facade ACID]{Điều phối bán hàng \texttt{ThanhToanFacade} với mô hình Facade ACID}
 
-Lớp \texttt{PharmacyCheckoutFacade} tại Đoạn mã~\ref{lst:checkout_facade} áp dụng mẫu \textit{Facade} \cite{gamma_gof} nhằm che giấu sự phức tạp của quy trình thanh toán POS. Trong một lời gọi \texttt{CompleteSale}, Facade lần lượt xác thực đầu vào, giải mã chiến lược giảm giá, nạp thông tin thuốc đang kinh doanh, thực thi giao dịch ACID gồm trừ kho FEFO, ghi nhận hóa đơn, lưu lịch sử phân bổ lô và cộng điểm thành viên, rồi mới phát sự kiện miền sau khi \texttt{Commit} thành công.
+Lớp \texttt{ThanhToanFacade} tại Đoạn mã~\ref{lst:checkout_facade} áp dụng mẫu \textit{Facade} \cite{gamma_gof} nhằm che giấu sự phức tạp của quy trình thanh toán POS. Trong một lời gọi \texttt{HoanTatBanHang}, Facade lần lượt xác thực đầu vào, giải mã chiến lược giảm giá, nạp thông tin thuốc đang kinh doanh, thực thi giao dịch ACID gồm trừ kho FEFO, ghi nhận hóa đơn, lưu lịch sử phân bổ lô và cộng điểm thành viên, rồi mới phát sự kiện miền sau khi \texttt{XacNhanGiaoDich} thành công.
 
-\begin{lstlisting}[style=csharpstyle, label={lst:checkout_facade}, caption={PharmacyCheckoutFacade điều phối luồng bán hàng và phát sự kiện sau Commit}]
-public CompleteSaleResult CompleteSale(CompleteSaleRequest request)
+\begin{lstlisting}[style=csharpstyle, label={lst:checkout_facade}, caption={ThanhToanFacade điều phối luồng bán hàng và phát sự kiện sau Commit}]
+public KetQuaHoanTatBanHang HoanTatBanHang(YeuCauHoanTatBanHang yeuCau)
 {
-    int actorUserId = CheckoutValidationHelper.AuthorizeAndValidateSaleRequest(
-        _userContext, _systemConfigProvider, request, out DateTime saleDate);
-    var groupedItems = CheckoutValidationHelper.GroupAndValidateItems(
-        request.Items, out List<int> orderedDrugIds);
-    var (discountStrategy, appliedPromotion) =
-        CheckoutDiscountApplier.ResolveAndValidatePromotion(
-            _discountStrategyResolver,
-            request.DiscountStrategyCode, saleDate);
-    var drugMap = CheckoutValidationHelper.LoadActiveDrugs(
-        _inventoryQueryService, orderedDrugIds);
+    int idNguoiThucHien = BoKiemTraHopLeThanhToan.PhanQuyenVaKiemTraYeuCauBanHang(
+        _nguoiDungHienTai, _cungCapCauHinh, yeuCau, out DateTime ngayBan);
+    var nhomMatHang = BoKiemTraHopLeThanhToan.NhomVaKiemTraMatHang(
+        yeuCau.DanhSachMatHang, out List<int> danhSachIdThuoc);
+    var (chienLuocGiamGia, khuyenMaiApDung) =
+        BoApDungGiamGiaThanhToan.ChonVaKiemTraKhuyenMai(
+            _boChonChienLuoc, yeuCau.MaChienLuocGiamGia, ngayBan);
+    var banDoThuoc = BoKiemTraHopLeThanhToan.NapThuocDangHoatDong(
+        _dichVuTruyVanKho, danhSachIdThuoc);
 
-    Invoice invoice = ExecuteSaleTransaction(
-        request, actorUserId, saleDate, groupedItems, orderedDrugIds,
-        discountStrategy, appliedPromotion, drugMap,
-        out Customer? customer, out CustomerTier? previousTier, out int pointsEarned);
+    HoaDon hoaDon = ThucThiGiaoDichBanHang(
+        yeuCau, idNguoiThucHien, ngayBan, nhomMatHang, danhSachIdThuoc,
+        chienLuocGiamGia, khuyenMaiApDung, banDoThuoc,
+        out KhachHang? khachHang, out HangKhachHang? hangTruocDo,
+        out int diemTichLuyNhanDuoc);
 
-    // Observer: publish domain event only after ACID transaction commits
-    _eventBus.Publish(new InvoiceCompletedEvent(
-        invoice.Id, invoice.InvoiceCode, invoice.CustomerId,
-        invoice.TotalAmount, saleDate));
+    // Observer: chi phat su kien sau khi Transaction Commit thanh cong
+    _trucSuKien.PhatSuKien(new SuKienHoaDonHoanTat(
+        hoaDon.Id, hoaDon.MaHoaDon, hoaDon.IdKhachHang,
+        hoaDon.TongThanhToan, ngayBan));
 
-    return new CompleteSaleResult(
-        invoice, pointsEarned, previousTier, customer?.MemberTier);
+    return new KetQuaHoanTatBanHang(
+        hoaDon, diemTichLuyNhanDuoc, hangTruocDo, khachHang?.HangKhachHang);
 }
 \end{lstlisting}
 
-\subsection{Định tuyến giảm giá \texttt{DiscountStrategyResolver} theo Strategy và Live OCP}
+\subsection{Định tuyến giảm giá \texttt{BoChonChienLuocGiamGia} theo Strategy và Live OCP}
 
-Áp dụng mẫu \textit{Strategy} \cite{gamma_gof}, lớp \texttt{DiscountStrategyResolver} trong Đoạn mã~\ref{lst:discount_resolver} nhận danh sách các \texttt{IDiscountStrategy} qua \textit{Constructor Injection} gồm \texttt{NoDiscount\allowbreak Strategy}, \texttt{MemberTier\allowbreak Discount\allowbreak Strategy}, \texttt{BulkOrder\allowbreak Discount\allowbreak Strategy} (mở rộng Live OCP với \texttt{Holiday\allowbreak Discount\allowbreak Strategy}), đồng thời nạp thêm các chương trình khuyến mãi động \texttt{CatalogPromotionDiscountStrategy} từ bảng \texttt{dbo.Promotion} theo quy tắc BR14 qua phương thức \texttt{Resolve(string? code)}. Nhờ đó, việc thêm chính sách giảm giá mới không làm thay đổi mã nguồn quầy POS.
+Áp dụng mẫu \textit{Strategy} \cite{gamma_gof}, lớp \texttt{BoChonChienLuocGiamGia} trong Đoạn mã~\ref{lst:discount_resolver} nhận danh sách các \texttt{IChienLuocGiamGiaStrategy} qua \textit{Constructor Injection} gồm \texttt{KhongGiamGiaStrategy}, \texttt{GiamGiaHangThanhVienStrategy}, \texttt{GiamGiaDonLonStrategy} (mở rộng Live OCP với \texttt{Holiday\allowbreak Discount\allowbreak Strategy}), đồng thời nạp thêm các chương trình khuyến mãi động \texttt{GiamGiaKhuyenMaiStrategy} từ bảng \texttt{dbo.KhuyenMai} theo quy tắc BR14 qua phương thức \texttt{ChonChienLuoc(string? ma)}. Nhờ đó, việc thêm chính sách giảm giá mới không làm thay đổi mã nguồn quầy POS.
 
-\begin{lstlisting}[style=csharpstyle, label={lst:discount_resolver}, caption={DiscountStrategyResolver nạp chiến lược OCP và tra cứu khuyến mãi BR14}]
-public DiscountStrategyResolver(
-    IEnumerable<IDiscountStrategy> strategies,
-    IPromotionRepository? promotionRepo = null)
+\begin{lstlisting}[style=csharpstyle, label={lst:discount_resolver}, caption={BoChonChienLuocGiamGia nạp chiến lược OCP và tra cứu khuyến mãi BR14}]
+public BoChonChienLuocGiamGia(
+    IEnumerable<IChienLuocGiamGiaStrategy> danhSachChienLuoc,
+    IKhoKhuyenMai? khoKhuyenMai = null)
 {
-    var lookup = new Dictionary<string, IDiscountStrategy>(
+    var traCuu = new Dictionary<string, IChienLuocGiamGiaStrategy>(
         StringComparer.OrdinalIgnoreCase);
-    var ordered = new List<IDiscountStrategy>();
+    var sapXep = new List<IChienLuocGiamGiaStrategy>();
 
-    foreach (IDiscountStrategy strategy in strategies)
+    foreach (IChienLuocGiamGiaStrategy chienLuoc in danhSachChienLuoc)
     {
-        string code = strategy.Code.Trim();
-        if (!lookup.TryAdd(code, strategy))
-            throw new ValidationDomainException(
-                $"Duplicate strategy code '{code}'.");
-        ordered.Add(strategy);
+        string maChuanHoa = chienLuoc.Ma.Trim();
+        if (!traCuu.TryAdd(maChuanHoa, chienLuoc))
+            throw new NgoaiLeDuLieuKhongHopLe(
+                $"Ma chien luoc '{maChuanHoa}' bi trung lap.");
+        sapXep.Add(chienLuoc);
     }
-    _strategiesByCode = lookup;
-    _orderedStrategies = ordered.AsReadOnly();
-    _promotionRepo = promotionRepo;
+    _chienLuocTheoMa = traCuu;
+    _danhSachChienLuoc = sapXep.AsReadOnly();
+    _khoKhuyenMai = khoKhuyenMai;
 }
 
-public IDiscountStrategy Resolve(string? code)
+public IChienLuocGiamGiaStrategy ChonChienLuoc(string? ma)
 {
-    if (string.IsNullOrWhiteSpace(code))
-        return _strategiesByCode.TryGetValue(
-            NoDiscountStrategy.StrategyCode, out var def)
-            ? def : _orderedStrategies[0];
+    if (string.IsNullOrWhiteSpace(ma))
+        return _chienLuocTheoMa.TryGetValue(
+            KhongGiamGiaStrategy.MaChienLuoc, out var macDinh)
+            ? macDinh : _danhSachChienLuoc[0];
 
-    string key = code.Trim();
-    if (_strategiesByCode.TryGetValue(key, out var matched))
-        return matched;
-    if (TryResolvePromotionStrategy(key, out var promoStrategy))
-        return promoStrategy!;
+    string maChuanHoa = ma.Trim();
+    if (_chienLuocTheoMa.TryGetValue(maChuanHoa, out var khop))
+        return khop;
+    if (ThuChonChienLuocKhuyenMai(maChuanHoa, out var chienLuocKm))
+        return chienLuocKm!;
 
-    throw new ValidationDomainException(
-        $"Discount strategy '{key}' not found.");
+    throw new NgoaiLeDuLieuKhongHopLe(
+        $"Khong tim thay chien luoc giam gia '{maChuanHoa}'.");
 }
 \end{lstlisting}
 
-\subsection{Truyền thông điệp bất đồng bộ \texttt{PharmacyEventBus} theo mẫu Observer}
+\subsection{Truyền thông điệp bất đồng bộ \texttt{TrucSuKienNhaThuoc} theo mẫu Observer}
 
-Lớp \texttt{PharmacyEventBus} tại Đoạn mã~\ref{lst:pharmacy_event_bus} cài đặt mẫu \textit{Observer} \cite{gamma_gof} làm cầu nối tách rời liên kết giữa TV2 và TV1. Khi phát sự kiện qua \texttt{Publish<TEvent>}, Bus tạo một bản sao mảng tức thời trong khối \texttt{lock} để đảm bảo an toàn đa luồng, và bọc từng \texttt{observer.Handle(domainEvent)} trong khối \texttt{try-catch} riêng nhằm cô lập lỗi, không làm gián đoạn giao dịch bán hàng đã \texttt{Commit} thành công.
+Lớp \texttt{TrucSuKienNhaThuoc} tại Đoạn mã~\ref{lst:pharmacy_event_bus} cài đặt mẫu \textit{Observer} \cite{gamma_gof} làm cầu nối tách rời liên kết giữa TV2 và TV1. Khi phát sự kiện qua \texttt{PhatSuKien<TSuKien>}, Bus tạo một bản sao mảng tức thời trong khối \texttt{lock} để đảm bảo an toàn đa luồng, và bọc từng \texttt{boQuanSat.XuLy(suKienMien)} trong khối \texttt{try-catch} riêng nhằm cô lập lỗi, không làm gián đoạn giao dịch bán hàng đã \texttt{XacNhanGiaoDich} thành công.
 
-\begin{lstlisting}[style=csharpstyle, label={lst:pharmacy_event_bus}, caption={PharmacyEventBus an toàn đa luồng với cơ chế snapshot và cô lập lỗi Observer}]
-public void Publish<TEvent>(TEvent domainEvent)
+\begin{lstlisting}[style=csharpstyle, label={lst:pharmacy_event_bus}, caption={TrucSuKienNhaThuoc an toàn đa luồng với cơ chế snapshot và cô lập lỗi Observer}]
+public void PhatSuKien<TSuKien>(TSuKien suKienMien)
 {
-    IPharmacyEventObserver<TEvent>[] snapshot;
-    lock (_syncRoot)
+    IBoQuanSatSuKien<TSuKien>[] banChup;
+    lock (_khoaDongBo)
     {
-        if (!_subscribers.TryGetValue(typeof(TEvent), out var list)
-            || list.Count == 0)
+        if (!_danhSachDangKy.TryGetValue(typeof(TSuKien), out var danhSach)
+            || danhSach.Count == 0)
             return;
-        snapshot = list.OfType<IPharmacyEventObserver<TEvent>>().ToArray();
+        banChup = danhSach.OfType<IBoQuanSatSuKien<TSuKien>>().ToArray();
     }
 
-    foreach (IPharmacyEventObserver<TEvent> observer in snapshot)
+    foreach (IBoQuanSatSuKien<TSuKien> boQuanSat in banChup)
     {
         try
         {
-            observer.Handle(domainEvent);
+            boQuanSat.XuLy(suKienMien);
         }
-        catch (Exception ex)
+        catch (Exception ngoaiLe)
         {
-            // Isolate observer error so committed DB transaction is safe
+            // Co lap loi observer de bao toan giao dich DB da commit
             Trace.TraceError(
-                $"[PharmacyEventBus] {observer.GetType().Name}: {ex}");
+                $"[TrucSuKienNhaThuoc] {boQuanSat.GetType().Name}: {ngoaiLe}");
         }
     }
 }
 \end{lstlisting}
 
-\subsection[Sinh mã chuyển khoản VietQrPayloadBuilder]{Sinh mã chuyển khoản \texttt{VietQrPayloadBuilder}}
+\subsection[Sinh mã chuyển khoản BoTaoChuoiVietQrBuilder]{Sinh mã chuyển khoản \texttt{BoTaoChuoiVietQrBuilder}}
 
-Lớp \texttt{VietQrPayloadBuilder} tại Đoạn mã~\ref{lst:vietqr_builder} sinh chuỗi dữ liệu QR theo chuẩn \textbf{EMVCo Merchant-Presented QR / NAPAS 247} với mã dịch vụ \texttt{QRIBFTTA} hoàn toàn ngoại tuyến mà không phụ thuộc API bên thứ ba. Chuỗi TLV kết thúc bằng thẻ \texttt{6304} kèm mã kiểm tra toàn vẹn \textbf{CRC-16/CCITT-FALSE} 4 ký tự thập lục phân.
+Lớp \texttt{BoTaoChuoiVietQrBuilder} tại Đoạn mã~\ref{lst:vietqr_builder} sinh chuỗi dữ liệu QR theo chuẩn \textbf{EMVCo Merchant-Presented QR / NAPAS 247} với mã dịch vụ \texttt{QRIBFTTA} hoàn toàn ngoại tuyến mà không phụ thuộc API bên thứ ba. Chuỗi TLV kết thúc bằng thẻ \texttt{6304} kèm mã kiểm tra toàn vẹn \textbf{CRC-16/CCITT-FALSE} 4 ký tự thập lục phân.
 
 \begin{lstlisting}[style=csharpstyle, label={lst:vietqr_builder}, caption={Sinh chuỗi thanh toán VietQR chuẩn EMVCo/NAPAS 247 kèm mã CRC-16}]
-public static VietQrPayloadResult Build(
-    string bankBin, string bankShortName, string accountNumber,
-    string accountName, string? transferPrefix,
-    string invoiceCode, decimal amount)
+public static KetQuaChuoiVietQr TaoChuoi(
+    string maBinNganHang, string tenNganHang, string soTaiKhoan,
+    string tenChuTaiKhoan, string? tienToNoiDung,
+    string maHoaDon, decimal soTien)
 {
-    long roundedAmount = (long)Math.Round(
-        amount, 0, MidpointRounding.AwayFromZero);
-    string trimmedInvoiceCode = invoiceCode.Trim();
-    string transferContent = NormalizeTransferContent(
-        transferPrefix, trimmedInvoiceCode);
+    long soTienLamTron = (long)Math.Round(
+        soTien, 0, MidpointRounding.AwayFromZero);
+    string maHoaDonDaCat = maHoaDon.Trim();
+    string noiDungChuyenKhoan = ChuanHoaNoiDungChuyenKhoan(
+        tienToNoiDung, maHoaDonDaCat);
 
-    string bankInfo = FormatTlv("00", bankBin.Trim())
-        + FormatTlv("01", accountNumber.Trim());
-    string merchant = FormatTlv("00", NapasAid)
-        + FormatTlv("01", bankInfo)
-        + FormatTlv("02", ServiceCodeAccount);
+    string thongTinNganHang = DinhDangTlv("00", maBinNganHang.Trim())
+        + DinhDangTlv("01", soTaiKhoan.Trim());
+    string thongTinTaiKhoanNhan = DinhDangTlv("00", NapasAid)
+        + DinhDangTlv("01", thongTinNganHang)
+        + DinhDangTlv("02", MaDichVuTaiKhoan);
 
-    var sb = new StringBuilder();
-    sb.Append(FormatTlv("00", "01")).Append(FormatTlv("01", "12"));
-    sb.Append(FormatTlv("38", merchant))
-      .Append(FormatTlv("53", CurrencyCodeVnd));
-    sb.Append(FormatTlv("54",
-        roundedAmount.ToString(CultureInfo.InvariantCulture)));
-    sb.Append(FormatTlv("58", CountryCodeVn));
-    if (!string.IsNullOrEmpty(transferContent))
-        sb.Append(FormatTlv("62", FormatTlv("08", transferContent)));
+    var boGhepChuoi = new StringBuilder();
+    boGhepChuoi.Append(DinhDangTlv("00", "01")).Append(DinhDangTlv("01", "12"));
+    boGhepChuoi.Append(DinhDangTlv("38", thongTinTaiKhoanNhan))
+      .Append(DinhDangTlv("53", MaTienTeVnd));
+    boGhepChuoi.Append(DinhDangTlv("54",
+        soTienLamTron.ToString(CultureInfo.InvariantCulture)));
+    boGhepChuoi.Append(DinhDangTlv("58", MaQuocGiaVn));
+    if (!string.IsNullOrEmpty(noiDungChuyenKhoan))
+        boGhepChuoi.Append(DinhDangTlv("62", DinhDangTlv("08", noiDungChuyenKhoan)));
 
-    sb.Append("6304");
-    string body = sb.ToString();
-    ushort crc = ComputeCrc16CcittFalse(body);
-    string full = body + crc.ToString("X4", CultureInfo.InvariantCulture);
-    return new VietQrPayloadResult(full, bankBin.Trim(),
-        bankShortName.Trim(), accountNumber.Trim(),
-        accountName.Trim(), roundedAmount, trimmedInvoiceCode, transferContent);
+    boGhepChuoi.Append("6304");
+    string chuoiChuaCrc = boGhepChuoi.ToString();
+    ushort crc = TinhCrc16CcittFalse(chuoiChuaCrc);
+    string chuoiDayDu = chuoiChuaCrc + crc.ToString("X4", CultureInfo.InvariantCulture);
+    return new KetQuaChuoiVietQr(chuoiDayDu, maBinNganHang.Trim(),
+        tenNganHang.Trim(), soTaiKhoan.Trim(),
+        tenChuTaiKhoan.Trim(), soTienLamTron, maHoaDonDaCat, noiDungChuyenKhoan);
 }
 \end{lstlisting}
 
@@ -508,12 +509,12 @@ public static VietQrPayloadResult Build(
 
 Thư mục \texttt{Database/} chứa \textbf{6 tệp} tái tạo cơ sở dữ liệu sạch từ đầu theo quy trình Clean-Room:
 \begin{itemize}
-    \item \texttt{01\_CreateSchema\_3NF.sql}: Khởi tạo lược đồ 16 bảng lõi chuẩn 3NF, khóa chính, khóa ngoại, ràng buộc toàn vẹn \texttt{CHECK} và chỉ mục tối ưu.
-    \item \texttt{02\_SeedData\_120Plus.sql}: Nạp hơn 120 bản ghi dữ liệu thực tế trải dài \textbf{3 kỳ/tháng liên tiếp} (\texttt{01/09/2026--01/12/2026}) bao gồm danh mục thuốc, nhà cung cấp, lô thuốc, phiếu nhập, hóa đơn bán hàng, đổi trả và khách hàng thành viên, phục vụ kiểm chứng báo cáo doanh thu, lợi nhuận gộp và công nợ theo thời gian.
-    \item \texttt{03\_AddInventoryRulesAndUnitConversions.sql}: Bổ sung bảng quy đổi đơn vị tính \texttt{DrugUnitConversion} (nâng tổng lên \textbf{17 bảng CSDL 3NF}) cùng các quy tắc nghiệp vụ tồn kho.
-    \item \texttt{04\_SeedBoundaryTestData.sql}: Nạp đầy đủ các \textbf{trạng thái biên} gồm lô thuốc đã hết hạn, lô cận hạn $\le 30$ ngày, lô đã xuất hết ở trạng thái \texttt{Depleted}, lô đã xuất hủy ở trạng thái \texttt{Disposed}, hóa đơn đã hủy và khách hàng đạt ngưỡng thăng hạng.
-    \item \texttt{05\_ConvertTabletDrugsToBasePill.sql}: Chuẩn hóa đơn vị cơ sở của các thuốc dạng viên về đơn vị viên lẻ để tính quy đổi chính xác khi bán lẻ POS.
-    \item \texttt{ResetDatabase.ps1}: Kịch bản PowerShell thực thi tự động chỉ với một lệnh để xóa, tạo lại CSDL và chạy tuần tự 5 tệp SQL nêu trên.
+    \item \texttt{01\_TaoLuocDo\_3NF.sql}: Khởi tạo lược đồ 16 bảng lõi chuẩn 3NF, khóa chính, khóa ngoại, ràng buộc toàn vẹn \texttt{CHECK} và chỉ mục tối ưu.
+    \item \texttt{02\_DuLieuMau\_120Plus.sql}: Nạp hơn 120 bản ghi dữ liệu thực tế trải dài \textbf{3 kỳ/tháng liên tiếp} (\texttt{01/09/2026--01/12/2026}) bao gồm danh mục thuốc, nhà cung cấp, lô thuốc, phiếu nhập, hóa đơn bán hàng, đổi trả và khách hàng thành viên, phục vụ kiểm chứng báo cáo doanh thu, lợi nhuận gộp và công nợ theo thời gian.
+    \item \texttt{03\_BoSungQuyDoiDonViVaDinhMuc.sql}: Bổ sung bảng quy đổi đơn vị tính \texttt{QuyDoiDonViThuoc} (nâng tổng lên \textbf{17 bảng CSDL 3NF}) cùng các quy tắc nghiệp vụ tồn kho.
+    \item \texttt{04\_DuLieuBienKiemThu.sql}: Nạp đầy đủ các \textbf{trạng thái biên} gồm lô thuốc đã hết hạn, lô cận hạn $\le 30$ ngày, lô đã xuất hết ở trạng thái \texttt{HetTon}, lô đã xuất hủy ở trạng thái \texttt{DaHuy}, hóa đơn đã hủy và khách hàng đạt ngưỡng thăng hạng.
+    \item \texttt{05\_ChuanHoaDonViCoSoVien.sql}: Chuẩn hóa đơn vị cơ sở của các thuốc dạng viên về đơn vị viên lẻ để tính quy đổi chính xác khi bán lẻ POS.
+    \item \texttt{KhoiTaoLaiCSDL.ps1}: Kịch bản PowerShell thực thi tự động chỉ với một lệnh để xóa, tạo lại CSDL và chạy tuần tự 5 tệp SQL nêu trên.
 \end{itemize}
 
 \subsection{Tài khoản mẫu phân quyền RBAC}
@@ -530,11 +531,11 @@ Hệ thống khởi tạo sẵn \textbf{5 tài khoản mẫu} đại diện cho 
 \toprule
 \textbf{\normalfont Tên đăng nhập} & \textbf{\normalfont Mật khẩu} & \textbf{\normalfont Vai trò} & \textbf{Trạng thái} & \textbf{Phạm vi quyền hạn} \\
 \midrule
-admin & Admin@123 & Admin & Hoạt động & Toàn quyền hệ thống, cấu hình, quản trị nhân sự, kho và bán hàng. \\
-kho01 & Kho@123 & WarehouseManager & Hoạt động & Quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy, công nợ NCC. \\
-banhang01 & BanHang@123 & Pharmacist & Hoạt động & Bán hàng POS, áp dụng khuyến mãi, VietQR động, đổi trả 7 ngày và quản lý khách hàng. \\
-banhang02 & BanHang@123 & Pharmacist & Hoạt động & Dược sĩ ca phụ, phục vụ kiểm thử đối soát doanh thu nhiều nhân viên. \\
-nv\_nghi & Locked@123 & Pharmacist & Ngưng hoạt động & Tài khoản đã nghỉ việc với \texttt{IsActive = 0}, bị chặn đăng nhập theo ca sử dụng UC01. \\
+admin & Admin@123 & QuanTriVien & Hoạt động & Toàn quyền hệ thống, cấu hình, quản trị nhân sự, kho và bán hàng. \\
+kho01 & Kho@123 & ThuKho & Hoạt động & Quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy, công nợ NCC. \\
+banhang01 & BanHang@123 & DuocSi & Hoạt động & Bán hàng POS, áp dụng khuyến mãi, VietQR động, đổi trả 7 ngày và quản lý khách hàng. \\
+banhang02 & BanHang@123 & DuocSi & Hoạt động & Dược sĩ ca phụ, phục vụ kiểm thử đối soát doanh thu nhiều nhân viên. \\
+nv\_nghi & Locked@123 & DuocSi & Ngưng hoạt động & Tài khoản đã nghỉ việc với \texttt{DangHoatDong = 0}, bị chặn đăng nhập theo ca sử dụng UC01. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -544,9 +545,9 @@ nv\_nghi & Locked@123 & Pharmacist & Ngưng hoạt động & Tài khoản đã n
 Dự án được đóng gói độc lập để giảng viên hoặc người đánh giá có thể dựng lại từ môi trường sạch chỉ trong \textbf{3 bước với thời gian $\le 3$ phút}:
 
 \begin{enumerate}
-    \item \textbf{Bước 1 -- Khởi tạo Cơ sở dữ liệu}: Mở PowerShell tại thư mục gốc và chạy lệnh \texttt{.\textbackslash Database\textbackslash ResetDatabase.ps1} (có thể thêm \texttt{-ServerInstance} nếu dùng SQL instance khác \texttt{.\textbackslash SQLEXPRESS}). Kịch bản sẽ tự động tạo CSDL và chạy tuần tự các tệp \texttt{01}, \texttt{02}, \texttt{03}, \texttt{04} và \texttt{05}.
+    \item \textbf{Bước 1 -- Khởi tạo Cơ sở dữ liệu}: Mở PowerShell tại thư mục gốc và chạy lệnh \texttt{.\textbackslash Database\textbackslash KhoiTaoLaiCSDL.ps1} (có thể thêm \texttt{-ServerInstance} nếu dùng SQL instance khác \texttt{.\textbackslash SQLEXPRESS}). Kịch bản sẽ tự động tạo CSDL và chạy tuần tự các tệp \texttt{01}, \texttt{02}, \texttt{03}, \texttt{04} và \texttt{05}.
     \item \textbf{Bước 2 -- Build giao diện React}: Chạy lệnh \texttt{npm --prefix src\textbackslash pharmacy-web install} và \texttt{npm --prefix src\textbackslash pharmacy-web run build} để đóng gói giao diện vào Backend.
-    \item \textbf{Bước 3 -- Khởi chạy Backend API \& SPA}: Chạy \texttt{dotnet run --project src\textbackslash Pharmacy.WebApi}. Hệ thống tự dùng cấu hình mặc định \path{src/Pharmacy.WebApi/appsettings.example.json} (hoặc bản sao \texttt{appsettings.json} nếu có), phục vụ toàn bộ API và giao diện tại \texttt{http://localhost:5000}, đăng nhập bằng một trong các tài khoản ở Bảng~\ref{tab:sample_rbac_accounts}.
+    \item \textbf{Bước 3 -- Khởi chạy Backend API \& SPA}: Chạy \texttt{dotnet run --project src\textbackslash NhaThuoc.WebApi}. Hệ thống tự dùng cấu hình mặc định \path{src/NhaThuoc.WebApi/appsettings.example.json} (hoặc bản sao \texttt{appsettings.json} nếu có), phục vụ toàn bộ API và giao diện tại \texttt{http://localhost:5000}, đăng nhập bằng một trong các tài khoản ở Bảng~\ref{tab:sample_rbac_accounts}.
 \end{enumerate}
 
 \end{document}

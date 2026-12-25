@@ -1,6 +1,6 @@
 import type { HangKhachHang, TrangThaiChungTu, PhuongThucThanhToan } from '../../../thuVien/dinhDang';
 
-export interface DrugDto {
+export interface ThuocPosDto {
   idThuoc: number;
   maThuoc: string;
   maVach: string | null;
@@ -11,7 +11,7 @@ export interface DrugDto {
   tongTonKhaDung: number;
 }
 
-export interface SalesPricingTaxRulesDto {
+export interface QuyTacGiaThueBanHangDto {
   bienLoiNhuanThuocKeDonPhanTram: number;
   bienLoiNhuanThuocOtcPhanTram: number;
   bienLoiNhuanTpcnPhanTram: number;
@@ -26,7 +26,7 @@ export interface SalesPricingTaxRulesDto {
   phanTramDoiDiemToiDa: number;
 }
 
-export interface CustomerDto {
+export interface KhachHangPosDto {
   id: number;
   maKhachHang: string;
   hoTen: string;
@@ -39,7 +39,7 @@ export interface CustomerDto {
   soTheBhyt?: string | null;
 }
 
-export interface PromotionDto {
+export interface KhuyenMaiPosDto {
   id: number;
   maKhuyenMai: string;
   tenChuongTrinh: string;
@@ -52,7 +52,7 @@ export interface PromotionDto {
   dangHoatDong: boolean;
 }
 
-export interface DiscountPreviewDto {
+export interface XemTruocGiamGiaDto {
   maChienLuoc: string;
   tenHienThiChienLuoc: string;
   tamTinh: number;
@@ -61,7 +61,7 @@ export interface DiscountPreviewDto {
   diemDuKien: number;
 }
 
-export interface InvoiceDto {
+export interface HoaDonPosDto {
   id: number;
   maHoaDon: string;
   ngayLap: string;
@@ -81,14 +81,14 @@ export interface InvoiceDto {
   }[];
 }
 
-export interface CompleteSaleResultDto {
-  hoaDon: InvoiceDto;
+export interface KetQuaHoanTatBanHangDto {
+  hoaDon: HoaDonPosDto;
   diemTichLuyNhanDuoc: number;
   hangTruocDo: HangKhachHang | null;
   hangHienTai: HangKhachHang | null;
 }
 
-export interface CartLine {
+export interface DongGioHangPos {
   idThuoc: number;
   maThuoc: string;
   tenThuoc: string;
@@ -103,7 +103,7 @@ export interface CartLine {
   tonToiDa: number;
 }
 
-export interface VietQrPayloadDto {
+export interface DuLieuVietQrDto {
   chuoiQr: string;
   maBinNganHang: string;
   tenNganHang: string;
@@ -114,13 +114,13 @@ export interface VietQrPayloadDto {
   noiDungChuyenKhoan: string;
 }
 
-export interface DiscountStrategyOptionDto {
+export interface TuyChonChienLuocGiamGiaDto {
   ma: string;
   tenHienThi: string;
 }
 
-export interface CompletedReceiptState {
-  result: CompleteSaleResultDto;
+export interface TrangThaiHoaDonHoanTat {
+  result: KetQuaHoanTatBanHangDto;
   customerName: string;
   customerPhone?: string;
 }

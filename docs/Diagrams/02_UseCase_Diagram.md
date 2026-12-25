@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    Admin["Actor: QuanTriVien (Quản trị viên)"]
+    QuanTriVien["Actor: QuanTriVien (Quản trị viên)"]
     Kho["Actor: ThuKho (Thủ kho)"]
     DS["Actor: DuocSi (Dược sĩ / Bán hàng)"]
 
@@ -29,18 +29,18 @@ flowchart LR
         UC12(["UC12: Theo dõi Cảnh báo Cận hạn & Tồn thấp"])
     end
 
-    Admin --> UC01
-    Admin --> UC02
-    Admin --> UC03
-    Admin --> UC04
-    Admin --> UC05
-    Admin --> UC06
-    Admin --> UC07
-    Admin --> UC08
-    Admin --> UC09
-    Admin --> UC10
-    Admin --> UC11
-    Admin --> UC12
+    QuanTriVien --> UC01
+    QuanTriVien --> UC02
+    QuanTriVien --> UC03
+    QuanTriVien --> UC04
+    QuanTriVien --> UC05
+    QuanTriVien --> UC06
+    QuanTriVien --> UC07
+    QuanTriVien --> UC08
+    QuanTriVien --> UC09
+    QuanTriVien --> UC10
+    QuanTriVien --> UC11
+    QuanTriVien --> UC12
 
     Kho --> UC01
     Kho --> UC03

@@ -2,11 +2,11 @@ import { Copy, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { LoiApi } from '../../../thuVien/khachHangApi';
 import { dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
-import type { usePosCheckout } from './useThanhToanPos';
+import type { useThanhToanPos } from './useThanhToanPos';
 
-type PosState = ReturnType<typeof usePosCheckout>;
+type PosState = ReturnType<typeof useThanhToanPos>;
 
-export function PosPaymentPanel({ state }: { state: PosState }) {
+export function KhungThanhToanPos({ state }: { state: PosState }) {
   const {
     isAdmin, inventoryRules,
     invoiceCode, discountMode, staticStrategies, selectedPolicyCode, parsedRedeemPoints, appliedPromo,

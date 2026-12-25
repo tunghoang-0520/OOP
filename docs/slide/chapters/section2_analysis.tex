@@ -21,12 +21,12 @@
   \vspace{-0.25em}
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.73\textwidth}
-      \smartfigure[6.3cm]{../Diagrams/Domain_Core.pdf}{Biểu đồ lớp phân hệ \texttt{Pharmacy.Shared} \& \texttt{Pharmacy.Inventory}}
+      \smartfigure[6.3cm]{../Diagrams/Domain_Core.pdf}{Biểu đồ lớp phân hệ \texttt{NhaThuoc.DungChung} \& \texttt{NhaThuoc.KhoThuoc}}
     \end{column}
     \begin{column}{0.25\textwidth}
       \begin{block}{\scriptsize Mô tả sơ đồ}
         \scriptsize
-        Thể hiện phân cấp kế thừa từ \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase} (LSP) cùng các hợp đồng và thực thể quản lý lô, nhập/hủy, công nợ của phân hệ Kho (TV1).
+        Thể hiện phân cấp kế thừa từ \texttt{ThucTheCoSo}, \texttt{ChungTuCoSo}, \texttt{DoiTuongNguoiCoSo} (LSP) cùng các hợp đồng và thực thể quản lý lô, nhập/hủy, công nợ của phân hệ Kho (TV1).
       \end{block}
     \end{column}
   \end{columns}
@@ -37,7 +37,7 @@
   \vspace{-0.25em}
   \begin{columns}[c,onlytextwidth]
     \begin{column}{0.73\textwidth}
-      \smartfigure[6.3cm]{../Diagrams/Domain_Sale.pdf}{Biểu đồ lớp phân hệ \texttt{Pharmacy.Sales}}
+      \smartfigure[6.3cm]{../Diagrams/Domain_Sale.pdf}{Biểu đồ lớp phân hệ \texttt{NhaThuoc.BanHang}}
     \end{column}
     \begin{column}{0.25\textwidth}
       \begin{block}{\scriptsize Mô tả sơ đồ}
@@ -58,7 +58,7 @@
     \begin{column}{0.25\textwidth}
       \begin{block}{\scriptsize Mô tả sơ đồ}
         \scriptsize
-        Biểu diễn kiến trúc Modular Monolith 3 tầng: \texttt{WebApi} lắp ráp qua \texttt{PharmacyComposition}, tách biệt \texttt{Inventory} và \texttt{Sales} qua lõi \texttt{Shared} và \texttt{Infrastructure}.
+        Biểu diễn kiến trúc Modular Monolith 3 tầng: \texttt{WebApi} lắp ráp qua \texttt{CauHinhPhuThuoc}, tách biệt \texttt{Inventory} và \texttt{Sales} qua lõi \texttt{Shared} và \texttt{Infrastructure}.
       \end{block}
     \end{column}
   \end{columns}

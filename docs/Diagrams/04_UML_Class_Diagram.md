@@ -25,10 +25,10 @@ classDiagram
         class ThucTheCoSo {
             <<abstract>>
             +int Id
-            +DateTime CreatedAt
-            +DateTime? UpdatedAt
+            +DateTime NgayTao
+            +DateTime? NgayCapNhat
             #ThucTheCoSo(int id, DateTime? createdAt, DateTime? updatedAt)
-            +SetId(int id) void
+            +GanId(int id) void
             +MarkUpdated(DateTime? now) void
             +Equals(object? obj) bool
             +GetHashCode() int
@@ -36,92 +36,92 @@ classDiagram
 
         class ChungTuCoSo {
             <<abstract>>
-            +string DocumentCode
-            +DateTime DocumentDate
-            +int CreatedByUserId
+            +string MaChungTu
+            +DateTime NgayLap
+            +int IdNguoiLap
             +TrangThaiChungTu Status
-            +string? Notes
-            +string DocumentTypeCode*
-            #EnsureStatus(TrangThaiChungTu expected, string actionName) void
-            +UpdateNote(string? notes, DateTime? now) void
-            +CalculateTotalAmount()* decimal
-            +ValidateBusinessInvariants()* void
-            +GetLedgerSummary()* TomTatSoCaiChungTu
+            +string? GhiChu
+            +string MaLoaiChungTu*
+            #DamBaoTrangThai(TrangThaiChungTu expected, string tenHanhDong) void
+            +CapNhatGhiChu(string? notes, DateTime? now) void
+            +TinhTongTien()* decimal
+            +KiemTraBatBienNghiepVu()* void
+            +LayTomTatSoCai()* TomTatSoCaiChungTu
         }
 
         class DoiTuongNguoiCoSo {
             <<abstract>>
             +string Code
-            +string FullName
-            +string? PhoneNumber
+            +string HoTen
+            +string? SoDienThoai
             +string? Email
-            +string? Address
-            +bool IsActive
-            +UpdateContactInfo(string fullName, string? phoneNumber, string? email, string? address, DateTime? now) void
+            +string? DiaChi
+            +bool DangHoatDong
+            +CapNhatLienHe(string hoTen, string? soDienThoai, string? email, string? address, DateTime? now) void
             +Deactivate(DateTime? now) void
             +Activate(DateTime? now) void
-            +GetDisplayProfile()* string
-            +GetContactSummary() string
+            +LayHoSoHienThi()* string
+            +LayTomTatLienHe() string
         }
 
         class Thuoc {
-            +string DrugCode
+            +string MaThuoc
             +string? Barcode
-            +string DrugName
-            +string ActiveIngredient
+            +string TenThuoc
+            +string HoatChat
             +string Unit
-            +decimal ListPrice
-            +int MinimumStockLevel
+            +decimal GiaNiemYet
+            +int DinhMucTonToiThieu
             +int? MaximumStockLevel
             +string StorageCondition
-            +bool IsPrescriptionDrug
-            +bool IsReturnable
-            +bool IsActive
-            +UpdateDetails(string drugName, string activeIngredient, string unit, DateTime? now) void
-            +ChangeListedPrice(decimal newPrice, DateTime? now) void
-            +UpdateMinimumStockThreshold(int newThreshold, DateTime? now) void
-            +UpdateMaximumStockThreshold(int? newMaxThreshold, DateTime? now) void
+            +bool LaThuocKeDon
+            +bool DuocPhepDoiTra
+            +bool DangHoatDong
+            +CapNhatThongTin(string tenThuoc, string activeIngredient, string unit, DateTime? now) void
+            +CapNhatGiaNiemYet(decimal giaMoi, DateTime? now) void
+            +CapNhatDinhMucToiThieu(int newThreshold, DateTime? now) void
+            +CapNhatDinhMucToiDa(int? dinhMucToiDaMoi, DateTime? now) void
             +Deactivate(DateTime? now) void
             +Activate(DateTime? now) void
         }
 
         class QuyDoiDonViThuoc {
-            +int DrugId
-            +string UnitName
+            +int IdThuoc
+            +string TenDonVi
             +int ConversionFactor
-            +decimal SellingPrice
-            +bool IsBaseUnit
+            +decimal DonGiaBan
+            +bool LaDonViCoSo
             +int SortOrder
         }
 
         class NguoiDung {
-            +string UserCode
-            +string Username
+            +string MaNguoiDung
+            +string TenDangNhap
             +string PasswordHash
             +VaiTroNguoiDung Role
             +string? Degree
-            +string? DegreeNumber
+            +string? SoBangCap
             +string? DegreeIssuedBy
-            +DateTime? DegreeIssuedDate
+            +DateTime? NgayCapBangCap
             +string? DegreeImageUrl
-            +CreateWithPlainPassword(string userCode, string username, string plainPassword, string fullName, VaiTroNguoiDung role, IBoBamMatKhau passwordHasher)$ NguoiDung
-            +UpdateDegree(string? degree, string? degreeNumber, string? degreeIssuedBy, DateTime? degreeIssuedDate, string? degreeImageUrl, DateTime? now) void
+            +TaoVoiMatKhauGoc(string userCode, string username, string plainPassword, string hoTen, VaiTroNguoiDung role, IBoBamMatKhau passwordHasher)$ NguoiDung
+            +CapNhatBangCap(string? degree, string? soBangCap, string? degreeIssuedBy, DateTime? ngayCapBangCap, string? degreeImageUrl, DateTime? now) void
             +XacThucMatKhau(string plainPassword, IBoBamMatKhau passwordHasher) bool
-            +EnsureAccountActive() void
-            +ChangePassword(string currentPlainPassword, string newPlainPassword, IBoBamMatKhau passwordHasher, DateTime? now) void
+            +DamBaoTaiKhoanHoatDong() void
+            +DoiMatKhau(string currentPlainPassword, string newPlainPassword, IBoBamMatKhau passwordHasher, DateTime? now) void
             +ResetPassword(string newPlainPassword, IBoBamMatKhau passwordHasher, DateTime? now) void
             +LockAccount(DateTime? now) void
             +UnlockAccount(DateTime? now) void
-            +ChangeRole(VaiTroNguoiDung newRole, DateTime? now) void
-            +HasRole(VaiTroNguoiDung role) bool
-            +HasAnyRole(VaiTroNguoiDung[] roles) bool
-            +GetDisplayProfile() string
-            +GetContactSummary() string
+            +DoiVaiTro(VaiTroNguoiDung vaiTroMoi, DateTime? now) void
+            +CoVaiTro(VaiTroNguoiDung role) bool
+            +CoBatKyVaiTroNao(VaiTroNguoiDung[] roles) bool
+            +LayHoSoHienThi() string
+            +LayTomTatLienHe() string
         }
 
         class IDonViCongViec {
             <<interface>>
-            +bool HasActiveTransaction
+            +bool DangCoGiaoDich
             +BatDauGiaoDich() void
             +XacNhanGiaoDich() void
             +HoanTacGiaoDich() void
@@ -129,35 +129,35 @@ classDiagram
 
         class IDichVuKho {
             <<interface>>
-            +PhanBoVaTruKhoFefo(int drugId, int quantity, DateTime saleDate, IDonViCongViec uow) IReadOnlyList~KetQuaPhanBoLo~
+            +PhanBoVaTruKhoFefo(int idThuoc, int soLuong, DateTime ngayBan, IDonViCongViec donViCongViec) IReadOnlyList~KetQuaPhanBoLo~
             +HoanTonLoThuoc(IReadOnlyList~YeuCauHoanTonLo~ items, IDonViCongViec uow) void
-            +DeductSpecificBatchStock(IReadOnlyList~YeuCauTruTonLo~ items, DateTime referenceDate, IDonViCongViec uow) void
-            +RecordDefectiveReturnForDisposal(string returnDocumentCode, IReadOnlyList~YeuCauHoanTonLo~ defectiveItems, int actorUserId, DateTime returnDate, IDonViCongViec uow) void
+            +TruTonLoCuThe(IReadOnlyList~YeuCauTruTonLo~ items, DateTime ngayThamChieu, IDonViCongViec uow) void
+            +GhiNhanHangLoiChoXuatHuy(string returnMaChungTu, IReadOnlyList~YeuCauHoanTonLo~ danhSachHangLoi, int idNguoiThucHien, DateTime ngayDoiTra, IDonViCongViec uow) void
         }
 
         class IDichVuTruyVanKho {
             <<interface>>
-            +GetDrugInfo(int drugId) ThongTinTomTatThuocDto?
-            +SearchAvailableDrugs(string? keyword) IReadOnlyList~ThongTinTomTatThuocDto~
-            +GetDrugUnitConversions(int drugId) IReadOnlyList~ThongTinQuyDoiDonViDto~
+            +LayThongTinThuoc(int idThuoc) ThongTinTomTatThuocDto?
+            +TimKiemThuocKhaDung(string? keyword) IReadOnlyList~ThongTinTomTatThuocDto~
+            +LayQuyDoiDonViThuoc(int idThuoc) IReadOnlyList~ThongTinQuyDoiDonViDto~
         }
 
         class ITrucSuKienNhaThuoc {
             <<interface>>
-            +Subscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
-            +Unsubscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
-            +Publish~TEvent~(TEvent domainEvent) void
+            +Subscribe~TSuKien~(IBoQuanSatSuKien~TSuKien~ observer) void
+            +Unsubscribe~TSuKien~(IBoQuanSatSuKien~TSuKien~ observer) void
+            +Publish~TSuKien~(TSuKien suKienMien) void
         }
 
         class IBoQuanSatSuKien {
             <<interface>>
-            +Handle(TEvent domainEvent) void
+            +Handle(TSuKien suKienMien) void
         }
 
         class IBoXuatBaoCao {
             <<interface>>
-            +string FormatCode
-            +string DisplayName
+            +string MaDinhDang
+            +string TenHienThi
             +string FileExtension
             +XuatBaoCao(YeuCauXuatBaoCao request, string outputFilePath) void
         }
@@ -170,498 +170,498 @@ classDiagram
 
         class INguoiDungHienTai {
             <<interface>>
-            +int? UserId
-            +string? Username
-            +string? FullName
+            +int? IdNguoiDung
+            +string? TenDangNhap
+            +string? HoTen
             +VaiTroNguoiDung? Role
             +bool IsAuthenticated
-            +SetCurrentUser(int userId, string username, string fullName, VaiTroNguoiDung role) void
+            +DatNguoiDungHienTai(int userId, string username, string hoTen, VaiTroNguoiDung role) void
             +Clear() void
         }
     }
 
     namespace NhaThuoc_KhoThuoc_TV2 {
         class NhaCungCap {
-            +string SupplierCode
-            +string SupplierName
-            +string? TaxCode
+            +string MaNhaCungCap
+            +string TenNhaCungCap
+            +string? MaSoThue
             +string? ContactPerson
-            +int PaymentTermDays
-            +decimal CurrentDebt
-            +UpdateProfile(string supplierName, string? taxCode, string? phoneNumber, string? email, string? address, string? contactPerson, int paymentTermDays) void
-            +IncreaseDebt(decimal amount, DateTime? now) void
-            +DecreaseDebt(decimal amount, DateTime? now) void
-            +GetDisplayProfile() string
-            +GetContactSummary() string
+            +int HanThanhToanNgay
+            +decimal CongNoHienTai
+            +CapNhatHoSo(string tenNhaCungCap, string? maSoThue, string? soDienThoai, string? email, string? address, string? contactPerson, int hanThanhToanNgay) void
+            +TangCongNo(decimal amount, DateTime? now) void
+            +GiamCongNo(decimal amount, DateTime? now) void
+            +LayHoSoHienThi() string
+            +LayTomTatLienHe() string
         }
 
         class LoThuoc {
-            +int DrugId
-            +int ImportReceiptId
+            +int IdThuoc
+            +int IdPhieuNhap
             +string BatchNumber
             +DateTime ManufactureDate
-            +DateTime ExpiryDate
-            +int InitialQuantity
-            +int QuantityOnHand
-            +decimal HistoricalCostPrice
+            +DateTime HanSuDung
+            +int SoLuongNhapBanDau
+            +int SoLuongTon
+            +decimal GiaVonLichSu
             +TrangThaiLoThuoc Status
-            +IsExpiredAt(DateTime referenceDate) bool
-            +IsNearExpiryAt(DateTime referenceDate, int warningDays) bool
-            +IsSellableAt(DateTime saleDate) bool
+            +IsExpiredAt(DateTime ngayThamChieu) bool
+            +CanHanTai(DateTime ngayThamChieu, int soNgayCanhBao) bool
+            +DuocPhepBanTai(DateTime ngayBan) bool
             +CanCancelImport() bool
-            +CalculateRemainingStockValue() decimal
-            +TruTonKho(int quantity, DateTime saleDate, DateTime? now) void
+            +TinhGiaTriTonConLai() decimal
+            +TruTonKho(int quantity, DateTime ngayBan, DateTime? now) void
             +HoanTonKho(int quantity, DateTime? now) void
-            +ReverseRestoredStock(int quantity, DateTime? now) void
-            +MarkExpired(DateTime referenceDate, DateTime? now) void
-            +DisposeStock(int disposeQuantity, DateTime? now) void
-            +AdjustStockQuantity(int actualQuantity, DateTime? now) void
+            +TruNguocTonDaHoan(int quantity, DateTime? now) void
+            +MarkExpired(DateTime ngayThamChieu, DateTime? now) void
+            +XuatHuyTonKho(int soLuongXuatHuy, DateTime? now) void
+            +DieuChinhSoLuongTon(int soLuongThucTe, DateTime? now) void
         }
 
         class PhieuNhap {
             -List~ChiTietPhieuNhap~ _items
-            +int SupplierId
-            +decimal DiscountAmount
-            +decimal VatPercent
-            +decimal VatAmount
-            +decimal PaidAmount
-            +decimal TotalImportAmount
-            +decimal DebtIncreaseAmount
-            +string ImportReceiptCode
+            +int IdNhaCungCap
+            +decimal SoTienGiam
+            +decimal PhanTramVat
+            +decimal SoTienVat
+            +decimal SoTienDaThanhToan
+            +decimal TongTienNhap
+            +decimal SoTienTangCongNo
+            +string MaPhieuNhap
             +IReadOnlyList~ChiTietPhieuNhap~ Items
-            +string DocumentTypeCode
-            +SetFinancialTerms(decimal discountAmount, decimal vatPercent, decimal paidAmount, DateTime? now) void
-            +ChangeSupplier(int supplierId, DateTime? now) void
-            +AddLineItem(int drugId, string batchNumber, DateTime manufactureDate, DateTime expiryDate, int quantity, decimal unitImportPrice, DateTime? now) ChiTietPhieuNhap
-            +UpdateLineItem(int drugId, string oldBatchNumber, string newBatchNumber, DateTime manufactureDate, DateTime expiryDate, int quantity, decimal unitImportPrice, DateTime? now) void
-            +RemoveLineItem(int drugId, string batchNumber, DateTime? now) void
+            +string MaLoaiChungTu
+            +CapNhatDieuKhoanTaiChinh(decimal soTienGiam, decimal phanTramVat, decimal soTienDaThanhToan, DateTime? now) void
+            +DoiNhaCungCap(int idNhaCungCap, DateTime? thoiDiemHienTai) void
+            +ThemDongChiTiet(int idThuoc, string soLo, DateTime ngaySanXuat, DateTime hanSuDung, int soLuong, decimal giaNhapDonVi, DateTime? thoiDiemHienTai) ChiTietPhieuNhap
+            +CapNhatDongChiTiet(int idThuoc, string soLoCu, string soLoMoi, DateTime ngaySanXuat, DateTime hanSuDung, int soLuong, decimal giaNhapDonVi, DateTime? thoiDiemHienTai) void
+            +XoaDongChiTiet(int idThuoc, string soLo, DateTime? thoiDiemHienTai) void
             +Approve(DateTime? now) IReadOnlyList~LoThuoc~
-            +Cancel(bool hasUsedBatches, string? reason, DateTime? now) void
-            +CalculateSubtotal() decimal
-            +CalculateTotalAmount() decimal
-            +ValidateBusinessInvariants() void
-            +GetLedgerSummary() TomTatSoCaiChungTu
+            +Cancel(bool coLoDaSuDung, string? reason, DateTime? now) void
+            +TinhTamTinh() decimal
+            +TinhTongTien() decimal
+            +KiemTraBatBienNghiepVu() void
+            +LayTomTatSoCai() TomTatSoCaiChungTu
         }
 
         class ChiTietPhieuNhap {
-            +int ImportReceiptId
-            +int DrugId
+            +int IdPhieuNhap
+            +int IdThuoc
             +string BatchNumber
             +DateTime ManufactureDate
-            +DateTime ExpiryDate
-            +int Quantity
-            +decimal UnitImportPrice
-            +decimal LineTotal
-            +ValidateShelfLifeForImport(DateTime importDate) void
-            +UpdateLine(string batchNumber, DateTime manufactureDate, DateTime expiryDate, int quantity, decimal unitImportPrice, DateTime? now) void
+            +DateTime HanSuDung
+            +int SoLuong
+            +decimal GiaNhapDonVi
+            +decimal ThanhTien
+            +KiemTraHanSuDungKhiNhap(DateTime ngayNhap) void
+            +CapNhatDong(string soLo, DateTime ngaySanXuat, DateTime hanSuDung, int quantity, decimal giaNhapDonVi, DateTime? now) void
         }
 
         class PhieuXuatHuy {
             -List~ChiTietPhieuXuatHuy~ _items
-            +string DisposalReceiptCode
-            +bool IsFromDefectiveReturn
-            +string DisposalReason
+            +string MaPhieuXuatHuy
+            +bool TuPhieuDoiTraHangLoi
+            +string LyDoXuatHuy
             +LoaiXuatHuy LoaiXuatHuy
-            +int? ApprovedByUserId
+            +int? IdNguoiDuyet
             +DateTime? ApprovedAt
             +IReadOnlyList~ChiTietPhieuXuatHuy~ Items
-            +string DocumentTypeCode
-            +UpdateReason(string disposalReason, DateTime? now) void
-            +UpdateDisposalType(LoaiXuatHuy disposalType, DateTime? now) void
-            +AddLineItem(int batchId, int disposedQuantity, decimal historicalCostPrice, DateTime? now) ChiTietPhieuXuatHuy
-            +UpdateLineItem(int batchId, int disposedQuantity, DateTime? now) void
-            +RemoveLineItem(int batchId, DateTime? now) void
-            +Approve(int approvedByUserId, DateTime? now) void
+            +string MaLoaiChungTu
+            +CapNhatLyDo(string lyDoXuatHuy, DateTime? now) void
+            +CapNhatLoaiXuatHuy(LoaiXuatHuy disposalType, DateTime? now) void
+            +ThemDongChiTiet(int idLoThuoc, int soLuongXuatHuy, decimal giaVonLichSu, DateTime? now) ChiTietPhieuXuatHuy
+            +CapNhatDongChiTiet(int idLoThuoc, int soLuongXuatHuy, DateTime? now) void
+            +XoaDongChiTiet(int idLoThuoc, DateTime? now) void
+            +DuyetPhieu(int idNguoiDuyet, DateTime? thoiDiemHienTai) void
             +Cancel(string? reason, DateTime? now) void
-            +CalculateTotalAmount() decimal
-            +ValidateBusinessInvariants() void
-            +GetLedgerSummary() TomTatSoCaiChungTu
+            +TinhTongTien() decimal
+            +KiemTraBatBienNghiepVu() void
+            +LayTomTatSoCai() TomTatSoCaiChungTu
         }
 
         class ChiTietPhieuXuatHuy {
-            +int DisposalReceiptId
+            +int IdPhieuXuatHuy
             +int BatchId
-            +int DisposedQuantity
-            +decimal HistoricalCostPrice
+            +int SoLuongXuatHuy
+            +decimal GiaVonLichSu
             +decimal LossAmount
-            +UpdateQuantity(int disposedQuantity, DateTime? now) void
+            +CapNhatSoLuong(int soLuongXuatHuy, DateTime? now) void
         }
 
         class PhieuThanhToanCongNo {
-            +string PaymentCode
-            +DateTime PaymentDate
-            +int SupplierId
-            +decimal PaymentAmount
+            +string MaPhieuThanhToan
+            +DateTime NgayThanhToan
+            +int IdNhaCungCap
+            +decimal SoTienThanhToan
             +PhuongThucThanhToan PhuongThucThanhToan
-            +string? ReferenceNumber
+            +string? SoChungTuThamChieu
             +string? CancelReason
             +int? CancelledByUserId
             +DateTime? CancelledAt
-            +string DocumentTypeCode
-            +Complete(decimal currentSupplierDebt, DateTime? now) void
-            +Cancel(VaiTroNguoiDung actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
-            +CalculateTotalAmount() decimal
-            +ValidateBusinessInvariants() void
-            +GetLedgerSummary() TomTatSoCaiChungTu
+            +string MaLoaiChungTu
+            +Complete(decimal congNoHienTai, DateTime? now) void
+            +Cancel(VaiTroNguoiDung vaiTroThucHien, int idNguoiThucHien, DateTime thoiDiemHuy, string reason, int? soGioHuyToiDa) void
+            +TinhTongTien() decimal
+            +KiemTraBatBienNghiepVu() void
+            +LayTomTatSoCai() TomTatSoCaiChungTu
         }
 
         class BoPhanBoFefo {
-            +Allocate(int drugId, int requestedQuantity, DateTime saleDate, IEnumerable~LoThuoc~ candidateBatches, DateTime? now, string stockOutStrategy, int nearExpiryLockDays) IReadOnlyList~KetQuaPhanBoLo~
+            +PhanBo(int idThuoc, int soLuongYeuCau, DateTime ngayBan, IEnumerable~LoThuoc~ danhSachLoUngVien, DateTime? thoiDiemHienTai, string chienLuocXuatKho, int soNgayKhoaCanHan) IReadOnlyList~KetQuaPhanBoLo~
         }
 
         class DichVuKho {
-            -IKhoThuoc _drugRepo
-            -IKhoLoThuoc _batchRepo
+            -IKhoThuoc _khoThuoc
+            -IKhoLoThuoc _khoLoThuoc
             -BoPhanBoFefo _fefoAllocator
-            -ITrucSuKienNhaThuoc _eventBus
-            -IKhoPhieuXuatHuy? _disposalRepo
-            -ICungCapCauHinhHeThong? _systemConfigProvider
-            -IKhoQuyDoiDonViThuoc? _unitConversionRepo
-            +PhanBoVaTruKhoFefo(int drugId, int quantity, DateTime saleDate, IDonViCongViec uow) IReadOnlyList~KetQuaPhanBoLo~
+            -ITrucSuKienNhaThuoc _trucSuKien
+            -IKhoPhieuXuatHuy? _khoPhieuXuatHuy
+            -ICungCapCauHinhHeThong? _cungCapCauHinh
+            -IKhoQuyDoiDonViThuoc? _khoQuyDoiDonVi
+            +PhanBoVaTruKhoFefo(int idThuoc, int soLuong, DateTime ngayBan, IDonViCongViec donViCongViec) IReadOnlyList~KetQuaPhanBoLo~
             +HoanTonLoThuoc(IReadOnlyList~YeuCauHoanTonLo~ items, IDonViCongViec uow) void
-            +DeductSpecificBatchStock(IReadOnlyList~YeuCauTruTonLo~ items, DateTime referenceDate, IDonViCongViec uow) void
-            +RecordDefectiveReturnForDisposal(string returnDocumentCode, IReadOnlyList~YeuCauHoanTonLo~ defectiveItems, int actorUserId, DateTime returnDate, IDonViCongViec uow) void
-            +GetDrugInfo(int drugId) ThongTinTomTatThuocDto?
-            +SearchAvailableDrugs(string? keyword) IReadOnlyList~ThongTinTomTatThuocDto~
-            +GetDrugUnitConversions(int drugId) IReadOnlyList~ThongTinQuyDoiDonViDto~
+            +TruTonLoCuThe(IReadOnlyList~YeuCauTruTonLo~ items, DateTime ngayThamChieu, IDonViCongViec uow) void
+            +GhiNhanHangLoiChoXuatHuy(string returnMaChungTu, IReadOnlyList~YeuCauHoanTonLo~ danhSachHangLoi, int idNguoiThucHien, DateTime ngayDoiTra, IDonViCongViec uow) void
+            +LayThongTinThuoc(int idThuoc) ThongTinTomTatThuocDto?
+            +TimKiemThuocKhaDung(string? keyword) IReadOnlyList~ThongTinTomTatThuocDto~
+            +LayQuyDoiDonViThuoc(int idThuoc) IReadOnlyList~ThongTinQuyDoiDonViDto~
         }
 
         class DichVuNhapHang {
-            -IKhoPhieuNhap _importReceiptRepo
-            -IKhoLoThuoc _batchRepo
-            -IKhoNhaCungCap _supplierRepo
-            -IKhoThuoc _drugRepo
+            -IKhoPhieuNhap _khoPhieuNhap
+            -IKhoLoThuoc _khoLoThuoc
+            -IKhoNhaCungCap _khoNhaCungCap
+            -IKhoThuoc _khoThuoc
             -IDonViCongViec _uow
-            -INguoiDungHienTai _userContext
-            -ITrucSuKienNhaThuoc _eventBus
-            +GetImports(DateTime? fromDate, DateTime? toDate, TrangThaiChungTu? status) IReadOnlyList~PhieuNhap~
-            +GetImportById(int importReceiptId) PhieuNhap?
-            +CreateDraft(PhieuNhap importReceipt) int
-            +UpdateDraft(PhieuNhap importReceipt) void
-            +DuyetPhieuNhap(int importReceiptId, DateTime? now) IReadOnlyList~LoThuoc~
-            +CancelImport(int importReceiptId, string? reason, DateTime? now) void
+            -INguoiDungHienTai _nguoiDungHienTai
+            -ITrucSuKienNhaThuoc _trucSuKien
+            +LayDanhSachPhieuNhap(DateTime? tuNgay, DateTime? denNgay, TrangThaiChungTu? status) IReadOnlyList~PhieuNhap~
+            +LayPhieuNhapTheoId(int idPhieuNhap) PhieuNhap?
+            +TaoPhieuNhapTam(PhieuNhap phieuNhap) int
+            +CapNhatPhieuNhapTam(PhieuNhap phieuNhap) void
+            +DuyetPhieuNhap(int idPhieuNhap, DateTime? thoiDiemHienTai) IReadOnlyList~LoThuoc~
+            +HuyPhieuNhap(int idPhieuNhap, string? lyDo, DateTime? thoiDiemHienTai) void
         }
 
         class DichVuXuatHuyKho {
-            -IKhoPhieuXuatHuy _disposalReceiptRepo
-            -IKhoLoThuoc _batchRepo
-            -IKhoThuoc _drugRepo
+            -IKhoPhieuXuatHuy _khoPhieuXuatHuy
+            -IKhoLoThuoc _khoLoThuoc
+            -IKhoThuoc _khoThuoc
             -IDonViCongViec _uow
-            -INguoiDungHienTai _userContext
-            -ITrucSuKienNhaThuoc _eventBus
-            +GetDisposals(DateTime? fromDate, DateTime? toDate, TrangThaiChungTu? status) IReadOnlyList~PhieuXuatHuy~
-            +GetDisposalById(int disposalReceiptId) PhieuXuatHuy?
-            +CreateDraft(PhieuXuatHuy disposalReceipt) int
-            +UpdateDraft(PhieuXuatHuy disposalReceipt) void
-            +CancelDraft(int disposalReceiptId, string? reason, DateTime? now) void
-            +ApproveDisposal(int disposalReceiptId, DateTime? now) void
+            -INguoiDungHienTai _nguoiDungHienTai
+            -ITrucSuKienNhaThuoc _trucSuKien
+            +LayDanhSachPhieuXuatHuy(DateTime? tuNgay, DateTime? denNgay, TrangThaiChungTu? status) IReadOnlyList~PhieuXuatHuy~
+            +LayPhieuXuatHuyTheoId(int idPhieuXuatHuy) PhieuXuatHuy?
+            +TaoPhieuXuatHuyTam(PhieuXuatHuy phieuXuatHuy) int
+            +CapNhatPhieuXuatHuyTam(PhieuXuatHuy phieuXuatHuy) void
+            +HuyPhieuXuatHuyTam(int idPhieuXuatHuy, string? lyDo, DateTime? thoiDiemHienTai) void
+            +DuyetPhieuXuatHuy(int idPhieuXuatHuy, DateTime? thoiDiemHienTai) void
         }
 
         class DichVuThanhToanCongNo {
-            -IKhoPhieuThanhToanCongNo _debtPaymentRepo
-            -IKhoNhaCungCap _supplierRepo
+            -IKhoPhieuThanhToanCongNo _khoPhieuThanhToanCongNo
+            -IKhoNhaCungCap _khoNhaCungCap
             -IDonViCongViec _uow
-            -INguoiDungHienTai _userContext
-            -ICungCapCauHinhHeThong? _systemConfigProvider
-            +GetPayments(DateTime? fromDate, DateTime? toDate, int? supplierId) IReadOnlyList~PhieuThanhToanCongNo~
-            +GetById(int paymentId) PhieuThanhToanCongNo?
-            +ThanhToanCongNoNcc(string paymentCode, int supplierId, decimal paymentAmount, PhuongThucThanhToan paymentMethod, string? referenceNumber, string? notes, DateTime? paymentDate) PhieuThanhToanCongNo
-            +CancelPayment(int paymentId, string reason, DateTime? cancelTime) PhieuThanhToanCongNo
+            -INguoiDungHienTai _nguoiDungHienTai
+            -ICungCapCauHinhHeThong? _cungCapCauHinh
+            +LayDanhSachPhieuThanhToan(DateTime? tuNgay, DateTime? denNgay, int? idNhaCungCap) IReadOnlyList~PhieuThanhToanCongNo~
+            +LayTheoId(int paymentId) PhieuThanhToanCongNo?
+            +ThanhToanCongNoNcc(string maPhieuThanhToan, int idNhaCungCap, decimal soTienThanhToan, PhuongThucThanhToan phuongThucThanhToan, string? soChungTuThamChieu, string? notes, DateTime? ngayThanhToan) PhieuThanhToanCongNo
+            +CancelPayment(int paymentId, string reason, DateTime? thoiDiemHuy) PhieuThanhToanCongNo
         }
 
         class BoKiemToanChungTu {
-            +GenerateAuditSummary(IEnumerable~ChungTuCoSo~ documents) DocumentAuditReport
+            +TaoTomTatKiemToan(IEnumerable~ChungTuCoSo~ cacChungTu) BaoCaoKiemToanChungTu
         }
 
         class NhaMayXuatBaoCaoFactory {
             -Dictionary _registry
-            +Register(IBoXuatBaoCao exporter) void
-            +Create(string formatCode) IBoXuatBaoCao
-            +Supports(string formatCode) bool
-            +GetSupportedFormats() IReadOnlyList~ReportFormatOption~
+            +DangKy(IBoXuatBaoCao exporter) void
+            +Create(string maDinhDang) IBoXuatBaoCao
+            +Supports(string maDinhDang) bool
+            +LayCacDinhDangHoTro() IReadOnlyList~TuyChonDinhDangBaoCao~
         }
 
         class QuanSatTonThapObserver {
-            -ITrucSuKienNhaThuoc _eventBus
-            -Dictionary _activeAlerts
+            -ITrucSuKienNhaThuoc _trucSuKien
+            -Dictionary _danhSachCanhBao
             -bool _subscribed
             +Attach() void
             +Detach() void
-            +GetCurrentAlerts() IReadOnlyList~InventoryAlertItem~
-            +Handle(SuKienTonKhoThayDoi domainEvent) void
+            +LayDanhSachCanhBao() IReadOnlyList~MucCanhBaoKho~
+            +Handle(SuKienTonKhoThayDoi suKienMien) void
             +Dispose() void
         }
 
         class QuanSatCanHanObserver {
-            -ITrucSuKienNhaThuoc _eventBus
-            -int _warningDays
-            -Dictionary _activeAlerts
+            -ITrucSuKienNhaThuoc _trucSuKien
+            -int _soNgayCanhBao
+            -Dictionary _danhSachCanhBao
             -bool _subscribed
             +DateTime? LastInvoiceCompletedAt
             +string? LastInvoiceCode
             +Attach() void
             +Detach() void
-            +GetCurrentAlerts() IReadOnlyList~MucCanhBaoKho~
-            +Handle(SuKienTonKhoThayDoi domainEvent) void
-            +Handle(SuKienHoaDonHoanTat domainEvent) void
+            +LayDanhSachCanhBao() IReadOnlyList~MucCanhBaoKho~
+            +Handle(SuKienTonKhoThayDoi suKienMien) void
+            +Handle(SuKienHoaDonHoanTat suKienMien) void
             +Dispose() void
         }
     }
 
     namespace NhaThuoc_BanHang_TV1 {
         class KhachHang {
-            +string CustomerCode
+            +string MaKhachHang
             +DateTime? DateOfBirth
             +byte? Gender
             +string? CitizenId
-            +string? HealthInsuranceNumber
-            +string? AllergyNotes
+            +string? SoTheBhyt
+            +string? GhiChuDiUng
             +int LoyaltyPoints
-            +HangKhachHang MemberTier
-            +CalculateTier(int points)$ HangKhachHang
-            +CalculatePointsFromAmount(decimal paidAmount, decimal? amountPerPoint)$ int
-            +EarnPoints(decimal paidAmount, DateTime? now, decimal? amountPerPoint) int
-            +DeductPoints(int points, DateTime? now) int
-            +RestorePoints(int points, DateTime? now) int
-            +GetDisplayProfile() string
-            +GetContactSummary() string
+            +HangKhachHang HangKhachHang
+            +TinhHang(int points)$ HangKhachHang
+            +TinhDiemTuSoTien(decimal soTienDaThanhToan, decimal? soTienTrenMotDiem)$ int
+            +TichDiem(decimal soTienDaThanhToan, DateTime? now, decimal? soTienTrenMotDiem) int
+            +TruDiem(int points, DateTime? now) int
+            +HoanDiem(int points, DateTime? now) int
+            +LayHoSoHienThi() string
+            +LayTomTatLienHe() string
         }
 
         class HoaDon {
             -List~ChiTietHoaDon~ _items
-            +string InvoiceCode
-            +int? CustomerId
+            +string MaHoaDon
+            +int? IdKhachHang
             +PhuongThucThanhToan PhuongThucThanhToan
-            +string DiscountStrategyCode
+            +string MaChienLuocGiamGia
             +decimal Subtotal
-            +decimal DiscountAmount
-            +decimal TotalAmount
-            +int EarnedPoints
+            +decimal SoTienGiam
+            +decimal TongThanhToan
+            +int DiemTichLuyNhanDuoc
             +string? CancelReason
             +int? CancelledByUserId
             +DateTime? CancelledAt
             +IReadOnlyList~ChiTietHoaDon~ Items
-            +string DocumentTypeCode
-            +AddLineItem(int drugId, int batchId, int quantity, decimal historicalUnitPrice, decimal historicalCostPrice, DateTime? now) ChiTietHoaDon
-            +RemoveLineItem(int batchId, DateTime? now) void
+            +string MaLoaiChungTu
+            +ThemDongChiTiet(int idThuoc, int idLoThuoc, int quantity, decimal donGiaBanLichSu, decimal giaVonLichSu, DateTime? now) ChiTietHoaDon
+            +XoaDongChiTiet(int idLoThuoc, DateTime? now) void
             +LoadExistingLineItem(ChiTietHoaDon item) void
-            +AssignCustomer(int? customerId, DateTime? now) void
-            +ChangePaymentMethod(PhuongThucThanhToan paymentMethod, DateTime? now) void
-            +ApplyDiscountAmount(decimal discountAmount, string strategyCode, DateTime? now) void
-            +ApplyDiscount(IChienLuocGiamGiaStrategy strategy, KhachHang? customer, DateTime? now) decimal
-            +Complete(int awardedPoints, DateTime? now) void
-            +Cancel(VaiTroNguoiDung actorRole, int actorUserId, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
-            +CalculateTotalCostOfGoods() decimal
-            +CalculateGrossProfit() decimal
-            +CalculateTotalAmount() decimal
-            +ValidateBusinessInvariants() void
-            +GetLedgerSummary() TomTatSoCaiChungTu
+            +GanKhachHang(int? idKhachHang, DateTime? thoiDiemHienTai) void
+            +DoiPhuongThucThanhToan(PhuongThucThanhToan phuongThucThanhToan, DateTime? now) void
+            +ApplySoTienGiam(decimal soTienGiam, string maChienLuoc, DateTime? now) void
+            +ApDungGiamGia(IChienLuocGiamGiaStrategy chienLuoc, KhachHang? khachHang, DateTime? thoiDiemHienTai) decimal
+            +Complete(int diemTichLuyNhanDuoc, DateTime? now) void
+            +Cancel(VaiTroNguoiDung vaiTroThucHien, int idNguoiThucHien, DateTime thoiDiemHuy, string reason, int? soGioHuyToiDa) void
+            +TinhTongGiaVon() decimal
+            +TinhLoiNhuanGop() decimal
+            +TinhTongTien() decimal
+            +KiemTraBatBienNghiepVu() void
+            +LayTomTatSoCai() TomTatSoCaiChungTu
         }
 
         class ChiTietHoaDon {
-            +int InvoiceId
-            +int DrugId
+            +int IdHoaDon
+            +int IdThuoc
             +int BatchId
-            +int Quantity
-            +decimal HistoricalUnitPrice
-            +decimal HistoricalCostPrice
-            +decimal LineTotal
-            +decimal TotalCost
-            +CalculateGrossProfit() decimal
-            +AttachToInvoice(int invoiceId) void
+            +int SoLuong
+            +decimal DonGiaBanLichSu
+            +decimal GiaVonLichSu
+            +decimal ThanhTien
+            +decimal TongGiaVon
+            +TinhLoiNhuanGop() decimal
+            +GanIdHoaDon(int idHoaDon) void
         }
 
         class PhieuDoiTra {
             -List~ChiTietPhieuDoiTra~ _items
-            +string ReturnDocumentCode
-            +int OriginalInvoiceId
-            +int? CustomerId
-            +string Reason
-            +decimal TotalRefundAmount
+            +string MaPhieuDoiTra
+            +int IdHoaDonGoc
+            +int? IdKhachHang
+            +string LyDo
+            +decimal TongTienHoan
             +IReadOnlyList~ChiTietPhieuDoiTra~ Items
-            +string DocumentTypeCode
-            +AddLineItem(int drugId, int batchId, int returnedQuantity, decimal historicalRefundUnitPrice, bool restockToInventory, DateTime? now) ChiTietPhieuDoiTra
+            +string MaLoaiChungTu
+            +ThemDongChiTiet(int idThuoc, int idLoThuoc, int soLuongTra, decimal donGiaHoanLichSu, bool hoanTonVeKho, DateTime? thoiDiemHienTai) ChiTietPhieuDoiTra
             +LoadExistingLineItem(ChiTietPhieuDoiTra item) void
-            +EnsureWithinReturnWindow(DateTime originalInvoiceDate, int? maxReturnWindowDays) void
+            +DamBaoTrongThoiHanDoiTra(DateTime ngayLapHoaDonGoc, int? soNgayDoiTraToiDa) void
             +Complete(DateTime? now) void
-            +Cancel(VaiTroNguoiDung actorRole, DateTime cancelTime, string reason, int? maxCancelWindowHours) void
-            +CalculateTotalAmount() decimal
-            +ValidateBusinessInvariants() void
-            +GetLedgerSummary() TomTatSoCaiChungTu
+            +Cancel(VaiTroNguoiDung vaiTroThucHien, DateTime thoiDiemHuy, string reason, int? soGioHuyToiDa) void
+            +TinhTongTien() decimal
+            +KiemTraBatBienNghiepVu() void
+            +LayTomTatSoCai() TomTatSoCaiChungTu
         }
 
         class ChiTietPhieuDoiTra {
-            +int ReturnDocumentId
-            +int DrugId
+            +int IdPhieuDoiTra
+            +int IdThuoc
             +int BatchId
-            +int ReturnedQuantity
-            +decimal HistoricalRefundUnitPrice
+            +int SoLuongTra
+            +decimal DonGiaHoanLichSu
             +bool RestockToInventory
-            +decimal RefundLineTotal
-            +AttachToReturn(int returnDocumentId) void
+            +decimal RefundThanhTien
+            +GanIdPhieuDoiTra(int returnDocumentId) void
         }
 
         class KhuyenMai {
-            +string PromotionCode
-            +string ProgramName
-            +LoaiGiamGiaKhuyenMai DiscountType
-            +decimal DiscountValue
-            +decimal? MaxDiscountAmount
-            +decimal MinOrderAmount
+            +string MaKhuyenMai
+            +string TenChuongTrinh
+            +LoaiGiamGiaKhuyenMai LoaiGiamGia
+            +decimal GiaTriGiam
+            +decimal? MaxSoTienGiam
+            +decimal DonHangToiThieu
             +PhamViApDungKhuyenMai ApplicableScope
-            +int? TargetDrugId
-            +HangKhachHang? MinMemberTier
-            +int? UsageLimit
-            +int UsedCount
-            +DateTime StartDate
-            +DateTime EndDate
-            +bool IsActive
+            +int? IdThuocApDung
+            +HangKhachHang? HangKhachHangToiThieu
+            +int? GioiHanLuotDung
+            +int SoLuotDaDung
+            +DateTime NgayBatDau
+            +DateTime NgayKetThuc
+            +bool DangHoatDong
             +Activate(DateTime? now) void
             +Deactivate(DateTime? now) void
             +HasRemainingUsage() bool
-            +IsEligibleForCustomer(KhachHang? customer) bool
+            +DuDieuKienChoKhachHang(KhachHang? khachHang) bool
             +IncrementUsage(DateTime? now) void
             +DecrementUsage(DateTime? now) void
-            +IsEffectiveOn(DateTime saleDate) bool
-            +IsEligibleAt(DateTime saleDate, decimal subtotal) bool
-            +CalculateDiscountAmount(DateTime saleDate, decimal subtotal, decimal? minOrderCheckSubtotal) decimal
-            +GetDiscountSummary() string
+            +IsEffectiveOn(DateTime ngayBan) bool
+            +IsEligibleAt(DateTime ngayBan, decimal subtotal) bool
+            +CalculateSoTienGiam(DateTime ngayBan, decimal subtotal, decimal? tamTinhKiemTra) decimal
+            +LayTomTatGiamGia() string
         }
 
         class IChienLuocGiamGiaStrategy {
             <<interface>>
             +string Code
-            +string DisplayName
-            +bool RequiresDrugDetails
-            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
-            +CalculateDiscountForDrugs(HoaDon invoice, KhachHang? customer, IReadOnlyDictionary~int_ThongTinTomTatThuocDto~ drugMap) decimal
+            +string TenHienThi
+            +bool CanChiTietThuoc
+            +TinhGiamGia(HoaDon hoaDon, KhachHang? khachHang) decimal
+            +TinhGiamGiaTheoThuoc(HoaDon hoaDon, KhachHang? khachHang, IReadOnlyDictionary~int_ThongTinTomTatThuocDto~ banDoThuoc) decimal
         }
 
         class ChienLuocKhongGiamGiaStrategy {
             +string Code
-            +string DisplayName
-            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
+            +string TenHienThi
+            +TinhGiamGia(HoaDon hoaDon, KhachHang? khachHang) decimal
         }
 
         class ChienLuocGiamTheoHangThanhVienStrategy {
             +string Code
-            +string DisplayName
-            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
-            -GetRateForTier(HangKhachHang tier)$ decimal
+            +string TenHienThi
+            +TinhGiamGia(HoaDon hoaDon, KhachHang? khachHang) decimal
+            -LayTyLeTheoHang(HangKhachHang tier)$ decimal
         }
 
         class ChienLuocGiamTheoDonLonStrategy {
-            -ICungCapCauHinhHeThong? _configProvider
+            -ICungCapCauHinhHeThong? _cungCapCauHinh
             +string Code
-            +string DisplayName
-            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
+            +string TenHienThi
+            +TinhGiamGia(HoaDon hoaDon, KhachHang? khachHang) decimal
         }
 
         class ChienLuocGiamTheoKhuyenMaiStrategy {
             +KhuyenMai KhuyenMai
             +string Code
-            +string DisplayName
-            +bool RequiresDrugDetails
-            +KhuyenMai? AssociatedPromotion
-            +TinhGiamGia(HoaDon invoice, KhachHang? customer) decimal
-            +CalculateDiscountForDrugs(HoaDon invoice, KhachHang? customer, IReadOnlyDictionary~int_ThongTinTomTatThuocDto~ drugMap) decimal
-            +ExtractPromotionCode(string strategyCode)$ string
+            +string TenHienThi
+            +bool CanChiTietThuoc
+            +KhuyenMai? KhuyenMaiLienKet
+            +TinhGiamGia(HoaDon hoaDon, KhachHang? khachHang) decimal
+            +TinhGiamGiaTheoThuoc(HoaDon hoaDon, KhachHang? khachHang, IReadOnlyDictionary~int_ThongTinTomTatThuocDto~ banDoThuoc) decimal
+            +ExtractMaKhuyenMai(string maChienLuoc)$ string
         }
 
         class BoChonChienLuocGiamGia {
-            -Dictionary _strategiesByCode
+            -Dictionary _chienLuocTheoMa
             -IReadOnlyList~IChienLuocGiamGiaStrategy~ _orderedStrategies
-            -IKhoKhuyenMai? _promotionRepo
-            +GetAllStrategies() IReadOnlyList~IChienLuocGiamGiaStrategy~
-            +GetAllStrategiesWithCatalogPromotions(DateTime? asOfDate) IReadOnlyList~IChienLuocGiamGiaStrategy~
-            +Resolve(string? code) IChienLuocGiamGiaStrategy
-            +TryResolve(string? code, out IChienLuocGiamGiaStrategy? strategy) bool
+            -IKhoKhuyenMai? _khoKhuyenMai
+            +LayTatCaChienLuoc() IReadOnlyList~IChienLuocGiamGiaStrategy~
+            +LayTatCaChienLuocKemKhuyenMai(DateTime? ngayThamChieu) IReadOnlyList~IChienLuocGiamGiaStrategy~
+            +ChonChienLuoc(string? code) IChienLuocGiamGiaStrategy
+            +ThuChonChienLuoc(string? code, out IChienLuocGiamGiaStrategy? strategy) bool
         }
 
         class TrucSuKienNhaThuoc {
             -object _syncRoot
             -Dictionary _subscribers
-            +Subscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
-            +Unsubscribe~TEvent~(IBoQuanSatSuKien~TEvent~ observer) void
-            +Publish~TEvent~(TEvent domainEvent) void
-            +GetSubscriberCount~TEvent~() int
+            +Subscribe~TSuKien~(IBoQuanSatSuKien~TSuKien~ observer) void
+            +Unsubscribe~TSuKien~(IBoQuanSatSuKien~TSuKien~ observer) void
+            +Publish~TSuKien~(TSuKien suKienMien) void
+            +LaySoNguoiDangKy~TSuKien~() int
         }
 
         class QuanSatDashboardObserver {
-            -ITrucSuKienNhaThuoc _eventBus
+            -ITrucSuKienNhaThuoc _trucSuKien
             -Queue~string~ _recentActivities
             -bool _subscribed
             +Attach() void
             +Detach() void
-            +Handle(SuKienHoaDonHoanTat domainEvent) void
-            +Handle(SuKienHoaDonDaHuy domainEvent) void
-            +Handle(SuKienDoiTraHoanTat domainEvent) void
-            +Handle(SuKienDoiTraDaHuy domainEvent) void
-            +GetSnapshot() BanChupChiSoDashboard
+            +Handle(SuKienHoaDonHoanTat suKienMien) void
+            +Handle(SuKienHoaDonDaHuy suKienMien) void
+            +Handle(SuKienDoiTraHoanTat suKienMien) void
+            +Handle(SuKienDoiTraDaHuy suKienMien) void
+            +LayBanChup() BanChupChiSoDashboard
             +ResetSessionMetrics() void
             +Dispose() void
         }
 
         class ThanhToanFacade {
-            -IDichVuKho _inventoryService
-            -IDichVuTruyVanKho _inventoryQueryService
-            -IKhoHoaDon _invoiceRepo
-            -IKhoKhachHang _customerRepo
-            -BoChonChienLuocGiamGia _discountStrategyResolver
+            -IDichVuKho _dichVuKho
+            -IDichVuTruyVanKho _dichVuTruyVanKho
+            -IKhoHoaDon _khoHoaDon
+            -IKhoKhachHang _khoKhachHang
+            -BoChonChienLuocGiamGia _boChonChienLuoc
             -IDonViCongViec _uow
-            -ITrucSuKienNhaThuoc _eventBus
-            -INguoiDungHienTai _userContext
-            -IKhoPhieuDoiTra? _returnReceiptRepo
-            -ICungCapCauHinhHeThong? _systemConfigProvider
-            -IKhoKhuyenMai? _promotionRepo
+            -ITrucSuKienNhaThuoc _trucSuKien
+            -INguoiDungHienTai _nguoiDungHienTai
+            -IKhoPhieuDoiTra? _khoPhieuDoiTra
+            -ICungCapCauHinhHeThong? _cungCapCauHinh
+            -IKhoKhuyenMai? _khoKhuyenMai
             +HoanTatBanHang(YeuCauHoanTatBanHang request) KetQuaHoanTatBanHang
-            +HuyHoaDon(int invoiceId, string reason, DateTime? cancelTime) HoaDon
+            +HuyHoaDon(int idHoaDon, string lyDo, DateTime? thoiDiemHuy) HoaDon
             -ExecuteSaleTransaction(...) HoaDon
-            -ExecuteCancelTransaction(...) void
+            -ThucThiGiaoDichHuy(...) void
         }
 
         class DichVuDoiTra {
-            -IKhoPhieuDoiTra _returnRepo
-            -IKhoHoaDon _invoiceRepo
-            -IKhoKhachHang _customerRepo
-            -IDichVuKho _inventoryService
-            -IDichVuTruyVanKho? _inventoryQueryService
+            -IKhoPhieuDoiTra _khoPhieuDoiTra
+            -IKhoHoaDon _khoHoaDon
+            -IKhoKhachHang _khoKhachHang
+            -IDichVuKho _dichVuKho
+            -IDichVuTruyVanKho? _dichVuTruyVanKho
             -IDonViCongViec _uow
-            -ITrucSuKienNhaThuoc _eventBus
-            -INguoiDungHienTai _userContext
-            -ICungCapCauHinhHeThong? _systemConfigProvider
-            +GetById(int returnDocumentId) PhieuDoiTra?
-            +GetReturnableLinesForInvoice(int originalInvoiceId) IReadOnlyList~DongHoaDonCoTheDoiTraDto~
+            -ITrucSuKienNhaThuoc _trucSuKien
+            -INguoiDungHienTai _nguoiDungHienTai
+            -ICungCapCauHinhHeThong? _cungCapCauHinh
+            +LayTheoId(int returnDocumentId) PhieuDoiTra?
+            +LayCacDongCoTheDoiTra(int idHoaDonGoc) IReadOnlyList~DongHoaDonCoTheDoiTraDto~
             +TaoVaHoanTatDoiTra(YeuCauTaoPhieuDoiTra request) KetQuaDoiTra
-            +CancelReturn(int returnDocumentId, string reason, DateTime? cancelTime) PhieuDoiTra
+            +CancelReturn(int returnDocumentId, string reason, DateTime? thoiDiemHuy) PhieuDoiTra
         }
     }
 
     namespace NhaThuoc_HaTang {
         class DonViCongViecSql {
-            -SqlConnectionFactory _connectionFactory
+            -NhaMayKetNoiSql _nhaMayKetNoi
             -List~Action~ _afterCommitCallbacks
             -SqlConnection? _connection
             -SqlTransaction? _transaction
-            +bool HasActiveTransaction
+            +bool DangCoGiaoDich
             +BatDauGiaoDich() void
-            +RegisterAfterCommit(Action callback) void
+            +DangKySauCommit(Action callback) void
             +XacNhanGiaoDich() void
             +HoanTacGiaoDich() void
             +Dispose() void
         }
 
         class BoXuatExcel {
-            -ICungCapCauHinhHeThong? _systemConfigProvider
-            +string FormatCode
-            +string DisplayName
+            -ICungCapCauHinhHeThong? _cungCapCauHinh
+            +string MaDinhDang
+            +string TenHienThi
             +string FileExtension
             +XuatBaoCao(YeuCauXuatBaoCao request, string outputFilePath) void
         }
 
         class BoXuatPdf {
-            +string FormatCode
-            +string DisplayName
+            +string MaDinhDang
+            +string TenHienThi
             +string FileExtension
             +XuatBaoCao(YeuCauXuatBaoCao request, string outputFilePath) void
         }
@@ -763,7 +763,7 @@ classDiagram
 | **3** | **Hợp thành** (*Composition*) | `*--` | `PhieuNhap *-- ChiTietPhieuNhap`; `PhieuXuatHuy *-- ChiTietPhieuXuatHuy`; `HoaDon *-- ChiTietHoaDon`; `PhieuDoiTra *-- ChiTietPhieuDoiTra` | Danh sách `_items` `private readonly List<T>` khởi tạo nội bộ trong chứng từ cha, expose qua `IReadOnlyList<T>`, dòng chi tiết không tồn tại độc lập ngoài chứng từ |
 | **4** | **Tập hợp** (*Aggregation*) | `o--` | `BoChonChienLuocGiamGia o-- IChienLuocGiamGiaStrategy`; `NhaMayXuatBaoCaoFactory o-- IBoXuatBaoCao`; `TrucSuKienNhaThuoc o-- IBoQuanSatSuKien` | Các Strategy / Exporter / Observer được khởi tạo độc lập tại [`CauHinhPhuThuoc.cs`](../../src/NhaThuoc.WebApi/TiemPhuThuoc/CauHinhPhuThuoc.cs) rồi đăng ký vào tập hợp qua Constructor / `Subscribe()` |
 | **5** | **Kết hợp** (*Association*) | `-->` | `Thuoc --> LoThuoc`; `Thuoc --> QuyDoiDonViThuoc`; `Thuoc --> KhuyenMai`; `NhaCungCap --> PhieuNhap`; `NhaCungCap --> PhieuThanhToanCongNo`; `KhachHang --> HoaDon`; `HoaDon --> PhieuDoiTra`; `LoThuoc --> ChiTietPhieuXuatHuy`; `ChienLuocGiamTheoKhuyenMaiStrategy --> KhuyenMai` | Tương ứng khóa ngoại thực tế trong [`01_TaoLuocDo_3NF.sql`](../../Database/01_TaoLuocDo_3NF.sql) & [`03_BoSungQuyDoiDonViVaDinhMuc.sql`](../../Database/03_BoSungQuyDoiDonViVaDinhMuc.sql) |
-| **6** | **Phụ thuộc** (*Dependency*) | `..>` | `ThanhToanFacade ..> IDichVuKho`, `IDichVuTruyVanKho`, `BoChonChienLuocGiamGia`, `IDonViCongViec`, `ITrucSuKienNhaThuoc`, `INguoiDungHienTai`; `DichVuDoiTra ..> IDichVuKho`; `BoKiemToanChungTu ..> ChungTuCoSo`; `DichVuKho ..> BoPhanBoFefo`; `NguoiDung ..> IBoBamMatKhau` | Constructor Injection (100% Interface ở biên TV1↔TV2) và tham số phương thức (`BoKiemToanChungTu.GenerateAuditSummary(IEnumerable<ChungTuCoSo>)`, `NguoiDung.XacThucMatKhau(..., IBoBamMatKhau)`) |
+| **6** | **Phụ thuộc** (*Dependency*) | `..>` | `ThanhToanFacade ..> IDichVuKho`, `IDichVuTruyVanKho`, `BoChonChienLuocGiamGia`, `IDonViCongViec`, `ITrucSuKienNhaThuoc`, `INguoiDungHienTai`; `DichVuDoiTra ..> IDichVuKho`; `BoKiemToanChungTu ..> ChungTuCoSo`; `DichVuKho ..> BoPhanBoFefo`; `NguoiDung ..> IBoBamMatKhau` | Constructor Injection (100% Interface ở biên TV1↔TV2) và tham số phương thức (`BoKiemToanChungTu.TaoTomTatKiemToan(IEnumerable<ChungTuCoSo>)`, `NguoiDung.XacThucMatKhau(..., IBoBamMatKhau)`) |
 
 ---
 
@@ -771,7 +771,7 @@ classDiagram
 
 | Nhóm sở hữu | Lớp / Interface | Vai trò & Bất biến đóng gói (*Encapsulation*) | Tệp nguồn |
 | :---: | :--- | :--- | :--- |
-| **`[Shared]`** | `ThucTheCoSo`, `ChungTuCoSo`, `DoiTuongNguoiCoSo` | Khung trừu tượng dùng chung TV1–TV2; `protected set`, `EnsureStatus(...)` State Guard | `src/NhaThuoc.DungChung/MienNghiepVu/` |
+| **`[Shared]`** | `ThucTheCoSo`, `ChungTuCoSo`, `DoiTuongNguoiCoSo` | Khung trừu tượng dùng chung TV1–TV2; `protected set`, `DamBaoTrangThai(...)` State Guard | `src/NhaThuoc.DungChung/MienNghiepVu/` |
 | **`[Shared]`** | `Thuoc`, `QuyDoiDonViThuoc`, `NguoiDung` | Miền chung: validate giá > 0, hệ số quy đổi ≥ 1, hash mật khẩu (`[JsonIgnore]`), khóa/mở khóa tài khoản | `src/NhaThuoc.DungChung/MienNghiepVu/` |
 | **`[Shared]`** | `IDichVuKho`, `IDichVuTruyVanKho`, `IDonViCongViec`, `ITrucSuKienNhaThuoc`, `IBoQuanSatSuKien`, `IBoXuatBaoCao`, `IBoBamMatKhau`, `INguoiDungHienTai` | Hợp đồng ISP nhỏ gọn & ranh giới DIP giữa TV1, TV2, Infrastructure và WebApi | `src/NhaThuoc.DungChung/HopDong/`, `BaoMat/` |
 | **`[TV2]`** | `NhaCungCap`, `LoThuoc`, `PhieuNhap`, `ChiTietPhieuNhap`, `PhieuXuatHuy`, `ChiTietPhieuXuatHuy`, `PhieuThanhToanCongNo` | Nghiệp vụ kho, lô FEFO, nhập/xuất hủy, công nợ NCC (0 public setter, `IReadOnlyList<T>` cho `_items`) | `src/NhaThuoc.KhoThuoc/MienNghiepVu/` |
@@ -783,8 +783,8 @@ classDiagram
 | **`[Infrastructure]`** | `DonViCongViecSql`, `BoXuatExcel`, `BoXuatPdf`, `BoBamMatKhauPbkdf2` | Cài đặt chi tiết SQL Server ACID Transaction, ClosedXML, QuestPDF Unicode, PBKDF2-SHA256 | `src/NhaThuoc.HaTang/` |
 
 ### Chứng minh Cross-Module LSP (`4.4`)
-1. **Cây #1 — `ChungTuCoSo`:** [`BoKiemToanChungTu`](../../src/NhaThuoc.KhoThuoc/DichVu/BoKiemToanChungTu.cs) (thuộc **TV2**) nhận `IEnumerable<ChungTuCoSo>` và gọi đa hình `ValidateBusinessInvariants()`, `GetLedgerSummary()`, `CalculateTotalAmount()` trên cả chứng từ **TV2** (`PhieuNhap`, `PhieuXuatHuy`, `PhieuThanhToanCongNo`) lẫn chứng từ **TV1** (`HoaDon`, `PhieuDoiTra`) mà **không có bất kỳ `is`/`as`/cast nào**.
-2. **Cây #2 — `DoiTuongNguoiCoSo`:** `NguoiDung` (**Shared**), `NhaCungCap` (**TV2**) và `KhachHang` (**TV1**) đều thay thế được cho `DoiTuongNguoiCoSo` qua `GetDisplayProfile()` và `GetContactSummary()` với validation SĐT/Email thống nhất.
+1. **Cây #1 — `ChungTuCoSo`:** [`BoKiemToanChungTu`](../../src/NhaThuoc.KhoThuoc/DichVu/BoKiemToanChungTu.cs) (thuộc **TV2**) nhận `IEnumerable<ChungTuCoSo>` và gọi đa hình `KiemTraBatBienNghiepVu()`, `LayTomTatSoCai()`, `TinhTongTien()` trên cả chứng từ **TV2** (`PhieuNhap`, `PhieuXuatHuy`, `PhieuThanhToanCongNo`) lẫn chứng từ **TV1** (`HoaDon`, `PhieuDoiTra`) mà **không có bất kỳ `is`/`as`/cast nào**.
+2. **Cây #2 — `DoiTuongNguoiCoSo`:** `NguoiDung` (**Shared**), `NhaCungCap` (**TV2**) và `KhachHang` (**TV1**) đều thay thế được cho `DoiTuongNguoiCoSo` qua `LayHoSoHienThi()` và `LayTomTatLienHe()` với validation SĐT/Email thống nhất.
 
 ---
 
@@ -794,7 +794,7 @@ classDiagram
 | :--- | :--- | :--- | :---: | :--- |
 | **Factory Method** | *Creational* | `NhaMayXuatBaoCaoFactory` → `IBoXuatBaoCao` (`BoXuatExcel`, `BoXuatPdf`) | `[TV2]` | Đăng ký thêm 1 dòng trong `CauHinhPhuThuoc.cs` (VD: `CsvReportExporter`) |
 | **Strategy** | *Behavioral* | `BoChonChienLuocGiamGia` → `IChienLuocGiamGiaStrategy` (`ChienLuocKhongGiamGia`, `GiamTheoHangThanhVien`, `GiamTheoDonLon`, `GiamTheoKhuyenMai`) | `[TV1]` | Đăng ký thêm 1 dòng trong `CauHinhPhuThuoc.cs` (VD: `HolidayDiscountStrategy`) |
-| **Observer** | *Behavioral* | `ITrucSuKienNhaThuoc` (`TrucSuKienNhaThuoc`) → `QuanSatTonThapObserver`, `QuanSatCanHanObserver`, `QuanSatDashboardObserver` | **Cầu nối `TV1 ↔ TV2`** | Tạo Observer mới cài đặt `IBoQuanSatSuKien<TEvent>` và `Subscribe()` |
+| **Observer** | *Behavioral* | `ITrucSuKienNhaThuoc` (`TrucSuKienNhaThuoc`) → `QuanSatTonThapObserver`, `QuanSatCanHanObserver`, `QuanSatDashboardObserver` | **Cầu nối `TV1 ↔ TV2`** | Tạo Observer mới cài đặt `IBoQuanSatSuKien<TSuKien>` và `Subscribe()` |
 | **Facade** | *Structural* | `ThanhToanFacade` điều phối `IDichVuKho` (TV2) + `BoChonChienLuocGiamGia` + `IKhoHoaDon` + `IKhoKhachHang` + `IDonViCongViec` + `ITrucSuKienNhaThuoc` | **Cầu nối `TV1 → TV2`** | Thay đổi cài đặt `IDichVuKho` / `IChienLuocGiamGiaStrategy` không sửa Facade |
 
-> **Lưu ý kiểm toán ngược (`B → A`):** Các phương thức dài nhiều tham số (như `UpdateDetails`, `UpdateProfile`, `ExecuteSaleTransaction`) được hiển thị đúng tên và tham số cốt lõi trên sơ đồ; khi kiểm toán chi tiết từng tham số tùy chọn (`optional = null`), đối chiếu trực tiếp tệp `.cs` tương ứng ở bảng Mục 4.
+> **Lưu ý kiểm toán ngược (`B → A`):** Các phương thức dài nhiều tham số (như `CapNhatThongTin`, `CapNhatHoSo`, `ExecuteSaleTransaction`) được hiển thị đúng tên và tham số cốt lõi trên sơ đồ; khi kiểm toán chi tiết từng tham số tùy chọn (`optional = null`), đối chiếu trực tiếp tệp `.cs` tương ứng ở bảng Mục 4.

@@ -4,9 +4,9 @@ import { toast } from 'sonner';
 import { xoaApi, layApi, guiPatchApi, guiPostApi, guiPutApi, LoiApi } from '../../../thuVien/khachHangApi';
 import { congNgay, chuyenSangONhapNgayIso, type LoaiGiamGiaKhuyenMai } from '../../../thuVien/dinhDang';
 import { useXacThuc } from '../../../nguCanh/NguCanhXacThuc';
-import type { PromotionDto } from './kieuKhuyenMai';
+import type { KhuyenMaiDto } from './kieuKhuyenMai';
 
-export function usePromotionCatalog() {
+export function useDanhMucKhuyenMai() {
   const { coVaiTro } = useXacThuc();
   const isAdmin = coVaiTro('QuanTriVien');
   const qc = useQueryClient();
@@ -37,7 +37,7 @@ export function usePromotionCatalog() {
       if (keyword.trim()) p.set('tuKhoa', keyword.trim());
       if (statusFilter === 'active') p.set('dangHoatDong', 'true');
       if (statusFilter === 'inactive') p.set('dangHoatDong', 'false');
-      return layApi<PromotionDto[]>(`/api/khuyen-mai?${p.toString()}`);
+      return layApi<KhuyenMaiDto[]>(`/api/khuyen-mai?${p.toString()}`);
     },
   });
 
@@ -63,7 +63,7 @@ export function usePromotionCatalog() {
     setFormModalOpen(true);
   };
 
-  const selectPromo = (p: PromotionDto) => {
+  const selectPromo = (p: KhuyenMaiDto) => {
     setSelectedId(p.id);
     setPromotionCode(p.maKhuyenMai);
     setProgramName(p.tenChuongTrinh);
@@ -285,5 +285,3 @@ export function usePromotionCatalog() {
     tuSinhMaKhuyenMai: generatePromoCode,
   };
 }
-
-export { usePromotionCatalog as useDanhMucKhuyenMai };

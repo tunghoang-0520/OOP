@@ -5,10 +5,10 @@
   \vspace{-0.40em}
   \begin{block}{\scriptsize Mục đích áp dụng}
     \scriptsize
-    Tách rời thuật toán giảm giá khỏi \texttt{Invoice}, dễ mở rộng theo chuẩn \textbf{OCP}.
+    Tách rời thuật toán giảm giá khỏi \texttt{HoaDon}, dễ mở rộng theo chuẩn \textbf{OCP}.
   \end{block}
   \vspace{-0.30em}
-  \smartfigure[5.0cm]{../Diagrams/Strategy.pdf}{Biểu đồ lớp mẫu Strategy (\texttt{IDiscountStrategy})}
+  \smartfigure[5.0cm]{../Diagrams/Strategy.pdf}{Biểu đồ lớp mẫu Strategy (\texttt{IChienLuocGiamGiaStrategy})}
 \end{frame}
 
 \subsection{4.2 Observer --- Bus sự kiện liên phân hệ}
@@ -16,10 +16,10 @@
   \vspace{-0.40em}
   \begin{block}{\scriptsize Mục đích áp dụng}
     \scriptsize
-    Giao tiếp lỏng lẻo giữa \texttt{Sales} và \texttt{Inventory} qua \texttt{IPharmacyEventBus}, tránh phụ thuộc chéo.
+    Giao tiếp lỏng lẻo giữa \texttt{Sales} và \texttt{Inventory} qua \texttt{ITrucSuKienNhaThuoc}, tránh phụ thuộc chéo.
   \end{block}
   \vspace{-0.30em}
-  \smartfigure[5.0cm]{../Diagrams/Observer.pdf}{Biểu đồ lớp mẫu Observer (\texttt{IPharmacyEventBus} \& \texttt{IPharmacyEventObserver})}
+  \smartfigure[5.0cm]{../Diagrams/Observer.pdf}{Biểu đồ lớp mẫu Observer (\texttt{ITrucSuKienNhaThuoc} \& \texttt{IBoQuanSatSuKien})}
 \end{frame}
 
 \subsection{4.3 Facade --- Điều phối thanh toán POS/Rx}
@@ -27,10 +27,10 @@
   \vspace{-0.40em}
   \begin{block}{\scriptsize Mục đích áp dụng}
     \scriptsize
-    Đóng gói luồng bán hàng (FEFO, giảm giá, ACID, sự kiện) qua một lớp \texttt{PharmacyCheckoutFacade}.
+    Đóng gói luồng bán hàng (FEFO, giảm giá, ACID, sự kiện) qua một lớp \texttt{ThanhToanFacade}.
   \end{block}
   \vspace{-0.30em}
-  \smartfigure[5.0cm]{../Diagrams/Fecade.pdf}{Biểu đồ lớp mẫu Facade (\texttt{PharmacyCheckoutFacade})}
+  \smartfigure[5.0cm]{../Diagrams/Fecade.pdf}{Biểu đồ lớp mẫu Facade (\texttt{ThanhToanFacade})}
 \end{frame}
 
 \subsection{4.4 Factory Method --- Khởi tạo bộ xuất báo cáo}
@@ -38,8 +38,8 @@
   \vspace{-0.40em}
   \begin{block}{\scriptsize Mục đích áp dụng}
     \scriptsize
-    \textbf{Factory Method:} Tách khởi tạo Excel/PDF qua \texttt{ReportExporterFactory} (\textbf{Live OCP}). \textbf{Builder:} \texttt{VietQrPayloadBuilder} dựng chuỗi EMVCo/NAPAS 247 + CRC-16 từ \texttt{appsettings.json} (100\% offline).
+    \textbf{Factory Method:} Tách khởi tạo Excel/PDF qua \texttt{NhaMayXuatBaoCaoFactory} (\textbf{Live OCP}). \textbf{Builder:} \texttt{BoTaoChuoiVietQrBuilder} dựng chuỗi EMVCo/NAPAS 247 + CRC-16 từ \texttt{appsettings.json} (100\% offline).
   \end{block}
   \vspace{-0.30em}
-  \smartfigure[5.0cm]{../Diagrams/Factory.pdf}{Biểu đồ lớp mẫu Factory Method (\texttt{ReportExporterFactory} \& \texttt{IReportExporter})}
+  \smartfigure[5.0cm]{../Diagrams/Factory.pdf}{Biểu đồ lớp mẫu Factory Method (\texttt{NhaMayXuatBaoCaoFactory} \& \texttt{IBoXuatBaoCao})}
 \end{frame}

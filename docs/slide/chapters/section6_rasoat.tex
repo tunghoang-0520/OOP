@@ -13,7 +13,7 @@
       \textbf{BFD} & \textbf{5} nhánh cấp 2 / \textbf{19} chức năng lá & \textbf{Entity/UML} & \textbf{19} Domain / \textbf{50} lớp \& interface (\textbf{0} Anemic) \\
       \textbf{Use Case} & \textbf{12} UC (\texttt{UC01--12}, 4 liên PH + SSE) & \textbf{Bảng 3NF} & \textbf{17} bảng (\textbf{27} FK, \textbf{34} chỉ mục, \textbf{5} cross-FK) \\
       \textbf{UI \& API} & \textbf{21} React (\textbf{5} M-D) / \textbf{15} Ctrl, \textbf{14} Repo & \textbf{Quy tắc} & \texttt{BR01--BR15} (13 lõi + 2 cảnh báo) + 3 RBAC \\
-      \textbf{Báo cáo} & \textbf{5} (\texttt{BC01--05}) + Dashboard SSE & \textbf{GoF} & \textbf{5} mẫu GoF + \texttt{DocumentAuditEngine} (LSP) \\
+      \textbf{Báo cáo} & \textbf{5} (\texttt{BC01--05}) + Dashboard SSE & \textbf{GoF} & \textbf{5} mẫu GoF + \texttt{BoKiemToanChungTu} (LSP) \\
       \textbf{Seed Data} & \textbf{102} thuốc, \textbf{104} lô, \textbf{6} PN, \textbf{8} HĐ & \textbf{Tests} & \textbf{85/85 PASS} (\textbf{68} Unit + \textbf{17} Int) \\
       \textbf{Sơ đồ} & Mermaid \texttt{01--07} + \texttt{BFD/Domain/GoF.pdf} & \textbf{Git nhóm} & \textbf{115} non-merge (\textbf{48.7\%} TV1 / \textbf{51.3\%} TV2) \\
       \bottomrule
@@ -34,12 +34,12 @@
       \textbf{Mã} & \textbf{Tiêu chí Trục I} & \textbf{Minh chứng kiểm toán (TV1 / TV2 / Chung)} & \textbf{Mức} & \textbf{Điểm} \\
       \midrule
       \textbf{1.1} & Quy mô BFD, UC, Form \& RBAC & \texttt{[TV1]} 8 Page Kho; \texttt{[TV2]} 9 Page; \texttt{[Chung]} 4 Page (\textbf{21} màn); đủ \textbf{5} nhánh BFD (\textbf{19} lá), \textbf{12} UC, 3 RBAC. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{1.2} & Master-Detail, Lọc \& Báo cáo & \textbf{5} M-D (\texttt{Import}, \texttt{Disposal}, \texttt{POS}, \texttt{Invoice}, \texttt{Return}); \texttt{BC01--05} xuất Excel/PDF sạch font. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{1.3} & Seed Data liên thông 2 PH & \texttt{02\_SeedData\_120Plus.sql}: \textbf{102} thuốc, \textbf{104} lô, \textbf{6} PN, \textbf{8} HĐ, \textbf{2} đổi trả, \textbf{2} hủy, \textbf{3} chi NCC. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{1.2} & Master-Detail, Lọc \& Báo cáo & \textbf{5} M-D (\texttt{PhieuNhap}, \texttt{PhieuXuatHuy}, \texttt{POS}, \texttt{HoaDon}, \texttt{PhieuDoiTra}); \texttt{BC01--05} xuất Excel/PDF sạch font. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{1.3} & Seed Data liên thông 2 PH & \texttt{02\_DuLieuMau\_120Plus.sql}: \textbf{102} thuốc, \textbf{104} lô, \textbf{6} PN, \textbf{8} HĐ, \textbf{2} đổi trả, \textbf{2} hủy, \textbf{3} chi NCC. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{1.4} & Đóng gói, Hồ sơ \& Git nhóm & Build 0 Warn/Err, Gói thực thi, Báo cáo/Slide PDF, \textbf{115} non-merge (5 tuần); \textcolor{hustred}{\textit{chỉ còn quay Video Demo 3--5p}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
-      \textbf{2.1} & UI/UX 1 Shell \& Validation 2 lớp & \texttt{MainShellLayout} đồng nhất \textbf{21} màn hình React; Client form + \texttt{DomainExceptionMiddleware}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{2.1} & UI/UX 1 Shell \& Validation 2 lớp & \texttt{KhungGiaoDienChinh} đồng nhất \textbf{21} màn hình React; Client form + \texttt{BoXuLyNgoaiLeNghiepVuMiddleware}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{2.2} & Ổn định, Bảo mật \& ACID & \textbf{0} \texttt{catch \{\}}, 100\% \texttt{SqlParameter} (\textbf{14/14} Repo, \textbf{15} Ctrl), PBKDF2+Salt, Rollback xuyên bảng. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{2.3} & Hiệu năng JOIN \& Config & \textbf{1} \texttt{appsettings.example.json} (0 hard-code), CTE+JOIN không N+1, \texttt{ResetDatabase.ps1}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{2.3} & Hiệu năng JOIN \& Config & \textbf{1} \texttt{appsettings.example.json} (0 hard-code), CTE+JOIN không N+1, \texttt{KhoiTaoLaiCSDL.ps1}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{2.4} & Clean Code \& Đồng nhất 2 TV & Chuẩn cây Solution, 0 dead code/helper trùng lặp, PR review chéo trước khi merge. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \bottomrule
     \end{tabular}}
@@ -60,7 +60,7 @@
       \midrule
       \textbf{3.1} & Khảo sát, Biểu mẫu, BFD \& UC & 4W+1H, \texttt{BM01--04}, \texttt{01\_BFD\_Diagram.md} (6 nhánh), \texttt{UC01--12} ánh xạ 100\% Form/Service. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{3.2} & ERD \& 19 Lớp Domain chung & \textbf{17} bảng 3NF (4 n--n), \textbf{19} lớp Domain dùng chung TV1--TV2, \textbf{0} Anemic, \textbf{0} trùng tên. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{3.3} & Quy tắc \& RBAC tại BLL & \texttt{BR01--BR15} cài trong Domain/Service + \texttt{RoleGuard.cs} chặn 3 vai trò tại BLL (\texttt{IT09--17}). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{3.3} & Quy tắc \& RBAC tại BLL & \texttt{BR01--BR15} cài trong Domain/Service + \texttt{KiemTraVaiTro.cs} chặn 3 vai trò tại BLL (\texttt{IT09--17}). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.1} & UML Tổng \& CSDL 3NF & \texttt{04\_UML\_Class\_Diagram.md} (\textbf{50} lớp/interface, 6 quan hệ), \textbf{27} FK trên \textbf{17} bảng 3NF (\textbf{5} cross-FK). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.2} & Sequence/State \& Call Stack & \texttt{SEQ-01..04} (\texttt{05\_Sequence\_Diagrams.md}), 2 State (\texttt{06\_State\_Diagrams.md}) \& State Guards. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.3} & Kiến trúc 3 tầng \& Headless & 7 \texttt{.csproj} tách \texttt{Shared}/\texttt{Inventory}/\texttt{Sales}/\texttt{Infra}/\texttt{WebApi}; \textbf{0} Circular Dep; \textbf{68/68} Unit PASS. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
@@ -81,10 +81,10 @@
       \toprule
       \textbf{Mã} & \textbf{Tiêu chí Trục II (4.4--5.3)} & \textbf{Minh chứng kiểm toán (A $\leftrightarrow$ B)} & \textbf{Mức} & \textbf{Điểm} \\
       \midrule
-      \textbf{4.4} & Bất biến \& Cross-Module LSP & \textbf{0} \texttt{public set} mutable, \texttt{IReadOnlyList<T>}, \texttt{DocumentAuditEngine} đa hình 5 chứng từ (\textbf{0} cast). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
-      \textbf{4.5} & SOLID \& Hợp đồng Interface & \texttt{IInventoryService}/\texttt{IInventoryQueryService} (ISP), 100\% Constructor Injection tại \texttt{PharmacyComposition}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{4.4} & Bất biến \& Cross-Module LSP & \textbf{0} \texttt{public set} mutable, \texttt{IReadOnlyList<T>}, \texttt{BoKiemToanChungTu} đa hình 5 chứng từ (\textbf{0} cast). & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{4.5} & SOLID \& Hợp đồng Interface & \texttt{IDichVuKho}/\texttt{IDichVuTruyVanKho} (ISP), 100\% Constructor Injection tại \texttt{CauHinhPhuThuoc}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{4.6} & 5 GoF Patterns \& Live OCP & \texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory}, \texttt{Builder}; \textcolor{hustred}{\textit{cần diễn tập thêm Live OCP 2--3p tắt AI cho cả 2 TV}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
-      \textbf{5.1} & Ma trận Test \& Unit (Mock) & \textbf{68/68 PASS} Headless (\texttt{Test\_Matrix.md}), Mock chéo \texttt{IPharmacyEventBus}/\texttt{IInventoryService}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
+      \textbf{5.1} & Ma trận Test \& Unit (Mock) & \textbf{68/68 PASS} Headless (\texttt{Test\_Matrix.md}), Mock chéo \texttt{ITrucSuKienNhaThuoc}/\texttt{IDichVuKho}. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{5.2} & Integration, Rollback \& RBAC & \textbf{17/17} Integration PASS trên SQL Server thật; Fault-Injection Rollback \& RBAC BLL. & \textbf{\textcolor{pharmteal}{A}} & 0.500 \\
       \textbf{5.3} & Mutation, Debug \& Hỏi chéo & Diệt \textbf{3/3} đột biến (Chương 5 báo cáo); \textcolor{hustred}{\textit{cần diễn tập thêm Fault-Injection \& hỏi chéo TV1$\leftrightarrow$TV2}}. & \textbf{\textcolor{hustblue}{B}} & 0.375 \\
       \bottomrule
@@ -145,13 +145,13 @@
       \textbf{Thành viên} & \textbf{Phạm vi công việc đảm nhiệm (Phân công dọc)} & \textbf{Git} & \textbf{Hệ số} & \textbf{Điểm (Lần 1)} \\
       \midrule
       \textbf{TV1: Lâm Quý Đô} \newline (\texttt{202418868}) &
-      Phân hệ \textbf{Kho thuốc, Lô FEFO, Nhập hàng, Xuất hủy \& Công nợ NCC}: \texttt{8} Page Kho, \texttt{2} M-D, \texttt{BC01--02}, \texttt{Factory}, \texttt{AlertObserver}, \texttt{BaseDocument}/\texttt{DocumentAuditEngine}. &
+      Phân hệ \textbf{Kho thuốc, Lô FEFO, Nhập hàng, Xuất hủy \& Công nợ NCC}: \texttt{8} Page Kho, \texttt{2} M-D, \texttt{BC01--02}, \texttt{Factory}, \texttt{QuanSatTonThap/CanHanObserver}, \texttt{ChungTuCoSo}/\texttt{BoKiemToanChungTu}. &
       \textbf{48.7\%} &
       \textbf{1.00} &
       \textbf{\textcolor{hustblue}{9.5 / 10.0}} \\
       \midrule
       \textbf{TV2: Hoàng Vũ Tùng} \newline (\texttt{202419012}) &
-      Phân hệ \textbf{Bán thuốc POS, Khuyến mãi, Đổi trả, KH \& Báo cáo}: \texttt{9} Page Bán hàng + \texttt{4} Chung, \texttt{3} M-D, \texttt{BC03--05}, \texttt{Strategy}, \texttt{Facade}, \texttt{Builder}, \texttt{EventBus}. &
+      Phân hệ \textbf{Bán thuốc POS, Khuyến mãi, Đổi trả, KH \& Báo cáo}: \texttt{9} Page Bán hàng + \texttt{4} Chung, \texttt{3} M-D, \texttt{BC03--05}, \texttt{Strategy}, \texttt{Facade}, \texttt{Builder}, \texttt{TrucSuKienNhaThuoc}. &
       \textbf{51.3\%} &
       \textbf{1.00} &
       \textbf{\textcolor{hustblue}{9.5 / 10.0}} \\

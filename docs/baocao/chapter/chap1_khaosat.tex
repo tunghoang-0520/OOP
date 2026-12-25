@@ -9,7 +9,7 @@ Tại Việt Nam, hoạt động bán lẻ thuốc chịu sự điều chỉnh t
 
 \begin{enumerate}
 	\item \textbf{Khó khăn trong theo dõi lô thuốc và hạn dùng:} Một mặt hàng thuốc thường có nhiều lô nhập tại các thời điểm khác nhau với hạn sử dụng khác nhau. Khi bán hàng thủ công, dược sĩ khó thực hiện chính xác nguyên tắc \textit{hết hạn trước xuất trước} FEFO, dẫn đến tồn đọng hàng cận date, quá hạn gây thất thoát tài chính hoặc nguy cơ bán nhầm thuốc hết hạn cho người bệnh.
-	\item \textbf{Thiếu kiểm soát thuốc kê đơn Rx và dị ứng lâm sàng:} Thuốc kê đơn đòi hỏi đánh dấu cờ \texttt{IsPrescriptionDrug} và rà soát thủ công tiền sử dị ứng \texttt{AllergyNotes} trên hồ sơ khách hàng. Nếu không có cơ chế cảnh báo tự động ngay trên giao diện bán hàng, nhân viên quầy thuốc rất dễ bỏ sót chống chỉ định khi phục vụ giờ cao điểm.
+	\item \textbf{Thiếu kiểm soát thuốc kê đơn Rx và dị ứng lâm sàng:} Thuốc kê đơn đòi hỏi đánh dấu cờ \texttt{LaThuocKeDon} và rà soát thủ công tiền sử dị ứng \texttt{GhiChuDiUng} trên hồ sơ khách hàng. Nếu không có cơ chế cảnh báo tự động ngay trên giao diện bán hàng, nhân viên quầy thuốc rất dễ bỏ sót chống chỉ định khi phục vụ giờ cao điểm.
 	\item \textbf{Sai lệch giá vốn lịch sử theo từng lô nhập:} Giá nhập từ nhà cung cấp và giá niêm yết bán lẻ biến động theo từng đợt nhập hàng. Việc lưu trữ đơn giá duy nhất ở bảng danh mục làm sai lệch hoàn toàn biên lợi nhuận gộp khi tính toán trên hóa đơn bán hoặc phiếu đổi trả phát sinh sau nhiều tháng.
 	\item \textbf{Thiếu phân quyền nhân sự và dấu vết kiểm toán:} Khi nhiều nhân viên thuộc các vai trò \textit{Quản trị viên / Chủ nhà thuốc}, \textit{Thủ kho} và \textit{Dược sĩ bán hàng} sử dụng chung một tài khoản, hệ thống không thể quy trách nhiệm khi thất thoát doanh thu, sửa xóa chứng từ nhập kho hay xuất hủy thuốc.
 \end{enumerate}
@@ -90,7 +90,7 @@ Hình~\ref{fig:4w1h} và Bảng~\ref{tab:4w1h} tổng hợp kết quả khảo s
     \node[centerbox] (core) {PharmCare Pro\\(Hệ thống Quản lý\\Nhà thuốc GPP)};
 
     \node[satbox, above left=0.8cm and 0.9cm of core] (what) {\textbf{WHAT (Làm gì?)}\\Quản lý kho lô/FEFO, nhập xuất hủy, bán hàng POS, thuốc Rx, công nợ NCC, VietQR, báo cáo \texttt{BC01--BC05}.};
-    \node[satbox, above right=0.8cm and 0.9cm of core] (who) {\textbf{WHO (Ai dùng?)}\\3 vai trò RBAC: Quản trị viên (\texttt{Admin}), Thủ kho (\texttt{WarehouseManager}), Dược sĩ (\texttt{Pharmacist}).};
+    \node[satbox, above right=0.8cm and 0.9cm of core] (who) {\textbf{WHO (Ai dùng?)}\\3 vai trò RBAC: Quản trị viên (\texttt{QuanTriVien}), Thủ kho (\texttt{ThuKho}), Dược sĩ (\texttt{DuocSi}).};
     \node[satbox, below left=0.8cm and 0.9cm of core] (where) {\textbf{WHERE (Ở đâu?)}\\01 nhà thuốc chuẩn GPP (TT \texttt{02/2018/TT-BYT}); LAN nội bộ: API \texttt{.NET 8} (\texttt{:5000}) \& SPA \texttt{React 19} (\texttt{:5173} / \texttt{wwwroot}).};
     \node[satbox, below right=0.8cm and 0.9cm of core] (when) {\textbf{WHEN (Khi nào?)}\\Thời gian thực khi nhập kho, bán hàng, đổi trả; cảnh báo SSE \texttt{30/60/90} ngày; đối soát kỳ.};
     \node[satbox, below=0.55cm of $(where.south)!0.5!(when.south)$, text width=10.5cm] (how) {\textbf{HOW (Như thế nào?)}\\Kiến trúc 3-Layer Modular Monolith (\texttt{.NET 8} + \texttt{React 19} + \texttt{SQL Server 3NF} 17 bảng), 5 GoF Patterns, 21 trang React, xuất báo cáo \texttt{.xlsx}/\texttt{.pdf}.};
@@ -118,7 +118,7 @@ Hình~\ref{fig:4w1h} và Bảng~\ref{tab:4w1h} tổng hợp kết quả khảo s
 \midrule
 \textbf{What} & Hệ thống quản lý những gì? & Quản lý danh mục thuốc \& quy đổi đơn vị, lô nhập \& hạn dùng FEFO, công nợ NCC, bán hàng POS, phân loại thuốc Rx, hồ sơ dị ứng khách hàng, khuyến mãi, đổi trả 7 ngày, kiểm kê, xuất hủy và 5 báo cáo \texttt{BC01--BC05} kèm Dashboard thời gian thực. \\
 \addlinespace[3pt]
-\textbf{Who} & Ai là người sử dụng? & Ba vai trò RBAC chuẩn hóa từ mã nguồn gồm: \textbf{\texttt{Admin}} -- Quản trị viên hay Chủ nhà thuốc, phụ trách quản trị tài khoản, ma trận phân quyền RBAC động, duyệt xuất hủy \texttt{BR04}, hủy hóa đơn trong 24h \texttt{BR09} và xem \texttt{BC05}; \textbf{\texttt{WarehouseManager}} -- Thủ kho, phụ trách danh mục thuốc/NCC, nhập kho \& sinh lô FEFO, kiểm kê, lập phiếu xuất hủy, thanh toán công nợ NCC và xem \texttt{BC01--BC02}; \textbf{\texttt{Pharmacist}} -- Dược sĩ bán hàng, phụ trách bán hàng POS OTC/Rx, cảnh báo dị ứng khách hàng, đổi trả 7 ngày và xem \texttt{BC03--BC04}. \\
+\textbf{Who} & Ai là người sử dụng? & Ba vai trò RBAC chuẩn hóa từ mã nguồn gồm: \textbf{\texttt{QuanTriVien}} -- Quản trị viên hay Chủ nhà thuốc, phụ trách quản trị tài khoản, ma trận phân quyền RBAC động, duyệt xuất hủy \texttt{BR04}, hủy hóa đơn trong 24h \texttt{BR09} và xem \texttt{BC05}; \textbf{\texttt{ThuKho}} -- Thủ kho, phụ trách danh mục thuốc/NCC, nhập kho \& sinh lô FEFO, kiểm kê, lập phiếu xuất hủy, thanh toán công nợ NCC và xem \texttt{BC01--BC02}; \textbf{\texttt{DuocSi}} -- Dược sĩ bán hàng, phụ trách bán hàng POS OTC/Rx, cảnh báo dị ứng khách hàng, đổi trả 7 ngày và xem \texttt{BC03--BC04}. \\
 \addlinespace[3pt]
 \textbf{Where} & Triển khai ở đâu? & Tại 01 cơ sở nhà thuốc bán lẻ chuẩn GPP theo Thông tư \texttt{02/2018/TT-BYT} trên mạng nội bộ LAN hoặc máy chủ cục bộ, phục vụ đồng thời quầy bán hàng POS và khu vực kho thuốc với Backend API \texttt{.NET 8} ở cổng \texttt{5000} và SPA \texttt{React 19} ở cổng \texttt{5173} khi phát triển hoặc đóng gói \texttt{wwwroot} khi triển khai. \\
 \addlinespace[3pt]
@@ -186,19 +186,19 @@ Bảng~\ref{tab:phantich_bm} phân tích các trường thông tin trọng yếu
 \toprule
 \textbf{Mã} & \textbf{Tên biểu mẫu} & \textbf{Trường dữ liệu trọng yếu} & \textbf{Ý nghĩa thiết kế \& tách giá lịch sử} \\
 \midrule
-\textbf{BM01} & Phiếu nhập kho & Mã phiếu, NCC, Số lô \texttt{BatchNumber}, Ngày SX, Hạn dùng \texttt{ExpiryDate}, Số lượng nhập, Đơn giá nhập \texttt{UnitImportPrice}. & Lưu cứng \texttt{UnitImportPrice} trên từng lô để cố định giá vốn nhập của lô đó, không bị ảnh hưởng khi bảng giá NCC thay đổi về sau. \\
+\textbf{BM01} & Phiếu nhập kho & Mã phiếu, NCC, Số lô \texttt{BatchNumber}, Ngày SX, Hạn dùng \texttt{HanSuDung}, Số lượng nhập, Đơn giá nhập \texttt{GiaNhapDonVi}. & Lưu cứng \texttt{GiaNhapDonVi} trên từng lô để cố định giá vốn nhập của lô đó, không bị ảnh hưởng khi bảng giá NCC thay đổi về sau. \\
 \addlinespace[3pt]
-\textbf{BM02} & Hóa đơn POS & Số hóa đơn, Khách hàng, Chiết khấu/KM, Phương thức thanh toán (Tiền mặt / VietQR), Giá bán lịch sử \texttt{HistoricalUnitPrice}, Giá vốn lô FEFO \texttt{HistoricalCostPrice}, Chi tiết phân bổ lô FEFO. & Lưu đồng thời \texttt{HistoricalUnitPrice} và \texttt{HistoricalCostPrice} tại thời điểm xuất hóa đơn giúp tính chính xác doanh thu, lợi nhuận gộp và số tiền hoàn lại khi khách đổi trả dù giá niêm yết hoặc giá nhập lô mới đã thay đổi. \\
+\textbf{BM02} & Hóa đơn POS & Số hóa đơn, Khách hàng, Chiết khấu/KM, Phương thức thanh toán (Tiền mặt / VietQR), Giá bán lịch sử \texttt{DonGiaBanLichSu}, Giá vốn lô FEFO \texttt{GiaVonLichSu}, Chi tiết phân bổ lô FEFO. & Lưu đồng thời \texttt{DonGiaBanLichSu} và \texttt{GiaVonLichSu} tại thời điểm xuất hóa đơn giúp tính chính xác doanh thu, lợi nhuận gộp và số tiền hoàn lại khi khách đổi trả dù giá niêm yết hoặc giá nhập lô mới đã thay đổi. \\
 \addlinespace[3pt]
-\textbf{BM03} & Đơn thuốc Rx & Phân loại \texttt{IsPrescriptionDrug}, thông tin đối chiếu dị ứng \texttt{AllergyNotes} của khách hàng, danh sách thuốc kê, xác nhận dược sĩ tại quầy POS. & Hỗ trợ dược sĩ phân biệt nhanh thuốc kê đơn (Rx) và thuốc không kê đơn (OTC), hiển thị cảnh báo đỏ dị ứng ngay trên màn hình bán hàng và thống kê tách kênh tại \texttt{BC03--BC04}. \\
+\textbf{BM03} & Đơn thuốc Rx & Phân loại \texttt{LaThuocKeDon}, thông tin đối chiếu dị ứng \texttt{GhiChuDiUng} của khách hàng, danh sách thuốc kê, xác nhận dược sĩ tại quầy POS. & Hỗ trợ dược sĩ phân biệt nhanh thuốc kê đơn (Rx) và thuốc không kê đơn (OTC), hiển thị cảnh báo đỏ dị ứng ngay trên màn hình bán hàng và thống kê tách kênh tại \texttt{BC03--BC04}. \\
 \addlinespace[3pt]
-\textbf{BM04} & Phiếu kiểm kê / Xuất hủy & Mã biên bản, Loại phiếu Kiểm kê hoặc Xuất hủy, Số lô, Tồn hệ thống, Tồn thực tế, Chênh lệch, Lý do hủy, Người duyệt. & Mọi điều chỉnh tăng/giảm tồn kho đều đi qua chứng từ duyệt hai cấp và được tổng hợp qua \texttt{DocumentAuditEngine} theo cơ chế kiểm toán chứng từ đa hình LSP. \\
+\textbf{BM04} & Phiếu kiểm kê / Xuất hủy & Mã biên bản, Loại phiếu Kiểm kê hoặc Xuất hủy, Số lô, Tồn hệ thống, Tồn thực tế, Chênh lệch, Lý do hủy, Người duyệt. & Mọi điều chỉnh tăng/giảm tồn kho đều đi qua chứng từ duyệt hai cấp và được tổng hợp qua \texttt{BoKiemToanChungTu} theo cơ chế kiểm toán chứng từ đa hình LSP. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Danh mục 5 báo cáo nghiệp vụ \texttt{BC01--BC05}}
-Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} thông qua \texttt{ReportsController}. Toàn bộ 5 báo cáo hỗ trợ xem trực tuyến và xuất tệp \texttt{.xlsx} định dạng chuẩn bằng \texttt{ClosedXML}, cũng như xuất định dạng \texttt{.pdf} bằng \texttt{QuestPDF} kết hợp font tiếng Việt \texttt{arial.ttf}~\cite{closedxml_questpdf}.
+Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} thông qua \texttt{BaoCaoController}. Toàn bộ 5 báo cáo hỗ trợ xem trực tuyến và xuất tệp \texttt{.xlsx} định dạng chuẩn bằng \texttt{ClosedXML}, cũng như xuất định dạng \texttt{.pdf} bằng \texttt{QuestPDF} kết hợp font tiếng Việt \texttt{arial.ttf}~\cite{closedxml_questpdf}.
 
 \begin{table}[htbp]
 \centering
@@ -210,17 +210,17 @@ Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} thông
 \toprule
 \textbf{Mã} & \textbf{Tên báo cáo / Chức năng} & \textbf{Chỉ tiêu thống kê chính} & \textbf{Phân hệ phụ trách} \\
 \midrule
-\textbf{BC01} & Báo cáo Tồn kho & Tổng tồn theo thuốc và từng số lô, ngưỡng tồn tối thiểu, danh sách lô cận date theo mốc \texttt{30/60/90} ngày và lô đã hết hạn. & TV1 -- \texttt{Pharmacy.\allowbreak Inventory} \\
+\textbf{BC01} & Báo cáo Tồn kho & Tổng tồn theo thuốc và từng số lô, ngưỡng tồn tối thiểu, danh sách lô cận date theo mốc \texttt{30/60/90} ngày và lô đã hết hạn. & TV1 -- \texttt{NhaThuoc.KhoThuoc} \\
 \addlinespace[3pt]
-\textbf{BC02} & Nhập hàng theo kỳ \& Công nợ Nhà cung cấp & Tổng hợp phiếu nhập theo kỳ \texttt{BM01}, giá trị nhập theo \texttt{UnitImportPrice}, dư nợ đầu kỳ, thanh toán trong kỳ và dư nợ cuối kỳ theo từng NCC. & TV1 -- \texttt{Pharmacy.\allowbreak Inventory} \\
+\textbf{BC02} & Nhập hàng theo kỳ \& Công nợ Nhà cung cấp & Tổng hợp phiếu nhập theo kỳ \texttt{BM01}, giá trị nhập theo \texttt{GiaNhapDonVi}, dư nợ đầu kỳ, thanh toán trong kỳ và dư nợ cuối kỳ theo từng NCC. & TV1 -- \texttt{NhaThuoc.KhoThuoc} \\
 \addlinespace[3pt]
-\textbf{BC03} & Doanh thu theo kỳ / nhân viên \& Lợi nhuận gộp & Doanh thu thuần tách riêng kênh OTC và Rx, giảm giá khuyến mãi, giá vốn theo \texttt{HistoricalCostPrice}, lợi nhuận gộp theo kỳ và theo từng nhân viên. & TV2 -- \texttt{Pharmacy.\allowbreak Sales} \\
+\textbf{BC03} & Doanh thu theo kỳ / nhân viên \& Lợi nhuận gộp & Doanh thu thuần tách riêng kênh OTC và Rx, giảm giá khuyến mãi, giá vốn theo \texttt{GiaVonLichSu}, lợi nhuận gộp theo kỳ và theo từng nhân viên. & TV2 -- \texttt{NhaThuoc.BanHang} \\
 \addlinespace[3pt]
-\textbf{BC04} & Thống kê Khách hàng \& Tình hình tiêu thụ Đơn thuốc Rx & Tần suất mua hàng, tổng chi tiêu khách hàng, hồ sơ dị ứng và thống kê tỷ lệ/sản lượng tiêu thụ thuốc kê đơn Rx so với thuốc không kê đơn OTC. & TV2 -- \texttt{Pharmacy.\allowbreak Sales} \\
+\textbf{BC04} & Thống kê Khách hàng \& Tình hình tiêu thụ Đơn thuốc Rx & Tần suất mua hàng, tổng chi tiêu khách hàng, hồ sơ dị ứng và thống kê tỷ lệ/sản lượng tiêu thụ thuốc kê đơn Rx so với thuốc không kê đơn OTC. & TV2 -- \texttt{NhaThuoc.BanHang} \\
 \addlinespace[3pt]
-\textbf{BC05} & Tổng hợp Nhập -- Xuất -- Tồn \& Lợi nhuận gộp liên phân hệ & Đối soát liên phân hệ \texttt{TV1} $\leftrightarrow$ \texttt{TV2}: tồn đầu kỳ, nhập kho, xuất bán/đổi trả/xuất hủy, tồn cuối kỳ và lợi nhuận gộp tổng hợp, chỉ \texttt{Admin} được xem. & Liên PH -- \texttt{Pharmacy.\allowbreak Sales}, chỉ \texttt{Admin} \\
+\textbf{BC05} & Tổng hợp Nhập -- Xuất -- Tồn \& Lợi nhuận gộp liên phân hệ & Đối soát liên phân hệ \texttt{TV1} $\leftrightarrow$ \texttt{TV2}: tồn đầu kỳ, nhập kho, xuất bán/đổi trả/xuất hủy, tồn cuối kỳ và lợi nhuận gộp tổng hợp, chỉ \texttt{QuanTriVien} được xem. & Liên PH -- \texttt{NhaThuoc.BanHang}, chỉ \texttt{QuanTriVien} \\
 \addlinespace[3pt]
-\textbf{--} & Dashboard \& Cảnh báo Realtime (SSE) & Tổng hợp KPI doanh thu, tồn kho, đơn hàng và đẩy thông báo tức thời lô tồn thấp, lô cận date qua giao thức Server-Sent Events (Observer pattern). & Liên PH -- \texttt{Events\allowbreak Controller} \\
+\textbf{--} & Dashboard \& Cảnh báo Realtime (SSE) & Tổng hợp KPI doanh thu, tồn kho, đơn hàng và đẩy thông báo tức thời lô tồn thấp, lô cận date qua giao thức Server-Sent Events (Observer pattern). & Liên PH -- \texttt{SuKienController} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -228,11 +228,11 @@ Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} thông
 \subsection{Phân nhóm dữ liệu nghiệp vụ cốt lõi}
 Từ các biểu mẫu và báo cáo trên, dữ liệu của hệ thống được phân thành 5 nhóm logic làm cơ sở cho thiết kế CSDL 3NF gồm 17 bảng ở Chương~\ref{chap:thietke}:
 \begin{enumerate}
-	\item \textbf{Nhóm Danh mục thuốc \& Quy đổi đơn vị:} Thuốc, hoạt chất, phân loại kê đơn Rx/OTC, đơn vị cơ sở và hệ số quy đổi từ Hộp, Vỉ đến Viên (\texttt{Drug}, \texttt{DrugUnitConversion}).
-	\item \textbf{Nhóm Kho thuốc \& Lô hàng:} Lô thuốc, số lượng khả dụng, ngày sản xuất, hạn sử dụng, đơn giá nhập lịch sử, biên bản kiểm kê và xuất hủy (\texttt{DrugBatch}, \texttt{DisposalReceipt}, \texttt{DisposalReceiptItem}).
-	\item \textbf{Nhóm Nhà cung cấp \& Công nợ:} Thông tin NCC, phiếu nhập kho, chi tiết phiếu nhập, phiếu thanh toán công nợ NCC (\texttt{Supplier}, \texttt{ImportReceipt}, \texttt{ImportReceiptItem}, \texttt{SupplierDebtPayment}).
-	\item \textbf{Nhóm Bán hàng POS, Khách hàng \& Khuyến mãi:} Khách hàng, tiền sử dị ứng \texttt{AllergyNotes}, chương trình khuyến mãi, hóa đơn bán, chi tiết phân bổ lô và đổi trả 7 ngày (\texttt{Customer}, \texttt{Promotion}, \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{ReturnReceipt}, \texttt{ReturnReceiptItem}).
-	\item \textbf{Nhóm Bảo mật \& Phân quyền RBAC động:} Tài khoản người dùng với mật khẩu băm \texttt{PBKDF2} và ma trận phân quyền RBAC động (\texttt{User}, \texttt{RbacPermissionMatrix}).
+	\item \textbf{Nhóm Danh mục thuốc \& Quy đổi đơn vị:} Thuốc, hoạt chất, phân loại kê đơn Rx/OTC, đơn vị cơ sở và hệ số quy đổi từ Hộp, Vỉ đến Viên (\texttt{Thuoc}, \texttt{QuyDoiDonViThuoc}).
+	\item \textbf{Nhóm Kho thuốc \& Lô hàng:} Lô thuốc, số lượng khả dụng, ngày sản xuất, hạn sử dụng, đơn giá nhập lịch sử, biên bản kiểm kê và xuất hủy (\texttt{LoThuoc}, \texttt{PhieuXuatHuy}, \texttt{ChiTietPhieuXuatHuy}).
+	\item \textbf{Nhóm Nhà cung cấp \& Công nợ:} Thông tin NCC, phiếu nhập kho, chi tiết phiếu nhập, phiếu thanh toán công nợ NCC (\texttt{NhaCungCap}, \texttt{PhieuNhap}, \texttt{ChiTietPhieuNhap}, \texttt{PhieuThanhToanCongNo}).
+	\item \textbf{Nhóm Bán hàng POS, Khách hàng \& Khuyến mãi:} Khách hàng, tiền sử dị ứng \texttt{GhiChuDiUng}, chương trình khuyến mãi, hóa đơn bán, chi tiết phân bổ lô và đổi trả 7 ngày (\texttt{KhachHang}, \texttt{KhuyenMai}, \texttt{HoaDon}, \texttt{ChiTietHoaDon}, \texttt{PhieuDoiTra}, \texttt{ChiTietPhieuDoiTra}).
+	\item \textbf{Nhóm Bảo mật \& Phân quyền RBAC động:} Tài khoản người dùng với mật khẩu băm \texttt{PBKDF2} và ma trận phân quyền RBAC động (\texttt{NguoiDung}, \texttt{MaTranPhanQuyen}).
 \end{enumerate}
 
 \subsection{Các quy trình nghiệp vụ cốt lõi}
@@ -250,7 +250,7 @@ Hình~\ref{fig:4quytrinh} mô tả bốn quy trình nghiệp vụ khép kín tro
     % Row 1: Nhap kho & Cong no
     \node[titlebox] (t1) {QT1: Nhập kho\\\& Công nợ};
     \node[proc, right=of t1] (p11) {Lập phiếu nhập \texttt{BM01}, chọn NCC};
-    \node[proc, right=of p11] (p12) {Sinh lô mới, lưu \texttt{UnitImportPrice}};
+    \node[proc, right=of p11] (p12) {Sinh lô mới, lưu \texttt{GiaNhapDonVi}};
     \node[proc, right=of p12] (p13) {Cộng tồn kho \& ghi tăng công nợ NCC};
     \draw[lead] (t1) -- (p11);
     \draw[arr] (p11) -- (p12);

@@ -1,19 +1,19 @@
 import type { TrangThaiChungTu } from '../../../thuVien/dinhDang';
 
-export interface DrugDto {
+export interface ThuocNhapKhoDto {
   idThuoc: number;
   maThuoc: string;
   tenThuoc: string;
   donViTinh: string;
 }
 
-export interface SupplierDto {
+export interface NhaCungCapNhapKhoDto {
   id: number;
   maNhaCungCap: string;
   tenNhaCungCap: string;
 }
 
-export interface ImportReceiptItemDto {
+export interface ChiTietPhieuNhapDto {
   idThuoc: number;
   soLo: string;
   ngaySanXuat: string;
@@ -22,7 +22,7 @@ export interface ImportReceiptItemDto {
   donGiaNhap: number;
 }
 
-export interface ImportReceiptDto {
+export interface PhieuNhapDto {
   id: number;
   maPhieuNhap: string;
   ngayLap: string;
@@ -34,10 +34,10 @@ export interface ImportReceiptDto {
   soTienVat?: number;
   soTienDaThanhToan?: number;
   tongTienNhap?: number;
-  danhSachChiTiet: ImportReceiptItemDto[];
+  danhSachChiTiet: ChiTietPhieuNhapDto[];
 }
 
-export interface WorkingImportLine {
+export interface DongNhapDangSoan {
   idThuoc: number;
   soLo: string;
   ngaySanXuat: string;
@@ -46,7 +46,7 @@ export interface WorkingImportLine {
   donGiaNhap: number;
 }
 
-export function escapeHtml(value: string): string {
+export function thoatKyTuHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

@@ -1,13 +1,13 @@
 import { BieuNguLoiBieuMau } from '../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
-import { PosReceiptModal } from './banHangTaiQuay/HopThoaiHoaDonPos';
-import { PosDrugSearchPanel } from './banHangTaiQuay/KhungTimThuocPos';
-import { PosCartPanel } from './banHangTaiQuay/BangGioHangPos';
-import { PosCustomerPromoPanel } from './banHangTaiQuay/KhungKhachHangKhuyenMaiPos';
-import { PosPaymentPanel } from './banHangTaiQuay/KhungThanhToanPos';
-import { usePosCheckout } from './banHangTaiQuay/useThanhToanPos';
+import { HopThoaiHoaDonPos } from './banHangTaiQuay/HopThoaiHoaDonPos';
+import { KhungTimThuocPos } from './banHangTaiQuay/KhungTimThuocPos';
+import { BangGioHangPos } from './banHangTaiQuay/BangGioHangPos';
+import { KhungKhachHangKhuyenMaiPos } from './banHangTaiQuay/KhungKhachHangKhuyenMaiPos';
+import { KhungThanhToanPos } from './banHangTaiQuay/KhungThanhToanPos';
+import { useThanhToanPos } from './banHangTaiQuay/useThanhToanPos';
 
 export function TrangBanHangTaiQuay() {
-  const state = usePosCheckout();
+  const state = useThanhToanPos();
   const {
     pharmacyProfile,
     drugSearch,
@@ -32,7 +32,7 @@ export function TrangBanHangTaiQuay() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <PosDrugSearchPanel
+        <KhungTimThuocPos
           drugSearch={drugSearch}
           onDrugSearchChange={setDrugSearch}
           filteredDrugs={filteredDrugs}
@@ -40,7 +40,7 @@ export function TrangBanHangTaiQuay() {
           onAddDrug={addDrugToCart}
         />
         <div className="lg:col-span-5 space-y-4">
-          <PosCartPanel
+          <BangGioHangPos
             cart={cart}
             setCart={setCart}
             onClearManualPromo={() => setManualPromoOverride(false)}
@@ -49,13 +49,13 @@ export function TrangBanHangTaiQuay() {
           />
           <div className="bg-surface-lowest rounded-xl border border-border-hairline shadow-clinical p-5 space-y-3.5 lg:sticky lg:top-20">
             <BieuNguLoiBieuMau thongBao={error} />
-            <PosCustomerPromoPanel state={state} />
-            <PosPaymentPanel state={state} />
+            <KhungKhachHangKhuyenMaiPos state={state} />
+            <KhungThanhToanPos state={state} />
           </div>
         </div>
       </div>
 
-      <PosReceiptModal
+      <HopThoaiHoaDonPos
         completedReceipt={completedReceipt}
         onClose={() => setCompletedReceipt(null)}
         pharmacyProfile={pharmacyProfile}

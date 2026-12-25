@@ -10,8 +10,8 @@
       \toprule
       \textbf{Bộ kiểm thử} & \textbf{Kết quả} & \textbf{Phạm vi kiểm chứng chính} & \textbf{Môi trường} \\
       \midrule
-      \texttt{Pharmacy.UnitTests} & \textbf{68 / 68 PASS} & FEFO, \texttt{BR01--15}, ĐVT, Facade, GoF & Headless 0 DB / 0 Infra \\
-      \texttt{Pharmacy.IntegrationTests} & \textbf{17 / 17 PASS} & \texttt{IT01--17}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
+      \texttt{NhaThuoc.KiemThuDonVi} & \textbf{68 / 68 PASS} & FEFO, \texttt{BR01--15}, ĐVT, Facade, GoF & Headless 0 DB / 0 Infra \\
+      \texttt{NhaThuoc.KiemThuTichHop} & \textbf{17 / 17 PASS} & \texttt{IT01--17}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
       \midrule
       \textbf{Toàn bộ Solution} & \textbf{85 / 85 PASS} & \textbf{2 dự án xUnit / 7 \texttt{.csproj}: 0 Warning/Error} & \textbf{100\% PASS} \\
       \bottomrule
@@ -35,8 +35,8 @@
     at ([xshift=0.45cm]m1.west) {\#1};
     \node[anchor=west, text width=12.1cm, align=left, font=\footnotesize, text=black]
     at ([xshift=0.90cm]m1.west) {
-      \textbf{\textcolor{hustblue}{Sai biên tại \texttt{FefoAllocator.cs:56}:}}
-      Đổi \texttt{<} thành \texttt{<=} khi kiểm tra số lượng tồn theo lô $\rightarrow$ \texttt{UT05} bắt \textbf{\textcolor{hustred}{FAIL}} ngay với \texttt{InsufficientStockException}.
+      \textbf{\textcolor{hustblue}{Sai biên tại \texttt{BoPhanBoFefo.cs:56}:}}
+      Đổi \texttt{<} thành \texttt{<=} khi kiểm tra số lượng tồn theo lô $\rightarrow$ \texttt{UT05} bắt \textbf{\textcolor{hustred}{FAIL}} ngay với \texttt{NgoaiLeKhongDuTonKho}.
     };
 
     % Card 02
@@ -46,7 +46,7 @@
     at ([xshift=0.45cm]m2.west) {\#2};
     \node[anchor=west, text width=12.1cm, align=left, font=\footnotesize, text=black]
     at ([xshift=0.90cm]m2.west) {
-      \textbf{\textcolor{pharmteal}{Tiêm lỗi \texttt{\_supplierRepo.Update} tại \texttt{ProcurementService.cs}:}}
+      \textbf{\textcolor{pharmteal}{Tiêm lỗi \texttt{\_khoNhaCungCap.CapNhat} tại \texttt{DichVuNhapHang.cs}:}}
       Mô phỏng lỗi cập nhật công nợ NCC sau khi sinh lô $\rightarrow$ \texttt{IT05} bắt \textbf{\textcolor{hustred}{FAIL}} nếu thiếu rollback ACID.
     };
 
@@ -57,8 +57,8 @@
     at ([xshift=0.45cm]m3.west) {\#3};
     \node[anchor=west, text width=12.1cm, align=left, font=\footnotesize, text=black]
     at ([xshift=0.90cm]m3.west) {
-      \textbf{\textcolor{hustred}{Bỏ \texttt{RoleGuard} tại \texttt{StockDisposalService.cs}:}}
-      Tài khoản \texttt{Pharmacist} / \texttt{WarehouseManager} gọi duyệt xuất hủy $\rightarrow$ \texttt{IT09} bắt \textbf{\textcolor{hustred}{FAIL}} (thiếu \texttt{UnauthorizedAccessDomainException}).
+      \textbf{\textcolor{hustred}{Bỏ \texttt{KiemTraVaiTro} tại \texttt{DichVuXuatHuyKho.cs}:}}
+      Tài khoản \texttt{DuocSi} / \texttt{ThuKho} gọi duyệt xuất hủy $\rightarrow$ \texttt{IT09} bắt \textbf{\textcolor{hustred}{FAIL}} (thiếu \texttt{NgoaiLeKhongCoQuyenTruyCap}).
     };
   \end{tikzpicture}
   \end{center}
@@ -104,7 +104,7 @@
       \textbf{Khóa 2} & \textbf{Quy mô \& Master-Detail:} \textbf{17} bảng 3NF (\textbf{27} FK, danh mục \textbf{35.3\%} $\le$ 40\%) và \textbf{21} màn hình React; đủ \textbf{5} màn Master-Detail ACID. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 3} & \textbf{Git Audit:} Phân chia dọc cân đối giữa TV1 \& TV2 (\textbf{115} non-merge commits, 6 tuần 21/11--23/12/2026: \textbf{48.7\%} TV1 / \textbf{51.3\%} TV2), 25 PR/merge. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật (Chương 5 báo cáo); toàn bộ \textbf{85/85} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Khóa 5} & \textbf{Không Dead Code / Fake Pattern:} Đủ \textbf{5} mẫu GoF (\texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory Method}, \texttt{Builder}) + \texttt{DocumentAuditEngine} (LSP) nối thật qua \texttt{PharmacyComposition.cs}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 5} & \textbf{Không Dead Code / Fake Pattern:} Đủ \textbf{5} mẫu GoF (\texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory Method}, \texttt{Builder}) + \texttt{BoKiemToanChungTu} (LSP) nối thật qua \texttt{CauHinhPhuThuoc.cs}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
     \end{tabular}}
   \end{center}
@@ -122,7 +122,7 @@
       \midrule
       \textbf{Dependency} & \textbf{0} \texttt{SqlClient}/UI trong lõi Domain, \textbf{0} Circular Dependency, \textbf{14/14} Repo dùng SQL Parameterized (\textbf{15} Controllers), \textbf{0} \texttt{catch \{\}} rỗng. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Phạm vi BFD} & Hoàn thiện \textbf{6/6} nhánh cấp 2 (\textbf{21} chức năng lá) theo \texttt{01\_BFD\_Diagram.md} cho cả TV1 \& TV2; đồng bộ UML 50 lớp và CSDL 17 bảng. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Đóng gói} & \texttt{README.md} Clean-Room $\le$ 3 phút, \texttt{ResetDatabase.ps1} 1-click, build Debug/Release \textbf{0 Warning / 0 Error}, hoàn thiện Slide. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Đóng gói} & \texttt{README.md} Clean-Room $\le$ 3 phút, \texttt{KhoiTaoLaiCSDL.ps1} 1-click, build Debug/Release \textbf{0 Warning / 0 Error}, hoàn thiện Slide. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Báo cáo} & Nhúng font \texttt{arial.ttf}; kiểm khớp \texttt{BC01--BC05} trên SQL thật và kiểm định header \texttt{.xlsx} (\texttt{PK}) \& \texttt{.pdf} (\texttt{\%PDF-}). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Vấn đáp} & Sẵn sàng diễn tập \textbf{Live OCP} (\texttt{CsvReportExporter} / \texttt{HolidayDiscountStrategy}) \& hỏi chéo TV1 $\leftrightarrow$ TV2. & \textbf{\textcolor{hustblue}{[ ] Sẵn sàng}} \\
       \bottomrule
@@ -143,7 +143,7 @@
     \node[anchor=west, text width=12.1cm, align=left, font=\small, text=black]
     at ([xshift=0.90cm]c1.west) {
       \textbf{\textcolor{hustblue}{Khởi chạy sạch và phân quyền RBAC:}}
-      Bước 1: Chạy \texttt{ResetDatabase.ps1} nạp dữ liệu mẫu (\texttt{102} thuốc \texttt{TH001--102}, \texttt{104} lô) và mở \texttt{localhost:5000}.
+      Bước 1: Chạy \texttt{KhoiTaoLaiCSDL.ps1} nạp dữ liệu mẫu (\texttt{102} thuốc \texttt{TH001--102}, \texttt{104} lô) và mở \texttt{localhost:5000}.
       Bước 2: Đăng nhập \texttt{admin} và \texttt{kho01}, thử vào bán hàng để kiểm chứng chặn \texttt{HTTP 403}.
     };
 
@@ -155,7 +155,7 @@
     \node[anchor=west, text width=12.1cm, align=left, font=\small, text=black]
     at ([xshift=0.90cm]c2.west) {
       \textbf{\textcolor{pharmteal}{Nhập kho và quản lý lô FEFO:}}
-      Bước 1: Mở Nhập kho, chọn NCC, nhập thuốc kèm số lô, HSD và số lượng để lưu \texttt{ImportReceipt}.
+      Bước 1: Mở Nhập kho, chọn NCC, nhập thuốc kèm số lô, HSD và số lượng để lưu \texttt{PhieuNhap}.
       Bước 2: Vào Tồn kho theo lô kiểm tra lô mới tăng đúng số lượng và đánh dấu cận date $\le 30$ ngày.
     };
 
@@ -167,7 +167,7 @@
     \node[anchor=west, text width=12.1cm, align=left, font=\small, text=black]
     at ([xshift=0.90cm]c3.west) {
       \textbf{\textcolor{hustred}{Kiểm kê, xuất hủy và báo cáo Kho:}}
-      Bước 1: Chọn lô hết hạn lập phiếu xuất hủy qua \texttt{StockDisposalService} và xác nhận trừ tồn kho.
+      Bước 1: Chọn lô hết hạn lập phiếu xuất hủy qua \texttt{DichVuXuatHuyKho} và xác nhận trừ tồn kho.
       Bước 2: Mở \texttt{BC01} và \texttt{BC02} đối chiếu tồn kho theo lô, tổng nhập kỳ và công nợ NCC cập nhật tức thì.
     };
   \end{tikzpicture}
@@ -199,8 +199,8 @@
     \node[anchor=west, text width=12.1cm, align=left, font=\small, text=black]
     at ([xshift=0.90cm]c2.west) {
       \textbf{\textcolor{hustred}{Thử ca biên dị ứng \& thiếu tồn:}}
-      Bước 1: Chọn khách khai báo dị ứng \texttt{Penicillin} để quan sát cảnh báo đỏ (\texttt{AllergyNotes}) ngay trên bảng khách hàng POS.
-      Bước 2: Nhập số lượng vượt tồn khả dụng $\rightarrow$ Domain ném \texttt{InsufficientStockException} (\texttt{HTTP 409}) và rollback sạch.
+      Bước 1: Chọn khách khai báo dị ứng \texttt{Penicillin} để quan sát cảnh báo đỏ (\texttt{GhiChuDiUng}) ngay trên bảng khách hàng POS.
+      Bước 2: Nhập số lượng vượt tồn khả dụng $\rightarrow$ Domain ném \texttt{NgoaiLeKhongDuTonKho} (\texttt{HTTP 409}) và rollback sạch.
     };
 
     % Card 03

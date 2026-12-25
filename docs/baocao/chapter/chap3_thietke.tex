@@ -15,9 +15,9 @@ Chương này trình bày chi tiết thiết kế kiến trúc, mô hình hướ
 Hệ thống PharmCare Pro áp dụng kiến trúc \textbf{3-Layer} kết hợp \textbf{Modular Monolith} trên nền tảng .NET 8 \cite{dotnet8_docs} và React 19 \cite{react19_docs}. Giải pháp phần mềm được tách thành 5 project .NET độc lập về biên dịch cùng 1 ứng dụng SPA phía khách hàng là \texttt{pharmacy-web}:
 
 \begin{enumerate}
-    \item \textbf{Tầng Domain \& Application:} đóng vai trò xử lý nghiệp vụ cốt lõi, gồm 3 project. Project \texttt{Pharmacy.Shared} chứa lõi dùng chung gồm các lớp trừu tượng \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase}, các thực thể \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{User}, các \texttt{Contract} giao tiếp xuyên phân hệ và ngoại lệ \texttt{PharmacyDomainException}. Project \texttt{Pharmacy.Inventory} đảm nhận phân hệ TV1 về quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy và công nợ nhà cung cấp. Project \texttt{Pharmacy.Sales} đảm nhận phân hệ TV2 về quản lý bán hàng POS, VietQR động, khách hàng, khuyến mãi, đổi trả 7 ngày và báo cáo hợp nhất.
-    \item \textbf{Tầng Hạ tầng \texttt{Pharmacy.Infrastructure}:} hiện thực hóa 14 ADO.NET / SQL Repository làm việc trực tiếp với SQL Server \cite{sqlserver_docs} thông qua \texttt{SqlConnectionFactory}, quản lý giao dịch ACID bằng \texttt{SqlUnitOfWork}, cùng các bộ xuất tệp \texttt{ExcelReportExporter} dùng thư viện ClosedXML và \texttt{PdfReportExporter} dùng thư viện QuestPDF \cite{closedxml_questpdf}.
-    \item \textbf{Tầng Trình diễn \& API gồm \texttt{Pharmacy.WebApi} và \texttt{pharmacy-web}:} bao gồm 15 Web API Controllers với 5 Controllers thuộc phân hệ Inventory, 5 Controllers thuộc phân hệ Sales và 5 Controllers thuộc nhóm System/Auth/Reports. Tầng này tích hợp lớp trung gian \texttt{DomainExceptionMiddleware}, bộ lọc phân quyền động \texttt{RbacMatrixActionFilter} gắn thuộc tính \texttt{[RbacFeature]} kết hợp \texttt{RoleGuard.EnterFeatureScope}, điểm lắp ghép phụ thuộc \texttt{PharmacyComposition.cs}, cùng 21 trang React dưới khung giao diện thống nhất \texttt{MainShellLayout.tsx}, trong đó có trang \texttt{PermissionManagementPage.tsx}.
+    \item \textbf{Tầng Domain \& Application:} đóng vai trò xử lý nghiệp vụ cốt lõi, gồm 3 project. Project \texttt{NhaThuoc.DungChung} chứa lõi dùng chung gồm các lớp trừu tượng \texttt{ThucTheCoSo}, \texttt{ChungTuCoSo}, \texttt{DoiTuongNguoiCoSo}, các thực thể \texttt{Thuoc}, \texttt{QuyDoiDonViThuoc}, \texttt{NguoiDung}, các \texttt{Contract} giao tiếp xuyên phân hệ và ngoại lệ \texttt{NgoaiLeNghiepVuNhaThuoc}. Project \texttt{NhaThuoc.KhoThuoc} đảm nhận phân hệ TV1 về quản lý danh mục thuốc, lô FEFO, nhập kho, xuất hủy và công nợ nhà cung cấp. Project \texttt{NhaThuoc.BanHang} đảm nhận phân hệ TV2 về quản lý bán hàng POS, VietQR động, khách hàng, khuyến mãi, đổi trả 7 ngày và báo cáo hợp nhất.
+    \item \textbf{Tầng Hạ tầng \texttt{NhaThuoc.HaTang}:} hiện thực hóa 14 ADO.NET / SQL Repository làm việc trực tiếp với SQL Server \cite{sqlserver_docs} thông qua \texttt{NhaMayKetNoiSql}, quản lý giao dịch ACID bằng \texttt{DonViCongViecSql}, cùng các bộ xuất tệp \texttt{BoXuatExcel} dùng thư viện ClosedXML và \texttt{BoXuatPdf} dùng thư viện QuestPDF \cite{closedxml_questpdf}.
+    \item \textbf{Tầng Trình diễn \& API gồm \texttt{NhaThuoc.WebApi} và \texttt{pharmacy-web}:} bao gồm 15 Web API Controllers với 5 Controllers thuộc phân hệ KhoThuoc, 5 Controllers thuộc phân hệ BanHang và 5 Controllers thuộc nhóm HeThong/XacThuc/BaoCao. Tầng này tích hợp lớp trung gian \texttt{BoXuLyNgoaiLeNghiepVuMiddleware}, bộ lọc phân quyền động \texttt{BoLocMaTranPhanQuyenFilter} gắn thuộc tính \texttt{[ChucNangPhanQuyen]} kết hợp \texttt{KiemTraVaiTro.BatDauPhamViChucNangDong}, điểm lắp ghép phụ thuộc \texttt{CauHinhPhuThuoc.cs}, cùng 21 trang React dưới khung giao diện thống nhất \texttt{KhungGiaoDienChinh.tsx}, trong đó có trang \texttt{TrangQuanLyPhanQuyen.tsx}.
 \end{enumerate}
 
 Hình~\ref{fig:kientruc_infrastructure} và Hình~\ref{fig:package_architecture} minh họa kiến trúc triển khai tổng thể cùng sơ đồ gói phụ thuộc giữa các project trong Solution.
@@ -38,7 +38,7 @@ Hình~\ref{fig:kientruc_infrastructure} và Hình~\ref{fig:package_architecture}
 
 \subsection{Kiểm toán phụ thuộc Project và chỉ thị \texttt{using}}
 
-Để bảo đảm tính đóng gói của kiến trúc sạch \cite{martin_clean_arch}, chiều phụ thuộc giữa các project được kiểm soát chặt chẽ ngay tại tệp cấu hình \texttt{.csproj} và kiểm toán qua chỉ thị \texttt{using} như trình bày tại Bảng~\ref{tab:dependency_audit}. Kết quả kiểm toán cho thấy \textbf{0 lệ thuộc vòng} giữa \texttt{Pharmacy.Inventory} và \texttt{Pharmacy.Sales}, đồng thời \textbf{0 chỉ thị} \texttt{Microsoft.Data.SqlClient} hay thư viện giao diện xuất hiện trong các tầng Domain. Mọi giao tiếp từ phân hệ TV2 sang phân hệ TV1 đều đi qua hợp đồng trừu tượng \texttt{IInventoryService} và \texttt{IInventoryQueryService} đặt tại \texttt{Pharmacy.Shared}.
+Để bảo đảm tính đóng gói của kiến trúc sạch \cite{martin_clean_arch}, chiều phụ thuộc giữa các project được kiểm soát chặt chẽ ngay tại tệp cấu hình \texttt{.csproj} và kiểm toán qua chỉ thị \texttt{using} như trình bày tại Bảng~\ref{tab:dependency_audit}. Kết quả kiểm toán cho thấy \textbf{0 lệ thuộc vòng} giữa \texttt{NhaThuoc.KhoThuoc} và \texttt{NhaThuoc.BanHang}, đồng thời \textbf{0 chỉ thị} \texttt{Microsoft.Data.SqlClient} hay thư viện giao diện xuất hiện trong các tầng Domain. Mọi giao tiếp từ phân hệ TV2 sang phân hệ TV1 đều đi qua hợp đồng trừu tượng \texttt{IDichVuKho} và \texttt{IDichVuTruyVanKho} đặt tại \texttt{NhaThuoc.DungChung}.
 
 \begin{table}[htbp]
     \centering
@@ -50,15 +50,15 @@ Hình~\ref{fig:kientruc_infrastructure} và Hình~\ref{fig:package_architecture}
         \toprule
         \textbf{Project} & \textbf{Project tham chiếu} & \textbf{\texttt{using} bị cấm} & \textbf{Vai trò \& Minh chứng cách ly} \\
         \midrule
-        \texttt{Pharmacy.Shared} & Không phụ thuộc project nào & \texttt{SqlClient}, \texttt{AspNetCore}, \texttt{ClosedXML} & Chứa lõi trừu tượng, DTO và các Contracts như \texttt{IInventoryService}, \texttt{IUnitOfWork}. \\
+        \texttt{NhaThuoc.DungChung} & Không phụ thuộc project nào & \texttt{SqlClient}, \texttt{AspNetCore}, \texttt{ClosedXML} & Chứa lõi trừu tượng, DTO và các Contracts như \texttt{IDichVuKho}, \texttt{IDonViCongViec}. \\
         \addlinespace
-        \texttt{Pharmacy.Inventory} & \texttt{Pharmacy.Shared} & \texttt{Pharmacy.Sales}, \texttt{SqlClient}, \texttt{WebApi} & Chứa Domain/Service TV1; không biết sự tồn tại của TV2. \\
+        \texttt{NhaThuoc.KhoThuoc} & \texttt{NhaThuoc.DungChung} & \texttt{NhaThuoc.BanHang}, \texttt{SqlClient}, \texttt{WebApi} & Chứa Domain/Service TV1; không biết sự tồn tại của TV2. \\
         \addlinespace
-        \texttt{Pharmacy.Sales} & \texttt{Pharmacy.Shared} & \texttt{Pharmacy.\-Inventory}, \texttt{SqlClient}, \texttt{WebApi} & Chỉ gọi TV1 thông qua \texttt{IInventoryService} và \texttt{IInventoryQueryService}. \\
+        \texttt{NhaThuoc.BanHang} & \texttt{NhaThuoc.DungChung} & \texttt{NhaThuoc.KhoThuoc}, \texttt{SqlClient}, \texttt{WebApi} & Chỉ gọi TV1 thông qua \texttt{IDichVuKho} và \texttt{IDichVuTruyVanKho}. \\
         \addlinespace
-        \texttt{Pharmacy.\-Infrastructure} & \texttt{Shared}, \texttt{Inventory}, \texttt{Sales} & \texttt{AspNetCore.Mvc}, React/UI & Cài đặt 14 ADO.NET / SQL Repository (7 TV1 + 5 TV2 + 2 System gồm \texttt{SqlUserRepository}, \texttt{SqlRbacMatrixRepository}), \texttt{SqlUnitOfWork}, ClosedXML, QuestPDF. \\
+        \texttt{NhaThuoc.HaTang} & \texttt{DungChung}, \texttt{KhoThuoc}, \texttt{BanHang} & \texttt{AspNetCore.Mvc}, React/UI & Cài đặt 14 ADO.NET / SQL Repository (7 TV1 + 5 TV2 + 2 System gồm \texttt{KhoNguoiDungSql}, \texttt{KhoMaTranPhanQuyenSql}), \texttt{DonViCongViecSql}, ClosedXML, QuestPDF. \\
         \addlinespace
-        \texttt{Pharmacy.WebApi} & Cả 4 project trên & Truy vấn SQL trực tiếp & Chứa 15 Controllers mỏng (5 TV1 + 5 TV2 + 5 System), bộ tiêm phụ thuộc \texttt{PharmacyComposition.cs}, Middleware và \texttt{RbacMatrixActionFilter}. \\
+        \texttt{NhaThuoc.WebApi} & Cả 4 project trên & Truy vấn SQL trực tiếp & Chứa 15 Controllers mỏng (5 TV1 + 5 TV2 + 5 System), bộ tiêm phụ thuộc \texttt{CauHinhPhuThuoc.cs}, Middleware và \texttt{BoLocMaTranPhanQuyenFilter}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -69,7 +69,7 @@ Trong quá trình thiết kế, nhóm thực hiện đã cân nhắc hai phươn
 
 \begin{itemize}
     \item \textbf{Tại sao không viết SQL trực tiếp trong Controller hoặc mô hình 2 tầng?} Việc nhúng câu lệnh SQL và logic kiểm tra hạn dùng, tồn kho thẳng vào Controller khiến quy tắc nghiệp vụ bị phân tán, không thể tái sử dụng giữa luồng bán lẻ POS ở ca sử dụng UC09, luồng xuất hủy ở ca sử dụng UC07 và luồng đổi trả ở ca sử dụng UC11. Khi kiểm thử đơn vị bằng xUnit, hệ thống sẽ bị khóa cứng vào kết nối SQL Server thật, làm mất khả năng giả lập bằng Moq và dễ phát sinh lỗi rò rỉ dữ liệu do SQL Injection hoặc sai lệch tồn kho khi giao dịch đồng thời.
-    \item \textbf{Tại sao không tách thành Microservices ngay từ đầu?} Với quy mô một hệ thống quản lý nhà thuốc chuẩn GPP gồm 17 bảng CSDL và 2 phân hệ nghiệp vụ gắn kết chặt chẽ tại thời điểm trừ kho FEFO khi thanh toán, việc tách Microservices sẽ buộc phải thay thế giao dịch ACID cục bộ qua \texttt{SqlTransaction} bằng mẫu Saga hoặc 2PC phức tạp, làm tăng độ trễ mạng giữa TV2 và TV1 cũng như chi phí vận hành hạ tầng. Mô hình \textbf{Modular Monolith} vẫn giữ được ranh giới module nghiêm ngặt qua \texttt{Pharmacy.Shared}, sẵn sàng tách dịch vụ về sau nếu cần, đồng thời bảo toàn tính nguyên tử ACID tuyệt đối trên một \texttt{SqlUnitOfWork} duy nhất.
+    \item \textbf{Tại sao không tách thành Microservices ngay từ đầu?} Với quy mô một hệ thống quản lý nhà thuốc chuẩn GPP gồm 17 bảng CSDL và 2 phân hệ nghiệp vụ gắn kết chặt chẽ tại thời điểm trừ kho FEFO khi thanh toán, việc tách Microservices sẽ buộc phải thay thế giao dịch ACID cục bộ qua \texttt{SqlTransaction} bằng mẫu Saga hoặc 2PC phức tạp, làm tăng độ trễ mạng giữa TV2 và TV1 cũng như chi phí vận hành hạ tầng. Mô hình \textbf{Modular Monolith} vẫn giữ được ranh giới module nghiêm ngặt qua \texttt{NhaThuoc.DungChung}, sẵn sàng tách dịch vụ về sau nếu cần, đồng thời bảo toàn tính nguyên tử ACID tuyệt đối trên một \texttt{DonViCongViecSql} duy nhất.
 \end{itemize}
 
 % ==============================================================================
@@ -78,7 +78,7 @@ Trong quá trình thiết kế, nhóm thực hiện đã cân nhắc hai phươn
 
 \subsection{Hệ thống thực thể Domain và sự đồng bộ UML -- Mã nguồn}
 
-Tầng Domain của PharmCare Pro gồm \textbf{19 lớp thực thể nghiệp vụ thực thụ} nằm trong 20 tệp mã nguồn Domain, bao gồm tệp liệt kê \texttt{Enums.cs}. Cụ thể gồm 3 lớp trừu tượng nền là \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase}; 3 lớp dùng chung trong \texttt{Pharmacy.Shared} là \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{User}; 7 lớp thuộc phân hệ TV1 \texttt{Pharmacy.Inventory} (\texttt{Supplier}, \texttt{DrugBatch}, \texttt{ImportReceipt}, \texttt{ImportReceiptItem}, \texttt{DisposalReceipt}, \texttt{DisposalReceiptItem}, \texttt{SupplierDebtPayment}) và 6 lớp thuộc phân hệ TV2 \texttt{Pharmacy.Sales} (\texttt{Customer}, \texttt{Promotion}, \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{ReturnReceipt}, \texttt{ReturnReceiptItem}). Khi hợp nhất cùng các lớp Service, Pattern, Engine và Infrastructure cốt lõi trong 01 UML tổng (\texttt{docs/Diagrams/04\_UML\_Class\_Diagram.md}), hệ thống có \textbf{50 lớp và interface thực chất}. Toàn bộ 19 lớp Domain đều đóng gói trạng thái và hành vi nghiệp vụ, hoàn toàn không có mô hình miền nghèo nàn hay thuộc tính \texttt{public set}.
+Tầng Domain của PharmCare Pro gồm \textbf{19 lớp thực thể nghiệp vụ thực thụ} nằm trong 20 tệp mã nguồn Domain, bao gồm tệp liệt kê \texttt{CacLietKe.cs}. Cụ thể gồm 3 lớp trừu tượng nền là \texttt{ThucTheCoSo}, \texttt{ChungTuCoSo}, \texttt{DoiTuongNguoiCoSo}; 3 lớp dùng chung trong \texttt{NhaThuoc.DungChung} là \texttt{Thuoc}, \texttt{QuyDoiDonViThuoc}, \texttt{NguoiDung}; 7 lớp thuộc phân hệ TV1 \texttt{NhaThuoc.KhoThuoc} (\texttt{NhaCungCap}, \texttt{LoThuoc}, \texttt{PhieuNhap}, \texttt{ChiTietPhieuNhap}, \texttt{PhieuXuatHuy}, \texttt{ChiTietPhieuXuatHuy}, \texttt{PhieuThanhToanCongNo}) và 6 lớp thuộc phân hệ TV2 \texttt{NhaThuoc.BanHang} (\texttt{KhachHang}, \texttt{KhuyenMai}, \texttt{HoaDon}, \texttt{ChiTietHoaDon}, \texttt{PhieuDoiTra}, \texttt{ChiTietPhieuDoiTra}). Khi hợp nhất cùng các lớp Service, Pattern, Engine và Infrastructure cốt lõi trong 01 UML tổng (\texttt{docs/Diagrams/04\_UML\_Class\_Diagram.md}), hệ thống có \textbf{50 lớp và interface thực chất}. Toàn bộ 19 lớp Domain đều đóng gói trạng thái và hành vi nghiệp vụ, hoàn toàn không có mô hình miền nghèo nàn hay thuộc tính \texttt{public set}.
 
 \begin{quote}
     \textbf{Lưu ý minh bạch về đồng bộ UML -- Mã nguồn:} Trong quá trình tinh gọn mã nguồn để tập trung vào các luồng nghiệp vụ trọng tâm và loại bỏ mã/bảng thừa, các thành phần dự phòng không dùng đã được dọn sạch hoàn toàn khỏi cả mã nguồn lẫn kịch bản DDL. Nhờ đó, biểu đồ lớp UML 50 lớp/interface (gồm 19 lớp Domain) và mã nguồn C\# hiện tại đồng bộ 100\%.
@@ -89,14 +89,14 @@ Hình~\ref{fig:domain_core} và Hình~\ref{fig:domain_sale} trình bày chi ti�
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.98\textwidth]{Domain_Core.pdf}
-    \caption{Biểu đồ lớp UML phân hệ Lõi dùng chung \texttt{Pharmacy.Shared} và Kho -- Nhập hàng \texttt{Pharmacy.Inventory} thuộc TV1}
+    \caption{Biểu đồ lớp UML phân hệ Lõi dùng chung \texttt{NhaThuoc.DungChung} và Kho -- Nhập hàng \texttt{NhaThuoc.KhoThuoc} thuộc TV1}
     \label{fig:domain_core}
 \end{figure}
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.98\textwidth]{Domain_Sale.pdf}
-    \caption{Biểu đồ lớp UML phân hệ Bán hàng POS -- Khách hàng -- Báo cáo \texttt{Pharmacy.Sales} thuộc TV2}
+    \caption{Biểu đồ lớp UML phân hệ Bán hàng POS -- Khách hàng -- Báo cáo \texttt{NhaThuoc.BanHang} thuộc TV2}
     \label{fig:domain_sale}
 \end{figure}
 
@@ -114,17 +114,17 @@ Sơ đồ lớp của PharmCare Pro thể hiện đầy đủ 6 loại quan hệ
         \toprule
         \textbf{Quan hệ UML} & \textbf{Cặp lớp minh chứng} & \textbf{Ký hiệu C\#} & \textbf{Ý nghĩa thiết kế \& Ràng buộc} \\
         \midrule
-        1. Kế thừa & \texttt{BaseDocument} $\triangleleft$--\texttt{ImportReceipt}, \texttt{Invoice}, \texttt{DisposalReceipt}, \texttt{ReturnReceipt} & \texttt{class Invoice : BaseDocument} & Tái sử dụng mã chứng từ, ngày lập, trạng thái và ép buộc đa hình \texttt{CalculateTotalAmount()}. \\
+        1. Kế thừa & \texttt{ChungTuCoSo} $\triangleleft$--\texttt{PhieuNhap}, \texttt{HoaDon}, \texttt{PhieuXuatHuy}, \texttt{PhieuDoiTra} & \texttt{class HoaDon : ChungTuCoSo} & Tái sử dụng mã chứng từ, ngày lập, trạng thái và ép buộc đa hình \texttt{TinhTongTien()}. \\
         \addlinespace
-        2. Hiện thực & \texttt{IDiscountStrategy} $\triangleleft\cdot\cdot$ \texttt{MemberTier\-DiscountStrategy} & \texttt{class ... : IDiscountStrategy} & Tách biệt hợp đồng tính chiết khấu khỏi từng chiến lược cụ thể để đạt chuẩn OCP. \\
+        2. Hiện thực & \texttt{IChienLuocGiamGiaStrategy} $\triangleleft\cdot\cdot$ \texttt{GiamGiaHangThanhVienStrategy} & \texttt{class ... : IChienLuocGiamGiaStrategy} & Tách biệt hợp đồng tính chiết khấu khỏi từng chiến lược cụ thể để đạt chuẩn OCP. \\
         \addlinespace
-        3. Hợp thành & \texttt{Invoice} $\blacklozenge$--- \texttt{InvoiceItem}; \texttt{ImportReceipt} $\blacklozenge$--- \texttt{ImportReceiptItem} & \texttt{private readonly}\newline\texttt{List<InvoiceItem> \_items} & Vòng đời của các dòng chi tiết gắn chặt với chứng từ cha; không thể tồn tại độc lập. \\
+        3. Hợp thành & \texttt{HoaDon} $\blacklozenge$--- \texttt{ChiTietHoaDon}; \texttt{PhieuNhap} $\blacklozenge$--- \texttt{ChiTietPhieuNhap} & \texttt{private readonly}\newline\texttt{List<ChiTietHoaDon> \_items} & Vòng đời của các dòng chi tiết gắn chặt với chứng từ cha; không thể tồn tại độc lập. \\
         \addlinespace
-        4. Tụ hợp & \texttt{Supplier} $\lozenge$--- \texttt{ImportReceipt} & Thuộc tính khóa ngoại \texttt{ImportReceipt.\-SupplierId} & Nhà cung cấp liên kết với nhiều phiếu nhập kho; vô hiệu hóa nhà cung cấp không làm mất lịch sử chứng từ. \\
+        4. Tụ hợp & \texttt{NhaCungCap} $\lozenge$--- \texttt{PhieuNhap} & Thuộc tính khóa ngoại \texttt{PhieuNhap.\-IdNhaCungCap} & Nhà cung cấp liên kết với nhiều phiếu nhập kho; vô hiệu hóa nhà cung cấp không làm mất lịch sử chứng từ. \\
         \addlinespace
-        5. Liên kết & \texttt{Invoice} $\longleftrightarrow$ \texttt{Customer}; \texttt{DrugBatch} $\longrightarrow$ \texttt{Drug} & Tham chiếu định danh \texttt{Invoice.CustomerId}, \texttt{DrugBatch.DrugId} & Liên kết nghiệp vụ bền vững giữa hóa đơn bán hàng và khách hàng thành viên hoặc giữa lô và thuốc. \\
+        5. Liên kết & \texttt{HoaDon} $\longleftrightarrow$ \texttt{KhachHang}; \texttt{LoThuoc} $\longrightarrow$ \texttt{Thuoc} & Tham chiếu định danh \texttt{HoaDon.IdKhachHang}, \texttt{LoThuoc.IdThuoc} & Liên kết nghiệp vụ bền vững giữa hóa đơn bán hàng và khách hàng thành viên hoặc giữa lô và thuốc. \\
         \addlinespace
-        6. Phụ thuộc & \texttt{PharmacyCheckoutFacade} $\cdot\cdot\cdot>$ \texttt{IInventoryService} & Tiêm phụ thuộc qua hàm tạo & TV2 chỉ phụ thuộc vào giao diện hợp đồng ở \texttt{Shared} mà không giữ sở hữu vòng đời. \\
+        6. Phụ thuộc & \texttt{ThanhToanFacade} $\cdot\cdot\cdot>$ \texttt{IDichVuKho} & Tiêm phụ thuộc qua hàm tạo & TV2 chỉ phụ thuộc vào giao diện hợp đồng ở \texttt{Shared} mà không giữ sở hữu vòng đời. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -133,11 +133,11 @@ Sơ đồ lớp của PharmCare Pro thể hiện đầy đủ 6 loại quan hệ
 \section{Sơ đồ Hành vi Động và Đối chiếu Call Stack}\label{sec:hanhvidong}
 % ==============================================================================
 
-Nhóm đặc tả đầy đủ \textbf{6 sơ đồ hành vi động} chia đều trên hai phân hệ TV1 và TV2 (chi tiết tại \texttt{docs/Diagrams/05\_Sequence\_Diagrams.md} và \texttt{06\_State\_Diagrams.md}), bao gồm \textbf{4 Sơ đồ Tuần tự} (\texttt{SEQ-01} Bán thuốc POS--FEFO ACID xuyên PH, \texttt{SEQ-02} Đổi trả hoàn kho xuyên PH, \texttt{SEQ-03} Duyệt nhập kho \& sinh lô TV1, \texttt{SEQ-04} Thanh toán công nợ NCC TV1) và \textbf{2 Sơ đồ Trạng thái} chính cho \texttt{Invoice} và \texttt{DrugBatch} (cùng cơ chế State Guard trên \texttt{DisposalReceipt} và \texttt{ReturnReceipt}).
+Nhóm đặc tả đầy đủ \textbf{6 sơ đồ hành vi động} chia đều trên hai phân hệ TV1 và TV2 (chi tiết tại \texttt{docs/Diagrams/05\_Sequence\_Diagrams.md} và \texttt{06\_State\_Diagrams.md}), bao gồm \textbf{4 Sơ đồ Tuần tự} (\texttt{SEQ-01} Bán thuốc POS--FEFO ACID xuyên PH, \texttt{SEQ-02} Đổi trả hoàn kho xuyên PH, \texttt{SEQ-03} Duyệt nhập kho \& sinh lô TV1, \texttt{SEQ-04} Thanh toán công nợ NCC TV1) và \textbf{2 Sơ đồ Trạng thái} chính cho \texttt{HoaDon} và \texttt{LoThuoc} (cùng cơ chế State Guard trên \texttt{PhieuXuatHuy} và \texttt{PhieuDoiTra}).
 
 \subsection{Sơ đồ Tuần tự giao dịch bán thuốc ACID và đối chiếu Call Stack}
 
-Nghiệp vụ bán thuốc tại quầy POS ở ca sử dụng UC07 là điểm giao thoa quan trọng nhất giữa phân hệ TV2 \texttt{Pharmacy.Sales} và phân hệ TV1 \texttt{Pharmacy.Inventory}. Toàn bộ quá trình tạo hóa đơn, trừ kho tự động theo chiến lược FEFO -- xuất trước các lô có hạn dùng gần nhất và tích điểm khách hàng phải diễn ra trong \textbf{một giao dịch ACID duy nhất} như minh họa ở Hình~\ref{fig:sequence_pos_acid} để ngăn ngừa tình trạng bán âm kho hoặc sai lệch dữ liệu khi xảy ra lỗi giữa chừng.
+Nghiệp vụ bán thuốc tại quầy POS ở ca sử dụng UC07 là điểm giao thoa quan trọng nhất giữa phân hệ TV2 \texttt{NhaThuoc.BanHang} và phân hệ TV1 \texttt{NhaThuoc.KhoThuoc}. Toàn bộ quá trình tạo hóa đơn, trừ kho tự động theo chiến lược FEFO -- xuất trước các lô có hạn dùng gần nhất và tích điểm khách hàng phải diễn ra trong \textbf{một giao dịch ACID duy nhất} như minh họa ở Hình~\ref{fig:sequence_pos_acid} để ngăn ngừa tình trạng bán âm kho hoặc sai lệch dữ liệu khi xảy ra lỗi giữa chừng.
 
 \begin{figure}[htbp]
     \centering
@@ -146,20 +146,20 @@ Nghiệp vụ bán thuốc tại quầy POS ở ca sử dụng UC07 là điểm 
     \label{fig:sequence_pos_acid}
 \end{figure}
 
-Đối chiếu trực tiếp từ mã nguồn thực tế, chuỗi gọi hàm xuyên phân hệ khi dược sĩ bán hàng bấm thanh toán tại \texttt{PosCheckoutPage} diễn ra theo đúng thứ tự sau:
+Đối chiếu trực tiếp từ mã nguồn thực tế, chuỗi gọi hàm xuyên phân hệ khi dược sĩ bán hàng bấm thanh toán tại \texttt{TrangBanHangTaiQuay} diễn ra theo đúng thứ tự sau:
 
 \begin{enumerate}
-    \item \texttt{SalesController.CompleteSale(request)} thuộc \texttt{Pharmacy.WebApi}: tiếp nhận DTO yêu cầu, kiểm tra quyền qua \texttt{ICurrentUserContext} và chuyển tiếp xuống tầng dịch vụ.
-    \item \texttt{PharmacyCheckoutFacade.CompleteSale(request)} thuộc \texttt{Pharmacy.Sales}: điều phối kiểm tra hợp lệ đầu vào qua \texttt{CheckoutValidationHelper}, xác định chiến lược giảm giá qua \texttt{DiscountStrategyResolver} và mở giao dịch qua \texttt{\_uow.BeginTransaction()}.
-    \item \texttt{IInventoryService.AllocateAndDeductFefo(drugId, quantity, ...)}, với hợp đồng tại \texttt{Pharmacy.Shared} và phần thực thi bởi \texttt{InventoryService} tại \texttt{Pharmacy.Inventory}: truy vấn các lô còn hạn và còn tồn kho qua \texttt{IDrugBatchRepository}.
-    \item \texttt{FefoAllocator.Allocate(...)} thuộc \texttt{Pharmacy.Inventory}: sắp xếp các lô khả dụng theo ngày hết hạn tăng dần qua trường \texttt{ExpiryDate ASC}, tách số lượng trừ qua từng lô và trả về danh sách phân bổ lô chính xác.
-    \item \texttt{SqlUnitOfWork.Commit()} thuộc \texttt{Pharmacy.Infrastructure}: xác nhận đồng thời các thao tác ghi vào \texttt{DrugBatch}, \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{Customer} và \texttt{Promotion} (nếu áp dụng) xuống SQL Server; nếu bất kỳ bước nào ném ngoại lệ, \texttt{Rollback()} sẽ khôi phục nguyên trạng.
-    \item \texttt{PharmacyEventBus.Publish} phát sự kiện \texttt{InvoiceCompletedEvent} trong \texttt{Pharmacy.Sales}: chỉ phát sự kiện bất đồng bộ sang các Observer như cảnh báo tồn thấp hay cập nhật Dashboard \textbf{sau khi} \texttt{Commit()} thành công, tránh phát thông báo giả khi giao dịch bị hủy.
+    \item \texttt{BanHangController.HoanTatBanHang(yeuCau)} thuộc \texttt{NhaThuoc.WebApi}: tiếp nhận DTO yêu cầu, kiểm tra quyền qua \texttt{INguoiDungHienTai} và chuyển tiếp xuống tầng dịch vụ.
+    \item \texttt{ThanhToanFacade.HoanTatBanHang(yeuCau)} thuộc \texttt{NhaThuoc.BanHang}: điều phối kiểm tra hợp lệ đầu vào qua \texttt{BoKiemTraHopLeThanhToan}, xác định chiến lược giảm giá qua \texttt{BoChonChienLuocGiamGia} và mở giao dịch qua \texttt{\_donViCongViec.BatDauGiaoDich()}.
+    \item \texttt{IDichVuKho.PhanBoVaTruKhoFefo(idThuoc, soLuong, ...)}, với hợp đồng tại \texttt{NhaThuoc.DungChung} và phần thực thi bởi \texttt{DichVuKho} tại \texttt{NhaThuoc.KhoThuoc}: truy vấn các lô còn hạn và còn tồn kho qua \texttt{IKhoLoThuoc}.
+    \item \texttt{BoPhanBoFefo.PhanBo(...)} thuộc \texttt{NhaThuoc.KhoThuoc}: sắp xếp các lô khả dụng theo ngày hết hạn tăng dần qua trường \texttt{HanSuDung ASC}, tách số lượng trừ qua từng lô và trả về danh sách phân bổ lô chính xác.
+    \item \texttt{DonViCongViecSql.XacNhanGiaoDich()} thuộc \texttt{NhaThuoc.HaTang}: xác nhận đồng thời các thao tác ghi vào \texttt{LoThuoc}, \texttt{HoaDon}, \texttt{ChiTietHoaDon}, \texttt{KhachHang} và \texttt{KhuyenMai} (nếu áp dụng) xuống SQL Server; nếu bất kỳ bước nào ném ngoại lệ, \texttt{HoanTacGiaoDich()} sẽ khôi phục nguyên trạng.
+    \item \texttt{TrucSuKienNhaThuoc.PhatSuKien} phát sự kiện \texttt{SuKienHoaDonHoanTat} trong \texttt{NhaThuoc.BanHang}: chỉ phát sự kiện bất đồng bộ sang các Observer như cảnh báo tồn thấp hay cập nhật Dashboard \textbf{sau khi} \texttt{XacNhanGiaoDich()} thành công, tránh phát thông báo giả khi giao dịch bị hủy.
 \end{enumerate}
 
 \subsection{Sơ đồ Trạng thái và Bảng bảo vệ chuyển trạng thái}
 
-Các chứng từ nghiệp vụ kế thừa \texttt{BaseDocument} đều tuân thủ máy trạng thái hữu hạn gồm 3 trạng thái chuẩn là \texttt{Draft} cho trạng thái nháp, \texttt{Completed} cho trạng thái hoàn tất hoặc đã duyệt và \texttt{Cancelled} cho trạng thái đã hủy. Hình~\ref{fig:state_diagrams} minh họa vòng đời trạng thái của Hóa đơn bán hàng \texttt{Invoice}, Lô thuốc \texttt{DrugBatch} và Phiếu xuất hủy \texttt{DisposalReceipt}.
+Các chứng từ nghiệp vụ kế thừa \texttt{ChungTuCoSo} đều tuân thủ máy trạng thái hữu hạn gồm 3 trạng thái chuẩn là \texttt{Nhap} cho trạng thái nháp, \texttt{HoanTat} cho trạng thái hoàn tất hoặc đã duyệt và \texttt{DaHuy} cho trạng thái đã hủy. Hình~\ref{fig:state_diagrams} minh họa vòng đời trạng thái của Hóa đơn bán hàng \texttt{HoaDon}, Lô thuốc \texttt{LoThuoc} và Phiếu xuất hủy \texttt{PhieuXuatHuy}.
 
 \begin{figure}[htbp]
     \centering
@@ -176,15 +176,15 @@ Mọi chuyển dịch trạng thái bất hợp lệ đều bị chặn ngay t�
     \label{tab:state_guard}
     \footnotesize
     \renewcommand{\arraystretch}{1.2}
-    \begin{tabularx}{\textwidth}{@{}L{3.0cm} L{3.2cm} L{3.6cm} Y@{}}
+    \begin{tabularx}{\textwidth}{@{}L{2.9cm} L{3.0cm} L{3.9cm} Y@{}}
         \toprule
         \textbf{Phương thức Domain} & \textbf{Chuyển trạng thái bị chặn} & \textbf{Ngoại lệ ném ra} & \textbf{Điều kiện bảo vệ thực tế trong mã nguồn} \\
         \midrule
-        \texttt{Invoice.\-Cancel(...)} & \texttt{Cancelled} $\to$ \texttt{Cancelled}; hoặc \texttt{Completed} $\to$ \texttt{Cancelled} bởi \texttt{Pharmacist}/\-\texttt{WarehouseManager} / quá hạn 24h & \texttt{InvalidState\-TransitionException}, \texttt{UnauthorizedAccess\-DomainException}, \texttt{BusinessRuleException} & Cấm hủy lặp lại; hóa đơn \texttt{Completed} chỉ \texttt{Admin} được hủy trong vòng 24 giờ kể từ \texttt{DocumentDate} theo quy tắc BR09. \\
+        \texttt{HoaDon.\-Huy(...)} & \texttt{DaHuy} $\to$ \texttt{DaHuy}; hoặc \texttt{HoanTat} $\to$ \texttt{DaHuy} bởi \texttt{DuocSi}/\-\texttt{ThuKho} / quá hạn 24h & \texttt{NgoaiLeChuyen\allowbreak TrangThaiKhongHopLe}, \texttt{NgoaiLeKhongCo\allowbreak QuyenTruyCap}, \texttt{NgoaiLeQuyTac\allowbreak NghiepVu} & Cấm hủy lặp lại; hóa đơn \texttt{HoanTat} chỉ \texttt{QuanTriVien} được hủy trong vòng 24 giờ kể từ \texttt{NgayLap} theo quy tắc BR09. \\
         \addlinespace
-        \texttt{DisposalReceipt.\allowbreak Approve(...)} & \texttt{Completed} $\to$ \texttt{Completed}; \texttt{Cancelled} $\to$ \texttt{Completed} & \texttt{InvalidState\allowbreak TransitionException}, \texttt{ValidationDomain\allowbreak Exception} & Gọi \texttt{EnsureStatus(\allowbreak DocumentStatus.\allowbreak Draft)} và kiểm tra \texttt{approvedByUserId > 0} cùng các bất biến dòng thuốc hủy theo quy tắc BR04. \\
+        \texttt{PhieuXuatHuy.\allowbreak DuyetPhieu(...)} & \texttt{HoanTat} $\to$ \texttt{HoanTat}; \texttt{DaHuy} $\to$ \texttt{HoanTat} & \texttt{NgoaiLeChuyen\allowbreak TrangThaiKhongHopLe}, \texttt{NgoaiLeDuLieu\allowbreak KhongHopLe} & Gọi \texttt{DamBaoTrangThai(\allowbreak TrangThaiChungTu.\allowbreak Nhap)} và kiểm tra \texttt{idNguoiDuyet > 0} cùng các bất biến dòng thuốc hủy theo quy tắc BR04. \\
         \addlinespace
-        \texttt{ReturnReceipt.\-Cancel(...)} & Mọi trạng thái bởi non-\texttt{Admin}; \texttt{Cancelled} $\to$ \texttt{Cancelled}; quá hạn 24h & \texttt{UnauthorizedAccess\-DomainException}, \texttt{InvalidState\-TransitionException}, \texttt{BusinessRuleException} & Bắt buộc vai trò \texttt{Admin}, lý do hủy khác rỗng, cấm hủy lặp và kiểm tra cửa sổ 24 giờ đối với phiếu \texttt{Completed} theo quy tắc BR15. \\
+        \texttt{PhieuDoiTra.\-Huy(...)} & Mọi trạng thái bởi non-\texttt{QuanTriVien}; \texttt{DaHuy} $\to$ \texttt{DaHuy}; quá hạn 24h & \texttt{NgoaiLeKhongCo\allowbreak QuyenTruyCap}, \texttt{NgoaiLeChuyen\allowbreak TrangThaiKhongHopLe}, \texttt{NgoaiLeQuyTac\allowbreak NghiepVu} & Bắt buộc vai trò \texttt{QuanTriVien}, lý do hủy khác rỗng, cấm hủy lặp và kiểm tra cửa sổ 24 giờ đối với phiếu \texttt{HoanTat} theo quy tắc BR15. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -198,20 +198,20 @@ Mọi chuyển dịch trạng thái bất hợp lệ đều bị chặn ngay t�
 Bốn trụ cột của lập trình hướng đối tượng được vận dụng thực chất trên toàn bộ 19 lớp Domain:
 \begin{itemize}
     \item \textbf{Đóng gói:} Mọi thuộc tính trạng thái đều sử dụng \texttt{private set} hoặc \texttt{protected set}; các tập hợp con như danh sách dòng chi tiết được giữ dưới dạng trường \texttt{private readonly List<T> \_items} và chỉ phơi bày ra ngoài qua \texttt{IReadOnlyList<T>}. Mọi thay đổi số lượng, đơn giá hay trạng thái đều phải đi qua các phương thức nghiệp vụ có kiểm tra điều kiện tiên quyết.
-    \item \textbf{Trừu tượng hóa:} Ba lớp nền \texttt{BaseEntity}, \texttt{BaseDocument}, \texttt{PersonBase} cùng các giao diện hợp đồng \texttt{IInventory\allowbreak Service}, \texttt{IDiscount\allowbreak Strategy} và \texttt{IReport\allowbreak Exporter} che giấu chi tiết cài đặt và chỉ để lộ hành vi cốt lõi.
-    \item \textbf{Kế thừa:} Các chứng từ ở cả TV1 và TV2 kế thừa \texttt{BaseDocument} để dùng chung cơ chế quản lý mã chứng từ, ngày lập, trạng thái và hàm \texttt{EnsureStatus(...)}.
-    \item \textbf{Đa hình:} Mỗi loại chứng từ tự cài đặt cách tính tổng tiền qua \texttt{CalculateTotal\allowbreak Amount()}, kiểm tra bất biến qua \texttt{ValidateBusiness\allowbreak Invariants()} và trích xuất tóm tắt sổ cái qua \texttt{GetLedger\allowbreak Summary()} riêng biệt.
+    \item \textbf{Trừu tượng hóa:} Ba lớp nền \texttt{ThucTheCoSo}, \texttt{ChungTuCoSo}, \texttt{DoiTuongNguoiCoSo} cùng các giao diện hợp đồng \texttt{IDichVuKho}, \texttt{IChienLuocGiamGiaStrategy} và \texttt{IBoXuatBaoCao} che giấu chi tiết cài đặt và chỉ để lộ hành vi cốt lõi.
+    \item \textbf{Kế thừa:} Các chứng từ ở cả TV1 và TV2 kế thừa \texttt{ChungTuCoSo} để dùng chung cơ chế quản lý mã chứng từ, ngày lập, trạng thái và hàm \texttt{DamBaoTrangThai(...)}.
+    \item \textbf{Đa hình:} Mỗi loại chứng từ tự cài đặt cách tính tổng tiền qua \texttt{TinhTong\allowbreak Tien()}, kiểm tra bất biến qua \texttt{KiemTraBatBien\allowbreak NghiepVu()} và trích xuất tóm tắt sổ cái qua \texttt{LayTomTat\allowbreak SoCai()} riêng biệt.
 \end{itemize}
 
-\textbf{Phân tích tác động nếu phá vỡ đóng gói bằng \texttt{public set}:} Nếu các thuộc tính như \texttt{Invoice.Status}, \texttt{Invoice.TotalAmount} hoặc \texttt{DrugBatch.QuantityOnHand} bị mở thành \texttt{public set}, bất kỳ lớp bên ngoài nào như Controller hoặc Repository đều có thể gán trực tiếp \texttt{invoice.Status = DocumentStatus.Completed} mà bỏ qua bước kiểm tra danh sách thuốc rỗng, bỏ qua quy tắc 24 giờ khi hủy BR09 hoặc làm tổng tiền hóa đơn lệch với tổng thành tiền các \texttt{InvoiceItem}. Việc khóa chặt \texttt{private set} biến các bất biến nghiệp vụ thành \textbf{bất biến ngay tại thời điểm biên dịch}, bảo đảm đối tượng Domain không thể tồn tại ở trạng thái sai lệch.
+\textbf{Phân tích tác động nếu phá vỡ đóng gói bằng \texttt{public set}:} Nếu các thuộc tính như \texttt{HoaDon.TrangThai}, \texttt{HoaDon.TongThanhToan} hoặc \texttt{LoThuoc.SoLuongTon} bị mở thành \texttt{public set}, bất kỳ lớp bên ngoài nào như Controller hoặc Repository đều có thể gán trực tiếp \texttt{hoaDon.TrangThai = TrangThaiChungTu.HoanTat} mà bỏ qua bước kiểm tra danh sách thuốc rỗng, bỏ qua quy tắc 24 giờ khi hủy BR09 hoặc làm tổng tiền hóa đơn lệch với tổng thành tiền các \texttt{ChiTietHoaDon}. Việc khóa chặt \texttt{private set} biến các bất biến nghiệp vụ thành \textbf{bất biến ngay tại thời điểm biên dịch}, bảo đảm đối tượng Domain không thể tồn tại ở trạng thái sai lệch.
 
-\subsection{Đa hình xuyên phân hệ qua \texttt{DocumentAuditEngine}}
+\subsection{Đa hình xuyên phân hệ qua \texttt{BoKiemToanChungTu}}
 
-Điểm nhấn chứng minh nguyên lý thay thế Liskov LSP ở cấp độ liên phân hệ là lớp \texttt{DocumentAuditEngine} đặt tại \texttt{Pharmacy.Inventory.Services}. Lớp này nhận vào một tập hợp tổng quát \texttt{IEnumerable<BaseDocument>} và thực hiện kiểm toán thống nhất bằng cách gọi ba phương thức đa hình: \texttt{doc.ValidateBusinessInvariants()}, \texttt{doc.GetLedgerSummary()} và \texttt{doc.CalculateTotalAmount()}.
+Điểm nhấn chứng minh nguyên lý thay thế Liskov LSP ở cấp độ liên phân hệ là lớp \texttt{BoKiemToanChungTu} đặt tại \texttt{NhaThuoc.KhoThuoc.DichVu}. Lớp này nhận vào một tập hợp tổng quát \texttt{IEnumerable<ChungTuCoSo>} và thực hiện kiểm toán thống nhất bằng cách gọi ba phương thức đa hình: \texttt{doc.KiemTraBatBienNghiepVu()}, \texttt{doc.LayTomTatSoCai()} và \texttt{doc.TinhTongTien()}.
 
 \begin{itemize}
-    \item \texttt{DocumentAuditEngine} hoạt động hoàn toàn đúng đắn khi nhận đồng thời các chứng từ từ \textbf{TV1} gồm \texttt{ImportReceipt}, \texttt{DisposalReceipt}, \texttt{SupplierDebt\allowbreak Payment} lẫn các chứng từ từ \textbf{TV2} gồm \texttt{Invoice}, \texttt{ReturnReceipt} mà \textbf{không sử dụng bất kỳ phép kiểm tra kiểu \texttt{is}, \texttt{as} hay ép kiểu nào}.
-    \item Mọi lớp con khi thay thế cho \texttt{BaseDocument} đều tôn trọng hậu điều kiện của lớp cha: không ném ngoại lệ bất ngờ khi tính tổng tiền trên chứng từ hợp lệ và luôn trả về \texttt{DocumentLedgerSummary} chuẩn hóa.
+    \item \texttt{BoKiemToanChungTu} hoạt động hoàn toàn đúng đắn khi nhận đồng thời các chứng từ từ \textbf{TV1} gồm \texttt{PhieuNhap}, \texttt{PhieuXuatHuy}, \texttt{PhieuThanhToanCongNo} lẫn các chứng từ từ \textbf{TV2} gồm \texttt{HoaDon}, \texttt{PhieuDoiTra} mà \textbf{không sử dụng bất kỳ phép kiểm tra kiểu \texttt{is}, \texttt{as} hay ép kiểu nào}.
+    \item Mọi lớp con khi thay thế cho \texttt{ChungTuCoSo} đều tôn trọng hậu điều kiện của lớp cha: không ném ngoại lệ bất ngờ khi tính tổng tiền trên chứng từ hợp lệ và luôn trả về \texttt{TomTatSoCaiChungTu} chuẩn hóa.
 \end{itemize}
 
 \subsection{Năm nguyên lý SOLID trong mã nguồn PharmCare Pro}
@@ -228,15 +228,15 @@ Bảng~\ref{tab:solid_principles} tổng hợp cách áp dụng cụ thể năm 
         \toprule
         \textbf{Nguyên lý} & \textbf{Thành phần minh chứng} & \textbf{Cách áp dụng cụ thể} \\
         \midrule
-        \textbf{SRP -- Đơn trách nhiệm} & \texttt{FefoAllocator}, \texttt{CheckoutValidation\-Helper}, \texttt{DomainException\-Middleware} & Tách riêng thuật toán phân bổ lô FEFO khỏi \texttt{InventoryService}; tách kiểm tra đầu vào khỏi \texttt{PharmacyCheckoutFacade}; tách ánh xạ lỗi HTTP khỏi 15 Controllers. \\
+        \textbf{SRP -- Đơn trách nhiệm} & \texttt{BoPhanBoFefo}, \texttt{BoKiemTraHopLeThanhToan}, \texttt{BoXuLyNgoaiLeNghiepVuMiddleware} & Tách riêng thuật toán phân bổ lô FEFO khỏi \texttt{DichVuKho}; tách kiểm tra đầu vào khỏi \texttt{ThanhToanFacade}; tách ánh xạ lỗi HTTP khỏi 15 Controllers. \\
         \addlinespace
-        \textbf{OCP -- Đóng/Mở} & \texttt{ReportExporterFactory}, \texttt{DiscountStrategy\-Resolver} & Hệ thống đóng với việc sửa đổi lớp điều phối nhưng mở cho phép thêm định dạng xuất mới hoặc chiến lược giảm giá mới qua đăng ký DI. \\
+        \textbf{OCP -- Đóng/Mở} & \texttt{NhaMayXuatBaoCaoFactory}, \texttt{BoChonChienLuocGiamGia} & Hệ thống đóng với việc sửa đổi lớp điều phối nhưng mở cho phép thêm định dạng xuất mới hoặc chiến lược giảm giá mới qua đăng ký DI. \\
         \addlinespace
-        \textbf{LSP -- Thay thế Liskov} & \texttt{DocumentAuditEngine} + \texttt{BaseDocument} & Kiểm toán đồng nhất 5 loại chứng từ thuộc cả TV1 và TV2 (\texttt{ImportReceipt}, \texttt{DisposalReceipt}, \texttt{SupplierDebtPayment}, \texttt{Invoice}, \texttt{ReturnReceipt}) qua \texttt{BaseDocument} với 0 lệnh \texttt{is}/\texttt{as}/cast. \\
+        \textbf{LSP -- Thay thế Liskov} & \texttt{BoKiemToanChungTu} + \texttt{ChungTuCoSo} & Kiểm toán đồng nhất 5 loại chứng từ thuộc cả TV1 và TV2 (\texttt{PhieuNhap}, \texttt{PhieuXuatHuy}, \texttt{PhieuThanhToanCongNo}, \texttt{HoaDon}, \texttt{PhieuDoiTra}) qua \texttt{ChungTuCoSo} với 0 lệnh \texttt{is}/\texttt{as}/cast. \\
         \addlinespace
-        \textbf{ISP -- Phân tách giao diện} & \texttt{IInventoryQueryService} tách khỏi \texttt{IInventoryService} & Các dịch vụ chỉ đọc tồn kho/tra cứu thuốc chỉ phụ thuộc \texttt{IInventoryQueryService}, không bị ép phụ thuộc vào các hàm ghi/trừ kho FEFO của \texttt{IInventoryService}. \\
+        \textbf{ISP -- Phân tách giao diện} & \texttt{IDichVuTruyVanKho} tách khỏi \texttt{IDichVuKho} & Các dịch vụ chỉ đọc tồn kho/tra cứu thuốc chỉ phụ thuộc \texttt{IDichVuTruyVanKho}, không bị ép phụ thuộc vào các hàm ghi/trừ kho FEFO của \texttt{IDichVuKho}. \\
         \addlinespace
-        \textbf{DIP / DI -- Đảo ngược phụ thuộc} & \texttt{PharmacyComposition.cs} & Tầng Domain và Application chỉ phụ thuộc vào các giao diện như \texttt{IInvoiceRepository}, \texttt{IUnitOfWork}; toàn bộ cài đặt cụ thể được tiêm tập trung tại \texttt{PharmacyComposition.cs}. \\
+        \textbf{DIP / DI -- Đảo ngược phụ thuộc} & \texttt{CauHinhPhuThuoc.cs} & Tầng Domain và Application chỉ phụ thuộc vào các giao diện như \texttt{IKhoHoaDon}, \texttt{IDonViCongViec}; toàn bộ cài đặt cụ thể được tiêm tập trung tại \texttt{CauHinhPhuThuoc.cs}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -250,14 +250,14 @@ Hệ thống PharmCare Pro áp dụng có chọn lọc \textbf{5 mẫu thiết k
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.78\textwidth]{Fecade.pdf}
-    \caption{Sơ đồ lớp mẫu Facade (\texttt{PharmacyCheckoutFacade})}
+    \caption{Sơ đồ lớp mẫu Facade (\texttt{ThanhToanFacade})}
     \label{fig:gof_facade}
 \end{figure}
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.98\textwidth]{Strategy.pdf}
-    \caption[Sơ đồ lớp mẫu Strategy (IDiscountStrategy)]{Sơ đồ lớp mẫu Strategy (\texttt{IDiscountStrategy} và \texttt{DiscountStrategyResolver})}
+    \caption[Sơ đồ lớp mẫu Strategy (IChienLuocGiamGiaStrategy)]{Sơ đồ lớp mẫu Strategy (\texttt{IChienLuocGiamGiaStrategy} và \texttt{BoChonChienLuocGiamGia})}
     \label{fig:gof_strategy}
 \end{figure}
 
@@ -266,14 +266,14 @@ Hệ thống PharmCare Pro áp dụng có chọn lọc \textbf{5 mẫu thiết k
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth, height=5.6cm, keepaspectratio]{Observer.pdf}
-        \caption{Mẫu Observer (\texttt{PharmacyEventBus})}
+        \caption{Mẫu Observer (\texttt{TrucSuKienNhaThuoc})}
         \label{fig:gof_observer}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth, height=5.6cm, keepaspectratio]{Factory.pdf}
-        \caption{Mẫu Factory Method (\texttt{ReportExporterFactory})}
+        \caption{Mẫu Factory Method (\texttt{NhaMayXuatBaoCaoFactory})}
         \label{fig:gof_factory}
     \end{subfigure}
     \caption{Sơ đồ lớp mẫu Observer và Factory Method}
@@ -299,13 +299,13 @@ Hệ thống PharmCare Pro áp dụng có chọn lọc \textbf{5 mẫu thiết k
         \draw[arr] (crc) -- (res);
     \end{tikzpicture}%
     }
-    \caption{Sơ đồ khối mẫu Builder (\texttt{VietQrPayloadBuilder}) dựng chuỗi EMVCo/NAPAS 247}
+    \caption{Sơ đồ khối mẫu Builder (\texttt{BoTaoChuoiVietQrBuilder}) dựng chuỗi EMVCo/NAPAS 247}
     \label{fig:gof_builder}
 \end{figure}
 
 \subsection{Bảng ánh xạ vai trò 5 mẫu GoF và đánh đổi thực tế}
 
-Bảng~\ref{tab:gof_tradeoffs} tổng hợp vai trò, lớp cài đặt và chi phí đánh đổi của 5 mẫu thiết kế GoF trong hệ thống. Ở bài toán xuất báo cáo dùng mẫu \textit{Factory Method} kết hợp nguyên lý DIP, \texttt{ReportExporterFactory} khởi tạo \texttt{ExcelReportExporter} (ClosedXML) hoặc \texttt{PdfReportExporter} (QuestPDF) thông qua hợp đồng trừu tượng \texttt{IReportExporter}, giúp mở rộng định dạng mới mà không phải chỉnh sửa luồng gọi báo cáo.
+Bảng~\ref{tab:gof_tradeoffs} tổng hợp vai trò, lớp cài đặt và chi phí đánh đổi của 5 mẫu thiết kế GoF trong hệ thống. Ở bài toán xuất báo cáo dùng mẫu \textit{Factory Method} kết hợp nguyên lý DIP, \texttt{NhaMayXuatBaoCaoFactory} khởi tạo \texttt{BoXuatExcel} (ClosedXML) hoặc \texttt{BoXuatPdf} (QuestPDF) thông qua hợp đồng trừu tượng \texttt{IBoXuatBaoCao}, giúp mở rộng định dạng mới mà không phải chỉnh sửa luồng gọi báo cáo.
 
 \begin{table}[htbp]
     \centering
@@ -317,33 +317,33 @@ Bảng~\ref{tab:gof_tradeoffs} tổng hợp vai trò, lớp cài đặt và chi 
         \toprule
         \textbf{Mẫu GoF} & \textbf{Lớp trong mã nguồn} & \textbf{Bài toán giải quyết} & \textbf{Nhược điểm \& Chi phí thực tế} \\
         \midrule
-        \textbf{Facade} -- Cấu trúc & \texttt{PharmacyCheckout\-Facade} & Che giấu sự phức tạp khi phối hợp 11 phụ thuộc (8 bắt buộc + 3 tùy chọn) gồm trừ kho FEFO, giảm giá, khách hàng, khuyến mãi, RBAC và ACID UoW. & Lớp Facade có hàm tạo gồm 11 tham số, đòi hỏi phải tách nhỏ các lớp trợ giúp nội bộ như \texttt{CheckoutValidationHelper} và \texttt{CheckoutDiscountApplier} để tránh phình to. \\
+        \textbf{Facade} -- Cấu trúc & \texttt{ThanhToanFacade} & Che giấu sự phức tạp khi phối hợp 11 phụ thuộc (8 bắt buộc + 3 tùy chọn) gồm trừ kho FEFO, giảm giá, khách hàng, khuyến mãi, RBAC và ACID UoW. & Lớp Facade có hàm tạo gồm 11 tham số, đòi hỏi phải tách nhỏ các lớp trợ giúp nội bộ như \texttt{BoKiemTraHopLeThanhToan} và \texttt{BoApDungGiamGiaThanhToan} để tránh phình to. \\
         \addlinespace
-        \textbf{Strategy} -- Hành vi & \texttt{IDiscountStrategy}, \texttt{DiscountStrategy\-Resolver} & Tách rời các chính sách giảm giá gồm Không giảm, Hạng thành viên, Mua sỉ và Chương trình khuyến mãi (\texttt{CatalogPromotion\allowbreak DiscountStrategy}). & Phát sinh nhiều lớp chiến lược nhỏ; cần cơ chế kiểm soát độ ưu tiên rõ ràng trong Resolver để tránh xung đột khi nhiều khuyến mãi cùng thỏa mãn. \\
+        \textbf{Strategy} -- Hành vi & \texttt{IChienLuocGiamGiaStrategy}, \texttt{BoChonChienLuocGiamGia} & Tách rời các chính sách giảm giá gồm Không giảm, Hạng thành viên, Mua sỉ và Chương trình khuyến mãi (\texttt{GiamGiaKhuyenMaiStrategy}). & Phát sinh nhiều lớp chiến lược nhỏ; cần cơ chế kiểm soát độ ưu tiên rõ ràng trong Resolver để tránh xung đột khi nhiều khuyến mãi cùng thỏa mãn. \\
         \addlinespace
-        \textbf{Observer} -- Hành vi & \texttt{IPharmacyEventBus}, \texttt{PharmacyEventBus}, 4 Observer & Tách biệt luồng giao dịch chính khỏi 4 Observer gồm \texttt{LowStockAlert\-Observer}, \texttt{NearExpiryAlert\-Observer}, \texttt{DashboardMetrics\-Observer} và \texttt{RealtimeEvent\-Broadcaster} đẩy qua Server-Sent Events tại \texttt{EventsController}. & Khó lần vết luồng chạy hơn gọi hàm tuần tự; bắt buộc phải phát sự kiện \textbf{sau} \texttt{Commit()} để không gửi cảnh báo sai khi giao dịch \textit{Rollback}. \\
+        \textbf{Observer} -- Hành vi & \texttt{ITrucSuKienNhaThuoc}, \texttt{TrucSuKienNhaThuoc}, 4 Observer & Tách biệt luồng giao dịch chính khỏi 4 Observer gồm \texttt{QuanSatTonThapObserver}, \texttt{QuanSatCanHanObserver}, \texttt{QuanSatDashboardObserver} và \texttt{BoPhatSuKien\-ThoiGianThuc} đẩy qua Server-Sent Events tại \texttt{SuKienController}. & Khó lần vết luồng chạy hơn gọi hàm tuần tự; bắt buộc phải phát sự kiện \textbf{sau} \texttt{XacNhanGiaoDich()} để không gửi cảnh báo sai khi giao dịch \textit{Rollback}. \\
         \addlinespace
-        \textbf{Factory Method} -- Khởi tạo & \texttt{ReportExporter\allowbreak Factory}, \texttt{IReportExporter} & Khởi tạo bộ xuất báo cáo \texttt{ExcelReport\allowbreak Exporter} và \texttt{PdfReportExporter} theo định dạng yêu cầu mà không gắn cứng Controller. & Thêm một tầng trừu tượng và đăng ký ánh xạ tên định dạng; chỉ phát huy hiệu quả rõ rệt khi hệ thống hỗ trợ từ 2 định dạng trở lên. \\
+        \textbf{Factory Method} -- Khởi tạo & \texttt{NhaMayXuatBaoCaoFactory}, \texttt{IBoXuatBaoCao} & Khởi tạo bộ xuất báo cáo \texttt{BoXuatExcel} và \texttt{BoXuatPdf} theo định dạng yêu cầu mà không gắn cứng Controller. & Thêm một tầng trừu tượng và đăng ký ánh xạ tên định dạng; chỉ phát huy hiệu quả rõ rệt khi hệ thống hỗ trợ từ 2 định dạng trở lên. \\
         \addlinespace
-        \textbf{Builder} -- Khởi tạo & \texttt{VietQrPayloadBuilder} & Lắp ráp từng trường dữ liệu TLV theo chuẩn Tag--Length--Value và tính mã kiểm tra CRC16-CCITT chuẩn Napas 247 cho mã QR thanh toán. & Tăng số lượng câu lệnh dựng chuỗi có cấu trúc so với nối chuỗi đơn thuần, nhưng đổi lại bảo đảm tính toàn vẹn tuyệt đối của chuẩn thanh toán ngân hàng. \\
+        \textbf{Builder} -- Khởi tạo & \texttt{BoTaoChuoiVietQrBuilder} & Lắp ráp từng trường dữ liệu TLV theo chuẩn Tag--Length--Value và tính mã kiểm tra CRC16-CCITT chuẩn Napas 247 cho mã QR thanh toán. & Tăng số lượng câu lệnh dựng chuỗi có cấu trúc so với nối chuỗi đơn thuần, nhưng đổi lại bảo đảm tính toàn vẹn tuyệt đối của chuẩn thanh toán ngân hàng. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
 \subsection{Hai điểm mở rộng Live OCP với 0 dòng sửa mã cũ}
 
-Kiến trúc mở rộng theo nguyên lý OCP được chứng minh trực tiếp thông qua hai điểm mở rộng thực tế tại Composition Root \texttt{PharmacyComposition.cs}:
+Kiến trúc mở rộng theo nguyên lý OCP được chứng minh trực tiếp thông qua hai điểm mở rộng thực tế tại Composition Root \texttt{CauHinhPhuThuoc.cs}:
 
 \begin{enumerate}
-    \item \textbf{Điểm mở rộng Live OCP \#1 trên phân hệ TV1 với Factory Method:} Để bổ sung tính năng xuất báo cáo định dạng CSV qua lớp \texttt{CsvReportExporter} cài đặt \texttt{IReportExporter}, lập trình viên chỉ cần viết lớp mới và đăng ký thêm một dòng \texttt{new CsvReportExporter()} vào danh sách khởi tạo của \texttt{ReportExporterFactory} trong \texttt{PharmacyComposition.cs}. Toàn bộ \texttt{ReportsController}, \texttt{ReportExportStreamHelper}, \texttt{ExcelReportExporter}, \texttt{PdfReportExporter} và \texttt{InventoryReportService} \textbf{không phải sửa bất kỳ dòng mã nào}.
-    \item \textbf{Điểm mở rộng Live OCP \#2 trên phân hệ TV2 với Strategy:} Để bổ sung chiến lược giảm giá dịp lễ qua lớp \texttt{HolidayDiscountStrategy} cài đặt \texttt{IDiscountStrategy}, lập trình viên chỉ cần thêm lớp chiến lược mới và đăng ký vào \texttt{DiscountStrategyResolver} trong \texttt{PharmacyComposition.cs}. Toàn bộ \texttt{PharmacyCheckoutFacade}, \texttt{SalesController} và các chiến lược hiện hữu gồm \texttt{NoDiscountStrategy}, \texttt{MemberTierDiscountStrategy}, \texttt{BulkOrderDiscountStrategy} và \texttt{CatalogPromotionDiscountStrategy} \textbf{giữ nguyên 0 dòng sửa đổi}.
+    \item \textbf{Điểm mở rộng Live OCP \#1 trên phân hệ TV1 với Factory Method:} Để bổ sung tính năng xuất báo cáo định dạng CSV qua lớp \texttt{CsvReportExporter} cài đặt \texttt{IBoXuatBaoCao}, lập trình viên chỉ cần viết lớp mới và đăng ký thêm một dòng \texttt{new CsvReportExporter()} vào danh sách khởi tạo của \texttt{NhaMayXuatBaoCaoFactory} trong \texttt{CauHinhPhuThuoc.cs}. Toàn bộ \texttt{BaoCaoController}, \texttt{TroGiupXuatBaoCaoStream}, \texttt{BoXuatExcel}, \texttt{BoXuatPdf} và \texttt{DichVuBaoCaoKho} \textbf{không phải sửa bất kỳ dòng mã nào}.
+    \item \textbf{Điểm mở rộng Live OCP \#2 trên phân hệ TV2 với Strategy:} Để bổ sung chiến lược giảm giá dịp lễ qua lớp \texttt{HolidayDiscountStrategy} cài đặt \texttt{IChienLuocGiamGiaStrategy}, lập trình viên chỉ cần thêm lớp chiến lược mới và đăng ký vào \texttt{BoChonChienLuocGiamGia} trong \texttt{CauHinhPhuThuoc.cs}. Toàn bộ \texttt{ThanhToanFacade}, \texttt{BanHangController} và các chiến lược hiện hữu gồm \texttt{KhongGiamGiaStrategy}, \texttt{GiamGiaHangThanhVienStrategy}, \texttt{GiamGiaDonLonStrategy} và \texttt{GiamGiaKhuyenMaiStrategy} \textbf{giữ nguyên 0 dòng sửa đổi}.
 \end{enumerate}
 
 % ==============================================================================
 \section{Thiết kế Cơ sở dữ liệu Quan hệ 3NF}\label{sec:csdl_3nf}
 % ==============================================================================
 
-Cơ sở dữ liệu SQL Server của PharmCare Pro được chuẩn hóa đạt chuẩn \textbf{3NF}, không chứa thuộc tính đa trị, không phụ thuộc hàm bộ phận hay phụ thuộc bắc cầu. Hai tập lệnh DDL (\texttt{01\_CreateSchema\_3NF.sql} với 16 bảng lõi và \texttt{03\_AddInventoryRulesAndUnitConversions.sql} bổ sung bảng \texttt{DrugUnitConversion}) định nghĩa tổng cộng \textbf{17 bảng CSDL 3NF}, bao gồm 27 khóa ngoại, 4 bảng kết nối $n$--$n$ có thuộc tính lịch sử, 5 khóa ngoại nối chéo \texttt{TV2 $\rightarrow$ TV1} và 34 chỉ mục tường minh. Mọi bảng đều đi kèm ràng buộc khóa ngoại \texttt{FOREIGN KEY} với quy tắc \texttt{ON DELETE NO ACTION} (riêng \texttt{DrugUnitConversion} dùng \texttt{ON DELETE CASCADE}), các ràng buộc kiểm tra \texttt{CHECK} (giá bán $\ge 0$, số lượng tồn $\ge 0$, ngày hết hạn $>$ ngày sản xuất), tối ưu cho truy vấn lô FEFO và báo cáo doanh thu như tổng hợp tại Bảng~\ref{tab:db_tables_grouping}.
+Cơ sở dữ liệu SQL Server của PharmCare Pro được chuẩn hóa đạt chuẩn \textbf{3NF}, không chứa thuộc tính đa trị, không phụ thuộc hàm bộ phận hay phụ thuộc bắc cầu. Hai tập lệnh DDL (\texttt{01\_TaoLuocDo\_3NF.sql} với 16 bảng lõi và \texttt{03\_BoSungQuyDoiDonViVaDinhMuc.sql} bổ sung bảng \texttt{QuyDoiDonViThuoc}) định nghĩa tổng cộng \textbf{17 bảng CSDL 3NF}, bao gồm 27 khóa ngoại, 4 bảng kết nối $n$--$n$ có thuộc tính lịch sử, 5 khóa ngoại nối chéo \texttt{TV2 $\rightarrow$ TV1} và 34 chỉ mục tường minh. Mọi bảng đều đi kèm ràng buộc khóa ngoại \texttt{FOREIGN KEY} với quy tắc \texttt{ON DELETE NO ACTION} (riêng \texttt{QuyDoiDonViThuoc} dùng \texttt{ON DELETE CASCADE}), các ràng buộc kiểm tra \texttt{CHECK} (giá bán $\ge 0$, số lượng tồn $\ge 0$, ngày hết hạn $>$ ngày sản xuất), tối ưu cho truy vấn lô FEFO và báo cáo doanh thu như tổng hợp tại Bảng~\ref{tab:db_tables_grouping}.
 
 \begin{table}[htbp]
     \centering
@@ -355,18 +355,18 @@ Cơ sở dữ liệu SQL Server của PharmCare Pro được chuẩn hóa đạt
         \toprule
         \textbf{Nhóm bảng} & \textbf{Số lượng} & \textbf{Danh sách bảng} \\
         \midrule
-        1. Danh mục \& Phân quyền & 6 (5 danh mục + 1 RBAC) & \texttt{User}, \texttt{Drug}, \texttt{DrugUnitConversion}, \texttt{Supplier}, \texttt{Customer}, \texttt{RbacPermissionMatrix}. \\
+        1. Danh mục \& Phân quyền & 6 (5 danh mục + 1 RBAC) & \texttt{NguoiDung}, \texttt{Thuoc}, \texttt{QuyDoiDonViThuoc}, \texttt{NhaCungCap}, \texttt{KhachHang}, \texttt{MaTranPhanQuyen}. \\
         \addlinespace
-        2. Nghiệp vụ Kho -- Nhập -- Hủy thuộc TV1 & 6 & \texttt{ImportReceipt}, \texttt{ImportReceiptItem}, \texttt{DrugBatch}, \texttt{DisposalReceipt}, \texttt{DisposalReceiptItem}, \texttt{SupplierDebtPayment}. \\
+        2. Nghiệp vụ Kho -- Nhập -- Hủy thuộc TV1 & 6 & \texttt{PhieuNhap}, \texttt{ChiTietPhieuNhap}, \texttt{LoThuoc}, \texttt{PhieuXuatHuy}, \texttt{ChiTietPhieuXuatHuy}, \texttt{PhieuThanhToanCongNo}. \\
         \addlinespace
-        3. Nghiệp vụ Bán hàng -- Khuyến mãi -- Đổi trả thuộc TV2 & 5 (gồm 1 danh mục \texttt{Promotion}) & \texttt{Invoice}, \texttt{InvoiceItem}, \texttt{ReturnReceipt}, \texttt{ReturnReceiptItem}, \texttt{Promotion}. \\
+        3. Nghiệp vụ Bán hàng -- Khuyến mãi -- Đổi trả thuộc TV2 & 5 (gồm 1 danh mục \texttt{KhuyenMai}) & \texttt{HoaDon}, \texttt{ChiTietHoaDon}, \texttt{PhieuDoiTra}, \texttt{ChiTietPhieuDoiTra}, \texttt{KhuyenMai}. \\
         \midrule
         \textbf{Tổng cộng} & \textbf{17} & \textbf{Tỷ lệ bảng danh mục đơn giản $6/17 \approx 35{,}3\% \le 40\%$}, bảo đảm chiều sâu nghiệp vụ. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\textbf{Chính sách toàn vẹn tham chiếu xuyên phân hệ:} Các bảng giao dịch của TV2 liên kết chặt chẽ sang TV1 thông qua 5 khóa ngoại trực tiếp: \texttt{InvoiceItem.DrugId} $\to$ \texttt{Drug.DrugId}, \texttt{InvoiceItem.DrugBatchId} $\to$ \texttt{DrugBatch.DrugBatchId}, \texttt{ReturnReceiptItem.DrugId} $\to$ \texttt{Drug.DrugId}, \texttt{ReturnReceiptItem.\allowbreak DrugBatchId} $\to$ \texttt{DrugBatch.\allowbreak DrugBatchId} và \texttt{Promotion.\allowbreak TargetDrugId} $\to$ \texttt{Drug.DrugId}. Hệ thống áp dụng nhất quán chính sách \textbf{cấm xóa cứng bản ghi cha} bằng quy tắc \texttt{ON DELETE NO ACTION} và sử dụng \textbf{xóa mềm} thông qua cờ \texttt{IsActive} đối với dữ liệu danh mục \texttt{Drug}, \texttt{Supplier}, \texttt{Customer}, \texttt{User} nhằm bảo toàn lịch sử chứng từ phục vụ hậu kiểm GPP.
+\textbf{Chính sách toàn vẹn tham chiếu xuyên phân hệ:} Các bảng giao dịch của TV2 liên kết chặt chẽ sang TV1 thông qua 5 khóa ngoại trực tiếp: \texttt{ChiTietHoaDon.IdThuoc} $\to$ \texttt{Thuoc.IdThuoc}, \texttt{ChiTietHoaDon.IdLoThuoc} $\to$ \texttt{LoThuoc.IdLoThuoc}, \texttt{ChiTietPhieuDoiTra.IdThuoc} $\to$ \texttt{Thuoc.IdThuoc}, \texttt{ChiTietPhieuDoiTra.\allowbreak IdLoThuoc} $\to$ \texttt{LoThuoc.\allowbreak IdLoThuoc} và \texttt{KhuyenMai.\allowbreak IdThuocApDung} $\to$ \texttt{Thuoc.IdThuoc}. Hệ thống áp dụng nhất quán chính sách \textbf{cấm xóa cứng bản ghi cha} bằng quy tắc \texttt{ON DELETE NO ACTION} và sử dụng \textbf{xóa mềm} thông qua cờ \texttt{DangHoatDong} đối với dữ liệu danh mục \texttt{Thuoc}, \texttt{NhaCungCap}, \texttt{KhachHang}, \texttt{NguoiDung} nhằm bảo toàn lịch sử chứng từ phục vụ hậu kiểm GPP.
 
 % ==============================================================================
 \section{Thiết kế Giao diện Người dùng, Master--Detail và Validation 2 lớp}\label{sec:thietke_ui}
@@ -374,12 +374,12 @@ Cơ sở dữ liệu SQL Server của PharmCare Pro được chuẩn hóa đạt
 
 \subsection{Kiến trúc giao diện React 19 và chuẩn định dạng thống nhất}
 
-Giao diện người dùng \texttt{pharmacy-web} gồm \textbf{21 trang chức năng} hoạt động dưới khung bố cục thống nhất \texttt{MainShellLayout.tsx}, tích hợp thanh điều hướng phân quyền động theo ma trận RBAC cho các vai trò \texttt{Admin}, \texttt{WarehouseManager}, \texttt{Pharmacist} cấu hình qua \texttt{PermissionManagementPage.tsx}, cùng khu vực thông báo cảnh báo thời gian thực (SSE). Mọi màn hình đều chuẩn hóa định dạng tiền tệ Việt Nam theo mẫu \texttt{\#,\#\#0} VNĐ và định dạng ngày tháng \texttt{dd/MM/yyyy}.
+Giao diện người dùng \texttt{pharmacy-web} gồm \textbf{21 trang chức năng} hoạt động dưới khung bố cục thống nhất \texttt{KhungGiaoDienChinh.tsx}, tích hợp thanh điều hướng phân quyền động theo ma trận RBAC cho các vai trò \texttt{QuanTriVien}, \texttt{ThuKho}, \texttt{DuocSi} cấu hình qua \texttt{TrangQuanLyPhanQuyen.tsx}, cùng khu vực thông báo cảnh báo thời gian thực (SSE). Mọi màn hình đều chuẩn hóa định dạng tiền tệ Việt Nam theo mẫu \texttt{\#,\#\#0} VNĐ và định dạng ngày tháng \texttt{dd/MM/yyyy}.
 
 Thiết kế UI phân tách rõ hai nhóm màn hình như minh họa ở Hình~\ref{fig:ui_navigation_tikz}:
 \begin{itemize}
-    \item \textbf{Nhóm Danh mục:} Bố cục bảng danh sách kết hợp thanh tìm kiếm, lọc đa tiêu chí và hộp thoại hoặc ngăn trượt thêm sửa, tiêu biểu như \texttt{DrugCatalogPage} quản lý thuốc cùng bảng quy đổi đa đơn vị tính.
-    \item \textbf{Nhóm Giao dịch Master--Detail:} Triển khai tối thiểu 5 luồng Master--Detail hoàn chỉnh gồm \texttt{ImportReceiptPage}, \texttt{StockDisposalPage}, \texttt{PosCheckoutPage}, \texttt{ReturnExchangePage} và \texttt{InvoiceManagementPage}, cho phép xem danh sách chứng từ tổng hợp ở phần Master và thao tác, kiểm tra chi tiết từng dòng thuốc theo lô ở phần Detail.
+    \item \textbf{Nhóm Danh mục:} Bố cục bảng danh sách kết hợp thanh tìm kiếm, lọc đa tiêu chí và hộp thoại hoặc ngăn trượt thêm sửa, tiêu biểu như \texttt{TrangDanhMucThuoc} quản lý thuốc cùng bảng quy đổi đa đơn vị tính.
+    \item \textbf{Nhóm Giao dịch Master--Detail:} Triển khai tối thiểu 5 luồng Master--Detail hoàn chỉnh gồm \texttt{TrangPhieuNhapKho}, \texttt{TrangXuatHuyKho}, \texttt{TrangBanHangTaiQuay}, \texttt{TrangDoiTraHang} và \texttt{TrangQuanLyHoaDon}, cho phép xem danh sách chứng từ tổng hợp ở phần Master và thao tác, kiểm tra chi tiết từng dòng thuốc theo lô ở phần Detail.
 \end{itemize}
 
 \begin{figure}[htbp]
@@ -391,11 +391,11 @@ Thiết kế UI phân tách rõ hai nhóm màn hình như minh họa ở Hình~\
         subbox/.style={draw=pharmteal, fill=white, rounded corners=4pt, minimum width=3.0cm, minimum height=0.85cm, align=center, font=\footnotesize, text=black},
         arrow/.style={-{Stealth[length=2.5mm]}, thick, hustblue}
     ]
-        \node[box] (shell) {MainShellLayout.tsx\\(Thanh điều hướng \& RBAC)};
+        \node[box] (shell) {KhungGiaoDienChinh.tsx\\(Thanh điều hướng \& RBAC)};
         \node[box, below left=1.2cm and 1.4cm of shell] (catalog) {Nhóm Danh mục\\(Catalog Pages)};
         \node[box, below right=1.2cm and 1.4cm of shell] (trans) {Nhóm Giao dịch\\(Master--Detail)};
 
-        \node[subbox, below=0.9cm of catalog] (cat_list) {DrugCatalogPage\\Supplier / Customer};
+        \node[subbox, below=0.9cm of catalog] (cat_list) {TrangDanhMucThuoc\\NhaCungCap / KhachHang};
         \node[subbox, below=0.7cm of cat_list] (cat_detail) {Modal / Drawer\\Quy đổi đơn vị \& Tồn};
 
         \node[subbox, below=0.9cm of trans] (tr_master) {Master: Danh sách phiếu\\(Nhập, Xuất hủy, POS, Trả, Hóa đơn)};
@@ -418,7 +418,7 @@ Thiết kế UI phân tách rõ hai nhóm màn hình như minh họa ở Hình~\
 Để bảo đảm trải nghiệm mượt mà đồng thời không bao giờ thỏa hiệp tính đúng đắn dữ liệu, hệ thống áp dụng kiểm tra hợp lệ 2 lớp:
 \begin{enumerate}
     \item \textbf{Lớp 1 phía React Client:} Kiểm tra ngay trên biểu mẫu các lỗi định dạng cơ bản gồm trường bắt buộc, số lượng $> 0$, định dạng ngày \texttt{dd/MM/yyyy} và kiểm tra ngưỡng tồn tối đa khả dụng trước khi gửi.
-    \item \textbf{Lớp 2 phía Backend tại \texttt{Domain\allowbreak Exception\allowbreak Middleware}:} Mọi ngoại lệ nghiệp vụ từ Domain gồm \texttt{Validation\allowbreak Domain\allowbreak Exception} trả mã HTTP 400, \texttt{Unauthorized\allowbreak Access\allowbreak Domain\allowbreak Exception} trả mã HTTP 403, \texttt{Insufficient\allowbreak Stock\allowbreak Exception} trả mã HTTP 409, \texttt{InvalidState\allowbreak Transition\allowbreak Exception} trả mã HTTP 422, \texttt{BusinessRule\allowbreak Exception} trả mã HTTP 422 và \texttt{DataAccess\allowbreak Exception} trả mã HTTP 500 đều được \texttt{Domain\allowbreak Exception\allowbreak Middleware} bắt tập trung và ánh xạ về chuẩn mã HTTP kèm thông điệp tiếng Việt tường minh để giao diện hiển thị tức thì.
+    \item \textbf{Lớp 2 phía Backend tại \texttt{BoXuLyNgoaiLeNghiepVuMiddleware}:} Mọi ngoại lệ nghiệp vụ từ Domain gồm \texttt{NgoaiLeDuLieuKhongHopLe} trả mã HTTP 400, \texttt{NgoaiLeKhongCoQuyenTruyCap} trả mã HTTP 403, \texttt{NgoaiLeKhongDuTonKho} trả mã HTTP 409, \texttt{NgoaiLeChuyenTrangThaiKhongHopLe} trả mã HTTP 422, \texttt{NgoaiLeQuyTacNghiepVu} trả mã HTTP 422 và \texttt{DataAccess\allowbreak Exception} trả mã HTTP 500 đều được \texttt{BoXuLyNgoaiLeNghiepVuMiddleware} bắt tập trung và ánh xạ về chuẩn mã HTTP kèm thông điệp tiếng Việt tường minh để giao diện hiển thị tức thì.
 \end{enumerate}
 
 \subsection{Minh họa các màn hình giao diện tiêu biểu}
@@ -430,13 +430,13 @@ Các Hình~\ref{fig:ui_row1}--\ref{fig:ui_row5} trình bày 10 màn hình giao d
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/01_login.png}
-        \caption{Màn hình Đăng nhập hệ thống \texttt{LoginPage}}
+        \caption{Màn hình Đăng nhập hệ thống \texttt{TrangDangNhap}}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/02_dashboard.png}
-        \caption{Bảng điều khiển tổng quan \texttt{DashboardPage}}
+        \caption{Bảng điều khiển tổng quan \texttt{TrangBangDieuKhien}}
     \end{subfigure}
     \caption{Giao diện Đăng nhập và Bảng điều khiển tổng quan}
     \label{fig:ui_row1}
@@ -447,13 +447,13 @@ Các Hình~\ref{fig:ui_row1}--\ref{fig:ui_row5} trình bày 10 màn hình giao d
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/04_drugs.png}
-        \caption{Quản lý Danh mục thuốc \texttt{DrugCatalogPage}}
+        \caption{Quản lý Danh mục thuốc \texttt{TrangDanhMucThuoc}}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/08_imports.png}
-        \caption{Lập Phiếu nhập kho \texttt{ImportReceiptPage}}
+        \caption{Lập Phiếu nhập kho \texttt{TrangPhieuNhapKho}}
     \end{subfigure}
     \caption{Giao diện Danh mục thuốc và Nhập kho nhà cung cấp thuộc TV1}
     \label{fig:ui_row2}
@@ -464,13 +464,13 @@ Các Hình~\ref{fig:ui_row1}--\ref{fig:ui_row5} trình bày 10 màn hình giao d
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/09_batches.png}
-        \caption{Theo dõi Lô thuốc \& Hạn dùng \texttt{DrugBatchManagementPage}}
+        \caption{Theo dõi Lô thuốc \& Hạn dùng \texttt{TrangQuanLyLoThuoc}}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/10_disposals.png}
-        \caption{Phiếu xuất hủy thuốc \texttt{StockDisposalPage}}
+        \caption{Phiếu xuất hủy thuốc \texttt{TrangXuatHuyKho}}
     \end{subfigure}
     \caption{Giao diện Quản lý lô FEFO và Xuất hủy thuốc hết hạn hoặc hỏng thuộc TV1}
     \label{fig:ui_row3}
@@ -481,13 +481,13 @@ Các Hình~\ref{fig:ui_row1}--\ref{fig:ui_row5} trình bày 10 màn hình giao d
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/13_pos.png}
-        \caption{Màn hình Bán hàng POS \texttt{PosCheckoutPage}}
+        \caption{Màn hình Bán hàng POS \texttt{TrangBanHangTaiQuay}}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/14_returns.png}
-        \caption{Phiếu Đổi trả thuốc \texttt{ReturnExchangePage}}
+        \caption{Phiếu Đổi trả thuốc \texttt{TrangDoiTraHang}}
     \end{subfigure}
     \caption{Giao diện Bán hàng POS và Đổi trả thuốc thuộc TV2}
     \label{fig:ui_row4}
@@ -498,13 +498,13 @@ Các Hình~\ref{fig:ui_row1}--\ref{fig:ui_row5} trình bày 10 màn hình giao d
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/15_report_revenue.png}
-        \caption{Báo cáo Doanh thu OTC/Rx \texttt{RevenueReportPage}}
+        \caption{Báo cáo Doanh thu OTC/Rx \texttt{TrangBaoCaoDoanhThu}}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{ui/16_report_inventory.png}
-        \caption{Báo cáo Tồn kho \texttt{StockExpiryReportPage}}
+        \caption{Báo cáo Tồn kho \texttt{TrangBaoCaoTonKhoCanHan}}
     \end{subfigure}
     \caption{Giao diện Báo cáo doanh thu và Báo cáo tồn kho}
     \label{fig:ui_row5}

@@ -4,16 +4,16 @@ import { HopThoai } from '../../../thanhPhan/giaoDien/HopThoai';
 import { BieuNguLoiBieuMau } from '../../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
 import { OChonNgayVi } from '../../../thanhPhan/giaoDien/OChonNgayVi';
 import { gopLop } from '../../../thuVien/gopLop';
-import { PresetDropdownInput, UsageProgress } from './ONhapKhuyenMai';
+import { ONhapChonGoiY, TienDoLuotDung } from './ONhapKhuyenMai';
 import {
-  FIXED_AMOUNT_PRESETS,
-  formatMoneyInput,
-  MAX_DISCOUNT_PRESETS,
-  MIN_ORDER_PRESETS,
-  parseMoneyDigits,
-  PERCENT_PRESETS,
-  USAGE_LIMIT_PRESETS,
-  type PromotionDto,
+  GOI_Y_SO_TIEN_CO_DINH,
+  dinhDangTienNhap,
+  GOI_Y_GIAM_TOI_DA,
+  GOI_Y_DON_TOI_THIEU,
+  phanTichSoTien,
+  GOI_Y_PHAN_TRAM,
+  GOI_Y_GIOI_HAN_LUOT,
+  type KhuyenMaiDto,
 } from './kieuKhuyenMai';
 
 interface PromotionFormModalProps {
@@ -24,7 +24,7 @@ interface PromotionFormModalProps {
   onCloseDeleteModal: () => void;
   isAdmin: boolean;
   selectedId: number | null;
-  selectedPromo: PromotionDto | null;
+  selectedPromo: KhuyenMaiDto | null;
   copiedCode: string | null;
   promotionCode: string;
   onPromotionCodeChange: (v: string) => void;
@@ -57,7 +57,7 @@ interface PromotionFormModalProps {
   onConfirmDelete: () => void;
 }
 
-export function PromotionFormModal(props: PromotionFormModalProps) {
+export function HopThoaiKhuyenMai(props: PromotionFormModalProps) {
   const {
     open,
     onClose,
@@ -172,7 +172,7 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
             {selectedPromo && (
               <div className="mt-2 pt-2 border-t border-primary/15 flex items-center justify-between gap-2 text-xs">
                 <span className="text-on-surface-variant font-medium">Lượt đã dùng:</span>
-                <UsageProgress
+                <TienDoLuotDung
                   usedCount={selectedPromo.soLuotDaDung ?? 0}
                   usageLimit={selectedPromo.gioiHanLuotDung}
                 />
@@ -270,21 +270,21 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
               <label className="block text-sm font-semibold mb-1.5 text-on-surface">
                 {discountType === 'PhanTram' ? 'Phần trăm giảm *' : 'Số tiền giảm *'}
               </label>
-              <PresetDropdownInput
+              <ONhapChonGoiY
                 type={discountType === 'PhanTram' ? 'number' : 'text'}
                 min={discountType === 'PhanTram' ? 1 : undefined}
                 max={discountType === 'PhanTram' ? 100 : undefined}
                 disabled={!isAdmin}
                 value={discountValue}
                 displayValue={
-                  discountType === 'SoTienCoDinh' ? formatMoneyInput(discountValue) : discountValue
+                  discountType === 'SoTienCoDinh' ? dinhDangTienNhap(discountValue) : discountValue
                 }
                 onChange={(val) =>
                   onDiscountValueChange(
-                    discountType === 'SoTienCoDinh' ? parseMoneyDigits(val) : val
+                    discountType === 'SoTienCoDinh' ? phanTichSoTien(val) : val
                   )
                 }
-                presets={discountType === 'PhanTram' ? PERCENT_PRESETS : FIXED_AMOUNT_PRESETS}
+                presets={discountType === 'PhanTram' ? GOI_Y_PHAN_TRAM : GOI_Y_SO_TIEN_CO_DINH}
                 placeholder={discountType === 'SoTienCoDinh' ? '50.000' : '10'}
               />
             </div>
@@ -296,12 +296,12 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                 <label className="block text-sm font-semibold mb-1.5 text-on-surface">
                   Giảm tối đa
                 </label>
-                <PresetDropdownInput
+                <ONhapChonGoiY
                   disabled={!isAdmin}
                   value={maxDiscountAmount}
-                  displayValue={formatMoneyInput(maxDiscountAmount)}
-                  onChange={(val) => onMaxDiscountAmountChange(parseMoneyDigits(val))}
-                  presets={MAX_DISCOUNT_PRESETS}
+                  displayValue={dinhDangTienNhap(maxDiscountAmount)}
+                  onChange={(val) => onMaxDiscountAmountChange(phanTichSoTien(val))}
+                  presets={GOI_Y_GIAM_TOI_DA}
                   placeholder="Không giới hạn"
                 />
               </div>
@@ -309,12 +309,12 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                 <label className="block text-sm font-semibold mb-1.5 text-on-surface">
                   Đơn tối thiểu
                 </label>
-                <PresetDropdownInput
+                <ONhapChonGoiY
                   disabled={!isAdmin}
                   value={minOrderAmount}
-                  displayValue={formatMoneyInput(minOrderAmount)}
-                  onChange={(val) => onMinOrderAmountChange(parseMoneyDigits(val))}
-                  presets={MIN_ORDER_PRESETS}
+                  displayValue={dinhDangTienNhap(minOrderAmount)}
+                  onChange={(val) => onMinOrderAmountChange(phanTichSoTien(val))}
+                  presets={GOI_Y_DON_TOI_THIEU}
                   placeholder="0"
                 />
               </div>
@@ -325,12 +325,12 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                 <label className="block text-sm font-semibold mb-1.5 text-on-surface">
                   Đơn tối thiểu
                 </label>
-                <PresetDropdownInput
+                <ONhapChonGoiY
                   disabled={!isAdmin}
                   value={minOrderAmount}
-                  displayValue={formatMoneyInput(minOrderAmount)}
-                  onChange={(val) => onMinOrderAmountChange(parseMoneyDigits(val))}
-                  presets={MIN_ORDER_PRESETS}
+                  displayValue={dinhDangTienNhap(minOrderAmount)}
+                  onChange={(val) => onMinOrderAmountChange(phanTichSoTien(val))}
+                  presets={GOI_Y_DON_TOI_THIEU}
                   placeholder="0"
                 />
               </div>
@@ -338,12 +338,12 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
                 <label className="block text-sm font-semibold mb-1.5 text-on-surface">
                   Giới hạn lượt dùng
                 </label>
-                <PresetDropdownInput
+                <ONhapChonGoiY
                   disabled={!isAdmin}
                   value={usageLimit}
-                  displayValue={formatMoneyInput(usageLimit)}
-                  onChange={(val) => onUsageLimitChange(parseMoneyDigits(val))}
-                  presets={USAGE_LIMIT_PRESETS}
+                  displayValue={dinhDangTienNhap(usageLimit)}
+                  onChange={(val) => onUsageLimitChange(phanTichSoTien(val))}
+                  presets={GOI_Y_GIOI_HAN_LUOT}
                   placeholder="Không giới hạn"
                 />
               </div>
@@ -355,12 +355,12 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
               <label className="block text-sm font-semibold mb-1.5 text-on-surface">
                 Giới hạn lượt dùng
               </label>
-              <PresetDropdownInput
+              <ONhapChonGoiY
                 disabled={!isAdmin}
                 value={usageLimit}
-                displayValue={formatMoneyInput(usageLimit)}
-                onChange={(val) => onUsageLimitChange(parseMoneyDigits(val))}
-                presets={USAGE_LIMIT_PRESETS}
+                displayValue={dinhDangTienNhap(usageLimit)}
+                onChange={(val) => onUsageLimitChange(phanTichSoTien(val))}
+                presets={GOI_Y_GIOI_HAN_LUOT}
                 placeholder="Để trống = không giới hạn"
               />
             </div>
@@ -474,5 +474,3 @@ export function PromotionFormModal(props: PromotionFormModalProps) {
     </>
   );
 }
-
-export { PromotionFormModal as HopThoaiKhuyenMai };

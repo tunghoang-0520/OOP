@@ -1,11 +1,11 @@
 import { AlertOctagon, Search, Tag, UserPlus, X } from 'lucide-react';
 import { gopLop } from '../../../thuVien/gopLop';
 import { dinhDangSo, dinhDangTienVnd, type PhuongThucThanhToan } from '../../../thuVien/dinhDang';
-import type { usePosCheckout } from './useThanhToanPos';
+import type { useThanhToanPos } from './useThanhToanPos';
 
-type PosState = ReturnType<typeof usePosCheckout>;
+type PosState = ReturnType<typeof useThanhToanPos>;
 
-export function PosCustomerPromoPanel({ state }: { state: PosState }) {
+export function KhungKhachHangKhuyenMaiPos({ state }: { state: PosState }) {
   const {
     paymentMethod, setPaymentMethod,
     phoneInput, setPhoneInput, matchedCustomer, setMatchedCustomer, phoneLookupStatus, setPhoneLookupStatus,

@@ -420,7 +420,7 @@ UPDATE dbo.NhaCungCap SET NguoiLienHe = N'Lê Minh Tuấn',     HanThanhToanNgay
 UPDATE dbo.NhaCungCap SET NguoiLienHe = N'Phạm Quốc Bảo',    HanThanhToanNgay = 30 WHERE IdNhaCungCap = 4;
 UPDATE dbo.NhaCungCap SET NguoiLienHe = N'Vũ Hoàng Long',    HanThanhToanNgay = 15 WHERE IdNhaCungCap = 5;
 
--- 12. DRUG GPP METADATA (Keep DrugId 1,2,3,7,8,12 OTC for sales tests)
+-- 12. DRUG GPP METADATA (Keep IdThuoc 1,2,3,7,8,12 OTC for sales tests)
 UPDATE dbo.Thuoc
 SET SoDangKy = N'VD-21912-14',
     DangBaoChe = N'Viên nén bao phim', HamLuong = N'500mg',
@@ -532,7 +532,7 @@ VALUES
     (8, 8,  62,  62, 5,  50000.00, 37500.00);
 SET IDENTITY_INSERT dbo.ChiTietHoaDon OFF;
 
--- Sync Batch QuantityOnHand after net completed sales & returns
+-- Dong bo LoThuoc.SoLuongTon sau ban hang va doi tra hoan tat
 UPDATE dbo.LoThuoc SET SoLuongTon = 35 WHERE IdLoThuoc = 1;
 UPDATE dbo.LoThuoc SET SoLuongTon = 45 WHERE IdLoThuoc = 2;
 UPDATE dbo.LoThuoc SET SoLuongTon = 66 WHERE IdLoThuoc = 4;

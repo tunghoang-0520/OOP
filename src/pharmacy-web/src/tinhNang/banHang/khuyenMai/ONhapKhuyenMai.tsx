@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { dinhDangSo } from '../../../thuVien/dinhDang';
 import { gopLop } from '../../../thuVien/gopLop';
-import type { PresetOption } from './kieuKhuyenMai';
+import type { TuyChonGoiY } from './kieuKhuyenMai';
 
-export function PresetDropdownInput({
+export function ONhapChonGoiY({
   value,
   displayValue,
   onChange,
@@ -19,7 +19,7 @@ export function PresetDropdownInput({
   value: string;
   displayValue?: string;
   onChange: (next: string) => void;
-  presets: PresetOption[];
+  presets: TuyChonGoiY[];
   disabled?: boolean;
   placeholder?: string;
   type?: 'text' | 'number';
@@ -110,7 +110,7 @@ export function PresetDropdownInput({
   );
 }
 
-export function UsageProgress({
+export function TienDoLuotDung({
   usedCount,
   usageLimit,
 }: {
@@ -146,4 +146,4 @@ export function UsageProgress({
   );
 }
 
-export { UsageProgress as ThanhTienDoLuotDung };
+export { TienDoLuotDung as ThanhTienDoLuotDung };

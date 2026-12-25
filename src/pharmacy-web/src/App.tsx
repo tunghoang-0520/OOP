@@ -10,9 +10,9 @@ import { KhungGiaoDienChinh } from './tinhNang/boCuc/KhungGiaoDienChinh';
 import { TrangBangDieuKhien } from './tinhNang/bangDieuKhien/TrangBangDieuKhien';
 import { TrangDanhMucThuoc } from './tinhNang/khoThuoc/TrangDanhMucThuoc';
 import { TrangDanhMucNhaCungCap } from './tinhNang/khoThuoc/TrangDanhMucNhaCungCap';
-import { ImportReceiptPage } from './tinhNang/khoThuoc/TrangPhieuNhapKho';
+import { TrangPhieuNhapKho } from './tinhNang/khoThuoc/TrangPhieuNhapKho';
 import { TrangQuanLyLoThuoc } from './tinhNang/khoThuoc/TrangQuanLyLoThuoc';
-import { StockDisposalPage } from './tinhNang/khoThuoc/TrangXuatHuyKho';
+import { TrangXuatHuyKho } from './tinhNang/khoThuoc/TrangXuatHuyKho';
 import { TrangThanhToanCongNoNcc } from './tinhNang/khoThuoc/TrangThanhToanCongNoNcc';
 import { TrangBaoCaoTonKhoCanHan } from './tinhNang/khoThuoc/TrangBaoCaoTonKhoCanHan';
 import { TrangBaoCaoNhapHangCongNo } from './tinhNang/khoThuoc/TrangBaoCaoNhapHangCongNo';
@@ -120,7 +120,7 @@ export function App() {
                   path="imports"
                   element={
                     <BaoVeTuyenVaiTro maChucNang="imports" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
-                      <ImportReceiptPage />
+                      <TrangPhieuNhapKho />
                     </BaoVeTuyenVaiTro>
                   }
                 />
@@ -136,7 +136,7 @@ export function App() {
                   path="disposals"
                   element={
                     <BaoVeTuyenVaiTro maChucNang="disposals" vaiTroChoPhep={['QuanTriVien', 'ThuKho']}>
-                      <StockDisposalPage />
+                      <TrangXuatHuyKho />
                     </BaoVeTuyenVaiTro>
                   }
                 />

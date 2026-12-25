@@ -87,13 +87,13 @@
 ## PHẦN VII — TỰ KIỂM TOÁN NHÓM 6 (ĐỐI CHIẾU RUBRIC A–F, 2 CỔNG CHẶN & 5 KHÓA CHẶN)
 
 > **Cập nhật ngày 23/12/2026** — đồng bộ 100% với mã nguồn, [`docs/baocao/main.pdf`](baocao/main.pdf), [`docs/slide/main.pdf`](slide/main.pdf), [`docs/Checklist_BTL_HTTTQL_v2026.md`](Checklist_BTL_HTTTQL_v2026.md) và [`docs/Test_Matrix.md`](Test_Matrix.md).  
-> **Phân công dọc:** TV1 = `202418868 – Lâm Quý Đô` (`lamquydo`, Bán hàng `Pharmacy.Sales`); TV2 = `202419012 – Hoàng Vũ Tùng` (`tunghoang-0520`, Kho thuốc `Pharmacy.Inventory`).
+> **Phân công dọc:** TV1 = `202418868 – Lâm Quý Đô` (`lamquydo`, Bán hàng `NhaThuoc.BanHang`); TV2 = `202419012 – Hoàng Vũ Tùng` (`tunghoang-0520`, Kho thuốc `NhaThuoc.KhoThuoc`).
 
 ### 7.1. Trạng thái 2 Cổng chặn (`G_Product` & `G_Epistemic`)
 
 | Cổng | Trạng thái | Minh chứng định lượng thực tế |
 | :--- | :---: | :--- |
-| **Cổng 1 — `G_Product`** | **`PASS`** (trần `10.0`) | Đạt ≥100% định mức N2: **6** nhánh BFD (`21` lá), **12** UC (`4` liên PH + SSE), **21** màn React (`5` Master-Detail), **5** báo cáo `BC01–BC05` + Dashboard SSE, **17** bảng 3NF (`27` FK, `34` chỉ mục, danh mục `6/17 = 35.3% ≤ 40%`), Seed `>120` dòng (`02_`, `04_`), Clean-Room `ResetDatabase.ps1` ≤ 3 phút. |
+| **Cổng 1 — `G_Product`** | **`PASS`** (trần `10.0`) | Đạt ≥100% định mức N2: **6** nhánh BFD (`21` lá), **12** UC (`4` liên PH + SSE), **21** màn React (`5` Master-Detail), **5** báo cáo `BC01–BC05` + Dashboard SSE, **17** bảng 3NF (`27` FK, `34` chỉ mục, danh mục `6/17 = 35.3% ≤ 40%`), Seed `>120` dòng (`02_`, `04_`), Clean-Room `KhoiTaoLaiCSDL.ps1` ≤ 3 phút. |
 | **Cổng 2 — `G_Epistemic`** | **`PASS`** (trần `10.0`) | **19** Rich Domain (`0` Anemic, `0` `public set`), **01** UML tổng **50** lớp/interface (6 quan hệ), **4** Sequence + **2** State khớp Call Stack, `0` Circular Dep / `0` SQL trong lõi, **5** mẫu GoF thật + 2 điểm Live OCP (`CsvReportExporter` / `HolidayDiscountStrategy`), **85/85** test PASS (`68` Unit + `17` Int). |
 
 ### 7.2. Kiểm toán 5 Khóa chặn chống đối phó
@@ -101,10 +101,10 @@
 | Khóa | Trạng thái | Bằng chứng thực tế trong kho mã nguồn |
 | :---: | :---: | :--- |
 | **Khóa 1** *(Class Bloat / Anemic)* | **ĐẠT** | `19/19` lớp Domain có phương thức & bất biến thực chất (`0` Anemic); chỉ đếm `50` lớp/interface có hành vi trong [`04_UML_Class_Diagram.md`](Diagrams/04_UML_Class_Diagram.md). |
-| **Khóa 2** *(Copy-paste CRUD ≤ 40%)* | **ĐẠT** | Bảng danh mục đơn `6/17 = 35.3% ≤ 40%`; `5` màn Master-Detail thực chất (`Import`, `Disposal`, `POS`, `Invoice`, `Return`); quy tắc `BR01–BR15` gắn Domain/Service. |
+| **Khóa 2** *(Copy-paste CRUD ≤ 40%)* | **ĐẠT** | Bảng danh mục đơn `6/17 = 35.3% ≤ 40%`; `5` màn Master-Detail thực chất (`Import`, `Disposal`, `POS`, `HoaDon`, `Return`); quy tắc `BR01–BR15` gắn Domain/Service. |
 | **Khóa 3** *(Gánh team / Git 40–60%)* | **ĐẠT** | **140** tổng commits (**115** non-merge + **25** merge/PR) rải đều **5 tuần** (`21/11–23/12/2026`): TV1 `Lam Quy Do` **56** (`48.7%`) / TV2 `Tung` **59** (`51.3%`). |
 | **Khóa 4** *(Unit Test / Mutation)* | **ĐẠT** | `68/68` Unit PASS headless (~100 ms, `0` DB, `0` Infra, Mock chéo `Moq`), `17/17` Integration PASS trên SQL thật, **5/5 Test Quality Gates**, diệt **3/3** đột biến. |
-| **Khóa 5** *(Dead Code / Fake Pattern)* | **ĐẠT** | Đủ **5** mẫu GoF nối thật qua `PharmacyComposition.cs` (`Factory Method`, `Observer`, `Facade`, `Strategy`, `Builder`); `0` `catch {}` rỗng; RBAC `403` cưỡng chế tại BLL (`RoleGuard`). |
+| **Khóa 5** *(Dead Code / Fake Pattern)* | **ĐẠT** | Đủ **5** mẫu GoF nối thật qua `CauHinhPhuThuoc.cs` (`Factory Method`, `Observer`, `Facade`, `Strategy`, `Builder`); `0` `catch {}` rỗng; RBAC `403` cưỡng chế tại BLL (`KiemTraVaiTro`). |
 
 ### 7.3. Mức độ sẵn sàng Live Probes & Đầu việc cuối trước bảo vệ
 

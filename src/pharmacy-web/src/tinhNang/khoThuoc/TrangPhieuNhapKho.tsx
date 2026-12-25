@@ -3,11 +3,11 @@ import { dinhDangNgay, dinhDangSo, dichTrangThaiChungTu } from '../../thuVien/di
 import { BangDuLieu, type CotBangDuLieu } from '../../thanhPhan/giaoDien/BangDuLieu';
 import { NhanTrangThai } from '../../thanhPhan/giaoDien/NhanTrangThai';
 import { OChonNgayVi } from '../../thanhPhan/giaoDien/OChonNgayVi';
-import { useImportReceipt } from './nhapKho/usePhieuNhapKho';
-import { ImportDetailModal } from './nhapKho/HopThoaiChiTietPhieuNhap';
-import type { ImportReceiptDto } from './nhapKho/kieuPhieuNhap';
+import { usePhieuNhapKho } from './nhapKho/usePhieuNhapKho';
+import { HopThoaiChiTietPhieuNhap } from './nhapKho/HopThoaiChiTietPhieuNhap';
+import type { PhieuNhapDto } from './nhapKho/kieuPhieuNhap';
 
-function computeReceiptTotal(r: ImportReceiptDto): number {
+function computeReceiptTotal(r: PhieuNhapDto): number {
   if (r.tongTienNhap !== undefined && r.tongTienNhap !== null) {
     return r.tongTienNhap;
   }
@@ -15,8 +15,8 @@ function computeReceiptTotal(r: ImportReceiptDto): number {
   return (subtotal - (r.soTienChietKhau ?? 0)) + (r.soTienVat ?? 0);
 }
 
-export function ImportReceiptPage() {
-  const state = useImportReceipt();
+export function TrangPhieuNhapKho() {
+  const state = usePhieuNhapKho();
   const {
     detailModalOpen, setDetailModalOpen,
     filterFrom, setFilterFrom, filterTo, setFilterTo, filterStatus, setFilterStatus,
@@ -25,7 +25,7 @@ export function ImportReceiptPage() {
     startNew, selectReceipt,
   } = state;
 
-  const columns: CotBangDuLieu<ImportReceiptDto>[] = [
+  const columns: CotBangDuLieu<PhieuNhapDto>[] = [
     {
       khoa: 'code', tieuDe: 'Mã Phiếu',
       giaTriLoc: (r) => r.maPhieuNhap, goiYLoc: 'Tìm mã phiếu...',
@@ -104,7 +104,7 @@ export function ImportReceiptPage() {
           }}
         />
 
-        <ImportDetailModal state={state} />
+        <HopThoaiChiTietPhieuNhap state={state} />
       </div>
     </div>
   );

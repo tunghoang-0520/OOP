@@ -1,17 +1,17 @@
 import { Search } from 'lucide-react';
 import { dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
 import { dinhDangTonDaCap, type QuyDoiDonViThuocDto } from '../../khoThuoc/useQuyTacKho';
-import type { DrugDto } from './kieuPos';
+import type { ThuocPosDto } from './kieuPos';
 
 interface PosDrugSearchPanelProps {
   drugSearch: string;
   onDrugSearchChange: (val: string) => void;
-  filteredDrugs: DrugDto[];
+  filteredDrugs: ThuocPosDto[];
   unitConversionsByDrug: Record<number, QuyDoiDonViThuocDto[]>;
-  onAddDrug: (drug: DrugDto) => void;
+  onAddDrug: (drug: ThuocPosDto) => void;
 }
 
-export function PosDrugSearchPanel({
+export function KhungTimThuocPos({
   drugSearch,
   onDrugSearchChange,
   filteredDrugs,

@@ -4,11 +4,11 @@ import { gopLop } from '../../../thuVien/gopLop';
 import { dinhDangNgay, dinhDangSo, dinhDangTienVnd } from '../../../thuVien/dinhDang';
 import { OChonNgayVi } from '../../../thanhPhan/giaoDien/OChonNgayVi';
 import { ONhapSo } from '../../../thanhPhan/giaoDien/ONhapSo';
-import type { useStockDisposal } from './useXuatHuyKho';
+import type { useXuatHuyKho } from './useXuatHuyKho';
 
-type DisposalState = ReturnType<typeof useStockDisposal>;
+type DisposalState = ReturnType<typeof useXuatHuyKho>;
 
-export function StockCountPanel({ state }: { state: DisposalState }) {
+export function BangKiemKeKho({ state }: { state: DisposalState }) {
   const {
     countRefDate, setCountRefDate, countRows, setCountRows, evalResult,
     countSearch, setCountSearch, countFilter, setCountFilter,

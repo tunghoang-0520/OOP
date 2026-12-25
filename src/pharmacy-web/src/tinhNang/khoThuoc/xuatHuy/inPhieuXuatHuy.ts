@@ -1,6 +1,6 @@
 import { toast } from 'sonner';
 import { dinhDangNgay, dinhDangSo, dinhDangTienVnd, dichTrangThaiChungTu, type TrangThaiChungTu } from '../../../thuVien/dinhDang';
-import { escapeHtml, getDisposalTypeMeta, type DisposableBatchDto, type DisposalLineItem, type DisposalType, type StockCountRow } from './kieuXuatHuy';
+import { thoatKyTuHtml, layThongTinLoaiXuatHuy, type LoCoTheXuatHuyDto, type DongPhieuXuatHuy, type LoaiXuatHuy, type DongKiemKeKho } from './kieuXuatHuy';
 
 function openPrintWindow(title: string, html: string, width: number) {
   const win = window.open('', '_blank', `width=${width},height=720`);
@@ -9,13 +9,13 @@ function openPrintWindow(title: string, html: string, width: number) {
     return;
   }
   win.document.open();
-  win.document.write(html.replace('<title></title>', `<title>${escapeHtml(title)}</title>`));
+  win.document.write(html.replace('<title></title>', `<title>${thoatKyTuHtml(title)}</title>`));
   win.document.close();
   win.focus();
   setTimeout(() => win.print(), 250);
 }
 
-export function printStockCountReport(countRows: StockCountRow[], countRefDate: string, inspectorName: string) {
+export function inBienBanKiemKe(countRows: DongKiemKeKho[], countRefDate: string, inspectorName: string) {
   if (countRows.length === 0) {
     toast.info('Không có dữ liệu lô thuốc để in biên bản kiểm kê.');
     return;
@@ -33,16 +33,16 @@ export function printStockCountReport(countRows: StockCountRow[], countRefDate: 
       const diffColor = diff < 0 ? '#dc2626' : diff > 0 ? '#059669' : '#374151';
       return `<tr>
         <td style="text-align:center;">${idx + 1}</td>
-        <td style="font-family:monospace;">${escapeHtml(r.maThuoc)}</td>
-        <td>${escapeHtml(r.tenThuoc)}</td>
-        <td style="font-family:monospace;font-weight:600;">${escapeHtml(r.soLo)}</td>
-        <td style="font-family:monospace;text-align:center;">${escapeHtml(dinhDangNgay(r.hanSuDung))}</td>
-        <td style="text-align:right;font-family:monospace;">${escapeHtml(dinhDangSo(r.soLuongSoSach))}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:600;">${escapeHtml(dinhDangSo(r.soLuongThucTe))}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:700;color:${diffColor};">${escapeHtml(diffText)}</td>
-        <td style="text-align:right;font-family:monospace;">${escapeHtml(dinhDangTienVnd(r.giaVonLichSu))}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:600;color:${diffColor};">${escapeHtml(dinhDangTienVnd(diffValue))}</td>
-        <td>${escapeHtml(r.ghiChu || '—')}</td>
+        <td style="font-family:monospace;">${thoatKyTuHtml(r.maThuoc)}</td>
+        <td>${thoatKyTuHtml(r.tenThuoc)}</td>
+        <td style="font-family:monospace;font-weight:600;">${thoatKyTuHtml(r.soLo)}</td>
+        <td style="font-family:monospace;text-align:center;">${thoatKyTuHtml(dinhDangNgay(r.hanSuDung))}</td>
+        <td style="text-align:right;font-family:monospace;">${thoatKyTuHtml(dinhDangSo(r.soLuongSoSach))}</td>
+        <td style="text-align:right;font-family:monospace;font-weight:600;">${thoatKyTuHtml(dinhDangSo(r.soLuongThucTe))}</td>
+        <td style="text-align:right;font-family:monospace;font-weight:700;color:${diffColor};">${thoatKyTuHtml(diffText)}</td>
+        <td style="text-align:right;font-family:monospace;">${thoatKyTuHtml(dinhDangTienVnd(r.giaVonLichSu))}</td>
+        <td style="text-align:right;font-family:monospace;font-weight:600;color:${diffColor};">${thoatKyTuHtml(dinhDangTienVnd(diffValue))}</td>
+        <td>${thoatKyTuHtml(r.ghiChu || '—')}</td>
       </tr>`;
     })
     .join('');
@@ -58,27 +58,27 @@ export function printStockCountReport(countRows: StockCountRow[], countRefDate: 
     @media print{body{margin:10px}}
   </style></head><body>
     <div class="header"><div class="pharmacy">NHÀ THUỐC GPP PHARMCARE</div><h1>BIÊN BẢN KIỂM KÊ TỒN KHO THEO LÔ</h1>
-    <div class="subtitle">Ngày kiểm kê: ${escapeHtml(dinhDangNgay(countRefDate))}</div></div>
+    <div class="subtitle">Ngày kiểm kê: ${thoatKyTuHtml(dinhDangNgay(countRefDate))}</div></div>
     <div class="meta">
-      <div><span>Người kiểm kê:</span> <strong>${escapeHtml(inspectorName)}</strong></div>
-      <div><span>Tổng số lô kiểm kê:</span> <strong>${escapeHtml(dinhDangSo(countRows.length))} lô</strong></div>
-      <div><span>Số lô khớp sổ sách:</span> <strong>${escapeHtml(dinhDangSo(matchedCount))} lô</strong></div>
-      <div><span>Số lô có chênh lệch:</span> <strong>${escapeHtml(dinhDangSo(varianceCount))} lô</strong></div>
+      <div><span>Người kiểm kê:</span> <strong>${thoatKyTuHtml(inspectorName)}</strong></div>
+      <div><span>Tổng số lô kiểm kê:</span> <strong>${thoatKyTuHtml(dinhDangSo(countRows.length))} lô</strong></div>
+      <div><span>Số lô khớp sổ sách:</span> <strong>${thoatKyTuHtml(dinhDangSo(matchedCount))} lô</strong></div>
+      <div><span>Số lô có chênh lệch:</span> <strong>${thoatKyTuHtml(dinhDangSo(varianceCount))} lô</strong></div>
     </div>
     <table><thead><tr><th style="text-align:center;width:34px;">STT</th><th>Mã thuốc</th><th>Tên thuốc</th><th>Số lô</th><th style="text-align:center;">HSD</th><th style="text-align:right;">Tồn sổ sách</th><th style="text-align:right;">SL thực tế</th><th style="text-align:right;">Chênh lệch</th><th style="text-align:right;">Đơn giá vốn</th><th style="text-align:right;">Giá trị lệch</th><th>Ghi chú</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-    <div class="summary"><div class="summary-row summary-total"><span>Tổng giá trị chênh lệch:</span><span>${escapeHtml(dinhDangTienVnd(totalVarianceValue))}</span></div></div>
+    <div class="summary"><div class="summary-row summary-total"><span>Tổng giá trị chênh lệch:</span><span>${thoatKyTuHtml(dinhDangTienVnd(totalVarianceValue))}</span></div></div>
     <div class="signatures"><div><p>Người kiểm kê</p><span>(Ký, họ tên)</span></div><div><p>Thủ kho GPP</p><span>(Ký, họ tên)</span></div><div><p>Quản lý nhà thuốc</p><span>(Ký, họ tên)</span></div></div>
   </body></html>`;
 
   openPrintWindow(`Biên bản kiểm kê tồn kho - ${dinhDangNgay(countRefDate)}`, html, 1020);
 }
 
-export function printDisposalReceipt(params: {
-  lines: DisposalLineItem[];
-  batchMap: Map<number, DisposableBatchDto>;
+export function inPhieuXuatHuy(params: {
+  lines: DongPhieuXuatHuy[];
+  batchMap: Map<number, LoCoTheXuatHuyDto>;
   disposalCode: string;
   documentDate: string;
-  disposalType: DisposalType;
+  disposalType: LoaiXuatHuy;
   currentStatus: TrangThaiChungTu;
   reason: string;
   notes: string;
@@ -91,20 +91,20 @@ export function printDisposalReceipt(params: {
     return;
   }
 
-  const typeMeta = getDisposalTypeMeta(params.disposalType);
+  const typeMeta = layThongTinLoaiXuatHuy(params.disposalType);
   const rowsHtml = params.lines
     .map((l, idx) => {
       const b = params.batchMap.get(l.idLoThuoc);
       const lineValue = l.soLuongXuatHuy * l.giaVonLichSu;
       return `<tr>
         <td style="text-align:center;">${idx + 1}</td>
-        <td style="font-family:monospace;">${escapeHtml(b?.maThuoc || '—')}</td>
-        <td>${escapeHtml(b?.tenThuoc || `Lô #${l.idLoThuoc}`)}</td>
-        <td style="font-family:monospace;font-weight:600;">${escapeHtml(b?.soLo || `#${l.idLoThuoc}`)}</td>
-        <td style="font-family:monospace;text-align:center;">${escapeHtml(b?.hanSuDung ? dinhDangNgay(b.hanSuDung) : '—')}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:600;">${escapeHtml(dinhDangSo(l.soLuongXuatHuy))}</td>
-        <td style="text-align:right;font-family:monospace;">${escapeHtml(dinhDangTienVnd(l.giaVonLichSu))}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:700;">${escapeHtml(dinhDangTienVnd(lineValue))}</td>
+        <td style="font-family:monospace;">${thoatKyTuHtml(b?.maThuoc || '—')}</td>
+        <td>${thoatKyTuHtml(b?.tenThuoc || `Lô #${l.idLoThuoc}`)}</td>
+        <td style="font-family:monospace;font-weight:600;">${thoatKyTuHtml(b?.soLo || `#${l.idLoThuoc}`)}</td>
+        <td style="font-family:monospace;text-align:center;">${thoatKyTuHtml(b?.hanSuDung ? dinhDangNgay(b.hanSuDung) : '—')}</td>
+        <td style="text-align:right;font-family:monospace;font-weight:600;">${thoatKyTuHtml(dinhDangSo(l.soLuongXuatHuy))}</td>
+        <td style="text-align:right;font-family:monospace;">${thoatKyTuHtml(dinhDangTienVnd(l.giaVonLichSu))}</td>
+        <td style="text-align:right;font-family:monospace;font-weight:700;">${thoatKyTuHtml(dinhDangTienVnd(lineValue))}</td>
       </tr>`;
     })
     .join('');
@@ -120,17 +120,17 @@ export function printDisposalReceipt(params: {
     @media print{body{margin:12px}}
   </style></head><body>
     <div class="header"><div class="pharmacy">NHÀ THUỐC GPP PHARMCARE</div><h1>BIÊN BẢN XUẤT HỦY / XUẤT KHÁC</h1>
-    <div class="subtitle">Trạng thái: ${escapeHtml(dichTrangThaiChungTu(params.currentStatus))}</div></div>
+    <div class="subtitle">Trạng thái: ${thoatKyTuHtml(dichTrangThaiChungTu(params.currentStatus))}</div></div>
     <div class="meta">
-      <div><span>Mã biên bản:</span> <strong>${escapeHtml(params.disposalCode)}</strong></div>
-      <div><span>Ngày lập:</span> <strong>${escapeHtml(dinhDangNgay(params.documentDate))}</strong></div>
-      <div><span>Loại xuất:</span> <strong>${escapeHtml(typeMeta.label)}</strong></div>
-      <div><span>Người lập / Người duyệt:</span> <strong>${escapeHtml(params.creatorName)} / ${escapeHtml(params.approverName)}</strong></div>
-      <div><span>Lý do:</span> <strong>${escapeHtml(params.reason)}</strong></div>
-      <div><span>Ghi chú:</span> ${escapeHtml(params.notes || '—')}</div>
+      <div><span>Mã biên bản:</span> <strong>${thoatKyTuHtml(params.disposalCode)}</strong></div>
+      <div><span>Ngày lập:</span> <strong>${thoatKyTuHtml(dinhDangNgay(params.documentDate))}</strong></div>
+      <div><span>Loại xuất:</span> <strong>${thoatKyTuHtml(typeMeta.label)}</strong></div>
+      <div><span>Người lập / Người duyệt:</span> <strong>${thoatKyTuHtml(params.creatorName)} / ${thoatKyTuHtml(params.approverName)}</strong></div>
+      <div><span>Lý do:</span> <strong>${thoatKyTuHtml(params.reason)}</strong></div>
+      <div><span>Ghi chú:</span> ${thoatKyTuHtml(params.notes || '—')}</div>
     </div>
     <table><thead><tr><th style="text-align:center;width:36px;">STT</th><th>Mã thuốc</th><th>Tên thuốc</th><th>Số lô</th><th style="text-align:center;">HSD</th><th style="text-align:right;">SL xuất</th><th style="text-align:right;">Giá vốn</th><th style="text-align:right;">Thành tiền</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-    <div class="summary"><div class="summary-row summary-total"><span>Tổng giá trị xuất / thiệt hại:</span><span>${escapeHtml(dinhDangTienVnd(params.totalLoss))}</span></div></div>
+    <div class="summary"><div class="summary-row summary-total"><span>Tổng giá trị xuất / thiệt hại:</span><span>${thoatKyTuHtml(dinhDangTienVnd(params.totalLoss))}</span></div></div>
     <div class="signatures"><div><p>Người lập phiếu</p><span>(Ký, họ tên)</span></div><div><p>Thủ kho GPP</p><span>(Ký, họ tên)</span></div><div><p>Người duyệt / Hội đồng</p><span>(Ký, họ tên)</span></div></div>
   </body></html>`;
 

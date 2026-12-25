@@ -6,19 +6,19 @@ import {
   type DuLieuHoaDonInDuoc,
 } from '../MauInHoaDonNhaThuoc';
 import type { HoSoNhaThuocDto } from '../../heThong/useHoSoNhaThuoc';
-import type { CompletedReceiptState, DrugDto, SalesPricingTaxRulesDto } from './kieuPos';
+import type { TrangThaiHoaDonHoanTat, ThuocPosDto, QuyTacGiaThueBanHangDto } from './kieuPos';
 
 interface PosReceiptModalProps {
-  completedReceipt: CompletedReceiptState | null;
+  completedReceipt: TrangThaiHoaDonHoanTat | null;
   onClose: () => void;
   pharmacyProfile: HoSoNhaThuocDto;
-  salesRules: SalesPricingTaxRulesDto | undefined;
-  drugMap: Map<number, DrugDto>;
+  salesRules: QuyTacGiaThueBanHangDto | undefined;
+  drugMap: Map<number, ThuocPosDto>;
 }
 
 const POS_RECEIPT_ELEMENT_ID = 'pos-pharmacy-receipt';
 
-export function PosReceiptModal({
+export function HopThoaiHoaDonPos({
   completedReceipt,
   onClose,
   pharmacyProfile,

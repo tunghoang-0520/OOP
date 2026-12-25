@@ -6,18 +6,18 @@ import { dinhDangNgay, chuyenSangONhapNgayIso, type TrangThaiChungTu } from '../
 import { useXacThuc } from '../../../nguCanh/NguCanhXacThuc';
 import { useLuongCanhBao } from '../../../nguCanh/NguCanhCanhBao';
 import {
-  getDisposalTypeMeta,
-  normalizeDisposalType,
-  type DisposableBatchDto,
-  type DisposalLineItem,
-  type DisposalReceiptDto,
-  type DisposalType,
-  type StockCountEvaluationDto,
-  type StockCountRow,
+  layThongTinLoaiXuatHuy,
+  chuanHoaLoaiXuatHuy,
+  type LoCoTheXuatHuyDto,
+  type DongPhieuXuatHuy,
+  type PhieuXuatHuyDto,
+  type LoaiXuatHuy,
+  type KetQuaDanhGiaKiemKeDto,
+  type DongKiemKeKho,
 } from './kieuXuatHuy';
-import { printDisposalReceipt, printStockCountReport } from './inPhieuXuatHuy';
+import { inPhieuXuatHuy, inBienBanKiemKe } from './inPhieuXuatHuy';
 
-export function useStockDisposal() {
+export function useXuatHuyKho() {
   const { nguoiDung: user, coVaiTro } = useXacThuc();
   const { lamMoiNgay } = useLuongCanhBao();
   const isAdmin = coVaiTro('QuanTriVien');
@@ -25,17 +25,17 @@ export function useStockDisposal() {
 
   const [activeTab, setActiveTab] = useState<'count' | 'disposal'>('count');
   const [countRefDate, setCountRefDate] = useState(chuyenSangONhapNgayIso(new Date()));
-  const [countRows, setCountRows] = useState<StockCountRow[]>([]);
-  const [evalResult, setEvalResult] = useState<StockCountEvaluationDto | null>(null);
+  const [countRows, setCountRows] = useState<DongKiemKeKho[]>([]);
+  const [evalResult, setEvalResult] = useState<KetQuaDanhGiaKiemKeDto | null>(null);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [currentStatus, setCurrentStatus] = useState<TrangThaiChungTu>('Nhap');
   const [disposalCode, setDisposalCode] = useState(`PXH-${Date.now().toString().slice(-6)}`);
   const [documentDate, setDocumentDate] = useState(chuyenSangONhapNgayIso(new Date()));
-  const [disposalType, setDisposalType] = useState<DisposalType>('HetHanHoacHuHong');
+  const [disposalType, setDisposalType] = useState<LoaiXuatHuy>('HetHanHoacHuHong');
   const [reason, setReason] = useState('Thuốc hết hạn / hư hỏng theo kiểm kê');
   const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<DisposalLineItem[]>([]);
+  const [lines, setLines] = useState<DongPhieuXuatHuy[]>([]);
   const [addBatchId, setAddBatchId] = useState(0);
   const [addQty, setAddQty] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +49,7 @@ export function useStockDisposal() {
 
   const { data: batches = [] } = useQuery({
     queryKey: ['disposable-batches'],
-    queryFn: () => layApi<DisposableBatchDto[]>('/api/xuat-huy/lo-co-the-huy'),
+    queryFn: () => layApi<LoCoTheXuatHuyDto[]>('/api/xuat-huy/lo-co-the-huy'),
   });
 
   const {
@@ -59,7 +59,7 @@ export function useStockDisposal() {
     isError: isDisposalsError,
   } = useQuery({
     queryKey: ['disposals'],
-    queryFn: () => layApi<DisposalReceiptDto[]>('/api/xuat-huy'),
+    queryFn: () => layApi<PhieuXuatHuyDto[]>('/api/xuat-huy'),
   });
 
   useEffect(() => {
@@ -130,13 +130,13 @@ export function useStockDisposal() {
     const q = disposalSearch.trim().toLowerCase();
     if (!q) return disposals;
     return disposals.filter(
-      (r) => r.maPhieuXuatHuy.toLowerCase().includes(q) || r.lyDoXuatHuy.toLowerCase().includes(q) || getDisposalTypeMeta(r.loaiXuatHuy).label.toLowerCase().includes(q)
+      (r) => r.maPhieuXuatHuy.toLowerCase().includes(q) || r.lyDoXuatHuy.toLowerCase().includes(q) || layThongTinLoaiXuatHuy(r.loaiXuatHuy).label.toLowerCase().includes(q)
     );
   }, [disposals, disposalSearch]);
 
   const evaluateMutation = useMutation({
     mutationFn: () =>
-      guiPostApi<StockCountEvaluationDto>('/api/xuat-huy/kiem-ke/danh-gia', {
+      guiPostApi<KetQuaDanhGiaKiemKeDto>('/api/xuat-huy/kiem-ke/danh-gia', {
         ngayThamChieu: countRefDate,
         cacDong: countRows.map((r) => ({ idLoThuoc: r.idLoThuoc, soLuongThucTe: r.soLuongThucTe, ghiChu: r.ghiChu || null })),
       }),
@@ -164,9 +164,9 @@ export function useStockDisposal() {
     setReason('Thuốc hết hạn / hư hỏng'); setNotes(''); setLines([]); setError(null); setDisposalModalOpen(true);
   };
 
-  const selectDisposal = (d: DisposalReceiptDto) => {
+  const selectDisposal = (d: PhieuXuatHuyDto) => {
     setSelectedId(d.id); setCurrentStatus(d.trangThai); setDisposalCode(d.maPhieuXuatHuy);
-    setDocumentDate(chuyenSangONhapNgayIso(new Date(d.ngayLap))); setDisposalType(normalizeDisposalType(d.loaiXuatHuy));
+    setDocumentDate(chuyenSangONhapNgayIso(new Date(d.ngayLap))); setDisposalType(chuanHoaLoaiXuatHuy(d.loaiXuatHuy));
     setReason(d.lyDoXuatHuy); setNotes(d.ghiChu || ''); setLines(d.danhSachChiTiet.map((i) => ({ ...i })));
     setError(null); setDisposalModalOpen(true);
   };
@@ -176,9 +176,9 @@ export function useStockDisposal() {
     [disposals, selectedId]
   );
 
-  const handlePrintStockCount = () => printStockCountReport(countRows, countRefDate, user?.hoTen || user?.tenDangNhap || 'Nhân viên kho');
+  const handlePrintStockCount = () => inBienBanKiemKe(countRows, countRefDate, user?.hoTen || user?.tenDangNhap || 'Nhân viên kho');
 
-  const handlePrintDisposal = () => printDisposalReceipt({
+  const handlePrintDisposal = () => inPhieuXuatHuy({
     lines, batchMap, disposalCode, documentDate, disposalType, currentStatus, reason, notes, totalLoss,
     creatorName: user?.hoTen || user?.tenDangNhap || 'Thủ kho',
     approverName: currentStatus === 'HoanTat' ? 'Admin' : 'Chưa duyệt',

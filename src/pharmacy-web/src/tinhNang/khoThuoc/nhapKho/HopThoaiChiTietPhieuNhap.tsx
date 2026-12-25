@@ -5,11 +5,11 @@ import { ONhapSo } from '../../../thanhPhan/giaoDien/ONhapSo';
 import { NhanTrangThai } from '../../../thanhPhan/giaoDien/NhanTrangThai';
 import { BieuNguLoiBieuMau } from '../../../thanhPhan/giaoDien/BieuNguLoiBieuMau';
 import { OChonNgayVi } from '../../../thanhPhan/giaoDien/OChonNgayVi';
-import type { useImportReceipt } from './usePhieuNhapKho';
+import type { usePhieuNhapKho } from './usePhieuNhapKho';
 
-type ImportState = ReturnType<typeof useImportReceipt>;
+type ImportState = ReturnType<typeof usePhieuNhapKho>;
 
-export function ImportDetailModal({ state }: { state: ImportState }) {
+export function HopThoaiChiTietPhieuNhap({ state }: { state: ImportState }) {
   const {
     detailModalOpen, setDetailModalOpen,
     selectedId, currentStatus, receiptCode, setReceiptCode, documentDate, setDocumentDate,

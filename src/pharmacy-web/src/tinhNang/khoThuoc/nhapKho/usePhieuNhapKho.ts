@@ -5,10 +5,10 @@ import { layApi, guiPostApi, guiPutApi, LoiApi } from '../../../thuVien/khachHan
 import { congNgay, chuyenSangONhapNgayIso, type TrangThaiChungTu } from '../../../thuVien/dinhDang';
 import { useLuongCanhBao } from '../../../nguCanh/NguCanhCanhBao';
 import type { QuyDoiDonViThuocDto } from '../useQuyTacKho';
-import type { DrugDto, ImportReceiptDto, SupplierDto, WorkingImportLine } from './kieuPhieuNhap';
-import { printImportReceipt } from './inPhieuNhap';
+import type { ThuocNhapKhoDto, PhieuNhapDto, NhaCungCapNhapKhoDto, DongNhapDangSoan } from './kieuPhieuNhap';
+import { inPhieuNhapKho } from './inPhieuNhap';
 
-export function useImportReceipt() {
+export function usePhieuNhapKho() {
   const qc = useQueryClient();
   const { lamMoiNgay } = useLuongCanhBao();
 
@@ -28,7 +28,7 @@ export function useImportReceipt() {
   const [discountAmount, setDiscountAmount] = useState(0);
   const [vatPercent, setVatPercent] = useState(0);
   const [paidAmount, setPaidAmount] = useState(0);
-  const [lines, setLines] = useState<WorkingImportLine[]>([]);
+  const [lines, setLines] = useState<DongNhapDangSoan[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const [lineDrugId, setLineDrugId] = useState(0);
@@ -41,7 +41,7 @@ export function useImportReceipt() {
 
   const { data: drugs = [] } = useQuery({
     queryKey: ['catalog-drugs-all'],
-    queryFn: () => layApi<DrugDto[]>('/api/danh-muc/thuoc'),
+    queryFn: () => layApi<ThuocNhapKhoDto[]>('/api/danh-muc/thuoc'),
   });
 
   const { data: lineUnitConversions = [] } = useQuery({
@@ -53,7 +53,7 @@ export function useImportReceipt() {
 
   const { data: suppliers = [] } = useQuery({
     queryKey: ['catalog-suppliers-all'],
-    queryFn: () => layApi<SupplierDto[]>('/api/danh-muc/nha-cung-cap'),
+    queryFn: () => layApi<NhaCungCapNhapKhoDto[]>('/api/danh-muc/nha-cung-cap'),
   });
 
   const { data: receipts = [], isLoading } = useQuery({
@@ -63,7 +63,7 @@ export function useImportReceipt() {
       if (filterFrom) p.set('tuNgay', filterFrom);
       if (filterTo) p.set('denNgay', filterTo);
       if (filterStatus) p.set('trangThai', filterStatus);
-      return layApi<ImportReceiptDto[]>(`/api/phieu-nhap?${p.toString()}`);
+      return layApi<PhieuNhapDto[]>(`/api/phieu-nhap?${p.toString()}`);
     },
   });
 
@@ -105,7 +105,7 @@ export function useImportReceipt() {
     setDiscountAmount(0); setVatPercent(0); setPaidAmount(0); setLines([]); setError(null);
   };
 
-  const selectReceipt = (r: ImportReceiptDto) => {
+  const selectReceipt = (r: PhieuNhapDto) => {
     setSelectedId(r.id); setCurrentStatus(r.trangThai); setReceiptCode(r.maPhieuNhap);
     setDocumentDate(chuyenSangONhapNgayIso(new Date(r.ngayLap))); setSupplierId(r.idNhaCungCap);
     setNotes(r.ghiChu || ''); setDiscountAmount(r.soTienChietKhau ?? 0);
@@ -121,7 +121,7 @@ export function useImportReceipt() {
 
   const handleCopyReceipt = () => {
     const source = selectedId ? receipts.find((r) => r.id === selectedId) : undefined;
-    const copiedLines: WorkingImportLine[] = source
+    const copiedLines: DongNhapDangSoan[] = source
       ? source.danhSachChiTiet.map((i) => ({
           idThuoc: i.idThuoc, soLo: i.soLo,
           ngaySanXuat: chuyenSangONhapNgayIso(new Date(i.ngaySanXuat)),
@@ -140,7 +140,7 @@ export function useImportReceipt() {
     toast.success('Đã sao chép phiếu nhập sang bản nháp mới.');
   };
 
-  const handlePrintReceipt = () => printImportReceipt({
+  const handlePrintReceipt = () => inPhieuNhapKho({
     lines, drugMap, supplierName: supplierMap.get(supplierId) || `NCC #${supplierId}`,
     receiptCode, documentDate, currentStatus, notes,
     subtotal, effectiveDiscount, effectiveVatPercent, vatAmount, totalImportAmount, effectivePaid, debtAdded,
