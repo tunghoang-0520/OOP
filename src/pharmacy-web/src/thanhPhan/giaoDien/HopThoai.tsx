@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { gopLop } from '../../thuVien/gopLop';
 
@@ -21,6 +21,9 @@ export function HopThoai({
   noiDung,
   lopChieuRongToiDa = 'max-w-2xl',
 }: ThuocTinhHopThoai) {
+  const khiDongRef = useRef(khiDong);
+  khiDongRef.current = khiDong;
+
   useEffect(() => {
     if (!dangMo) return;
     const maDinhDanh = Symbol('hop-thoai');
@@ -30,7 +33,7 @@ export function HopThoai({
         suKien.key === 'Escape' &&
         nganXepHopThoaiDangMo[nganXepHopThoaiDangMo.length - 1] === maDinhDanh
       ) {
-        khiDong();
+        khiDongRef.current();
       }
     };
     window.addEventListener('keydown', khiNhanPhim);
@@ -39,7 +42,7 @@ export function HopThoai({
       if (chiSo !== -1) nganXepHopThoaiDangMo.splice(chiSo, 1);
       window.removeEventListener('keydown', khiNhanPhim);
     };
-  }, [dangMo, khiDong]);
+  }, [dangMo]);
 
   if (!dangMo) return null;
 

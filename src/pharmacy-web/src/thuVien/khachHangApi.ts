@@ -66,12 +66,16 @@ async function xuLyPhanHoi<T>(phanHoi: Response): Promise<T> {
   throw new LoiApi(phanHoi.status, taiTrong.maLoi, taiTrong.thongBao, taiTrong.chiTiet ?? undefined);
 }
 
+const TIEU_DE_YEU_CAU_MAC_DINH = {
+  'X-Requested-With': 'XMLHttpRequest',
+} as const;
+
 export async function layApi<T>(duongDan: string): Promise<T> {
   const phanHoi = await fetch(duongDan, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
-    headers: { Accept: 'application/json' },
+    headers: { ...TIEU_DE_YEU_CAU_MAC_DINH, Accept: 'application/json' },
   });
   return xuLyPhanHoi<T>(phanHoi);
 }
@@ -81,6 +85,7 @@ export async function guiPostApi<T>(duongDan: string, thanDuLieu?: unknown): Pro
     method: 'POST',
     credentials: 'include',
     headers: {
+      ...TIEU_DE_YEU_CAU_MAC_DINH,
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
@@ -94,6 +99,7 @@ export async function guiPostFormApi<T>(duongDan: string, duLieuBieuMau: FormDat
     method: 'POST',
     credentials: 'include',
     headers: {
+      ...TIEU_DE_YEU_CAU_MAC_DINH,
       Accept: 'application/json',
     },
     body: duLieuBieuMau,
@@ -106,6 +112,7 @@ export async function guiPutApi<T>(duongDan: string, thanDuLieu?: unknown): Prom
     method: 'PUT',
     credentials: 'include',
     headers: {
+      ...TIEU_DE_YEU_CAU_MAC_DINH,
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
@@ -119,6 +126,7 @@ export async function guiPatchApi<T>(duongDan: string, thanDuLieu?: unknown): Pr
     method: 'PATCH',
     credentials: 'include',
     headers: {
+      ...TIEU_DE_YEU_CAU_MAC_DINH,
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
@@ -131,7 +139,7 @@ export async function xoaApi<T>(duongDan: string): Promise<T> {
   const phanHoi = await fetch(duongDan, {
     method: 'DELETE',
     credentials: 'include',
-    headers: { Accept: 'application/json' },
+    headers: { ...TIEU_DE_YEU_CAU_MAC_DINH, Accept: 'application/json' },
   });
   return xuLyPhanHoi<T>(phanHoi);
 }
@@ -140,6 +148,7 @@ export async function taiXuongApi(duongDan: string, tenTepDuPhong: string): Prom
   const phanHoi = await fetch(duongDan, {
     method: 'GET',
     credentials: 'include',
+    headers: { ...TIEU_DE_YEU_CAU_MAC_DINH },
   });
 
   if (!phanHoi.ok) {
@@ -149,8 +158,15 @@ export async function taiXuongApi(duongDan: string, tenTepDuPhong: string): Prom
 
   const khoiDuLieu = await phanHoi.blob();
   const tieuDeTep = phanHoi.headers.get('Content-Disposition') || '';
-  const ketQuaKhop = tieuDeTep.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
-  const tenTep = decodeURIComponent(ketQuaKhop?.[1] || ketQuaKhop?.[2] || tenTepDuPhong);
+  const khopUtf8 = tieuDeTep.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  const khopCoBan = tieuDeTep.match(/filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i);
+  const tenTho = (khopUtf8?.[1] || khopCoBan?.[1] || khopCoBan?.[2] || tenTepDuPhong).trim();
+  let tenTep = tenTho;
+  try {
+    tenTep = decodeURIComponent(tenTho);
+  } catch {
+    tenTep = tenTho;
+  }
 
   const duongDanTam = URL.createObjectURL(khoiDuLieu);
   const theLienKet = document.createElement('a');
@@ -159,5 +175,7 @@ export async function taiXuongApi(duongDan: string, tenTepDuPhong: string): Prom
   document.body.appendChild(theLienKet);
   theLienKet.click();
   theLienKet.remove();
-  URL.revokeObjectURL(duongDanTam);
+  setTimeout(() => {
+    URL.revokeObjectURL(duongDanTam);
+  }, 1000);
 }

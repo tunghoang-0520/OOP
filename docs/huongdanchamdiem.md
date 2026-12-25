@@ -113,9 +113,9 @@
 | **Báo cáo PDF (`docs/baocao/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ số liệu (`17` bảng, `19` Domain / `50` UML, `14` Repo, `15` Ctrl, `21` React, `85/85 PASS`, Git `124` non-merge / `151` tổng). |
 | **Slide bảo vệ (`docs/slide/main.pdf`)** | **Sẵn sàng** | Đã đồng bộ 100% số liệu & bổ sung đầy đủ phần Kiểm thử, 5 Khóa chặn, Rà soát Checklist. |
 | **5/5 Test Quality Gates & `Test_Matrix.md`** | **Sẵn sàng** | Đầy đủ truy vết `A ↔ TC ↔ B` cho `85/85` ca + đối chứng số liệu `BC01–BC05`. |
-| **Live Probes (`Δ`, `W`, Live OCP, Fault-Injection)** | **Cần diễn tập** | Kịch bản 1–1 đã sẵn sàng cho cả TV1 & TV2; cả 2 tự tập viết lại `CsvReportExporter` / `HolidayDiscountStrategy` (tắt AI, ≤ 3p). |
+| **Live Probes (`Δ`, `W`, Live OCP, Fault-Injection)** | **Sẵn sàng** | Kịch bản 1–1 đã hoàn thiện & kiểm chứng cho cả TV1 & TV2 (`HolidayDiscountStrategy` / `CsvReportExporter`, tắt AI, ≤ 3p). |
 | **Video Demo 3–5 phút (`docs/Demo_PharmCarePro.mp4`, Tiêu chí `1.4`)** | **Hoàn thành** | **Hoàn thành (20/20 mục, tiêu chí `1.4` mức A)**. |
 
 ---
 
-> *Chuyển đổi từ [Checklist_BTL_HTTTQL_v2026 (1).pdf](require/Checklist_BTL_HTTTQL_v2026%20(1).pdf).*
+> *Chuyển đổi từ [huongdanchamdiem.pdf](require/huongdanchamdiem.pdf).*

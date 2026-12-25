@@ -4,13 +4,42 @@ import { toast } from 'sonner';
 import { layApi, guiPostApi, guiPutApi, LoiApi } from '../../../thuVien/khachHangApi';
 import { congNgay, chuyenSangONhapNgayIso, type TrangThaiChungTu } from '../../../thuVien/dinhDang';
 import { useLuongCanhBao } from '../../../nguCanh/NguCanhCanhBao';
+import { useHoSoNhaThuoc } from '../../heThong/useHoSoNhaThuoc';
 import type { QuyDoiDonViThuocDto } from '../useQuyTacKho';
 import type { ThuocNhapKhoDto, PhieuNhapDto, NhaCungCapNhapKhoDto, DongNhapDangSoan } from './kieuPhieuNhap';
 import { inPhieuNhapKho } from './inPhieuNhap';
 
+function taoChuoiSnapshotNhap(params: {
+  receiptCode: string;
+  documentDate: string;
+  supplierId: number;
+  notes: string;
+  discountAmount: number;
+  vatPercent: number;
+  lines: DongNhapDangSoan[];
+}) {
+  return JSON.stringify({
+    receiptCode: params.receiptCode.trim(),
+    documentDate: params.documentDate,
+    supplierId: params.supplierId,
+    notes: params.notes.trim(),
+    discountAmount: Math.max(0, Number(params.discountAmount) || 0),
+    vatPercent: Math.max(0, Number(params.vatPercent) || 0),
+    lines: params.lines.map((l) => ({
+      idThuoc: l.idThuoc,
+      soLo: l.soLo.trim(),
+      ngaySanXuat: l.ngaySanXuat,
+      hanSuDung: l.hanSuDung,
+      soLuong: l.soLuong,
+      donGiaNhap: l.donGiaNhap,
+    })),
+  });
+}
+
 export function usePhieuNhapKho() {
   const qc = useQueryClient();
   const { lamMoiNgay } = useLuongCanhBao();
+  const { hoSo } = useHoSoNhaThuoc();
 
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [filterFrom, setFilterFrom] = useState(chuyenSangONhapNgayIso(congNgay(new Date(), -90)));
@@ -29,6 +58,7 @@ export function usePhieuNhapKho() {
   const [vatPercent, setVatPercent] = useState(0);
   const [paidAmount, setPaidAmount] = useState(0);
   const [lines, setLines] = useState<DongNhapDangSoan[]>([]);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [lineDrugId, setLineDrugId] = useState(0);
@@ -61,7 +91,7 @@ export function usePhieuNhapKho() {
     queryFn: () => {
       const p = new URLSearchParams();
       if (filterFrom) p.set('tuNgay', filterFrom);
-      if (filterTo) p.set('denNgay', filterTo);
+      if (filterTo) p.set('denNgay', `${filterTo}T23:59:59`);
       if (filterStatus) p.set('trangThai', filterStatus);
       return layApi<PhieuNhapDto[]>(`/api/phieu-nhap?${p.toString()}`);
     },
@@ -80,6 +110,20 @@ export function usePhieuNhapKho() {
   }, [receipts, filterSupplierId, filterKeyword, supplierMap]);
 
   const isEditable = currentStatus === 'Nhap';
+  const currentSnapshot = useMemo(
+    () =>
+      taoChuoiSnapshotNhap({
+        receiptCode,
+        documentDate,
+        supplierId,
+        notes,
+        discountAmount,
+        vatPercent,
+        lines,
+      }),
+    [receiptCode, documentDate, supplierId, notes, discountAmount, vatPercent, lines]
+  );
+  const hasUnsavedChanges = isEditable && selectedId !== null && savedSnapshot !== null && currentSnapshot !== savedSnapshot;
   const subtotal = useMemo(() => lines.reduce((sum, l) => sum + l.soLuong * l.donGiaNhap, 0), [lines]);
   const effectiveDiscount = Math.max(0, Number(discountAmount) || 0);
   const effectiveVatPercent = Math.max(0, Number(vatPercent) || 0);
@@ -102,20 +146,36 @@ export function usePhieuNhapKho() {
     setSelectedId(null); setCurrentStatus('Nhap'); setReceiptCode(`PNK-${Date.now().toString().slice(-6)}`);
     setDocumentDate(chuyenSangONhapNgayIso(new Date())); setSupplierId(suppliers[0]?.id || 0);
     setNotes('');
-    setDiscountAmount(0); setVatPercent(0); setPaidAmount(0); setLines([]); setError(null);
+    setDiscountAmount(0); setVatPercent(0); setPaidAmount(0); setLines([]); setSavedSnapshot(null); setError(null);
   };
 
   const selectReceipt = (r: PhieuNhapDto) => {
-    setSelectedId(r.id); setCurrentStatus(r.trangThai); setReceiptCode(r.maPhieuNhap);
-    setDocumentDate(chuyenSangONhapNgayIso(new Date(r.ngayLap))); setSupplierId(r.idNhaCungCap);
-    setNotes(r.ghiChu || ''); setDiscountAmount(r.soTienChietKhau ?? 0);
-    setVatPercent(r.phanTramVat ?? 0); setPaidAmount(r.soTienDaThanhToan ?? 0);
-    setLines(r.danhSachChiTiet.map((i) => ({
+    const nextDate = chuyenSangONhapNgayIso(new Date(r.ngayLap));
+    const nextNotes = r.ghiChu || '';
+    const nextDiscount = r.soTienChietKhau ?? 0;
+    const nextVat = r.phanTramVat ?? 0;
+    const nextLines = r.danhSachChiTiet.map((i) => ({
       idThuoc: i.idThuoc, soLo: i.soLo,
       ngaySanXuat: chuyenSangONhapNgayIso(new Date(i.ngaySanXuat)),
       hanSuDung: chuyenSangONhapNgayIso(new Date(i.hanSuDung)),
       soLuong: i.soLuong, donGiaNhap: i.donGiaNhap,
-    })));
+    }));
+    setSelectedId(r.id); setCurrentStatus(r.trangThai); setReceiptCode(r.maPhieuNhap);
+    setDocumentDate(nextDate); setSupplierId(r.idNhaCungCap);
+    setNotes(nextNotes); setDiscountAmount(nextDiscount);
+    setVatPercent(nextVat); setPaidAmount(r.soTienDaThanhToan ?? 0);
+    setLines(nextLines);
+    setSavedSnapshot(
+      taoChuoiSnapshotNhap({
+        receiptCode: r.maPhieuNhap,
+        documentDate: nextDate,
+        supplierId: r.idNhaCungCap,
+        notes: nextNotes,
+        discountAmount: nextDiscount,
+        vatPercent: nextVat,
+        lines: nextLines,
+      })
+    );
     setError(null); setDetailModalOpen(true);
   };
 
@@ -136,11 +196,12 @@ export function usePhieuNhapKho() {
     setDiscountAmount(source ? (source.soTienChietKhau ?? 0) : effectiveDiscount);
     setVatPercent(source ? (source.phanTramVat ?? 0) : effectiveVatPercent);
     setPaidAmount(0);
-    setLines(copiedLines); setError(null);
+    setLines(copiedLines); setSavedSnapshot(null); setError(null);
     toast.success('Đã sao chép phiếu nhập sang bản nháp mới.');
   };
 
   const handlePrintReceipt = () => inPhieuNhapKho({
+    pharmacyName: hoSo.tenNhaThuoc,
     lines, drugMap, supplierName: supplierMap.get(supplierId) || `NCC #${supplierId}`,
     receiptCode, documentDate, currentStatus, notes,
     subtotal, effectiveDiscount, effectiveVatPercent, vatAmount, totalImportAmount, effectivePaid, debtAdded,
@@ -173,11 +234,25 @@ export function usePhieuNhapKho() {
         ghiChu: notes.trim() || null,
         soTienChietKhau: effectiveDiscount, phanTramVat: effectiveVatPercent, soTienDaThanhToan: 0, danhSachChiTiet: lines,
       };
-      if (selectedId) { await guiPutApi(`/api/phieu-nhap/${selectedId}`, payload); return selectedId; }
+      const snapshot = taoChuoiSnapshotNhap({
+        receiptCode,
+        documentDate,
+        supplierId,
+        notes,
+        discountAmount: effectiveDiscount,
+        vatPercent: effectiveVatPercent,
+        lines,
+      });
+      if (selectedId) { await guiPutApi(`/api/phieu-nhap/${selectedId}`, payload); return { id: selectedId, snapshot }; }
       const res = await guiPostApi<{ id: number }>('/api/phieu-nhap', payload);
-      return res.id;
+      return { id: res.id, snapshot };
     },
-    onSuccess: (id) => { toast.success('Đã lưu phiếu nhập nháp.'); setSelectedId(id); qc.invalidateQueries({ queryKey: ['imports'] }); },
+    onSuccess: ({ id, snapshot }) => {
+      toast.success('Đã lưu phiếu nhập nháp.');
+      setSelectedId(id);
+      setSavedSnapshot(snapshot);
+      qc.invalidateQueries({ queryKey: ['imports'] });
+    },
     onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi lưu phiếu nhập.'),
   });
 
@@ -204,11 +279,14 @@ export function usePhieuNhapKho() {
 
   const cancelMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedId) return;
-      const reason = window.prompt('Nhập lý do hủy phiếu nhập:') || 'Hủy phiếu nhập';
-      await guiPostApi(`/api/phieu-nhap/${selectedId}/huy`, { lyDo: reason });
+      if (!selectedId) return false;
+      const reason = window.prompt('Nhập lý do hủy phiếu nhập:');
+      if (reason === null) return false;
+      await guiPostApi(`/api/phieu-nhap/${selectedId}/huy`, { lyDo: reason.trim() || 'Hủy phiếu nhập' });
+      return true;
     },
-    onSuccess: () => {
+    onSuccess: (daHuy) => {
+      if (!daHuy) return;
       toast.success('Đã hủy phiếu nhập.');
       setCurrentStatus('DaHuy');
       [
@@ -240,7 +318,7 @@ export function usePhieuNhapKho() {
     lineBatchNo, setLineBatchNo, lineMfgDate, setLineMfgDate, lineExpDate, setLineExpDate,
     lineQty, setLineQty, linePrice, setLinePrice,
     drugs, lineUnitConversions, suppliers, isLoading, drugMap, supplierMap, filteredReceipts,
-    isEditable, subtotal, effectiveDiscount, effectiveVatPercent, effectivePaid, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
+    isEditable, hasUnsavedChanges, subtotal, effectiveDiscount, effectiveVatPercent, effectivePaid, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
     startNew, selectReceipt, handleCopyReceipt, handlePrintReceipt, addLine,
     saveDraftMutation, approveMutation, cancelMutation,
   };

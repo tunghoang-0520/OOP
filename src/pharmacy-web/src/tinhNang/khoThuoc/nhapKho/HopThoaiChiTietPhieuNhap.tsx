@@ -20,7 +20,7 @@ export function HopThoaiChiTietPhieuNhap({ state }: { state: ImportState }) {
     lineBatchNo, setLineBatchNo, lineMfgDate, setLineMfgDate, lineExpDate, setLineExpDate,
     lineQty, setLineQty, linePrice, setLinePrice,
     drugs, lineUnitConversions, suppliers, drugMap,
-    isEditable, subtotal, effectiveDiscount, effectiveVatPercent, effectivePaid, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
+    isEditable, hasUnsavedChanges, subtotal, effectiveDiscount, effectiveVatPercent, effectivePaid, vatAmount, totalImportAmount, debtAdded, shelfLifeWarning,
     handleCopyReceipt, handlePrintReceipt, addLine,
     saveDraftMutation, approveMutation, cancelMutation,
   } = state;
@@ -195,15 +195,22 @@ export function HopThoaiChiTietPhieuNhap({ state }: { state: ImportState }) {
           </div>
         </div>
 
+        {isEditable && selectedId && hasUnsavedChanges && (
+          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-warning-soft border border-warning-border text-warning-text text-xs font-medium">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>Có thay đổi chưa lưu. Vui lòng bấm <strong>Cập nhật nháp</strong> trước khi duyệt nhập kho.</span>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2 pt-1">
           {isEditable && (
             <>
-              <button type="button" disabled={saveDraftMutation.isPending} onClick={() => saveDraftMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer">
+              <button type="button" disabled={saveDraftMutation.isPending} onClick={() => saveDraftMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                 <Save className="w-3.5 h-3.5 text-primary" /><span>{selectedId ? 'Cập nhật nháp' : 'Lưu nháp'}</span>
               </button>
               {selectedId && (
                 <>
-                  <button type="button" disabled={approveMutation.isPending} onClick={() => approveMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer">
+                  <button type="button" disabled={approveMutation.isPending || hasUnsavedChanges} onClick={() => approveMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
                     <CheckCircle className="w-3.5 h-3.5" /><span>Duyệt nhập kho</span>
                   </button>
                   <button type="button" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer disabled:opacity-50">

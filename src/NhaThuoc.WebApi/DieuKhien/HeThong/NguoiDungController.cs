@@ -78,6 +78,7 @@ public sealed class NguoiDungController : ControllerBase
     [HttpPost]
     public ActionResult<NguoiDung> Tao([FromBody] YeuCauTaoNguoiDung yeuCau)
     {
+        KiemTraDuongDanAnhBangCap(yeuCau.DuongDanAnhBangCap);
         NguoiDung nguoiDung = _dichVuXacThuc.TaoNguoiDung(
             yeuCau.MaNguoiDung ?? string.Empty,
             yeuCau.TenDangNhap,
@@ -98,6 +99,7 @@ public sealed class NguoiDungController : ControllerBase
     [HttpPut("{id:int}")]
     public ActionResult<NguoiDung> CapNhat(int id, [FromBody] YeuCauCapNhatNguoiDung yeuCau)
     {
+        KiemTraDuongDanAnhBangCap(yeuCau.DuongDanAnhBangCap);
         NguoiDung nguoiDung = _dichVuXacThuc.CapNhatNguoiDung(
             id,
             yeuCau.HoTen,
@@ -143,24 +145,125 @@ public sealed class NguoiDungController : ControllerBase
             throw new NgoaiLeDuLieuKhongHopLe("Định dạng ảnh không hợp lệ. Chỉ hỗ trợ PNG, JPG, JPEG hoặc WEBP.");
         }
 
-        string thuMucWeb = _moiTruong.WebRootPath;
-        if (string.IsNullOrWhiteSpace(thuMucWeb))
+        string phanMoRongChuan = phanMoRong.ToLowerInvariant();
+
+        await using Stream luongDoc = file.OpenReadStream();
+        byte[] dauTep = new byte[12];
+        int soByteDaDoc = 0;
+        while (soByteDaDoc < dauTep.Length)
         {
-            thuMucWeb = Path.Combine(_moiTruong.ContentRootPath, "wwwroot");
+            int daDoc = await luongDoc.ReadAsync(dauTep.AsMemory(soByteDaDoc, dauTep.Length - soByteDaDoc), maHuy);
+            if (daDoc == 0)
+            {
+                break;
+            }
+            soByteDaDoc += daDoc;
         }
 
-        string thuMucTaiLen = Path.Combine(thuMucWeb, "uploads", "degrees");
+        if (!KiemTraMagicBytesAnh(dauTep.AsSpan(0, soByteDaDoc), phanMoRongChuan))
+        {
+            throw new NgoaiLeDuLieuKhongHopLe("Nội dung tệp không khớp với định dạng ảnh PNG, JPEG hoặc WEBP hợp lệ.");
+        }
+
+        string thuMucTaiLen = LayThuMucAnhBangCap();
         Directory.CreateDirectory(thuMucTaiLen);
 
-        string tenTep = $"degree-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}{phanMoRong.ToLowerInvariant()}";
+        string tenTep = $"degree-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}{phanMoRongChuan}";
         string duongDanDayDu = Path.Combine(thuMucTaiLen, tenTep);
 
-        await using (var luong = new FileStream(duongDanDayDu, FileMode.Create, FileAccess.Write, FileShare.None))
+        await using (var luongGhi = new FileStream(duongDanDayDu, FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            await file.CopyToAsync(luong, maHuy);
+            await luongGhi.WriteAsync(dauTep.AsMemory(0, soByteDaDoc), maHuy);
+            await luongDoc.CopyToAsync(luongGhi, maHuy);
         }
 
-        return Ok(new PhanHoiTaiAnhBangCap($"/uploads/degrees/{tenTep}"));
+        return Ok(new PhanHoiTaiAnhBangCap($"/api/nguoi-dung/anh-bang-cap/{tenTep}"));
+    }
+
+    [Authorize]
+    [HttpGet("anh-bang-cap/{tenTep}")]
+    public IActionResult LayAnhBangCap(string tenTep)
+    {
+        if (string.IsNullOrWhiteSpace(tenTep))
+        {
+            return NotFound();
+        }
+
+        string tenAnToan = Path.GetFileName(tenTep);
+        if (string.IsNullOrWhiteSpace(tenAnToan) || !string.Equals(tenAnToan, tenTep, StringComparison.Ordinal))
+        {
+            return BadRequest(new { maLoi = "INVALID_FILE_NAME", thongBao = "Tên tệp ảnh không hợp lệ." });
+        }
+
+        string phanMoRong = Path.GetExtension(tenAnToan).ToLowerInvariant();
+        string? loaiNoiDung = phanMoRong switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => null
+        };
+
+        if (loaiNoiDung is null)
+        {
+            return NotFound();
+        }
+
+        string thuMucTaiLen = Path.GetFullPath(LayThuMucAnhBangCap());
+        string duongDanDayDu = Path.GetFullPath(Path.Combine(thuMucTaiLen, tenAnToan));
+        if (!duongDanDayDu.StartsWith(thuMucTaiLen + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { maLoi = "INVALID_FILE_NAME", thongBao = "Tên tệp ảnh không hợp lệ." });
+        }
+
+        if (!System.IO.File.Exists(duongDanDayDu))
+        {
+            return NotFound();
+        }
+
+        return PhysicalFile(duongDanDayDu, loaiNoiDung);
+    }
+
+    private string LayThuMucAnhBangCap() =>
+        Path.Combine(_moiTruong.ContentRootPath, "App_Data", "uploads", "degrees");
+
+    private static bool KiemTraMagicBytesAnh(ReadOnlySpan<byte> dauTep, string phanMoRongChuan) =>
+        phanMoRongChuan switch
+        {
+            ".png" => dauTep.Length >= 8 &&
+                      dauTep[0] == 0x89 && dauTep[1] == 0x50 && dauTep[2] == 0x4E && dauTep[3] == 0x47 &&
+                      dauTep[4] == 0x0D && dauTep[5] == 0x0A && dauTep[6] == 0x1A && dauTep[7] == 0x0A,
+            ".jpg" or ".jpeg" => dauTep.Length >= 3 &&
+                                 dauTep[0] == 0xFF && dauTep[1] == 0xD8 && dauTep[2] == 0xFF,
+            ".webp" => dauTep.Length >= 12 &&
+                       dauTep[0] == 0x52 && dauTep[1] == 0x49 && dauTep[2] == 0x46 && dauTep[3] == 0x46 &&
+                       dauTep[8] == 0x57 && dauTep[9] == 0x45 && dauTep[10] == 0x42 && dauTep[11] == 0x50,
+            _ => false
+        };
+
+    private static void KiemTraDuongDanAnhBangCap(string? duongDan)
+    {
+        if (string.IsNullOrWhiteSpace(duongDan))
+        {
+            return;
+        }
+
+        string chuanHoa = duongDan.Trim();
+        if (chuanHoa.Contains("..", StringComparison.Ordinal) ||
+            chuanHoa.Contains('\\', StringComparison.Ordinal))
+        {
+            throw new NgoaiLeDuLieuKhongHopLe("Đường dẫn ảnh bằng cấp/chứng chỉ không hợp lệ.");
+        }
+
+        bool hopLe =
+            chuanHoa.StartsWith("/api/nguoi-dung/anh-bang-cap/", StringComparison.OrdinalIgnoreCase) ||
+            chuanHoa.StartsWith("/uploads/degrees/", StringComparison.OrdinalIgnoreCase);
+
+        if (!hopLe)
+        {
+            throw new NgoaiLeDuLieuKhongHopLe(
+                "Đường dẫn ảnh bằng cấp/chứng chỉ chỉ được chấp nhận khi bắt đầu bằng '/api/nguoi-dung/anh-bang-cap/' hoặc '/uploads/degrees/'.");
+        }
     }
 
     [HttpPost("{id:int}/dat-lai-mat-khau")]

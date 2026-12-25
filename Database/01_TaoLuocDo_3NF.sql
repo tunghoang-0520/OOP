@@ -2,7 +2,7 @@
 -- BTL MI4090 — PHARMACY MANAGEMENT SYSTEM (GPP)
 -- File: 01_TaoLuocDo_3NF.sql
 -- Description: Khởi tạo lược đồ CSDL quan hệ chuẩn 3NF (16 bảng (+ QuyDoiDonViThuoc = 17 bảng),
---              27 FK, 4 bảng trung gian n-n, 5 FK liên phân hệ TV2 -> TV1, CHECK/UQ & Indexes).
+--              27 FK, 4 bảng trung gian n-n, 5 FK liên phân hệ TV1 -> TV2, CHECK/UQ & Indexes).
 --              Ánh xạ 1-1 với các thực thể miền C#.
 --              Tất cả FK dùng ON DELETE NO ACTION để bảo toàn lịch sử kiểm toán.
 -- ==============================================================================
@@ -42,7 +42,7 @@ CREATE TABLE dbo.NguoiDung
 GO
 
 -- ==============================================================================
--- [TV1 — 8 BẢNG 3NF] KHO, LÔ FEFO, NHẬP HÀNG, XUẤT HỦY & CÔNG NỢ
+-- [TV2 — 8 BẢNG 3NF] KHO, LÔ FEFO, NHẬP HÀNG, XUẤT HỦY & CÔNG NỢ
 -- ==============================================================================
 
 -- 1. NhaCungCap
@@ -69,7 +69,7 @@ CREATE TABLE dbo.NhaCungCap
 );
 GO
 
--- 3. Thuoc (Bảng cha dùng chung; TV2 nối FK từ ChiTietHoaDon & ChiTietPhieuDoiTra)
+-- 3. Thuoc (Bảng cha dùng chung; TV1 nối FK từ ChiTietHoaDon & ChiTietPhieuDoiTra)
 CREATE TABLE dbo.Thuoc
 (
     IdThuoc            INT IDENTITY(1,1) NOT NULL,
@@ -171,7 +171,7 @@ CREATE TABLE dbo.ChiTietPhieuNhap
 );
 GO
 
--- 6. LoThuoc (Bảng cha dùng chung cho FEFO; TV2 nối FK từ ChiTietHoaDon & ChiTietPhieuDoiTra)
+-- 6. LoThuoc (Bảng cha dùng chung cho FEFO; TV1 nối FK từ ChiTietHoaDon & ChiTietPhieuDoiTra)
 CREATE TABLE dbo.LoThuoc
 (
     IdLoThuoc         INT IDENTITY(1,1) NOT NULL,
@@ -286,7 +286,7 @@ CREATE TABLE dbo.PhieuThanhToanCongNo
 GO
 
 -- ==============================================================================
--- [TV1 INDEXES] TỐI ƯU JOIN, PHÂN BỔ FEFO & BÁO CÁO KHO
+-- [TV2 INDEXES] TỐI ƯU JOIN, PHÂN BỔ FEFO & BÁO CÁO KHO
 -- ==============================================================================
 CREATE NONCLUSTERED INDEX IX_Thuoc_TenThuoc
     ON dbo.Thuoc (TenThuoc);
@@ -351,9 +351,9 @@ CREATE NONCLUSTERED INDEX IX_PhieuThanhToanCongNo_NgayThanhToan_TrangThai
 GO
 
 -- ==============================================================================
--- [TV2 — 6 BẢNG 3NF] BÁN HÀNG POS, KHÁCH HÀNG, KHUYẾN MÃI & ĐỔI TRẢ
--- Tổng cộng: 17 bảng 3NF (2 dùng chung + 9 TV1 gồm QuyDoiDonViThuoc + 6 TV2),
--- 27 FK, 4 bảng trung gian n-n, và 5 FK trực tiếp liên phân hệ (TV2 -> TV1):
+-- [TV1 — 6 BẢNG 3NF] BÁN HÀNG POS, KHÁCH HÀNG, KHUYẾN MÃI & ĐỔI TRẢ
+-- Tổng cộng: 17 bảng 3NF (2 dùng chung + 9 TV2 gồm QuyDoiDonViThuoc + 6 TV1),
+-- 27 FK, 4 bảng trung gian n-n, và 5 FK trực tiếp liên phân hệ (TV1 -> TV2):
 --   Cross FK #1: KhuyenMai.IdThuocApDung       -> dbo.Thuoc(IdThuoc)
 --   Cross FK #2: ChiTietHoaDon.IdThuoc         -> dbo.Thuoc(IdThuoc)
 --   Cross FK #3: ChiTietHoaDon.IdLoThuoc       -> dbo.LoThuoc(IdLoThuoc)
@@ -439,7 +439,7 @@ CREATE TABLE dbo.HoaDon
 );
 GO
 
--- 14. ChiTietHoaDon (Bảng trung gian n-n #3: HoaDon <-> Thuoc/LoThuoc; Cross-Module FK #2 & #3 TV2 -> TV1)
+-- 14. ChiTietHoaDon (Bảng trung gian n-n #3: HoaDon <-> Thuoc/LoThuoc; Cross-Module FK #2 & #3 TV1 -> TV2)
 --     Lưu chụp DonGiaBanLichSu & GiaVonLichSu theo từng lô FEFO để tính chính xác COGS/BC05 (BR08)
 CREATE TABLE dbo.ChiTietHoaDon
 (
@@ -466,7 +466,7 @@ CREATE TABLE dbo.ChiTietHoaDon
 GO
 
 -- ==============================================================================
--- [TV2 INDEXES] TỐI ƯU POS, KHÁCH HÀNG & BÁO CÁO BC03/BC04/BC05
+-- [TV1 INDEXES] TỐI ƯU POS, KHÁCH HÀNG & BÁO CÁO BC03/BC04/BC05
 -- ==============================================================================
 CREATE NONCLUSTERED INDEX IX_NguoiDung_VaiTro_DangHoatDong
     ON dbo.NguoiDung (VaiTro, DangHoatDong)
@@ -510,7 +510,7 @@ CREATE NONCLUSTERED INDEX IX_ChiTietHoaDon_IdLoThuoc
 GO
 
 -- ==============================================================================
--- [TV2 MỞ RỘNG — BẢNG #16] DANH MỤC KHUYẾN MÃI (BFD 2.4, BR14)
+-- [TV1 MỞ RỘNG — BẢNG #16] DANH MỤC KHUYẾN MÃI (BFD 2.4, BR14)
 -- ==============================================================================
 CREATE TABLE dbo.KhuyenMai
 (
@@ -566,7 +566,7 @@ CREATE NONCLUSTERED INDEX IX_KhuyenMai_IdThuocApDung
 GO
 
 -- ==============================================================================
--- [TV2 MỞ RỘNG — BẢNG #17 & #18] QUẢN LÝ ĐỔI TRẢ (BFD 4.3, BR15)
+-- [TV1 MỞ RỘNG — BẢNG #17 & #18] QUẢN LÝ ĐỔI TRẢ (BFD 4.3, BR15)
 -- ChiTietPhieuDoiTra là bảng trung gian n-n #4, tạo Cross-Module FK #4 (-> Thuoc) & #5 (-> LoThuoc)
 -- ==============================================================================
 CREATE TABLE dbo.PhieuDoiTra
@@ -660,6 +660,8 @@ CREATE TABLE dbo.MaTranPhanQuyen
     IdNguoiCapNhat   INT           NULL,
     NgayCapNhat      DATETIME2(0)  NOT NULL CONSTRAINT DF_MaTranPhanQuyen_NgayCapNhat DEFAULT (SYSDATETIME()),
 
-    CONSTRAINT PK_MaTranPhanQuyen PRIMARY KEY CLUSTERED (MaChucNang)
+    CONSTRAINT PK_MaTranPhanQuyen PRIMARY KEY CLUSTERED (MaChucNang),
+    CONSTRAINT FK_MaTranPhanQuyen_NguoiCapNhat FOREIGN KEY (IdNguoiCapNhat)
+        REFERENCES dbo.NguoiDung(IdNguoiDung) ON DELETE NO ACTION
 );
 GO

@@ -103,7 +103,7 @@ public sealed class DichVuBaoCaoKho
                 && !daHetHan
                 && soNgayConLai <= soNgayCanhBao;
 
-            if (chiCanHanHoacHetHan && !canHan && !daHetHan)
+            if (chiCanHanHoacHetHan && !canHan && !(daHetHan && dong.SoLuongTon > 0))
             {
                 continue;
             }

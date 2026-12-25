@@ -14,7 +14,7 @@ namespace NhaThuoc.HaTang.XuatBaoCao;
 public sealed class BoXuatPdf : IBoXuatBaoCao
 {
     private static readonly object KhoaFont = new();
-    private static bool _daKhoiTaoFont;
+    private static volatile bool _daKhoiTaoFont;
     private static string _tenFontDaDangKy = "Arial";
 
     public string MaDinhDang => "PDF";
@@ -30,10 +30,15 @@ public sealed class BoXuatPdf : IBoXuatBaoCao
             throw new NgoaiLeDuLieuKhongHopLe("Đường dẫn tệp xuất PDF không được để trống.");
         }
 
-        if (yeuCau.TieuDeCot.Count == 0)
+        if (yeuCau.TieuDeCot is null || yeuCau.TieuDeCot.Count == 0)
         {
             throw new NgoaiLeDuLieuKhongHopLe("Báo cáo xuất PDF phải có ít nhất một cột tiêu đề.");
         }
+
+        IReadOnlyList<IReadOnlyList<string>> cacDong = yeuCau.CacDong ?? [];
+        string dongThongTinXuat = string.IsNullOrWhiteSpace(yeuCau.NguoiTao)
+            ? $"Ngày xuất: {yeuCau.ThoiDiemTao:dd/MM/yyyy HH:mm}"
+            : $"Ngày xuất: {yeuCau.ThoiDiemTao:dd/MM/yyyy HH:mm} | Người xuất: {yeuCau.NguoiTao}";
 
         DamBaoCauHinhQuestPdf();
 
@@ -72,7 +77,7 @@ public sealed class BoXuatPdf : IBoXuatBaoCao
                         }
 
                         cotTieuDe.Item().PaddingTop(4).PaddingBottom(6).BorderBottom(1).BorderColor("#CBD5E1")
-                            .Text($"Ngày xuất: {yeuCau.ThoiDiemTao:dd/MM/yyyy HH:mm} | Người xuất: {yeuCau.NguoiTao}")
+                            .Text(dongThongTinXuat)
                             .FontSize(8.5f)
                             .FontColor("#64748B");
                     });
@@ -103,14 +108,14 @@ public sealed class BoXuatPdf : IBoXuatBaoCao
                                 }
                             });
 
-                            for (int chiSo = 0; chiSo < yeuCau.CacDong.Count; chiSo++)
+                            for (int chiSo = 0; chiSo < cacDong.Count; chiSo++)
                             {
                                 string mauNenDong = chiSo % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                                IReadOnlyList<string> duLieuDong = yeuCau.CacDong[chiSo];
+                                IReadOnlyList<string> duLieuDong = cacDong[chiSo] ?? [];
 
                                 for (int chiSoPhu = 0; chiSoPhu < yeuCau.TieuDeCot.Count; chiSoPhu++)
                                 {
-                                    string giaTri = chiSoPhu < duLieuDong.Count ? duLieuDong[chiSoPhu] : string.Empty;
+                                    string giaTri = chiSoPhu < duLieuDong.Count ? (duLieuDong[chiSoPhu] ?? string.Empty) : string.Empty;
                                     bang.Cell()
                                         .Background(mauNenDong)
                                         .BorderBottom(0.5f)

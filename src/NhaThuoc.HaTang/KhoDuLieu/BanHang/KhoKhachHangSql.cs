@@ -33,9 +33,10 @@ public sealed class KhoKhachHangSql : IKhoKhachHang
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
             string sql = $"""
                 SELECT {CacCotChon}
-                FROM dbo.KhachHang
+                FROM dbo.KhachHang{goiYKhoa}
                 WHERE IdKhachHang = @IdKhachHang;
                 """;
 
@@ -51,9 +52,10 @@ public sealed class KhoKhachHangSql : IKhoKhachHang
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
             string sql = $"""
                 SELECT {CacCotChon}
-                FROM dbo.KhachHang
+                FROM dbo.KhachHang{goiYKhoa}
                 WHERE MaKhachHang = @MaKhachHang;
                 """;
 
@@ -69,9 +71,10 @@ public sealed class KhoKhachHangSql : IKhoKhachHang
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
             string sql = $"""
                 SELECT TOP (1) {CacCotChon}
-                FROM dbo.KhachHang
+                FROM dbo.KhachHang{goiYKhoa}
                 WHERE SoDienThoai = @SoDienThoai
                 ORDER BY IdKhachHang ASC;
                 """;

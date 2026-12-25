@@ -1,4 +1,4 @@
-# Sơ đồ Lớp UML Tổng thể (UML Class Diagram — 50 Lớp & Interface Thực chất)
+# Sơ đồ Lớp UML Tổng thể (UML Class Diagram — 52 Lớp & Interface Thực chất)
 
 > Đồng bộ **1–1 tuyệt đối** với mã nguồn C# và Composition Root [`CauHinhPhuThuoc.cs`](../../src/NhaThuoc.WebApi/TiemPhuThuoc/CauHinhPhuThuoc.cs).  
 > Đáp ứng tiêu chí **`4.1`**, **`4.4`**, **`4.5`**, **`4.6`** của [Checklist_BTL_HTTTQL_v2026.md](../Checklist_BTL_HTTTQL_v2026.md).
@@ -7,11 +7,11 @@
 
 | Phân hệ / Tầng | Số lớp / interface | Phạm vi thực chất |
 | :--- | :---: | :--- |
-| **`NhaThuoc.DungChung`** (`[Shared]`) | **14** | 3 abstract base classes (`ThucTheCoSo`, `ChungTuCoSo`, `DoiTuongNguoiCoSo`), 3 Domain Entities dùng chung (`Thuoc`, `QuyDoiDonViThuoc`, `NguoiDung`), 8 Interfaces hợp đồng/bảo mật |
+| **`NhaThuoc.DungChung`** (`[Shared]`) | **15** | 3 abstract base classes (`ThucTheCoSo`, `ChungTuCoSo`, `DoiTuongNguoiCoSo`), 3 Domain Entities dùng chung (`Thuoc`, `QuyDoiDonViThuoc`, `NguoiDung`), 9 Interfaces hợp đồng/bảo mật (gồm `IDangKySauCommit`) |
 | **`NhaThuoc.KhoThuoc`** (`[TV2]`) | **16** | 7 Domain Entities, 5 Services (`BoPhanBoFefo`, `DichVuKho`, `DichVuNhapKho`, `DichVuXuatHuy`, `DichVuCongNoNcc`), 1 Engine đa hình (`BoKiemToanChungTu`), 3 lớp Pattern (`NhaMayXuatBaoCaoFactory`, `QuanSatTonThapObserver`, `QuanSatCanHanObserver`) |
-| **`NhaThuoc.BanHang`** (`[TV1]`) | **16** | 6 Domain Entities, 1 Interface + 4 Strategy classes (`KhongGiamGiaStrategy`, `GiamGiaHangThanhVienStrategy`, `GiamGiaDonLonStrategy`, `GiamGiaKhuyenMaiStrategy`), 1 Resolver, 2 lớp Observer/EventBus, 1 Facade (`ThanhToanFacade`), 1 Service (`DichVuDoiTra`) |
+| **`NhaThuoc.BanHang`** (`[TV1]`) | **17** | 6 Domain Entities, 1 Interface + 4 Strategy classes (`KhongGiamGiaStrategy`, `GiamGiaHangThanhVienStrategy`, `GiamGiaDonLonStrategy`, `GiamGiaKhuyenMaiStrategy`), 1 Resolver, 2 lớp Observer/EventBus, 1 Builder (`BoTaoChuoiVietQrBuilder`), 1 Facade (`ThanhToanFacade`), 1 Service (`DichVuDoiTra`) |
 | **`NhaThuoc.HaTang`** (`[Infrastructure]`) | **4** | `DonViCongViecSql`, `BoXuatExcel`, `BoXuatPdf`, `BoBamMatKhauPbkdf2` (chứng minh DIP & Realization) |
-| **Tổng cộng** | **50** | **100% lớp/interface có hành vi/bất biến/hợp đồng thực chất** (KHÔNG tính DTO rỗng, Enum ≤ 2 giá trị, `Program.cs` hay tệp sinh tự động) |
+| **Tổng cộng** | **52** | **100% lớp/interface có hành vi/bất biến/hợp đồng thực chất** (KHÔNG tính DTO rỗng, Enum ≤ 2 giá trị, `Program.cs` hay tệp sinh tự động) |
 
 ---
 
@@ -131,6 +131,11 @@ classDiagram
             +BatDauGiaoDich() void
             +XacNhanGiaoDich() void
             +HoanTacGiaoDich() void
+        }
+
+        class IDangKySauCommit {
+            <<interface>>
+            +DangKySauCommit(Action hanhDong) void
         }
 
         class IDichVuKho {
@@ -624,6 +629,15 @@ classDiagram
             +Dispose() void
         }
 
+        class BoTaoChuoiVietQrBuilder {
+            +string NapasAid$
+            +string MaDichVuTaiKhoan$
+            +string MaTienTeVnd$
+            +string MaQuocGiaVn$
+            +int DoDaiNoiDungToiDa$
+            +TaoChuoi(string maBinNganHang, string tenNganHang, string soTaiKhoan, string tenChuTaiKhoan, string? tienToNoiDung, string maHoaDon, decimal soTien)$ KetQuaChuoiVietQr
+        }
+
         class ThanhToanFacade {
             -IDichVuKho _dichVuKho
             -IDichVuTruyVanKho _dichVuTruyVanKho
@@ -732,6 +746,7 @@ classDiagram
     IBoQuanSatSuKien <|.. QuanSatCanHanObserver
     IBoQuanSatSuKien <|.. QuanSatDashboardObserver
     IDonViCongViec <|.. DonViCongViecSql
+    IDangKySauCommit <|.. DonViCongViecSql
     IBoBamMatKhau <|.. BoBamMatKhauPbkdf2
 
     %% 3. COMPOSITION (Hop thanh — vong doi chi tiet gan chat chung tu cha)
@@ -783,7 +798,7 @@ classDiagram
 | # | Loại quan hệ UML | Ký hiệu Mermaid | Cặp lớp / interface minh chứng thực tế | Bằng chứng trong mã nguồn / CSDL |
 | :-: | :--- | :---: | :--- | :--- |
 | **1** | **Kế thừa** (*Inheritance / Generalization*) | `<\|--` | `ThucTheCoSo`, `ChungTuCoSo` → `PhieuNhap`, `PhieuXuatHuy`, `PhieuThanhToanCongNo`, `HoaDon`, `PhieuDoiTra`; `DoiTuongNguoiCoSo` → `NguoiDung`, `NhaCungCap`, `KhachHang` | Hai cây kế thừa trừu tượng dùng chung TV1–TV2 ([`ChungTuCoSo.cs`](../../src/NhaThuoc.DungChung/MienNghiepVu/ChungTuCoSo.cs), [`DoiTuongNguoiCoSo.cs`](../../src/NhaThuoc.DungChung/MienNghiepVu/DoiTuongNguoiCoSo.cs)) |
-| **2** | **Hiện thực** (*Realization*) | `<\|..` | `IDichVuKho`/`IDichVuTruyVanKho` ← `DichVuKho`; `IChienLuocGiamGiaStrategy` ← 4 lớp giảm giá (`KhongGiamGiaStrategy`, `GiamGiaHangThanhVienStrategy`, `GiamGiaDonLonStrategy`, `GiamGiaKhuyenMaiStrategy`); `IBoXuatBaoCao` ← `BoXuatExcel`/`BoXuatPdf`; `ITrucSuKienNhaThuoc` ← `TrucSuKienNhaThuoc`; `IBoQuanSatSuKien` ← 3 Observer; `IDonViCongViec` ← `DonViCongViecSql`; `IBoBamMatKhau` ← `BoBamMatKhauPbkdf2` | Đảm bảo DIP — lõi nghiệp vụ chỉ phụ thuộc Abstraction trong `NhaThuoc.DungChung` |
+| **2** | **Hiện thực** (*Realization*) | `<\|..` | `IDichVuKho`/`IDichVuTruyVanKho` ← `DichVuKho`; `IChienLuocGiamGiaStrategy` ← 4 lớp giảm giá (`KhongGiamGiaStrategy`, `GiamGiaHangThanhVienStrategy`, `GiamGiaDonLonStrategy`, `GiamGiaKhuyenMaiStrategy`); `IBoXuatBaoCao` ← `BoXuatExcel`/`BoXuatPdf`; `ITrucSuKienNhaThuoc` ← `TrucSuKienNhaThuoc`; `IBoQuanSatSuKien` ← 3 Observer; `IDonViCongViec`, `IDangKySauCommit` ← `DonViCongViecSql`; `IBoBamMatKhau` ← `BoBamMatKhauPbkdf2` | Đảm bảo DIP — lõi nghiệp vụ chỉ phụ thuộc Abstraction trong `NhaThuoc.DungChung` |
 | **3** | **Hợp thành** (*Composition*) | `*--` | `PhieuNhap *-- ChiTietPhieuNhap`; `PhieuXuatHuy *-- ChiTietPhieuXuatHuy`; `HoaDon *-- ChiTietHoaDon`; `PhieuDoiTra *-- ChiTietPhieuDoiTra` | Danh sách `_danhSachChiTiet` `private readonly List<T>` khởi tạo nội bộ trong chứng từ cha, expose qua `IReadOnlyList<T>` (`DanhSachChiTiet` / `ChiTiet`), dòng chi tiết không tồn tại độc lập ngoài chứng từ |
 | **4** | **Tập hợp** (*Aggregation*) | `o--` | `BoChonChienLuocGiamGia o-- IChienLuocGiamGiaStrategy`; `NhaMayXuatBaoCaoFactory o-- IBoXuatBaoCao`; `TrucSuKienNhaThuoc o-- IBoQuanSatSuKien` | Các Strategy / Exporter / Observer được khởi tạo độc lập tại [`CauHinhPhuThuoc.cs`](../../src/NhaThuoc.WebApi/TiemPhuThuoc/CauHinhPhuThuoc.cs) rồi đăng ký vào tập hợp qua Constructor / `DangKy()` |
 | **5** | **Kết hợp** (*Association*) | `-->` | `Thuoc --> LoThuoc`; `Thuoc --> QuyDoiDonViThuoc`; `Thuoc --> KhuyenMai`; `NhaCungCap --> PhieuNhap`; `NhaCungCap --> PhieuThanhToanCongNo`; `KhachHang --> HoaDon`; `HoaDon --> PhieuDoiTra`; `LoThuoc --> ChiTietPhieuXuatHuy`; `GiamGiaKhuyenMaiStrategy --> KhuyenMai` | Tương ứng khóa ngoại thực tế trong [`01_TaoLuocDo_3NF.sql`](../../Database/01_TaoLuocDo_3NF.sql) & [`03_BoSungQuyDoiDonViVaDinhMuc.sql`](../../Database/03_BoSungQuyDoiDonViVaDinhMuc.sql) |
@@ -797,13 +812,13 @@ classDiagram
 | :---: | :--- | :--- | :--- |
 | **`[Shared]`** | `ThucTheCoSo`, `ChungTuCoSo`, `DoiTuongNguoiCoSo` | Khung trừu tượng dùng chung TV1–TV2; `protected set`, `DamBaoTrangThai(...)` State Guard | `src/NhaThuoc.DungChung/MienNghiepVu/` |
 | **`[Shared]`** | `Thuoc`, `QuyDoiDonViThuoc`, `NguoiDung` | Miền chung: validate giá > 0, hệ số quy đổi ≥ 1, hash mật khẩu (`[JsonIgnore]`), khóa/mở khóa tài khoản | `src/NhaThuoc.DungChung/MienNghiepVu/` |
-| **`[Shared]`** | `IDichVuKho`, `IDichVuTruyVanKho`, `IDonViCongViec`, `ITrucSuKienNhaThuoc`, `IBoQuanSatSuKien`, `IBoXuatBaoCao`, `IBoBamMatKhau`, `INguoiDungHienTai` | Hợp đồng ISP nhỏ gọn & ranh giới DIP giữa TV1, TV2, Infrastructure và WebApi | `src/NhaThuoc.DungChung/HopDong/`, `BaoMat/` |
+| **`[Shared]`** | `IDichVuKho`, `IDichVuTruyVanKho`, `IDonViCongViec`, `IDangKySauCommit`, `ITrucSuKienNhaThuoc`, `IBoQuanSatSuKien`, `IBoXuatBaoCao`, `IBoBamMatKhau`, `INguoiDungHienTai` | Hợp đồng ISP nhỏ gọn & ranh giới DIP giữa TV1, TV2, Infrastructure và WebApi (gồm hook hậu-commit `IDangKySauCommit`) | `src/NhaThuoc.DungChung/HopDong/`, `BaoMat/` |
 | **`[TV2]`** | `NhaCungCap`, `LoThuoc`, `PhieuNhap`, `ChiTietPhieuNhap`, `PhieuXuatHuy`, `ChiTietPhieuXuatHuy`, `PhieuThanhToanCongNo` | Nghiệp vụ kho, lô FEFO, nhập/xuất hủy, công nợ NCC (0 public setter, `IReadOnlyList<T>` cho `_danhSachChiTiet`) | `src/NhaThuoc.KhoThuoc/MienNghiepVu/` |
 | **`[TV2]`** | `BoPhanBoFefo`, `DichVuKho`, `DichVuNhapKho`, `DichVuXuatHuy`, `DichVuCongNoNcc`, `BoKiemToanChungTu` | Phân bổ FEFO/FIFO, giao dịch nhập/hủy/kiểm kê/trả nợ ACID, kiểm toán đa hình chứng từ xuyên phân hệ | `src/NhaThuoc.KhoThuoc/DichVu/` |
 | **`[TV2]`** | `NhaMayXuatBaoCaoFactory`, `QuanSatTonThapObserver`, `QuanSatCanHanObserver` | Factory Method xuất báo cáo + Observer cảnh báo tồn thấp / cận hạn | `src/NhaThuoc.KhoThuoc/MauThietKe/` |
 | **`[TV1]`** | `KhachHang`, `HoaDon`, `ChiTietHoaDon`, `PhieuDoiTra`, `ChiTietPhieuDoiTra`, `KhuyenMai` | Tích điểm & hạng thành viên, hóa đơn snapshot giá lịch sử (BR08), hủy ≤ 24h (BR09), đổi trả (BR15), khuyến mãi (BR14) | `src/NhaThuoc.BanHang/MienNghiepVu/` |
 | **`[TV1]`** | `IChienLuocGiamGiaStrategy`, `KhongGiamGiaStrategy`, `GiamGiaHangThanhVienStrategy`, `GiamGiaDonLonStrategy`, `GiamGiaKhuyenMaiStrategy`, `BoChonChienLuocGiamGia` | Strategy Pattern tính giảm giá động tại Runtime (không `if/else` cứng) | `src/NhaThuoc.BanHang/MauThietKe/` |
-| **`[TV1]`** | `TrucSuKienNhaThuoc`, `QuanSatDashboardObserver`, `ThanhToanFacade`, `DichVuDoiTra` | Event Bus nội bộ, Observer KPI doanh thu, Facade điều phối bán/hủy & đổi/trả liên phân hệ qua `IDichVuKho` | `src/NhaThuoc.BanHang/MauThietKe/`, `DichVu/` |
+| **`[TV1]`** | `TrucSuKienNhaThuoc`, `QuanSatDashboardObserver`, `BoTaoChuoiVietQrBuilder`, `ThanhToanFacade`, `DichVuDoiTra` | Event Bus nội bộ, Observer KPI doanh thu, Builder EMVCo VietQR/NAPAS 247, Facade điều phối bán/hủy & đổi/trả liên phân hệ qua `IDichVuKho` | `src/NhaThuoc.BanHang/MauThietKe/`, `DichVu/` |
 | **`[Infrastructure]`** | `DonViCongViecSql`, `BoXuatExcel`, `BoXuatPdf`, `BoBamMatKhauPbkdf2` | Cài đặt chi tiết SQL Server ACID Transaction, ClosedXML, QuestPDF Unicode, PBKDF2-SHA256 | `src/NhaThuoc.HaTang/` |
 
 ### Chứng minh Cross-Module LSP (`4.4`)
@@ -812,13 +827,14 @@ classDiagram
 
 ---
 
-## 5. Ánh xạ 4 mẫu GoF & 2 điểm mở Live OCP (Tiêu chí `4.6`)
+## 5. Ánh xạ 5 mẫu GoF & 2 điểm mở Live OCP (Tiêu chí `4.6`)
 
 | Mẫu GoF | Nhóm GoF | Vai trò / Lớp thực tế | Chủ sở hữu & Cầu nối | Điểm mở Live OCP (0 sửa lớp cũ) |
 | :--- | :--- | :--- | :---: | :--- |
 | **Factory Method** | *Creational* | `NhaMayXuatBaoCaoFactory` → `IBoXuatBaoCao` (`BoXuatExcel`, `BoXuatPdf`) | `[TV2]` | Đăng ký thêm 1 dòng trong `CauHinhPhuThuoc.cs` (VD: `BoXuatCsv`) |
+| **Builder** | *Creational* | `BoTaoChuoiVietQrBuilder` → xây dựng chuỗi TLV chuẩn EMVCo / NAPAS 247 (`QRIBFTTA`) kèm CRC-16/CCITT-FALSE | `[TV1]` | Thêm trường/thẻ TLV tùy chọn mới mà không làm đổi luồng gọi ở `DichVuVietQr` |
 | **Strategy** | *Behavioral* | `BoChonChienLuocGiamGia` → `IChienLuocGiamGiaStrategy` (`KhongGiamGiaStrategy`, `GiamGiaHangThanhVienStrategy`, `GiamGiaDonLonStrategy`, `GiamGiaKhuyenMaiStrategy`) | `[TV1]` | Đăng ký thêm 1 dòng trong `CauHinhPhuThuoc.cs` (VD: chiến lược giảm giá ngày lễ mới) |
-| **Observer** | *Behavioral* | `ITrucSuKienNhaThuoc` (`TrucSuKienNhaThuoc`) → `QuanSatTonThapObserver`, `QuanSatCanHanObserver`, `QuanSatDashboardObserver` | **Cầu nối `TV1 ↔ TV2`** | Tạo Observer mới cài đặt `IBoQuanSatSuKien<TSuKien>` và gọi `DangKy()` |
+| **Observer** | *Behavioral* | `ITrucSuKienNhaThuoc` (`TrucSuKienNhaThuoc`) → `QuanSatTonThapObserver`, `QuanSatCanHanObserver`, `QuanSatDashboardObserver` (kết hợp `IDangKySauCommit` trì hoãn phát sự kiện sau commit) | **Cầu nối `TV1 ↔ TV2`** | Tạo Observer mới cài đặt `IBoQuanSatSuKien<TSuKien>` và gọi `DangKy()` |
 | **Facade** | *Structural* | `ThanhToanFacade` điều phối `IDichVuKho` (TV2) + `BoChonChienLuocGiamGia` + `IKhoHoaDon` + `IKhoKhachHang` + `IDonViCongViec` + `ITrucSuKienNhaThuoc` | **Cầu nối `TV1 → TV2`** | Thay đổi cài đặt `IDichVuKho` / `IChienLuocGiamGiaStrategy` không sửa Facade |
 
 > **Lưu ý kiểm toán ngược (`B → A`):** Các phương thức dài nhiều tham số (như `CapNhatThongTin`, `ThucThiGiaoDichBanHang`, `ThucThiGiaoDichHuy`) được hiển thị đúng tên và tham số cốt lõi trên sơ đồ; khi kiểm toán chi tiết từng tham số tùy chọn (`optional = null`), đối chiếu trực tiếp tệp `.cs` tương ứng ở bảng Mục 4.

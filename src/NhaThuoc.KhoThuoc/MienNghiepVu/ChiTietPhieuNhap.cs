@@ -54,6 +54,12 @@ public sealed class ChiTietPhieuNhap : ThucTheCoSo
 
     public void KiemTraHanDungKhiNhap(DateTime ngayNhap)
     {
+        if (NgaySanXuat.Date > ngayNhap.Date)
+        {
+            throw new NgoaiLeDuLieuKhongHopLe(
+                $"Lô thuốc '{SoLo}' có ngày sản xuất ({NgaySanXuat:dd/MM/yyyy}) không được lớn hơn ngày nhập ({ngayNhap:dd/MM/yyyy}) (BR01).");
+        }
+
         if (HanSuDung.Date <= ngayNhap.Date.AddDays(SoNgayHanDungToiThieuKhiNhap))
         {
             throw new NgoaiLeQuyTacNghiepVu(

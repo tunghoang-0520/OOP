@@ -133,7 +133,7 @@ export function useDanhMucThuoc() {
       if (!hoatChat.trim()) throw new Error('Hoạt chất không được để trống.');
       if (!donViTinh.trim()) throw new Error('Đơn vị tính cơ bản không được để trống.');
       if (Number.isNaN(giaSo) || giaSo <= 0) throw new Error('Giá niêm yết phải lớn hơn 0.');
-      if (Number.isNaN(dinhMucSo) || dinhMucSo < 0) throw new Error('Định mức tối thiểu không hợp lệ.');
+      if (!Number.isInteger(dinhMucSo) || dinhMucSo < 0) throw new Error('Định mức tồn tối thiểu phải là số nguyên không âm.');
 
       const thuocHienTai = idDangChon ? danhSachThuoc.find((muc) => muc.idThuoc === idDangChon) : undefined;
       const duLieuCoBan = {

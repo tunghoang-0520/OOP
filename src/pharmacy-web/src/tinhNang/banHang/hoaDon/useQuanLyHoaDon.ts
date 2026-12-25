@@ -69,6 +69,7 @@ export function useQuanLyHoaDon() {
       setLyDoHuy('');
       setLoiHuy(null);
       boDemTruyVan.invalidateQueries({ queryKey: ['invoices-management'] });
+      boDemTruyVan.invalidateQueries({ queryKey: ['invoice-management-detail'] });
       boDemTruyVan.invalidateQueries({ queryKey: ['pos-drugs'] });
       lamMoiNgay();
     },

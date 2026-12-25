@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, ShieldCheck, TrendingUp, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, BarChart3, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { layApi, LoiApi } from '../../thuVien/khachHangApi';
 import {
@@ -72,7 +72,7 @@ export function TrangBaoCaoLoiNhuan() {
     queryFn: () => layApi<LoiNhuanHopNhatDto>(`/api/bao-cao/bc05?tuNgay=${tuNgay}&denNgay=${denNgay}`),
   });
 
-  const chayDoiSoatLsp = async () => {
+  const chayDoiSoatChungTu = async () => {
     setDangDoiSoat(true);
     try {
       const phanHoi = await layApi<BaoCaoKiemToanChungTuDto>(
@@ -81,7 +81,7 @@ export function TrangBaoCaoLoiNhuan() {
       setBaoCaoDoiSoat(phanHoi);
       setDangMoHopThoaiDoiSoat(true);
     } catch (loi) {
-      toast.error(loi instanceof LoiApi ? loi.message : 'Không thể đối soát chứng từ LSP.');
+      toast.error(loi instanceof LoiApi ? loi.message : 'Không thể đối soát chứng từ.');
     } finally {
       setDangDoiSoat(false);
     }
@@ -148,11 +148,11 @@ export function TrangBaoCaoLoiNhuan() {
           <button
             type="button"
             disabled={dangDoiSoat}
-            onClick={chayDoiSoatLsp}
+            onClick={chayDoiSoatChungTu}
             className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-45"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>{dangDoiSoat ? 'Đang đối soát...' : 'Đối soát Sổ chứng từ (LSP)'}</span>
+            <span>{dangDoiSoat ? 'Đang đối soát...' : 'Đối soát Sổ chứng từ'}</span>
           </button>
           <ThanhXuatBaoCao loaiBaoCao="bc05" thamSoTruyVan={{ tuNgay, denNgay }} />
         </div>
@@ -208,7 +208,7 @@ export function TrangBaoCaoLoiNhuan() {
                 giaTri: `${dinhDangSo(duLieuBc05?.tongThietHaiXuatHuy)} đ`,
                 lopGiaTri: 'text-error',
                 lopBieuTuong: 'bg-error/10 text-error',
-                bieuTuong: <Users className="w-3.5 h-3.5" />,
+                bieuTuong: <AlertTriangle className="w-3.5 h-3.5" />,
                 doTre: '180ms',
               },
               {
@@ -259,8 +259,8 @@ export function TrangBaoCaoLoiNhuan() {
       <HopThoai
         dangMo={dangMoHopThoaiDoiSoat}
         khiDong={() => setDangMoHopThoaiDoiSoat(false)}
-        tieuDe="Kết quả Đối soát Sổ chứng từ Đa hình (Cross-Module LSP)"
-        phuDe="BoKiemToanChungTu duyệt 6 lớp con ChungTuCoSo với 0 cast."
+        tieuDe="Kết quả Đối soát Sổ chứng từ"
+        phuDe="Tổng hợp và kiểm tra chéo các loại chứng từ phát sinh trong kỳ báo cáo."
         lopChieuRongToiDa="max-w-xl"
         noiDung={
           baoCaoDoiSoat ? (
@@ -282,7 +282,7 @@ export function TrangBaoCaoLoiNhuan() {
               <table className="w-full text-left border border-border-hairline rounded-lg overflow-hidden">
                 <thead>
                   <tr className="bg-surface-low text-outline uppercase text-[10px]">
-                    <th className="py-2 px-3">Loại chứng từ (MaLoaiChungTu)</th>
+                    <th className="py-2 px-3">Loại chứng từ</th>
                     <th className="py-2 px-3 text-right">Số lượng</th>
                     <th className="py-2 px-3 text-right">Tổng giá trị</th>
                   </tr>

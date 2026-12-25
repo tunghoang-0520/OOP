@@ -5,11 +5,11 @@ import { thoatKyTuHtml, layThongTinLoaiXuatHuy, type LoCoTheXuatHuyDto, type Don
 function openPrintWindow(title: string, html: string, width: number) {
   const win = window.open('', '_blank', `width=${width},height=720`);
   if (!win) {
-    toast.error('Trình duyệt đã chặn cửa sổ in. Vui lòng cho phép popup.');
+    toast.error('Trình duyệt đã chặn cửa sổ in. Vui lòng cho phép cửa sổ bật lên.');
     return;
   }
   win.document.open();
-  win.document.write(html.replace('<title></title>', `<title>${thoatKyTuHtml(title)}</title>`));
+  win.document.write(html.replace('<title></title>', () => `<title>${thoatKyTuHtml(title)}</title>`));
   win.document.close();
   win.focus();
   setTimeout(() => win.print(), 250);
@@ -49,7 +49,7 @@ export function inBienBanKiemKe(countRows: DongKiemKeKho[], countRefDate: string
 
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title></title><style>
     body{font-family:Arial,sans-serif;color:#111827;margin:24px;font-size:12px}.header{text-align:center;margin-bottom:16px}
-    .pharmacy{font-size:13px;font-weight:700;text-transform:uppercase;color:#0f766e;letter-spacing:.5px}h1{margin:4px 0;font-size:19px}
+    .pharmacy{font-size:13px;font-weight:700;color:#0f766e;letter-spacing:.5px}h1{margin:4px 0;font-size:19px}
     .subtitle{color:#4b5563;font-size:12px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin-bottom:14px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px}
     .meta div span{color:#4b5563}table{width:100%;border-collapse:collapse;margin-bottom:14px}th,td{border:1px solid #d1d5db;padding:5px 7px}
     th{background:#f3f4f6;text-align:left;font-size:10px;text-transform:uppercase}.summary{width:380px;margin-left:auto;border:1px solid #d1d5db;border-radius:6px;padding:8px 12px}
@@ -57,7 +57,7 @@ export function inBienBanKiemKe(countRows: DongKiemKeKho[], countRefDate: string
     .signatures{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:32px}.signatures div p{margin-bottom:56px;font-weight:600}
     @media print{body{margin:10px}}
   </style></head><body>
-    <div class="header"><div class="pharmacy">NHÀ THUỐC GPP PHARMCARE</div><h1>BIÊN BẢN KIỂM KÊ TỒN KHO THEO LÔ</h1>
+    <div class="header"><div class="pharmacy">PharmCare Pro</div><h1>BIÊN BẢN KIỂM KÊ TỒN KHO THEO LÔ</h1>
     <div class="subtitle">Ngày kiểm kê: ${thoatKyTuHtml(dinhDangNgay(countRefDate))}</div></div>
     <div class="meta">
       <div><span>Người kiểm kê:</span> <strong>${thoatKyTuHtml(inspectorName)}</strong></div>
@@ -100,6 +100,7 @@ export function inPhieuXuatHuy(params: {
         <td style="text-align:center;">${idx + 1}</td>
         <td style="font-family:monospace;">${thoatKyTuHtml(b?.maThuoc || '—')}</td>
         <td>${thoatKyTuHtml(b?.tenThuoc || `Lô #${l.idLoThuoc}`)}</td>
+        <td style="text-align:center;">${thoatKyTuHtml(b?.donViTinh || '—')}</td>
         <td style="font-family:monospace;font-weight:600;">${thoatKyTuHtml(b?.soLo || `#${l.idLoThuoc}`)}</td>
         <td style="font-family:monospace;text-align:center;">${thoatKyTuHtml(b?.hanSuDung ? dinhDangNgay(b.hanSuDung) : '—')}</td>
         <td style="text-align:right;font-family:monospace;font-weight:600;">${thoatKyTuHtml(dinhDangSo(l.soLuongXuatHuy))}</td>
@@ -111,7 +112,7 @@ export function inPhieuXuatHuy(params: {
 
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title></title><style>
     body{font-family:Arial,sans-serif;color:#111827;margin:24px;font-size:13px}.header{text-align:center;margin-bottom:16px}
-    .pharmacy{font-size:13px;font-weight:700;text-transform:uppercase;color:#0f766e;letter-spacing:.5px}h1{margin:4px 0;font-size:20px}
+    .pharmacy{font-size:13px;font-weight:700;color:#0f766e;letter-spacing:.5px}h1{margin:4px 0;font-size:20px}
     .subtitle{color:#4b5563;font-size:12px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin-bottom:16px;padding:12px;border:1px solid #d1d5db;border-radius:6px}
     .meta div span{color:#4b5563}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #d1d5db;padding:6px 8px}
     th{background:#f3f4f6;text-align:left;font-size:11px;text-transform:uppercase}.summary{width:340px;margin-left:auto;border:1px solid #d1d5db;border-radius:6px;padding:10px 14px}
@@ -119,7 +120,7 @@ export function inPhieuXuatHuy(params: {
     .signatures{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:36px}.signatures div p{margin-bottom:56px;font-weight:600}
     @media print{body{margin:12px}}
   </style></head><body>
-    <div class="header"><div class="pharmacy">NHÀ THUỐC GPP PHARMCARE</div><h1>BIÊN BẢN XUẤT HỦY / XUẤT KHÁC</h1>
+    <div class="header"><div class="pharmacy">PharmCare Pro</div><h1>BIÊN BẢN XUẤT HỦY / XUẤT KHÁC</h1>
     <div class="subtitle">Trạng thái: ${thoatKyTuHtml(dichTrangThaiChungTu(params.currentStatus))}</div></div>
     <div class="meta">
       <div><span>Mã biên bản:</span> <strong>${thoatKyTuHtml(params.disposalCode)}</strong></div>
@@ -129,7 +130,7 @@ export function inPhieuXuatHuy(params: {
       <div><span>Lý do:</span> <strong>${thoatKyTuHtml(params.reason)}</strong></div>
       <div><span>Ghi chú:</span> ${thoatKyTuHtml(params.notes || '—')}</div>
     </div>
-    <table><thead><tr><th style="text-align:center;width:36px;">STT</th><th>Mã thuốc</th><th>Tên thuốc</th><th>Số lô</th><th style="text-align:center;">HSD</th><th style="text-align:right;">SL xuất</th><th style="text-align:right;">Giá vốn</th><th style="text-align:right;">Thành tiền</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+    <table><thead><tr><th style="text-align:center;width:36px;">STT</th><th>Mã thuốc</th><th>Tên thuốc</th><th style="text-align:center;">ĐVT</th><th>Số lô</th><th style="text-align:center;">HSD</th><th style="text-align:right;">SL xuất</th><th style="text-align:right;">Giá vốn</th><th style="text-align:right;">Thành tiền</th></tr></thead><tbody>${rowsHtml}</tbody></table>
     <div class="summary"><div class="summary-row summary-total"><span>Tổng giá trị xuất / thiệt hại:</span><span>${thoatKyTuHtml(dinhDangTienVnd(params.totalLoss))}</span></div></div>
     <div class="signatures"><div><p>Người lập phiếu</p><span>(Ký, họ tên)</span></div><div><p>Thủ kho GPP</p><span>(Ký, họ tên)</span></div><div><p>Người duyệt / Hội đồng</p><span>(Ký, họ tên)</span></div></div>
   </body></html>`;

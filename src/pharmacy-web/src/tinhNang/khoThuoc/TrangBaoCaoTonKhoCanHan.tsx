@@ -192,12 +192,14 @@ export function TrangBaoCaoTonKhoCanHan() {
           <span
             className={gopLop(
               'font-mono-data text-[11px]',
-              dong.soNgayConLaiNhoNhat < 0 ? 'text-error font-semibold' : dong.mucRuiRoCaoNhat === 'canHan' ? 'text-amber-700' : 'text-outline'
+              dong.soNgayConLaiNhoNhat <= 0 ? 'text-error font-semibold' : dong.mucRuiRoCaoNhat === 'canHan' ? 'text-amber-700' : 'text-outline'
             )}
           >
             {dong.soNgayConLaiNhoNhat < 0
               ? `Quá hạn ${Math.abs(dong.soNgayConLaiNhoNhat)} ngày`
-              : `Còn ${dong.soNgayConLaiNhoNhat} ngày`}
+              : dong.soNgayConLaiNhoNhat === 0
+                ? 'Hết hạn hôm nay'
+                : `Còn ${dong.soNgayConLaiNhoNhat} ngày`}
           </span>
         </div>
       ),
@@ -213,7 +215,7 @@ export function TrangBaoCaoTonKhoCanHan() {
       tieuDe: 'Mức cảnh báo cao nhất',
       hienThi: (dong) => (
         <NhanTrangThai
-          nhan={dong.mucRuiRoCaoNhat === 'hetHan' ? 'Hết hạn' : dong.mucRuiRoCaoNhat === 'canHan' ? 'Cận date' : 'An toàn'}
+          nhan={dong.mucRuiRoCaoNhat === 'hetHan' ? 'Hết hạn' : dong.mucRuiRoCaoNhat === 'canHan' ? 'Cận hạn' : 'An toàn'}
           sacThai={dong.mucRuiRoCaoNhat === 'hetHan' ? 'danger' : dong.mucRuiRoCaoNhat === 'canHan' ? 'warning' : 'safe'}
           hienCham
         />
@@ -234,7 +236,25 @@ export function TrangBaoCaoTonKhoCanHan() {
       ),
     },
     { khoa: 'hanSuDung', tieuDe: 'HSD', hienThi: (muc) => <span className="font-mono-data text-xs">{dinhDangNgay(muc.dong.hanSuDung)}</span> },
-    { khoa: 'conLai', tieuDe: 'Còn lại', canLe: 'right', hienThi: (muc) => <span className="font-mono-data">{muc.soNgayConLai} ngày</span> },
+    {
+      khoa: 'conLai',
+      tieuDe: 'Còn lại',
+      canLe: 'right',
+      hienThi: (muc) => (
+        <span
+          className={gopLop(
+            'font-mono-data',
+            muc.soNgayConLai <= 0 ? 'text-error font-semibold' : muc.canHan ? 'text-amber-700' : ''
+          )}
+        >
+          {muc.soNgayConLai < 0
+            ? `Quá hạn ${Math.abs(muc.soNgayConLai)} ngày`
+            : muc.soNgayConLai === 0
+              ? 'Hết hạn hôm nay'
+              : `${muc.soNgayConLai} ngày`}
+        </span>
+      ),
+    },
     {
       khoa: 'soLuong',
       tieuDe: 'SL Tồn',
@@ -247,7 +267,7 @@ export function TrangBaoCaoTonKhoCanHan() {
       tieuDe: 'Cảnh báo',
       hienThi: (muc) => (
         <NhanTrangThai
-          nhan={muc.daHetHan ? 'Hết hạn' : muc.canHan ? 'Cận date' : 'An toàn'}
+          nhan={muc.daHetHan ? 'Hết hạn' : muc.canHan ? 'Cận hạn' : 'An toàn'}
           sacThai={muc.daHetHan ? 'danger' : muc.canHan ? 'warning' : 'safe'}
           hienCham
         />
@@ -282,7 +302,7 @@ export function TrangBaoCaoTonKhoCanHan() {
           />
         </label>
         <label className="inline-flex items-center gap-1.5">
-          <span className="font-semibold text-on-surface-variant">Ngưỡng cận date:</span>
+          <span className="font-semibold text-on-surface-variant">Ngưỡng cận hạn:</span>
           <select
             value={soNgayCanhBao}
             onChange={(suKien) => {
@@ -306,7 +326,7 @@ export function TrangBaoCaoTonKhoCanHan() {
             onChange={(suKien) => datChiCanHanHoacHetHan(suKien.target.checked)}
             className="accent-primary"
           />
-          <span>Chỉ hiện lô cận date / hết hạn</span>
+          <span>Chỉ hiện lô cận hạn / hết hạn</span>
         </label>
       </div>
 
@@ -337,7 +357,7 @@ export function TrangBaoCaoTonKhoCanHan() {
             </div>
             <div className="group card-elevated p-3.5 hover:-translate-y-0.5 hover:border-error/40 hover:shadow-md animate-intro-reveal" style={{ '--stagger-delay': '180ms' } as CSSProperties}>
               <div className="flex items-center justify-between">
-                <div className="text-[11px] font-semibold text-outline uppercase">Lô cận date / hết hạn</div>
+                <div className="text-[11px] font-semibold text-outline uppercase">Lô cận hạn / hết hạn</div>
                 <div className="w-7 h-7 rounded-lg bg-error/10 text-error flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
                   <Calendar className="w-3.5 h-3.5" />
                 </div>

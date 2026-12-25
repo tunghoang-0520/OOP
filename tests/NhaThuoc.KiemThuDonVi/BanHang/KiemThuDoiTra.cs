@@ -27,22 +27,24 @@ public sealed class KiemThuDoiTra
         var ngayHoaDon = new DateTime(2026, 11, 20, 10, 0, 0);
         HoaDon hoaDonGoc = TaoHoaDonHoanTat(id: 100, maHoaDon: "HD-UT31", ngayBan: ngayHoaDon, idKhachHang: null, cacDong: [(1, 10, 5, 65_000m, 45_000m)]);
 
+        var donViCongViecGia = new Mock<IDonViCongViec>(MockBehavior.Strict);
+        donViCongViecGia.Setup(donVi => donVi.BatDauGiaoDich());
+        donViCongViecGia.Setup(donVi => donVi.XacNhanGiaoDich());
+        donViCongViecGia.Setup(donVi => donVi.HoanTacGiaoDich());
+
         var khoDoiTraGia = new Mock<IKhoPhieuDoiTra>(MockBehavior.Strict);
-        khoDoiTraGia.Setup(kho => kho.LayTheoMa(It.IsAny<string>(), null)).Returns((PhieuDoiTra?)null);
-        khoDoiTraGia.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(100, null))
+        khoDoiTraGia.Setup(kho => kho.LayTheoMa(It.IsAny<string>(), donViCongViecGia.Object)).Returns((PhieuDoiTra?)null);
+        khoDoiTraGia.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(100, donViCongViecGia.Object))
             .Returns(new Dictionary<int, int> { [10] = 3 });
         khoDoiTraGia.Setup(kho => kho.ThemMoi(It.IsAny<PhieuDoiTra>(), It.IsAny<IDonViCongViec?>()))
             .Callback<PhieuDoiTra, IDonViCongViec?>((phieu, _) => phieu.GanId(501))
             .Returns(501);
 
         var khoHoaDonGia = new Mock<IKhoHoaDon>(MockBehavior.Strict);
-        khoHoaDonGia.Setup(kho => kho.LayTheoId(100, null)).Returns(hoaDonGoc);
+        khoHoaDonGia.Setup(kho => kho.LayTheoId(100, donViCongViecGia.Object)).Returns(hoaDonGoc);
 
         var khoKhachHangGia = new Mock<IKhoKhachHang>(MockBehavior.Strict);
         var dichVuKhoGia = new Mock<IDichVuKho>(MockBehavior.Strict);
-        var donViCongViecGia = new Mock<IDonViCongViec>(MockBehavior.Strict);
-        donViCongViecGia.Setup(donVi => donVi.BatDauGiaoDich());
-        donViCongViecGia.Setup(donVi => donVi.XacNhanGiaoDich());
         dichVuKhoGia.Setup(dichVuKho => dichVuKho.GhiNhanHangLoiChoXuatHuy(
             "PDT-DAY7-OK",
             It.IsAny<IReadOnlyList<YeuCauHoanTonLo>>(),
@@ -86,7 +88,9 @@ public sealed class KiemThuDoiTra
 
         NgoaiLeQuyTacNghiepVu ngoaiLeVuotSl = Assert.Throws<NgoaiLeQuyTacNghiepVu>(() => dichVu.TaoVaHoanTatDoiTra(yeuCauVuotSl));
         Assert.Contains("BR15", ngoaiLeVuotSl.Message, StringComparison.OrdinalIgnoreCase);
-        donViCongViecGia.Verify(donVi => donVi.BatDauGiaoDich(), Times.Never);
+        donViCongViecGia.Verify(donVi => donVi.HoanTacGiaoDich(), Times.Exactly(2));
+        donViCongViecGia.Verify(donVi => donVi.XacNhanGiaoDich(), Times.Never);
+        khoDoiTraGia.Verify(kho => kho.ThemMoi(It.IsAny<PhieuDoiTra>(), It.IsAny<IDonViCongViec?>()), Times.Never);
 
         // Act & Assert 3 — BVA đúng biên ngày thứ 7 (27/11/2026) & đúng biên SL còn lại (2 hộp), HoanTonVeKho = false
         var yeuCauBienHopLe = new YeuCauTaoPhieuDoiTra(
@@ -136,23 +140,23 @@ public sealed class KiemThuDoiTra
             .Setup(dichVuKho => dichVuKho.HoanTonLoThuoc(It.IsAny<IReadOnlyList<YeuCauHoanTonLo>>(), It.IsAny<IDonViCongViec>()))
             .Callback<IReadOnlyList<YeuCauHoanTonLo>, IDonViCongViec>((cacMuc, _) => danhSachHoanDaBat = cacMuc);
 
+        var donViCongViecGia = new Mock<IDonViCongViec>(MockBehavior.Strict);
+        donViCongViecGia.Setup(donVi => donVi.BatDauGiaoDich());
+        donViCongViecGia.Setup(donVi => donVi.XacNhanGiaoDich());
+
         var khoDoiTraGia = new Mock<IKhoPhieuDoiTra>(MockBehavior.Strict);
-        khoDoiTraGia.Setup(kho => kho.LayTheoMa("PDT-UT32-OK", null)).Returns((PhieuDoiTra?)null);
-        khoDoiTraGia.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(101, null)).Returns(new Dictionary<int, int>());
+        khoDoiTraGia.Setup(kho => kho.LayTheoMa("PDT-UT32-OK", donViCongViecGia.Object)).Returns((PhieuDoiTra?)null);
+        khoDoiTraGia.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(101, donViCongViecGia.Object)).Returns(new Dictionary<int, int>());
         khoDoiTraGia.Setup(kho => kho.ThemMoi(It.IsAny<PhieuDoiTra>(), It.IsAny<IDonViCongViec?>()))
             .Callback<PhieuDoiTra, IDonViCongViec?>((phieu, _) => phieu.GanId(601))
             .Returns(601);
 
         var khoHoaDonGia = new Mock<IKhoHoaDon>(MockBehavior.Strict);
-        khoHoaDonGia.Setup(kho => kho.LayTheoId(101, null)).Returns(hoaDonGoc);
+        khoHoaDonGia.Setup(kho => kho.LayTheoId(101, donViCongViecGia.Object)).Returns(hoaDonGoc);
 
         var khoKhachHangGia = new Mock<IKhoKhachHang>(MockBehavior.Strict);
         khoKhachHangGia.Setup(kho => kho.LayTheoId(2, It.IsAny<IDonViCongViec?>())).Returns(khachHang);
         khoKhachHangGia.Setup(kho => kho.CapNhatDiemVaHang(2, 127, HangKhachHang.Bac, ngayDoiTra, It.IsAny<IDonViCongViec?>()));
-
-        var donViCongViecGia = new Mock<IDonViCongViec>(MockBehavior.Strict);
-        donViCongViecGia.Setup(donVi => donVi.BatDauGiaoDich());
-        donViCongViecGia.Setup(donVi => donVi.XacNhanGiaoDich());
 
         var trucSuKienGia = new Mock<ITrucSuKienNhaThuoc>(MockBehavior.Strict);
         trucSuKienGia.Setup(truc => truc.PhatSuKien(It.IsAny<SuKienPhieuDoiTraHoanTat>()));
@@ -206,9 +210,10 @@ public sealed class KiemThuDoiTra
             .Throws(new NgoaiLeTruyCapDuLieu("Tiêm lỗi SQL lúc trừ điểm đổi trả"));
 
         var khoDoiTraLoi = new Mock<IKhoPhieuDoiTra>(MockBehavior.Strict);
-        khoDoiTraLoi.Setup(kho => kho.LayTheoMa("PDT-FAULT", null)).Returns((PhieuDoiTra?)null);
-        khoDoiTraLoi.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(101, null)).Returns(new Dictionary<int, int>());
+        khoDoiTraLoi.Setup(kho => kho.LayTheoMa("PDT-FAULT", uowRollback.Object)).Returns((PhieuDoiTra?)null);
+        khoDoiTraLoi.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(101, uowRollback.Object)).Returns(new Dictionary<int, int>());
         khoDoiTraLoi.Setup(kho => kho.ThemMoi(It.IsAny<PhieuDoiTra>(), uowRollback.Object)).Returns(602);
+        khoHoaDonGia.Setup(kho => kho.LayTheoId(101, uowRollback.Object)).Returns(hoaDonGoc);
 
         var trucSuKienLoi = new Mock<ITrucSuKienNhaThuoc>(MockBehavior.Strict);
         var dichVuLoi = new DichVuDoiTra(
@@ -362,12 +367,16 @@ public sealed class KiemThuDoiTra
         DateTime ngayDoiTra = new(2026, 4, 3, 10, 0, 0);
         HoaDon hoaDon = TaoHoaDonHoanTat(801, "HD-COLD-01", ngayBan, idKhachHang: null, [(15, 30, 2, 420_000m, 350_000m)]);
 
+        var donViCongViec = new Mock<IDonViCongViec>(MockBehavior.Strict);
+        donViCongViec.Setup(donVi => donVi.BatDauGiaoDich());
+        donViCongViec.Setup(donVi => donVi.HoanTacGiaoDich());
+
         var khoDoiTra = new Mock<IKhoPhieuDoiTra>(MockBehavior.Strict);
-        khoDoiTra.Setup(kho => kho.LayTheoMa("PDT-COLD-01", null)).Returns((PhieuDoiTra?)null);
-        khoDoiTra.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(801, null)).Returns(new Dictionary<int, int>());
+        khoDoiTra.Setup(kho => kho.LayTheoMa("PDT-COLD-01", donViCongViec.Object)).Returns((PhieuDoiTra?)null);
+        khoDoiTra.Setup(kho => kho.LaySoLuongDaTraTheoHoaDon(801, donViCongViec.Object)).Returns(new Dictionary<int, int>());
 
         var khoHoaDon = new Mock<IKhoHoaDon>(MockBehavior.Strict);
-        khoHoaDon.Setup(kho => kho.LayTheoId(801, null)).Returns(hoaDon);
+        khoHoaDon.Setup(kho => kho.LayTheoId(801, donViCongViec.Object)).Returns(hoaDon);
 
         var truyVanKho = new Mock<IDichVuTruyVanKho>(MockBehavior.Strict);
         truyVanKho.Setup(truyVan => truyVan.LayThongTinThuoc(15)).Returns(new ThongTinTomTatThuocDto(
@@ -391,7 +400,7 @@ public sealed class KiemThuDoiTra
             khoHoaDon.Object,
             new Mock<IKhoKhachHang>(MockBehavior.Strict).Object,
             new Mock<IDichVuKho>(MockBehavior.Strict).Object,
-            new Mock<IDonViCongViec>(MockBehavior.Strict).Object,
+            donViCongViec.Object,
             new Mock<ITrucSuKienNhaThuoc>(MockBehavior.Strict).Object,
             nguCanhDuocSi,
             truyVanKho.Object);

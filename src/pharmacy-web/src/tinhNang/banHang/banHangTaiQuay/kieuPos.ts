@@ -9,6 +9,7 @@ export interface ThuocPosDto {
   donViTinh: string;
   giaNiemYet: number;
   tongTonKhaDung: number;
+  laThuocKeDon?: boolean;
 }
 
 export interface QuyTacGiaThueBanHangDto {
@@ -50,6 +51,11 @@ export interface KhuyenMaiPosDto {
   ngayBatDau: string;
   ngayKetThuc: string;
   dangHoatDong: boolean;
+  phamViApDung?: 'ToanHoaDon' | 'TheoThuoc' | number;
+  idThuocApDung?: number | null;
+  hangKhachHangToiThieu?: HangKhachHang | number | null;
+  gioiHanLuotDung?: number | null;
+  soLuotDaDung?: number;
 }
 
 export interface XemTruocGiamGiaDto {

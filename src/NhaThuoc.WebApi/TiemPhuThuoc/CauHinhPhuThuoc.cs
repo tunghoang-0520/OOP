@@ -49,7 +49,7 @@ public static class CauHinhPhuThuoc
         services.AddSingleton<BoKiemToanChungTu>();
         services.AddSingleton<BoPhanBoFefo>();
 
-        // GoF Factory Method — Live OCP #1 (TV1): thêm BoXuatCsv chỉ cần 1 dòng tại đây
+        // GoF Factory Method — Live OCP #1 (TV2): thêm BoXuatCsv chỉ cần 1 dòng tại đây
         services.AddSingleton(nhaCungCapDichVu => new NhaMayXuatBaoCaoFactory(
         [
             new BoXuatExcel(nhaCungCapDichVu.GetRequiredService<ICungCapCauHinhHeThong>()),
@@ -90,7 +90,7 @@ public static class CauHinhPhuThuoc
         services.AddScoped<INguoiDungHienTai, NguCanhNguoiDungHienTai>();
         services.AddScoped<IDonViCongViec, DonViCongViecSql>();
 
-        // GoF Strategy — Live OCP #2 (TV2): thêm chien luoc giam gia moi chỉ cần 1 dòng tại đây
+        // GoF Strategy — Live OCP #2 (TV1): thêm chien luoc giam gia moi chỉ cần 1 dòng tại đây
         services.AddScoped(nhaCungCapDichVu => new BoChonChienLuocGiamGia(
         [
             new KhongGiamGiaStrategy(),
@@ -98,7 +98,7 @@ public static class CauHinhPhuThuoc
             new GiamGiaDonLonStrategy(nhaCungCapDichVu.GetRequiredService<ICungCapCauHinhHeThong>())
         ], nhaCungCapDichVu.GetRequiredService<IKhoKhuyenMai>()));
 
-        // Services TV1 (Inventory)
+        // Services TV2 (Inventory)
         services.AddScoped<DichVuKho>();
         services.AddScoped<IDichVuKho>(nhaCungCapDichVu => nhaCungCapDichVu.GetRequiredService<DichVuKho>());
         services.AddScoped<IDichVuTruyVanKho>(nhaCungCapDichVu => nhaCungCapDichVu.GetRequiredService<DichVuKho>());
@@ -109,10 +109,10 @@ public static class CauHinhPhuThuoc
         services.AddScoped<DichVuLoThuoc>();
         services.AddScoped<DichVuBaoCaoKho>();
 
-        // GoF Facade (Cầu nối TV2 → TV1 trong 1 ACID Transaction)
+        // GoF Facade (Cầu nối TV1 → TV2 trong 1 ACID Transaction)
         services.AddScoped<ThanhToanFacade>();
 
-        // Services TV2 (Sales & Consolidated Reports)
+        // Services TV1 (Sales & Consolidated Reports)
         services.AddScoped<DichVuXacThucNguoiDung>();
         services.AddScoped<DichVuKhachHang>();
         services.AddScoped<DichVuKhuyenMai>();

@@ -24,10 +24,11 @@ public sealed class KhoNhaCungCapSql : IKhoNhaCungCap
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
-            const string sql = """
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
+            string sql = $"""
                 SELECT IdNhaCungCap, MaNhaCungCap, TenNhaCungCap, MaSoThue, NguoiLienHe,
                        SoDienThoai, Email, DiaChi, HanThanhToanNgay, CongNoHienTai, DangHoatDong, NgayTao, NgayCapNhat
-                FROM dbo.NhaCungCap
+                FROM dbo.NhaCungCap{goiYKhoa}
                 WHERE IdNhaCungCap = @IdNhaCungCap;
                 """;
 
@@ -43,10 +44,11 @@ public sealed class KhoNhaCungCapSql : IKhoNhaCungCap
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
-            const string sql = """
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
+            string sql = $"""
                 SELECT IdNhaCungCap, MaNhaCungCap, TenNhaCungCap, MaSoThue, NguoiLienHe,
                        SoDienThoai, Email, DiaChi, HanThanhToanNgay, CongNoHienTai, DangHoatDong, NgayTao, NgayCapNhat
-                FROM dbo.NhaCungCap
+                FROM dbo.NhaCungCap{goiYKhoa}
                 WHERE MaNhaCungCap = @MaNhaCungCap;
                 """;
 

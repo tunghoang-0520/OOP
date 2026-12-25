@@ -186,7 +186,7 @@ Bảng~\ref{tab:phantich_bm} phân tích các trường thông tin trọng yếu
 \toprule
 \textbf{Mã} & \textbf{Tên biểu mẫu} & \textbf{Trường dữ liệu trọng yếu} & \textbf{Ý nghĩa thiết kế \& tách giá lịch sử} \\
 \midrule
-\textbf{BM01} & Phiếu nhập kho & Mã phiếu, NCC, Số lô \texttt{BatchNumber}, Ngày SX, Hạn dùng \texttt{HanSuDung}, Số lượng nhập, Đơn giá nhập \texttt{GiaNhapDonVi}. & Lưu cứng \texttt{GiaNhapDonVi} trên từng lô để cố định giá vốn nhập của lô đó, không bị ảnh hưởng khi bảng giá NCC thay đổi về sau. \\
+\textbf{BM01} & Phiếu nhập kho & Mã phiếu, NCC, Số lô \texttt{SoLo}, Ngày SX, Hạn dùng \texttt{HanSuDung}, Số lượng nhập, Đơn giá nhập \texttt{GiaNhapDonVi}. & Lưu cứng \texttt{GiaNhapDonVi} trên từng lô để cố định giá vốn nhập của lô đó, không bị ảnh hưởng khi bảng giá NCC thay đổi về sau. \\
 \addlinespace[3pt]
 \textbf{BM02} & Hóa đơn POS & Số hóa đơn, Khách hàng, Chiết khấu/KM, Phương thức thanh toán (Tiền mặt / VietQR), Giá bán lịch sử \texttt{DonGiaBanLichSu}, Giá vốn lô FEFO \texttt{GiaVonLichSu}, Chi tiết phân bổ lô FEFO. & Lưu đồng thời \texttt{DonGiaBanLichSu} và \texttt{GiaVonLichSu} tại thời điểm xuất hóa đơn giúp tính chính xác doanh thu, lợi nhuận gộp và số tiền hoàn lại khi khách đổi trả dù giá niêm yết hoặc giá nhập lô mới đã thay đổi. \\
 \addlinespace[3pt]

@@ -4,6 +4,7 @@ import type { NguoiDungDto } from './kieuNguoiDung';
 interface ThuocTinhHopThoaiNguoiDung {
   nguoiCanDatLaiMk: NguoiDungDto | null;
   matKhauDatLaiMoi: string;
+  dangDatLaiMk?: boolean;
   khiThayDoiMatKhauDatLaiMoi: (giaTri: string) => void;
   khiDongDatLaiMk: () => void;
   khiXacNhanDatLaiMk: () => void;
@@ -18,6 +19,7 @@ interface ThuocTinhHopThoaiNguoiDung {
 export function HopThoaiNguoiDung({
   nguoiCanDatLaiMk,
   matKhauDatLaiMoi,
+  dangDatLaiMk = false,
   khiThayDoiMatKhauDatLaiMoi,
   khiDongDatLaiMk,
   khiXacNhanDatLaiMk,
@@ -33,7 +35,7 @@ export function HopThoaiNguoiDung({
       <HopThoai
         dangMo={Boolean(nguoiCanDatLaiMk)}
         khiDong={khiDongDatLaiMk}
-        tieuDe={`Reset mật khẩu: ${nguoiCanDatLaiMk?.tenDangNhap}`}
+        tieuDe={`Đặt lại mật khẩu: ${nguoiCanDatLaiMk?.tenDangNhap}`}
         lopChieuRongToiDa="max-w-sm"
         noiDung={
           <div className="space-y-3">
@@ -54,10 +56,11 @@ export function HopThoaiNguoiDung({
               </button>
               <button
                 type="button"
+                disabled={dangDatLaiMk}
                 onClick={khiXacNhanDatLaiMk}
-                className="h-8 px-4 rounded bg-primary text-white text-xs font-semibold cursor-pointer"
+                className="h-8 px-4 rounded bg-primary text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
               >
-                Xác nhận Reset
+                {dangDatLaiMk ? 'Đang xử lý...' : 'Xác nhận đặt lại'}
               </button>
             </div>
           </div>

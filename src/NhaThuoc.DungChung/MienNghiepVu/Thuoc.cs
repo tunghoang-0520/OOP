@@ -132,11 +132,12 @@ public sealed class Thuoc : ThucTheCoSo
 
     public void CapNhatDinhMucTonToiThieu(int dinhMucMoi, DateTime? thoiDiemHienTai = null)
     {
-        DinhMucTonToiThieu = KiemTraDinhMuc(dinhMucMoi);
-        if (DinhMucTonToiDa.HasValue && DinhMucTonToiDa.Value <= DinhMucTonToiThieu)
+        int dinhMucHopLe = KiemTraDinhMuc(dinhMucMoi);
+        if (DinhMucTonToiDa.HasValue && DinhMucTonToiDa.Value <= dinhMucHopLe)
         {
             throw new NgoaiLeDuLieuKhongHopLe("Định mức tồn kho tối đa phải lớn hơn định mức tối thiểu.");
         }
+        DinhMucTonToiThieu = dinhMucHopLe;
         DanhDauCapNhat(thoiDiemHienTai);
     }
 

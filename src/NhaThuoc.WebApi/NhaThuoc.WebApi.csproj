@@ -20,8 +20,6 @@
     <None Update="appsettings.json" Condition="Exists('appsettings.json')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <Content Include="..\NhaThuoc.HaTang\TaiNguyen\PhongChu\arial.ttf" Link="TaiNguyen\PhongChu\arial.ttf" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\NhaThuoc.HaTang\TaiNguyen\PhongChu\arialbd.ttf" Link="TaiNguyen\PhongChu\arialbd.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

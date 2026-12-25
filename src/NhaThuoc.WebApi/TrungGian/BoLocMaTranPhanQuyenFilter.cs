@@ -18,6 +18,7 @@ public sealed class ChucNangPhanQuyenAttribute : Attribute
     }
 
     public string MaChucNang { get; }
+    public bool ChiDoc { get; set; }
 }
 
 /// <summary>
@@ -56,7 +57,8 @@ public sealed class BoLocMaTranPhanQuyenFilter : IAsyncActionFilter
 
         IReadOnlyList<VaiTroNguoiDung> cacVaiTroDuocPhep = XacDinhVaiTroChoYeuCau(
             thuocTinhChucNang.MaChucNang,
-            nguCanh.HttpContext.Request.Method);
+            nguCanh.HttpContext.Request.Method,
+            thuocTinhChucNang.ChiDoc);
 
         if (!cacVaiTroDuocPhep.Contains(_nguoiDungHienTai.VaiTro.Value))
         {
@@ -72,9 +74,9 @@ public sealed class BoLocMaTranPhanQuyenFilter : IAsyncActionFilter
         }
     }
 
-    private IReadOnlyList<VaiTroNguoiDung> XacDinhVaiTroChoYeuCau(string maChucNang, string phuongThucHttp)
+    private IReadOnlyList<VaiTroNguoiDung> XacDinhVaiTroChoYeuCau(string maChucNang, string phuongThucHttp, bool chiDoc)
     {
-        if (!LaPhuongThucGhi(phuongThucHttp))
+        if (chiDoc || !LaPhuongThucGhi(phuongThucHttp))
         {
             return _cungCapMaTranPhanQuyen.LayCacVaiTroDuocPhep(maChucNang);
         }

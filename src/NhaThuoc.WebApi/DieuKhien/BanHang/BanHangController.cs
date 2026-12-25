@@ -88,7 +88,7 @@ public sealed class BanHangController : ControllerBase
         return Ok(danhSach);
     }
 
-    [ChucNangPhanQuyen("pos")]
+    [ChucNangPhanQuyen("pos", ChiDoc = true)]
     [HttpPost("xem-truoc-giam-gia")]
     public ActionResult<KetQuaXemTruocGiamGia> XemTruocGiamGia([FromBody] YeuCauXemTruocGiamGia yeuCau)
     {

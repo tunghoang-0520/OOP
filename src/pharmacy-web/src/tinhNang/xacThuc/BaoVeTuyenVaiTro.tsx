@@ -16,7 +16,7 @@ export function BaoVeTuyenVaiTro({
   children,
 }: ThuocTinhBaoVeTuyenVaiTro) {
   const { nguoiDung, dangTai } = useXacThuc();
-  const { data: maTran } = useMaTranPhanQuyen();
+  const { data: maTran, isLoading: dangTaiMaTran } = useMaTranPhanQuyen();
 
   if (dangTai) {
     return (
@@ -28,6 +28,14 @@ export function BaoVeTuyenVaiTro({
 
   if (!nguoiDung) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (maChucNang && dangTaiMaTran) {
+    return (
+      <div className="min-h-[240px] flex items-center justify-center text-sm text-outline">
+        Đang kiểm tra quyền truy cập...
+      </div>
+    );
   }
 
   const vaiTroHieuLuc = layVaiTroChoPhepTuMaTran(maTran?.cacMuc, maChucNang, vaiTroChoPhep);

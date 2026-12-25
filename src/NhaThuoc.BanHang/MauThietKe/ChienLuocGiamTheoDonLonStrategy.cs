@@ -41,14 +41,20 @@ public sealed class GiamGiaDonLonStrategy : IChienLuocGiamGiaStrategy
 
         var cauHinh = _cungCapCauHinh?.HienTai;
         decimal tamTinhToiThieu = cauHinh is not null ? cauHinh.GiaTriDonHangLonToiThieu : TamTinhToiThieu;
-        decimal tyLeGiam = cauHinh is not null ? cauHinh.PhanTramGiamDonHangLon / 100m : TyLeGiam;
+        int phanTramGiam = cauHinh is not null ? cauHinh.PhanTramGiamDonHangLon : 5;
         decimal tranGiam = cauHinh is not null ? cauHinh.GiamToiDaDonHangLon : GiamToiDa;
+
+        if (tamTinhToiThieu <= 0m || phanTramGiam <= 0 || phanTramGiam > 100 || tranGiam <= 0m)
+        {
+            return 0m;
+        }
 
         if (hoaDon.TamTinh < tamTinhToiThieu)
         {
             return 0m;
         }
 
+        decimal tyLeGiam = phanTramGiam / 100m;
         decimal giamTho = Math.Round(hoaDon.TamTinh * tyLeGiam, 0, MidpointRounding.AwayFromZero);
         decimal giamSauTran = Math.Min(giamTho, tranGiam);
         return Math.Min(giamSauTran, hoaDon.TamTinh);

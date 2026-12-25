@@ -177,7 +177,7 @@ public sealed class LoThuoc : ThucTheCoSo
                 $"Lô thuốc {SoLo} đã xuất hủy (DaHuy), không thể hoàn tồn kho (BR05).");
         }
 
-        if (SoLuongTon + soLuong > SoLuongNhapBanDau)
+        if (soLuong > SoLuongNhapBanDau - SoLuongTon)
         {
             throw new NgoaiLeQuyTacNghiepVu(
                 $"Không thể hoàn {soLuong} đơn vị vào lô {SoLo}: vượt quá số lượng nhập ban đầu ({SoLuongNhapBanDau}) (BR05).");
@@ -186,7 +186,9 @@ public sealed class LoThuoc : ThucTheCoSo
         SoLuongTon += soLuong;
         if (TrangThai == TrangThaiLoThuoc.HetTon && SoLuongTon > 0)
         {
-            TrangThai = TrangThaiLoThuoc.DangBan;
+            TrangThai = DaHetHanTai(thoiDiemHienTai ?? DateTime.Today)
+                ? TrangThaiLoThuoc.HetHan
+                : TrangThaiLoThuoc.DangBan;
         }
 
         DanhDauCapNhat(thoiDiemHienTai);
@@ -302,10 +304,24 @@ public sealed class LoThuoc : ThucTheCoSo
                 $"Lô thuốc {SoLo} đã xuất hủy (DaHuy), không thể cân bằng tồn kho.");
         }
 
+        if (soLuongThucTe > SoLuongNhapBanDau)
+        {
+            SoLuongNhapBanDau = soLuongThucTe;
+        }
+
         SoLuongTon = soLuongThucTe;
         if (TrangThai != TrangThaiLoThuoc.HetHan)
         {
-            TrangThai = soLuongThucTe == 0 ? TrangThaiLoThuoc.HetTon : TrangThaiLoThuoc.DangBan;
+            if (soLuongThucTe == 0)
+            {
+                TrangThai = TrangThaiLoThuoc.HetTon;
+            }
+            else
+            {
+                TrangThai = DaHetHanTai(thoiDiemHienTai ?? DateTime.Today)
+                    ? TrangThaiLoThuoc.HetHan
+                    : TrangThaiLoThuoc.DangBan;
+            }
         }
 
         DanhDauCapNhat(thoiDiemHienTai);

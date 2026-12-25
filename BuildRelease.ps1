@@ -8,12 +8,18 @@ $ErrorActionPreference = "Stop"
 
 Write-Host "1. Building frontend (React + Vite)..." -ForegroundColor Cyan
 npm --prefix src\pharmacy-web run build
+if ($LASTEXITCODE -ne 0) {
+    throw "Frontend build failed with exit code $LASTEXITCODE."
+}
 
 Write-Host "2. Publishing NhaThuoc.WebApi ($Configuration)..." -ForegroundColor Cyan
 if (Test-Path $OutputDir) {
     Remove-Item -Recurse -Force $OutputDir
 }
 dotnet publish src\NhaThuoc.WebApi\NhaThuoc.WebApi.csproj -c $Configuration --no-self-contained -o $OutputDir
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed with exit code $LASTEXITCODE."
+}
 
 # Remove local appsettings.json if copied; keep appsettings.example.json as template
 $localAppSettings = Join-Path $OutputDir "appsettings.json"
@@ -45,6 +51,10 @@ pause
 Set-Content -Path (Join-Path $OutputDir "Start-PharmCarePro.bat") -Value $batLauncher -Encoding ASCII
 
 Write-Host "3. Creating archive $ZipPath ..." -ForegroundColor Cyan
+$zipParent = Split-Path -Path $ZipPath -Parent
+if (-not [string]::IsNullOrWhiteSpace($zipParent) -and -not (Test-Path $zipParent)) {
+    New-Item -ItemType Directory -Path $zipParent -Force | Out-Null
+}
 if (Test-Path $ZipPath) {
     Remove-Item -Force $ZipPath
 }

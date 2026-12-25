@@ -37,6 +37,11 @@ public sealed class GiamGiaKhuyenMaiStrategy : IChienLuocGiamGiaStrategy
             return 0m;
         }
 
+        if (KhuyenMai.PhamViApDung == PhamViApDungKhuyenMai.TheoThuoc && hoaDon.ChiTiet.Count == 0)
+        {
+            return 0m;
+        }
+
         return KhuyenMai.TinhSoTienGiam(hoaDon.NgayLap, hoaDon.TamTinh);
     }
 
@@ -53,9 +58,14 @@ public sealed class GiamGiaKhuyenMaiStrategy : IChienLuocGiamGiaStrategy
             return 0m;
         }
 
-        if (KhuyenMai.PhamViApDung == PhamViApDungKhuyenMai.ToanHoaDon || hoaDon.ChiTiet.Count == 0)
+        if (KhuyenMai.PhamViApDung == PhamViApDungKhuyenMai.ToanHoaDon)
         {
             return KhuyenMai.TinhSoTienGiam(hoaDon.NgayLap, hoaDon.TamTinh);
+        }
+
+        if (hoaDon.ChiTiet.Count == 0)
+        {
+            return 0m;
         }
 
         var danhSachHang = new List<(ThongTinTomTatThuocDto Thuoc, decimal ThanhTien)>(hoaDon.ChiTiet.Count);

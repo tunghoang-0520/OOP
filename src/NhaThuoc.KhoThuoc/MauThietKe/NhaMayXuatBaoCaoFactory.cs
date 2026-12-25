@@ -14,6 +14,7 @@ public sealed record TuyChonDinhDangBaoCao(
 /// </summary>
 public class NhaMayXuatBaoCaoFactory
 {
+    private readonly object _khoaDongBo = new();
     private readonly Dictionary<string, (TuyChonDinhDangBaoCao TuyChon, Func<IBoXuatBaoCao> BoTao)> _soDangKy =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -66,7 +67,10 @@ public class NhaMayXuatBaoCaoFactory
         string maChuanHoa = maDinhDang.Trim().ToUpperInvariant();
         string duoiChuanHoa = phanMoRongTep.Trim().StartsWith('.') ? phanMoRongTep.Trim() : $".{phanMoRongTep.Trim()}";
         var tuyChon = new TuyChonDinhDangBaoCao(maChuanHoa, tenHienThi.Trim(), duoiChuanHoa);
-        _soDangKy[maChuanHoa] = (tuyChon, boTao);
+        lock (_khoaDongBo)
+        {
+            _soDangKy[maChuanHoa] = (tuyChon, boTao);
+        }
     }
 
     public virtual IBoXuatBaoCao TaoBoXuat(string maDinhDang)
@@ -77,25 +81,43 @@ public class NhaMayXuatBaoCaoFactory
         }
 
         string maChuanHoa = maDinhDang.Trim().ToUpperInvariant();
-        if (!_soDangKy.TryGetValue(maChuanHoa, out var muc))
+        Func<IBoXuatBaoCao> boTao;
+        lock (_khoaDongBo)
         {
-            throw new NgoaiLeQuyTacNghiepVu($"Định dạng xuất báo cáo '{maDinhDang}' chưa được hỗ trợ.");
+            if (!_soDangKy.TryGetValue(maChuanHoa, out var muc))
+            {
+                throw new NgoaiLeQuyTacNghiepVu($"Định dạng xuất báo cáo '{maDinhDang}' chưa được hỗ trợ.");
+            }
+
+            boTao = muc.BoTao;
         }
 
-        return muc.BoTao();
+        return boTao()
+            ?? throw new NgoaiLeDuLieuKhongHopLe($"Bộ tạo xuất báo cáo cho định dạng '{maChuanHoa}' trả về giá trị rỗng.");
     }
 
     public bool HoTro(string maDinhDang)
     {
-        return !string.IsNullOrWhiteSpace(maDinhDang) && _soDangKy.ContainsKey(maDinhDang.Trim());
+        if (string.IsNullOrWhiteSpace(maDinhDang))
+        {
+            return false;
+        }
+
+        lock (_khoaDongBo)
+        {
+            return _soDangKy.ContainsKey(maDinhDang.Trim());
+        }
     }
 
     public IReadOnlyList<TuyChonDinhDangBaoCao> LayCacDinhDangHoTro()
     {
-        return _soDangKy.Values
-            .Select(muc => muc.TuyChon)
-            .OrderBy(tuyChon => tuyChon.MaDinhDang, StringComparer.OrdinalIgnoreCase)
-            .ToList()
-            .AsReadOnly();
+        lock (_khoaDongBo)
+        {
+            return _soDangKy.Values
+                .Select(muc => muc.TuyChon)
+                .OrderBy(tuyChon => tuyChon.MaDinhDang, StringComparer.OrdinalIgnoreCase)
+                .ToList()
+                .AsReadOnly();
+        }
     }
 }

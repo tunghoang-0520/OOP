@@ -45,20 +45,21 @@ Hình~\ref{fig:kientruc_infrastructure} và Hình~\ref{fig:package_architecture}
     \caption{Bảng kiểm toán phụ thuộc Project và chỉ thị \texttt{using} giữa các tầng}
     \label{tab:dependency_audit}
     \footnotesize
+    \setlength{\tabcolsep}{4pt}
     \renewcommand{\arraystretch}{1.2}
-    \begin{tabularx}{\textwidth}{@{}L{3.8cm} L{2.8cm} L{2.8cm} Y@{}}
+    \begin{tabularx}{\textwidth}{@{}L{3.0cm} L{2.6cm} L{2.8cm} Y@{}}
         \toprule
         \textbf{Project} & \textbf{Project tham chiếu} & \textbf{\texttt{using} bị cấm} & \textbf{Vai trò \& Minh chứng cách ly} \\
         \midrule
-        \texttt{NhaThuoc.DungChung} & Không phụ thuộc project nào & \texttt{SqlClient}, \texttt{AspNetCore}, \texttt{ClosedXML} & Chứa lõi trừu tượng, DTO và các Contracts như \texttt{IDichVuKho}, \texttt{IDonViCongViec}. \\
+        \texttt{NhaThuoc.\allowbreak DungChung} & Không phụ thuộc project nào & \texttt{SqlClient}, \texttt{AspNetCore}, \texttt{ClosedXML} & Chứa lõi trừu tượng, DTO và các Contracts như \texttt{IDichVu\allowbreak Kho}, \texttt{IDonVi\allowbreak CongViec}. \\
         \addlinespace
-        \texttt{NhaThuoc.KhoThuoc} & \texttt{NhaThuoc.DungChung} & \texttt{NhaThuoc.BanHang}, \texttt{SqlClient}, \texttt{WebApi} & Chứa Domain/Service TV2; không biết sự tồn tại của TV1. \\
+        \texttt{NhaThuoc.\allowbreak KhoThuoc} & \texttt{NhaThuoc.\allowbreak DungChung} & \texttt{NhaThuoc.\allowbreak BanHang}, \texttt{SqlClient}, \texttt{WebApi} & Chứa Domain/Service TV2; không biết sự tồn tại của TV1. \\
         \addlinespace
-        \texttt{NhaThuoc.BanHang} & \texttt{NhaThuoc.DungChung} & \texttt{NhaThuoc.KhoThuoc}, \texttt{SqlClient}, \texttt{WebApi} & Chỉ gọi TV2 thông qua \texttt{IDichVuKho} và \texttt{IDichVuTruyVanKho}. \\
+        \texttt{NhaThuoc.\allowbreak BanHang} & \texttt{NhaThuoc.\allowbreak DungChung} & \texttt{NhaThuoc.\allowbreak KhoThuoc}, \texttt{SqlClient}, \texttt{WebApi} & Chỉ gọi TV2 thông qua \texttt{IDichVu\allowbreak Kho} và \texttt{IDichVu\allowbreak TruyVanKho}. \\
         \addlinespace
-        \texttt{NhaThuoc.HaTang} & \texttt{DungChung}, \texttt{KhoThuoc}, \texttt{BanHang} & \texttt{AspNetCore.Mvc}, React/UI & Cài đặt 14 ADO.NET / SQL Repository (5 TV1 + 7 TV2 + 2 System gồm \texttt{KhoNguoiDungSql}, \texttt{KhoMaTranPhanQuyenSql}), \texttt{DonViCongViecSql}, ClosedXML, QuestPDF. \\
+        \texttt{NhaThuoc.\allowbreak HaTang} & \texttt{DungChung}, \texttt{KhoThuoc}, \texttt{BanHang} & \texttt{AspNetCore.\allowbreak Mvc}, React/UI & Cài đặt 14 ADO.NET / SQL Repository (5 TV1 + 7 TV2 + 2 System gồm \texttt{KhoNguoi\allowbreak DungSql}, \texttt{KhoMaTran\allowbreak PhanQuyenSql}), \texttt{DonVi\allowbreak CongViecSql}, ClosedXML, QuestPDF. \\
         \addlinespace
-        \texttt{NhaThuoc.WebApi} & Cả 4 project trên & Truy vấn SQL trực tiếp & Chứa 15 Controllers mỏng (5 TV1 + 5 TV2 + 5 System), bộ tiêm phụ thuộc \texttt{CauHinhPhuThuoc.cs}, Middleware và \texttt{BoLocMaTranPhanQuyenFilter}. \\
+        \texttt{NhaThuoc.\allowbreak WebApi} & Cả 4 project trên & Truy vấn SQL trực tiếp & Chứa 15 Controllers mỏng (5 TV1 + 5 TV2 + 5 System), bộ tiêm phụ thuộc \texttt{CauHinh\allowbreak PhuThuoc.cs}, Middleware và \texttt{BoLocMaTran\allowbreak PhanQuyenFilter}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -68,7 +69,7 @@ Hình~\ref{fig:kientruc_infrastructure} và Hình~\ref{fig:package_architecture}
 Trong quá trình thiết kế, nhóm thực hiện đã cân nhắc hai phương án thay thế phổ biến và đưa ra quyết định lựa chọn \textbf{3-Layer + DTO + Modular Monolith} dựa trên các lý do kỹ thuật sau:
 
 \begin{itemize}
-    \item \textbf{Tại sao không viết SQL trực tiếp trong Controller hoặc mô hình 2 tầng?} Việc nhúng câu lệnh SQL và logic kiểm tra hạn dùng, tồn kho thẳng vào Controller khiến quy tắc nghiệp vụ bị phân tán, không thể tái sử dụng giữa luồng bán lẻ POS ở ca sử dụng UC09, luồng xuất hủy ở ca sử dụng UC07 và luồng đổi trả ở ca sử dụng UC11. Khi kiểm thử đơn vị bằng xUnit, hệ thống sẽ bị khóa cứng vào kết nối SQL Server thật, làm mất khả năng giả lập bằng Moq và dễ phát sinh lỗi rò rỉ dữ liệu do SQL Injection hoặc sai lệch tồn kho khi giao dịch đồng thời.
+    \item \textbf{Tại sao không viết SQL trực tiếp trong Controller hoặc mô hình 2 tầng?} Việc nhúng câu lệnh SQL và logic kiểm tra hạn dùng, tồn kho thẳng vào Controller khiến quy tắc nghiệp vụ bị phân tán, không thể tái sử dụng giữa luồng bán lẻ POS ở ca sử dụng UC07, luồng xuất hủy ở ca sử dụng UC05 và luồng đổi trả ở ca sử dụng UC09. Khi kiểm thử đơn vị bằng xUnit, hệ thống sẽ bị khóa cứng vào kết nối SQL Server thật, làm mất khả năng giả lập bằng Moq và dễ phát sinh lỗi rò rỉ dữ liệu do SQL Injection hoặc sai lệch tồn kho khi giao dịch đồng thời.
     \item \textbf{Tại sao không tách thành Microservices ngay từ đầu?} Với quy mô một hệ thống quản lý nhà thuốc chuẩn GPP gồm 17 bảng CSDL và 2 phân hệ nghiệp vụ gắn kết chặt chẽ tại thời điểm trừ kho FEFO khi thanh toán, việc tách Microservices sẽ buộc phải thay thế giao dịch ACID cục bộ qua \texttt{SqlTransaction} bằng mẫu Saga hoặc 2PC phức tạp, làm tăng độ trễ mạng giữa TV2 và TV1 cũng như chi phí vận hành hạ tầng. Mô hình \textbf{Modular Monolith} vẫn giữ được ranh giới module nghiêm ngặt qua \texttt{NhaThuoc.DungChung}, sẵn sàng tách dịch vụ về sau nếu cần, đồng thời bảo toàn tính nguyên tử ACID tuyệt đối trên một \texttt{DonViCongViecSql} duy nhất.
 \end{itemize}
 
@@ -109,22 +110,23 @@ Sơ đồ lớp của PharmCare Pro thể hiện đầy đủ 6 loại quan hệ
     \caption{Ánh xạ 6 loại quan hệ chuẩn UML với các cặp lớp thực tế trong mã nguồn}
     \label{tab:uml_6_relationships}
     \footnotesize
+    \setlength{\tabcolsep}{4pt}
     \renewcommand{\arraystretch}{1.2}
-    \begin{tabularx}{\textwidth}{@{}L{2.5cm} L{4.0cm} L{3.1cm} Y@{}}
+    \begin{tabularx}{\textwidth}{@{}L{2.1cm} L{3.9cm} L{3.3cm} Y@{}}
         \toprule
         \textbf{Quan hệ UML} & \textbf{Cặp lớp minh chứng} & \textbf{Ký hiệu C\#} & \textbf{Ý nghĩa thiết kế \& Ràng buộc} \\
         \midrule
-        1. Kế thừa & \texttt{ChungTuCoSo} $\triangleleft$--\texttt{PhieuNhap}, \texttt{HoaDon}, \texttt{PhieuXuatHuy}, \texttt{PhieuDoiTra} & \texttt{class HoaDon : ChungTuCoSo} & Tái sử dụng mã chứng từ, ngày lập, trạng thái và ép buộc đa hình \texttt{TinhTongTien()}. \\
+        1. Kế thừa & \texttt{ChungTu\allowbreak CoSo} $\triangleleft$--\texttt{Phieu\allowbreak Nhap}, \texttt{Hoa\allowbreak Don}, \texttt{PhieuXuat\allowbreak Huy}, \texttt{PhieuDoi\allowbreak Tra} & \texttt{class HoaDon : ChungTu\allowbreak CoSo} & Tái sử dụng mã chứng từ, ngày lập, trạng thái và ép buộc đa hình \texttt{TinhTong\allowbreak Tien()}. \\
         \addlinespace
-        2. Hiện thực & \texttt{IChienLuocGiamGiaStrategy} $\triangleleft\cdot\cdot$ \texttt{GiamGiaHangThanhVienStrategy} & \texttt{class ... : IChienLuocGiamGiaStrategy} & Tách biệt hợp đồng tính chiết khấu khỏi từng chiến lược cụ thể để đạt chuẩn OCP. \\
+        2. Hiện thực & \texttt{IChienLuoc\allowbreak GiamGia\allowbreak Strategy} $\triangleleft\cdot\cdot$ \texttt{GiamGia\allowbreak HangThanhVien\allowbreak Strategy} & \texttt{class ... : IChienLuoc\allowbreak GiamGia\allowbreak Strategy} & Tách biệt hợp đồng tính chiết khấu khỏi từng chiến lược cụ thể để đạt chuẩn OCP. \\
         \addlinespace
-        3. Hợp thành & \texttt{HoaDon} $\blacklozenge$--- \texttt{ChiTietHoaDon}; \texttt{PhieuNhap} $\blacklozenge$--- \texttt{ChiTietPhieuNhap} & \texttt{private readonly}\newline\texttt{List<ChiTietHoaDon> \_items} & Vòng đời của các dòng chi tiết gắn chặt với chứng từ cha; không thể tồn tại độc lập. \\
+        3. Hợp thành & \texttt{HoaDon} $\blacklozenge$--- \texttt{ChiTiet\allowbreak HoaDon}; \texttt{PhieuNhap} $\blacklozenge$--- \texttt{ChiTiet\allowbreak PhieuNhap} & \texttt{private readonly}\newline\texttt{List<ChiTiet\allowbreak HoaDon>}\newline\texttt{\_danhSach\allowbreak ChiTiet} & Vòng đời của các dòng chi tiết gắn chặt với chứng từ cha; không thể tồn tại độc lập. \\
         \addlinespace
-        4. Tụ hợp & \texttt{NhaCungCap} $\lozenge$--- \texttt{PhieuNhap} & Thuộc tính khóa ngoại \texttt{PhieuNhap.\-IdNhaCungCap} & Nhà cung cấp liên kết với nhiều phiếu nhập kho; vô hiệu hóa nhà cung cấp không làm mất lịch sử chứng từ. \\
+        4. Tụ hợp & \texttt{NhaCung\allowbreak Cap} $\lozenge$--- \texttt{Phieu\allowbreak Nhap} & Thuộc tính khóa ngoại \texttt{PhieuNhap.\allowbreak IdNhaCungCap} & Nhà cung cấp liên kết với nhiều phiếu nhập kho; vô hiệu hóa nhà cung cấp không làm mất lịch sử chứng từ. \\
         \addlinespace
-        5. Liên kết & \texttt{HoaDon} $\longleftrightarrow$ \texttt{KhachHang}; \texttt{LoThuoc} $\longrightarrow$ \texttt{Thuoc} & Tham chiếu định danh \texttt{HoaDon.IdKhachHang}, \texttt{LoThuoc.IdThuoc} & Liên kết nghiệp vụ bền vững giữa hóa đơn bán hàng và khách hàng thành viên hoặc giữa lô và thuốc. \\
+        5. Liên kết & \texttt{HoaDon} $\longleftrightarrow$ \texttt{Khach\allowbreak Hang}; \texttt{LoThuoc} $\longrightarrow$ \texttt{Thuoc} & Tham chiếu định danh \texttt{HoaDon.\allowbreak IdKhachHang}, \texttt{LoThuoc.\allowbreak IdThuoc} & Liên kết nghiệp vụ bền vững giữa hóa đơn bán hàng và khách hàng thành viên hoặc giữa lô và thuốc. \\
         \addlinespace
-        6. Phụ thuộc & \texttt{ThanhToanFacade} $\cdot\cdot\cdot>$ \texttt{IDichVuKho} & Tiêm phụ thuộc qua hàm tạo & TV1 chỉ phụ thuộc vào giao diện hợp đồng ở \texttt{NhaThuoc.DungChung} mà không giữ sở hữu vòng đời. \\
+        6. Phụ thuộc & \texttt{ThanhToan\allowbreak Facade} $\cdot\cdot\cdot>$ \texttt{IDichVu\allowbreak Kho} & Tiêm phụ thuộc qua hàm tạo & TV1 chỉ phụ thuộc vào giao diện hợp đồng ở \texttt{NhaThuoc.\allowbreak DungChung} mà không giữ sở hữu vòng đời. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -232,7 +234,7 @@ Mọi chuyển dịch trạng thái bất hợp lệ đều bị chặn ngay t�
 
 Bốn trụ cột của lập trình hướng đối tượng được vận dụng thực chất trên toàn bộ 19 lớp Domain:
 \begin{itemize}
-    \item \textbf{Đóng gói:} Mọi thuộc tính trạng thái đều sử dụng \texttt{private set} hoặc \texttt{protected set}; các tập hợp con như danh sách dòng chi tiết được giữ dưới dạng trường \texttt{private readonly List<T> \_items} và chỉ phơi bày ra ngoài qua \texttt{IReadOnlyList<T>}. Mọi thay đổi số lượng, đơn giá hay trạng thái đều phải đi qua các phương thức nghiệp vụ có kiểm tra điều kiện tiên quyết.
+    \item \textbf{Đóng gói:} Mọi thuộc tính trạng thái đều sử dụng \texttt{private set} hoặc \texttt{protected set}; các tập hợp con như danh sách dòng chi tiết được giữ dưới dạng trường \texttt{private readonly List<T> \_danhSachChiTiet} và chỉ phơi bày ra ngoài qua \texttt{IReadOnlyList<T>}. Mọi thay đổi số lượng, đơn giá hay trạng thái đều phải đi qua các phương thức nghiệp vụ có kiểm tra điều kiện tiên quyết.
     \item \textbf{Trừu tượng hóa:} Ba lớp nền \texttt{ThucTheCoSo}, \texttt{ChungTuCoSo}, \texttt{DoiTuongNguoiCoSo} cùng các giao diện hợp đồng \texttt{IDichVuKho}, \texttt{IChienLuocGiamGiaStrategy} và \texttt{IBoXuatBaoCao} che giấu chi tiết cài đặt và chỉ để lộ hành vi cốt lõi.
     \item \textbf{Kế thừa:} Các chứng từ ở cả TV1 và TV2 kế thừa \texttt{ChungTuCoSo} để dùng chung cơ chế quản lý mã chứng từ, ngày lập, trạng thái và hàm \texttt{DamBaoTrangThai(...)}.
     \item \textbf{Đa hình:} Mỗi loại chứng từ tự cài đặt cách tính tổng tiền qua \texttt{TinhTong\allowbreak Tien()}, kiểm tra bất biến qua \texttt{KiemTraBatBien\allowbreak NghiepVu()} và trích xuất tóm tắt sổ cái qua \texttt{LayTomTat\allowbreak SoCai()} riêng biệt.
@@ -258,20 +260,21 @@ Bảng~\ref{tab:solid_principles} tổng hợp cách áp dụng cụ thể năm 
     \caption{Tổng hợp hiện thực 5 nguyên lý SOLID trong mã nguồn hệ thống}
     \label{tab:solid_principles}
     \footnotesize
+    \setlength{\tabcolsep}{4pt}
     \renewcommand{\arraystretch}{1.2}
-    \begin{tabularx}{\textwidth}{@{}L{2.2cm} L{4.0cm} Y@{}}
+    \begin{tabularx}{\textwidth}{@{}L{2.3cm} L{4.1cm} Y@{}}
         \toprule
         \textbf{Nguyên lý} & \textbf{Thành phần minh chứng} & \textbf{Cách áp dụng cụ thể} \\
         \midrule
-        \textbf{SRP -- Đơn trách nhiệm} & \texttt{BoPhanBoFefo}, \texttt{BoKiemTraHopLeThanhToan}, \texttt{BoXuLyNgoaiLeNghiepVuMiddleware} & Tách riêng thuật toán phân bổ lô FEFO khỏi \texttt{DichVuKho}; tách kiểm tra đầu vào khỏi \texttt{ThanhToanFacade}; tách ánh xạ lỗi HTTP khỏi 15 Controllers. \\
+        \textbf{SRP -- Đơn trách nhiệm} & \texttt{BoPhanBo\allowbreak Fefo}, \texttt{BoKiemTra\allowbreak HopLe\allowbreak ThanhToan}, \texttt{BoXuLy\allowbreak NgoaiLe\allowbreak NghiepVu\allowbreak Middleware} & Tách riêng thuật toán phân bổ lô FEFO khỏi \texttt{DichVu\allowbreak Kho}; tách kiểm tra đầu vào khỏi \texttt{ThanhToan\allowbreak Facade}; tách ánh xạ lỗi HTTP khỏi 15 Controllers. \\
         \addlinespace
-        \textbf{OCP -- Đóng/Mở} & \texttt{NhaMayXuatBaoCaoFactory}, \texttt{BoChonChienLuocGiamGia} & Hệ thống đóng với việc sửa đổi lớp điều phối nhưng mở cho phép thêm định dạng xuất mới hoặc chiến lược giảm giá mới qua đăng ký DI. \\
+        \textbf{OCP -- Đóng/Mở} & \texttt{NhaMay\allowbreak XuatBaoCao\allowbreak Factory}, \texttt{BoChon\allowbreak ChienLuoc\allowbreak GiamGia} & Hệ thống đóng với việc sửa đổi lớp điều phối nhưng mở cho phép thêm định dạng xuất mới hoặc chiến lược giảm giá mới qua đăng ký DI. \\
         \addlinespace
-        \textbf{LSP -- Thay thế Liskov} & \texttt{BoKiemToanChungTu} + \texttt{ChungTuCoSo} & Kiểm toán đồng nhất 5 loại chứng từ thuộc cả TV1 và TV2 (\texttt{PhieuNhap}, \texttt{PhieuXuatHuy}, \texttt{PhieuThanhToanCongNo}, \texttt{HoaDon}, \texttt{PhieuDoiTra}) qua \texttt{ChungTuCoSo} với 0 lệnh \texttt{is}/\texttt{as}/cast. \\
+        \textbf{LSP -- Thay thế Liskov} & \texttt{BoKiemToan\allowbreak ChungTu} + \texttt{ChungTu\allowbreak CoSo} & Kiểm toán đồng nhất 5 loại chứng từ thuộc cả TV1 và TV2 (\texttt{Phieu\allowbreak Nhap}, \texttt{PhieuXuat\allowbreak Huy}, \texttt{PhieuThanhToan\allowbreak CongNo}, \texttt{Hoa\allowbreak Don}, \texttt{PhieuDoi\allowbreak Tra}) qua \texttt{ChungTu\allowbreak CoSo} với 0 lệnh \texttt{is}/\texttt{as}/cast. \\
         \addlinespace
-        \textbf{ISP -- Phân tách giao diện} & \texttt{IDichVuTruyVanKho} tách khỏi \texttt{IDichVuKho} & Các dịch vụ chỉ đọc tồn kho/tra cứu thuốc chỉ phụ thuộc \texttt{IDichVuTruyVanKho}, không bị ép phụ thuộc vào các hàm ghi/trừ kho FEFO của \texttt{IDichVuKho}. \\
+        \textbf{ISP -- Phân tách giao diện} & \texttt{IDichVu\allowbreak TruyVanKho} tách khỏi \texttt{IDichVu\allowbreak Kho} & Các dịch vụ chỉ đọc tồn kho/tra cứu thuốc chỉ phụ thuộc \texttt{IDichVu\allowbreak TruyVanKho}, không bị ép phụ thuộc vào các hàm ghi/trừ kho FEFO của \texttt{IDichVu\allowbreak Kho}. \\
         \addlinespace
-        \textbf{DIP / DI -- Đảo ngược phụ thuộc} & \texttt{CauHinhPhuThuoc.cs} & Tầng Domain và Application chỉ phụ thuộc vào các giao diện như \texttt{IKhoHoaDon}, \texttt{IDonViCongViec}; toàn bộ cài đặt cụ thể được tiêm tập trung tại \texttt{CauHinhPhuThuoc.cs}. \\
+        \textbf{DIP / DI -- Đảo ngược phụ thuộc} & \texttt{CauHinh\allowbreak PhuThuoc.cs} & Tầng Domain và Application chỉ phụ thuộc vào các giao diện như \texttt{IKho\allowbreak HoaDon}, \texttt{IDonVi\allowbreak CongViec}; toàn bộ cài đặt cụ thể được tiêm tập trung tại \texttt{CauHinh\allowbreak PhuThuoc.cs}. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -327,7 +330,7 @@ Hệ thống PharmCare Pro áp dụng có chọn lọc \textbf{5 mẫu thiết k
         \node[blk] (cfg) {appsettings.json\\(VietQr: BankBin, Account)};
         \node[blk, right=of cfg] (tlv) {TLV Builder\\(Tag 00, 38, 53, 54, 58, 62)};
         \node[blk, right=of tlv] (crc) {CRC16-CCITT\\(Tag 6304 + 4 Hex)};
-        \node[outblk, right=of crc] (res) {VietQrPayloadResult\\(QRIBFTTA Offline)};
+        \node[outblk, right=of crc] (res) {KetQuaChuoiVietQr\\(QRIBFTTA Offline)};
 
         \draw[arr] (cfg) -- (tlv);
         \draw[arr] (tlv) -- (crc);
@@ -347,20 +350,21 @@ Bảng~\ref{tab:gof_tradeoffs} tổng hợp vai trò, lớp cài đặt và chi 
     \caption{Ánh xạ vai trò 5 mẫu thiết kế GoF và phân tích đánh đổi thực tế}
     \label{tab:gof_tradeoffs}
     \footnotesize
+    \setlength{\tabcolsep}{4pt}
     \renewcommand{\arraystretch}{1.2}
-    \begin{tabularx}{\textwidth}{@{}L{2.3cm} L{3.6cm} L{3.4cm} Y@{}}
+    \begin{tabularx}{\textwidth}{@{}L{2.1cm} L{3.6cm} L{3.5cm} Y@{}}
         \toprule
         \textbf{Mẫu GoF} & \textbf{Lớp trong mã nguồn} & \textbf{Bài toán giải quyết} & \textbf{Nhược điểm \& Chi phí thực tế} \\
         \midrule
-        \textbf{Facade} -- Cấu trúc & \texttt{ThanhToanFacade} & Che giấu sự phức tạp khi phối hợp 11 phụ thuộc (8 bắt buộc + 3 tùy chọn) gồm trừ kho FEFO, giảm giá, khách hàng, khuyến mãi, RBAC và ACID UoW. & Lớp Facade có hàm tạo gồm 11 tham số, đòi hỏi phải tách nhỏ các lớp trợ giúp nội bộ như \texttt{BoKiemTraHopLeThanhToan} và \texttt{BoApDungGiamGiaThanhToan} để tránh phình to. \\
+        \textbf{Facade} -- Cấu trúc & \texttt{ThanhToan\allowbreak Facade} & Che giấu sự phức tạp khi phối hợp 11 phụ thuộc (8 bắt buộc + 3 tùy chọn) gồm trừ kho FEFO, giảm giá, khách hàng, khuyến mãi, RBAC và ACID UoW. & Lớp Facade có hàm tạo gồm 11 tham số, đòi hỏi phải tách nhỏ các lớp trợ giúp nội bộ như \texttt{BoKiemTra\allowbreak HopLe\allowbreak ThanhToan} và \texttt{BoApDung\allowbreak GiamGia\allowbreak ThanhToan} để tránh phình to. \\
         \addlinespace
-        \textbf{Strategy} -- Hành vi & \texttt{IChienLuocGiamGiaStrategy}, \texttt{BoChonChienLuocGiamGia} & Tách rời các chính sách giảm giá gồm Không giảm, Hạng thành viên, Mua sỉ và Chương trình khuyến mãi (\texttt{GiamGiaKhuyenMaiStrategy}). & Phát sinh nhiều lớp chiến lược nhỏ; cần cơ chế kiểm soát độ ưu tiên rõ ràng trong Resolver để tránh xung đột khi nhiều khuyến mãi cùng thỏa mãn. \\
+        \textbf{Strategy} -- Hành vi & \texttt{IChienLuoc\allowbreak GiamGia\allowbreak Strategy}, \texttt{BoChon\allowbreak ChienLuoc\allowbreak GiamGia} & Tách rời các chính sách giảm giá gồm Không giảm, Hạng thành viên, Mua sỉ và Chương trình khuyến mãi (\texttt{GiamGia\allowbreak KhuyenMai\allowbreak Strategy}). & Phát sinh nhiều lớp chiến lược nhỏ; cần cơ chế kiểm soát độ ưu tiên rõ ràng trong bộ chọn chiến lược để tránh xung đột khi nhiều khuyến mãi cùng thỏa mãn. \\
         \addlinespace
-        \textbf{Observer} -- Hành vi & \texttt{ITrucSuKienNhaThuoc}, \texttt{TrucSuKienNhaThuoc}, 4 Observer & Tách biệt luồng giao dịch chính khỏi 4 Observer gồm \texttt{QuanSatTonThapObserver}, \texttt{QuanSatCanHanObserver}, \texttt{QuanSatDashboardObserver} và \texttt{BoPhatSuKien\-ThoiGianThuc} đẩy qua Server-Sent Events tại \texttt{SuKienController}. & Khó lần vết luồng chạy hơn gọi hàm tuần tự; bắt buộc phải phát sự kiện \textbf{sau} \texttt{XacNhanGiaoDich()} để không gửi cảnh báo sai khi giao dịch \textit{Rollback}. \\
+        \textbf{Observer} -- Hành vi & \texttt{ITrucSuKien\allowbreak NhaThuoc}, \texttt{TrucSuKien\allowbreak NhaThuoc}, 4 Observer & Tách biệt luồng giao dịch chính khỏi 4 Observer gồm \texttt{QuanSat\allowbreak TonThap\allowbreak Observer}, \texttt{QuanSat\allowbreak CanHan\allowbreak Observer}, \texttt{QuanSat\allowbreak Dashboard\allowbreak Observer} và \texttt{BoPhatSuKien\allowbreak ThoiGianThuc} đẩy qua Server-Sent Events tại \texttt{SuKien\allowbreak Controller}. & Khó lần vết luồng chạy hơn gọi hàm tuần tự; bắt buộc phải phát sự kiện \textbf{sau} \texttt{XacNhan\allowbreak GiaoDich()} để không gửi cảnh báo sai khi giao dịch hoàn tác (\textit{Rollback}). \\
         \addlinespace
-        \textbf{Factory Method} -- Khởi tạo & \texttt{NhaMayXuatBaoCaoFactory}, \texttt{IBoXuatBaoCao} & Khởi tạo bộ xuất báo cáo \texttt{BoXuatExcel} và \texttt{BoXuatPdf} theo định dạng yêu cầu mà không gắn cứng Controller. & Thêm một tầng trừu tượng và đăng ký ánh xạ tên định dạng; chỉ phát huy hiệu quả rõ rệt khi hệ thống hỗ trợ từ 2 định dạng trở lên. \\
+        \textbf{Factory Method} -- Khởi tạo & \texttt{NhaMay\allowbreak XuatBaoCao\allowbreak Factory}, \texttt{IBoXuat\allowbreak BaoCao} & Khởi tạo bộ xuất báo cáo \texttt{BoXuat\allowbreak Excel} và \texttt{BoXuat\allowbreak Pdf} theo định dạng yêu cầu mà không gắn cứng Controller. & Thêm một tầng trừu tượng và đăng ký ánh xạ tên định dạng; chỉ phát huy hiệu quả rõ rệt khi hệ thống hỗ trợ từ 2 định dạng trở lên. \\
         \addlinespace
-        \textbf{Builder} -- Khởi tạo & \texttt{BoTaoChuoiVietQrBuilder} & Lắp ráp từng trường dữ liệu TLV theo chuẩn Tag--Length--Value và tính mã kiểm tra CRC16-CCITT chuẩn Napas 247 cho mã QR thanh toán. & Tăng số lượng câu lệnh dựng chuỗi có cấu trúc so với nối chuỗi đơn thuần, nhưng đổi lại bảo đảm tính toàn vẹn tuyệt đối của chuẩn thanh toán ngân hàng. \\
+        \textbf{Builder} -- Khởi tạo & \texttt{BoTaoChuoi\allowbreak VietQr\allowbreak Builder} & Lắp ráp từng trường dữ liệu TLV theo chuẩn Tag--Length--Value và tính mã kiểm tra CRC16-CCITT chuẩn Napas 247 cho mã QR thanh toán. & Tăng số lượng câu lệnh dựng chuỗi có cấu trúc so với nối chuỗi đơn thuần, nhưng đổi lại bảo đảm tính toàn vẹn tuyệt đối của chuẩn thanh toán ngân hàng. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -427,7 +431,7 @@ Thiết kế UI phân tách rõ hai nhóm màn hình như minh họa ở Hình~\
         arrow/.style={-{Stealth[length=2.5mm]}, thick, hustblue}
     ]
         \node[box] (shell) {KhungGiaoDienChinh.tsx\\(Thanh điều hướng \& RBAC)};
-        \node[box, below left=1.2cm and 1.4cm of shell] (catalog) {Nhóm Danh mục\\(Catalog Pages)};
+        \node[box, below left=1.2cm and 1.4cm of shell] (catalog) {Nhóm Danh mục\\(Trang danh mục)};
         \node[box, below right=1.2cm and 1.4cm of shell] (trans) {Nhóm Giao dịch\\(Master--Detail)};
 
         \node[subbox, below=0.9cm of catalog] (cat_list) {TrangDanhMucThuoc\\NhaCungCap / KhachHang};
@@ -453,7 +457,7 @@ Thiết kế UI phân tách rõ hai nhóm màn hình như minh họa ở Hình~\
 Để bảo đảm trải nghiệm mượt mà đồng thời không bao giờ thỏa hiệp tính đúng đắn dữ liệu, hệ thống áp dụng kiểm tra hợp lệ 2 lớp:
 \begin{enumerate}
     \item \textbf{Lớp 1 phía React Client:} Kiểm tra ngay trên biểu mẫu các lỗi định dạng cơ bản gồm trường bắt buộc, số lượng $> 0$, định dạng ngày \texttt{dd/MM/yyyy} và kiểm tra ngưỡng tồn tối đa khả dụng trước khi gửi.
-    \item \textbf{Lớp 2 phía Backend tại \texttt{BoXuLyNgoaiLeNghiepVuMiddleware}:} Mọi ngoại lệ nghiệp vụ từ Domain gồm \texttt{NgoaiLeDuLieuKhongHopLe} trả mã HTTP 400, \texttt{NgoaiLeKhongCoQuyenTruyCap} trả mã HTTP 403, \texttt{NgoaiLeKhongDuTonKho} trả mã HTTP 409, \texttt{NgoaiLeChuyenTrangThaiKhongHopLe} trả mã HTTP 422, \texttt{NgoaiLeQuyTacNghiepVu} trả mã HTTP 422 và \texttt{DataAccess\allowbreak Exception} trả mã HTTP 500 đều được \texttt{BoXuLyNgoaiLeNghiepVuMiddleware} bắt tập trung và ánh xạ về chuẩn mã HTTP kèm thông điệp tiếng Việt tường minh để giao diện hiển thị tức thì.
+    \item \textbf{Lớp 2 phía Backend tại \texttt{BoXuLyNgoaiLeNghiepVuMiddleware}:} Mọi ngoại lệ nghiệp vụ từ Domain gồm \texttt{NgoaiLeDuLieuKhongHopLe} trả mã HTTP 400, \texttt{NgoaiLeKhongCoQuyenTruyCap} trả mã HTTP 403, \texttt{NgoaiLeKhongDuTonKho} trả mã HTTP 409, \texttt{NgoaiLeChuyenTrangThaiKhongHopLe} trả mã HTTP 422, \texttt{NgoaiLeQuyTacNghiepVu} trả mã HTTP 422 và \texttt{NgoaiLe\allowbreak TruyCap\allowbreak DuLieu} trả mã HTTP 500 đều được \texttt{BoXuLyNgoaiLeNghiepVuMiddleware} bắt tập trung và ánh xạ về chuẩn mã HTTP kèm thông điệp tiếng Việt tường minh để giao diện hiển thị tức thì.
 \end{enumerate}
 
 \subsection{Minh họa các màn hình giao diện tiêu biểu}

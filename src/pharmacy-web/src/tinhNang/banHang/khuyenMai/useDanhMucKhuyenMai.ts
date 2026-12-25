@@ -146,9 +146,9 @@ export function useDanhMucKhuyenMai() {
         ngayBatDau: startDate,
         ngayKetThuc: endDate,
         moTa: description.trim() || null,
-        phamViApDung: 'ToanHoaDon',
-        idThuocApDung: null,
-        hangKhachHangToiThieu: null,
+        phamViApDung: selectedId ? (selectedPromo?.phamViApDung ?? 'ToanHoaDon') : 'ToanHoaDon',
+        idThuocApDung: selectedId ? (selectedPromo?.idThuocApDung ?? null) : null,
+        hangKhachHangToiThieu: selectedId ? (selectedPromo?.hangKhachHangToiThieu ?? null) : null,
         gioiHanLuotDung: parsedUsageLimit,
       };
 

@@ -10,7 +10,7 @@ type DisposalState = ReturnType<typeof useXuatHuyKho>;
 
 export function BangKiemKeKho({ state }: { state: DisposalState }) {
   const {
-    countRefDate, setCountRefDate, countRows, setCountRows, evalResult,
+    countRefDate, setCountRefDate, countRows, setCountRows, evalResult, setEvalResult,
     countSearch, setCountSearch, countFilter, setCountFilter,
     varianceRows, filteredCountRows,
     evaluateMutation, transferToDisposal, handlePrintStockCount,
@@ -21,7 +21,13 @@ export function BangKiemKeKho({ state }: { state: DisposalState }) {
       <div className="bg-surface-low p-3.5 rounded-xl border border-border-hairline flex flex-wrap items-center justify-between gap-3 shadow-clinical animate-intro-reveal">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold text-on-surface-variant">Ngày đối chiếu:</span>
-          <OChonNgayVi giaTri={countRefDate} khiThayDoi={setCountRefDate} />
+          <OChonNgayVi
+            giaTri={countRefDate}
+            khiThayDoi={(d) => {
+              setCountRefDate(d);
+              setEvalResult(null);
+            }}
+          />
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-outline absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -138,6 +144,7 @@ export function BangKiemKeKho({ state }: { state: DisposalState }) {
                         khiThayDoiGiaTri={(val) => {
                           const safeVal = Math.max(0, val);
                           setCountRows((prev) => prev.map((r) => (r.idLoThuoc === row.idLoThuoc ? { ...r, soLuongThucTe: safeVal } : r)));
+                          setEvalResult(null);
                         }}
                         className="w-24 h-8 px-2 text-right rounded-md border border-input-border bg-surface-lowest font-mono-data transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
                       />

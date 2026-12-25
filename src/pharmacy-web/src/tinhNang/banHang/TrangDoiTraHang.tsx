@@ -193,8 +193,9 @@ export function TrangDoiTraHang() {
         laQuanTriVien && dong.trangThai === 'HoanTat' ? (
           <button
             type="button"
+            disabled={thaoTacHuy.isPending}
             onClick={() => thaoTacHuy.mutate(dong.id)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-50 text-error text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-50 text-error text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             <Ban className="w-3.5 h-3.5" /> Hủy
           </button>
@@ -280,7 +281,7 @@ export function TrangDoiTraHang() {
                       const dongHienTai = cacDongNhap.find(
                         (phanTu) => phanTu.idThuoc === dong.idThuoc && phanTu.idLoThuoc === dong.idLoThuoc
                       );
-                      const giaHoan = dong.donGiaHoanHieuLuc > 0 ? dong.donGiaHoanHieuLuc : dong.donGiaBanLichSu;
+                      const giaHoan = dong.donGiaHoanHieuLuc ?? dong.donGiaBanLichSu;
                       const biChan = !dong.duocPhepDoiTra;
                       return (
                         <tr
@@ -316,7 +317,7 @@ export function TrangDoiTraHang() {
                               onChange={(suKien) => {
                                 const soLuong = Math.min(
                                   dong.soLuongConDuocTra,
-                                  Math.max(0, Number(suKien.target.value))
+                                  Math.max(0, Math.floor(Number(suKien.target.value) || 0))
                                 );
                                 setCacDongNhap((truocDo) => {
                                   const conLai = truocDo.filter(

@@ -546,8 +546,8 @@ Dự án được đóng gói độc lập để giảng viên hoặc người �
 
 \begin{enumerate}
     \item \textbf{Bước 1 -- Khởi tạo Cơ sở dữ liệu}: Mở PowerShell tại thư mục gốc và chạy lệnh \texttt{.\textbackslash Database\textbackslash KhoiTaoLaiCSDL.ps1} (có thể thêm \texttt{-ServerInstance} nếu dùng SQL instance khác \texttt{.\textbackslash SQLEXPRESS}). Kịch bản sẽ tự động tạo CSDL và chạy tuần tự các tệp \texttt{01}, \texttt{02}, \texttt{03}, \texttt{04} và \texttt{05}.
-    \item \textbf{Bước 2 -- Build giao diện React}: Chạy lệnh \texttt{npm --prefix src\textbackslash pharmacy-web install} và \texttt{npm --prefix src\textbackslash pharmacy-web run build} để đóng gói giao diện vào Backend.
-    \item \textbf{Bước 3 -- Khởi chạy Backend API \& SPA}: Chạy \texttt{dotnet run --project src\textbackslash NhaThuoc.WebApi}. Hệ thống tự dùng cấu hình mặc định \path{src/NhaThuoc.WebApi/appsettings.example.json} (hoặc bản sao \texttt{appsettings.json} nếu có), phục vụ toàn bộ API và giao diện tại \texttt{http://localhost:5000}, đăng nhập bằng một trong các tài khoản ở Bảng~\ref{tab:sample_rbac_accounts}.
+    \item \textbf{Bước 2 -- Build giao diện React}: Chạy lệnh \texttt{npm -{}-prefix src\textbackslash pharmacy-web install} và \texttt{npm -{}-prefix src\textbackslash pharmacy-web run build} để đóng gói giao diện vào Backend.
+    \item \textbf{Bước 3 -- Khởi chạy Backend API \& SPA}: Chạy \texttt{dotnet run -{}-project src\textbackslash NhaThuoc.WebApi}. Hệ thống tự dùng cấu hình mặc định \path{src/NhaThuoc.WebApi/appsettings.example.json} (hoặc bản sao \texttt{appsettings.json} nếu có), phục vụ toàn bộ API và giao diện tại \texttt{http://localhost:5000}, đăng nhập bằng một trong các tài khoản ở Bảng~\ref{tab:sample_rbac_accounts}.
 \end{enumerate}
 
 \end{document}

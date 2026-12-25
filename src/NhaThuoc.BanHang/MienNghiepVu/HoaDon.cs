@@ -276,6 +276,12 @@ public sealed class HoaDon : ChungTuCoSo
                 $"Hóa đơn {MaHoaDon} đã bị hủy trước đó, không thể hủy lần thứ hai (BR09).");
         }
 
+        if (thoiDiemHuy < NgayLap)
+        {
+            throw new NgoaiLeDuLieuKhongHopLe(
+                $"Thời điểm hủy ({thoiDiemHuy:dd/MM/yyyy HH:mm}) không được nhỏ hơn thời điểm lập hóa đơn ({NgayLap:dd/MM/yyyy HH:mm}).");
+        }
+
         if (TrangThai == TrangThaiChungTu.HoanTat)
         {
             if (vaiTroThucHien != VaiTroNguoiDung.QuanTriVien)
@@ -284,12 +290,6 @@ public sealed class HoaDon : ChungTuCoSo
                     new[] { VaiTroNguoiDung.QuanTriVien },
                     vaiTroThucHien,
                     $"Chỉ Quản trị viên (Admin) mới được phép hủy hóa đơn đã thanh toán {MaHoaDon} (BR09).");
-            }
-
-            if (thoiDiemHuy < NgayLap)
-            {
-                throw new NgoaiLeDuLieuKhongHopLe(
-                    $"Thời điểm hủy ({thoiDiemHuy:dd/MM/yyyy HH:mm}) không được nhỏ hơn thời điểm lập hóa đơn ({NgayLap:dd/MM/yyyy HH:mm}).");
             }
 
             int gioiHanGio = soGioHuyToiDa is > 0 ? soGioHuyToiDa.Value : SoGioHuyToiDa;

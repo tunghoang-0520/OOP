@@ -73,7 +73,7 @@ flowchart LR
 | UC02 | Quản lý tài khoản & ma trận RBAC | TV1 | QuanTriVien | Không |
 | UC03 | Quản lý thuốc, ĐVT & NCC | TV2 | QuanTriVien, ThuKho (DuocSi chỉ đọc) | Không |
 | UC04 | Lập & duyệt phiếu nhập kho (sinh lô + tăng nợ NCC) | TV2 | QuanTriVien, ThuKho | Không |
-| UC05 | Kiểm kê & xuất hủy lô thuốc | TV2 | QuanTriVien, ThuKho | Không |
+| UC05 | Kiểm kê & xuất hủy lô thuốc *(duyệt xuất hủy BR04 chỉ dành cho `QuanTriVien`)* | TV2 | QuanTriVien, ThuKho (lập phiếu); QuanTriVien (duyệt) | Không |
 | UC06 | Lập & hủy phiếu thanh toán công nợ NCC | TV2 | QuanTriVien, ThuKho | Không |
 | **UC07** | **Bán thuốc POS (FEFO, khuyến mãi, tích điểm, VietQR)** | **TV1 ↔ TV2** | QuanTriVien, DuocSi | **Có (`IDichVuKho`)** |
 | **UC08** | **Hủy hóa đơn & hoàn tồn kho (≤24h)** | **TV1 ↔ TV2** | QuanTriVien (DuocSi xem) | **Có (`HoanTonLoThuoc`)** |

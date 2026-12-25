@@ -39,9 +39,22 @@ internal static class BoApDungGiamGiaThanhToan
     public static void KiemTraDieuKienKhuyenMaiTrongGiaoDich(
         KhuyenMai? khuyenMaiApDung,
         KhachHang? khachHang,
-        Dictionary<int, ThongTinTomTatThuocDto> banDoThuoc)
+        Dictionary<int, ThongTinTomTatThuocDto> banDoThuoc,
+        DateTime ngayBan)
     {
         if (khuyenMaiApDung is null) return;
+
+        if (!khuyenMaiApDung.ConLuotSuDung())
+        {
+            throw new NgoaiLeQuyTacNghiepVu(
+                $"Chương trình khuyến mãi '{khuyenMaiApDung.MaKhuyenMai}' đã hết lượt sử dụng (BR14).");
+        }
+
+        if (!khuyenMaiApDung.CoHieuLucNgay(ngayBan))
+        {
+            throw new NgoaiLeQuyTacNghiepVu(
+                $"Chương trình khuyến mãi '{khuyenMaiApDung.MaKhuyenMai}' đang bị khóa hoặc đã hết hiệu lực tại ngày {ngayBan:dd/MM/yyyy} (BR14).");
+        }
 
         if (!khuyenMaiApDung.DuDieuKienChoKhachHang(khachHang))
         {
@@ -79,14 +92,17 @@ internal static class BoApDungGiamGiaThanhToan
         if (yeuCau.SoDiemQuyDoi < 0) throw new NgoaiLeDuLieuKhongHopLe("Số điểm tích lũy quy đổi không được âm.");
         if (yeuCau.SoTienGiamThuCong < 0m) throw new NgoaiLeDuLieuKhongHopLe("Số tiền giảm giá tay không được âm.");
 
+        bool coDonGiaGhiDe = yeuCau.DanhSachMatHang.Any(dong => dong is not null && dong.DonGiaGhiDe.HasValue);
+
         int soCheDoGiamGia = (coChienLuocGiamGia ? 1 : 0)
             + (yeuCau.SoDiemQuyDoi > 0 ? 1 : 0)
-            + (yeuCau.SoTienGiamThuCong > 0m ? 1 : 0);
+            + (yeuCau.SoTienGiamThuCong > 0m ? 1 : 0)
+            + (coDonGiaGhiDe ? 1 : 0);
 
         if (soCheDoGiamGia > 1)
         {
             throw new NgoaiLeQuyTacNghiepVu(
-                "Chỉ được áp dụng 1 hình thức giảm giá trên mỗi hóa đơn (CTKM/Hạng thẻ, Đổi điểm tích lũy, hoặc Giảm giá tay).");
+                "Chỉ được áp dụng 1 hình thức giảm giá trên mỗi hóa đơn (CTKM/Hạng thẻ, Đổi điểm tích lũy, Giảm giá tay, hoặc ghi đè đơn giá).");
         }
 
         if (yeuCau.SoDiemQuyDoi > 0)
@@ -100,7 +116,10 @@ internal static class BoApDungGiamGiaThanhToan
         else
         {
             decimal tienGiam = chienLuocGiamGia.TinhGiamGiaChoThuoc(hoaDon, khachHang, banDoThuoc);
-            hoaDon.ApDungSoTienGiam(tienGiam, chienLuocGiamGia.Ma, ngayBan);
+            string maApDung = chienLuocGiamGia.KhuyenMaiLienKet is not null && tienGiam <= 0m
+                ? HoaDon.MaChienLuocGiamGiaMacDinh
+                : chienLuocGiamGia.Ma;
+            hoaDon.ApDungSoTienGiam(tienGiam, maApDung, ngayBan);
         }
     }
 
@@ -161,6 +180,16 @@ internal static class BoApDungGiamGiaThanhToan
 
         decimal giaTriMotDiem = cungCapCauHinh?.HienTai.GiaTriQuyDoiMotDiem ?? CauHinhNghiepVuHeThong.MacDinhGiaTriQuyDoiMotDiem;
         int phanTramToiDa = cungCapCauHinh?.HienTai.PhanTramDoiDiemToiDa ?? CauHinhNghiepVuHeThong.MacDinhPhanTramDoiDiemToiDa;
+
+        if (giaTriMotDiem <= 0m)
+        {
+            throw new NgoaiLeQuyTacNghiepVu("Cấu hình giá trị quy đổi một điểm phải lớn hơn 0.");
+        }
+
+        if (phanTramToiDa < 0 || phanTramToiDa > 100)
+        {
+            throw new NgoaiLeQuyTacNghiepVu("Cấu hình phần trăm đổi điểm tối đa phải nằm trong khoảng [0, 100].");
+        }
 
         decimal soTienQuyDoi = soDiemQuyDoi * giaTriMotDiem;
         decimal hanMucToiDa = decimal.Floor(hoaDon.TamTinh * phanTramToiDa / 100m);

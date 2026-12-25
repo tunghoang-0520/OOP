@@ -80,17 +80,32 @@ public sealed class ThanhToanFacade
     public HoaDon HuyHoaDon(int idHoaDon, string lyDo, DateTime? thoiDiemHuy = null)
     {
         int idNguoiThucHien = BoKiemTraHopLeThanhToan.KiemTraYeuCauHuy(_nguoiDungHienTai, idHoaDon, lyDo);
-        HoaDon hoaDon = _khoHoaDon.LayTheoId(idHoaDon)
-            ?? throw new NgoaiLeQuyTacNghiepVu($"Không tìm thấy hóa đơn #{idHoaDon}.");
-
-        bool daHoanTatTruocDo = hoaDon.TrangThai == TrangThaiChungTu.HoanTat;
         DateTime thoiDiemHuyHieuLuc = thoiDiemHuy ?? DateTime.Now;
 
-        // BR09: cấm hủy lần 2 và kiểm tra thời hạn hủy cho phép
-        hoaDon.Huy(_nguoiDungHienTai.VaiTro!.Value, idNguoiThucHien, thoiDiemHuyHieuLuc, lyDo, _cungCapCauHinh?.HienTai.SoGioChoPhepHuyHoaDon);
-        DamBaoKhongCoPhieuDoiTraHieuLuc(idHoaDon);
+        HoaDon hoaDon;
+        bool daHoanTatTruocDo;
 
-        ThucThiGiaoDichHuy(hoaDon, daHoanTatTruocDo, thoiDiemHuyHieuLuc);
+        _donViCongViec.BatDauGiaoDich();
+        try
+        {
+            hoaDon = _khoHoaDon.LayTheoId(idHoaDon, _donViCongViec)
+                ?? throw new NgoaiLeQuyTacNghiepVu($"Không tìm thấy hóa đơn #{idHoaDon}.");
+
+            daHoanTatTruocDo = hoaDon.TrangThai == TrangThaiChungTu.HoanTat;
+
+            // BR09: cấm hủy lần 2 và kiểm tra thời hạn hủy cho phép
+            hoaDon.Huy(_nguoiDungHienTai.VaiTro!.Value, idNguoiThucHien, thoiDiemHuyHieuLuc, lyDo, _cungCapCauHinh?.HienTai.SoGioChoPhepHuyHoaDon);
+            DamBaoKhongCoPhieuDoiTraHieuLuc(idHoaDon);
+
+            ThucThiCapNhatHuyTrongGiaoDich(hoaDon, daHoanTatTruocDo, thoiDiemHuyHieuLuc);
+
+            _donViCongViec.XacNhanGiaoDich();
+        }
+        catch
+        {
+            _donViCongViec.HoanTacGiaoDich();
+            throw;
+        }
 
         _trucSuKien.PhatSuKien(new SuKienHoaDonDaHuy(
             hoaDon.Id, hoaDon.MaHoaDon, hoaDon.IdKhachHang, hoaDon.TongThanhToan,
@@ -121,7 +136,16 @@ public sealed class ThanhToanFacade
         try
         {
             khachHang = NapVaKiemTraKhachHangTrongGiaoDich(yeuCau.IdKhachHang, out hangTruocDo);
-            BoApDungGiamGiaThanhToan.KiemTraDieuKienKhuyenMaiTrongGiaoDich(khuyenMaiApDung, khachHang, banDoThuoc);
+
+            if (khuyenMaiApDung is not null && _khoKhuyenMai is not null)
+            {
+                khuyenMaiApDung = _khoKhuyenMai.LayTheoMa(khuyenMaiApDung.MaKhuyenMai, _donViCongViec)
+                    ?? throw new NgoaiLeQuyTacNghiepVu(
+                        $"Chương trình khuyến mãi '{khuyenMaiApDung.MaKhuyenMai}' không còn tồn tại (BR14).");
+                chienLuocGiamGia = new GiamGiaKhuyenMaiStrategy(khuyenMaiApDung);
+            }
+
+            BoApDungGiamGiaThanhToan.KiemTraDieuKienKhuyenMaiTrongGiaoDich(khuyenMaiApDung, khachHang, banDoThuoc, ngayBan);
 
             var hoaDon = new HoaDon(
                 maHoaDon: yeuCau.MaHoaDon,
@@ -144,7 +168,7 @@ public sealed class ThanhToanFacade
             hoaDon.HoanTat(diemTichLuyNhanDuoc, ngayBan);
             _khoHoaDon.ThemMoi(hoaDon, _donViCongViec);
 
-            if (khuyenMaiApDung is not null)
+            if (khuyenMaiApDung is not null && hoaDon.SoTienGiam > 0m)
             {
                 _khoKhuyenMai?.TangLuotSuDung(khuyenMaiApDung.Id, ngayBan, _donViCongViec);
             }
@@ -181,23 +205,21 @@ public sealed class ThanhToanFacade
 
             foreach (YeuCauDongBanHang dong in nhomMatHang[idThuoc])
             {
-                int heSo = Math.Max(1, dong.HeSoQuyDoi);
+                int heSo = 1;
                 decimal? donGiaChuan = null;
 
                 if (dong.IdQuyDoiDonVi.HasValue)
                 {
                     IReadOnlyList<ThongTinQuyDoiDonViDto> danhSachQuyDoi = _dichVuTruyVanKho.LayQuyDoiDonViThuoc(idThuoc);
-                    if (danhSachQuyDoi.Count > 0)
+                    if (danhSachQuyDoi.Count == 0)
                     {
-                        ThongTinQuyDoiDonViDto quyDoi = danhSachQuyDoi.FirstOrDefault(mucQuyDoi => mucQuyDoi.Id == dong.IdQuyDoiDonVi.Value)
-                            ?? throw new NgoaiLeQuyTacNghiepVu($"Không tìm thấy đơn vị quy đổi #{dong.IdQuyDoiDonVi.Value} cho thuốc '{thuoc.TenThuoc}'.");
-                        heSo = Math.Max(1, quyDoi.HeSoQuyDoi);
-                        donGiaChuan = quyDoi.GiaBan;
+                        throw new NgoaiLeQuyTacNghiepVu($"Không tìm thấy đơn vị quy đổi #{dong.IdQuyDoiDonVi.Value} cho thuốc '{thuoc.TenThuoc}'.");
                     }
-                    else if (dong.DonGiaGhiDe.HasValue && dong.DonGiaGhiDe.Value > 0m && _cungCapCauHinh?.HienTai.ChoPhepNhanVienGiamGiaThuCong == true)
-                    {
-                        donGiaChuan = dong.DonGiaGhiDe.Value;
-                    }
+
+                    ThongTinQuyDoiDonViDto quyDoi = danhSachQuyDoi.FirstOrDefault(mucQuyDoi => mucQuyDoi.Id == dong.IdQuyDoiDonVi.Value)
+                        ?? throw new NgoaiLeQuyTacNghiepVu($"Không tìm thấy đơn vị quy đổi #{dong.IdQuyDoiDonVi.Value} cho thuốc '{thuoc.TenThuoc}'.");
+                    heSo = Math.Max(1, quyDoi.HeSoQuyDoi);
+                    donGiaChuan = quyDoi.GiaBan;
                 }
                 else if (dong.DonGiaGhiDe.HasValue && dong.DonGiaGhiDe.Value > 0m && _cungCapCauHinh?.HienTai.ChoPhepNhanVienGiamGiaThuCong == true)
                 {
@@ -238,7 +260,7 @@ public sealed class ThanhToanFacade
         }
     }
 
-    private void ThucThiGiaoDichHuy(
+    private void ThucThiCapNhatHuyTrongGiaoDich(
         HoaDon hoaDon,
         bool daHoanTatTruocDo,
         DateTime thoiDiemHuyHieuLuc)
@@ -247,62 +269,51 @@ public sealed class ThanhToanFacade
             ? hoaDon.ChiTiet.Select(dong => new YeuCauHoanTonLo(dong.IdLoThuoc, dong.SoLuong)).ToList().AsReadOnly()
             : Array.Empty<YeuCauHoanTonLo>();
 
-        _donViCongViec.BatDauGiaoDich();
-        try
+        _khoHoaDon.CapNhatTrangThaiVaHuy(hoaDon, _donViCongViec);
+
+        if (yeuCauHoanTon.Count > 0)
         {
-            _khoHoaDon.CapNhatTrangThaiVaHuy(hoaDon, _donViCongViec);
+            _dichVuKho.HoanTonLoThuoc(yeuCauHoanTon, _donViCongViec);
+        }
 
-            if (yeuCauHoanTon.Count > 0)
+        if (daHoanTatTruocDo && hoaDon.IdKhachHang.HasValue)
+        {
+            int diemCanTru = hoaDon.DiemTichLuyNhanDuoc;
+            int diemCanHoan = BoApDungGiamGiaThanhToan.ThuTachSoDiemQuyDoi(hoaDon.MaChienLuocGiamGia, out int diemDaDoi)
+                ? diemDaDoi
+                : 0;
+
+            if (diemCanTru > 0 || diemCanHoan > 0)
             {
-                _dichVuKho.HoanTonLoThuoc(yeuCauHoanTon, _donViCongViec);
-            }
-
-            if (daHoanTatTruocDo && hoaDon.IdKhachHang.HasValue)
-            {
-                int diemCanTru = hoaDon.DiemTichLuyNhanDuoc;
-                int diemCanHoan = BoApDungGiamGiaThanhToan.ThuTachSoDiemQuyDoi(hoaDon.MaChienLuocGiamGia, out int diemDaDoi)
-                    ? diemDaDoi
-                    : 0;
-
-                if (diemCanTru > 0 || diemCanHoan > 0)
+                KhachHang? khachHang = NapKhachHangTrongGiaoDich(hoaDon.IdKhachHang.Value);
+                if (khachHang is not null)
                 {
-                    KhachHang? khachHang = NapKhachHangTrongGiaoDich(hoaDon.IdKhachHang.Value);
-                    if (khachHang is not null)
+                    int diemTruoc = khachHang.DiemTichLuy;
+                    if (diemCanHoan > 0)
                     {
-                        int diemTruoc = khachHang.DiemTichLuy;
-                        if (diemCanTru > 0)
-                        {
-                            khachHang.TruDiem(diemCanTru, thoiDiemHuyHieuLuc);
-                        }
+                        khachHang.HoanDiem(diemCanHoan, thoiDiemHuyHieuLuc);
+                    }
 
-                        if (diemCanHoan > 0)
-                        {
-                            khachHang.HoanDiem(diemCanHoan, thoiDiemHuyHieuLuc);
-                        }
+                    if (diemCanTru > 0)
+                    {
+                        khachHang.TruDiem(diemCanTru, thoiDiemHuyHieuLuc);
+                    }
 
-                        if (khachHang.DiemTichLuy != diemTruoc)
-                        {
-                            _khoKhachHang.CapNhatDiemVaHang(khachHang.Id, khachHang.DiemTichLuy, khachHang.HangKhachHang, thoiDiemHuyHieuLuc, _donViCongViec);
-                        }
+                    if (khachHang.DiemTichLuy != diemTruoc)
+                    {
+                        _khoKhachHang.CapNhatDiemVaHang(khachHang.Id, khachHang.DiemTichLuy, khachHang.HangKhachHang, thoiDiemHuyHieuLuc, _donViCongViec);
                     }
                 }
             }
-
-            if (daHoanTatTruocDo && _khoKhuyenMai is not null && BoApDungGiamGiaThanhToan.ThuTachMaKhuyenMai(hoaDon.MaChienLuocGiamGia, out string maKhuyenMai))
-            {
-                KhuyenMai? khuyenMai = _khoKhuyenMai.LayTheoMa(maKhuyenMai, _donViCongViec);
-                if (khuyenMai is not null)
-                {
-                    _khoKhuyenMai.GiamLuotSuDung(khuyenMai.Id, thoiDiemHuyHieuLuc, _donViCongViec);
-                }
-            }
-
-            _donViCongViec.XacNhanGiaoDich();
         }
-        catch
+
+        if (daHoanTatTruocDo && _khoKhuyenMai is not null && BoApDungGiamGiaThanhToan.ThuTachMaKhuyenMai(hoaDon.MaChienLuocGiamGia, out string maKhuyenMai))
         {
-            _donViCongViec.HoanTacGiaoDich();
-            throw;
+            KhuyenMai? khuyenMai = _khoKhuyenMai.LayTheoMa(maKhuyenMai, _donViCongViec);
+            if (khuyenMai is not null)
+            {
+                _khoKhuyenMai.GiamLuotSuDung(khuyenMai.Id, thoiDiemHuyHieuLuc, _donViCongViec);
+            }
         }
     }
 
@@ -324,13 +335,13 @@ public sealed class ThanhToanFacade
     }
 
     private KhachHang? NapKhachHangTrongGiaoDich(int idKhachHang)
-        => _khoKhachHang.LayTheoId(idKhachHang, _donViCongViec) ?? _khoKhachHang.LayTheoId(idKhachHang);
+        => _khoKhachHang.LayTheoId(idKhachHang, _donViCongViec);
 
     private void DamBaoKhongCoPhieuDoiTraHieuLuc(int idHoaDon)
     {
         if (_khoPhieuDoiTra is null) return;
 
-        IReadOnlyList<PhieuDoiTra> phieuHienCo = _khoPhieuDoiTra.LayTheoIdHoaDonGoc(idHoaDon);
+        IReadOnlyList<PhieuDoiTra> phieuHienCo = _khoPhieuDoiTra.LayTheoIdHoaDonGoc(idHoaDon, _donViCongViec);
         if (phieuHienCo.Any(phieu => phieu.TrangThai == TrangThaiChungTu.HoanTat || phieu.TrangThai == TrangThaiChungTu.Nhap))
         {
             throw new NgoaiLeQuyTacNghiepVu("Không thể hủy hóa đơn đã phát sinh phiếu đổi trả hàng (BR09/BR15).");

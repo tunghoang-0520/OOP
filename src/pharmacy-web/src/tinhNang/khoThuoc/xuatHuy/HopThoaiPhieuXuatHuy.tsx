@@ -13,11 +13,11 @@ type DisposalState = ReturnType<typeof useXuatHuyKho>;
 
 export function HopThoaiPhieuXuatHuy({ state }: { state: DisposalState }) {
   const {
-    user, isAdmin, selectedId, selectedDisposalRecord, currentStatus, disposalCode, setDisposalCode,
+    user, isAdmin, selectedId, selectedDisposalRecord, currentStatus, hasUnsavedChanges, disposalCode, setDisposalCode,
     documentDate, setDocumentDate, disposalType, setDisposalType, reason, setReason,
     notes, setNotes, lines, setLines, addBatchId, setAddBatchId, addQty, setAddQty, error,
     batchSearch, setBatchSearch, batchDropdownOpen, setBatchDropdownOpen,
-    disposalModalOpen, setDisposalModalOpen, batches, batchMap,
+    disposalModalOpen, setDisposalModalOpen, batches, batchMap, batchDetailMap,
     expiredSuggestedBatches, filteredDisposalBatches, totalLoss,
     handlePrintDisposal, saveDraftMutation, approveMutation, cancelMutation,
   } = state;
@@ -177,7 +177,18 @@ export function HopThoaiPhieuXuatHuy({ state }: { state: DisposalState }) {
                   target = batches.find((b) => b.soLo.toLowerCase() === q || `${b.soLo} — ${b.tenThuoc}`.toLowerCase().startsWith(q));
                 }
                 if (!target) { toast.warning('Vui lòng chọn hoặc gõ đúng mã lô thuốc cần hủy.'); return; }
-                if (lines.some((l) => l.idLoThuoc === target!.idLoThuoc)) return;
+                if (!Number.isInteger(addQty) || addQty < 1) {
+                  toast.warning('Số lượng xuất hủy phải là số nguyên lớn hơn 0.');
+                  return;
+                }
+                if (addQty > target.soLuongTon) {
+                  toast.warning(`Số lượng xuất hủy (${dinhDangSo(addQty)}) vượt quá tồn kho hiện tại của lô (${dinhDangSo(target.soLuongTon)}).`);
+                  return;
+                }
+                if (lines.some((l) => l.idLoThuoc === target!.idLoThuoc)) {
+                  toast.warning('Lô thuốc này đã có trong biên bản xuất hủy.');
+                  return;
+                }
                 setLines((prev) => [...prev, { idLoThuoc: target!.idLoThuoc, soLuongXuatHuy: addQty, giaVonLichSu: target!.giaVonLichSu }]);
                 setAddBatchId(0); setBatchSearch(''); setAddQty(1);
               }}
@@ -193,6 +204,8 @@ export function HopThoaiPhieuXuatHuy({ state }: { state: DisposalState }) {
             <thead>
               <tr className="bg-surface-low text-outline uppercase text-[10px]">
                 <th className="py-2 px-3">Lô thuốc</th>
+                <th className="py-2 px-3 text-center">ĐVT</th>
+                <th className="py-2 px-3 text-center">HSD</th>
                 <th className="py-2 px-3 text-right">SL Hủy</th>
                 <th className="py-2 px-3 text-right">Giá vốn</th>
                 <th className="py-2 px-3 text-right">Thiệt hại</th>
@@ -201,13 +214,19 @@ export function HopThoaiPhieuXuatHuy({ state }: { state: DisposalState }) {
             </thead>
             <tbody className="divide-y divide-surface-container">
               {lines.length === 0 ? (
-                <tr><td colSpan={5} className="py-5 text-center text-outline">Chưa có lô thuốc nào.</td></tr>
+                <tr><td colSpan={7} className="py-5 text-center text-outline">Chưa có lô thuốc nào.</td></tr>
               ) : (
                 lines.map((l, idx) => {
-                  const b = batchMap.get(l.idLoThuoc);
+                  const b = batchDetailMap.get(l.idLoThuoc);
                   return (
                     <tr key={`${l.idLoThuoc}-${idx}`}>
-                      <td className="py-2 px-3"><span className="font-mono-data font-bold text-primary mr-1.5">{b?.soLo || `#${l.idLoThuoc}`}</span><span>{b?.tenThuoc}</span></td>
+                      <td className="py-2 px-3">
+                        <span className="font-mono-data font-bold text-primary mr-1.5">{b?.soLo || `#${l.idLoThuoc}`}</span>
+                        {b?.maThuoc && <span className="font-mono-data text-[11px] text-outline mr-1">{b.maThuoc} -</span>}
+                        <span>{b?.tenThuoc || `Lô #${l.idLoThuoc}`}</span>
+                      </td>
+                      <td className="py-2 px-3 text-center text-outline whitespace-nowrap">{b?.donViTinh || '—'}</td>
+                      <td className="py-2 px-3 text-center font-mono-data text-[11px] whitespace-nowrap">{b?.hanSuDung ? dinhDangNgay(b.hanSuDung) : '—'}</td>
                       <td className="py-2 px-3 text-right font-mono-data font-bold">{dinhDangSo(l.soLuongXuatHuy)}</td>
                       <td className="py-2 px-3 text-right font-mono-data">{dinhDangTienVnd(l.giaVonLichSu)}</td>
                       <td className="py-2 px-3 text-right font-mono-data font-bold text-error">{dinhDangTienVnd(l.soLuongXuatHuy * l.giaVonLichSu)}</td>
@@ -224,18 +243,25 @@ export function HopThoaiPhieuXuatHuy({ state }: { state: DisposalState }) {
           </table>
         </div>
 
+        {isEditable && selectedId !== null && hasUnsavedChanges && (
+          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-warning-soft border border-warning-border text-warning-text text-xs font-medium">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>Có thay đổi chưa lưu. Vui lòng bấm <strong>Cập nhật nháp</strong> trước khi duyệt xuất hủy.</span>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2">
           {isEditable && (
             <>
-              <button type="button" disabled={saveDraftMutation.isPending} onClick={() => saveDraftMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer">
+              <button type="button" disabled={saveDraftMutation.isPending} onClick={() => saveDraftMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md border border-input-border bg-surface-lowest text-xs font-semibold hover:bg-surface-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                 <Save className="w-3.5 h-3.5 text-primary" /><span>{selectedId ? 'Cập nhật nháp' : 'Lưu nháp'}</span>
               </button>
               {selectedId && (
                 <>
-                  <button type="button" disabled={!isAdmin || isSelfCreatedDraft || approveMutation.isPending} onClick={() => approveMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                  <button type="button" disabled={!isAdmin || isSelfCreatedDraft || approveMutation.isPending || hasUnsavedChanges} onClick={() => approveMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary hover:bg-primary-container text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
                     <CheckCircle className="w-3.5 h-3.5" /><span>Duyệt xuất hủy (Admin)</span>
                   </button>
-                  <button type="button" onClick={() => cancelMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold cursor-pointer">
+                  <button type="button" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-rose-50 border border-rose-200 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                     <XCircle className="w-3.5 h-3.5" /><span>Hủy nháp</span>
                   </button>
                 </>

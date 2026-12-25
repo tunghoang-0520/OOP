@@ -16,6 +16,7 @@ public sealed class BoBamMatKhauPbkdf2 : IBoBamMatKhau
     private const int KichThuocKhoaByte = 32;
     private const int SoVongLapMacDinh = 100_000;
     private const int SoVongLapToiThieu = 10_000;
+    private const int SoVongLapToiDa = 1_000_000;
 
     private readonly int _soVongLap;
 
@@ -78,7 +79,8 @@ public sealed class BoBamMatKhauPbkdf2 : IBoBamMatKhau
                 System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture,
                 out int soVongLap)
-            || soVongLap < SoVongLapToiThieu)
+            || soVongLap < SoVongLapToiThieu
+            || soVongLap > SoVongLapToiDa)
         {
             return false;
         }

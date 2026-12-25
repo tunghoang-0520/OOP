@@ -43,6 +43,7 @@ export interface LoCoTheXuatHuyDto {
   idLoThuoc: number;
   maThuoc: string;
   tenThuoc: string;
+  donViTinh?: string;
   soLo: string;
   hanSuDung: string;
   soLuongTon: number;

@@ -1,13 +1,19 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.RateLimiting;
+using NhaThuoc.BanHang.KhoDuLieu;
+using NhaThuoc.DungChung.MienNghiepVu;
 using NhaThuoc.WebApi.TiemPhuThuoc;
 using NhaThuoc.WebApi.TrungGian;
 using NhaThuoc.WebApi.DichVu;
+
+const string TenCookiePhien = "PharmCare.Session";
 
 var boTaoUngDung = WebApplication.CreateBuilder(args);
 
@@ -33,12 +39,32 @@ boTaoUngDung.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(tuyChon =>
     {
-        tuyChon.Cookie.Name = "PharmCare.Session";
+        tuyChon.Cookie.Name = TenCookiePhien;
         tuyChon.Cookie.HttpOnly = true;
         tuyChon.Cookie.SameSite = SameSiteMode.Lax;
         tuyChon.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         tuyChon.ExpireTimeSpan = TimeSpan.FromHours(12);
         tuyChon.SlidingExpiration = true;
+        tuyChon.Events.OnValidatePrincipal = async nguCanh =>
+        {
+            string? idChuoi = nguCanh.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            string? vaiTroChuoi = nguCanh.Principal?.FindFirstValue(ClaimTypes.Role);
+            if (!int.TryParse(idChuoi, out int idNguoiDung) ||
+                !Enum.TryParse<VaiTroNguoiDung>(vaiTroChuoi, ignoreCase: true, out VaiTroNguoiDung vaiTroClaim))
+            {
+                nguCanh.RejectPrincipal();
+                await nguCanh.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return;
+            }
+
+            IKhoNguoiDung khoNguoiDung = nguCanh.HttpContext.RequestServices.GetRequiredService<IKhoNguoiDung>();
+            NguoiDung? nguoiDung = khoNguoiDung.LayTheoId(idNguoiDung);
+            if (nguoiDung is null || !nguoiDung.DangHoatDong || nguoiDung.VaiTro != vaiTroClaim)
+            {
+                nguCanh.RejectPrincipal();
+                await nguCanh.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
         tuyChon.Events.OnRedirectToLogin = nguCanh =>
         {
             nguCanh.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -88,16 +114,102 @@ ungDung.Services.GetRequiredService<BoPhatSuKienThoiGianThuc>();
 
 ungDung.UseMiddleware<BoXuLyNgoaiLeNghiepVuMiddleware>();
 
+ungDung.Use(async (nguCanh, tiepTheo) =>
+{
+    nguCanh.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    nguCanh.Response.Headers["X-Frame-Options"] = "DENY";
+    nguCanh.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await tiepTheo();
+});
+
 ungDung.UseDefaultFiles();
 ungDung.UseStaticFiles();
 
 ungDung.UseRouting();
+
+ungDung.Use(async (nguCanh, tiepTheo) =>
+{
+    string phuongThuc = nguCanh.Request.Method;
+    bool laThayDoiTrangThai =
+        HttpMethods.IsPost(phuongThuc) ||
+        HttpMethods.IsPut(phuongThuc) ||
+        HttpMethods.IsPatch(phuongThuc) ||
+        HttpMethods.IsDelete(phuongThuc);
+
+    bool laEndpointDangNhap =
+        HttpMethods.IsPost(phuongThuc) &&
+        nguCanh.Request.Path.Equals("/api/xac-thuc/dang-nhap", StringComparison.OrdinalIgnoreCase);
+
+    if (laThayDoiTrangThai &&
+        !laEndpointDangNhap &&
+        nguCanh.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) &&
+        nguCanh.Request.Cookies.ContainsKey(TenCookiePhien))
+    {
+        string secFetchSite = nguCanh.Request.Headers["Sec-Fetch-Site"].ToString();
+        bool biChanCsrf = string.Equals(secFetchSite.Trim(), "cross-site", StringComparison.OrdinalIgnoreCase);
+
+        if (!biChanCsrf)
+        {
+            string origin = nguCanh.Request.Headers.Origin.ToString();
+            if (!string.IsNullOrWhiteSpace(origin))
+            {
+                bool cungNguonGoc = false;
+                if (Uri.TryCreate(origin.Trim(), UriKind.Absolute, out Uri? originUri))
+                {
+                    if (string.Equals(originUri.Authority, nguCanh.Request.Host.Value, StringComparison.OrdinalIgnoreCase))
+                    {
+                        cungNguonGoc = true;
+                    }
+                    else
+                    {
+                        int? congRequest = nguCanh.Request.Host.Port;
+                        int congMacDinhOrigin = string.Equals(originUri.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? 443 : 80;
+                        if (congRequest.HasValue &&
+                            congRequest.Value == originUri.Port &&
+                            originUri.Port == congMacDinhOrigin &&
+                            string.Equals(originUri.Host, nguCanh.Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+                        {
+                            cungNguonGoc = true;
+                        }
+                    }
+                }
+
+                if (!cungNguonGoc)
+                {
+                    biChanCsrf = true;
+                }
+            }
+        }
+
+        if (biChanCsrf)
+        {
+            nguCanh.Response.StatusCode = StatusCodes.Status403Forbidden;
+            nguCanh.Response.ContentType = "application/json; charset=utf-8";
+            await nguCanh.Response.WriteAsync(JsonSerializer.Serialize(new
+            {
+                maLoi = "CSRF_BLOCKED",
+                thongBao = "Yêu cầu không hợp lệ do nguồn gốc khác trang."
+            }));
+            return;
+        }
+    }
+
+    await tiepTheo();
+});
+
 ungDung.UseRateLimiter();
 ungDung.UseAuthentication();
 ungDung.UseMiddleware<BoNapNguoiDungHienTaiMiddleware>();
 ungDung.UseAuthorization();
 
 ungDung.MapControllers();
+ungDung.Map("/api/{**slug}", () => Results.Json(
+    new
+    {
+        maLoi = "NOT_FOUND",
+        thongBao = "Không tìm thấy endpoint API."
+    },
+    statusCode: StatusCodes.Status404NotFound));
 ungDung.MapFallbackToFile("index.html");
 
 if (!ungDung.Environment.IsEnvironment("Testing") &&

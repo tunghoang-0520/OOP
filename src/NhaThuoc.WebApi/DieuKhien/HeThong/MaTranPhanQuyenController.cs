@@ -7,7 +7,6 @@ using NhaThuoc.WebApi.TrungGian;
 namespace NhaThuoc.WebApi.DieuKhien;
 
 [Authorize]
-[ChucNangPhanQuyen("permissions")]
 [ApiController]
 [Route("api/phan-quyen")]
 public sealed class MaTranPhanQuyenController : ControllerBase
@@ -25,12 +24,14 @@ public sealed class MaTranPhanQuyenController : ControllerBase
         return Ok(_dichVuMaTranPhanQuyen.LayMaTran());
     }
 
+    [ChucNangPhanQuyen("permissions")]
     [HttpPut]
     public ActionResult<BanChupMaTranPhanQuyenDto> CapNhatMaTran([FromBody] YeuCauCapNhatMaTranPhanQuyen yeuCau)
     {
         return Ok(_dichVuMaTranPhanQuyen.CapNhatMaTran(yeuCau));
     }
 
+    [ChucNangPhanQuyen("permissions")]
     [HttpPost("khoi-phuc")]
     public ActionResult<BanChupMaTranPhanQuyenDto> KhoiPhucMacDinh()
     {

@@ -39,7 +39,11 @@ public sealed class BoKiemToanChungTu
         {
             ArgumentNullException.ThrowIfNull(chungTu);
 
-            chungTu.KiemTraBatBienNghiepVu();
+            if (chungTu.TrangThai == TrangThaiChungTu.HoanTat)
+            {
+                chungTu.KiemTraBatBienNghiepVu();
+            }
+
             TomTatSoCaiChungTu tomTat = chungTu.LayTomTatSoCai();
             decimal soTien = chungTu.TinhTongTien();
 

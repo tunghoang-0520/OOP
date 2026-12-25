@@ -9,6 +9,7 @@ import { useThanhToanPos } from './banHangTaiQuay/useThanhToanPos';
 export function TrangBanHangTaiQuay() {
   const state = useThanhToanPos();
   const {
+    cashierName,
     pharmacyProfile,
     drugSearch,
     setDrugSearch,
@@ -61,6 +62,7 @@ export function TrangBanHangTaiQuay() {
         pharmacyProfile={pharmacyProfile}
         salesRules={salesRules}
         drugMap={drugMap}
+        tenThuNgan={cashierName}
       />
     </div>
   );

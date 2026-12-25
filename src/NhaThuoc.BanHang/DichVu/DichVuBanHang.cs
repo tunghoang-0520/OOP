@@ -166,6 +166,10 @@ public sealed class DichVuBanHang
             int idLoGia = 1;
             foreach (DongGioHangXemTruoc dong in danhSachMatHang)
             {
+                if (dong is null)
+                {
+                    throw new NgoaiLeDuLieuKhongHopLe("Danh sách mặt hàng xem trước không được chứa phần tử null.");
+                }
                 if (dong.IdThuoc <= 0 || dong.SoLuong <= 0)
                 {
                     continue;

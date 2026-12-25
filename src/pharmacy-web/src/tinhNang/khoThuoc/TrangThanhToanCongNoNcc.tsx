@@ -39,7 +39,18 @@ interface PhieuThanhToanCongNoDto {
   phuongThucThanhToan: PhuongThucThanhToan;
   soChungTuThamChieu: string | null;
   trangThai: TrangThaiChungTu;
+  lyDoHuy?: string | null;
+  thoiDiemHuy?: string | null;
   ghiChu: string | null;
+}
+
+function taoChuoiNgayThanhToan(ngayIso: string): string {
+  const hienTai = new Date();
+  if (ngayIso === chuyenSangONhapNgayIso(hienTai)) {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${ngayIso}T${pad(hienTai.getHours())}:${pad(hienTai.getMinutes())}:${pad(hienTai.getSeconds())}`;
+  }
+  return ngayIso;
 }
 
 export function TrangThanhToanCongNoNcc() {
@@ -64,9 +75,14 @@ export function TrangThanhToanCongNoNcc() {
   const [loi, datLoi] = useState<string | null>(null);
 
   const { data: danhSachNhaCungCap = [] } = useQuery({
-    queryKey: ['catalog-suppliers', '', false],
-    queryFn: () => layApi<NhaCungCapRutGonDto[]>('/api/danh-muc/nha-cung-cap'),
+    queryKey: ['catalog-suppliers', '', true],
+    queryFn: () => layApi<NhaCungCapRutGonDto[]>('/api/danh-muc/nha-cung-cap?baoGomNgungHoatDong=true'),
   });
+
+  const danhSachNhaCungCapHoatDong = useMemo(
+    () => danhSachNhaCungCap.filter((muc) => muc.dangHoatDong),
+    [danhSachNhaCungCap]
+  );
 
   useEffect(() => {
     const thamSo = thamSoUrl.get('idNhaCungCap') || thamSoUrl.get('supplierId');
@@ -88,7 +104,12 @@ export function TrangThanhToanCongNoNcc() {
     datThamSoUrl({}, { replace: true });
   }, [thamSoUrl, danhSachNhaCungCap, datThamSoUrl]);
 
-  const { data: danhSachPhieu = [], isLoading: dangTai } = useQuery({
+  const {
+    data: danhSachPhieu = [],
+    isLoading: dangTai,
+    isError: biLoi,
+    error: loiTruyVan,
+  } = useQuery({
     queryKey: ['debt-payments'],
     queryFn: () => layApi<PhieuThanhToanCongNoDto[]>('/api/thanh-toan-cong-no'),
   });
@@ -144,7 +165,7 @@ export function TrangThanhToanCongNoNcc() {
         phuongThucThanhToan,
         soChungTuThamChieu: soChungTuThamChieu.trim() || null,
         ghiChu: ghiChu.trim() || null,
-        ngayThanhToan,
+        ngayThanhToan: taoChuoiNgayThanhToan(ngayThanhToan),
       });
     },
     onSuccess: () => {
@@ -243,11 +264,12 @@ export function TrangThanhToanCongNoNcc() {
         laQuanTriVien && dong.trangThai === 'HoanTat' ? (
           <button
             type="button"
+            disabled={thaoTacHuy.isPending}
             onClick={(suKien) => {
               suKien.stopPropagation();
               thaoTacHuy.mutate(dong.id);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-50 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-50 text-error text-xs font-semibold hover:bg-rose-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Ban className="w-3.5 h-3.5" /> Hủy
           </button>
@@ -312,6 +334,16 @@ export function TrangThanhToanCongNoNcc() {
           Nhấp vào một phiếu chi để xem chi tiết
         </span>
       </div>
+
+      {biLoi && (
+        <BieuNguLoiBieuMau
+          thongBao={
+            loiTruyVan instanceof LoiApi || loiTruyVan instanceof Error
+              ? loiTruyVan.message
+              : 'Không thể tải danh sách phiếu thanh toán công nợ.'
+          }
+        />
+      )}
 
       <div className="animate-intro-reveal" style={{ '--stagger-delay': '120ms' } as CSSProperties}>
         <BangDuLieu
@@ -392,6 +424,17 @@ export function TrangThanhToanCongNoNcc() {
                     <span>{phieuDangChon.ghiChu}</span>
                   </div>
                 )}
+                {phieuDangChon.trangThai === 'DaHuy' && phieuDangChon.lyDoHuy && (
+                  <div className="col-span-2 p-2.5 rounded-md bg-rose-50 border border-rose-200 text-error">
+                    <span className="block text-[11px] font-semibold">Lý do hủy</span>
+                    <span>{phieuDangChon.lyDoHuy}</span>
+                    {phieuDangChon.thoiDiemHuy && (
+                      <span className="block text-[11px] font-mono-data text-rose-700 mt-0.5">
+                        Thời điểm hủy: {dinhDangNgayGio(phieuDangChon.thoiDiemHuy)}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {laQuanTriVien && phieuDangChon.trangThai === 'HoanTat' && (
@@ -421,7 +464,7 @@ export function TrangThanhToanCongNoNcc() {
                   className="w-full h-9 px-2.5 rounded-md border border-input-border text-xs bg-surface-lowest"
                 >
                   <option value={0}>-- Chọn nhà cung cấp --</option>
-                  {danhSachNhaCungCap.map((ncc) => (
+                  {danhSachNhaCungCapHoatDong.map((ncc) => (
                     <option key={ncc.id} value={ncc.id}>
                       {ncc.tenNhaCungCap} (Nợ: {dinhDangTienVnd(ncc.congNoHienTai)})
                     </option>

@@ -51,7 +51,7 @@ export function KhungThanhToanPos({ state }: { state: PosState }) {
         </div>
         {estimatedPoints > 0 && (
           <div className="flex justify-between text-[11px] text-primary">
-            <span>Điểm tích lũy dự kiến (BR10):</span>
+            <span>Điểm tích lũy dự kiến:</span>
             <span className="font-mono-data font-semibold">+{dinhDangSo(estimatedPoints)} điểm</span>
           </div>
         )}
@@ -65,7 +65,7 @@ export function KhungThanhToanPos({ state }: { state: PosState }) {
               <span>Mã VietQR</span>
             </div>
             <div className="inline-flex items-center gap-2">
-              <span className="text-[11px] font-medium text-outline">Cấu hình qua appsettings.json</span>
+              <span className="text-[11px] font-medium text-outline">Thanh toán chuyển khoản tự động</span>
             </div>
           </div>
 
@@ -84,7 +84,7 @@ export function KhungThanhToanPos({ state }: { state: PosState }) {
           ) : inlineQrError ? (
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-error text-[11px] space-y-1.5">
               <div>{inlineQrError instanceof LoiApi || inlineQrError instanceof Error ? inlineQrError.message : 'Không thể tạo mã VietQR.'}</div>
-              <div className="text-[11px] text-error/90">Vui lòng kiểm tra mục <code>VietQr</code> trong tệp <code>appsettings.json</code>.</div>
+              <div className="text-[11px] text-error/90">Vui lòng kiểm tra lại cấu hình tài khoản ngân hàng nhận chuyển khoản với quản trị viên.</div>
             </div>
           ) : inlineVietQr ? (
             <div className="flex flex-col sm:flex-row items-center gap-3 bg-white p-2.5 rounded-xl border border-sky-200">

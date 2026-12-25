@@ -132,7 +132,7 @@ export function TabGanVaiTro({
             type="text"
             value={tuKhoa}
             onChange={(suKien) => khiDoiTuKhoa(suKien.target.value)}
-            placeholder="Tìm mã NV, username, họ tên..."
+            placeholder="Tìm mã NV, tên đăng nhập, họ tên..."
             className="w-full h-9 pl-9 pr-3 bg-surface-lowest border border-input-border rounded-md text-xs transition-all duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>

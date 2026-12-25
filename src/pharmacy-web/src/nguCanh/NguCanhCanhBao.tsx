@@ -87,6 +87,9 @@ export function NhaCungCapCanhBao({ children }: { children: React.ReactNode }) {
         // Bỏ qua các khung nhịp tim SSE không phải JSON hoặc lỗi định dạng
       }
     };
+    nguonSuKien.onerror = () => {
+      nguonSuKien.close();
+    };
 
     return () => {
       nguonSuKien.close();

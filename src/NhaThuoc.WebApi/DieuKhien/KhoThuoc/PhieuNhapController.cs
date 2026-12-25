@@ -83,6 +83,11 @@ public sealed class PhieuNhapController : ControllerBase
 
         foreach (DongNhapPhieuNhap dong in yeuCau.DanhSachChiTiet)
         {
+            if (dong is null)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe("Dòng chi tiết phiếu nhập không được để trống (null).");
+            }
+
             phieu.ThemDongChiTiet(
                 dong.IdThuoc,
                 dong.SoLo,
@@ -119,6 +124,11 @@ public sealed class PhieuNhapController : ControllerBase
 
         foreach (DongNhapPhieuNhap dong in yeuCau.DanhSachChiTiet)
         {
+            if (dong is null)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe("Dòng chi tiết phiếu nhập không được để trống (null).");
+            }
+
             phieu.ThemDongChiTiet(
                 dong.IdThuoc,
                 dong.SoLo,

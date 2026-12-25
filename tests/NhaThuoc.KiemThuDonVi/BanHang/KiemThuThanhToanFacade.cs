@@ -39,7 +39,7 @@ public sealed class KiemThuThanhToanFacade
         nguCanh.DatNguoiDungHienTai(3, "banhang01", "Lê Dược Sĩ Hoa", VaiTroNguoiDung.DuocSi);
 
         var khachHang = new KhachHang("KH002", "Trần Quốc Bảo", diemTichLuy: 150, id: 2);
-        khoKhachHangGia.Setup(kho => kho.LayTheoId(2, null)).Returns(khachHang);
+        khoKhachHangGia.Setup(kho => kho.LayTheoId(2, donViCongViecGia.Object)).Returns(khachHang);
 
         truyVanKhoGia
             .Setup(truyVan => truyVan.LayThongTinThuoc(1))
@@ -147,7 +147,7 @@ public sealed class KiemThuThanhToanFacade
         nguCanh.DatNguoiDungHienTai(3, "banhang01", "Lê Dược Sĩ Hoa", VaiTroNguoiDung.DuocSi);
 
         var khachHang = new KhachHang("KH001", "Nguyễn Minh Anh", diemTichLuy: 45, id: 1);
-        khoKhachHangGia.Setup(kho => kho.LayTheoId(1, null)).Returns(khachHang);
+        khoKhachHangGia.Setup(kho => kho.LayTheoId(1, donViCongViecGia.Object)).Returns(khachHang);
 
         truyVanKhoGia
             .Setup(truyVan => truyVan.LayThongTinThuoc(1))

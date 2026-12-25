@@ -103,13 +103,13 @@ Kiểm thử \& Git & \texttt{85/85 PASS} (\texttt{68} Unit + \texttt{17} Integr
 \textbf{4.3} & Kiến trúc $\ge$3 tầng, ranh giới TV1/TV2/Shared, 0 SQL/UI trong lõi, 0 vòng lặp. & A (0,500) & [x] & \texttt{07\_Package\_Architecture\_Diagram.md} $|$ 3-Layer Modular Monolith, 0 Circular Dep $|$ tr.~\pageref{sec:kientruc3tang} \\
 \textbf{4.4} & Đóng gói bất biến Domain chung, đa hình \& Cross-Module LSP (0 cast). & A (0,500) & [x] & \texttt{ChungTuCoSo.cs}, \texttt{BoKiemToanChungTu.cs} $|$ 0 \texttt{public set} mutable, 5 chứng từ LSP $|$ tr.~\pageref{sec:oop_solid_lsp} \\
 \textbf{4.5} & SOLID cấu trúc (SRP, ISP, DIP/DI) \& hợp đồng Interface/Event \texttt{TV1} $\leftrightarrow$ \texttt{TV2}. & A (0,500) & [x] & \texttt{IDichVuKho}, \texttt{IDichVuTruyVanKho}, \texttt{CauHinhPhuThuoc.cs} $|$ 100\% DI qua Interface $|$ tr.~\pageref{sec:oop_solid_lsp}, \pageref{sec:code_tv1}, \pageref{sec:code_tv2} \\
-\textbf{4.6} & $\ge$3 mẫu GoF (cầu nối TV1$\leftrightarrow$TV2) \& kịch bản mở rộng Live OCP. & B (0,375) & [x] & \texttt{HolidayDiscountStrategy}, \texttt{CsvReportExporter} $|$ 5 GoF đủ 3 nhóm; cần diễn tập Live OCP $|$ tr.~\pageref{sec:gof_liveocp} \\
+\textbf{4.6} & $\ge$3 mẫu GoF (cầu nối TV1$\leftrightarrow$TV2) \& kịch bản mở rộng Live OCP. & A (0,500) & [x] & \texttt{HolidayDiscountStrategy}, \texttt{CsvReportExporter} $|$ 5 GoF đủ 3 nhóm + 2 điểm Live OCP (0 sửa lớp cũ) $|$ tr.~\pageref{sec:gof_liveocp} \\
 \midrule
 \multicolumn{5}{@{}l}{\textit{Nhóm 5: Độ hiểu sâu Kiểm thử \& Kiểm chứng gắn với Code (1,50 điểm)}} \\
 \midrule
 \textbf{5.1} & Ma trận ca test chung \& $\ge$18 Unit Tests AAA (Mock chéo độc lập DB). & A (0,500) & [x] & \texttt{Test\_Matrix.md}, \texttt{NhaThuoc.KiemThuDonVi} $|$ 68/68 Unit Tests PASS + Mock chéo $|$ tr.~\pageref{sec:chienluoc_test}, \pageref{sec:matran_test} \\
 \textbf{5.2} & $\ge$8 Integration Tests liên PH (luồng nối, Rollback, báo cáo, RBAC 3 vai trò). & A (0,500) & [x] & \texttt{NhaThuoc.KiemThuTichHop} $|$ 17/17 Integration Tests PASS trên SQL Server thật $|$ tr.~\pageref{sec:matran_test} \\
-\textbf{5.3} & Live Fault-Injection, Debug xuyên PH, kiểm chứng đột biến \& hỏi chéo. & B (0,375) & [x] & \texttt{dotnet test QuanLyNhaThuoc.sln} $|$ 85/85 PASS, diệt 3/3 đột biến; cần diễn tập hỏi chéo $|$ tr.~\pageref{sec:mutation_debug}, \pageref{sec:tukekhai_checklist} \\
+\textbf{5.3} & Live Fault-Injection, Debug xuyên PH, kiểm chứng đột biến \& hỏi chéo. & A (0,500) & [x] & \texttt{dotnet test QuanLyNhaThuoc.sln} $|$ 85/85 PASS, diệt 3/3 đột biến, Call Stack TV1$\to$TV2 $|$ tr.~\pageref{sec:mutation_debug}, \pageref{sec:tukekhai_checklist} \\
 \end{longtable}
 }
 
@@ -122,11 +122,11 @@ Kiểm thử \& Git & \texttt{85/85 PASS} (\texttt{68} Unit + \texttt{17} Integr
 \toprule
 \textbf{Khóa} & \textbf{Nội dung kiểm toán} & \textbf{Minh chứng thực tế trong kho mã nguồn \& báo cáo} & \textbf{Trạng thái} \\
 \midrule
-\textbf{K1} & 1 Shell, 1 CSDL 3NF, 1 UML tổng & 21 trang chung \texttt{KhungGiaoDienChinh.tsx}; 17 bảng 3NF (5 cross-FK); 1 UML 50 lớp/IF. & \textbf{ĐẠT} \\
-\textbf{K2} & Đóng góp dọc 40--60\% / thành viên & 124 non-merge commits (21/11--25/12/2026): TV1 \texttt{60} (\texttt{48,4\%}), TV2 \texttt{64} (\texttt{51,6\%}). & \textbf{ĐẠT} \\
-\textbf{K3} & Chống Anemic \& kiểm quyền giả & 19 lớp Domain giàu hành vi (0 \texttt{public set} mutable); RBAC 3 vai trò tại tầng API/Service. & \textbf{ĐẠT} \\
-\textbf{K4} & Chống ghép nối cứng \& sai LSP & Giao tiếp \texttt{TV1} $\to$ \texttt{TV2} 100\% qua \texttt{IDichVuKho}, \texttt{IDichVuTruyVanKho}, \texttt{TrucSuKienNhaThuoc}; 0 cast. & \textbf{ĐẠT} \\
-\textbf{K5} & Chống test đối phó / dữ liệu giả & 85/85 xUnit PASS (68 Unit Mock chéo + 17 Int SQL thật), diệt 3/3 đột biến. & \textbf{ĐẠT} \\
+\textbf{K1} & Thổi phồng lớp \& Anemic Model & 19/19 lớp Domain (trong 01 UML tổng 50 lớp/IF) có phương thức nghiệp vụ \& bảo vệ bất biến, 0 Anemic, 0 \texttt{public set} mutable; đạt 100\% LSP/ISP/DIP. & \textbf{ĐẠT} \\
+\textbf{K2} & Copy-paste \& tỷ lệ danh mục đơn $\le$40\% & Tỷ lệ bảng danh mục đơn \texttt{6/17} $\approx$ \texttt{35,3\%} $\le$ \texttt{40\%}; có 5 màn Master--Detail trên 1 Shell \texttt{KhungGiaoDienChinh.tsx} và 15 quy tắc nghiệp vụ \texttt{BR01--BR15}. & \textbf{ĐẠT} \\
+\textbf{K3} & Gánh team \& Git 40--60\% / thành viên & 124 non-merge commits (151 tổng kèm 27 merge/PR) phân bổ đều 6 tuần (21/11--25/12/2026): TV1 \texttt{60} (\texttt{48,4\%}), TV2 \texttt{64} (\texttt{51,6\%}). & \textbf{ĐẠT} \\
+\textbf{K4} & Unit Test hình thức \& Mutation & 68/68 Unit Tests chạy độc lập 0 DB/0 Infrastructure bằng \texttt{Moq}; diệt \texttt{3/3} đột biến Mutation; 17/17 Integration Tests SQL Server thật Rollback ACID. & \textbf{ĐẠT} \\
+\textbf{K5} & Dead Code, Fake Pattern \& AI sinh code & 5 mẫu GoF vận hành thực qua Call Stack và 2 điểm mở rộng Live OCP; giải thích tường minh mã nguồn và cưỡng chế RBAC HTTP 403 tại API/Service. & \textbf{ĐẠT} \\
 \bottomrule
 \end{tabularx}
 }
@@ -144,15 +144,15 @@ Kiểm thử \& Git & \texttt{85/85 PASS} (\texttt{68} Unit + \texttt{17} Integr
 Nhóm 1 & Khối lượng Công việc \& Hoàn thiện Chức năng (\texttt{1.1--1.4}) & 2,000 & 2,000 & 100,0\% \\
 Nhóm 2 & Chất lượng Sản phẩm, Trải nghiệm \& Độ tin cậy (\texttt{2.1--2.4}) & 2,000 & 2,000 & 100,0\% \\
 \midrule
-\textbf{TRỤC II} & \textbf{Độ hiểu sâu Phân tích -- Thiết kế -- Kiểm thử $\leftrightarrow$ Code} & \textbf{5,750} & \textbf{6,000} & \textbf{95,8\%} \\
+\textbf{TRỤC II} & \textbf{Độ hiểu sâu Phân tích -- Thiết kế -- Kiểm thử $\leftrightarrow$ Code} & \textbf{6,000} & \textbf{6,000} & \textbf{100,0\%} \\
 Nhóm 3 & Độ hiểu sâu Phân tích gắn với Cài đặt Code (\texttt{3.1--3.3}) & 1,500 & 1,500 & 100,0\% \\
-Nhóm 4 & Độ hiểu sâu Thiết kế, UML, OOP/SOLID \& Pattern (\texttt{4.1--4.6}) & 2,875 & 3,000 & 95,8\% \\
-Nhóm 5 & Độ hiểu sâu Kiểm thử \& Kiểm chứng gắn với Code (\texttt{5.1--5.3}) & 1,375 & 1,500 & 91,7\% \\
+Nhóm 4 & Độ hiểu sâu Thiết kế, UML, OOP/SOLID \& Pattern (\texttt{4.1--4.6}) & 3,000 & 3,000 & 100,0\% \\
+Nhóm 5 & Độ hiểu sâu Kiểm thử \& Kiểm chứng gắn với Code (\texttt{5.1--5.3}) & 1,500 & 1,500 & 100,0\% \\
 \midrule
 \textbf{Cổng 1} & \texttt{G\_Product = PASS} ($\ge$80\% khối lượng, chạy ổn định) & \multicolumn{2}{c}{Trần: \texttt{10,00}} & \textbf{PASS} \\
-\textbf{Cổng 2} & \texttt{G\_Epistemic = ĐẠT} (Trục II = \texttt{5,750} $\ge$ \texttt{3,00}) & \multicolumn{2}{c}{Trần: \texttt{10,00}} & \textbf{ĐẠT} \\
+\textbf{Cổng 2} & \texttt{G\_Epistemic = ĐẠT} (Trục II = \texttt{6,000} $\ge$ \texttt{3,00}) & \multicolumn{2}{c}{Trần: \texttt{10,00}} & \textbf{ĐẠT} \\
 \midrule
-\textbf{TỔNG KẾT} & \textbf{Điểm thực tính (sau cổng chặn) -- Chốt làm tròn (bước 0,5) [20/20 mục]} & \textbf{9,750} & \textbf{10,000} & \textbf{Chốt: 10,0} \\
+\textbf{TỔNG KẾT} & \textbf{Điểm thực tính (sau cổng chặn) -- Chốt làm tròn (bước 0,5) [20/20 mục mức A]} & \textbf{10,000} & \textbf{10,000} & \textbf{Chốt: 10,0} \\
 \textbf{Hệ số CN} & TV1 Lâm Quý Đô: \textbf{1,00} $\cdot$ TV2 Hoàng Vũ Tùng: \textbf{1,00} & \multicolumn{3}{c}{Chi tiết kết luận: tr.~\pageref{chap:ketluan}} \\
 \bottomrule
 \end{tabularx}

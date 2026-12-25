@@ -15,10 +15,10 @@ Chương này trình bày toàn diện chiến lược kiểm thử đa tầng, 
 
 \noindent\textbf{Kỹ thuật thiết kế ca kiểm thử:} Nhóm kết hợp 4 kỹ thuật đặc tả hộp đen và hộp trắng~\cite{xunit_moq_docs}:
 \begin{enumerate}
-    \item \textbf{Phân vùng tương đương:} Phân chia dữ liệu đầu vào hợp lệ và không hợp lệ cho các quy tắc nghiệp vụ \texttt{BR01--BR15}; chẳng hạn đơn thuốc OTC không cần thông tin bác sĩ, trong khi đơn Rx bắt buộc đủ họ tên bệnh nhân, mã đơn và bác sĩ kê đơn.
+    \item \textbf{Phân vùng tương đương:} Phân chia dữ liệu đầu vào hợp lệ và không hợp lệ cho các quy tắc nghiệp vụ \texttt{BR01--BR15}; chẳng hạn phân loại thuốc kê đơn qua cờ \texttt{Thuoc.\allowbreak LaThuocKeDon} (chỉ áp dụng khuyến mãi cho thuốc OTC không kê đơn và tách nhóm \texttt{BC04}), lưu trữ cảnh báo dị ứng trên \texttt{KhachHang.\allowbreak GhiChuDiUng}, cùng các ràng buộc GPP/FEFO khi nhập và xuất bán theo lô.
     \item \textbf{Phân tích giá trị biên:} Kiểm tra tại các ngưỡng tới hạn như tồn kho khả dụng bằng đúng số lượng yêu cầu $\text{qty} = \text{available}$, cận hạn sử dụng ở các mốc 0 ngày, 1 ngày và 180 ngày, cùng ngưỡng giảm giá VIP và thanh toán công nợ.
     \item \textbf{Kiểm thử chuyển trạng thái:} Xác minh vòng đời lô thuốc từ \texttt{DangBan} sang \texttt{HetHan}, \texttt{DaHuy} hoặc \texttt{HetTon} tương ứng với lô hết hạn, đã xuất hủy hay cạn tồn, cùng trạng thái phiếu nhập, hóa đơn bán hàng và phiếu đổi trả.
-    \item \textbf{Kiểm thử ngoại lệ:} Ép phát sinh hệ thống ngoại lệ phân cấp \texttt{NgoaiLeNghiepVuNhaThuoc} gồm \texttt{NgoaiLeDuLieuKhongHopLe}, \texttt{NgoaiLeQuyTacNghiepVu}, \texttt{NgoaiLeKhongDuTonKho}, \texttt{NgoaiLeChuyenTrangThaiKhongHopLe} và \texttt{NgoaiLeKhongCoQuyenTruyCap} khi vi phạm ràng buộc nghiệp vụ hoặc phân quyền RBAC.
+    \item \textbf{Kiểm thử ngoại lệ:} Ép phát sinh hệ thống ngoại lệ phân cấp \texttt{NgoaiLeNghiepVuNhaThuoc} gồm \texttt{NgoaiLeDuLieuKhongHopLe}, \texttt{NgoaiLeQuyTacNghiepVu}, \texttt{NgoaiLeKhongDuTonKho}, \texttt{NgoaiLeChuyenTrangThaiKhongHopLe} và \texttt{NgoaiLe\allowbreak KhongCo\allowbreak QuyenTruyCap} khi vi phạm ràng buộc nghiệp vụ hoặc phân quyền RBAC.
 \end{enumerate}
 
 \noindent\textbf{Cô lập chéo mô-đun bằng Mock/Stub với \texttt{Moq}:} Trong tầng \texttt{NhaThuoc.KiemThuDonVi}, toàn bộ các phụ thuộc vào cơ sở dữ liệu như \texttt{IDonViCongViec}, các \texttt{IKho*} và dịch vụ liên phân hệ giữa TV1 phụ trách Bán hàng/Lâm sàng/Báo cáo (\texttt{NhaThuoc.BanHang}) và TV2 phụ trách Kho thuốc/Nhập hàng (\texttt{NhaThuoc.KhoThuoc}) được thay thế bằng đối tượng giả lập qua thư viện \texttt{Moq}~\cite{xunit_moq_docs}. Nhờ vậy, bộ kiểm thử đơn vị của TV1 chạy hoàn toàn độc lập với 0 kết nối SQL Server mà không phụ thuộc vào tầng cài đặt của TV2 và ngược lại.
@@ -33,18 +33,18 @@ Chương này trình bày toàn diện chiến lược kiểm thử đa tầng, 
 \toprule
 \textbf{Cổng} & \textbf{Tên cổng chất lượng} & \textbf{Tiêu chí vượt cổng} & \textbf{Công cụ / Phạm vi} \\
 \midrule
-Gate 1 & Unit Test độc lập với Mock & 100\% ca kiểm thử Domain, Allocator, Strategy, Facade PASS với 0 DB, 0 Infrastructure, cô lập chéo TV1--TV2. & xUnit + Moq, 68 ca \\
-Gate 2 & Integration Test trên DB thật & Xác minh Rollback ACID, RBAC 3 vai trò, \texttt{BoKiemToanChungTu} và \texttt{BC01--BC05} trên SQL Server thật. & xUnit + SQL Server, 17 ca \\
-Gate 3 & Báo cáo \& Xuất tệp đa định dạng & Kiểm khớp số liệu \texttt{BC01--BC05} tính tay và chữ ký magic bytes \texttt{PK} / \texttt{\%PDF-} trong \texttt{IT08}, \texttt{IT14}. & ClosedXML + QuestPDF \\
-Gate 4 & Mutation \& Call Stack & Tiêm lỗi đột biến vào mã nguồn thật, bắt buộc bộ test phát hiện 3/3 lỗi; đối chiếu Call Stack liên tầng qua Debugger. & Visual Studio / Rider Debugger \\
-Gate 5 & Output \& Clean-Room & Đối chiếu 100\% số liệu 5 báo cáo \texttt{BC01--BC05} với tính tay từ Seed; kiểm tra magic bytes \texttt{PK} / \texttt{\%PDF-}; cài 1-click. & ClosedXML + QuestPDF + \texttt{KhoiTaoLaiCSDL.ps1} \\
+Gate 1 & Truy vết 2 chiều \texttt{A $\leftrightarrow$ TC $\leftrightarrow$ B} & Toàn bộ 85 ca kiểm thử (68 ca Unit lõi + 17 ca Integration) ánh xạ đầy đủ Yêu cầu/BR $\leftrightarrow$ TC-ID $\leftrightarrow$ Lớp/Hàm tại \texttt{docs/Test\_Matrix.md}. & Bảng~\ref{tab:test_matrix}, 85 ca \\
+Gate 2 & Chuẩn \texttt{AAA} \& \texttt{F.I.R.S.T.} & Tầng Unit dùng mốc thời gian cố định (\texttt{FixedDate}), 0 phụ thuộc SQL/mạng, tách bạch Arrange--Act--Assert và chạy xong trong \textasciitilde 1 s. & \texttt{NhaThuoc.KiemThuDonVi} \\
+Gate 3 & Assertion thực chất & 0 \texttt{[Ignore]}/\texttt{Skip}, 0 \texttt{catch \{\}} nuốt lỗi; kiểm chứng chính xác giá trị tiền tệ bằng kiểu \texttt{decimal} và đối chiếu số liệu tính tay \texttt{BC01--BC05}. & xUnit + ClosedXML/QuestPDF \\
+Gate 4 & Cô lập Mock \& 100\% PASS & \texttt{NhaThuoc.KiemThuDonVi} không tham chiếu \texttt{NhaThuoc.HaTang}, mock/stub chéo giữa TV1--TV2; toàn Solution đạt 85/85 PASS (68 Unit + 17 Int trên SQL Server thật). & Moq + SQL Server \\
+Gate 5 & Diệt đột biến (\textit{Mutation Check}) & Tiêm lỗi biên tồn kho/hạn dùng, tắt \texttt{HoanTacGiaoDich()} và bỏ \texttt{KiemTraVaiTro}; bộ test phát hiện và tiêu diệt đủ 3/3 đột biến. & Mutation + Debugger \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Ma trận Ca kiểm thử và Kết quả Thực thi}\label{sec:matran_test}
 
-Tổng hợp toàn bộ giải pháp \texttt{QuanLyNhaThuoc.sln} gồm 2 dự án kiểm thử xUnit với tổng cộng \textbf{85 ca kiểm thử}, bao phủ từ tầng Domain thuần túy đến tầng tích hợp cơ sở dữ liệu SQL Server~\cite{dotnet8_docs, sqlserver_docs}. Trong phiên kiểm chứng trực tiếp trước khi đóng gói báo cáo, cả 2 bộ kiểm thử đều đạt \textbf{100\% PASS} với kết quả 85/85 PASS, 0 failed và 0 skipped: \texttt{NhaThuoc.KiemThuDonVi} đạt \textbf{68/68 PASS} (chạy trong ~1 s) ở chế độ độc lập không dùng DB và không tham chiếu tầng Infrastructure, và \texttt{NhaThuoc.KiemThuTichHop} đạt \textbf{17/17 PASS} trên SQL Server thật. Song song đó, quy trình \textit{Clean-Room} đã được xác minh thông qua kịch bản \texttt{KhoiTaoLaiCSDL.ps1} chuẩn mã hóa UTF-8 BOM và mẫu cấu hình \texttt{appsettings.example.json} trên bộ dữ liệu khởi tạo đa kỳ gồm \textbf{102 thuốc}, \textbf{104 lô thuốc}, \textbf{6 phiếu nhập}, \textbf{8 hóa đơn bán hàng}, \textbf{2 phiếu đổi trả}, \textbf{2 phiếu xuất hủy} và \textbf{3 phiếu thanh toán công nợ nhà cung cấp}.
+Tổng hợp toàn bộ giải pháp \texttt{QuanLyNhaThuoc.sln} gồm 2 dự án kiểm thử xUnit với tổng cộng \textbf{85 ca kiểm thử}, bao phủ từ tầng Domain thuần túy đến tầng tích hợp cơ sở dữ liệu SQL Server~\cite{dotnet8_docs, sqlserver_docs}. Trong phiên kiểm chứng trực tiếp trước khi đóng gói báo cáo, cả 2 bộ kiểm thử đều đạt \textbf{100\% PASS} với kết quả 85/85 PASS, 0 failed và 0 skipped: \texttt{NhaThuoc.KiemThuDonVi} đạt \textbf{68/68 PASS} (chạy trong \textasciitilde 1 s) ở chế độ độc lập không dùng DB và không tham chiếu tầng Infrastructure, và \texttt{NhaThuoc.KiemThuTichHop} đạt \textbf{17/17 PASS} trên SQL Server thật. Song song đó, quy trình \textit{Clean-Room} đã được xác minh thông qua kịch bản \texttt{KhoiTaoLaiCSDL.ps1} chuẩn mã hóa UTF-8 BOM và mẫu cấu hình \texttt{appsettings.example.json} trên bộ dữ liệu khởi tạo đa kỳ gồm \textbf{102 thuốc}, \textbf{104 lô thuốc}, \textbf{6 phiếu nhập}, \textbf{8 hóa đơn bán hàng}, \textbf{2 phiếu đổi trả}, \textbf{2 phiếu xuất hủy} và \textbf{3 phiếu thanh toán công nợ nhà cung cấp}.
 
 \begin{table}[htbp]
 \centering
@@ -84,7 +84,7 @@ Bảng~\ref{tab:test_matrix} trình bày ma trận truy vết chi tiết toàn b
 \endfoot
 \bottomrule
 \endlastfoot
-\texttt{KiemThuLoThuoc} & TV2 & UC04, BR03, BR05 & State \& Exception: Chặn trừ tồn kho âm, khóa lô hết hạn/đã xuất hủy, hoàn tồn biên \texttt{SoLuongBanDau}, trừ ngược hoàn kho. & PASS, 8 ca \\
+\texttt{KiemThuLoThuoc} & TV2 & UC04, BR03, BR05 & State \& Exception: Chặn trừ tồn kho âm, khóa lô hết hạn/đã xuất hủy, hoàn tồn biên \texttt{SoLuongBanDau}, trừ ngược hoàn kho. & PASS, 10 ca \\
 \texttt{KiemThuBoPhanBoFefo} & TV2 & UC04, UC07, BR03 & BVA \& EP: Ưu tiên lô hết hạn sớm nhất, tách đa lô biên vừa khít, ném lỗi thiếu 1 ĐVT không mutate lô. & PASS, 3 ca \\
 \texttt{KiemThuPhieuNhapVa\-MauThietKe} & TV2 & UC04, BR01, BR02, GoF & Factory/Observer/LSP: Phiếu nhập kho, mở rộng OCP \texttt{IBoXuatBaoCao}, phát sự kiện Post-Commit, đa hình LSP \texttt{BoKiemToanChungTu}. & PASS, 11 ca \\
 \texttt{KiemThuThanhToanCongNo\-VaLoThuoc} & TV2 & UC05, UC06, BR04, BR13 & EP \& Mock: Công nợ NCC biên dư nợ/hủy $\le 24$h, quét lô quá hạn, chống tự duyệt \texttt{BR04}, tính toán BC02. & PASS, 11 ca \\
@@ -114,16 +114,17 @@ Nhằm chống lại hiện tượng ``viết test đối phó'', tức ca kiể
 \begin{table}[htbp]
 \centering
 \footnotesize
+\setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.25}
 \caption{Kết quả kiểm chứng đột biến đạt tỷ lệ tiêu diệt 3/3 đột biến}
 \label{tab:mutation_check}
-\begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}p{0.8cm} L{3.4cm} Y Y C{1.5cm}@{}}
+\begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}p{0.7cm} L{3.2cm} Y Y C{1.4cm}@{}}
 \toprule
 \textbf{STT} & \textbf{Tệp mục tiêu} & \textbf{Đột biến cấy vào} & \textbf{Ca kiểm thử phát hiện} & \textbf{Kết quả} \\
 \midrule
-M1 & \texttt{BoPhanBoFefo.cs:\-56} & Đổi toán tử biên \texttt{<} thành \texttt{<=} khi so sánh tồn khả dụng với số lượng cần xuất. & \texttt{KiemThuBoPhanBoFefo.UT05}: Ca kiểm thử biên tách 2 lô vừa khít \texttt{18+22=40} thất bại ngay lập tức. & Killed, 1/1 \\
-M2 & \texttt{DichVuNhapKho} (tệp \texttt{DichVuNhapHang.\allowbreak cs}), \texttt{DuyetPhieuNhap} & Tiêm lỗi tại bước cập nhật công nợ nhà cung cấp qua \texttt{\_khoNhaCungCap.CapNhat} sau khi đã ghi phiếu nhập và tăng tồn lô. & \texttt{KiemThuTichHopKho.IT05}: Xác minh \texttt{DonViCongViecSql.\-HoanTacGiaoDich()} hoàn tác toàn bộ tồn kho lô và phiếu nhập khi lỗi giữa chừng. & Killed, 1/1 \\
-M3 & \texttt{DichVuXuatHuy} (tệp \texttt{DichVuXuatHuyKho.\allowbreak cs}), \texttt{DuyetPhieuXuatHuy} & Vô hiệu hóa lời gọi \texttt{KiemTraVaiTro} kiểm tra quyền \texttt{QuanTriVien}-only trước khi duyệt xuất hủy lô thuốc. & \texttt{KiemThuTichHopKho.IT09}: Tài khoản \texttt{DuocSi} hoặc \texttt{ThuKho} không bị chặn với \texttt{NgoaiLeKhongCoQuyenTruyCap}. & Killed, 1/1 \\
+M1 & \texttt{BoPhanBoFefo.cs:\-56} & Đổi toán tử biên \texttt{<} thành \texttt{<=} khi so sánh tồn khả dụng với số lượng cần xuất. & \texttt{KiemThu\allowbreak BoPhanBo\allowbreak Fefo.UT05}: Ca kiểm thử biên tách 2 lô vừa khít \texttt{18+22=40} thất bại ngay lập tức. & Killed, 1/1 \\
+M2 & \texttt{DichVuNhapKho} (tệp \texttt{DichVuNhapHang.\allowbreak cs}), \texttt{DuyetPhieuNhap} & Tiêm lỗi tại bước cập nhật công nợ nhà cung cấp qua \texttt{\_khoNhaCungCap.\allowbreak CapNhat} sau khi đã ghi phiếu nhập và tăng tồn lô. & \texttt{KiemThu\allowbreak TichHopKho.\allowbreak IT05}: Xác minh \texttt{DonViCongViecSql.\allowbreak HoanTacGiaoDich()} hoàn tác toàn bộ tồn kho lô và phiếu nhập khi lỗi giữa chừng. & Killed, 1/1 \\
+M3 & \texttt{DichVuXuatHuy} (tệp \texttt{DichVuXuatHuyKho.\allowbreak cs}), \texttt{DuyetPhieuXuatHuy} & Vô hiệu hóa lời gọi \texttt{KiemTraVaiTro} kiểm tra quyền \texttt{QuanTriVien}-only trước khi duyệt xuất hủy lô thuốc. & \texttt{KiemThu\allowbreak TichHopKho.\allowbreak IT09}: Tài khoản \texttt{DuocSi} hoặc \texttt{ThuKho} không bị chặn với \texttt{NgoaiLe\allowbreak KhongCo\allowbreak QuyenTruyCap}. & Killed, 1/1 \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -131,7 +132,7 @@ M3 & \texttt{DichVuXuatHuy} (tệp \texttt{DichVuXuatHuyKho.\allowbreak cs}), \t
 \noindent\textbf{Quy trình xác minh Debugger Call Stack liên tầng:} Trong quá trình kiểm chứng hộp trắng, nhóm đặt điểm dừng tại Controller \texttt{BanHangController.\allowbreak HoanTatBanHang} và theo dõi toàn bộ ngăn xếp gọi hàm xuyên suốt các tầng:
 \begin{enumerate}
     \item \textbf{Tầng Web API \& Middleware:} Yêu cầu đi qua \texttt{BoNapNguoiDung\allowbreak HienTaiMiddleware} để giải mã phiên đăng nhập từ \textbf{HttpOnly Cookie \texttt{PharmCare.Session}} nhằm xác định vai trò và mã nhân viên, sau đó \texttt{BanHangController.HoanTatBanHang} nhận DTO đầu vào và ủy quyền xuống tầng nghiệp vụ.
-    \item \textbf{Tầng Application từ Facade sang Service liên phân hệ:} \texttt{ThanhToanFacade.\allowbreak HoanTatBanHang} mở giao dịch thông qua \texttt{IDonViCongViec.\allowbreak BatDauGiaoDich()}, kiểm tra lâm sàng Rx, áp dụng chiến lược chiết khấu \texttt{IChienLuocGiamGiaStrategy}, và gọi hợp đồng \texttt{IDichVuKho.\allowbreak PhanBoVaTruKhoFefo} sang \texttt{DichVuKho} tại ranh giới TV1 $\to$ TV2.
+    \item \textbf{Tầng Application từ Facade sang Service liên phân hệ:} \texttt{ThanhToanFacade.\allowbreak HoanTatBanHang} mở giao dịch thông qua \texttt{IDonViCongViec.\allowbreak BatDauGiaoDich()}, kiểm tra quy tắc GPP/FEFO cùng cờ thuốc kê đơn \texttt{Thuoc.\allowbreak LaThuocKeDon} và cảnh báo dị ứng \texttt{KhachHang.\allowbreak GhiChuDiUng}, áp dụng chiến lược chiết khấu \texttt{IChienLuocGiamGiaStrategy} (chỉ giảm khuyến mãi cho thuốc OTC không kê đơn), và gọi hợp đồng \texttt{IDichVuKho.\allowbreak PhanBoVaTruKhoFefo} sang \texttt{DichVuKho} tại ranh giới TV1 $\to$ TV2.
     \item \textbf{Tầng Domain:} \texttt{BoPhanBoFefo.PhanBo} sắp xếp các đối tượng \texttt{LoThuoc} theo ngày hết hạn tăng dần, thực hiện trừ tồn trên Domain Entity có cơ chế bảo vệ bất biến.
     \item \textbf{Tầng Infrastructure \& TrucSuKienNhaThuoc:} \texttt{KhoHoaDonSql} cùng các repository liên quan thực thi câu lệnh SQL tham số hóa trong cùng phiên \texttt{SqlTransaction}, gọi \texttt{DonViCongViecSql.XacNhanGiaoDich()}, và cuối cùng \texttt{TrucSuKienNhaThuoc.PhatSuKien} phát sự kiện nghiệp vụ sau khi giao dịch thành công.
 \end{enumerate}
@@ -222,7 +223,7 @@ Cơ sở dữ liệu 3NF & 17 bảng (16 lõi + \texttt{QuyDoiDonViThuoc}); 27 F
 Giao diện người dùng & 21 trang React, 5 Master-Detail & Hỗ trợ đầy đủ quy trình nhập kho, bán hàng OTC/Rx, VietQR, đổi trả, báo cáo~\cite{react19_docs}. \\
 Báo cáo thống kê & 5 báo cáo \texttt{BC01--BC05} & Xuất \texttt{.xlsx} qua ClosedXML và \texttt{.pdf} qua QuestPDF dùng \texttt{arial.ttf} thông qua \texttt{NhaMayXuatBaoCaoFactory}. \\
 Kiểm thử tự động & 85/85 PASS trên 2 dự án xUnit & 68/68 UnitTests độc lập (0 DB, 0 Infrastructure), 17/17 IntegrationTests (SQL Server thật); 0 failed, 0 skipped. \\
-Lịch sử Git 21/11--25/12/2026 & 124 non-merge commits (151 tổng), rải đều 6 tuần & TV1 (\texttt{Lam Quy Do}) 60 commits (48,4\%); TV2 (\texttt{Tung}) 64 commits (51,6\%); 27 merge/PR. \\
+Lịch sử Git 21/11--25/12/2026 & 124 non-merge commits (151 tổng), rải đều 5 tuần & TV1 (\texttt{Lam Quy Do}) 60 commits (48,4\%); TV2 (\texttt{Tung}) 64 commits (51,6\%); 27 merge/PR. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -239,7 +240,7 @@ Lịch sử Git 21/11--25/12/2026 & 124 non-merge commits (151 tổng), rải đ
 \midrule
 K1 & Thổi phồng lớp \& Anemic Model & 19/19 lớp Domain (trong UML tổng 50 lớp/interface) có phương thức nghiệp vụ và bảo vệ bất biến, 0 Anemic; đạt 100\% LSP/ISP/DIP. & ĐẠT \\
 K2 & Copy-paste nội dung và tỷ lệ danh mục đơn $\le 40\%$ & Tỷ lệ bảng danh mục đơn $6/17 \approx 35{,}3\% \le 40\%$ (\texttt{NguoiDung}, \texttt{Thuoc}, \texttt{QuyDoiDonViThuoc}, \texttt{NhaCungCap}, \texttt{KhachHang}, \texttt{KhuyenMai}); có 5 màn Master-Detail và 15 quy tắc nghiệp vụ \texttt{BR01--BR15}. & ĐẠT \\
-K3 & Gánh team \& Rửa commit với tỷ lệ Git 40--60\% & 124 non-merge commits (151 tổng kèm 27 merge/PR) cân bằng giữa TV1 (\texttt{Lam Quy Do}) 60 commits (48,4\%) và TV2 (\texttt{Tung}) 64 commits (51,6\%), rải đều 6 tuần từ 21/11 đến 25/12/2026. & ĐẠT \\
+K3 & Gánh team \& Rửa commit với tỷ lệ Git 40--60\% & 124 non-merge commits (151 tổng kèm 27 merge/PR) cân bằng giữa TV1 (\texttt{Lam Quy Do}) 60 commits (48,4\%) và TV2 (\texttt{Tung}) 64 commits (51,6\%), rải đều 5 tuần từ 21/11 đến 25/12/2026. & ĐẠT \\
 K4 & Unit Test hình thức không DB \& Mutation & 68/68 UnitTest chạy không cần DB/Infrastructure nhờ \texttt{Moq}; tiêu diệt 3/3 đột biến trong kiểm chứng Mutation; \texttt{SqlTransaction} Rollback thật. & ĐẠT \\
 K5 & Dead Code, Fake Pattern \& AI sinh code & 5 mẫu GoF vận hành thực qua Call Stack và 2 điểm mở rộng Live OCP; giải thích tường minh mã nguồn và kiểm soát RBAC HTTP 403. & ĐẠT \\
 \midrule

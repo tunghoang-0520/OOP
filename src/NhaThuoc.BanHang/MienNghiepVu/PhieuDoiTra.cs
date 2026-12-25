@@ -14,6 +14,7 @@ public sealed class PhieuDoiTra : ChungTuCoSo
     public const int SoGioHuyToiDa = 24;
 
     private readonly List<ChiTietPhieuDoiTra> _danhSachChiTiet = [];
+    private readonly bool _coTongTienHoanBanDau;
 
     public string MaPhieuDoiTra => MaChungTu;
     public int IdHoaDonGoc { get; private set; }
@@ -63,6 +64,7 @@ public sealed class PhieuDoiTra : ChungTuCoSo
         IdKhachHang = idKhachHang;
         LyDo = lyDo.Trim();
         TongTienHoan = tongTienHoan;
+        _coTongTienHoanBanDau = tongTienHoan > 0m;
     }
 
     public ChiTietPhieuDoiTra ThemDongChiTiet(
@@ -106,7 +108,7 @@ public sealed class PhieuDoiTra : ChungTuCoSo
         }
 
         _danhSachChiTiet.Add(dong);
-        if (TongTienHoan == 0m)
+        if (!_coTongTienHoanBanDau)
         {
             TinhLaiTong();
         }
@@ -159,6 +161,11 @@ public sealed class PhieuDoiTra : ChungTuCoSo
                 "Chỉ quản trị viên (Admin) mới có quyền hủy phiếu trả hàng (BR15).");
         }
 
+        if (thoiDiemHuy == default)
+        {
+            throw new NgoaiLeDuLieuKhongHopLe("Thời điểm hủy phiếu trả hàng không hợp lệ.");
+        }
+
         if (TrangThai == TrangThaiChungTu.DaHuy)
         {
             throw new NgoaiLeChuyenTrangThaiKhongHopLe(
@@ -172,14 +179,14 @@ public sealed class PhieuDoiTra : ChungTuCoSo
             throw new NgoaiLeDuLieuKhongHopLe("Bắt buộc nhập lý do khi hủy phiếu trả hàng.");
         }
 
+        if (thoiDiemHuy < NgayLap)
+        {
+            throw new NgoaiLeDuLieuKhongHopLe("Thời điểm hủy không được sớm hơn thời điểm lập phiếu trả hàng.");
+        }
+
         if (TrangThai == TrangThaiChungTu.HoanTat)
         {
             double soGioDaQua = (thoiDiemHuy - NgayLap).TotalHours;
-            if (soGioDaQua < 0d)
-            {
-                throw new NgoaiLeDuLieuKhongHopLe("Thời điểm hủy không được sớm hơn thời điểm lập phiếu trả hàng.");
-            }
-
             int gioiHanGio = soGioHuyToiDa is > 0 ? soGioHuyToiDa.Value : SoGioHuyToiDa;
             if (soGioDaQua > gioiHanGio)
             {

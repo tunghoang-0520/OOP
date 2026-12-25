@@ -423,8 +423,8 @@ UPDATE dbo.NhaCungCap SET NguoiLienHe = N'Vũ Hoàng Long',    HanThanhToanNgay 
 -- 12. DRUG GPP METADATA (Keep IdThuoc 1,2,3,7,8,12 OTC for sales tests)
 UPDATE dbo.Thuoc
 SET SoDangKy = N'VD-21912-14',
-    DangBaoChe = N'Viên nén bao phim', HamLuong = N'500mg',
-    NhaSanXuat = N'Dược Hậu Giang',
+    DangBaoChe = N'Viên nén bao phim', HamLuong = N'4mg',
+    NhaSanXuat = N'Dược phẩm Khánh Hòa',
     ViTriLuuTru = N'Kệ A1 - Tầng 1'
 WHERE IdThuoc = 1;
 

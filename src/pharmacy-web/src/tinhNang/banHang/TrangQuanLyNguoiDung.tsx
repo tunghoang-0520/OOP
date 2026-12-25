@@ -96,7 +96,7 @@ export function TrangQuanLyNguoiDung() {
               qlnd.setNguoiCanDatLaiMk(nguoi);
               qlnd.setMatKhauDatLaiMoi('');
             }}
-            title="Reset mật khẩu"
+            title="Đặt lại mật khẩu"
             className="p-1.5 rounded bg-surface-low hover:bg-surface-container text-primary cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
@@ -105,9 +105,10 @@ export function TrangQuanLyNguoiDung() {
             <>
               <button
                 type="button"
+                disabled={qlnd.thaoTacDoiKhoa.isPending}
                 onClick={() => qlnd.thaoTacDoiKhoa.mutate(nguoi)}
                 title={nguoi.dangHoatDong ? 'Khóa tài khoản' : 'Mở khóa'}
-                className="p-1.5 rounded bg-surface-low hover:bg-rose-50 text-on-surface-variant hover:text-error cursor-pointer"
+                className="p-1.5 rounded bg-surface-low hover:bg-rose-50 text-on-surface-variant hover:text-error cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {nguoi.dangHoatDong ? (
                   <Lock className="w-3.5 h-3.5" />
@@ -117,9 +118,10 @@ export function TrangQuanLyNguoiDung() {
               </button>
               <button
                 type="button"
+                disabled={qlnd.thaoTacXoa.isPending}
                 onClick={() => qlnd.setNguoiCanXoa(nguoi)}
                 title="Xóa tài khoản"
-                className="p-1.5 rounded bg-surface-low hover:bg-rose-50 text-on-surface-variant hover:text-error cursor-pointer"
+                className="p-1.5 rounded bg-surface-low hover:bg-rose-50 text-on-surface-variant hover:text-error cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -165,7 +167,7 @@ export function TrangQuanLyNguoiDung() {
             type="text"
             value={qlnd.tuKhoa}
             onChange={(suKien) => qlnd.setTuKhoa(suKien.target.value)}
-            placeholder="Tìm mã NV, username, họ tên..."
+            placeholder="Tìm mã NV, tên đăng nhập, họ tên..."
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input-border bg-surface-lowest text-xs transition-all duration-150 hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
           />
         </div>
@@ -225,6 +227,7 @@ export function TrangQuanLyNguoiDung() {
       <HopThoaiNguoiDung
         nguoiCanDatLaiMk={qlnd.nguoiCanDatLaiMk}
         matKhauDatLaiMoi={qlnd.matKhauDatLaiMoi}
+        dangDatLaiMk={qlnd.thaoTacDatLaiMk.isPending}
         khiThayDoiMatKhauDatLaiMoi={qlnd.setMatKhauDatLaiMoi}
         khiDongDatLaiMk={() => qlnd.setNguoiCanDatLaiMk(null)}
         khiXacNhanDatLaiMk={() => qlnd.thaoTacDatLaiMk.mutate()}

@@ -114,7 +114,7 @@ export function TrangDangNhap() {
           <div className="relative mt-6 px-3.5 py-2 rounded-lg bg-white/10 border border-white/15 flex items-center gap-2 text-xs font-semibold transition-all duration-300 hover:bg-white/15">
             <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse shrink-0" />
             <ShieldCheck className="w-4 h-4 text-secondary-fixed" />
-            <span>GPP Verified</span>
+            <span>Chuẩn GPP</span>
             <span className="text-teal-200/70">•</span>
             <span className="font-mono-data text-teal-100">v3.2.0</span>
           </div>
@@ -180,7 +180,7 @@ export function TrangDangNhap() {
               disabled={dangGui}
               className="w-full h-11 rounded-xl btn-primary-gradient text-white font-semibold text-sm cursor-pointer disabled:opacity-60 mt-2"
             >
-              {dangGui ? 'Đang xác thực PBKDF2...' : 'Đăng nhập vào hệ thống'}
+              {dangGui ? 'Đang xác thực...' : 'Đăng nhập vào hệ thống'}
             </button>
           </form>
         </div>

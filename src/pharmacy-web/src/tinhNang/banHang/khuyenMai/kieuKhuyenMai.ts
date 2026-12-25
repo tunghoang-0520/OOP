@@ -1,4 +1,4 @@
-import type { LoaiGiamGiaKhuyenMai } from '../../../thuVien/dinhDang';
+import type { HangKhachHang, LoaiGiamGiaKhuyenMai } from '../../../thuVien/dinhDang';
 
 export interface KhuyenMaiDto {
   id: number;
@@ -12,6 +12,9 @@ export interface KhuyenMaiDto {
   ngayKetThuc: string;
   dangHoatDong: boolean;
   moTa: string | null;
+  phamViApDung?: 'ToanHoaDon' | 'TheoThuoc' | number;
+  idThuocApDung?: number | null;
+  hangKhachHangToiThieu?: HangKhachHang | null;
   gioiHanLuotDung?: number | null;
   soLuotDaDung?: number;
 }

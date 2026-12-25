@@ -17,6 +17,45 @@ import {
 } from './kieuXuatHuy';
 import { inPhieuXuatHuy, inBienBanKiemKe } from './inPhieuXuatHuy';
 
+interface MucLoThuocFallbackDto {
+  dong: {
+    idLoThuoc: number;
+    maThuoc: string;
+    tenThuoc: string;
+    donViTinh: string;
+    soLo: string;
+    hanSuDung: string;
+    soLuongTon: number;
+    giaVonLichSu: number;
+  };
+}
+
+interface KetQuaLoThuocFallbackDto {
+  danhSachMuc: MucLoThuocFallbackDto[];
+}
+
+function taoChuoiSnapshotXuatHuy(params: {
+  disposalCode: string;
+  documentDate: string;
+  disposalType: LoaiXuatHuy;
+  reason: string;
+  notes: string;
+  lines: DongPhieuXuatHuy[];
+}) {
+  return JSON.stringify({
+    disposalCode: params.disposalCode.trim(),
+    documentDate: params.documentDate,
+    disposalType: params.disposalType,
+    reason: params.reason.trim(),
+    notes: params.notes.trim(),
+    lines: params.lines.map((l) => ({
+      idLoThuoc: l.idLoThuoc,
+      soLuongXuatHuy: l.soLuongXuatHuy,
+      giaVonLichSu: l.giaVonLichSu,
+    })),
+  });
+}
+
 export function useXuatHuyKho() {
   const { nguoiDung: user, coVaiTro } = useXacThuc();
   const { lamMoiNgay } = useLuongCanhBao();
@@ -36,6 +75,7 @@ export function useXuatHuyKho() {
   const [reason, setReason] = useState('Thuốc hết hạn / hư hỏng theo kiểm kê');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<DongPhieuXuatHuy[]>([]);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [addBatchId, setAddBatchId] = useState(0);
   const [addQty, setAddQty] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +92,11 @@ export function useXuatHuyKho() {
     queryFn: () => layApi<LoCoTheXuatHuyDto[]>('/api/xuat-huy/lo-co-the-huy'),
   });
 
+  const { data: allBatchesData } = useQuery({
+    queryKey: ['batches', 'disposal-fallback'],
+    queryFn: () => layApi<KetQuaLoThuocFallbackDto>('/api/lo-thuoc'),
+  });
+
   const {
     data: disposals = [],
     isLoading: loadingDisposals,
@@ -63,7 +108,11 @@ export function useXuatHuyKho() {
   });
 
   useEffect(() => {
-    if (batches.length === 0) return;
+    if (batches.length === 0) {
+      setCountRows([]);
+      setEvalResult(null);
+      return;
+    }
     setCountRows((prev) => {
       if (prev.length === 0) {
         return batches.map((b) => ({
@@ -96,6 +145,26 @@ export function useXuatHuyKho() {
   }, [batches]);
 
   const batchMap = useMemo(() => new Map(batches.map((b) => [b.idLoThuoc, b])), [batches]);
+  const batchDetailMap = useMemo(() => {
+    const map = new Map<number, LoCoTheXuatHuyDto>();
+    for (const muc of allBatchesData?.danhSachMuc ?? []) {
+      const d = muc.dong;
+      map.set(d.idLoThuoc, {
+        idLoThuoc: d.idLoThuoc,
+        maThuoc: d.maThuoc,
+        tenThuoc: d.tenThuoc,
+        donViTinh: d.donViTinh,
+        soLo: d.soLo,
+        hanSuDung: d.hanSuDung,
+        soLuongTon: d.soLuongTon,
+        giaVonLichSu: d.giaVonLichSu,
+      });
+    }
+    for (const b of batches) {
+      map.set(b.idLoThuoc, b);
+    }
+    return map;
+  }, [allBatchesData, batches]);
   const varianceRows = useMemo(() => countRows.filter((r) => r.soLuongThucTe !== r.soLuongSoSach), [countRows]);
 
   const filteredCountRows = useMemo(() => {
@@ -161,13 +230,27 @@ export function useXuatHuyKho() {
   const startNewDisposal = () => {
     setSelectedId(null); setCurrentStatus('Nhap'); setDisposalCode(`PXH-${Date.now().toString().slice(-6)}`);
     setDocumentDate(chuyenSangONhapNgayIso(new Date())); setDisposalType('HetHanHoacHuHong');
-    setReason('Thuốc hết hạn / hư hỏng'); setNotes(''); setLines([]); setError(null); setDisposalModalOpen(true);
+    setReason('Thuốc hết hạn / hư hỏng'); setNotes(''); setLines([]); setSavedSnapshot(null); setError(null); setDisposalModalOpen(true);
   };
 
   const selectDisposal = (d: PhieuXuatHuyDto) => {
+    const nextDate = chuyenSangONhapNgayIso(new Date(d.ngayLap));
+    const nextType = chuanHoaLoaiXuatHuy(d.loaiXuatHuy);
+    const nextNotes = d.ghiChu || '';
+    const nextLines = d.danhSachChiTiet.map((i) => ({ ...i }));
     setSelectedId(d.id); setCurrentStatus(d.trangThai); setDisposalCode(d.maPhieuXuatHuy);
-    setDocumentDate(chuyenSangONhapNgayIso(new Date(d.ngayLap))); setDisposalType(chuanHoaLoaiXuatHuy(d.loaiXuatHuy));
-    setReason(d.lyDoXuatHuy); setNotes(d.ghiChu || ''); setLines(d.danhSachChiTiet.map((i) => ({ ...i })));
+    setDocumentDate(nextDate); setDisposalType(nextType);
+    setReason(d.lyDoXuatHuy); setNotes(nextNotes); setLines(nextLines);
+    setSavedSnapshot(
+      taoChuoiSnapshotXuatHuy({
+        disposalCode: d.maPhieuXuatHuy,
+        documentDate: nextDate,
+        disposalType: nextType,
+        reason: d.lyDoXuatHuy,
+        notes: nextNotes,
+        lines: nextLines,
+      })
+    );
     setError(null); setDisposalModalOpen(true);
   };
 
@@ -176,13 +259,43 @@ export function useXuatHuyKho() {
     [disposals, selectedId]
   );
 
+  const currentSnapshot = useMemo(
+    () =>
+      taoChuoiSnapshotXuatHuy({
+        disposalCode,
+        documentDate,
+        disposalType,
+        reason,
+        notes,
+        lines,
+      }),
+    [disposalCode, documentDate, disposalType, reason, notes, lines]
+  );
+  const hasUnsavedChanges =
+    currentStatus === 'Nhap' && selectedId !== null && savedSnapshot !== null && currentSnapshot !== savedSnapshot;
+
   const handlePrintStockCount = () => inBienBanKiemKe(countRows, countRefDate, user?.hoTen || user?.tenDangNhap || 'Nhân viên kho');
 
-  const handlePrintDisposal = () => inPhieuXuatHuy({
-    lines, batchMap, disposalCode, documentDate, disposalType, currentStatus, reason, notes, totalLoss,
-    creatorName: user?.hoTen || user?.tenDangNhap || 'Thủ kho',
-    approverName: currentStatus === 'HoanTat' ? 'Admin' : 'Chưa duyệt',
-  });
+  const handlePrintDisposal = () => {
+    const creatorName = selectedDisposalRecord?.idNguoiLap
+      ? (selectedDisposalRecord.idNguoiLap === user?.idNguoiDung
+          ? (user.hoTen || user.tenDangNhap)
+          : `Mã NV #${selectedDisposalRecord.idNguoiLap}`)
+      : (user?.hoTen || user?.tenDangNhap || 'Thủ kho');
+    const approverName = currentStatus === 'HoanTat'
+      ? (selectedDisposalRecord?.idNguoiDuyet
+          ? (selectedDisposalRecord.idNguoiDuyet === user?.idNguoiDung
+              ? (user.hoTen || user.tenDangNhap)
+              : `Mã NV #${selectedDisposalRecord.idNguoiDuyet}`)
+          : 'Không rõ')
+      : 'Chưa duyệt';
+
+    inPhieuXuatHuy({
+      lines, batchMap: batchDetailMap, disposalCode, documentDate, disposalType, currentStatus, reason, notes, totalLoss,
+      creatorName,
+      approverName,
+    });
+  };
 
   const saveDraftMutation = useMutation({
     mutationFn: async () => {
@@ -190,11 +303,24 @@ export function useXuatHuyKho() {
       if (!reason.trim()) throw new Error('Lý do xuất hủy không được để trống.');
       if (lines.length === 0) throw new Error('Biên bản phải có ít nhất 1 lô thuốc.');
       const payload = { maPhieuXuatHuy: disposalCode.trim(), ngayLap: documentDate, loaiXuatHuy: disposalType, lyDoXuatHuy: reason.trim(), ghiChu: notes.trim() || null, danhSachChiTiet: lines };
-      if (selectedId) { await guiPutApi(`/api/xuat-huy/${selectedId}`, payload); return selectedId; }
+      const snapshot = taoChuoiSnapshotXuatHuy({
+        disposalCode,
+        documentDate,
+        disposalType,
+        reason,
+        notes,
+        lines,
+      });
+      if (selectedId) { await guiPutApi(`/api/xuat-huy/${selectedId}`, payload); return { id: selectedId, snapshot }; }
       const res = await guiPostApi<{ id: number }>('/api/xuat-huy', payload);
-      return res.id;
+      return { id: res.id, snapshot };
     },
-    onSuccess: (id) => { toast.success('Đã lưu biên bản xuất hủy nháp.'); setSelectedId(id); qc.invalidateQueries({ queryKey: ['disposals'] }); },
+    onSuccess: ({ id, snapshot }) => {
+      toast.success('Đã lưu biên bản xuất hủy nháp.');
+      setSelectedId(id);
+      setSavedSnapshot(snapshot);
+      qc.invalidateQueries({ queryKey: ['disposals'] });
+    },
     onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Lỗi lưu biên bản.'),
   });
 
@@ -220,21 +346,31 @@ export function useXuatHuyKho() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: async () => { if (selectedId) await guiPostApi(`/api/xuat-huy/${selectedId}/huy`, { lyDo: 'Hủy bản nháp' }); },
-    onSuccess: () => { toast.success('Đã hủy biên bản nháp.'); setCurrentStatus('DaHuy'); qc.invalidateQueries({ queryKey: ['disposals'] }); },
+    mutationFn: async () => {
+      if (!selectedId) return false;
+      if (!window.confirm('Bạn có chắc chắn muốn hủy biên bản xuất hủy nháp này?')) return false;
+      await guiPostApi(`/api/xuat-huy/${selectedId}/huy`, { lyDo: 'Hủy bản nháp' });
+      return true;
+    },
+    onSuccess: (daHuy) => {
+      if (!daHuy) return;
+      toast.success('Đã hủy biên bản nháp.');
+      setCurrentStatus('DaHuy');
+      qc.invalidateQueries({ queryKey: ['disposals'] });
+    },
     onError: (e) => setError(e instanceof LoiApi || e instanceof Error ? e.message : 'Không thể hủy nháp.'),
   });
 
   return {
     user, isAdmin, activeTab, setActiveTab,
-    countRefDate, setCountRefDate, countRows, setCountRows, evalResult,
-    selectedId, selectedDisposalRecord, currentStatus, disposalCode, setDisposalCode, documentDate, setDocumentDate,
+    countRefDate, setCountRefDate, countRows, setCountRows, evalResult, setEvalResult,
+    selectedId, selectedDisposalRecord, currentStatus, hasUnsavedChanges, disposalCode, setDisposalCode, documentDate, setDocumentDate,
     disposalType, setDisposalType, reason, setReason, notes, setNotes, lines, setLines,
     addBatchId, setAddBatchId, addQty, setAddQty, error,
     countSearch, setCountSearch, countFilter, setCountFilter,
     batchSearch, setBatchSearch, batchDropdownOpen, setBatchDropdownOpen,
     disposalModalOpen, setDisposalModalOpen, disposalSearch, setDisposalSearch,
-    batches, loadingDisposals, disposalsError, isDisposalsError, batchMap, varianceRows, filteredCountRows,
+    batches, loadingDisposals, disposalsError, isDisposalsError, batchMap, batchDetailMap, varianceRows, filteredCountRows,
     expiredSuggestedBatches, filteredDisposalBatches, totalLoss, filteredDisposals,
     evaluateMutation, transferToDisposal,
     startNewDisposal, selectDisposal, handlePrintStockCount, handlePrintDisposal,

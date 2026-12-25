@@ -58,6 +58,7 @@ internal static class BoKiemTraHopLeThanhToan
 
         foreach (YeuCauDongBanHang matHang in danhSachMatHang)
         {
+            if (matHang is null) throw new NgoaiLeDuLieuKhongHopLe("Danh sách mặt hàng bán không được chứa phần tử null.");
             if (matHang.IdThuoc <= 0) throw new NgoaiLeDuLieuKhongHopLe("Mã thuốc cần bán phải lớn hơn 0.");
             if (matHang.SoLuong <= 0) throw new NgoaiLeDuLieuKhongHopLe("Số lượng bán của từng thuốc phải lớn hơn 0.");
             if (matHang.HeSoQuyDoi < 1) throw new NgoaiLeDuLieuKhongHopLe("Tỷ lệ quy đổi đơn vị phải lớn hơn hoặc bằng 1.");

@@ -35,6 +35,11 @@ public sealed class DonViCongViecSql : IDonViCongViec, IDangKySauCommit
                 _ketNoi = _nhaMayKetNoi.TaoKetNoi();
             }
 
+            if (_ketNoi.State == ConnectionState.Broken)
+            {
+                _ketNoi.Close();
+            }
+
             if (_ketNoi.State != ConnectionState.Open)
             {
                 _ketNoi.Open();

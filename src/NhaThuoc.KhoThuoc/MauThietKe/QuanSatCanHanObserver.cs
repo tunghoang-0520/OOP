@@ -19,8 +19,18 @@ public sealed class QuanSatCanHanObserver :
     private readonly object _khoaDongBo = new();
     private bool _daDangKy;
 
-    public DateTime? ThoiDiemHoaDonHoanTatCuoi { get; private set; }
-    public string? MaHoaDonCuoi { get; private set; }
+    private DateTime? _thoiDiemHoaDonHoanTatCuoi;
+    private string? _maHoaDonCuoi;
+
+    public DateTime? ThoiDiemHoaDonHoanTatCuoi
+    {
+        get { lock (_khoaDongBo) { return _thoiDiemHoaDonHoanTatCuoi; } }
+    }
+
+    public string? MaHoaDonCuoi
+    {
+        get { lock (_khoaDongBo) { return _maHoaDonCuoi; } }
+    }
 
     public event Action<IReadOnlyList<MucCanhBaoKho>>? CanhBaoDaThayDoi;
 
@@ -162,8 +172,8 @@ public sealed class QuanSatCanHanObserver :
         IReadOnlyList<MucCanhBaoKho> banChup;
         lock (_khoaDongBo)
         {
-            ThoiDiemHoaDonHoanTatCuoi = suKienMien.ThoiDiemHoanTat;
-            MaHoaDonCuoi = suKienMien.MaHoaDon;
+            _thoiDiemHoaDonHoanTatCuoi = suKienMien.ThoiDiemHoanTat;
+            _maHoaDonCuoi = suKienMien.MaHoaDon;
 
             banChup = _cacCanhBaoDangHoatDong.Values
                 .OrderByDescending(canhBao => canhBao.MucDo)

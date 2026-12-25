@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NhaThuoc.BanHang.MauThietKe;
 using NhaThuoc.BanHang.DichVu;
+using NhaThuoc.WebApi.TrungGian;
 
 namespace NhaThuoc.WebApi.DieuKhien;
 
 [Authorize]
+[ChucNangPhanQuyen("pos", ChiDoc = true)]
 [ApiController]
 [Route("api/vietqr")]
 public sealed class VietQrController : ControllerBase

@@ -178,6 +178,7 @@ export function TrangDanhMucKhuyenMai() {
         selectedIsActive={qlkm.trangThaiHoatDongDangChon}
         error={qlkm.loiBieuMau}
         isSaving={qlkm.thaoTacLuu.isPending}
+        isToggling={qlkm.thaoTacDoiTrangThai.isPending}
         isDeleting={qlkm.thaoTacXoa.isPending}
         onCopyPromoCode={qlkm.saoChepMaKhuyenMai}
         onGeneratePromoCode={qlkm.tuSinhMaKhuyenMai}

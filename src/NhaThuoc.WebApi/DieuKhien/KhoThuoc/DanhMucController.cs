@@ -5,6 +5,7 @@ using NhaThuoc.KhoThuoc.DichVu;
 using NhaThuoc.DungChung.HopDong;
 using NhaThuoc.DungChung.HopDong.DuLieuTruyen;
 using NhaThuoc.DungChung.MienNghiepVu;
+using NhaThuoc.DungChung.NgoaiLe;
 using NhaThuoc.DungChung.BaoMat;
 using NhaThuoc.WebApi.HopDong;
 using NhaThuoc.WebApi.TrungGian;
@@ -133,7 +134,13 @@ public sealed class DanhMucController : ControllerBase
         int id,
         [FromBody] YeuCauLuuQuyDoiDonVi yeuCau)
     {
-        var danhSach = (yeuCau?.CacMuc ?? [])
+        IReadOnlyList<YeuCauMucQuyDoiDonVi> cacMuc = yeuCau?.CacMuc ?? [];
+        if (cacMuc.Any(muc => muc is null))
+        {
+            throw new NgoaiLeDuLieuKhongHopLe("Mục quy đổi đơn vị tính không được để trống (null).");
+        }
+
+        var danhSach = cacMuc
             .Select((muc, chiSo) => new QuyDoiDonViThuoc(
                 idThuoc: id,
                 tenDonVi: muc.TenDonVi,

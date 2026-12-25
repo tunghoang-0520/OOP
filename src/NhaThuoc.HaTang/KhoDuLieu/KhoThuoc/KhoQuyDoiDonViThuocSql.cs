@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.Data.SqlClient;
 using NhaThuoc.DungChung.HopDong;
 using NhaThuoc.DungChung.MienNghiepVu;
+using NhaThuoc.DungChung.NgoaiLe;
 using NhaThuoc.HaTang.DuLieu;
 using NhaThuoc.KhoThuoc.KhoDuLieu;
 
@@ -76,36 +77,74 @@ public sealed class KhoQuyDoiDonViThuocSql : IKhoQuyDoiDonViThuoc
     {
         ArgumentNullException.ThrowIfNull(danhSachQuyDoi);
 
-        TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
+        if (donViCongViec is not null)
         {
-            const string deleteSql = "DELETE FROM dbo.QuyDoiDonViThuoc WHERE IdThuoc = @IdThuoc;";
-            using (var lenhXoa = TroGiupKhoSql.TaoLenh(ketNoi, giaoDich, deleteSql, _nhaMayKetNoi.ThoiGianChoLenhGiay))
+            TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
             {
-                TroGiupKhoSql.ThemThamSo(lenhXoa, "@IdThuoc", SqlDbType.Int, idThuoc);
-                lenhXoa.ExecuteNonQuery();
-            }
+                ThucThiThayThe(ketNoi, giaoDich, idThuoc, danhSachQuyDoi);
+            });
+            return;
+        }
 
-            const string insertSql = """
-                INSERT INTO dbo.QuyDoiDonViThuoc
-                    (IdThuoc, TenDonVi, HeSoQuyDoi, GiaBan, LaDonViCoSo, ThuTuHienThi, NgayTao, NgayCapNhat)
-                VALUES
-                    (@IdThuoc, @TenDonVi, @HeSoQuyDoi, @GiaBan, @LaDonViCoSo, @ThuTuHienThi, @NgayTao, @NgayCapNhat);
-                """;
-
-            foreach (QuyDoiDonViThuoc muc in danhSachQuyDoi)
+        try
+        {
+            using var ketNoi = _nhaMayKetNoi.TaoKetNoi();
+            ketNoi.Open();
+            using var giaoDich = ketNoi.BeginTransaction();
+            try
             {
-                using var lenhThem = TroGiupKhoSql.TaoLenh(ketNoi, giaoDich, insertSql, _nhaMayKetNoi.ThoiGianChoLenhGiay);
-                TroGiupKhoSql.ThemThamSo(lenhThem, "@IdThuoc", SqlDbType.Int, idThuoc);
-                TroGiupKhoSql.ThemThamSo(lenhThem, "@TenDonVi", SqlDbType.NVarChar, muc.TenDonVi);
-                TroGiupKhoSql.ThemThamSo(lenhThem, "@HeSoQuyDoi", SqlDbType.Int, muc.HeSoQuyDoi);
-                TroGiupKhoSql.ThemThamSoDecimal(lenhThem, "@GiaBan", muc.GiaBan);
-                TroGiupKhoSql.ThemThamSo(lenhThem, "@LaDonViCoSo", SqlDbType.Bit, muc.LaDonViCoSo);
-                TroGiupKhoSql.ThemThamSo(lenhThem, "@ThuTuHienThi", SqlDbType.Int, muc.ThuTuHienThi);
-                TroGiupKhoSql.ThemThamSo(lenhThem, "@NgayTao", SqlDbType.DateTime2, muc.NgayTao);
-                TroGiupKhoSql.ThemThamSo(lenhThem, "@NgayCapNhat", SqlDbType.DateTime2, muc.NgayCapNhat);
-                lenhThem.ExecuteNonQuery();
+                ThucThiThayThe(ketNoi, giaoDich, idThuoc, danhSachQuyDoi);
+                giaoDich.Commit();
             }
-        });
+            catch
+            {
+                if (giaoDich.Connection is not null)
+                {
+                    giaoDich.Rollback();
+                }
+
+                throw;
+            }
+        }
+        catch (SqlException ngoaiLe)
+        {
+            throw new NgoaiLeTruyCapDuLieu($"Lỗi cập nhật quy đổi đơn vị thuốc: {ngoaiLe.Message}", ngoaiLe);
+        }
+    }
+
+    private void ThucThiThayThe(
+        SqlConnection ketNoi,
+        SqlTransaction? giaoDich,
+        int idThuoc,
+        IReadOnlyList<QuyDoiDonViThuoc> danhSachQuyDoi)
+    {
+        const string deleteSql = "DELETE FROM dbo.QuyDoiDonViThuoc WHERE IdThuoc = @IdThuoc;";
+        using (var lenhXoa = TroGiupKhoSql.TaoLenh(ketNoi, giaoDich, deleteSql, _nhaMayKetNoi.ThoiGianChoLenhGiay))
+        {
+            TroGiupKhoSql.ThemThamSo(lenhXoa, "@IdThuoc", SqlDbType.Int, idThuoc);
+            lenhXoa.ExecuteNonQuery();
+        }
+
+        const string insertSql = """
+            INSERT INTO dbo.QuyDoiDonViThuoc
+                (IdThuoc, TenDonVi, HeSoQuyDoi, GiaBan, LaDonViCoSo, ThuTuHienThi, NgayTao, NgayCapNhat)
+            VALUES
+                (@IdThuoc, @TenDonVi, @HeSoQuyDoi, @GiaBan, @LaDonViCoSo, @ThuTuHienThi, @NgayTao, @NgayCapNhat);
+            """;
+
+        foreach (QuyDoiDonViThuoc muc in danhSachQuyDoi)
+        {
+            using var lenhThem = TroGiupKhoSql.TaoLenh(ketNoi, giaoDich, insertSql, _nhaMayKetNoi.ThoiGianChoLenhGiay);
+            TroGiupKhoSql.ThemThamSo(lenhThem, "@IdThuoc", SqlDbType.Int, idThuoc);
+            TroGiupKhoSql.ThemThamSo(lenhThem, "@TenDonVi", SqlDbType.NVarChar, muc.TenDonVi);
+            TroGiupKhoSql.ThemThamSo(lenhThem, "@HeSoQuyDoi", SqlDbType.Int, muc.HeSoQuyDoi);
+            TroGiupKhoSql.ThemThamSoDecimal(lenhThem, "@GiaBan", muc.GiaBan);
+            TroGiupKhoSql.ThemThamSo(lenhThem, "@LaDonViCoSo", SqlDbType.Bit, muc.LaDonViCoSo);
+            TroGiupKhoSql.ThemThamSo(lenhThem, "@ThuTuHienThi", SqlDbType.Int, muc.ThuTuHienThi);
+            TroGiupKhoSql.ThemThamSo(lenhThem, "@NgayTao", SqlDbType.DateTime2, muc.NgayTao);
+            TroGiupKhoSql.ThemThamSo(lenhThem, "@NgayCapNhat", SqlDbType.DateTime2, muc.NgayCapNhat);
+            lenhThem.ExecuteNonQuery();
+        }
     }
 
     private static QuyDoiDonViThuoc AnhXa(SqlDataReader boDoc)

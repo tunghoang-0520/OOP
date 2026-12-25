@@ -40,12 +40,12 @@ public sealed partial class DichVuXacThucNguoiDung
             throw new NgoaiLeQuyTacNghiepVu("Tên đăng nhập hoặc mật khẩu không chính xác.");
         }
 
-        nguoiDung.DamBaoTaiKhoanHoatDong();
-
         if (!nguoiDung.XacThucMatKhau(matKhauThuan, _boBamMatKhau))
         {
             throw new NgoaiLeQuyTacNghiepVu("Tên đăng nhập hoặc mật khẩu không chính xác.");
         }
+
+        nguoiDung.DamBaoTaiKhoanHoatDong();
 
         _nguoiDungHienTai.DatNguoiDungHienTai(nguoiDung.Id, nguoiDung.TenDangNhap, nguoiDung.HoTen, nguoiDung.VaiTro);
         return nguoiDung;
@@ -56,8 +56,10 @@ public sealed partial class DichVuXacThucNguoiDung
     public NguoiDung LayHoSoNguoiDungHienTai()
     {
         int idNguoiDungHienTai = KiemTraVaiTro.YeuCauIdNguoiDungHienTai(_nguoiDungHienTai);
-        return _khoNguoiDung.LayTheoId(idNguoiDungHienTai)
+        NguoiDung nguoiDung = _khoNguoiDung.LayTheoId(idNguoiDungHienTai)
             ?? throw new NgoaiLeQuyTacNghiepVu("Không tìm thấy tài khoản hiện đang đăng nhập.");
+        nguoiDung.DamBaoTaiKhoanHoatDong();
+        return nguoiDung;
     }
 
     public void DoiMatKhauCaNhan(string matKhauHienTai, string matKhauMoi)

@@ -350,13 +350,14 @@ export function TrangDanhMucKhachHang() {
                 {idDangChon && (
                   <button
                     type="button"
+                    disabled={thaoTacDoiTrangThai.isPending || thaoTacLuu.isPending}
                     onClick={() =>
                       thaoTacDoiTrangThai.mutate({
                         id: idDangChon,
                         trangThaiMoi: !trangThaiHoatDongDangChon,
                       })
                     }
-                    className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer"
+                    className="group inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border-hairline bg-surface-lowest hover:border-primary hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 text-xs font-semibold text-primary transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {trangThaiHoatDongDangChon ? (
                       <Lock className="w-4 h-4 text-error" />

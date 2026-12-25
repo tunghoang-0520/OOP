@@ -95,9 +95,12 @@ IF @IdPhieuNhapBien IS NULL
 BEGIN
     DECLARE @IdNccMau INT = (SELECT TOP 1 IdNhaCungCap FROM dbo.NhaCungCap ORDER BY IdNhaCungCap ASC);
     DECLARE @IdNguoiDungMau INT = (SELECT TOP 1 IdNguoiDung FROM dbo.NguoiDung ORDER BY IdNguoiDung ASC);
-    INSERT INTO dbo.PhieuNhap (MaPhieuNhap, NgayLap, IdNhaCungCap, IdNguoiLap, TrangThai, TongTienNhap, GhiChu, NgayTao)
-    VALUES (N'PNK-BOUND-001', SYSDATETIME(), @IdNccMau, @IdNguoiDungMau, 2, 0, N'Phiếu nhập khởi tạo dữ liệu biên', SYSDATETIME());
-    SET @IdPhieuNhapBien = SCOPE_IDENTITY();
+    IF @IdNccMau IS NOT NULL AND @IdNguoiDungMau IS NOT NULL
+    BEGIN
+        INSERT INTO dbo.PhieuNhap (MaPhieuNhap, NgayLap, IdNhaCungCap, IdNguoiLap, TrangThai, TongTienNhap, GhiChu, NgayTao)
+        VALUES (N'PNK-BOUND-001', SYSDATETIME(), @IdNccMau, @IdNguoiDungMau, 2, 0, N'Phiếu nhập khởi tạo dữ liệu biên', SYSDATETIME());
+        SET @IdPhieuNhapBien = SCOPE_IDENTITY();
+    END
 END
 
 IF @IdThuocPara IS NOT NULL AND @IdPhieuNhapBien IS NOT NULL

@@ -178,6 +178,7 @@ export function HopThoaiThuoc({ trangThai }: { trangThai: TrangThaiDanhMucThuoc 
                   <input
                     type="number"
                     min={0}
+                    step={1}
                     disabled={!coQuyenSua}
                     value={dinhMucTonToiThieu}
                     onChange={(suKien) => datDinhMucTonToiThieu(suKien.target.value)}
@@ -329,8 +330,9 @@ export function HopThoaiThuoc({ trangThai }: { trangThai: TrangThaiDanhMucThuoc 
               {idDangChon && (
                 <button
                   type="button"
+                  disabled={thaoTacDoiTrangThai.isPending || thaoTacLuu.isPending}
                   onClick={() => thaoTacDoiTrangThai.mutate({ id: idDangChon, trangThaiTiepTheo: !dangHoatDongDangChon })}
-                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
                 >
                   {dangHoatDongDangChon ? <Lock className="w-4 h-4 text-error" /> : <Unlock className="w-4 h-4 text-tertiary" />}
                   <span>{dangHoatDongDangChon ? 'Khóa' : 'Mở'}</span>

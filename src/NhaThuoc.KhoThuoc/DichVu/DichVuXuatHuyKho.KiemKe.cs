@@ -42,11 +42,10 @@ public sealed partial class DichVuXuatHuy
 
             string nhanTrangThai;
             if (daHetHan) { nhanTrangThai = "Hết hạn (cần hủy)"; soHetHan++; }
-            else if (chenhLech < 0) { nhanTrangThai = "Thiếu hụt / hỏng"; soThieu++; }
+            else if (chenhLech < 0) { nhanTrangThai = "Thiếu hụt / hỏng"; soThieu++; tongDonViThieu += -chenhLech; }
             else if (chenhLech > 0) { nhanTrangThai = "Thừa kiểm kê"; soThua++; }
             else { nhanTrangThai = "Khớp sổ sách"; soKhop++; }
 
-            if (chenhLech < 0) tongDonViThieu += -chenhLech;
             tongThietHaiThieu += thietHaiThieu;
 
             danhSachMuc.Add(new MucChenhLechKiemKe(

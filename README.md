@@ -24,7 +24,8 @@
 | Ma trận ca kiểm thử (`85/85 PASS`) | [`docs/Test_Matrix.md`](docs/Test_Matrix.md) |
 | Bộ sơ đồ phân tích & thiết kế (Mermaid + PDF) | [`docs/Diagrams/`](docs/Diagrams/) |
 | Hướng dẫn chấm & tự kiểm toán | [`docs/huongdanchamdiem.md`](docs/huongdanchamdiem.md) |
-| Video demo (3–5 phút) | *(Dán link video tại đây)* |
+| Video demo (3–5 phút) | [docs/Demo_PharmCarePro.mp4](docs/Demo_PharmCarePro.mp4) |
+| Gói nộp bài đầy đủ (ZIP) | [`Nhom6_174374_PharmCarePro.zip`](Nhom6_174374_PharmCarePro.zip) |
 
 ---
 
@@ -74,7 +75,7 @@ dotnet run --project src\NhaThuoc.WebApi
 - **SQL instance khác `.\SQLEXPRESS`:** chạy `.\Database\KhoiTaoLaiCSDL.ps1 -ServerInstance "<instance>"`, sao chép `appsettings.example.json` thành `appsettings.json` và sửa `ConnectionStrings:PharmacyDb`.
 - **Dev Frontend (Hot Reload):** `npm --prefix src\pharmacy-web run dev` → `http://localhost:5173`.
 - **Đổi cổng / tắt tự mở trình duyệt:** đặt biến môi trường `ASPNETCORE_URLS` hoặc `PHARMACY_NO_BROWSER=1`.
-- **Đóng gói bản phát hành:** chạy `.\BuildRelease.ps1` để tạo `package\PharmCarePro-win-x64.zip`.
+- **Đóng gói bản phát hành & gói nộp bài:** chạy `.\BuildRelease.ps1` để tạo `package\PharmCarePro-win-x64.zip`; gói nộp tổng hợp đã đóng gói tại [`Nhom6_174374_PharmCarePro.zip`](Nhom6_174374_PharmCarePro.zip).
 
 ---
 

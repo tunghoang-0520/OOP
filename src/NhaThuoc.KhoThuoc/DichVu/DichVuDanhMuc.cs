@@ -82,6 +82,11 @@ public sealed class DichVuDanhMuc
         Thuoc thuoc = _khoThuoc.LayTheoId(idThuoc)
             ?? throw new NgoaiLeDuLieuKhongHopLe($"Không tìm thấy thuốc #{idThuoc}.");
 
+        if (!thuoc.DangHoatDong)
+        {
+            throw new NgoaiLeQuyTacNghiepVu($"Thuốc '{thuoc.TenThuoc}' đã ngừng kinh doanh, không thể cập nhật quy đổi đơn vị.");
+        }
+
         ArgumentNullException.ThrowIfNull(danhSachMuc);
 
         var tapDonVi = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -90,6 +95,17 @@ public sealed class DichVuDanhMuc
 
         foreach (QuyDoiDonViThuoc muc in danhSachMuc)
         {
+            if (muc is null)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe("Danh sách quy đổi đơn vị chứa phần tử rỗng (null).");
+            }
+
+            if (!muc.LaDonViCoSo && muc.HeSoQuyDoi == 1)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe(
+                    $"Đơn vị '{muc.TenDonVi}' không phải đơn vị cơ sở nên hệ số quy đổi phải lớn hơn 1.");
+            }
+
             if (!tapDonVi.Add(muc.TenDonVi))
             {
                 throw new NgoaiLeDuLieuKhongHopLe($"Đơn vị tính '{muc.TenDonVi}' bị trùng lặp trong bảng quy đổi.");
@@ -102,6 +118,16 @@ public sealed class DichVuDanhMuc
                 giaBan: muc.GiaBan,
                 laDonViCoSo: muc.LaDonViCoSo,
                 thuTuHienThi: thuTu++));
+        }
+
+        if (danhSachChuanHoa.Count > 0)
+        {
+            int soDonViCoSo = danhSachChuanHoa.Count(muc => muc.LaDonViCoSo);
+            if (soDonViCoSo != 1)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe(
+                    $"Bảng quy đổi đơn vị phải có đúng 1 đơn vị cơ sở (hiện có {soDonViCoSo}).");
+            }
         }
 
         if (_donViCongViec is not null)
@@ -283,6 +309,12 @@ public sealed class DichVuDanhMuc
         }
         else
         {
+            if (nhaCungCap.CongNoHienTai > 0m)
+            {
+                throw new NgoaiLeQuyTacNghiepVu(
+                    $"Nhà cung cấp '{nhaCungCap.TenNhaCungCap}' còn công nợ {nhaCungCap.CongNoHienTai:#,##0} VNĐ. Vui lòng tất toán công nợ trước khi ngừng hợp tác.");
+            }
+
             nhaCungCap.VoHieuHoa();
         }
 

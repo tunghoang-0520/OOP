@@ -112,10 +112,10 @@ public sealed class DichVuMaTranPhanQuyen
                 string? quyenThuKho = ChuanHoaQuyen(capNhat.QuyenThuKho);
                 string? quyenDuocSi = ChuanHoaQuyen(capNhat.QuyenDuocSi);
 
-                if (macDinh.KhoaQuanTriVien && string.IsNullOrWhiteSpace(quyenQuanTri))
+                if (macDinh.KhoaQuanTriVien && !string.Equals(quyenQuanTri, "Toàn quyền", StringComparison.Ordinal))
                 {
                     throw new NgoaiLeDuLieuKhongHopLe(
-                        $"Không thể thu hồi quyền Quản trị viên (Admin) đối với chức năng '{macDinh.TenChucNang}'.");
+                        $"Không thể thu hồi hoặc hạ quyền Quản trị viên (Admin) đối với chức năng '{macDinh.TenChucNang}'. Bắt buộc giữ 'Toàn quyền'.");
                 }
 
                 danhSachMoi.Add(macDinh with

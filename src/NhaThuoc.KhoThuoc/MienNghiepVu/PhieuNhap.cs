@@ -178,8 +178,10 @@ public sealed class PhieuNhap : ChungTuCoSo
             throw new NgoaiLeQuyTacNghiepVu($"Số lô '{soLoMoiChuanHoa}' của thuốc #{idThuoc} bị trùng trong phiếu nhập.");
         }
 
+        var chiTietKiemTra = new ChiTietPhieuNhap(idThuoc, soLoMoi, ngaySanXuat, hanSuDung, soLuong, donGiaNhap, Id);
+        chiTietKiemTra.KiemTraHanDungKhiNhap(NgayLap);
+
         mucTieu.CapNhatDong(soLoMoi, ngaySanXuat, hanSuDung, soLuong, donGiaNhap, thoiDiemHienTai);
-        mucTieu.KiemTraHanDungKhiNhap(NgayLap);
         TinhLaiTienVat();
         DanhDauCapNhat(thoiDiemHienTai);
     }
@@ -204,6 +206,12 @@ public sealed class PhieuNhap : ChungTuCoSo
     {
         DamBaoTrangThai(TrangThaiChungTu.Nhap, "duyệt nhập kho");
         KiemTraBatBienNghiepVu();
+
+        DateTime ngayDuyet = thoiDiemHienTai ?? DateTime.Now;
+        foreach (var dong in _danhSachChiTiet)
+        {
+            dong.KiemTraHanDungKhiNhap(ngayDuyet);
+        }
 
         TrangThai = TrangThaiChungTu.HoanTat;
         DanhDauCapNhat(thoiDiemHienTai);
@@ -261,7 +269,7 @@ public sealed class PhieuNhap : ChungTuCoSo
         if (PhanTramVat > 0m)
         {
             decimal sauChietKhau = Math.Max(0m, TinhTamTinh() - SoTienChietKhau);
-            SoTienVat = Math.Round(sauChietKhau * PhanTramVat / 100m, 2, MidpointRounding.AwayFromZero);
+            SoTienVat = Math.Round(sauChietKhau * (PhanTramVat / 100m), 0, MidpointRounding.AwayFromZero);
         }
     }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -36,6 +36,7 @@ export function HopThoaiQuyDoiDonVi({
   const boNhoTruyVan = useQueryClient();
   const [cacDong, datCacDong] = useState<DongDonViCoTheSua[]>([]);
   const [loi, datLoi] = useState<string | null>(null);
+  const daKhoiTaoIdRef = useRef<number | null>(null);
 
   const { data: duLieuHienCo, isLoading: dangTai } = useQuery({
     queryKey: ['drug-unit-conversions', idThuoc],
@@ -44,7 +45,12 @@ export function HopThoaiQuyDoiDonVi({
   });
 
   useEffect(() => {
-    if (!dangMo || dangTai) return;
+    if (!dangMo) {
+      daKhoiTaoIdRef.current = null;
+      return;
+    }
+    if (dangTai || daKhoiTaoIdRef.current === idThuoc) return;
+    daKhoiTaoIdRef.current = idThuoc;
     datLoi(null);
     if (duLieuHienCo && duLieuHienCo.length > 0) {
       datCacDong(
@@ -65,7 +71,7 @@ export function HopThoaiQuyDoiDonVi({
         },
       ]);
     }
-  }, [dangMo, dangTai, duLieuHienCo, donViCoSo, giaCoSo]);
+  }, [dangMo, dangTai, idThuoc, duLieuHienCo, donViCoSo, giaCoSo]);
 
   const thaoTacLuu = useMutation({
     mutationFn: () => {

@@ -15,9 +15,18 @@ export function dinhDangSo(giaTri: number | null | undefined): string {
   return conSo.toLocaleString('vi-VN');
 }
 
+function phanTichNgayDiaPhuong(giaTri: string | Date): Date {
+  if (giaTri instanceof Date) return giaTri;
+  const khopNgayIso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(giaTri.trim());
+  if (khopNgayIso) {
+    return new Date(Number(khopNgayIso[1]), Number(khopNgayIso[2]) - 1, Number(khopNgayIso[3]));
+  }
+  return new Date(giaTri);
+}
+
 export function dinhDangNgay(giaTri: string | Date | null | undefined): string {
   if (!giaTri) return '—';
-  const ngay = typeof giaTri === 'string' ? new Date(giaTri) : giaTri;
+  const ngay = phanTichNgayDiaPhuong(giaTri);
   if (Number.isNaN(ngay.getTime())) return '—';
   const chuoiNgay = String(ngay.getDate()).padStart(2, '0');
   const chuoiThang = String(ngay.getMonth() + 1).padStart(2, '0');
@@ -27,7 +36,7 @@ export function dinhDangNgay(giaTri: string | Date | null | undefined): string {
 
 export function dinhDangNgayGio(giaTri: string | Date | null | undefined): string {
   if (!giaTri) return '—';
-  const ngay = typeof giaTri === 'string' ? new Date(giaTri) : giaTri;
+  const ngay = phanTichNgayDiaPhuong(giaTri);
   if (Number.isNaN(ngay.getTime())) return '—';
   const gio = String(ngay.getHours()).padStart(2, '0');
   const phut = String(ngay.getMinutes()).padStart(2, '0');
@@ -84,11 +93,17 @@ export function dichTrangThaiLoThuoc(trangThai: TrangThaiLoThuoc): string {
   }
 }
 
-export function dichPhuongThucThanhToan(phuongThuc: PhuongThucThanhToan): string {
+export function dichPhuongThucThanhToan(
+  phuongThuc: PhuongThucThanhToan | string | number | null | undefined
+): string {
   switch (phuongThuc) {
     case 'TienMat':
+    case 1:
       return 'Tiền mặt';
     case 'ChuyenKhoan':
+    case 2:
       return 'Chuyển khoản (VietQR)';
+    default:
+      return phuongThuc ? String(phuongThuc) : '—';
   }
 }

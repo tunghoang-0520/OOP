@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { layApi, guiPostApi, LoiApi } from '../../../thuVien/khachHangApi';
-import { dinhDangTienVnd, chuyenSangONhapNgayIso, type PhuongThucThanhToan } from '../../../thuVien/dinhDang';
+import { dinhDangTienVnd, chuyenSangONhapNgayIso, type HangKhachHang, type PhuongThucThanhToan } from '../../../thuVien/dinhDang';
 import { useXacThuc } from '../../../nguCanh/NguCanhXacThuc';
 import { useLuongCanhBao } from '../../../nguCanh/NguCanhCanhBao';
 import { useHoSoNhaThuoc } from '../../heThong/useHoSoNhaThuoc';
@@ -20,8 +20,50 @@ import type {
   DuLieuVietQrDto,
 } from './kieuPos';
 
+const THU_TU_HANG_KHACH_HANG: Record<string, number> = {
+  CoBan: 1,
+  Bac: 2,
+  Vang: 3,
+  VIP: 4,
+  '1': 1,
+  '2': 2,
+  '3': 3,
+  '4': 4,
+};
+
+function layThuTuHangKhachHang(hang: HangKhachHang | number | null | undefined): number {
+  if (hang == null) return 0;
+  return THU_TU_HANG_KHACH_HANG[String(hang)] ?? 0;
+}
+
+function dichHangKhachHangToiThieu(hang: HangKhachHang | number | null | undefined): string {
+  switch (layThuTuHangKhachHang(hang)) {
+    case 1:
+      return 'Thường';
+    case 2:
+      return 'Bạc';
+    case 3:
+      return 'Vàng';
+    case 4:
+      return 'VIP';
+    default:
+      return '';
+  }
+}
+
+function laPhamViTheoThuoc(phamVi: KhuyenMaiPosDto['phamViApDung']): boolean {
+  return phamVi === 'TheoThuoc' || phamVi === 2;
+}
+
+function sinhMaHoaDon(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `HD-${String(now.getFullYear()).slice(-2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}-${rand}`;
+}
+
 export function useThanhToanPos() {
-  const { coVaiTro } = useXacThuc();
+  const { nguoiDung, coVaiTro } = useXacThuc();
   const isAdmin = coVaiTro('QuanTriVien');
   const { lamMoiNgay } = useLuongCanhBao();
   const { hoSo: pharmacyProfile } = useHoSoNhaThuoc();
@@ -29,7 +71,7 @@ export function useThanhToanPos() {
   const qc = useQueryClient();
 
   const [drugSearch, setDrugSearch] = useState('');
-  const [invoiceCode, setInvoiceCode] = useState(`HD-${Date.now().toString().slice(-6)}`);
+  const [invoiceCode, setInvoiceCode] = useState(() => sinhMaHoaDon());
 
   const [phoneInput, setPhoneInput] = useState('');
   const [matchedCustomer, setMatchedCustomer] = useState<KhachHangPosDto | null>(null);
@@ -115,6 +157,23 @@ export function useThanhToanPos() {
 
   const drugMap = useMemo(() => new Map(drugs.map((d) => [d.idThuoc, d])), [drugs]);
 
+  useEffect(() => {
+    if (drugMap.size === 0) return;
+    setCart((prev) => {
+      let changed = false;
+      const next = prev.map((item) => {
+        const latestDrug = drugMap.get(item.idThuoc);
+        if (!latestDrug || item.tonToiDa === latestDrug.tongTonKhaDung) return item;
+        changed = true;
+        const rate = item.heSoQuyDoi ?? 1;
+        const maxQty = Math.max(0, Math.floor(latestDrug.tongTonKhaDung / rate));
+        const nextQty = maxQty > 0 ? Math.min(item.soLuong, maxQty) : item.soLuong;
+        return { ...item, tonToiDa: latestDrug.tongTonKhaDung, soLuong: nextQty };
+      });
+      return changed ? next : prev;
+    });
+  }, [drugMap]);
+
   const filteredDrugs = useMemo(() => {
     const q = drugSearch.trim().toLowerCase();
     if (!q) return drugs.slice(0, 12);
@@ -144,15 +203,31 @@ export function useThanhToanPos() {
       return;
     }
 
+    const customerTierRank = layThuTuHangKhachHang(matchedCustomer?.hangKhachHang);
     let bestPromo: KhuyenMaiPosDto | null = null;
     let bestDiscount = 0;
 
     for (const p of effectivePromotions) {
       if (!p.dangHoatDong || subtotal < p.donHangToiThieu) continue;
+      if (p.gioiHanLuotDung != null && (p.soLuotDaDung ?? 0) >= p.gioiHanLuotDung) continue;
+
+      const minTierRank = layThuTuHangKhachHang(p.hangKhachHangToiThieu);
+      if (minTierRank > 0 && customerTierRank < minTierRank) continue;
+
+      let eligibleSubtotal = subtotal;
+      if (laPhamViTheoThuoc(p.phamViApDung)) {
+        eligibleSubtotal = cart.reduce((sum, c) => {
+          const drug = drugMap.get(c.idThuoc);
+          if (c.idThuoc !== p.idThuocApDung || drug?.laThuocKeDon) return sum;
+          return sum + c.soLuong * c.donGia;
+        }, 0);
+        if (eligibleSubtotal <= 0) continue;
+      }
+
       const isPercent = p.loaiGiamGia === 'PhanTram' || p.loaiGiamGia === 1;
-      let est = isPercent ? Math.round((subtotal * p.giaTriGiam) / 100) : Math.round(p.giaTriGiam);
+      let est = isPercent ? Math.round((eligibleSubtotal * p.giaTriGiam) / 100) : Math.round(p.giaTriGiam);
       if (isPercent && p.giamToiDa != null && p.giamToiDa > 0) est = Math.min(est, p.giamToiDa);
-      est = Math.min(subtotal, Math.max(0, est));
+      est = Math.min(eligibleSubtotal, Math.max(0, est));
       if (est > bestDiscount) { bestDiscount = est; bestPromo = p; }
     }
 
@@ -161,9 +236,12 @@ export function useThanhToanPos() {
       setPromoCodeInput(bestPromo?.maKhuyenMai ?? '');
       setPromoError(null);
     }
-  }, [discountMode, manualPromoOverride, subtotal, effectivePromotions, appliedPromo]);
+  }, [discountMode, manualPromoOverride, subtotal, effectivePromotions, appliedPromo, matchedCustomer, cart, drugMap]);
 
-  const previewItems = useMemo(() => cart.map((c) => ({ idThuoc: c.idThuoc, soLuong: c.soLuong })), [cart]);
+  const previewItems = useMemo(
+    () => cart.map((c) => ({ idThuoc: c.idThuoc, soLuong: c.soLuong, donGia: c.donGia })),
+    [cart]
+  );
 
   const { data: discountPreview } = useQuery({
     queryKey: ['pos-preview-discount', subtotal, strategyCode, customerId, previewItems],
@@ -257,7 +335,13 @@ export function useThanhToanPos() {
   };
 
   const clearCustomerSelection = () => {
-    setPhoneInput(''); setMatchedCustomer(null); setPhoneLookupStatus('idle'); setPhoneLookupError(null); setNewCustomerName('');
+    setPhoneInput('');
+    setMatchedCustomer(null);
+    setPhoneLookupStatus('idle');
+    setPhoneLookupError(null);
+    setNewCustomerName('');
+    setRedeemPointsInput('');
+    setDiscountMode((prev) => (prev === 'points' ? 'promo' : prev));
   };
 
   const lookupCustomerByPhone = async (rawPhone?: string) => {
@@ -309,9 +393,29 @@ export function useThanhToanPos() {
     try {
       const promo = await layApi<KhuyenMaiPosDto>(`/api/khuyen-mai/theo-ma?ma=${encodeURIComponent(code)}`);
       if (!promo.dangHoatDong) { setAppliedPromo(null); setPromoError(`Mã giảm giá '${promo.maKhuyenMai}' đang tạm khóa.`); return; }
+      if (promo.gioiHanLuotDung != null && (promo.soLuotDaDung ?? 0) >= promo.gioiHanLuotDung) {
+        setAppliedPromo(null); setPromoError(`Mã giảm giá '${promo.maKhuyenMai}' đã hết lượt sử dụng.`); return;
+      }
       const today = chuyenSangONhapNgayIso(new Date());
       if (today < promo.ngayBatDau.slice(0, 10) || today > promo.ngayKetThuc.slice(0, 10)) {
         setAppliedPromo(null); setPromoError(`Mã giảm giá '${promo.maKhuyenMai}' đã hết hạn hoặc chưa đến ngày áp dụng.`); return;
+      }
+      const minTierRank = layThuTuHangKhachHang(promo.hangKhachHangToiThieu);
+      if (minTierRank > 0 && layThuTuHangKhachHang(matchedCustomer?.hangKhachHang) < minTierRank) {
+        const tierLabel = dichHangKhachHangToiThieu(promo.hangKhachHangToiThieu);
+        setAppliedPromo(null);
+        setPromoError(`Mã '${promo.maKhuyenMai}' chỉ áp dụng cho khách hàng hạng ${tierLabel} trở lên.`);
+        return;
+      }
+      if (laPhamViTheoThuoc(promo.phamViApDung)) {
+        const hasEligibleDrug = cart.some(
+          (c) => c.idThuoc === promo.idThuocApDung && !drugMap.get(c.idThuoc)?.laThuocKeDon
+        );
+        if (!hasEligibleDrug) {
+          setAppliedPromo(null);
+          setPromoError(`Mã '${promo.maKhuyenMai}' không áp dụng cho các mặt hàng hiện có trong giỏ.`);
+          return;
+        }
       }
       if (subtotal > 0 && subtotal < promo.donHangToiThieu) {
         setAppliedPromo(null); setPromoError(`Mã '${promo.maKhuyenMai}' yêu cầu đơn tối thiểu ${dinhDangTienVnd(promo.donHangToiThieu)}.`); return;
@@ -359,10 +463,11 @@ export function useThanhToanPos() {
       setDiscountMode('promo');
       setSelectedPolicyCode('NONE');
       setRedeemPointsInput('');
+      setOverrideNearExpiryLock(false);
       setManualPromoOverride(false);
       clearCustomerSelection();
       clearPromoCode(false);
-      setInvoiceCode(`HD-${Date.now().toString().slice(-6)}`);
+      setInvoiceCode(sinhMaHoaDon());
       qc.invalidateQueries({ queryKey: ['pos-drugs'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       lamMoiNgay();
@@ -371,7 +476,7 @@ export function useThanhToanPos() {
   });
 
   return {
-    isAdmin, pharmacyProfile, inventoryRules,
+    isAdmin, cashierName: nguoiDung?.hoTen, pharmacyProfile, inventoryRules,
     drugSearch, setDrugSearch, invoiceCode,
     phoneInput, setPhoneInput, matchedCustomer, setMatchedCustomer, phoneLookupStatus, setPhoneLookupStatus,
     phoneLookupError, newCustomerName, setNewCustomerName, creatingCustomer,

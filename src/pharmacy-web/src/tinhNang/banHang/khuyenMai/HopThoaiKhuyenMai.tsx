@@ -49,6 +49,7 @@ interface PromotionFormModalProps {
   selectedIsActive: boolean;
   error: string | null;
   isSaving: boolean;
+  isToggling?: boolean;
   isDeleting: boolean;
   onCopyPromoCode: (code: string) => void;
   onGeneratePromoCode: () => void;
@@ -91,6 +92,7 @@ export function HopThoaiKhuyenMai(props: PromotionFormModalProps) {
     selectedIsActive,
     error,
     isSaving,
+    isToggling = false,
     isDeleting,
     onCopyPromoCode,
     onGeneratePromoCode,
@@ -414,8 +416,9 @@ export function HopThoaiKhuyenMai(props: PromotionFormModalProps) {
                 <>
                   <button
                     type="button"
+                    disabled={isToggling || isSaving || isDeleting}
                     onClick={onToggleActive}
-                    className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+                    className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {selectedIsActive ? (
                       <Lock className="w-4 h-4 text-error" />
@@ -426,9 +429,10 @@ export function HopThoaiKhuyenMai(props: PromotionFormModalProps) {
                   </button>
                   <button
                     type="button"
+                    disabled={isDeleting || isToggling || isSaving}
                     title="Xóa chương trình khuyến mãi"
                     onClick={onOpenDeleteModal}
-                    className="h-11 px-3.5 rounded-xl border border-input-border hover:border-error hover:bg-rose-50 text-error text-sm font-semibold inline-flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all"
+                    className="h-11 px-3.5 rounded-xl border border-input-border hover:border-error hover:bg-rose-50 text-error text-sm font-semibold inline-flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

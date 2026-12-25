@@ -2,22 +2,21 @@
 
 \subsection{5.1 Kết quả kiểm thử tự động}
 \begin{frame}{V. Kiểm thử --- 5.1 Kết quả kiểm thử tự động}
-  \vspace{-0.20em}
-  \begin{center}
-    {\footnotesize\setlength{\tabcolsep}{4pt}
-    \renewcommand{\arraystretch}{1.30}
-    \begin{tabular}{@{}lcll@{}}
+  \vspace{-0.15em}
+  {\centering
+    {\fontsize{7.8}{10.2}\selectfont\setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{1.28}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.9cm}>{\centering\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{2.7cm}@{}}
       \toprule
       \textbf{Bộ kiểm thử} & \textbf{Kết quả} & \textbf{Phạm vi kiểm chứng chính} & \textbf{Môi trường} \\
       \midrule
-      \texttt{NhaThuoc.KiemThuDonVi} & \textbf{68 / 68 PASS} & FEFO, \texttt{BR01--15}, ĐVT, Facade, GoF & Headless 0 DB / 0 Infra \\
-      \texttt{NhaThuoc.KiemThuTichHop} & \textbf{17 / 17 PASS} & \texttt{IT01--17}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
+      \texttt{NhaThuoc.\allowbreak KiemThuDonVi} & \textbf{68 / 68 PASS} & FEFO, \texttt{BR01--15}, ĐVT, Facade, GoF & Headless 0 DB / 0 Infra \\
+      \texttt{NhaThuoc.\allowbreak KiemThuTichHop} & \textbf{17 / 17 PASS} & \texttt{IT01--17}: ACID Rollback, RBAC, \texttt{BC01--05}, \texttt{PK/\%PDF-} & SQL Server thật \\
       \midrule
       \textbf{Toàn bộ Solution} & \textbf{85 / 85 PASS} & \textbf{2 dự án xUnit / 7 \texttt{.csproj}: 0 Warning/Error} & \textbf{100\% PASS} \\
       \bottomrule
-    \end{tabular}}
-  \end{center}
-  \vspace{0.05em}
+    \end{tabular}}\par}
+  \vspace{0.25em}
   \begin{block}{\footnotesize Chuẩn áp dụng (Chương 5 báo cáo)}
     \footnotesize \texttt{AAA} (Arrange--Act--Assert), \texttt{F.I.R.S.T.}, phân hoạch tương đương \texttt{EP}, giá trị biên \texttt{BVA}, \texttt{State Transition Guard} và \texttt{Mock/Stub} tách DB.
   \end{block}
@@ -64,7 +63,7 @@
   \end{center}
   \vspace{-0.15em}
   \begin{block}{\footnotesize Kết luận (Chương 5 báo cáo)}
-    \footnotesize Diệt \textbf{3 / 3} đột biến thật; sau khi hoàn nguyên (\texttt{git diff -- src/} rỗng), toàn bộ Solution chạy lại đạt \textbf{100\% PASS}.
+    \footnotesize Diệt \textbf{3 / 3} đột biến thật; sau khi hoàn nguyên (\texttt{git diff -{}- src/} rỗng), toàn bộ Solution chạy lại đạt \textbf{100\% PASS}.
   \end{block}
 \end{frame}
 
@@ -102,7 +101,7 @@
       \midrule
       \textbf{Khóa 1} & \textbf{Anemic \& Class Bloat:} \textbf{19/19} lớp Domain (UML tổng \textbf{50} lớp/interface) có hành vi thực chất, \textbf{0} lớp Anemic, \textbf{0} \texttt{public set} mutable. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 2} & \textbf{Quy mô \& Master-Detail:} \textbf{17} bảng 3NF (\textbf{27} FK, danh mục \textbf{35.3\%} $\le$ 40\%) và \textbf{21} màn hình React; đủ \textbf{5} màn Master-Detail ACID. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Khóa 3} & \textbf{Git Audit:} Phân chia dọc cân đối giữa TV1 (Bán hàng) \& TV2 (Kho thuốc): \textbf{151} commits (\textbf{124} non-merge, 6 tuần 21/11--25/12/2026: \textbf{48.4\%} TV1 / \textbf{51.6\%} TV2), \textbf{27} PR/merge. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
+      \textbf{Khóa 3} & \textbf{Git Audit:} Phân chia dọc cân đối giữa TV1 (Bán hàng) \& TV2 (Kho thuốc): \textbf{151} commits (\textbf{124} non-merge, 5 tuần 21/11--25/12/2026: \textbf{48.4\%} TV1 / \textbf{51.6\%} TV2), \textbf{27} PR/merge. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 4} & \textbf{Mutation Check:} Tiêm \& diệt \textbf{3/3} đột biến thật (Chương 5 báo cáo); toàn bộ \textbf{85/85} test đạt \textbf{100\% PASS}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Khóa 5} & \textbf{Không Dead Code / Fake Pattern:} Đủ \textbf{5} mẫu GoF (\texttt{Facade}, \texttt{Strategy}, \texttt{Observer}, \texttt{Factory Method}, \texttt{Builder}) + \texttt{BoKiemToanChungTu} (LSP) nối thật qua \texttt{CauHinhPhuThuoc.cs}. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
@@ -124,7 +123,7 @@
       \textbf{Phạm vi BFD} & Hoàn thiện \textbf{6/6} nhánh cấp 2 (\textbf{21} chức năng lá) theo \texttt{01\_BFD\_Diagram.md} cho cả TV1 \& TV2; đồng bộ UML 50 lớp và CSDL 17 bảng. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Đóng gói} & \texttt{README.md} Clean-Room $\le$ 3 phút, \texttt{KhoiTaoLaiCSDL.ps1} 1-click, build Debug/Release \textbf{0 Warning / 0 Error}, hoàn thiện Slide. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \textbf{Báo cáo} & Nhúng font \texttt{arial.ttf}; kiểm khớp \texttt{BC01--BC05} trên SQL thật và kiểm định header \texttt{.xlsx} (\texttt{PK}) \& \texttt{.pdf} (\texttt{\%PDF-}). & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
-      \textbf{Vấn đáp} & Sẵn sàng diễn tập \textbf{Live OCP} (\texttt{CsvReportExporter} / \texttt{HolidayDiscountStrategy}) \& hỏi chéo TV1 $\leftrightarrow$ TV2. & \textbf{\textcolor{hustblue}{[ ] Sẵn sàng}} \\
+      \textbf{Vấn đáp} & Hoàn tất \& xác minh kịch bản \textbf{Live OCP} (\texttt{CsvReportExporter} / \texttt{HolidayDiscountStrategy}) và hỏi chéo TV1 $\leftrightarrow$ TV2. & \textbf{\textcolor{pharmteal}{[x] Đạt}} \\
       \bottomrule
     \end{tabular}}
   \end{center}

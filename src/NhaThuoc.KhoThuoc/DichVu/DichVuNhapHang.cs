@@ -134,6 +134,17 @@ public sealed class DichVuNhapKho
                     $"Chỉ được chỉnh sửa phiếu nhập ở trạng thái Nhap (trạng thái hiện tại: {hienCo.TrangThai}).");
             }
 
+            if (!string.Equals(hienCo.MaPhieuNhap, phieuNhap.MaPhieuNhap, StringComparison.OrdinalIgnoreCase))
+            {
+                bool trungMa = _khoPhieuNhap.LayTatCa(donViCongViec: _donViCongViec).Any(phieu =>
+                    phieu.Id != phieuNhap.Id
+                    && string.Equals(phieu.MaPhieuNhap, phieuNhap.MaPhieuNhap, StringComparison.OrdinalIgnoreCase));
+                if (trungMa)
+                {
+                    throw new NgoaiLeQuyTacNghiepVu($"Mã phiếu nhập '{phieuNhap.MaPhieuNhap}' đã tồn tại trong hệ thống.");
+                }
+            }
+
             KiemTraNhaCungCapVaThuocHoatDong(phieuNhap, _donViCongViec);
             _khoPhieuNhap.CapNhat(phieuNhap, _donViCongViec);
             _donViCongViec.XacNhanGiaoDich();

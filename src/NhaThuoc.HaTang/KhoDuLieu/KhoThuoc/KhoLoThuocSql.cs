@@ -25,10 +25,11 @@ public sealed class KhoLoThuocSql : IKhoLoThuoc
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
-            const string sql = """
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
+            string sql = $"""
                 SELECT IdLoThuoc, IdThuoc, IdPhieuNhap, SoLo, NgaySanXuat, HanSuDung,
                        SoLuongNhapBanDau, SoLuongTon, GiaVonLichSu, TrangThai, NgayTao, NgayCapNhat
-                FROM dbo.LoThuoc
+                FROM dbo.LoThuoc{goiYKhoa}
                 WHERE IdLoThuoc = @IdLoThuoc;
                 """;
 
@@ -44,10 +45,11 @@ public sealed class KhoLoThuocSql : IKhoLoThuoc
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
-            const string sql = """
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
+            string sql = $"""
                 SELECT IdLoThuoc, IdThuoc, IdPhieuNhap, SoLo, NgaySanXuat, HanSuDung,
                        SoLuongNhapBanDau, SoLuongTon, GiaVonLichSu, TrangThai, NgayTao, NgayCapNhat
-                FROM dbo.LoThuoc
+                FROM dbo.LoThuoc{goiYKhoa}
                 WHERE IdThuoc = @IdThuoc
                   AND TrangThai = 1
                   AND HanSuDung > @NgayBan
@@ -74,10 +76,11 @@ public sealed class KhoLoThuocSql : IKhoLoThuoc
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
-            const string sql = """
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
+            string sql = $"""
                 SELECT IdLoThuoc, IdThuoc, IdPhieuNhap, SoLo, NgaySanXuat, HanSuDung,
                        SoLuongNhapBanDau, SoLuongTon, GiaVonLichSu, TrangThai, NgayTao, NgayCapNhat
-                FROM dbo.LoThuoc
+                FROM dbo.LoThuoc{goiYKhoa}
                 WHERE IdPhieuNhap = @IdPhieuNhap
                 ORDER BY IdLoThuoc ASC;
                 """;
@@ -219,10 +222,11 @@ public sealed class KhoLoThuocSql : IKhoLoThuoc
     {
         return TroGiupKhoSql.ThucThiVoiKetNoi(_nhaMayKetNoi, donViCongViec, (ketNoi, giaoDich) =>
         {
-            const string sql = """
+            string goiYKhoa = donViCongViec is not null ? " WITH (UPDLOCK, ROWLOCK)" : string.Empty;
+            string sql = $"""
                 SELECT IdLoThuoc, IdThuoc, IdPhieuNhap, SoLo, NgaySanXuat, HanSuDung,
                        SoLuongNhapBanDau, SoLuongTon, GiaVonLichSu, TrangThai, NgayTao, NgayCapNhat
-                FROM dbo.LoThuoc
+                FROM dbo.LoThuoc{goiYKhoa}
                 WHERE TrangThai = 1
                   AND HanSuDung <= @NgayThamChieu
                 ORDER BY HanSuDung ASC, IdLoThuoc ASC;

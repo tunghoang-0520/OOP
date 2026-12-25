@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { layApi, guiPostApi, datXuLyChuaXacThuc } from '../thuVien/khachHangApi';
 import type { VaiTroNguoiDung } from '../thuVien/dinhDang';
 
@@ -21,12 +22,23 @@ export interface GiaTriNguCanhXacThuc {
 const NguCanhXacThuc = createContext<GiaTriNguCanhXacThuc | null>(null);
 
 export function NhaCungCapXacThuc({ children }: { children: React.ReactNode }) {
+  const boDemTruyVan = useQueryClient();
   const [nguoiDung, setNguoiDung] = useState<PhienNguoiDung | null>(null);
   const [dangTai, setDangTai] = useState(true);
 
+  const donDepPhien = useCallback(() => {
+    setNguoiDung(null);
+    boDemTruyVan.clear();
+    try {
+      sessionStorage.removeItem('pos_checkout_cart_v1');
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn sessionStorage
+    }
+  }, [boDemTruyVan]);
+
   useEffect(() => {
     datXuLyChuaXacThuc(() => {
-      setNguoiDung(null);
+      donDepPhien();
     });
     layApi<PhienNguoiDung>('/api/xac-thuc/toi')
       .then((phienToi) => setNguoiDung(phienToi))
@@ -34,7 +46,7 @@ export function NhaCungCapXacThuc({ children }: { children: React.ReactNode }) {
       .finally(() => setDangTai(false));
 
     return () => datXuLyChuaXacThuc(null);
-  }, []);
+  }, [donDepPhien]);
 
   const dangNhap = useCallback(async (tenDangNhap: string, matKhau: string) => {
     const phien = await guiPostApi<PhienNguoiDung>('/api/xac-thuc/dang-nhap', {
@@ -49,9 +61,9 @@ export function NhaCungCapXacThuc({ children }: { children: React.ReactNode }) {
     try {
       await guiPostApi('/api/xac-thuc/dang-xuat');
     } finally {
-      setNguoiDung(null);
+      donDepPhien();
     }
-  }, []);
+  }, [donDepPhien]);
 
   const doiMatKhauCaNhan = useCallback(async (matKhauHienTai: string, matKhauMoi: string) => {
     await guiPostApi('/api/xac-thuc/doi-mat-khau', { matKhauHienTai, matKhauMoi });

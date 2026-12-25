@@ -14,6 +14,7 @@ interface PosReceiptModalProps {
   pharmacyProfile: HoSoNhaThuocDto;
   salesRules: QuyTacGiaThueBanHangDto | undefined;
   drugMap: Map<number, ThuocPosDto>;
+  tenThuNgan?: string;
 }
 
 const POS_RECEIPT_ELEMENT_ID = 'pos-pharmacy-receipt';
@@ -24,6 +25,7 @@ export function HopThoaiHoaDonPos({
   pharmacyProfile,
   salesRules,
   drugMap,
+  tenThuNgan,
 }: PosReceiptModalProps) {
   return (
     <HopThoai
@@ -54,6 +56,7 @@ export function HopThoaiHoaDonPos({
           tenDuocSiPhuTrach: pharmacyProfile.tenDuocSiPhuTrach,
           tenKhachHang: completedReceipt.customerName,
           soDienThoaiKhachHang: completedReceipt.customerPhone,
+          tenThuNgan,
           phuongThucThanhToan: inv.phuongThucThanhToan,
           tamTinh: inv.tamTinh,
           soTienGiam: inv.soTienGiam,

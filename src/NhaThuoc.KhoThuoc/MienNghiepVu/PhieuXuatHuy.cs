@@ -20,9 +20,11 @@ public sealed class PhieuXuatHuy : ChungTuCoSo
 {
     private readonly List<ChiTietPhieuXuatHuy> _danhSachChiTiet = new();
 
+    public const string TienToTuPhieuDoiTra = "PXH-RT-";
+
     public string MaPhieuXuatHuy => MaChungTu;
     public bool TuPhieuDoiTraHangLoi =>
-        MaPhieuXuatHuy.StartsWith("PXH-RT-", StringComparison.OrdinalIgnoreCase);
+        MaPhieuXuatHuy.StartsWith(TienToTuPhieuDoiTra, StringComparison.OrdinalIgnoreCase);
     public string LyDoXuatHuy { get; private set; }
     public LoaiXuatHuy LoaiXuatHuy { get; private set; }
     public int? IdNguoiDuyet { get; private set; }

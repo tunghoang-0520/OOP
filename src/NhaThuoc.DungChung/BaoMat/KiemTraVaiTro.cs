@@ -26,7 +26,10 @@ public static class KiemTraVaiTro
     {
         ArgumentNullException.ThrowIfNull(nguCanh);
 
-        if (!nguCanh.DaDangNhap || nguCanh.IdNguoiDung is null or <= 0 || nguCanh.VaiTro is null)
+        if (!nguCanh.DaDangNhap
+            || nguCanh.IdNguoiDung is null or <= 0
+            || nguCanh.VaiTro is null
+            || !Enum.IsDefined(typeof(VaiTroNguoiDung), nguCanh.VaiTro.Value))
         {
             throw new NgoaiLeKhongCoQuyenTruyCap(
                 Array.Empty<VaiTroNguoiDung>(),
@@ -45,7 +48,7 @@ public static class KiemTraVaiTro
         }
 
         // Khong bao gio cho phep pham vi RBAC dong nang quyen mot chot bao ve chi danh cho QuanTriVien.
-        bool chiQuanTriVien = cacVaiTroDuocPhep.Length == 1 && cacVaiTroDuocPhep[0] == VaiTroNguoiDung.QuanTriVien;
+        bool chiQuanTriVien = cacVaiTroDuocPhep.All(vaiTro => vaiTro == VaiTroNguoiDung.QuanTriVien);
         IReadOnlySet<VaiTroNguoiDung>? vaiTroDong = CacVaiTroChucNangDong.Value;
         bool duocPhep = chiQuanTriVien
             ? nguCanh.VaiTro!.Value == VaiTroNguoiDung.QuanTriVien
@@ -76,12 +79,17 @@ public static class KiemTraVaiTro
     /// </summary>
     public static bool CoBatKyVaiTroNao(INguoiDungHienTai nguCanh, params VaiTroNguoiDung[] cacVaiTroDuocPhep)
     {
-        if (nguCanh is null || !nguCanh.DaDangNhap || nguCanh.VaiTro is null || cacVaiTroDuocPhep is null || cacVaiTroDuocPhep.Length == 0)
+        if (nguCanh is null
+            || !nguCanh.DaDangNhap
+            || nguCanh.VaiTro is null
+            || !Enum.IsDefined(typeof(VaiTroNguoiDung), nguCanh.VaiTro.Value)
+            || cacVaiTroDuocPhep is null
+            || cacVaiTroDuocPhep.Length == 0)
         {
             return false;
         }
 
-        bool chiQuanTriVien = cacVaiTroDuocPhep.Length == 1 && cacVaiTroDuocPhep[0] == VaiTroNguoiDung.QuanTriVien;
+        bool chiQuanTriVien = cacVaiTroDuocPhep.All(vaiTro => vaiTro == VaiTroNguoiDung.QuanTriVien);
         if (chiQuanTriVien)
         {
             return nguCanh.VaiTro.Value == VaiTroNguoiDung.QuanTriVien;

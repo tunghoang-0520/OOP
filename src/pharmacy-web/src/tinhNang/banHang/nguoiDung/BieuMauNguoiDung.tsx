@@ -99,7 +99,7 @@ export function BieuMauNguoiDung(props: ThuocTinhBieuMauNguoiDung) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold mb-1">Username *</label>
+            <label className="block text-[11px] font-semibold mb-1">Tên đăng nhập *</label>
             <input
               type="text"
               disabled={Boolean(idDangChon)}

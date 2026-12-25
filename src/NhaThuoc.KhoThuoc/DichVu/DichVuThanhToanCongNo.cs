@@ -91,11 +91,6 @@ public sealed class DichVuCongNoNcc
         }
 
         string maChuan = maPhieuThanhToan.Trim();
-        if (_khoThanhToanCongNo.LayTheoMa(maChuan) is not null)
-        {
-            throw new NgoaiLeQuyTacNghiepVu($"Mã phiếu chi '{maChuan}' đã tồn tại trong hệ thống.");
-        }
-
         DateTime ngayHieuLuc = ngayThanhToan ?? DateTime.Now;
         var phieu = new PhieuThanhToanCongNo(
             maPhieuThanhToan: maChuan,
@@ -112,6 +107,11 @@ public sealed class DichVuCongNoNcc
         _donViCongViec.BatDauGiaoDich();
         try
         {
+            if (_khoThanhToanCongNo.LayTheoMa(maChuan, _donViCongViec) is not null)
+            {
+                throw new NgoaiLeQuyTacNghiepVu($"Mã phiếu chi '{maChuan}' đã tồn tại trong hệ thống.");
+            }
+
             NhaCungCap nhaCungCap = _khoNhaCungCap.LayTheoId(idNhaCungCap, _donViCongViec)
                 ?? throw new NgoaiLeDuLieuKhongHopLe($"Không tìm thấy nhà cung cấp #{idNhaCungCap}.");
 

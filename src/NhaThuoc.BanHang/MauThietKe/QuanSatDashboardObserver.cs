@@ -40,6 +40,7 @@ public sealed class QuanSatDashboardObserver :
     private decimal _tongTienHoanDoiTra;
     private DateTime? _capNhatLanCuoiLuc;
     private bool _daDangKy;
+    private bool _daGiaiPhong;
 
     public event Action<BanChupChiSoDashboard>? ChiSoThayDoi;
 
@@ -58,7 +59,7 @@ public sealed class QuanSatDashboardObserver :
     {
         lock (_khoaDongBo)
         {
-            if (_daDangKy)
+            if (_daDangKy || _daGiaiPhong)
             {
                 return;
             }
@@ -162,7 +163,7 @@ public sealed class QuanSatDashboardObserver :
         {
             if (suKienMien.DaHoanTatTruocDo)
             {
-                _tongTienHoanDoiTra -= suKienMien.TongTienHoan;
+                _tongTienHoanDoiTra = Math.Max(0m, _tongTienHoanDoiTra - suKienMien.TongTienHoan);
             }
             _capNhatLanCuoiLuc = suKienMien.ThoiDiemHuy;
 
@@ -206,7 +207,24 @@ public sealed class QuanSatDashboardObserver :
 
     public void Dispose()
     {
-        HuyDangKy();
+        lock (_khoaDongBo)
+        {
+            if (_daGiaiPhong)
+            {
+                return;
+            }
+
+            _daGiaiPhong = true;
+            ChiSoThayDoi = null;
+            if (_daDangKy)
+            {
+                _trucSuKien.HuyDangKy<SuKienHoaDonHoanTat>(this);
+                _trucSuKien.HuyDangKy<SuKienHoaDonDaHuy>(this);
+                _trucSuKien.HuyDangKy<SuKienPhieuDoiTraHoanTat>(this);
+                _trucSuKien.HuyDangKy<SuKienPhieuDoiTraDaHuy>(this);
+                _daDangKy = false;
+            }
+        }
     }
 
     private void ThemHoatDong(string dong)

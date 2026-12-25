@@ -22,12 +22,14 @@ import {
 import { useXacThuc } from '../../nguCanh/NguCanhXacThuc';
 import { dichVaiTro, type VaiTroNguoiDung } from '../../thuVien/dinhDang';
 import { useHoSoNhaThuoc } from '../heThong/useHoSoNhaThuoc';
+import { layVaiTroChoPhepTuMaTran, useMaTranPhanQuyen } from '../heThong/useMaTranPhanQuyen';
 import { gopLop } from '../../thuVien/gopLop';
 
 interface MucTruyCapNhanh {
   tieuDe: string;
   moTa: string;
   duongDan: string;
+  maChucNang: string;
   bieuTuong: ReactNode;
   cacVaiTro: VaiTroNguoiDung[];
 }
@@ -37,6 +39,7 @@ const DANH_SACH_TRUY_CAP_NHANH: MucTruyCapNhanh[] = [
     tieuDe: 'Bán thuốc',
     moTa: 'Lập hóa đơn, quét mã vạch, tiền mặt, VietQR',
     duongDan: '/pos',
+    maChucNang: 'pos',
     bieuTuong: <ShoppingCart className="w-4 h-4" />,
     cacVaiTro: ['QuanTriVien', 'DuocSi'],
   },
@@ -44,6 +47,7 @@ const DANH_SACH_TRUY_CAP_NHANH: MucTruyCapNhanh[] = [
     tieuDe: 'Quản lý Lô thuốc',
     moTa: 'Theo dõi tồn kho theo lô, hạn dùng FEFO, cảnh báo cận date',
     duongDan: '/batches',
+    maChucNang: 'batches',
     bieuTuong: <Boxes className="w-4 h-4" />,
     cacVaiTro: ['QuanTriVien', 'ThuKho', 'DuocSi'],
   },
@@ -51,6 +55,7 @@ const DANH_SACH_TRUY_CAP_NHANH: MucTruyCapNhanh[] = [
     tieuDe: 'Quản lý Danh mục Thuốc',
     moTa: 'Tra cứu biệt dược, hoạt chất, đơn vị quy đổi, giá niêm yết',
     duongDan: '/drugs',
+    maChucNang: 'drugs',
     bieuTuong: <Pill className="w-4 h-4" />,
     cacVaiTro: ['QuanTriVien', 'ThuKho', 'DuocSi'],
   },
@@ -58,6 +63,7 @@ const DANH_SACH_TRUY_CAP_NHANH: MucTruyCapNhanh[] = [
     tieuDe: 'Báo cáo Doanh thu',
     moTa: 'Thống kê doanh thu, lợi nhuận gộp, hiệu quả kinh doanh',
     duongDan: '/reports/revenue',
+    maChucNang: 'reports-revenue',
     bieuTuong: <BarChart3 className="w-4 h-4" />,
     cacVaiTro: ['QuanTriVien', 'DuocSi'],
   },
@@ -65,6 +71,7 @@ const DANH_SACH_TRUY_CAP_NHANH: MucTruyCapNhanh[] = [
     tieuDe: 'Báo cáo Tồn kho',
     moTa: 'Kiểm soát giá trị tồn kho, định mức an toàn, hàng sắp hết hạn',
     duongDan: '/reports/inventory',
+    maChucNang: 'reports-inventory',
     bieuTuong: <CheckCircle2 className="w-4 h-4" />,
     cacVaiTro: ['QuanTriVien', 'ThuKho'],
   },
@@ -72,6 +79,7 @@ const DANH_SACH_TRUY_CAP_NHANH: MucTruyCapNhanh[] = [
     tieuDe: 'Quản lý Tài khoản và Phân quyền',
     moTa: 'Quản lý nhân sự và phân quyền 3 vai trò Admin, Thủ kho, Dược sĩ',
     duongDan: '/users',
+    maChucNang: 'users',
     bieuTuong: <ShieldCheck className="w-4 h-4" />,
     cacVaiTro: ['QuanTriVien'],
   },
@@ -108,15 +116,26 @@ export function TrangBangDieuKhien() {
   const dieuHuong = useNavigate();
   const { nguoiDung } = useXacThuc();
   const { hoSo, dangTai } = useHoSoNhaThuoc();
+  const { data: maTran } = useMaTranPhanQuyen();
 
-  const cacLienKetHienThi = DANH_SACH_TRUY_CAP_NHANH.filter(
-    (muc) => !nguoiDung?.vaiTro || muc.cacVaiTro.includes(nguoiDung.vaiTro)
-  ).slice(0, 5);
+  const coQuyenMuc = (maChucNang: string, vaiTroMacDinh: VaiTroNguoiDung[]) => {
+    if (!nguoiDung?.vaiTro) return true;
+    const vaiTroHieuLuc = layVaiTroChoPhepTuMaTran(maTran?.cacMuc, maChucNang, vaiTroMacDinh);
+    return !vaiTroHieuLuc || vaiTroHieuLuc.includes(nguoiDung.vaiTro);
+  };
 
-  const hanhDongChinh =
-    nguoiDung?.vaiTro === 'ThuKho'
-      ? { nhan: 'Quản lý Lô thuốc', duongDan: '/batches' }
-      : { nhan: 'Mở quầy Bán thuốc', duongDan: '/pos' };
+  const cacLienKetDuocPhep = DANH_SACH_TRUY_CAP_NHANH.filter((muc) =>
+    coQuyenMuc(muc.maChucNang, muc.cacVaiTro)
+  );
+
+  const cacLienKetHienThi = cacLienKetDuocPhep.slice(0, 5);
+
+  const coQuyenPos = coQuyenMuc('pos', ['QuanTriVien', 'DuocSi']);
+  const hanhDongChinh = coQuyenPos
+    ? { nhan: 'Mở quầy Bán thuốc', duongDan: '/pos' }
+    : cacLienKetDuocPhep.length > 0
+      ? { nhan: cacLienKetDuocPhep[0].tieuDe, duongDan: cacLienKetDuocPhep[0].duongDan }
+      : null;
 
   return (
     <div className="space-y-3">
@@ -191,14 +210,16 @@ export function TrangBangDieuKhien() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => dieuHuong(hanhDongChinh.duongDan)}
-              className="group/btn btn-shine btn-primary-gradient inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-bold cursor-pointer active:scale-[0.98]"
-            >
-              <span>{hanhDongChinh.nhan}</span>
-              <ArrowRight className="w-4 h-4 transition-transform duration-300 ease-out group-hover/btn:translate-x-1" />
-            </button>
+            {hanhDongChinh && (
+              <button
+                type="button"
+                onClick={() => dieuHuong(hanhDongChinh.duongDan)}
+                className="group/btn btn-shine btn-primary-gradient inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-bold cursor-pointer active:scale-[0.98]"
+              >
+                <span>{hanhDongChinh.nhan}</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-300 ease-out group-hover/btn:translate-x-1" />
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -229,7 +250,7 @@ export function TrangBangDieuKhien() {
           </div>
           <div className="pt-2 border-t border-surface-container flex items-center gap-1.5 text-[11px] font-semibold text-primary">
             <Award className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Tiến sĩ phụ trách</span>
+            <span className="truncate">Dược sĩ phụ trách</span>
           </div>
         </div>
 

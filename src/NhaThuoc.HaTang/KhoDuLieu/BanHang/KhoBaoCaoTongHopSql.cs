@@ -496,7 +496,7 @@ public sealed class KhoBaoCaoTongHopSql : IKhoBaoCaoTongHop
                 StockAgg AS (
                     SELECT
                         db.IdThuoc,
-                        SUM(CASE WHEN db.TrangThai = 1 THEN db.SoLuongTon ELSE 0 END) AS CurrentStockQuantity
+                        SUM(CASE WHEN db.TrangThai = 1 AND db.HanSuDung > CAST(GETDATE() AS DATE) THEN db.SoLuongTon ELSE 0 END) AS CurrentStockQuantity
                     FROM dbo.LoThuoc db
                     GROUP BY db.IdThuoc
                 )

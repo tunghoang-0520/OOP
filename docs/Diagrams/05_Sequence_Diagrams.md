@@ -69,6 +69,8 @@ sequenceDiagram
     participant U as DonViCongViecSql
     participant IS as IDichVuKho (TV2)
     participant DB as LoThuoc
+    participant KR as IKhoKhachHang
+    participant CUS as KhachHang
     participant EB as ITrucSuKienNhaThuoc
 
     C->>S: TaoVaHoanTatDoiTra(yeuCau)
@@ -78,11 +80,17 @@ sequenceDiagram
     S->>U: BatDauGiaoDich()
     S->>R: HoanTat(ngayDoiTra)
     S->>RR: ThemMoi(phieuDoiTra, _donViCongViec)
-    alt HoanTonVeKho = true (Hàng nguyên vẹn)
+    opt danhSachHoanTon.Count > 0 (HoanTonVeKho = true — Hàng nguyên vẹn)
         S->>IS: HoanTonLoThuoc(danhSachHoanTon, _donViCongViec)
         IS->>DB: HoanTonKho(tongSoLuong, thoiDiemHienTai)
-    else HoanTonVeKho = false (Hàng lỗi)
+    end
+    opt danhSachHangLoi.Count > 0 (HoanTonVeKho = false — Hàng lỗi)
         S->>IS: GhiNhanHangLoiChoXuatHuy(phieuDoiTra.MaPhieuDoiTra, danhSachHangLoi, idNguoiThucHien, ngayDoiTra, _donViCongViec)
+    end
+    opt Khách hàng thành viên & TongTienHoan > 0
+        S->>KR: LayTheoId(hoaDonGoc.IdKhachHang, _donViCongViec)
+        S->>CUS: TruDiem(soDiemCanTru, ngayDoiTra)
+        S->>KR: CapNhatDiemVaHang(khachHang.Id, khachHang.DiemTichLuy, khachHang.HangKhachHang, ngayDoiTra, _donViCongViec)
     end
     alt Thành công
         S->>U: XacNhanGiaoDich()

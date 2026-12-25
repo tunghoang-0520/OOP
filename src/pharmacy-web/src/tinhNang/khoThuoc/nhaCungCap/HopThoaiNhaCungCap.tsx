@@ -146,7 +146,7 @@ export function HopThoaiNhaCungCap(thuocTinh: ThuocTinhHopThoaiNhaCungCap) {
                 disabled={!coQuyenSua}
                 value={email}
                 onChange={(suKien) => khiDoiEmail(suKien.target.value)}
-                placeholder="email@domain.com"
+                placeholder="ten@nhathuoc.vn"
                 className="w-full h-11 px-3 rounded-lg border border-input-border text-base focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all"
               />
             </div>
@@ -200,8 +200,9 @@ export function HopThoaiNhaCungCap(thuocTinh: ThuocTinhHopThoaiNhaCungCap) {
               {idDangChon && (
                 <button
                   type="button"
+                  disabled={dangLuu}
                   onClick={khiDoiTrangThai}
-                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+                  className="h-11 px-4 rounded-xl border border-input-border hover:border-primary text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all"
                 >
                   {dangHoatDongDangChon ? (
                     <Lock className="w-4 h-4 text-error" />

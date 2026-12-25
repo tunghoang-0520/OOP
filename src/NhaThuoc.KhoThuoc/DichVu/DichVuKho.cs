@@ -85,6 +85,11 @@ public sealed class DichVuKho : IDichVuKho, IDichVuTruyVanKho
 
         CauHinhNghiepVuHeThong? cauHinh = _cungCapCauHinh?.HienTai;
         string chienLuoc = cauHinh?.ChienLuocXuatKhoMacDinh ?? CauHinhNghiepVuHeThong.MacDinhChienLuocXuatKho;
+        if (boQuaKhoaCanHan && _cungCapCauHinh is not null && cauHinh?.ChoPhepQuanTriMoKhoaCanHan != true)
+        {
+            throw new NgoaiLeQuyTacNghiepVu("Cấu hình hệ thống không cho phép mở khóa bán lô cận hạn.");
+        }
+
         int soNgayKhoa = boQuaKhoaCanHan ? 0 : (cauHinh?.SoNgayKhoaCanHan ?? 0);
 
         IReadOnlyList<LoThuoc> loDuocPhepBan = _khoLoThuoc.LayCacLoDuocPhepBanTheoThuoc(idThuoc, ngayBan, donViCongViec);

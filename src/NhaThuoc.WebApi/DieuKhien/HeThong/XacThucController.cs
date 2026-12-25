@@ -73,6 +73,7 @@ public sealed class XacThucController : ControllerBase
     }
 
     [Authorize]
+    [EnableRateLimiting("auth-login")]
     [HttpPost("doi-mat-khau")]
     public IActionResult DoiMatKhau([FromBody] YeuCauDoiMatKhau yeuCau)
     {

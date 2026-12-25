@@ -66,8 +66,6 @@ public sealed class KiemThuThanhToanCongNoVaLoThuoc
         var donViCongViec = new Mock<IDonViCongViec>(MockBehavior.Strict);
         INguoiDungHienTai nguCanh = TaoNguCanhNguoiDung(2, "kho01", VaiTroNguoiDung.ThuKho);
 
-        khoPhieuThanhToan.Setup(kho => kho.LayTheoMa("PCN-BAD-01", null)).Returns((PhieuThanhToanCongNo?)null);
-
         var dichVu = new DichVuCongNoNcc(khoPhieuThanhToan.Object, khoNcc.Object, donViCongViec.Object, nguCanh);
 
         // Act & Assert
@@ -89,7 +87,7 @@ public sealed class KiemThuThanhToanCongNoVaLoThuoc
         donViCongViec.Setup(donVi => donVi.BatDauGiaoDich());
         donViCongViec.Setup(donVi => donVi.XacNhanGiaoDich());
         donViCongViec.Setup(donVi => donVi.HoanTacGiaoDich());
-        khoPhieuThanhToan.Setup(kho => kho.LayTheoMa(It.IsAny<string>(), null)).Returns((PhieuThanhToanCongNo?)null);
+        khoPhieuThanhToan.Setup(kho => kho.LayTheoMa(It.IsAny<string>(), donViCongViec.Object)).Returns((PhieuThanhToanCongNo?)null);
         khoNcc.Setup(kho => kho.LayTheoId(1, donViCongViec.Object)).Returns(nhaCungCap);
         khoPhieuThanhToan.Setup(kho => kho.Them(It.IsAny<PhieuThanhToanCongNo>(), donViCongViec.Object))
             .Callback<PhieuThanhToanCongNo, IDonViCongViec?>((phieu, _) => phieu.GanId(10))

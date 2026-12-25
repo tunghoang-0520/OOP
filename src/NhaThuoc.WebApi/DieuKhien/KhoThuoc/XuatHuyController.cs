@@ -47,9 +47,15 @@ public sealed class XuatHuyController : ControllerBase
         return Ok(_dichVuXuatHuy.LayCacLoCoTheXuatHuy());
     }
 
+    [ChucNangPhanQuyen("disposals", ChiDoc = true)]
     [HttpPost("kiem-ke/danh-gia")]
     public ActionResult<KetQuaDanhGiaKiemKe> DanhGiaKiemKe([FromBody] YeuCauDanhGiaKiemKe yeuCau)
     {
+        if (yeuCau?.CacDong is null || yeuCau.CacDong.Any(dong => dong is null))
+        {
+            throw new NgoaiLeDuLieuKhongHopLe("Danh sách dòng kiểm kê không hợp lệ hoặc chứa phần tử trống.");
+        }
+
         return Ok(_dichVuXuatHuy.DanhGiaKiemKeKho(yeuCau.CacDong, yeuCau.NgayThamChieu));
     }
 
@@ -90,6 +96,11 @@ public sealed class XuatHuyController : ControllerBase
 
         foreach (DongNhapXuatHuy dong in yeuCau.DanhSachChiTiet)
         {
+            if (dong is null)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe("Dòng chi tiết phiếu xuất hủy không được để trống (null).");
+            }
+
             decimal giaVonLichSu = _dichVuXuatHuy.LayGiaVonLichSuLo(dong.IdLoThuoc);
             phieu.ThemDongChiTiet(dong.IdLoThuoc, dong.SoLuongXuatHuy, giaVonLichSu);
         }
@@ -120,6 +131,11 @@ public sealed class XuatHuyController : ControllerBase
 
         foreach (DongNhapXuatHuy dong in yeuCau.DanhSachChiTiet)
         {
+            if (dong is null)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe("Dòng chi tiết phiếu xuất hủy không được để trống (null).");
+            }
+
             decimal giaVonLichSu = _dichVuXuatHuy.LayGiaVonLichSuLo(dong.IdLoThuoc);
             phieu.ThemDongChiTiet(dong.IdLoThuoc, dong.SoLuongXuatHuy, giaVonLichSu);
         }

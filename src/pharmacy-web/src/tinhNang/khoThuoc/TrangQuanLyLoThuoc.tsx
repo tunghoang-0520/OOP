@@ -193,7 +193,7 @@ export function TrangQuanLyLoThuoc() {
           nhan = `Khóa bán (${Math.max(0, muc.soNgayConLai)}n)`;
           sacThai = 'danger';
         } else if (muc.canHan) {
-          nhan = `Cận date (${Math.max(0, muc.soNgayConLai)}n)`;
+          nhan = `Cận hạn (${Math.max(0, muc.soNgayConLai)}n)`;
           sacThai = 'warning';
         } else {
           nhan = `Còn ${muc.soNgayConLai} ngày`;
@@ -291,7 +291,7 @@ export function TrangQuanLyLoThuoc() {
             style={{ '--stagger-delay': '180ms' } as CSSProperties}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-semibold text-outline uppercase">Cận date / Hết hạn</span>
+              <span className="text-[11px] font-semibold text-outline uppercase">Cận hạn / Hết hạn</span>
               <span
                 className={gopLop(
                   'w-7 h-7 rounded-lg flex items-center justify-center transition-transform duration-200 group-hover:scale-110',
@@ -380,7 +380,7 @@ export function TrangQuanLyLoThuoc() {
               checked={chiCanHanHoacHetHan}
               onChange={(suKien) => datChiCanHanHoacHetHan(suKien.target.checked)}
             />
-            <span>Chỉ cận date / hết hạn</span>
+            <span>Chỉ cận hạn / hết hạn</span>
           </label>
         </div>
       </div>

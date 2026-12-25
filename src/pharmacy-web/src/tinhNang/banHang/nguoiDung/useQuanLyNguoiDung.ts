@@ -137,7 +137,7 @@ export function useQuanLyNguoiDung() {
         });
       } else {
         if (!tenDangNhap.trim() || matKhau.length < 6) {
-          throw new Error('Username và Mật khẩu (≥ 6 ký tự) là bắt buộc.');
+          throw new Error('Tên đăng nhập và Mật khẩu (≥ 6 ký tự) là bắt buộc.');
         }
         await guiPostApi('/api/nguoi-dung', {
           tenDangNhap: tenDangNhap.trim(),

@@ -263,6 +263,10 @@ public sealed class KhuyenMai : ThucTheCoSo
         for (int chiSo = 0; chiSo < danhSachHang.Count; chiSo++)
         {
             (ThongTinTomTatThuocDto thuoc, decimal thanhTien) = danhSachHang[chiSo];
+            if (thuoc is null)
+            {
+                throw new NgoaiLeDuLieuKhongHopLe("Thông tin thuốc trong danh sách tính giảm giá không được null.");
+            }
             if (thanhTien < 0m)
             {
                 throw new NgoaiLeDuLieuKhongHopLe("Thành tiền dòng hàng không được âm.");

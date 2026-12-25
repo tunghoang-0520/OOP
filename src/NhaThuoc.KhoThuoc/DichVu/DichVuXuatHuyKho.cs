@@ -79,10 +79,22 @@ public sealed partial class DichVuXuatHuy
         }
 
         phieuXuatHuy.KiemTraBatBienNghiepVu();
+        if (phieuXuatHuy.TuPhieuDoiTraHangLoi)
+        {
+            throw new NgoaiLeDuLieuKhongHopLe(
+                $"Mã phiếu xuất hủy không được bắt đầu bằng tiền tố hệ thống '{PhieuXuatHuy.TienToTuPhieuDoiTra}'.");
+        }
 
         _donViCongViec.BatDauGiaoDich();
         try
         {
+            bool trungMa = _khoPhieuXuatHuy.LayTatCa(donViCongViec: _donViCongViec).Any(phieu =>
+                string.Equals(phieu.MaPhieuXuatHuy, phieuXuatHuy.MaPhieuXuatHuy, StringComparison.OrdinalIgnoreCase));
+            if (trungMa)
+            {
+                throw new NgoaiLeQuyTacNghiepVu($"Mã phiếu xuất hủy '{phieuXuatHuy.MaPhieuXuatHuy}' đã tồn tại trong hệ thống.");
+            }
+
             KiemTraCacDongNhap(phieuXuatHuy, _donViCongViec);
             int maPhieuMoi = _khoPhieuXuatHuy.Them(phieuXuatHuy, _donViCongViec);
             _donViCongViec.XacNhanGiaoDich();
@@ -110,6 +122,11 @@ public sealed partial class DichVuXuatHuy
         }
 
         phieuXuatHuy.KiemTraBatBienNghiepVu();
+        if (phieuXuatHuy.TuPhieuDoiTraHangLoi)
+        {
+            throw new NgoaiLeDuLieuKhongHopLe(
+                $"Mã phiếu xuất hủy không được bắt đầu bằng tiền tố hệ thống '{PhieuXuatHuy.TienToTuPhieuDoiTra}'.");
+        }
 
         _donViCongViec.BatDauGiaoDich();
         try
@@ -123,6 +140,17 @@ public sealed partial class DichVuXuatHuy
                     hienCo.TrangThai.ToString(),
                     TrangThaiChungTu.Nhap.ToString(),
                     $"Chỉ được chỉnh sửa phiếu xuất hủy ở trạng thái Nhap (trạng thái hiện tại: {hienCo.TrangThai}).");
+            }
+
+            if (!string.Equals(hienCo.MaPhieuXuatHuy, phieuXuatHuy.MaPhieuXuatHuy, StringComparison.OrdinalIgnoreCase))
+            {
+                bool trungMa = _khoPhieuXuatHuy.LayTatCa(donViCongViec: _donViCongViec).Any(phieu =>
+                    phieu.Id != phieuXuatHuy.Id
+                    && string.Equals(phieu.MaPhieuXuatHuy, phieuXuatHuy.MaPhieuXuatHuy, StringComparison.OrdinalIgnoreCase));
+                if (trungMa)
+                {
+                    throw new NgoaiLeQuyTacNghiepVu($"Mã phiếu xuất hủy '{phieuXuatHuy.MaPhieuXuatHuy}' đã tồn tại trong hệ thống.");
+                }
             }
 
             KiemTraCacDongNhap(phieuXuatHuy, _donViCongViec);
@@ -150,11 +178,23 @@ public sealed partial class DichVuXuatHuy
     public void HuyPhieuXuatHuyTam(int idPhieuXuatHuy, string? lyDo = null, DateTime? thoiDiemHienTai = null)
     {
         KiemTraVaiTro.YeuCauVaiTro(_nguoiDungHienTai, VaiTroNguoiDung.QuanTriVien, VaiTroNguoiDung.ThuKho);
-        PhieuXuatHuy phieu = _khoPhieuXuatHuy.LayTheoId(idPhieuXuatHuy)
-            ?? throw new NgoaiLeDuLieuKhongHopLe($"Không tìm thấy phiếu xuất hủy #{idPhieuXuatHuy}.");
+        if (idPhieuXuatHuy <= 0) throw new NgoaiLeDuLieuKhongHopLe("Mã phiếu xuất hủy cần hủy phải lớn hơn 0.");
 
-        phieu.HuyPhieu(lyDo, thoiDiemHienTai);
-        _khoPhieuXuatHuy.CapNhat(phieu);
+        _donViCongViec.BatDauGiaoDich();
+        try
+        {
+            PhieuXuatHuy phieu = _khoPhieuXuatHuy.LayTheoId(idPhieuXuatHuy, _donViCongViec)
+                ?? throw new NgoaiLeDuLieuKhongHopLe($"Không tìm thấy phiếu xuất hủy #{idPhieuXuatHuy}.");
+
+            phieu.HuyPhieu(lyDo, thoiDiemHienTai);
+            _khoPhieuXuatHuy.CapNhat(phieu, _donViCongViec);
+            _donViCongViec.XacNhanGiaoDich();
+        }
+        catch
+        {
+            _donViCongViec.HoanTacGiaoDich();
+            throw;
+        }
     }
 
     // BR04: chỉ Admin được duyệt phiếu xuất hủy trong ACID Transaction

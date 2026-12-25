@@ -58,15 +58,16 @@ export function BangGioHangPos({
             ) : (
               cart.map((c) => {
                 const conversions = unitConversionsByDrug[c.idThuoc] ?? [];
-                const maxQty = Math.max(1, Math.floor(c.tonToiDa / (c.heSoQuyDoi ?? 1)));
+                const liveMaxStock = drugMap.get(c.idThuoc)?.tongTonKhaDung ?? c.tonToiDa;
+                const maxQty = Math.max(1, Math.floor(liveMaxStock / (c.heSoQuyDoi ?? 1)));
                 return (
                   <tr key={c.idThuoc}>
                     <td className="py-2.5 px-2.5">
                       <div className="font-semibold text-on-surface">{c.tenThuoc}</div>
                       <div className="text-[10px] text-outline">
                         {c.hoatChat} • Tồn:{' '}
-                        {dinhDangTonDaCap(c.tonToiDa, c.donViCoSo || c.donViTinh, conversions) ??
-                          `${dinhDangSo(c.tonToiDa)} ${c.donViCoSo || c.donViTinh}`}
+                        {dinhDangTonDaCap(liveMaxStock, c.donViCoSo || c.donViTinh, conversions) ??
+                          `${dinhDangSo(liveMaxStock)} ${c.donViCoSo || c.donViTinh}`}
                       </div>
                       {conversions.length > 0 && (
                         <div className="mt-1 flex items-center gap-1.5">
