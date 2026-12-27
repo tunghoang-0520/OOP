@@ -46,11 +46,11 @@
   {../Diagrams/}{../../Diagrams/}
 }
 
-% Mau thuong hieu
-\definecolor{hustblue}{RGB}{0,60,113}
-\definecolor{pharmteal}{RGB}{13,115,119}
-\definecolor{hustred}{RGB}{180,29,36}
-\definecolor{softbg}{RGB}{245,248,252}
+% Mau in an (full chu den, nen xam nhe)
+\definecolor{hustblue}{RGB}{0,0,0}
+\definecolor{pharmteal}{RGB}{0,0,0}
+\definecolor{hustred}{RGB}{0,0,0}
+\definecolor{softbg}{RGB}{245,245,245}
 
 % Viet hoa nhan Doan ma
 \renewcommand{\lstlistingname}{Đoạn mã}
@@ -60,19 +60,19 @@
 \lstdefinestyle{csharpstyle}{
     language=[Sharp]C,
     basicstyle=\ttfamily\scriptsize,
-    keywordstyle=\color{hustblue}\bfseries,
-    commentstyle=\color{green!45!black}\itshape,
-    stringstyle=\color{hustred},
+    keywordstyle=\color{black}\bfseries,
+    commentstyle=\color{black}\itshape,
+    stringstyle=\color{black},
     morekeywords={var,record,init,required,not,and,or,async,await,nameof,sealed,readonly,override,virtual,decimal,string,bool,int,long,ushort},
     numbers=left,
-    numberstyle=\tiny\color{gray},
+    numberstyle=\tiny\color{black},
     numbersep=6pt,
     frame=single,
-    rulecolor=\color{black!25},
+    rulecolor=\color{black!35},
     backgroundcolor=\color{gray!5},
     breaklines=true,
     breakatwhitespace=true,
-    postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+    postbreak=\mbox{\textcolor{black}{$\hookrightarrow$}\space},
     tabsize=4,
     showstringspaces=false,
     captionpos=b
@@ -81,18 +81,18 @@
 \lstdefinestyle{sqlstyle}{
     language=SQL,
     basicstyle=\ttfamily\scriptsize,
-    keywordstyle=\color{hustblue}\bfseries,
-    commentstyle=\color{green!45!black}\itshape,
-    stringstyle=\color{hustred},
+    keywordstyle=\color{black}\bfseries,
+    commentstyle=\color{black}\itshape,
+    stringstyle=\color{black},
     numbers=left,
-    numberstyle=\tiny\color{gray},
+    numberstyle=\tiny\color{black},
     numbersep=6pt,
     frame=single,
-    rulecolor=\color{black!25},
+    rulecolor=\color{black!35},
     backgroundcolor=\color{gray!5},
     breaklines=true,
     breakatwhitespace=true,
-    postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+    postbreak=\mbox{\textcolor{black}{$\hookrightarrow$}\space},
     tabsize=4,
     showstringspaces=false,
     captionpos=b
@@ -152,8 +152,8 @@
 \setlength{\headheight}{15pt}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\scriptsize\color{gray}MI4090 -- PharmCare Pro}
-\fancyhead[R]{\scriptsize\color{gray}\nouppercase{\leftmark}}
+\fancyhead[L]{\scriptsize\color{black}MI4090 -- PharmCare Pro}
+\fancyhead[R]{\scriptsize\color{black}\nouppercase{\leftmark}}
 \fancyfoot[C]{\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \fancypagestyle{plain}{
@@ -166,7 +166,7 @@
 \RequirePackage{hyperref}
 \hypersetup{
 	colorlinks=true,
-	linkcolor=hustblue,
-	citecolor=hustred,
-	urlcolor=blue
+	linkcolor=black,
+	citecolor=black,
+	urlcolor=black
 }

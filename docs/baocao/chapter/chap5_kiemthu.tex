@@ -219,7 +219,7 @@ Tên đề tài \& Hệ thống & PharmCare Pro chuẩn GPP & Hệ thống quả
 Phân tích BFD \& Use Case & 6 nhánh cấp 2 (21 chức năng lá); 12 UC & \texttt{UC01--UC12} khớp thanh điều hướng thực tế (4 luồng liên PH chính + 1 SSE). \\
 Kiến trúc \& Lớp Domain & 19 lớp Domain (20 tệp \texttt{.cs} gồm \texttt{CacLietKe.cs}), 50 lớp/interface UML & 100\% thực thể chứa hành vi và bảo vệ bất biến (0 Anemic); 5 mẫu GoF + Live OCP. \\
 API \& Tầng dữ liệu & 15 Controllers; 14 SQL Repos & Tách bạch Interface \texttt{IKho*} và cài đặt SQL Server thuần tham số hóa 100\%. \\
-Cơ sở dữ liệu 3NF & 17 bảng (16 lõi + \texttt{QuyDoiDonViThuoc}); 27 FK, 34 chỉ mục; 6 danh mục ($35{,}3\% \le 40\%$) & Chuẩn hóa 3NF, 4 bảng $n$--$n$ lịch sử, 5 cross-FK nối TV1$\rightarrow$TV2, \texttt{CHECK} đầy đủ. \\
+Cơ sở dữ liệu 3NF & 17 bảng (16 lõi + \texttt{QuyDoiDonViThuoc}); 28 FK, 35 chỉ mục; 6 danh mục ($35{,}3\% \le 40\%$) & Chuẩn hóa 3NF, 4 bảng $n$--$n$ lịch sử, 5 cross-FK nối TV1$\rightarrow$TV2, \texttt{CHECK} đầy đủ. \\
 Giao diện người dùng & 21 trang React, 5 Master-Detail & Hỗ trợ đầy đủ quy trình nhập kho, bán hàng OTC/Rx, VietQR, đổi trả, báo cáo~\cite{react19_docs}. \\
 Báo cáo thống kê & 5 báo cáo \texttt{BC01--BC05} & Xuất \texttt{.xlsx} qua ClosedXML và \texttt{.pdf} qua QuestPDF dùng \texttt{arial.ttf} thông qua \texttt{NhaMayXuatBaoCaoFactory}. \\
 Kiểm thử tự động & 85/85 PASS trên 2 dự án xUnit & 68/68 UnitTests độc lập (0 DB, 0 Infrastructure), 17/17 IntegrationTests (SQL Server thật); 0 failed, 0 skipped. \\

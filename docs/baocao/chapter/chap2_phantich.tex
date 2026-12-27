@@ -146,7 +146,7 @@ Dưới đây là đặc tả chi tiết dạng bảng chuẩn học thuật cho
     \textbf{Tiền điều kiện} & Người dùng đã đăng nhập với quyền hợp lệ; Nhà cung cấp và Danh mục thuốc đã tồn tại trong hệ thống \\
     \textbf{Luồng sự kiện chính} &
       1. Thủ kho chọn chức năng Nhập kho, chọn nhà cung cấp và nhập thông tin hóa đơn đầu vào.\newline
-      2. Với mỗi dòng thuốc nhập, Thủ kho nhập số lượng, đơn giá nhập \texttt{GiaNhapDonVi}, số lô \texttt{SoLo}, ngày sản xuất \texttt{NgaySanXuat} và hạn sử dụng \texttt{HanSuDung}.\newline
+      2. Với mỗi dòng thuốc nhập, Thủ kho nhập số lượng, đơn giá nhập \texttt{DonGiaNhap}, số lô \texttt{SoLo}, ngày sản xuất \texttt{NgaySanXuat} và hạn sử dụng \texttt{HanSuDung}.\newline
       3. Hệ thống kiểm tra bất biến miền: số lượng $> 0$, đơn giá $\ge 0$, \texttt{HanSuDung} $>$ \texttt{NgaySanXuat} và lô còn hạn sử dụng tối thiểu $> 30$ ngày.\newline
       4. Trong giao dịch ACID qua \texttt{DonViCongViecSql}, \texttt{DichVuNhapKho} lưu \texttt{PhieuNhap} cùng \texttt{ChiTietPhieuNhap}, tự động sinh bản ghi \texttt{LoThuoc} mới và cộng tồn khả dụng \texttt{SoLuongTon}.\newline
       5. Hệ thống cập nhật tăng công nợ hiện tại \texttt{CongNoHienTai} của nhà cung cấp tương ứng phần chưa thanh toán. \\
@@ -314,7 +314,7 @@ Hình~\ref{fig:erd} thể hiện kiến trúc Mô hình Thực thể Liên kết
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth,height=0.58\textheight,keepaspectratio]{ERD_KhoThuoc.pdf}
-  \caption{Sơ đồ con ERD phân hệ Kho thuốc (\texttt{NhaThuoc.KhoThuoc} -- TV2: 11 bảng, 14 khóa ngoại)}
+  \caption{Sơ đồ con ERD phân hệ Kho thuốc (\texttt{NhaThuoc.KhoThuoc} -- TV2: 11 bảng, 15 khóa ngoại)}
   \label{fig:erd_khothuoc}
 \end{figure}
 
@@ -332,7 +332,7 @@ Hệ thống sử dụng đầy đủ các dạng liên kết chuẩn:
   \item \textbf{Liên kết $1$--$0..1$ và $1$--$n$:} Phổ biến giữa chứng từ nhập \texttt{PhieuNhap} với lô sinh ra \texttt{LoThuoc}; giữa nhà cung cấp \texttt{NhaCungCap} với phiếu nhập \texttt{PhieuNhap}; giữa khách hàng \texttt{KhachHang} với hóa đơn \texttt{HoaDon}; giữa thuốc \texttt{Thuoc} với quy đổi đơn vị \texttt{QuyDoiDonViThuoc}; hoặc giữa hóa đơn gốc \texttt{HoaDon} với phiếu đổi trả \texttt{PhieuDoiTra}.
   \item \textbf{Liên kết $n$--$n$ tách thành thực thể kết nối có thuộc tính lịch sử:} Để đạt chuẩn 3NF và bảo toàn dữ liệu kế toán khi giá bán hoặc giá vốn thay đổi theo thời gian, mọi quan hệ $n$--$n$ giữa chứng từ và thuốc hoặc lô đều được tách thành bảng chi tiết lưu kèm thuộc tính lịch sử:
     \begin{enumerate}
-      \item \texttt{ChiTietPhieuNhap} kết nối \texttt{PhieuNhap} và \texttt{Thuoc}, lưu \texttt{SoLo}, \texttt{SoLuong} cùng giá vốn lịch sử \texttt{GiaNhapDonVi}.
+      \item \texttt{ChiTietPhieuNhap} kết nối \texttt{PhieuNhap} và \texttt{Thuoc}, lưu \texttt{SoLo}, \texttt{SoLuong} cùng giá vốn lịch sử \texttt{DonGiaNhap}.
       \item \texttt{ChiTietHoaDon} kết nối \texttt{HoaDon} với \texttt{Thuoc} và \texttt{LoThuoc}, lưu \texttt{SoLuong}, \texttt{DonGiaBanLichSu} và \texttt{IdLoThuoc} đã trừ theo FEFO.
       \item \texttt{ChiTietPhieuXuatHuy} kết nối \texttt{PhieuXuatHuy} và \texttt{LoThuoc}, lưu \texttt{SoLuongXuatHuy} để truy vết giá trị tiêu hủy theo lô.
       \item \texttt{ChiTietPhieuDoiTra} kết nối \texttt{PhieuDoiTra} với \texttt{Thuoc} và \texttt{LoThuoc}, lưu \texttt{SoLuongTra} và lô được hoàn tồn.
@@ -395,7 +395,7 @@ Khác với mô hình dữ liệu thụ động, toàn bộ 15 quy tắc nghiệ
   \bottomrule
   \endfoot
   \texttt{BR01} & \texttt{[TV2]} & Nhập kho bắt buộc theo lô. \textbf{Pre:} \texttt{HanSuDung} $>$ \texttt{NgaySanXuat}, lô còn hạn dùng. \textbf{Post:} Sinh \texttt{LoThuoc} hợp lệ. & \texttt{PhieuNhap}, \texttt{LoThuoc}, \texttt{DichVuNhapKho} \\
-  \texttt{BR02} & \texttt{[TV2]} & Lưu giá vốn lịch sử \texttt{GiaNhapDonVi} theo từng lô. \textbf{Pre:} Đơn giá $\ge 0$, số lượng $> 0$. \textbf{Post:} Cập nhật tồn khả dụng của lô mới. & \texttt{LoThuoc}, \texttt{ChiTietPhieuNhap}, \texttt{DichVuNhapKho} \\
+  \texttt{BR02} & \texttt{[TV2]} & Lưu giá vốn lịch sử \texttt{DonGiaNhap} theo từng lô. \textbf{Pre:} Đơn giá $> 0$, số lượng $> 0$. \textbf{Post:} Cập nhật tồn khả dụng của lô mới. & \texttt{LoThuoc}, \texttt{ChiTietPhieuNhap}, \texttt{DichVuNhapKho} \\
   \texttt{BR03} & \texttt{[TV2]} & Xuất kho tự động theo \textbf{FEFO}. \textbf{Pre:} Lô còn tồn và chưa hết hạn. \textbf{Post:} Trừ tồn từ các lô có HSD gần nhất. & \texttt{BoPhanBoFefo}, \texttt{DichVuKho}, \texttt{LoThuoc.TruTonKho} \\
   \texttt{BR04} & \texttt{[TV2]} & Duyệt xuất hủy lô. \textbf{Pre:} Người duyệt là \texttt{QuanTriVien} và khác người lập. \textbf{Post:} Trừ tồn lô hủy và cập nhật trạng thái duyệt. & \texttt{PhieuXuatHuy.DuyetPhieu}, \texttt{DichVuXuatHuy} \\
   \texttt{BR05} & \texttt{[TV2]} & Kiểm soát trạng thái chứng từ kho. \textbf{Pre:} Trạng thái chuyển đổi hợp lệ. \textbf{Post:} Hoàn/trừ ngược tồn kho lô khi hủy phiếu nhập hoặc trả NCC. & \texttt{ChungTuCoSo}, \texttt{DichVuNhapKho}, \texttt{DichVuKho} \\

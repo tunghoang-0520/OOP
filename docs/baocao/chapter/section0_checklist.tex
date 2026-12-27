@@ -85,7 +85,7 @@ Kiểm thử \& Git & \texttt{85/85 PASS} (\texttt{68} Unit + \texttt{17} Integr
 \midrule
 \textbf{2.1} & UI/UX đồng nhất 2 PH trên 1 Shell, định dạng chuẩn \& Validation 2 lớp. & A (0,500) & [x] & \texttt{KhungGiaoDienChinh.tsx}, \texttt{ChungTuCoSo.cs} $|$ 21 trang React+TS chung 1 Shell, Validation 2 lớp $|$ tr.~\pageref{sec:thietke_ui} \\
 \textbf{2.2} & Ổn định E2E, \texttt{CustomException}, hash mật khẩu, SQL Parameterized, ACID xuyên bảng. & A (0,500) & [x] & \texttt{BoBamMatKhauPbkdf2.cs}, \texttt{DonViCongViecSql.cs} $|$ 0 \texttt{catch \{\}}, 14/14 Repo \texttt{SqlParameter}, ACID $|$ tr.~\pageref{sec:acid_baomat} \\
-\textbf{2.3} & Hiệu năng JOIN/Index liên PH, 1 config ngoài duy nhất, script tái lập 1-click. & A (0,500) & [x] & \texttt{01\_TaoLuocDo\_3NF.sql}, \texttt{appsettings.example.json} $|$ 34 chỉ mục tường minh, 1-click tái lập $|$ tr.~\pageref{sec:csdl_3nf}, \pageref{sec:acid_baomat} \\
+\textbf{2.3} & Hiệu năng JOIN/Index liên PH, 1 config ngoài duy nhất, script tái lập 1-click. & A (0,500) & [x] & \texttt{01\_TaoLuocDo\_3NF.sql}, \texttt{appsettings.example.json} $|$ 35 chỉ mục tường minh, 1-click tái lập $|$ tr.~\pageref{sec:csdl_3nf}, \pageref{sec:acid_baomat} \\
 \textbf{2.4} & Chuẩn Solution, Naming Convention đồng bộ, Clean Code, 0 dead code. & A (0,500) & [x] & \texttt{QuanLyNhaThuoc.sln}, \texttt{src/NhaThuoc.*} $|$ 7 \texttt{.csproj} tiếng Việt, đồng nhất TV1/TV2 $|$ tr.~\pageref{sec:solution_naming} \\
 \midrule
 \multicolumn{5}{@{}l}{\textbf{TRỤC II: ĐỘ HIỂU SÂU PHÂN TÍCH -- THIẾT KẾ -- KIỂM THỬ $\leftrightarrow$ CODE (6,00 điểm -- 60\%)}} \\
@@ -98,7 +98,7 @@ Kiểm thử \& Git & \texttt{85/85 PASS} (\texttt{68} Unit + \texttt{17} Integr
 \midrule
 \multicolumn{5}{@{}l}{\textit{Nhóm 4: Độ hiểu sâu Thiết kế, UML, OOP/SOLID \& Design Pattern $\leftrightarrow$ Code (3,00 điểm)}} \\
 \midrule
-\textbf{4.1} & 01 UML tổng ($\ge$20 lớp), 6 quan hệ \& CSDL 3NF ($\ge$11 bảng, $\ge$2 cross-FK). & A (0,500) & [x] & \texttt{04\_UML\_Class\_Diagram.md}, \texttt{01\_TaoLuocDo\_3NF.sql} $|$ 50 lớp/IF, 17 bảng, 27 FK, 5 cross-FK $|$ tr.~\pageref{sec:uml_6quanhe}, \pageref{sec:csdl_3nf} \\
+\textbf{4.1} & 01 UML tổng ($\ge$20 lớp), 6 quan hệ \& CSDL 3NF ($\ge$11 bảng, $\ge$2 cross-FK). & A (0,500) & [x] & \texttt{04\_UML\_Class\_Diagram.md}, \texttt{01\_TaoLuocDo\_3NF.sql} $|$ 50 lớp/IF, 17 bảng, 28 FK, 5 cross-FK $|$ tr.~\pageref{sec:uml_6quanhe}, \pageref{sec:csdl_3nf} \\
 \textbf{4.2} & $\ge$4 sơ đồ hành vi động (Sequence/State) $\leftrightarrow$ Debugger Call Stack xuyên PH. & A (0,500) & [x] & \texttt{05\_Sequence}, \texttt{06\_State}, \texttt{ThanhToanFacade.cs} $|$ 4 Sequence + 2 State khớp Call Stack $|$ tr.~\pageref{sec:hanhvidong} \\
 \textbf{4.3} & Kiến trúc $\ge$3 tầng, ranh giới TV1/TV2/Shared, 0 SQL/UI trong lõi, 0 vòng lặp. & A (0,500) & [x] & \texttt{07\_Package\_Architecture\_Diagram.md} $|$ 3-Layer Modular Monolith, 0 Circular Dep $|$ tr.~\pageref{sec:kientruc3tang} \\
 \textbf{4.4} & Đóng gói bất biến Domain chung, đa hình \& Cross-Module LSP (0 cast). & A (0,500) & [x] & \texttt{ChungTuCoSo.cs}, \texttt{BoKiemToanChungTu.cs} $|$ 0 \texttt{public set} mutable, 5 chứng từ LSP $|$ tr.~\pageref{sec:oop_solid_lsp} \\

@@ -364,7 +364,7 @@ public IReadOnlyList<KetQuaPhanBoLo> PhanBo(
 
 \subsection{Bất biến miền thực thể \texttt{LoThuoc} qua \texttt{TruTonKho} và \texttt{HoanTonKho}}
 
-Thực thể \texttt{LoThuoc} trong Đoạn mã~\ref{lst:drug_batch_invariants} đóng gói chặt chẽ trạng thái tồn kho, không cho phép gán trực tiếp \texttt{SoLuongTon} từ bên ngoài. Hai phương thức \texttt{TruTonKho} phục vụ xuất kho theo quy tắc BR03 và \texttt{HoanTonKho} phục vụ hoàn kho khi hủy hóa đơn theo quy tắc BR05 luôn kiểm tra bất biến: chặn xuất lô hết hạn hoặc đã xuất hủy ở trạng thái \texttt{DaHuy}, tự chuyển sang trạng thái \texttt{HetTon} khi tồn về 0, và chặn hoàn kho vượt quá số lượng nhập ban đầu \texttt{SoLuongNhapBanDau}.
+Thực thể \texttt{LoThuoc} trong Đoạn mã~\ref{lst:drug_batch_invariants} đóng gói chặt chẽ trạng thái tồn kho, không cho phép gán trực tiếp \texttt{SoLuongTon} từ bên ngoài. Hai phương thức \texttt{TruTonKho} phục vụ xuất kho theo quy tắc BR03 và \texttt{HoanTonKho} phục vụ hoàn kho khi hủy hóa đơn theo quy tắc BR05 luôn kiểm tra bất biến: chặn xuất lô hết hạn hoặc đã xuất hủy ở trạng thái \texttt{DaHuy}, tự chuyển sang trạng thái \texttt{HetTon} khi tồn về 0, khôi phục về \texttt{DangBan} khi hoàn tồn còn hạn (hoặc chuyển \texttt{HetHan} nếu đã quá hạn), và chặn hoàn kho vượt quá số lượng nhập ban đầu \texttt{SoLuongNhapBanDau}.
 
 \begin{lstlisting}[style=csharpstyle, label={lst:drug_batch_invariants}, caption={Bảo vệ bất biến tồn kho trong LoThuoc.TruTonKho và HoanTonKho}]
 public void TruTonKho(int soLuong, DateTime ngayBan, DateTime? thoiDiemHienTai = null)
@@ -403,7 +403,9 @@ public void HoanTonKho(int soLuong, DateTime? thoiDiemHienTai = null)
 
     SoLuongTon += soLuong;
     if (TrangThai == TrangThaiLoThuoc.HetTon && SoLuongTon > 0)
-        TrangThai = TrangThaiLoThuoc.DangBan;
+        TrangThai = DaHetHanTai(thoiDiemHienTai ?? DateTime.Today)
+            ? TrangThaiLoThuoc.HetHan
+            : TrangThaiLoThuoc.DangBan;
     DanhDauCapNhat(thoiDiemHienTai);
 }
 \end{lstlisting}

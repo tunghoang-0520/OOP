@@ -186,7 +186,7 @@ Bảng~\ref{tab:phantich_bm} phân tích các trường thông tin trọng yếu
 \toprule
 \textbf{Mã} & \textbf{Tên biểu mẫu} & \textbf{Trường dữ liệu trọng yếu} & \textbf{Ý nghĩa thiết kế \& tách giá lịch sử} \\
 \midrule
-\textbf{BM01} & Phiếu nhập kho & Mã phiếu, NCC, Số lô \texttt{SoLo}, Ngày SX, Hạn dùng \texttt{HanSuDung}, Số lượng nhập, Đơn giá nhập \texttt{GiaNhapDonVi}. & Lưu cứng \texttt{GiaNhapDonVi} trên từng lô để cố định giá vốn nhập của lô đó, không bị ảnh hưởng khi bảng giá NCC thay đổi về sau. \\
+\textbf{BM01} & Phiếu nhập kho & Mã phiếu, NCC, Số lô \texttt{SoLo}, Ngày SX, Hạn dùng \texttt{HanSuDung}, Số lượng nhập, Đơn giá nhập \texttt{DonGiaNhap}. & Lưu cứng \texttt{DonGiaNhap} trên từng lô để cố định giá vốn nhập của lô đó, không bị ảnh hưởng khi bảng giá NCC thay đổi về sau. \\
 \addlinespace[3pt]
 \textbf{BM02} & Hóa đơn POS & Số hóa đơn, Khách hàng, Chiết khấu/KM, Phương thức thanh toán (Tiền mặt / VietQR), Giá bán lịch sử \texttt{DonGiaBanLichSu}, Giá vốn lô FEFO \texttt{GiaVonLichSu}, Chi tiết phân bổ lô FEFO. & Lưu đồng thời \texttt{DonGiaBanLichSu} và \texttt{GiaVonLichSu} tại thời điểm xuất hóa đơn giúp tính chính xác doanh thu, lợi nhuận gộp và số tiền hoàn lại khi khách đổi trả dù giá niêm yết hoặc giá nhập lô mới đã thay đổi. \\
 \addlinespace[3pt]
@@ -212,9 +212,9 @@ Hệ thống cung cấp bộ 5 báo cáo chuẩn hóa \texttt{BC01--BC05} thông
 \midrule
 \textbf{BC01} & Báo cáo Tồn kho & Tổng tồn theo thuốc và từng số lô, ngưỡng tồn tối thiểu, danh sách lô cận date theo mốc \texttt{30/60/90} ngày và lô đã hết hạn. & TV2 -- \texttt{NhaThuoc.KhoThuoc} \\
 \addlinespace[3pt]
-\textbf{BC02} & Nhập hàng theo kỳ \& Công nợ Nhà cung cấp & Tổng hợp phiếu nhập theo kỳ \texttt{BM01}, giá trị nhập theo \texttt{GiaNhapDonVi}, dư nợ đầu kỳ, thanh toán trong kỳ và dư nợ cuối kỳ theo từng NCC. & TV2 -- \texttt{NhaThuoc.KhoThuoc} \\
+\textbf{BC02} & Nhập hàng theo kỳ \& Công nợ Nhà cung cấp & Tổng hợp phiếu nhập theo kỳ \texttt{BM01}, giá trị nhập theo \texttt{DonGiaNhap}, dư nợ đầu kỳ, thanh toán trong kỳ và dư nợ cuối kỳ theo từng NCC. & TV2 -- \texttt{NhaThuoc.KhoThuoc} \\
 \addlinespace[3pt]
-\textbf{BC03} & Doanh thu theo kỳ / nhân viên \& Lợi nhuận gộp & Doanh thu thuần tách riêng kênh OTC và Rx, giảm giá khuyến mãi, giá vốn theo \texttt{GiaVonLichSu}, lợi nhuận gộp theo kỳ và theo từng nhân viên. & TV1 -- \texttt{NhaThuoc.BanHang} \\
+\textbf{BC03} & Doanh thu theo kỳ / nhân viên & Doanh thu thuần tách riêng kênh OTC và Rx, giảm giá khuyến mãi, đổi trả trong kỳ và thống kê doanh thu theo từng nhân viên (lợi nhuận gộp liên phân hệ tách riêng tại \texttt{BC05}). & TV1 -- \texttt{NhaThuoc.BanHang} \\
 \addlinespace[3pt]
 \textbf{BC04} & Thống kê Khách hàng \& Tình hình tiêu thụ Đơn thuốc Rx & Tần suất mua hàng, tổng chi tiêu khách hàng, hồ sơ dị ứng và thống kê tỷ lệ/sản lượng tiêu thụ thuốc kê đơn Rx so với thuốc không kê đơn OTC. & TV1 -- \texttt{NhaThuoc.BanHang} \\
 \addlinespace[3pt]
@@ -250,7 +250,7 @@ Hình~\ref{fig:4quytrinh} mô tả bốn quy trình nghiệp vụ khép kín tro
     % Row 1: Nhap kho & Cong no
     \node[titlebox] (t1) {QT1: Nhập kho\\\& Công nợ};
     \node[proc, right=of t1] (p11) {Lập phiếu nhập \texttt{BM01}, chọn NCC};
-    \node[proc, right=of p11] (p12) {Sinh lô mới, lưu \texttt{GiaNhapDonVi}};
+    \node[proc, right=of p11] (p12) {Sinh lô mới, lưu \texttt{DonGiaNhap}};
     \node[proc, right=of p12] (p13) {Cộng tồn kho \& ghi tăng công nợ NCC};
     \draw[lead] (t1) -- (p11);
     \draw[arr] (p11) -- (p12);
